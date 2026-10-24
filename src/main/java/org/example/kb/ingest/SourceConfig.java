@@ -18,7 +18,14 @@ public record SourceConfig(
         String ref,
         String subdir,
         Boolean shallow,
-        Boolean update) {
+        Boolean update,
+        String spaceKey,
+        String auth,
+        String username,
+        String tokenEnv,
+        Boolean incremental,
+        String cql,
+        Integer pageSize) {
 
     public SourceConfig {
         if (lang == null || lang.isBlank()) {
@@ -48,13 +55,25 @@ public record SourceConfig(
         if (update == null) {
             update = true;
         }
+        if (auth == null || auth.isBlank()) {
+            auth = "bearer";
+        }
+        if (tokenEnv == null || tokenEnv.isBlank()) {
+            tokenEnv = "CONFLUENCE_TOKEN";
+        }
+        if (incremental == null) {
+            incremental = true;
+        }
+        if (pageSize == null || pageSize < 1) {
+            pageSize = 100;
+        }
     }
 
     /** Backwards-compatible constructor for sources without repository options. */
     public SourceConfig(String product, String version, String lang, String mainSelector,
             String includeGlob, String excludeGlob, Boolean recursive) {
         this(product, version, lang, mainSelector, includeGlob, excludeGlob, recursive,
-                null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public boolean recursiveEnabled() {
@@ -67,6 +86,14 @@ public record SourceConfig(
 
     public boolean updateEnabled() {
         return Boolean.TRUE.equals(update);
+    }
+
+    public boolean incrementalEnabled() {
+        return Boolean.TRUE.equals(incremental);
+    }
+
+    public int pageSizeOrDefault() {
+        return pageSize == null ? 100 : pageSize;
     }
 
     public static SourceConfig defaults() {

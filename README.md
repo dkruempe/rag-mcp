@@ -10,7 +10,8 @@ Der durchgängige vertikale Pfad steht:
 
 - **Persistenz:** Derby-Schema, idempotenter Schema-Bootstrap, Spring-Batch-JobRepository.
 - **Ingestion:** Dateisystem-Connectoren für HTML und PDF, Git-Repository-Connector für
-  öffentliche Repos (GitHub/GitLab, AsciiDoc/Markdown/HTML/PDF), Normalisierung,
+  öffentliche Repos (GitHub/GitLab, AsciiDoc/Markdown/HTML/PDF) sowie Confluence
+  Data Center/Server (REST v1, inkrementell per CQL), Normalisierung,
   struktur-bewusster Chunker, content-addressed Raw-Blobs, Hash-basierte Idempotenz,
   Löschungserkennung.
 - **Suche:** Lucene-10 mit BM25 (Identifier-Boost `SQLCODE -803`, `DFHENTER`, `EXEC CICS …`),
@@ -24,7 +25,7 @@ Der durchgängige vertikale Pfad steht:
 - **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`; Health-Endpoint;
   Lucene-Rebuild aus Derby mit atomarem Verzeichnis-Swap.
 
-Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Confluence, IBM-Offline-Import,
+Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): IBM-Offline-Import,
 Admin-Tool `kb_ingest`.
 
 ## Voraussetzungen
@@ -98,6 +99,63 @@ Der Checkout liegt unter `data/repos/<kind>-<name>`. Bei `update=true` werden ne
 Hinweis: Antora-Includes (`include-code::`, `partial$...`) werden nicht aufgelöst. Die
 Seitentexte selbst werden vollständig indexiert; eingebundene Code-Snippets fehlen. Für
 präzise Code-Fragen später einen Include-Resolver oder Asciidoctor ergänzen.
+
+### Confluence (Data Center / Server)
+
+Der Connector nutzt die REST-API v1, die auch auf selbst gehosteten Instanzen verfügbar
+ist. `baseUri` ist die Basis inklusive Context-Path, z. B.
+`https://confluence.example.com/confluence`.
+
+```yaml
+kb:
+  sources:
+    - kind: CONFLUENCE
+      name: eng-handbuch
+      baseUri: https://confluence.example.com/confluence
+      licenseTag: COMPANY_INTERNAL
+      configJson: >-
+        {"spaceKey":"ENG","product":"internal","version":"2026","lang":"de",
+         "auth":"bearer","tokenEnv":"CONFLUENCE_TOKEN","incremental":true}
+```
+
+```bash
+export CONFLUENCE_TOKEN='...'      # PAT (Bearer) oder API-Token/Passwort
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/confluence.yml \
+  --kb.mode=batch --kb.source=eng-handbuch
+```
+
+| Feld | Default | Bedeutung |
+|---|---|---|
+| `spaceKey` | – | Space-Key, z. B. `ENG` (Pflicht) |
+| `auth` | `bearer` | `bearer` (PAT) oder `basic` |
+| `username` | – | Nur bei `basic`; sonst `CONFLUENCE_USER` |
+| `tokenEnv` | `CONFLUENCE_TOKEN` | Name der Env-Variable/Systemproperty mit dem Token |
+| `incremental` | `true` | CQL `lastmodified` statt Vollscan |
+| `cql` | – | Zusätzlicher CQL-Filter, wird mit `AND (...)` angehängt |
+| `pageSize` | `100` | API-Seitengröße (max. 1000) |
+
+Verhalten:
+
+- **Inkrementell:** CQL `space = "ENG" AND type = page AND lastmodified >= "…"` mit einem
+  Tag Überlappung; der Content-Hash entscheidet, ob wirklich neu indiziert wird.
+- **Löschungen:** Jeder Lauf macht zusätzlich einen leichten ID-Sweep über alle Seiten.
+  Fehlende IDs werden `DELETED`; unveränderte Seiten bleiben unberührt.
+- **Vollscan:** `"incremental":false` oder erster Lauf (`last_sync_at` leer).
+- **Auth:** `bearer` sendet den PAT, `basic` sendet `username:token` Base64. Tokens werden
+  nur aus Env/Systemproperty gelesen, nie in Derby oder Logs geschrieben.
+- **Retry:** 429 und 5xx mit `Retry-After`/Backoff, maximal drei Versuche.
+- **Storage-Format:** Code-Makros werden zu `<pre>`, Info-/Panel-Makros zu Prosa, Seitenlinks
+  zu Text; Tabellen und Überschriften bleiben erhalten.
+
+Vollscan per Config erzwingen:
+
+```bash
+java -jar target/kb.jar --kb.mode=batch --kb.source=eng-handbuch --kb.full-rescan=true
+```
+
+`--kb.full-rescan` erzwingt Neu-Parsing/Chunking der gefundenen Seiten; für einen echten
+kompletten API-Scan zusätzlich `"incremental":false` setzen.
 
 ### Vektorsuche (optional)
 
@@ -383,7 +441,10 @@ Backup: Derby online sichern, Lucene **nicht** mitsichern. Nach einem Restore de
   es bei BM25. Der erste Indexaufbau embedded den gesamten Korpus (CPU-gebunden).
 - Die Glossar-Expansion deckt häufige Fachbegriffe; projektspezifische Synonyme müssen in
   `term_alias` ergänzt werden.
-- Connectoren: lokale HTML-/PDF-Verzeichnisse sowie öffentliche Git-Repos. Confluence/IBM folgen.
+- Connectoren: lokale HTML-/PDF-Verzeichnisse, öffentliche Git-Repos und Confluence
+  Data Center/Server. IBM-Offline-Import folgt.
+- Confluence: REST v1, keine Anhänge/Bilder, keine Kommentare; exotische Makros werden
+  entfernt statt gerendert.
 - AsciiDoc-Includes/Partials und `include-code` werden ignoriert (Prosa und lokale Blöcke
   werden indexiert). Git-Repos nur per HTTPS (public), kein SSH/Token.
 - Kein `kb_ingest`-Admin-Tool; Ingestion über den `batch`-Modus.

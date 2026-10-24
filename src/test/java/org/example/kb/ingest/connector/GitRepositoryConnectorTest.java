@@ -47,7 +47,7 @@ class GitRepositoryConnectorTest {
                 "{\"ref\":\"main\",\"subdir\":\"docs\",\"product\":\"spring-boot\",\"lang\":\"en\"}",
                 true, null);
 
-        List<IngestCandidate> first = connector.discover(source);
+        List<IngestCandidate> first = connector.discover(source).candidates();
         assertThat(first).hasSize(1);
         IngestCandidate candidate = first.get(0);
         assertThat(candidate.externalId()).isEqualTo("docs/index.adoc");
@@ -68,12 +68,12 @@ class GitRepositoryConnectorTest {
                 Use properties for configuration.
                 """);
         commitAll(remote);
-        assertThat(connector.discover(source)).hasSize(2);
+        assertThat(connector.discover(source).candidates()).hasSize(2);
 
         // Deletion is reflected in discovery; the batch job turns it into DELETED.
         Files.delete(remote.resolve("docs/guide.adoc"));
         commitAll(remote);
-        List<IngestCandidate> afterDelete = connector.discover(source);
+        List<IngestCandidate> afterDelete = connector.discover(source).candidates();
         assertThat(afterDelete).hasSize(1);
         assertThat(afterDelete.get(0).externalId()).isEqualTo("docs/index.adoc");
     }
@@ -95,7 +95,7 @@ class GitRepositoryConnectorTest {
                 remote.toString(), "TEST",
                 "{\"ref\":\"main\",\"subdir\":\"docs\",\"includeGlob\":\"**/*.md\",\"update\":false}",
                 true, null);
-        List<IngestCandidate> candidates = connector.discover(source);
+        List<IngestCandidate> candidates = connector.discover(source).candidates();
         assertThat(candidates).extracting(IngestCandidate::externalId)
                 .containsExactly("docs/nested/other.md");
     }

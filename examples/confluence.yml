@@ -1,0 +1,10 @@
+kb:
+  sources:
+    - kind: CONFLUENCE
+      name: eng-handbuch
+      # Include the context path, e.g. https://confluence.example.com/confluence
+      baseUri: https://confluence.example.com/confluence
+      licenseTag: COMPANY_INTERNAL
+      configJson: >-
+        {"spaceKey":"ENG","product":"internal","version":"2026","lang":"de",
+         "auth":"bearer","tokenEnv":"CONFLUENCE_TOKEN","incremental":true}

@@ -76,7 +76,7 @@ public class GitRepositoryConnector implements SourceConnector {
     }
 
     @Override
-    public List<IngestCandidate> discover(SourceRecord source) {
+    public Discovery discover(SourceRecord source) {
         SourceConfig config = configCodec.parse(source.configJson());
         Path checkout = ensureCheckout(source, config);
         Path root = resolveRoot(checkout, config);
@@ -101,7 +101,7 @@ public class GitRepositoryConnector implements SourceConnector {
         }
         log.info("Repository '{}' at ref '{}': {} documentation files",
                 source.name(), config.ref(), candidates.size());
-        return candidates;
+        return Discovery.complete(candidates);
     }
 
     @Override

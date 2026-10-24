@@ -35,7 +35,7 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
     protected abstract String mimeType();
 
     @Override
-    public List<IngestCandidate> discover(SourceRecord source) {
+    public Discovery discover(SourceRecord source) {
         Path base = basePath(source);
         SourceConfig config = configCodec.parse(source.configJson());
         PathMatcher include = glob(config.includeGlob());
@@ -54,7 +54,7 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
         } catch (IOException e) {
             throw new ConnectorException("Cannot discover documents below " + base + ": " + e.getMessage(), e);
         }
-        return candidates;
+        return Discovery.complete(candidates);
     }
 
     @Override

@@ -1,0 +1,96 @@
+package org.example.kb.ingest.batch;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
+import org.example.kb.ingest.IngestCandidate;
+import org.example.kb.ingest.connector.ConnectorRegistry;
+import org.example.kb.ingest.connector.Discovery;
+import org.example.kb.ingest.connector.SourceConnector;
+import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SectionRepository;
+import org.example.kb.store.SourceRepository;
+import org.junit.jupiter.api.Test;
+
+class DiscoverTaskletTest {
+
+    private final SourceRepository sources = mock(SourceRepository.class);
+    private final ConnectorRegistry connectors = mock(ConnectorRegistry.class);
+    private final DocumentRepository documents = mock(DocumentRepository.class);
+    private final ChunkRepository chunks = mock(ChunkRepository.class);
+    private final SectionRepository sections = mock(SectionRepository.class);
+    private final SourceConnector connector = mock(SourceConnector.class);
+
+    private final SourceRecord source = new SourceRecord(1L, SourceKind.CONFLUENCE, "confluence",
+            "https://confluence.test", "COMPANY_INTERNAL", "{}", true, null);
+
+    @Test
+    void partialDiscoveryOnlyMarksChangedDocumentsPendingAndSweepsDeletions() {
+        when(sources.findByName("confluence")).thenReturn(Optional.of(source));
+        when(connectors.connectorFor(SourceKind.CONFLUENCE)).thenReturn(connector);
+        when(connector.discover(source)).thenReturn(Discovery.partial(
+                List.of(candidate("101")), Set.of("101", "102")));
+
+        DocumentRecord changed = document(10L, "101");
+        DocumentRecord unchanged = document(11L, "102");
+        DocumentRecord deleted = document(12L, "103");
+        when(documents.findBySourceAndExternalId(1L, "101")).thenReturn(Optional.of(changed));
+        when(documents.findBySourceAndExternalId(1L, "102")).thenReturn(Optional.of(unchanged));
+        when(documents.findBySourceAndExternalId(1L, "103")).thenReturn(Optional.of(deleted));
+        when(documents.findExternalIdsBySource(1L)).thenReturn(List.of("101", "102", "103"));
+        when(documents.nextRev()).thenReturn(42L);
+
+        new DiscoverTasklet(sources, connectors, documents, chunks, sections, "confluence")
+                .execute(null, null);
+
+        verify(documents, never()).markPendingForSource(anyLong());
+        verify(documents).markPending(10L);
+        verify(documents, never()).markPending(11L);
+        verify(documents).markDeleted(eq(12L), eq(42L), any());
+        verify(chunks).deleteByDocId(12L);
+        verify(sections).deleteByDocId(12L);
+    }
+
+    @Test
+    void completeDiscoveryMarksAllActiveDocumentsPending() {
+        when(sources.findByName("confluence")).thenReturn(Optional.of(source));
+        when(connectors.connectorFor(SourceKind.CONFLUENCE)).thenReturn(connector);
+        IngestCandidate candidate = candidate("101");
+        when(connector.discover(source)).thenReturn(Discovery.complete(List.of(candidate)));
+        when(documents.findBySourceAndExternalId(1L, "101")).thenReturn(Optional.empty());
+        when(documents.findExternalIdsBySource(1L)).thenReturn(List.of());
+        when(documents.nextRev()).thenReturn(7L);
+
+        new DiscoverTasklet(sources, connectors, documents, chunks, sections, "confluence")
+                .execute(null, null);
+
+        verify(documents).markPendingForSource(1L);
+        verify(documents).createPending(any());
+    }
+
+    private static IngestCandidate candidate(String id) {
+        return new IngestCandidate(id, "https://confluence.test/pages/" + id, "Page " + id,
+                "internal", null, "de", "application/vnd.confluence.storage+xml");
+    }
+
+    private static DocumentRecord document(long id, String externalId) {
+        return new DocumentRecord(id, 1L, externalId, "uri", "Page " + externalId, "internal",
+                null, "de", "application/vnd.confluence.storage+xml", "COMPANY_INTERNAL",
+                "hash", null, null, null, 1L, DocumentStatus.ACTIVE, Instant.EPOCH, Instant.EPOCH);
+    }
+}

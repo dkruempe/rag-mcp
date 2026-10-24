@@ -11,6 +11,7 @@ import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.connector.ConnectorRegistry;
+import org.example.kb.ingest.connector.Discovery;
 import org.example.kb.ingest.connector.SourceConnector;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
@@ -78,10 +79,15 @@ public class DiscoverTasklet implements Tasklet {
 
     private void discoverSource(SourceRecord source) {
         SourceConnector connector = connectors.connectorFor(source.kind());
-        List<IngestCandidate> candidates = connector.discover(source);
-        log.info("Source '{}': {} candidates", source.name(), candidates.size());
+        Discovery discovery = connector.discover(source);
+        List<IngestCandidate> candidates = discovery.candidates();
+        log.info("Source '{}': {} candidates (complete={}, upstream={})", source.name(),
+                candidates.size(), discovery.complete(),
+                discovery.allExternalIds() == null ? "unknown" : discovery.allExternalIds().size());
 
-        documents.markPendingForSource(source.id());
+        if (discovery.complete()) {
+            documents.markPendingForSource(source.id());
+        }
         Set<String> seen = new HashSet<>();
         Instant now = Instant.now();
 
@@ -90,7 +96,7 @@ public class DiscoverTasklet implements Tasklet {
             Optional<DocumentRecord> existing = documents.findBySourceAndExternalId(
                     source.id(), candidate.externalId());
             if (existing.isPresent()) {
-                if (existing.get().status() == DocumentStatus.DELETED) {
+                if (existing.get().status() == DocumentStatus.DELETED || !discovery.complete()) {
                     documents.markPending(existing.get().id());
                 }
                 continue;
@@ -116,8 +122,15 @@ public class DiscoverTasklet implements Tasklet {
                     now));
         }
 
+        Set<String> upstream = discovery.allExternalIds() == null ? seen : discovery.allExternalIds();
+        if (discovery.allExternalIds() == null && !discovery.complete()) {
+            log.warn("Source '{}': partial discovery without id sweep; deletions are not propagated",
+                    source.name());
+            sources.touchSync(source.id(), now);
+            return;
+        }
         for (String externalId : documents.findExternalIdsBySource(source.id())) {
-            if (seen.contains(externalId)) {
+            if (upstream.contains(externalId)) {
                 continue;
             }
             Optional<DocumentRecord> stale = documents.findBySourceAndExternalId(source.id(), externalId);
