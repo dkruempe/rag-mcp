@@ -242,7 +242,7 @@ public class LuceneSearchIndex implements SearchIndex {
 
         int rrfK = Math.max(1, properties.getSearch().getRrfK());
         Map<Long, Double> fused = RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
-                properties.getSearch().getRrfBm25Weight(),
+                bm25Weight(request),
                 properties.getSearch().getRrfVectorWeight());
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         Map<Long, Integer> perDocument = new HashMap<>();
@@ -327,6 +327,17 @@ public class LuceneSearchIndex implements SearchIndex {
     private int vectorK(SearchRequest request) {
         return Math.min(1000, Math.max(request.topK(),
                 Math.max(1, properties.getSearch().getVectorTopK())));
+    }
+
+    private double bm25Weight(SearchRequest request) {
+        if (request.product() != null && !request.product().isBlank()) {
+            Double perProduct = properties.getSearch().getRrfBm25Weights()
+                    .get(request.product().strip().toLowerCase(Locale.ROOT));
+            if (perProduct != null) {
+                return perProduct;
+            }
+        }
+        return properties.getSearch().getRrfBm25Weight();
     }
 
     @Override

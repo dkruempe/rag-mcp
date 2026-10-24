@@ -6,6 +6,7 @@ questions:
     question: "How do I lock a table explicitly?"
     category: en-natural
     source: ibm-db2
+    product: db2
     title_regex: ".*SQL Reference.*"
     must_contain_terms: ["LOCK TABLE"]
 
@@ -13,6 +14,7 @@ questions:
     question: "What does SQLCODE -803 mean?"
     category: identifier
     source: ibm-db2
+    product: db2
     title_regex: ".*SQL Reference.*"
     must_contain_terms: ["SQLCODE"]
 
@@ -20,6 +22,7 @@ questions:
     question: "How do I merge rows into a table?"
     category: en-natural
     source: ibm-db2
+    product: db2
     title_regex: ".*SQL Reference.*"
     must_contain_terms: ["MERGE"]
 
@@ -27,6 +30,7 @@ questions:
     question: "How does EXEC CICS LINK work?"
     category: identifier
     source: ibm-cics
+    product: cics
     title_regex: ".*Developing CICS Applications.*"
     must_contain_terms: ["LINK"]
 
@@ -34,6 +38,7 @@ questions:
     question: "How do I return control from a CICS program?"
     category: en-natural
     source: ibm-cics
+    product: cics
     title_regex: ".*Developing CICS Applications.*"
     must_contain_terms: ["RETURN"]
 
@@ -41,6 +46,7 @@ questions:
     question: "How do I pass data with DFHCOMMAREA?"
     category: identifier
     source: ibm-cics
+    product: cics
     title_regex: ".*Developing CICS Applications.*"
     must_contain_terms: ["DFHCOMMAREA"]
 
@@ -48,6 +54,7 @@ questions:
     question: "How do I initialize a COBOL data item?"
     category: en-natural
     source: ibm-cobol
+    product: cobol
     title_regex: ".*Language Reference.*"
     must_contain_terms: ["INITIALIZE"]
 
@@ -55,6 +62,7 @@ questions:
     question: "How does the EVALUATE statement work?"
     category: en-natural
     source: ibm-cobol
+    product: cobol
     title_regex: ".*Language Reference.*"
     must_contain_terms: ["EVALUATE"]
 
@@ -62,6 +70,7 @@ questions:
     question: "How are load modules managed in z/OS?"
     category: en-natural
     source: ibm-zos
+    product: zos
     title_regex: ".*Program Management.*"
     must_contain_terms: ["load module"]
 
@@ -69,5 +78,6 @@ questions:
     question: "What is a z/OS program object?"
     category: en-natural
     source: ibm-zos
+    product: zos
     title_regex: ".*Program Management.*"
     must_contain_terms: ["program object"]

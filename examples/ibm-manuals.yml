@@ -2,7 +2,7 @@
 # Run every source: --kb.mode=batch (without --kb.source).
 kb:
   embedding:
-    enabled: false
+    enabled: true
   sources:
     - kind: PDF_DIR
       name: ibm-db2

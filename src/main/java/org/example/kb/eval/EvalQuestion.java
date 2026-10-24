@@ -18,6 +18,7 @@ public record EvalQuestion(
         String question,
         Category category,
         String source,
+        String product,
         String externalId,
         String titleRegex,
         String headingContains,
@@ -63,6 +64,7 @@ public record EvalQuestion(
         if (source == null || source.isBlank()) {
             throw new IllegalArgumentException("source is required");
         }
+        product = blankToNull(product);
         boolean hasExternalId = externalId != null && !externalId.isBlank();
         boolean hasTitleRegex = titleRegex != null && !titleRegex.isBlank();
         if (hasExternalId == hasTitleRegex) {

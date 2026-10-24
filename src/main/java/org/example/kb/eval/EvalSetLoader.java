@@ -55,8 +55,8 @@ public class EvalSetLoader {
                 throw new EvalException("Duplicate question id '" + id + "'");
             }
             questions.add(new EvalQuestion(id, question.question(), question.category(),
-                    question.source(), question.externalId(), question.titleRegex(),
-                    question.headingContains(), question.mustContainTerms()));
+                    question.source(), question.product(), question.externalId(),
+                    question.titleRegex(), question.headingContains(), question.mustContainTerms()));
         }
         int version = raw.version() == null ? 1 : raw.version();
         return new EvalQuestionSet(version, questions);

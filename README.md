@@ -225,16 +225,38 @@ eigene Sitemap; dafür die PDFs/Redbooks nutzen.
 #### Evaluation
 
 `src/test/resources/eval/questions-ibm.yaml` enthält 10 produktübergreifende Fragen.
-Mit den vier oben geladenen PDFs (8.722 Chunks):
+Mit dem vollständigen Satz (23 PDFs, 30.417 IBM-Chunks, 31.249 Chunks inkl.
+Spring Boot):
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
-  --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm.yaml
+  --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm.yaml \
+  --kb.eval.mode=hybrid
 ```
 
-Ergebnis: Recall@10 0,900, MRR@10 0,900 (keyword). PDF-Abschnitte sind seitenbasiert
-(`Page N`); die Zitation bleibt `[doc_id:Lx-Ly]`.
+Ergebnis (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,703; p50 53 ms.
+Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,905.
+PDF-Abschnitte sind seitenbasiert (`Page N`); die Zitation bleibt `[doc_id:Lx-Ly]`.
+Der erste Hybrid-Call lädt das ONNX-Modell (~5 s), danach liegt p95 im
+zweistelligen Millisekundenbereich.
+
+Für PDF-lastige Produkte ist BM25 stärker als Vektoren. Deshalb gibt es
+produktspezifische RRF-Gewichte:
+
+```yaml
+kb:
+  search:
+    rrf-bm25-weight: 1.0          # Default (HTML/AsciiDoc)
+    rrf-bm25-weights:
+      db2: 5.0
+      cics: 5.0
+      cobol: 5.0
+      zos: 5.0
+```
+
+MCP-Aufrufe sollten bei bekanntem Produkt `product` setzen (`db2`, `cics`, `cobol`,
+`zos`, `spring-boot`), damit Filter und Gewicht greifen.
 
 ### Vektorsuche (optional)
 
@@ -280,7 +302,8 @@ Wichtige Felder:
 | `kb.embedding.threads` | `4` | ONNX `intra_op_num_threads` |
 | `kb.search.vector-top-k` | `50` | KNN-Kandidaten |
 | `kb.search.rrf-k` | `60` | RRF-Rank-Konstante |
-| `kb.search.rrf-bm25-weight` | `0.1` | BM25-Gewicht in der Fusion |
+| `kb.search.rrf-bm25-weight` | `1.0` | BM25-Gewicht in der Fusion (Default) |
+| `kb.search.rrf-bm25-weights` | leer | Produkt-Overrides, z. B. `db2: 5.0` |
 | `kb.search.rrf-vector-weight` | `1.0` | Vektor-Gewicht in der Fusion |
 
 Messwert auf 4 Kernen: ~7 Chunks/s für 350-Token-Passagen; 832 Chunks ≈ 2 min beim ersten
@@ -481,25 +504,21 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 
 | Metrik | keyword | hybrid | vector |
 |---|---|---|---|
-| Recall@10 | 0,967 | **1,000** | 1,000 |
-| MRR@10 | 0,808 | **0,950** | 0,933 |
-| p95-Latenz | 26 ms | ~70 ms | ~50 ms |
+| Recall@10 | 0,867 | 1,000 | **1,000** |
+| MRR@10 | 0,675 | 0,905 | **0,933** |
+| p95-Latenz | 32 ms | 82 ms | 63 ms |
 | Citation resolvable | 100 % | 100 % | 100 % |
 
-Aufteilung `identifier` / `en-natural` / `de-paraphrase`:
+Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
 
 | Modus | identifier | en-natural | de-paraphrase |
 |---|---|---|---|
-| keyword | 0,900 / 0,820 | 1,000 / 0,692 | 1,000 / 0,911 |
-| hybrid | 1,000 / 1,000 | 1,000 / 0,950 | 1,000 / 0,900 |
-| vector | 1,000 / 0,950 | 1,000 / 0,950 | 1,000 / 0,900 |
+| hybrid | 1,000 / 0,950 | 1,000 / 0,900 | 1,000 / 0,864 |
 
-Werte als `Recall@10 / MRR@10`. Die deutsche Paraphrase war die Lücke: mit
-Glossar-Expansion 1,00 Recall, mit Hybrid 0,90 MRR. `hybrid` gewinnt bei exakten
-Identifiern (MRR 1,000) und insgesamt (MRR 0,950). Default ist `hybrid` mit
-BM25-Gewicht 0,1; `keyword` bleibt der Fallback ohne Modell. Das 2-Chunk-Limit pro
-Dokument kostet in diesem Set keine Recall-Punkte mehr; `max-chunks-per-doc=5`
-ändert die Metriken nicht.
+Werte als `Recall@10 / MRR@10`, jeweils mit `product: spring-boot`. Die deutsche
+Paraphrase war die Lücke: mit Glossar-Expansion 1,00 Recall. Default ist `hybrid`
+mit BM25-Gewicht 1,0; `keyword` bleibt der Fallback ohne Modell. Das 2-Chunk-Limit
+pro Dokument kostet in diesem Set keine Recall-Punkte mehr.
 
 ## Betrieb
 

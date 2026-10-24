@@ -9,6 +9,14 @@ HOME_DIR="${KB_HOME:-$ROOT/data}"
 BASE="$HOME_DIR/ibm"
 SET="${1:-all}"
 
+case "$SET" in
+  all|db2|cobol|cics|zos) ;;
+  *)
+    echo "unknown set '$SET' (use all|db2|cobol|cics|zos)" >&2
+    exit 2
+    ;;
+esac
+
 fetch() {
   local set="$1" name="$2" url="$3"
   local dir="$BASE/$set"
@@ -73,10 +81,6 @@ case "$SET" in
     fetch zos zos_abcs_vol9.pdf \
       "https://www.redbooks.ibm.com/redbooks/pdfs/sg246989.pdf"
     ;;&
-  *)
-    echo "unknown set '$SET' (use all|db2|cobol|cics|zos)" >&2
-    exit 2
-    ;;
 esac
 
 echo

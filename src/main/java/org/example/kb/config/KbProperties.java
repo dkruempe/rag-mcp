@@ -1,7 +1,9 @@
 package org.example.kb.config;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.example.kb.domain.SourceKind;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -232,6 +234,7 @@ public class KbProperties {
         private int rrfK = 60;
         private double rrfBm25Weight = 1.0;
         private double rrfVectorWeight = 1.0;
+        private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private int maxChunksPerDoc = 2;
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
@@ -276,6 +279,16 @@ public class KbProperties {
 
         public void setRrfVectorWeight(double rrfVectorWeight) {
             this.rrfVectorWeight = rrfVectorWeight;
+        }
+
+        public Map<String, Double> getRrfBm25Weights() {
+            return rrfBm25Weights;
+        }
+
+        public void setRrfBm25Weights(Map<String, Double> rrfBm25Weights) {
+            this.rrfBm25Weights = rrfBm25Weights == null
+                    ? new LinkedHashMap<>()
+                    : new LinkedHashMap<>(rrfBm25Weights);
         }
 
         public int getMaxChunksPerDoc() {
