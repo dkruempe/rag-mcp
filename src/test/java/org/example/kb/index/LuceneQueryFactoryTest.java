@@ -1,0 +1,137 @@
+package org.example.kb.index;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.core.LowerCaseFilterFactory;
+import org.apache.lucene.analysis.custom.CustomAnalyzer;
+import org.apache.lucene.analysis.en.EnglishAnalyzer;
+import org.apache.lucene.analysis.miscellaneous.ASCIIFoldingFilterFactory;
+import org.apache.lucene.analysis.miscellaneous.PerFieldAnalyzerWrapper;
+import org.apache.lucene.analysis.standard.StandardTokenizerFactory;
+import org.apache.lucene.queryparser.classic.QueryParser;
+import org.apache.lucene.search.BooleanClause;
+import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.BoostQuery;
+import org.apache.lucene.search.PhraseQuery;
+import org.apache.lucene.search.Query;
+import org.apache.lucene.search.TermQuery;
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.SearchRequest;
+import org.junit.jupiter.api.Test;
+
+class LuceneQueryFactoryTest {
+
+    private final Analyzer analyzer = analyzer();
+    private final LuceneQueryFactory factory = new LuceneQueryFactory(analyzer, new KbProperties());
+
+    @Test
+    void exposesTechnicalPhrasesForLockTableQuestion() {
+        assertThat(factory.phrases(request("How do I lock a table explicitly?")))
+                .containsExactly("lock table");
+    }
+
+    @Test
+    void buildAddsBoostedPhraseQueriesForHeadingTitleAndBody() throws IOException {
+        Query query = factory.build(
+                request("How do I lock a table explicitly?"), QueryParser.Operator.AND);
+
+        List<PhraseQuery> phrases = phraseQueries(query);
+
+        assertThat(phrases).isNotEmpty();
+        assertThat(phrases).allSatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("lock", "table"));
+        assertThat(phrases).extracting(phrase -> phrase.getTerms()[0].field())
+                .contains(LuceneFields.HEADING_PATH, LuceneFields.TITLE, LuceneFields.BODY);
+        assertThat(boostsByField(query))
+                .containsEntry(LuceneFields.HEADING_PATH, 8.0f)
+                .containsEntry(LuceneFields.TITLE, 4.0f)
+                .containsEntry(LuceneFields.BODY, 2.0f);
+    }
+
+    @Test
+    void buildKeepsIdentifierMustClause() throws IOException {
+        Query query = factory.build(
+                request("How does EXEC CICS LINK work?"), QueryParser.Operator.AND);
+
+        assertThat(query).isInstanceOf(BooleanQuery.class);
+        BooleanQuery booleanQuery = (BooleanQuery) query;
+        assertThat(booleanQuery.clauses())
+                .filteredOn(clause -> clause.occur() == BooleanClause.Occur.MUST)
+                .anySatisfy(clause -> assertThat(identifierTerms(clause.query()))
+                        .contains("exec cics link"));
+        assertThat(factory.phrases(request("How does EXEC CICS LINK work?")))
+                .contains("exec cics link");
+    }
+
+    private static SearchRequest request(String query) {
+        return new SearchRequest(query, 5, "keyword", null, null, null, 200);
+    }
+
+    private static List<PhraseQuery> phraseQueries(Query query) {
+        List<PhraseQuery> phrases = new ArrayList<>();
+        collect(query, phrases);
+        return phrases;
+    }
+
+    private static void collect(Query query, List<PhraseQuery> phrases) {
+        if (query instanceof BoostQuery boost) {
+            collect(boost.getQuery(), phrases);
+        } else if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses().forEach(clause -> collect(clause.query(), phrases));
+        } else if (query instanceof PhraseQuery phrase) {
+            phrases.add(phrase);
+        }
+    }
+
+    private static Map<String, Float> boostsByField(Query query) {
+        Map<String, Float> boosts = new java.util.HashMap<>();
+        collectBoosts(query, boosts);
+        return boosts;
+    }
+
+    private static void collectBoosts(Query query, Map<String, Float> boosts) {
+        if (query instanceof BoostQuery boost) {
+            if (boost.getQuery() instanceof PhraseQuery phrase && phrase.getTerms().length > 0) {
+                boosts.put(phrase.getTerms()[0].field(), boost.getBoost());
+            }
+            collectBoosts(boost.getQuery(), boosts);
+        } else if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses().forEach(clause -> collectBoosts(clause.query(), boosts));
+        }
+    }
+
+    private static List<String> identifierTerms(Query query) {
+        List<String> terms = new ArrayList<>();
+        if (query instanceof BoostQuery boost) {
+            terms.addAll(identifierTerms(boost.getQuery()));
+        } else if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses()
+                    .forEach(clause -> terms.addAll(identifierTerms(clause.query())));
+        } else if (query instanceof TermQuery termQuery
+                && LuceneFields.IDENTIFIERS.equals(termQuery.getTerm().field())) {
+            terms.add(termQuery.getTerm().text());
+        }
+        return terms;
+    }
+
+    private static Analyzer analyzer() {
+        try {
+            Analyzer standard = CustomAnalyzer.builder()
+                    .withTokenizer(StandardTokenizerFactory.class)
+                    .addTokenFilter(LowerCaseFilterFactory.class)
+                    .addTokenFilter(ASCIIFoldingFilterFactory.class)
+                    .build();
+            return new PerFieldAnalyzerWrapper(standard,
+                    Map.of(LuceneFields.BODY_STEMMED, new EnglishAnalyzer()));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot create analyzer", e);
+        }
+    }
+}

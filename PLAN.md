@@ -723,6 +723,9 @@ query
   │    → exakter Boost auf identifiers
   ├─ Glossar-Expansion (term_alias, deutsch → englisch, produktbezogen; kein Sprachautomatismus)
   ├─ BM25-Teil:  MultiFieldQueryParser (title^3, heading_path^2, body^1, body_stemmed^0.5)
+  │    + Technische Phrasen (TechnicalPhraseExtractor: NFKC/lowercase, Stoppwörter,
+  │      2–3-Token-Phrasen wie „lock table“) als PhraseQuery SHOULD:
+  │      heading_path^8, title^4, body^2
   │    + Filter (product, lang, license_tag) → Top 50
   ├─ Vektor-Teil: Embedding der Query ("query: " Präfix bei e5) → KnnFloatVectorQuery → Top 50
   ├─ Fusion:     gewichtetes RRF, score = Σ w_i/(60 + rank_i); Default w=1.0,

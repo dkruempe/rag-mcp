@@ -1,0 +1,59 @@
+package org.example.kb.index;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Extracts short technical phrases from a natural-language question. Exact
+ * phrases in headings ("LOCK TABLE", "EXEC CICS LINK", "program object") are
+ * the strongest section signal in IBM manuals, but BM25 tokenizes them away.
+ * The extracted phrases are indexed as adjacent 2- and 3-token phrases.
+ */
+public final class TechnicalPhraseExtractor {
+
+    /** Question words and generic verbs that carry no section-level signal. */
+    private static final Set<String> STOPWORDS = Set.of(
+            "how", "do", "does", "i", "a", "an", "the", "is", "are", "what",
+            "to", "in", "of", "for", "with", "and", "or", "on", "at", "by",
+            "from", "as", "work", "works", "explicitly", "control", "data",
+            "pass", "managed", "mean", "means");
+
+    /** Anything that is not a letter or digit separates tokens (dots, slashes, dashes). */
+    private static final Pattern SEPARATOR = Pattern.compile("[^\\p{L}\\p{N}]+");
+
+    private static final int MAX_PHRASE_TOKENS = 3;
+
+    private TechnicalPhraseExtractor() {
+    }
+
+    /**
+     * Returns unique adjacent two- and three-token phrases in query order.
+     * Single tokens are skipped: they are already covered by the term query.
+     */
+    public static List<String> extract(String query) {
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+        String normalized = Normalizer.normalize(query, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT);
+        List<String> tokens = new ArrayList<>();
+        for (String token : SEPARATOR.split(normalized)) {
+            if (!token.isEmpty() && !STOPWORDS.contains(token)) {
+                tokens.add(token);
+            }
+        }
+
+        Set<String> phrases = new LinkedHashSet<>();
+        for (int size = 2; size <= MAX_PHRASE_TOKENS; size++) {
+            for (int start = 0; start + size <= tokens.size(); start++) {
+                phrases.add(String.join(" ", tokens.subList(start, start + size)));
+            }
+        }
+        return List.copyOf(phrases);
+    }
+}

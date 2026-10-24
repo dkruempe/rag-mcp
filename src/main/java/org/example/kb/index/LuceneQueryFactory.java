@@ -1,11 +1,15 @@
 package org.example.kb.index;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.TokenStream;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.queryparser.classic.MultiFieldQueryParser;
 import org.apache.lucene.queryparser.classic.ParseException;
@@ -13,17 +17,24 @@ import org.apache.lucene.queryparser.classic.QueryParser;
 import org.apache.lucene.search.BooleanClause;
 import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.BoostQuery;
+import org.apache.lucene.search.PhraseQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermQuery;
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SearchRequest;
 
 /**
- * Builds the BM25 query. Technical identifiers get an exact-match boost; product
- * and language become non-scoring filters. Everything else stays in Lucene's
+ * Builds the BM25 query. Technical identifiers get an exact-match boost; short
+ * technical phrases from the question get a phrase boost on title and heading
+ * so a generic prose chunk cannot outrank the exact section; product and
+ * language become non-scoring filters. Everything else stays in Lucene's
  * standard query parser so field boosts are visible in one place.
  */
 final class LuceneQueryFactory {
+
+    private static final float HEADING_PHRASE_BOOST = 8.0f;
+    private static final float TITLE_PHRASE_BOOST = 4.0f;
+    private static final float BODY_PHRASE_BOOST = 2.0f;
 
     private final Analyzer analyzer;
     private final boolean identifierBoost;
@@ -62,6 +73,14 @@ final class LuceneQueryFactory {
         BooleanQuery.Builder query = new BooleanQuery.Builder();
         query.add(parsed, BooleanClause.Occur.MUST);
 
+        // Phrases are pure boosts: they never exclude a document that the parsed
+        // query matches, they only lift chunks that repeat the exact wording.
+        for (String phrase : phrases(request)) {
+            addPhrase(query, LuceneFields.HEADING_PATH, phrase, HEADING_PHRASE_BOOST);
+            addPhrase(query, LuceneFields.TITLE, phrase, TITLE_PHRASE_BOOST);
+            addPhrase(query, LuceneFields.BODY, phrase, BODY_PHRASE_BOOST);
+        }
+
         if (identifierBoost) {
             if (!identifiers.isEmpty()) {
                 BooleanQuery.Builder identifierQuery = new BooleanQuery.Builder();
@@ -79,6 +98,45 @@ final class LuceneQueryFactory {
             query.add(filter, BooleanClause.Occur.FILTER);
         }
         return query.build();
+    }
+
+    /** Technical phrases derived from the question, in query order. */
+    List<String> phrases(SearchRequest request) {
+        return TechnicalPhraseExtractor.extract(request.query());
+    }
+
+    private void addPhrase(BooleanQuery.Builder query, String field, String phrase, float boost)
+            throws IOException {
+        PhraseQuery phraseQuery = phraseQuery(field, phrase);
+        if (phraseQuery != null) {
+            query.add(new BoostQuery(phraseQuery, boost), BooleanClause.Occur.SHOULD);
+        }
+    }
+
+    /**
+     * Builds a phrase with the field's own analyzer so tokens always match the
+     * indexed form (lowercase, ASCII folding, stemming for body_stemmed).
+     */
+    private PhraseQuery phraseQuery(String field, String phrase) throws IOException {
+        List<Term> terms = new ArrayList<>();
+        try (TokenStream stream = analyzer.tokenStream(field, phrase)) {
+            CharTermAttribute term = stream.addAttribute(CharTermAttribute.class);
+            stream.reset();
+            while (stream.incrementToken()) {
+                if (term.length() > 0) {
+                    terms.add(new Term(field, term.toString()));
+                }
+            }
+            stream.end();
+        }
+        if (terms.size() < 2) {
+            return null;
+        }
+        PhraseQuery.Builder builder = new PhraseQuery.Builder();
+        for (int position = 0; position < terms.size(); position++) {
+            builder.add(terms.get(position), position);
+        }
+        return builder.build();
     }
 
     /** Product/language/license filters shared by BM25 and vector retrieval. */
