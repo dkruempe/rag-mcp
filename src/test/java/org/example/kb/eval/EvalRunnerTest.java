@@ -118,6 +118,7 @@ class EvalRunnerTest {
         assertThat(report.citationResolvable()).isEqualTo(1);
         assertThat(report.termChecked()).isEqualTo(1);
         assertThat(report.termMatched()).isEqualTo(1);
+        assertThat(report.warmupMs()).isGreaterThanOrEqualTo(0);
         assertThat(report.results()).filteredOn(result -> result.status() == EvalReport.Status.HIT)
                 .singleElement()
                 .satisfies(result -> {
@@ -130,7 +131,7 @@ class EvalRunnerTest {
                 .satisfies(result -> assertThat(result.reason()).contains("unknown source"));
         assertThat(report.categories()).extracting(EvalReport.CategoryMetrics::category)
                 .containsExactlyInAnyOrder("en-natural", "de-paraphrase");
-        verify(search, times(2)).search(any(SearchRequest.class));
+        verify(search, times(3)).search(any(SearchRequest.class));
     }
 
     @Test

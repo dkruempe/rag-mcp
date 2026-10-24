@@ -62,6 +62,7 @@ kb:
     top-k: 10
     snippet-tokens: 1000
     mode: ${KB_EVAL_MODE:keyword}
+    warmup: ${KB_EVAL_WARMUP:true}
     # output-dir defaults to ${kb.home}/eval
   sources: []
 

@@ -566,6 +566,7 @@ public class KbProperties {
         private int snippetTokens = 1000;
         private String mode = "keyword";
         private String outputDir;
+        private boolean warmup = true;
 
         public String getFile() {
             return file;
@@ -605,6 +606,14 @@ public class KbProperties {
 
         public void setOutputDir(String outputDir) {
             this.outputDir = outputDir;
+        }
+
+        public boolean isWarmup() {
+            return warmup;
+        }
+
+        public void setWarmup(boolean warmup) {
+            this.warmup = warmup;
         }
     }
 

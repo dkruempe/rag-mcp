@@ -93,6 +93,9 @@ public class EvalRunner {
                 : properties.getEval().getMode().strip().toLowerCase(java.util.Locale.ROOT);
 
         Map<String, Resolution> resolutions = new HashMap<>();
+        for (EvalQuestion question : questionSet.questions()) {
+            resolutions.computeIfAbsent(resolutionKey(question), key -> resolve(question));
+        }
         List<EvalReport.QuestionResult> results = new ArrayList<>();
         List<Integer> validRanks = new ArrayList<>();
         List<Long> latencies = new ArrayList<>();
@@ -101,6 +104,25 @@ public class EvalRunner {
         long termChecked = 0;
         long termMatched = 0;
         String effectiveMode = mode;
+
+        long warmupMs = 0;
+        if (properties.getEval().isWarmup()) {
+            EvalQuestion warmupQuestion = questionSet.questions().stream()
+                    .filter(question -> resolutions.get(resolutionKey(question)).valid())
+                    .findFirst()
+                    .orElse(null);
+            String warmupQuery = warmupQuestion == null ? "warmup" : warmupQuestion.question();
+            String warmupProduct = warmupQuestion == null ? null : warmupQuestion.product();
+            long warmupStart = System.nanoTime();
+            try {
+                searchService.search(new SearchRequest(
+                        warmupQuery, topK, mode, warmupProduct, null, null, snippetTokens));
+            } catch (RuntimeException e) {
+                log.warn("Eval warmup failed (continuing): {}", e.getMessage());
+            }
+            warmupMs = (System.nanoTime() - warmupStart) / 1_000_000;
+            log.info("Eval warmup completed in {} ms (excluded from p50/p95)", warmupMs);
+        }
 
         for (EvalQuestion question : questionSet.questions()) {
             Resolution resolution = resolutions.computeIfAbsent(
@@ -176,6 +198,7 @@ public class EvalRunner {
                 RetrievalMetrics.mrr(validRanks),
                 RetrievalMetrics.percentile(latencies, 50),
                 RetrievalMetrics.percentile(latencies, 95),
+                warmupMs,
                 citationChecked,
                 citationResolvable,
                 termChecked,

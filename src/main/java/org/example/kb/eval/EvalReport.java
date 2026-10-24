@@ -19,6 +19,7 @@ public record EvalReport(
         double mrrAtK,
         long p50LatencyMs,
         long p95LatencyMs,
+        long warmupMs,
         long citationChecked,
         long citationResolvable,
         long termChecked,
@@ -78,6 +79,7 @@ public record EvalReport(
         out.append("| MRR@").append(topK).append(" | ").append(decimal(mrrAtK)).append(" |\n");
         out.append("| p50 latency | ").append(p50LatencyMs).append(" ms |\n");
         out.append("| p95 latency | ").append(p95LatencyMs).append(" ms |\n");
+        out.append("| warmup (excluded) | ").append(warmupMs).append(" ms |\n");
         out.append("| Citation resolvable | ").append(percent(citationRate()))
                 .append(" (").append(citationResolvable).append('/').append(citationChecked)
                 .append(") |\n");
