@@ -38,7 +38,7 @@ kb:
     commit-interval: 5
     write-pause-ms: 0
     max-parallel-fetches: 6
-    user-agent: "kb-ingest/0.1 (local knowledge base)"
+    user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
   mcp:
     transport: ${KB_MCP_TRANSPORT:streamable-http}
     host: ${KB_MCP_HOST:127.0.0.1}

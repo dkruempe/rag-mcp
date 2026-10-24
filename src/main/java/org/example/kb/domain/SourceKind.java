@@ -5,5 +5,6 @@ public enum SourceKind {
     CONFLUENCE,
     PDF_DIR,
     HTML_DIR,
-    GIT_REPO
+    GIT_REPO,
+    IBM_DOCS
 }

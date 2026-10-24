@@ -1,0 +1,26 @@
+# Public IBM manuals, downloaded with scripts/download-ibm-manuals.sh.
+# Run every source: --kb.mode=batch (without --kb.source).
+kb:
+  embedding:
+    enabled: false
+  sources:
+    - kind: PDF_DIR
+      name: ibm-db2
+      baseUri: ${KB_HOME:./data}/ibm/db2
+      licenseTag: IBM_COPYRIGHT
+      configJson: '{"product":"db2","version":"11.5","lang":"en","recursive":true}'
+    - kind: PDF_DIR
+      name: ibm-cobol
+      baseUri: ${KB_HOME:./data}/ibm/cobol
+      licenseTag: IBM_COPYRIGHT
+      configJson: '{"product":"cobol","version":"6.4","lang":"en","recursive":true}'
+    - kind: PDF_DIR
+      name: ibm-cics
+      baseUri: ${KB_HOME:./data}/ibm/cics
+      licenseTag: IBM_COPYRIGHT
+      configJson: '{"product":"cics","version":"5.6","lang":"en","recursive":true}'
+    - kind: PDF_DIR
+      name: ibm-zos
+      baseUri: ${KB_HOME:./data}/ibm/zos
+      licenseTag: IBM_COPYRIGHT
+      configJson: '{"product":"zos","version":"3.1","lang":"en","recursive":true}'

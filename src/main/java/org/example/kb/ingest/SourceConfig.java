@@ -25,7 +25,11 @@ public record SourceConfig(
         String tokenEnv,
         Boolean incremental,
         String cql,
-        Integer pageSize) {
+        Integer pageSize,
+        String sitemap,
+        Integer maxPages,
+        Integer requestDelayMs,
+        String userAgent) {
 
     public SourceConfig {
         if (lang == null || lang.isBlank()) {
@@ -67,13 +71,19 @@ public record SourceConfig(
         if (pageSize == null || pageSize < 1) {
             pageSize = 100;
         }
+        if (maxPages == null || maxPages < 0) {
+            maxPages = 0;
+        }
+        if (requestDelayMs == null || requestDelayMs < 0) {
+            requestDelayMs = 1000;
+        }
     }
 
     /** Backwards-compatible constructor for sources without repository options. */
     public SourceConfig(String product, String version, String lang, String mainSelector,
             String includeGlob, String excludeGlob, Boolean recursive) {
         this(product, version, lang, mainSelector, includeGlob, excludeGlob, recursive,
-                null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public boolean recursiveEnabled() {
@@ -94,6 +104,20 @@ public record SourceConfig(
 
     public int pageSizeOrDefault() {
         return pageSize == null ? 100 : pageSize;
+    }
+
+    public int maxPagesOrDefault() {
+        return maxPages == null ? 0 : maxPages;
+    }
+
+    public long requestDelayMillis() {
+        return requestDelayMs == null ? 1000L : requestDelayMs;
+    }
+
+    public String userAgentOrDefault() {
+        return userAgent == null || userAgent.isBlank()
+                ? "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
+                : userAgent;
     }
 
     public static SourceConfig defaults() {

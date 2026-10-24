@@ -10,8 +10,9 @@ Der durchgängige vertikale Pfad steht:
 
 - **Persistenz:** Derby-Schema, idempotenter Schema-Bootstrap, Spring-Batch-JobRepository.
 - **Ingestion:** Dateisystem-Connectoren für HTML und PDF, Git-Repository-Connector für
-  öffentliche Repos (GitHub/GitLab, AsciiDoc/Markdown/HTML/PDF) sowie Confluence
-  Data Center/Server (REST v1, inkrementell per CQL), Normalisierung,
+  öffentliche Repos (GitHub/GitLab, AsciiDoc/Markdown/HTML/PDF), Confluence
+  Data Center/Server (REST v1, inkrementell per CQL) sowie IBM-Docs-Sitemaps und
+  IBM-PDF-Handbücher (Db2, CICS, z/OS, COBOL), Normalisierung,
   struktur-bewusster Chunker, content-addressed Raw-Blobs, Hash-basierte Idempotenz,
   Löschungserkennung.
 - **Suche:** Lucene-10 mit BM25 (Identifier-Boost `SQLCODE -803`, `DFHENTER`, `EXEC CICS …`),
@@ -25,8 +26,7 @@ Der durchgängige vertikale Pfad steht:
 - **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`; Health-Endpoint;
   Lucene-Rebuild aus Derby mit atomarem Verzeichnis-Swap.
 
-Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): IBM-Offline-Import,
-Admin-Tool `kb_ingest`.
+Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Admin-Tool `kb_ingest`.
 
 ## Voraussetzungen
 
@@ -172,6 +172,69 @@ Danach `--kb.mode=serve` starten und `kb_search` mit z. B. `mod_rewrite` oder
 `SSL certificate` testen. `auth: none` funktioniert nur bei Instanzen, die anonymes
 Lesen erlauben. Kein Crawl: der Connector liest die Seiten über die API, gedrosselt
 durch den Batch-Commit-Intervall.
+
+### IBM-Dokumentation (Db2, CICS, z/OS, COBOL)
+
+Zwei Wege:
+
+1. **PDF-Handbücher (empfohlen, stabil):** öffentliche IBM-PDFs herunterladen und als
+   `PDF_DIR` registrieren. Der Downloader legt sie unter `data/ibm/<produkt>/` ab.
+2. **IBM Docs Sitemap (`IBM_DOCS`):** offizielle `sitemap.xml` je Produkt, inkrementell
+   über `lastmod`. IBM drosselt/blocket nach Bursts; Default ist 1 Request/s. Für
+   Bulk-Import ist der PDF-Weg oder IBM Documentation Offline besser.
+
+```bash
+scripts/download-ibm-manuals.sh all      # oder db2, cobol, cics, zos
+
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch
+```
+
+Enthalten: Db2 11.5 (SQL Reference, Commands, Config, Performance, Security, …),
+Enterprise COBOL 6.4 (Programming Guide, Language Reference), CICS TS 5.6
+(Application Programming, Resource Reference, Configuring, Intercommunication,
+Security, Performance) plus Redbooks, z/OS 3.1 (Program Management) plus Redbooks.
+IBM-Texte sind urheberrechtlich geschützt: `licenseTag: IBM_COPYRIGHT`, nur intern,
+keine Weitergabe.
+
+#### Live-Import per Sitemap
+
+```yaml
+- kind: IBM_DOCS
+  name: ibm-db2
+  baseUri: https://www.ibm.com/docs/en/db2/11.5.x
+  licenseTag: IBM_COPYRIGHT
+  configJson: >-
+    {"sitemap":"https://www.ibm.com/docs/en/SSEPGG_11.5.0/0/sitemap.xml",
+     "product":"db2","version":"11.5","lang":"en",
+     "maxPages":0,"requestDelayMs":1000,"incremental":true,
+     "userAgent":"kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"}
+```
+
+| Produkt | Sitemap |
+|---|---|
+| Db2 11.5 | `.../SSEPGG_11.5.0/0/sitemap.xml` (13.104 Seiten) |
+| COBOL 6.4 | `.../SS6SG3_6.4.0/0/sitemap.xml` (2.358 Seiten) |
+| z/OS 3.1 | `.../SSLTBW_3.1.0/{0..9}/sitemap.xml` (sehr groß) |
+
+`maxPages` begrenzt nur den Fetch, nicht den ID-Sweep — für Tests und inkrementelle
+Läufe. Ohne `contact:` in der User-Agent antwortet IBM mit 403. CICS hat aktuell keine
+eigene Sitemap; dafür die PDFs/Redbooks nutzen.
+
+#### Evaluation
+
+`src/test/resources/eval/questions-ibm.yaml` enthält 10 produktübergreifende Fragen.
+Mit den vier oben geladenen PDFs (8.722 Chunks):
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm.yaml
+```
+
+Ergebnis: Recall@10 0,900, MRR@10 0,900 (keyword). PDF-Abschnitte sind seitenbasiert
+(`Page N`); die Zitation bleibt `[doc_id:Lx-Ly]`.
 
 ### Vektorsuche (optional)
 
@@ -457,8 +520,10 @@ Backup: Derby online sichern, Lucene **nicht** mitsichern. Nach einem Restore de
   es bei BM25. Der erste Indexaufbau embedded den gesamten Korpus (CPU-gebunden).
 - Die Glossar-Expansion deckt häufige Fachbegriffe; projektspezifische Synonyme müssen in
   `term_alias` ergänzt werden.
-- Connectoren: lokale HTML-/PDF-Verzeichnisse, öffentliche Git-Repos und Confluence
-  Data Center/Server. IBM-Offline-Import folgt.
+- Connectoren: lokale HTML-/PDF-Verzeichnisse, öffentliche Git-Repos, Confluence
+  Data Center/Server, IBM Docs (Sitemap) und IBM-PDF-Handbücher.
+- IBM Live-Docs drosseln nach Bursts; der PDF-Weg ist für Bulk-Importe stabiler.
+  IBM Documentation Offline lässt sich als extrahiertes `HTML_DIR` einlesen.
 - Confluence: REST v1, keine Anhänge/Bilder, keine Kommentare; exotische Makros werden
   entfernt statt gerendert.
 - AsciiDoc-Includes/Partials und `include-code` werden ignoriert (Prosa und lokale Blöcke

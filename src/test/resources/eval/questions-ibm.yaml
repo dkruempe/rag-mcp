@@ -1,0 +1,73 @@
+# Cross-product retrieval checks for the public IBM PDF corpus.
+# Run with: --kb.eval.file=src/test/resources/eval/questions-ibm.yaml
+version: 1
+questions:
+  - id: db2-lock-table
+    question: "How do I lock a table explicitly?"
+    category: en-natural
+    source: ibm-db2
+    title_regex: ".*SQL Reference.*"
+    must_contain_terms: ["LOCK TABLE"]
+
+  - id: db2-sqlcode-803
+    question: "What does SQLCODE -803 mean?"
+    category: identifier
+    source: ibm-db2
+    title_regex: ".*SQL Reference.*"
+    must_contain_terms: ["SQLCODE"]
+
+  - id: db2-merge
+    question: "How do I merge rows into a table?"
+    category: en-natural
+    source: ibm-db2
+    title_regex: ".*SQL Reference.*"
+    must_contain_terms: ["MERGE"]
+
+  - id: cics-link
+    question: "How does EXEC CICS LINK work?"
+    category: identifier
+    source: ibm-cics
+    title_regex: ".*Developing CICS Applications.*"
+    must_contain_terms: ["LINK"]
+
+  - id: cics-return
+    question: "How do I return control from a CICS program?"
+    category: en-natural
+    source: ibm-cics
+    title_regex: ".*Developing CICS Applications.*"
+    must_contain_terms: ["RETURN"]
+
+  - id: cics-commarea
+    question: "How do I pass data with DFHCOMMAREA?"
+    category: identifier
+    source: ibm-cics
+    title_regex: ".*Developing CICS Applications.*"
+    must_contain_terms: ["DFHCOMMAREA"]
+
+  - id: cobol-initialize
+    question: "How do I initialize a COBOL data item?"
+    category: en-natural
+    source: ibm-cobol
+    title_regex: ".*Language Reference.*"
+    must_contain_terms: ["INITIALIZE"]
+
+  - id: cobol-evaluate
+    question: "How does the EVALUATE statement work?"
+    category: en-natural
+    source: ibm-cobol
+    title_regex: ".*Language Reference.*"
+    must_contain_terms: ["EVALUATE"]
+
+  - id: zos-program-management
+    question: "How are load modules managed in z/OS?"
+    category: en-natural
+    source: ibm-zos
+    title_regex: ".*Program Management.*"
+    must_contain_terms: ["load module"]
+
+  - id: zos-program-object
+    question: "What is a z/OS program object?"
+    category: en-natural
+    source: ibm-zos
+    title_regex: ".*Program Management.*"
+    must_contain_terms: ["program object"]

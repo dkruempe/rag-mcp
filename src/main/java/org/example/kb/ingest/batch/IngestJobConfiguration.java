@@ -15,7 +15,10 @@ import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
 import org.example.kb.store.SourceRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
+import org.springframework.batch.core.SkipListener;
 import org.springframework.batch.core.Step;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.launch.support.RunIdIncrementer;
@@ -31,6 +34,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
 public class IngestJobConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(IngestJobConfiguration.class);
 
     @Bean
     public Job ingestJob(JobRepository jobRepository,
@@ -101,6 +106,12 @@ public class IngestJobConfiguration {
                 .skip(MalformedDocumentException.class)
                 .skip(ConnectorException.class)
                 .skip(UnsupportedOperationException.class)
+                .listener(new SkipListener<DocumentRecord, IngestOutcome>() {
+                    @Override
+                    public void onSkipInProcess(DocumentRecord item, Throwable throwable) {
+                        log.warn("Skipping document {}: {}", item.externalId(), throwable.getMessage());
+                    }
+                })
                 .build();
     }
 
