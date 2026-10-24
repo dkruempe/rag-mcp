@@ -1,5 +1,6 @@
 package org.example.kb.ingest.batch;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -28,6 +29,7 @@ import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.batch.repeat.RepeatStatus;
 
 class DiscoverTaskletTest {
 
@@ -97,11 +99,12 @@ class DiscoverTaskletTest {
     }
 
     @Test
-    void zeroCandidatesFailsTheJob() {
+    void zeroCandidatesFailsTheJobWhenKnowledgeBaseIsEmpty() {
         when(sources.findByName("confluence")).thenReturn(Optional.of(source));
         when(connectors.connectorFor(SourceKind.CONFLUENCE)).thenReturn(connector);
         when(connector.discover(source)).thenReturn(Discovery.complete(List.of()));
         when(documents.findExternalIdsBySource(1L)).thenReturn(List.of());
+        when(documents.count()).thenReturn(0L);
 
         DiscoverTasklet tasklet = new DiscoverTasklet(
                 sources, connectors, documents, chunks, sections, "confluence");
@@ -109,6 +112,20 @@ class DiscoverTaskletTest {
         assertThatThrownBy(() -> tasklet.execute(null, null))
                 .isInstanceOf(NoWorkException.class)
                 .hasMessageContaining("0 candidates");
+    }
+
+    @Test
+    void zeroCandidatesIsNoOpWhenKnowledgeBaseAlreadyHasDocuments() {
+        when(sources.findByName("confluence")).thenReturn(Optional.of(source));
+        when(connectors.connectorFor(SourceKind.CONFLUENCE)).thenReturn(connector);
+        when(connector.discover(source)).thenReturn(Discovery.complete(List.of()));
+        when(documents.findExternalIdsBySource(1L)).thenReturn(List.of());
+        when(documents.count()).thenReturn(12L);
+
+        DiscoverTasklet tasklet = new DiscoverTasklet(
+                sources, connectors, documents, chunks, sections, "confluence");
+
+        assertThat(tasklet.execute(null, null)).isEqualTo(RepeatStatus.FINISHED);
     }
 
     private static IngestCandidate candidate(String id) {

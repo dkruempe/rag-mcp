@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Optional;
 
 import org.example.kb.config.KbRuntime;
+import org.example.kb.config.KbInstanceLockException;
 import org.example.kb.config.ModeRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -33,7 +34,13 @@ public class KbApplication {
             return;
         }
 
-        KbRuntime.prepare(args);
+        try {
+            KbRuntime.prepare(args);
+        } catch (KbInstanceLockException e) {
+            System.err.println(e.getMessage());
+            System.exit(2);
+            return;
+        }
 
         WebApplicationType webType = KbRuntime.isWebMode(mode) ? WebApplicationType.SERVLET
                 : WebApplicationType.NONE;

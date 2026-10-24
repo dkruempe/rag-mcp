@@ -133,7 +133,6 @@ public final class KbRuntime {
         try {
             instanceLock = KbInstanceLock.acquire(homePath);
         } catch (KbInstanceLockException e) {
-            System.err.println(e.getMessage());
             throw e;
         }
     }

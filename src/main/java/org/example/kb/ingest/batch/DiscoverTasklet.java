@@ -67,11 +67,16 @@ public class DiscoverTasklet implements Tasklet {
             candidates += discoverSource(source);
         }
         if (candidates == 0) {
-            log.warn("No candidates found in {} selected source(s) (source filter: {})",
-                    selected.size(), sourceName);
-            throw new NoWorkException("Discovery found 0 candidates in " + selected.size()
-                    + " selected source(s) (source filter: " + filterDescription()
-                    + "). Check the source connector configuration and whether upstream is reachable.");
+            if (documents.count() == 0) {
+                log.warn("No candidates found in {} selected source(s) (source filter: {})",
+                        selected.size(), sourceName);
+                throw new NoWorkException("Discovery found 0 candidates in " + selected.size()
+                        + " selected source(s) (source filter: " + filterDescription()
+                        + ") and the knowledge base is empty. Check the source connector "
+                        + "configuration and whether upstream is reachable.");
+            }
+            log.info("No candidates changed in {} selected source(s) (source filter: {}); "
+                    + "existing documents remain ACTIVE", selected.size(), sourceName);
         }
         return RepeatStatus.FINISHED;
     }
