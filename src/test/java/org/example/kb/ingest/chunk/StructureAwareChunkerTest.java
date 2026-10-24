@@ -109,6 +109,20 @@ class StructureAwareChunkerTest {
     }
 
     @Test
+    void skipsEmptySectionsButKeepsTheirHeadingPathForChildren() {
+        NormDoc doc = doc("Manual",
+                section(1, "Chapter", prose("alpha beta gamma")),
+                new NormSection(2, "Empty", "anchor-empty", null, null, List.of()),
+                section(3, "Leaf", prose("delta epsilon zeta")));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks).extracting(ChunkDraft::sectionOrdinal).containsExactly(0, 2);
+        assertThat(chunks.get(1).headingPath()).isEqualTo("Manual > Chapter > Empty > Leaf");
+    }
+
+    @Test
     void keepsOversizedCodeInOneFencedChunk() {
         String codeText = "x".repeat(600);
         NormDoc doc = doc("Manual",

@@ -25,10 +25,12 @@ import java.util.Set;
 /**
  * Parser for text-based PDF documents.
  *
- * <p>Each usable page becomes one level-1 section named {@code "Page N"}. Text
- * is extracted with {@link PDFTextStripper} in positional (top-to-bottom,
- * left-to-right) order. Repeated running headers and footers are removed
- * before the page is split into paragraphs on blank lines.</p>
+ * <p>If the PDF has a usable outline, its bookmarks become hierarchical
+ * sections (see {@link PdfOutlineParser}); otherwise each usable page becomes
+ * one level-1 section named {@code "Page N"}. Text is extracted with
+ * {@link PDFTextStripper} in positional (top-to-bottom, left-to-right) order.
+ * Repeated running headers and footers are removed before the page is split
+ * into paragraphs on blank lines.</p>
  *
  * <p>Pages with fewer than {@value #MIN_PAGE_CHARACTERS} non-whitespace
  * characters are treated as scanned/image-only and skipped, but the original
@@ -74,20 +76,10 @@ public class PdfDocumentParser implements DocumentParser {
                 pageLines = removeRepeatedHeaderFooterLines(pageLines, runningLines);
             }
 
-            List<NormSection> sections = new ArrayList<>();
-            for (int page = 1; page <= pageLines.size(); page++) {
-                String pageText = String.join("\n", pageLines.get(page - 1));
-                if (countNonWhitespace(pageText) < MIN_PAGE_CHARACTERS) {
-                    continue;
-                }
-                List<NormBlock> blocks = paragraphs(pageText);
-                if (blocks.isEmpty()) {
-                    continue;
-                }
-                sections.add(new NormSection(1, "Page " + page, "page-" + page, page, page, blocks));
-            }
+            List<List<NormBlock>> pageBlocks = pageBlocks(pageLines);
+            List<NormSection> sections = buildSections(pdf, title, pageBlocks);
 
-            if (sections.isEmpty()) {
+            if (sections.stream().noneMatch(section -> !section.blocks().isEmpty())) {
                 throw new MalformedDocumentException("PDF contains no extractable text (scanned?)");
             }
 
@@ -118,6 +110,50 @@ public class PdfDocumentParser implements DocumentParser {
         stripper.setStartPage(page);
         stripper.setEndPage(page);
         return stripper.getText(pdf);
+    }
+
+    /**
+     * Splits every page into paragraph blocks. Scanned pages keep an empty
+     * block list so that the page numbering stays intact.
+     */
+    private List<List<NormBlock>> pageBlocks(List<List<String>> pageLines) {
+        List<List<NormBlock>> pageBlocks = new ArrayList<>(pageLines.size());
+        for (List<String> lines : pageLines) {
+            String pageText = String.join("\n", lines);
+            if (countNonWhitespace(pageText) < MIN_PAGE_CHARACTERS) {
+                pageBlocks.add(List.of());
+                continue;
+            }
+            pageBlocks.add(paragraphs(pageText));
+        }
+        return pageBlocks;
+    }
+
+    private List<NormSection> buildSections(
+            PDDocument pdf, String title, List<List<NormBlock>> pageBlocks) {
+
+        List<PdfOutlineParser.OutlineEntry> entries = PdfOutlineParser.readEntries(pdf);
+        if (!entries.isEmpty()) {
+            List<NormSection> outlineSections =
+                    PdfOutlineParser.toSections(entries, title, pageBlocks.size(), pageBlocks);
+            if (!outlineSections.isEmpty()) {
+                return outlineSections;
+            }
+        }
+        return pageSections(pageBlocks);
+    }
+
+    /** Fallback: one level-1 section per usable page. */
+    private List<NormSection> pageSections(List<List<NormBlock>> pageBlocks) {
+        List<NormSection> sections = new ArrayList<>();
+        for (int page = 1; page <= pageBlocks.size(); page++) {
+            List<NormBlock> blocks = pageBlocks.get(page - 1);
+            if (blocks.isEmpty()) {
+                continue;
+            }
+            sections.add(new NormSection(1, "Page " + page, "page-" + page, page, page, blocks));
+        }
+        return sections;
     }
 
     private String resolveTitle(PDDocument pdf, IngestCandidate candidate) {

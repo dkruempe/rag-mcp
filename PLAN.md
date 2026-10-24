@@ -540,7 +540,7 @@ spring:
 | **Spring Boot Docs** | JGit-Clone der AsciiDoc-Quellen (`documentation/spring-boot-docs/src/docs/antora`) | Struktur, Code-Blöcke, Apache-2.0. **Ist:** Kandidaten werden nach Pfad sortiert; eine Nav-Datei als Reihenfolge ist nicht implementiert. HTML-Sitemap-Fallback fehlt. |
 | **IBM Docs (Db2, CICS, COBOL, z/OS)** | Pro Produkt eine Sitemap-URL, die in `configJson.sitemap` konfiguriert wird; HTML-Topics | `ibm.com/docs` blockt Bots (403). **Nicht umgehen.** Keine offizielle API (`/docs/api` per robots.txt gesperrt). **Ist:** Sitemap wird nicht automatisch aus `{lib}/0` abgeleitet; IBM Documentation Offline/EULA-Import und Redbooks-Import fehlen. |
 | **Confluence** | REST **v1**: `/rest/api/content?spaceKey=…`, Suche über `/rest/api/content/search`; Pagination `start`/`limit` | `body.storage` (kanonisch) statt `body.view`; 429 + `Retry-After` respektieren; PAT für Data Center/Server. **Ist:** Cloud-Auth (Basic+API-Token), v2-Cursor-Pagination und `version.number`-Änderungserkennung fehlen; jeder Lauf macht einen vollständigen ID-Sweep. |
-| **Interne PDFs** | Dateiverzeichnis (`*.pdf`) | PDFBox 3 `Loader.loadPDF`, `setSortByPosition(true)`; **Ist:** pro Seite eine Level-1-Section `Page N`, Outline/Bookmarks noch nicht ausgewertet (§6.5, offen); Scans (< 100 Zeichen/Seite) werden übersprungen, ohne OCR-Flag. |
+| **Interne PDFs** | Dateiverzeichnis (`*.pdf`) | PDFBox 3 `Loader.loadPDF`, `setSortByPosition(true)`; Outline/Bookmarks als Heading-Pfad (§6.5), sonst pro Seite eine Level-1-Section `Page N`; Scans (< 100 Zeichen/Seite) werden übersprungen, ohne OCR-Flag. |
 | **Interne HTMLs** | Dateiverzeichnis | jsoup mit seitenspezifischem Selektor (`article`, `main`, `[role=main]`), Boilerplate entfernen. **Ist:** kein Intranet-URL-/Sitemap-Crawl. |
 
 **Änderungserkennung.** Reihenfolge: `ETag` → `Last-Modified` → `content_hash`. **Ist:**
@@ -579,9 +579,10 @@ Regeln (Zielbild, mit Ist-Stand):
 
 ### 6.5 PDF-Outline/Bookmarks als Heading-Pfad
 
-**Status: offen (P3).** Der aktuelle Parser (`PdfDocumentParser`) erzeugt pro Seite genau eine
-Level-1-Section (`"Page N"`). Die folgende Outline-Auswertung ist Zielbild, noch nicht
-implementiert; es gibt weder `PDDocumentOutline`-Nutzung noch `page_from`/`page_to`-Bereiche.
+**Status: umgesetzt (P3, Code).** `PdfOutlineParser` liest `PDDocumentOutline` rekursiv und
+`PdfDocumentParser` erzeugt daraus hierarchische Sections mit `page_from`/`page_to`. Ohne
+brauchbare Outline bleibt es beim `Page N`-Fallback. Offen: Messung von MRR/Recall auf
+`questions-ibm.yaml` und Stichproben an echten IBM-PDFs (§6.5 Akzeptanzkriterien 3–5).
 
 **Problem.** Damit ist `heading_path` bei PDFs wertlos: Der Boost 2.0 aus §7.1 greift nie,
 Snippets zeigen nur Seitenzahlen, `kb_get_document` kann nicht nach Kapiteln navigieren, und
@@ -621,14 +622,15 @@ PDDocumentOutline outline = pdf.getDocumentCatalog().getDocumentOutline();
 1. Outline-Tiefensuche in Dokumentreihenfolge; pro Eintrag `pageFrom` = Zielseite,
    `pageTo` = Seite vor dem nächsten Eintrag gleicher oder höherer Ebene (sonst PDF-Ende).
 2. Text wird weiterhin **seitenweise** extrahiert. Die Blöcke einer Seite gehören dem
-   tiefsten Outline-Eintrag, der auf dieser Seite beginnt; bei mehreren Einträgen auf
-   derselben Seite (z. B. Kapitel und erster Abschnitt) gewinnt der letzte/detiefste.
+   tiefsten Outline-Eintrag, der auf dieser Seite gilt (begonnener Bereich); bei mehreren
+   Einträgen, die auf derselben Seite beginnen (z. B. Kapitel und erster Abschnitt), gewinnt
+   der letzte/detiefste. Vorfahren ohne eigene Seiten behalten `blocks = []`.
 3. Fehlende Vorfahren werden als **leere Sections** eingefügt (`blocks = []`). Sie erzeugen
    keine Chunks (`StructureAwareChunker` überspringt sie), halten aber den Heading-Stack von
    `HeadingPaths` intakt. Ohne sie würde ein Sprung von Level 1 auf Level 3 die Kapitelzeile
    verlieren.
-4. Seiten ohne Outline-Treffer (Cover, Index, Lücken) bleiben `Page N` auf Level 1. Es werden
-   keine Kapitel erfunden.
+4. Seiten ohne Outline-Treffer (Cover, Inhaltsverzeichnis vor dem ersten Bookmark, Lücken)
+   bleiben `Page N` auf Level 1. Es werden keine Kapitel erfunden.
 5. `page_from`/`page_to` werden erstmals wirklich gefüllt; die bestehende Section-Tabelle
    trägt sie bereits.
 
@@ -636,7 +638,7 @@ PDDocumentOutline outline = pdf.getDocumentCatalog().getDocumentOutline();
 
 ```
 document.title = "IBM Db2 V11.5: SQL Reference"
-section[..] level=2 heading="Statements"           blocks=[]      page 400..500
+section[..] level=2 heading="Statements"           blocks=[...]   page 400..500
 section[..] level=3 heading="LOCK TABLE"           blocks=[...]   page 412..412
 heading_path = "IBM Db2 V11.5: SQL Reference > Statements > LOCK TABLE"
 ```
@@ -662,20 +664,20 @@ wiederholt.
 
 **Akzeptanzkriterien.**
 
-- [ ] Fixture-PDF mit 3-Ebenen-Outline liefert die erwarteten `heading_path`-Werte und
-      Seitenbereiche; leere Vorfahren erzeugen keine Chunks.
-- [ ] PDF ohne Outline, mit defekten Zielen und mit doppelten Titeln fällt sauber zurück
-      bzw. disambiguiert über den Pfad.
+- [x] Fixture-PDF mit 3-Ebenen-Outline liefert die erwarteten `heading_path`-Werte und
+      Seitenbereiche; leere Vorfahren erzeugen keine Chunks (`PdfOutlineParserTest`).
+- [x] PDF ohne Outline, mit defekten Zielen und mit doppelten Titeln fällt sauber zurück
+      bzw. disambiguiert über den Pfad (`PdfOutlineParserTest`).
 - [ ] Zweiter Ingestion-Lauf ist idempotent (keine neuen Chunks/Revisionen).
 - [ ] `questions-ibm.yaml` (Produktfilter, Hybrid) verbessert MRR@10 von der dokumentierten
       Baseline 0,703 (Stand 2026-10-24, `--kb.mode=eval`) auf **≥ 0,80**; Recall@10 bleibt 1,000.
 - [ ] Stichprobe pro Produkt (Db2, CICS, COBOL, z/OS): Heading-Pfad und Seitenbereich
       stimmen bei mindestens drei zufälligen Kapiteln.
 
-**Test (geplant).** `PdfOutlineParserTest` erzeugt zur Laufzeit ein kleines PDF mit
+**Test.** `PdfOutlineParserTest` erzeugt zur Laufzeit ein kleines PDF mit
 `PDDocumentOutline`/`PDOutlineItem` (kein Binär-Fixture im Repo) und prüft Hierarchie,
-Fallback, defekte Ziele und Seitengrenzen. Der bestehende `PdfDocumentParserTest` deckt nur den
-`Page N`-Fallback ab.
+Fallback, defekte Ziele und Seitengrenzen. Der bestehende `PdfDocumentParserTest` sichert
+weiterhin den `Page N`-Fallback ab.
 
 ---
 
@@ -698,8 +700,8 @@ Fallback, defekte Ziele und Seitengrenzen. Der bestehende `PdfDocumentParserTest
 | `ord`, `line_start`, `line_end` | `StoredField` | Sortierung/Zitat, nicht indexiert |
 | ~~`rev`~~ | – | **nicht im Lucene-Index**; Konsistenz läuft über `index_state` und `status` |
 
-Bei PDFs kommt `heading_path` erst nach Umsetzung von §6.5 aus der PDF-Outline. Derzeit bleibt
-es beim `Page N`-Pfad; der Boost 2.0 greift dort nur auf `Page N`.
+Bei PDFs kommt `heading_path` aus der PDF-Outline (§6.5, umgesetzt). Ohne brauchbare Outline
+bleibt es beim `Page N`-Pfad; der Boost 2.0 greift dort nur auf `Page N`.
 
 `MMapDirectory`, ein `IndexWriter` pro JVM (`write.lock` schützt zusätzlich), `SearcherManager`
 mit `applyAllDeletes=true` für Near-Real-Time. **Ist:** Refresh erfolgt commit-getrieben; das
@@ -1005,7 +1007,7 @@ kb/
 └── src/test/java/...                   # Unit, Batch-/Store-Tests, MCP-/Eval-Tests
 ```
 
-**Nicht im Baum, obwohl im Zielbild:** `ingest/discover/`, `HttpFetcher`, `PdfOutlineParser`,
+**Nicht im Baum, obwohl im Zielbild:** `ingest/discover/`, `HttpFetcher`,
 `HybridSearcher` als eigene Klasse, `ops/Rebuild`, `ops/Metrics`, Caffeine-Cache. Diese
 existieren nur als Konzept oder sind in andere Klassen eingebettet.
 
@@ -1091,7 +1093,7 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 | Ebene | Inhalt |
 |---|---|
 | Unit | Chunker (Code-Blöcke nie zerteilt, Tabellen-Header wiederholt), Normalisierung (Ligaturen, Silbentrennung), RRF-Fusion, VectorCodec |
-| PDF-Outline | **Geplant:** 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5). **Ist:** `PdfDocumentParserTest` prüft nur den Seiten-Fallback. |
+| PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5); `PdfOutlineParserTest` erzeugt die PDFs zur Laufzeit. |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
 | Batch | **Ist:** `KbIntegrationTest` startet den Job über `JobLauncher`; **Ziel:** `JobLauncherTestUtils` mit 10-Fixture-Korpus, zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test). |
 | Index | Golden-Dokumente mit bekannten Antworten; Recall@10 ≥ 0,85, MRR ≥ 0,70. **Nicht** 20 Seiten, sondern das Evaluationsset unten. |
@@ -1151,7 +1153,7 @@ kommen die harten Quellen.
 | **P0 – Spike** | Derby 10.17 + Batch 5.2 JobRepository + Lucene 10 + MCP-SDK 2.1 in einem JVM; 20 Seiten End-to-End | Alle vier Technologien nachweislich kompatibel; Startzeit und p95 gemessen | 2–3 T | **erledigt** |
 | **P1 – Fundament** | Schema, Repositories, BlobStore, Modus-Switch, Health | `kb_stats` liefert Zahlen, Derby-Restore getestet | 3–4 T | **weitgehend erledigt**; Restore-Test offen |
 | **P2 – Erster Pfad** | Spring-AsciiDoc-Connector, Normalisierung, Chunker, BM25-Index, `kb_search` | 10 echte Fragen in OpenCode korrekt beantwortet, Idempotenz-Test grün | 4–6 T | **weitgehend erledigt**; Abnahme offen |
-| **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T | **teilweise**: IBM-Sitemap + PDF, Outline/Tabellen/Offline-Import offen |
+| **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T | **teilweise**: IBM-Sitemap + PDF + Outline vorhanden; Tabellen/Offline-Import und Stichproben offen |
 | **P4 – Interne Quellen** | Confluence-Connector (inkrementell), PDF-/HTML-Verzeichnisse, Scheduler | Interne Handbücher aktiv, Löschungen propagiert | 4–6 T | **teilweise**: Connectoren vorhanden, Scheduler/Inkrementalität offen |
 | **P5 – Qualität** | Evaluationsset (60–100 Fragen), Tuning, Embeddings + RRF; PDF-Set separat messen | Recall@10 ≥ 0,85, MRR ≥ 0,70, p95 < 150 ms; PDF-/IBM-Set nach Outline MRR ≥ 0,80 | 4–5 T | **teilweise**: Eval + Hybrid vorhanden, Tuning/Outline-Messung offen |
 | **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook, Admin-Tool | Ein-Tages-Restore-Probe erfolgreich | 3–4 T | **offen** |
@@ -1243,7 +1245,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | # | Thema | Plan | Ist-Stand | Konsequenz / nächster Schritt |
 |---|---|---|---|---|
 | A1 | Suchmodus | BM25-Baseline, Vektoren additiv; `keyword`/`hybrid`/`vector` | Hybrid + ONNX + RRF aktiv, Default `hybrid` | Keine Abweichung; v1/v2-Stufung entfällt |
-| A2 | PDF-Outline | Zielbild §6.5, Status **offen** | nur `Page N`, keine Outline, keine Seitenbereiche | P3: `PdfOutlineParser` implementieren, Test ergänzen |
+| A2 | PDF-Outline | Zielbild §6.5 | umgesetzt: `PdfOutlineParser` + `PdfDocumentParser` liefern Outline-Heading-Pfade und `page_from`/`page_to`, `Page N`-Fallback bleibt; Chunk-Hash ändert sich | P3: Rescan der PDF-Quellen, MRR-Messung und Stichproben an echten IBM-PDFs offen |
 | A3 | MCP-Tools | fünf Lese-Tools + geplantes `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
 | A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version 1 und bricht bei Mismatch ab | erledigt; Migrationswerkzeug bleibt offen (R12) |
