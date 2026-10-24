@@ -33,7 +33,9 @@ questions:
     category: identifier
     source: ibm-cics
     product: cics
-    title_regex: ".*Developing CICS Applications.*"
+    # Both manuals document LINK; accept the authoritative alternative.
+    title_regex: ".*(Developing CICS Applications|Intercommunication Guide).*"
+    heading_contains: "link"
     must_contain_terms: ["LINK"]
 
   - id: cics-return
