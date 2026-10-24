@@ -1,0 +1,102 @@
+-- Derby schema for the local knowledge base. Executed once by DatabaseBootstrap.
+-- Conventions: identity keys, CLOB for text, SHA-256 hex in CHAR(64), UTC timestamps.
+
+CREATE TABLE source (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind          VARCHAR(32)  NOT NULL,      -- PUBLIC_WEB | CONFLUENCE | PDF_DIR | HTML_DIR | GIT_REPO
+  name          VARCHAR(200) NOT NULL,
+  base_uri      VARCHAR(1000),
+  license_tag   VARCHAR(32)  NOT NULL,
+  config_json   CLOB,
+  enabled       BOOLEAN NOT NULL DEFAULT TRUE,
+  last_sync_at  TIMESTAMP,
+  CONSTRAINT uq_source UNIQUE (kind, name)
+);
+
+CREATE TABLE document (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source_id     BIGINT NOT NULL REFERENCES source(id),
+  external_id   VARCHAR(512) NOT NULL,
+  uri           VARCHAR(1000) NOT NULL,
+  title         VARCHAR(1000) NOT NULL,
+  product       VARCHAR(64),
+  product_ver   VARCHAR(64),
+  lang          VARCHAR(8)   NOT NULL,
+  mime          VARCHAR(200),
+  license_tag   VARCHAR(32)  NOT NULL,
+  content_hash  CHAR(64)     NOT NULL,
+  etag          VARCHAR(256),
+  last_modified VARCHAR(64),
+  raw_path      VARCHAR(1000),
+  rev           BIGINT       NOT NULL,
+  status        VARCHAR(16)  NOT NULL,
+  fetched_at    TIMESTAMP    NOT NULL,
+  updated_at    TIMESTAMP    NOT NULL,
+  CONSTRAINT uq_document UNIQUE (source_id, external_id)
+);
+CREATE INDEX ix_document_rev     ON document (rev);
+CREATE INDEX ix_document_product ON document (product, product_ver);
+CREATE INDEX ix_document_status  ON document (status);
+CREATE SEQUENCE document_rev_seq AS BIGINT START WITH 1 INCREMENT BY 1;
+
+CREATE TABLE section (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  doc_id        BIGINT NOT NULL REFERENCES document(id),
+  parent_id     BIGINT,
+  ordinal       INT NOT NULL,
+  level         INT NOT NULL,
+  heading_path  VARCHAR(2000) NOT NULL,
+  anchor        VARCHAR(512),
+  page_from     INT,
+  page_to       INT,
+  CONSTRAINT uq_section UNIQUE (doc_id, ordinal)
+);
+
+CREATE TABLE chunk (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  doc_id        BIGINT NOT NULL REFERENCES document(id),
+  section_id    BIGINT REFERENCES section(id),
+  ordinal       INT NOT NULL,
+  text          CLOB NOT NULL,
+  token_count   INT NOT NULL,
+  chunk_hash    CHAR(64) NOT NULL,
+  kind          VARCHAR(16) NOT NULL,
+  line_start    INT NOT NULL,
+  line_end      INT NOT NULL,
+  CONSTRAINT uq_chunk UNIQUE (doc_id, ordinal)
+);
+CREATE INDEX ix_chunk_hash ON chunk (chunk_hash);
+
+CREATE TABLE embedding (
+  chunk_hash    CHAR(64) NOT NULL,
+  model         VARCHAR(64) NOT NULL,
+  dim           INT NOT NULL,
+  vector        BLOB NOT NULL,
+  created_at    TIMESTAMP NOT NULL,
+  CONSTRAINT uq_embedding PRIMARY KEY (chunk_hash, model)
+);
+
+CREATE TABLE index_state (
+  id            INT NOT NULL PRIMARY KEY,
+  derby_rev     BIGINT NOT NULL,
+  lucene_gen    BIGINT NOT NULL,
+  chunk_count   BIGINT NOT NULL,
+  updated_at    TIMESTAMP NOT NULL
+);
+
+CREATE TABLE query_log (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ts            TIMESTAMP NOT NULL,
+  query_text    VARCHAR(2000) NOT NULL,
+  mode          VARCHAR(16) NOT NULL,
+  top_doc_id    BIGINT,
+  hit_count     INT,
+  latency_ms    INT
+);
+
+CREATE TABLE term_alias (
+  term_de       VARCHAR(200) NOT NULL,
+  term_en       VARCHAR(200) NOT NULL,
+  product       VARCHAR(64),
+  CONSTRAINT uq_term_alias UNIQUE (term_de, term_en, product)
+);

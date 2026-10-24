@@ -1,0 +1,27 @@
+package org.example.kb.store;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.example.kb.domain.SourceRecord;
+import org.example.kb.domain.SourceSummary;
+
+public interface SourceRepository {
+
+    List<SourceRecord> findAll();
+
+    List<SourceRecord> findEnabled();
+
+    List<SourceSummary> findAllSummaries();
+
+    Optional<SourceRecord> findById(long id);
+
+    Optional<SourceRecord> findByName(String name);
+
+    long upsert(SourceRecord source);
+
+    void touchSync(long id, Instant at);
+
+    long count();
+}

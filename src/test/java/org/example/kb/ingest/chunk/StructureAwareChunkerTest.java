@@ -1,0 +1,268 @@
+package org.example.kb.ingest.chunk;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.NormBlock;
+import org.example.kb.domain.norm.NormDoc;
+import org.example.kb.domain.norm.NormSection;
+import org.example.kb.ingest.ChunkDraft;
+import org.junit.jupiter.api.Test;
+
+class StructureAwareChunkerTest {
+
+    private static KbProperties properties(int chunkTokens) {
+        KbProperties properties = new KbProperties();
+        properties.getIngest().setChunkTokens(chunkTokens);
+        return properties;
+    }
+
+    private static StructureAwareChunker chunker(int chunkTokens) {
+        return new StructureAwareChunker(properties(chunkTokens));
+    }
+
+    private static NormDoc doc(String title, NormSection... sections) {
+        return new NormDoc(
+                "doc-1",
+                "https://example.test/doc",
+                title,
+                "Widget",
+                "1.0",
+                "en",
+                "TEST",
+                "text/html",
+                List.of(sections));
+    }
+
+    private static NormSection section(int level, String heading, NormBlock... blocks) {
+        return new NormSection(level, heading, "anchor-" + heading, null, null, List.of(blocks));
+    }
+
+    private static NormBlock prose(String text) {
+        return new NormBlock.Prose(text);
+    }
+
+    private static NormBlock code(String text, String language) {
+        return new NormBlock.Code(text, language);
+    }
+
+    private static NormBlock table(String markdown) {
+        return new NormBlock.Table(markdown);
+    }
+
+    private static NormBlock list(String... items) {
+        return new NormBlock.ListItems(List.of(items));
+    }
+
+    @Test
+    void computesHeadingPathsWithLevelStack() {
+        NormDoc doc = doc("Manual",
+                section(1, "Setup", prose("a")),
+                section(2, "Install", prose("b")),
+                section(3, "", prose("c")),
+                section(3, "Options", prose("d")),
+                section(2, "Upgrade", prose("e")),
+                section(1, "Appendix", prose("f")));
+
+        assertThat(HeadingPaths.compute(doc)).containsExactly(
+                "Manual > Setup",
+                "Manual > Setup > Install",
+                "Manual > Setup > Install",
+                "Manual > Setup > Install > Options",
+                "Manual > Setup > Upgrade",
+                "Manual > Appendix");
+    }
+
+    @Test
+    void capsHeadingPathsAtTwoThousandCharacters() {
+        String longTitle = "T".repeat(2500);
+        NormDoc doc = doc(longTitle, section(1, "Heading", prose("body")));
+
+        assertThat(HeadingPaths.compute(doc))
+                .singleElement()
+                .asString()
+                .hasSize(2000)
+                .doesNotEndWith(" >")
+                .doesNotEndWith(">");
+    }
+
+    @Test
+    void chunksStayInsideTheirSectionAndSkipEmptySections() {
+        NormDoc doc = doc("Manual",
+                section(1, "First", prose("alpha beta gamma")),
+                section(2, "Empty", prose("   ")),
+                section(1, "Second", prose("delta epsilon zeta")));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks).extracting(ChunkDraft::ordinal).containsExactly(0, 1);
+        assertThat(chunks).extracting(ChunkDraft::sectionOrdinal).containsExactly(0, 2);
+        assertThat(chunks.get(0).text()).contains("alpha").doesNotContain("delta");
+        assertThat(chunks.get(1).text()).contains("delta").doesNotContain("alpha");
+        assertThat(chunks.get(0).headingPath()).isEqualTo("Manual > First");
+        assertThat(chunks.get(1).headingPath()).isEqualTo("Manual > Second");
+        assertThat(chunks).allMatch(chunk -> chunk.kind() == ChunkKind.PROSE);
+    }
+
+    @Test
+    void keepsOversizedCodeInOneFencedChunk() {
+        String codeText = "x".repeat(600);
+        NormDoc doc = doc("Manual",
+                section(1, "Code", prose("Intro."), code(codeText, "kotlin")));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks.get(0).kind()).isEqualTo(ChunkKind.PROSE);
+
+        ChunkDraft codeChunk = chunks.get(1);
+        assertThat(codeChunk.kind()).isEqualTo(ChunkKind.CODE);
+        assertThat(codeChunk.text()).isEqualTo("```kotlin\n" + codeText + "\n```");
+        assertThat(codeChunk.tokenCount()).isGreaterThan(80);
+        assertThat(codeChunk.sectionOrdinal()).isZero();
+    }
+
+    @Test
+    void doesNotDoubleFenceOversizedCode() {
+        String fenced = "```java\n" + "y".repeat(500) + "\n```";
+        NormDoc doc = doc("Manual", section(1, "Code", code(fenced, "java")));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.get(0).kind()).isEqualTo(ChunkKind.CODE);
+        assertThat(chunks.get(0).text()).isEqualTo(fenced);
+    }
+
+    @Test
+    void splitsProseOnSentenceBoundaries() {
+        String sentence = "Alpha beta gamma delta epsilon zeta eta theta iota kappa.";
+        String proseText = (sentence + " ").repeat(12).strip();
+
+        List<ChunkDraft> chunks = chunker(80)
+                .chunk(doc("Manual", section(1, "Prose", prose(proseText))));
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        assertThat(chunks).allMatch(chunk -> chunk.kind() == ChunkKind.PROSE);
+        assertThat(chunks).allMatch(chunk -> chunk.tokenCount() <= 80);
+        assertThat(chunks).allMatch(chunk -> chunk.text().endsWith("."));
+        assertThat(String.join(" ", chunks.stream().map(ChunkDraft::text).toList()))
+                .isEqualTo(proseText);
+        assertLineNumbersAreMonotonic(chunks);
+    }
+
+    @Test
+    void splitsProseOnWordBoundariesWhenThereAreNoSentences() {
+        String proseText = ("lorem ipsum dolor sit amet consectetur adipiscing elit ").repeat(12).strip();
+
+        List<ChunkDraft> chunks = chunker(80)
+                .chunk(doc("Manual", section(1, "Words", prose(proseText))));
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        assertThat(chunks).allMatch(chunk -> chunk.tokenCount() <= 80);
+        assertThat(String.join(" ", chunks.stream().map(ChunkDraft::text).toList()))
+                .isEqualTo(proseText);
+    }
+
+    @Test
+    void neverBreaksAWordThatAloneExceedsTheBudget() {
+        String longWord = "z".repeat(500);
+
+        List<ChunkDraft> chunks = chunker(80)
+                .chunk(doc("Manual", section(1, "Long", prose(longWord + " tail"))));
+
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks.get(0).text()).isEqualTo(longWord);
+        assertThat(chunks.get(1).text()).isEqualTo("tail");
+    }
+
+    @Test
+    void assignsMonotonicNonOverlappingLineRanges() {
+        NormDoc doc = doc("Manual",
+                section(1, "Intro",
+                        prose("First paragraph."),
+                        prose("Second paragraph.")),
+                section(2, "Details",
+                        code("line1\nline2\nline3", null),
+                        prose("Third paragraph.")));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSize(2);
+        // Section 0: lines 1-1 and 3-3 merged into 1-3.
+        assertThat(chunks.get(0).lineStart()).isEqualTo(1);
+        assertThat(chunks.get(0).lineEnd()).isEqualTo(3);
+        // Section 1 starts after the blank-line separator: 5-7 and 9-9.
+        assertThat(chunks.get(1).lineStart()).isEqualTo(5);
+        assertThat(chunks.get(1).lineEnd()).isEqualTo(9);
+        assertLineNumbersAreMonotonic(chunks);
+    }
+
+    @Test
+    void keepsOversizedTablesInOneChunk() {
+        StringBuilder markdown = new StringBuilder("| name | value |\n| --- | --- |\n");
+        for (int i = 0; i < 30; i++) {
+            markdown.append("| name-").append(i).append(" | value-").append(i).append(" |\n");
+        }
+        String tableText = markdown.toString().strip();
+
+        List<ChunkDraft> chunks = chunker(80)
+                .chunk(doc("Manual", section(1, "Table", table(tableText))));
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.get(0).kind()).isEqualTo(ChunkKind.TABLE);
+        assertThat(chunks.get(0).text()).isEqualTo(tableText);
+        assertThat(chunks.get(0).tokenCount()).isGreaterThan(80);
+    }
+
+    @Test
+    void derivesChunkKindFromContainedBlocks() {
+        StructureAwareChunker chunker = chunker(80);
+
+        List<ChunkDraft> sameKind = chunker.chunk(doc("Manual",
+                section(1, "Code", code("a", null), code("b", "java"))));
+        assertThat(sameKind).hasSize(1);
+        assertThat(sameKind.get(0).kind()).isEqualTo(ChunkKind.CODE);
+        assertThat(sameKind.get(0).text()).isEqualTo("a\n\nb");
+
+        List<ChunkDraft> mixedKinds = chunker.chunk(doc("Manual",
+                section(1, "Mixed", prose("text"), code("c", null))));
+        assertThat(mixedKinds).hasSize(1);
+        assertThat(mixedKinds.get(0).kind()).isEqualTo(ChunkKind.PROSE);
+
+        List<ChunkDraft> listChunks = chunker.chunk(doc("Manual",
+                section(1, "List", list("one", "two"))));
+        assertThat(listChunks).hasSize(1);
+        assertThat(listChunks.get(0).kind()).isEqualTo(ChunkKind.LIST);
+        assertThat(listChunks.get(0).text()).isEqualTo("- one\n- two");
+
+        List<ChunkDraft> codeAndTable = chunker.chunk(doc("Manual",
+                section(1, "Mix", code("code", null), table("| a |\n| - |"))));
+        assertThat(codeAndTable).hasSize(1);
+        assertThat(codeAndTable.get(0).kind()).isEqualTo(ChunkKind.PROSE);
+    }
+
+    @Test
+    void clampsConfiguredBudget() {
+        assertThat(chunker(10).maxTokens()).isEqualTo(80);
+        assertThat(chunker(350).maxTokens()).isEqualTo(350);
+        assertThat(chunker(5000).maxTokens()).isEqualTo(2000);
+    }
+
+    private static void assertLineNumbersAreMonotonic(List<ChunkDraft> chunks) {
+        ChunkDraft previous = null;
+        for (ChunkDraft chunk : chunks) {
+            assertThat(chunk.lineStart()).isGreaterThanOrEqualTo(1);
+            assertThat(chunk.lineEnd()).isGreaterThanOrEqualTo(chunk.lineStart());
+            if (previous != null) {
+                assertThat(chunk.lineStart()).isGreaterThanOrEqualTo(previous.lineStart());
+                assertThat(chunk.lineStart()).isGreaterThanOrEqualTo(previous.lineEnd());
+            }
+            previous = chunk;
+        }
+    }
+}

@@ -1,0 +1,9 @@
+package org.example.kb.domain;
+
+public enum SourceKind {
+    PUBLIC_WEB,
+    CONFLUENCE,
+    PDF_DIR,
+    HTML_DIR,
+    GIT_REPO
+}

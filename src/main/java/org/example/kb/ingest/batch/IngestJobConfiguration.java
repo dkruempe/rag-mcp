@@ -1,0 +1,117 @@
+package org.example.kb.ingest.batch;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.index.IndexMaintenanceService;
+import org.example.kb.ingest.IngestOutcome;
+import org.example.kb.ingest.MalformedDocumentException;
+import org.example.kb.ingest.chunk.StructureAwareChunker;
+import org.example.kb.ingest.connector.ConnectorException;
+import org.example.kb.ingest.connector.ConnectorRegistry;
+import org.example.kb.ingest.fetch.BlobStore;
+import org.example.kb.ingest.parse.ParserRegistry;
+import org.example.kb.ingest.SourceConfigCodec;
+import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SectionRepository;
+import org.example.kb.store.SourceRepository;
+import org.springframework.batch.core.Job;
+import org.springframework.batch.core.Step;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.launch.support.RunIdIncrementer;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.core.step.tasklet.Tasklet;
+import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+
+@Configuration
+public class IngestJobConfiguration {
+
+    @Bean
+    public Job ingestJob(JobRepository jobRepository,
+            @Qualifier("discoverStep") Step discoverStep,
+            @Qualifier("ingestStep") Step ingestStep,
+            @Qualifier("indexStep") Step indexStep) {
+        return new JobBuilder("ingestJob", jobRepository)
+                .incrementer(new RunIdIncrementer())
+                .start(discoverStep)
+                .next(ingestStep)
+                .next(indexStep)
+                .build();
+    }
+
+    @Bean
+    @org.springframework.batch.core.configuration.annotation.StepScope
+    public Tasklet discoverTasklet(SourceRepository sources, ConnectorRegistry connectors,
+            DocumentRepository documents, ChunkRepository chunks, SectionRepository sections,
+            @Value("#{jobParameters['source']}") String sourceName) {
+        return new DiscoverTasklet(sources, connectors, documents, chunks, sections, sourceName);
+    }
+
+    @Bean
+    public Step discoverStep(JobRepository jobRepository, PlatformTransactionManager transactionManager,
+            @Qualifier("discoverTasklet") Tasklet discoverTasklet) {
+        return new StepBuilder("discoverStep", jobRepository)
+                .tasklet(discoverTasklet, transactionManager)
+                .build();
+    }
+
+    @Bean
+    @org.springframework.batch.core.configuration.annotation.StepScope
+    public PendingDocumentReader pendingDocumentReader(DocumentRepository documents) {
+        return new PendingDocumentReader(documents);
+    }
+
+    @Bean
+    @org.springframework.batch.core.configuration.annotation.StepScope
+    public DocumentIngestProcessor documentIngestProcessor(SourceRepository sources,
+            DocumentRepository documents, ConnectorRegistry connectors, ParserRegistry parsers,
+            StructureAwareChunker chunker, BlobStore blobs, SourceConfigCodec configCodec,
+            @Value("#{jobParameters['fullRescan']}") String fullRescan) {
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(
+                sources, documents, connectors, parsers, chunker, blobs, configCodec);
+        processor.setFullRescan(Boolean.parseBoolean(fullRescan));
+        return processor;
+    }
+
+    @Bean
+    public DocumentIngestWriter documentIngestWriter(DocumentRepository documents,
+            SectionRepository sections, ChunkRepository chunks, KbProperties properties) {
+        return new DocumentIngestWriter(documents, sections, chunks,
+                properties.getIngest().getWritePauseMs());
+    }
+
+    @Bean
+    public Step ingestStep(JobRepository jobRepository, PlatformTransactionManager transactionManager,
+            PendingDocumentReader pendingDocumentReader, DocumentIngestProcessor documentIngestProcessor,
+            DocumentIngestWriter documentIngestWriter, KbProperties properties) {
+        return new StepBuilder("ingestStep", jobRepository)
+                .<DocumentRecord, IngestOutcome>chunk(properties.getIngest().getCommitInterval(),
+                        transactionManager)
+                .reader(pendingDocumentReader)
+                .processor(documentIngestProcessor)
+                .writer(documentIngestWriter)
+                .faultTolerant()
+                .skipLimit(50)
+                .skip(MalformedDocumentException.class)
+                .skip(ConnectorException.class)
+                .skip(UnsupportedOperationException.class)
+                .build();
+    }
+
+    @Bean
+    public Step indexStep(JobRepository jobRepository, PlatformTransactionManager transactionManager,
+            IndexMaintenanceService maintenance) {
+        return new StepBuilder("indexStep", jobRepository)
+                .tasklet((contribution, chunkContext) -> {
+                    maintenance.catchUp();
+                    return RepeatStatus.FINISHED;
+                }, transactionManager)
+                .build();
+    }
+}

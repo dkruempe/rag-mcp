@@ -1,0 +1,395 @@
+package org.example.kb.ingest.chunk;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.StringJoiner;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.NormBlock;
+import org.example.kb.domain.norm.NormDoc;
+import org.example.kb.domain.norm.NormSection;
+import org.example.kb.ingest.ChunkDraft;
+import org.springframework.stereotype.Component;
+
+/**
+ * Structure-aware chunker.
+ *
+ * <p>Rules that are not obvious from the code:
+ * <ul>
+ *   <li>Chunks never cross a section boundary. {@code sectionOrdinal} remains
+ *       the index in {@link NormDoc#sections()} even when earlier sections are
+ *       skipped because they contain no usable text.</li>
+ *   <li>Code, table and list blocks are atomic: they are never split. An
+ *       oversized atomic block becomes a single oversized chunk. Oversized code
+ *       is fenced (unless already fenced) so the Markdown remains readable.</li>
+ *   <li>Prose is split at sentence boundaries first and only then at word
+ *       boundaries. A single word longer than the budget is still emitted whole,
+ *       so a prose chunk may exceed the budget by at most one word.</li>
+ *   <li>A chunk normally packs consecutive blocks of the same kind. Mixing
+ *       kinds is allowed; the resulting chunk then reports {@link ChunkKind#PROSE}
+ *       because its structure is no longer homogeneous.</li>
+ *   <li>Line numbers are approximate. They simulate the normalized document as
+ *       blocks separated by one blank line, starting at line 1. Prose pieces
+ *       distribute the block's line span proportionally to their newline counts
+ *       and never move backwards.</li>
+ * </ul>
+ */
+@Component
+public class StructureAwareChunker {
+
+    static final int MIN_CHUNK_TOKENS = 80;
+    static final int MAX_CHUNK_TOKENS = 2000;
+    static final int DEFAULT_CHUNK_TOKENS = 350;
+
+    /** Sentence end followed by whitespace; the whitespace is the separator. */
+    private static final Pattern SENTENCE_SEPARATOR = Pattern.compile("(?<=[.!?])\\s+");
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+
+    private final int maxTokens;
+
+    public StructureAwareChunker(KbProperties properties) {
+        int configured = properties == null || properties.getIngest() == null
+                ? DEFAULT_CHUNK_TOKENS
+                : properties.getIngest().getChunkTokens();
+        this.maxTokens = clamp(configured, MIN_CHUNK_TOKENS, MAX_CHUNK_TOKENS);
+    }
+
+    /** Visible for tests; the effective, clamped budget. */
+    int maxTokens() {
+        return maxTokens;
+    }
+
+    public List<ChunkDraft> chunk(NormDoc doc) {
+        if (doc == null || doc.sections() == null || doc.sections().isEmpty()) {
+            return List.of();
+        }
+
+        List<String> headingPaths = HeadingPaths.compute(doc);
+        List<ChunkDraft> chunks = new ArrayList<>();
+        int ordinal = 0;
+        // Simulated line counter for the normalized document.
+        int line = 1;
+
+        for (int sectionIndex = 0; sectionIndex < doc.sections().size(); sectionIndex++) {
+            NormSection section = doc.sections().get(sectionIndex);
+            if (section == null || section.blocks() == null || section.blocks().isEmpty()) {
+                continue;
+            }
+
+            List<Segment> segments = new ArrayList<>();
+            for (NormBlock block : section.blocks()) {
+                if (block == null) {
+                    continue;
+                }
+                String raw = block.text();
+                if (raw == null || raw.isBlank()) {
+                    continue;
+                }
+                int lineStart = line;
+                int lineEnd = lineStart + newlineCount(raw);
+                line = lineEnd + 2;
+                segments.add(toSegment(block, raw, lineStart, lineEnd));
+            }
+
+            if (segments.isEmpty()) {
+                continue;
+            }
+
+            String headingPath = sectionIndex < headingPaths.size() ? headingPaths.get(sectionIndex) : "";
+            ordinal = emitSection(segments, sectionIndex, headingPath, chunks, ordinal);
+        }
+
+        return List.copyOf(chunks);
+    }
+
+    private int emitSection(
+            List<Segment> segments,
+            int sectionOrdinal,
+            String headingPath,
+            List<ChunkDraft> out,
+            int ordinal) {
+
+        Accumulator current = null;
+        int nextOrdinal = ordinal;
+
+        for (Segment segment : segments) {
+            List<Segment> parts = segment.kind() == ChunkKind.PROSE
+                    ? splitProse(segment)
+                    : List.of(segment);
+
+            for (Segment part : parts) {
+                int tokens = TokenCounter.count(part.text());
+
+                if (tokens > maxTokens) {
+                    // Atomic block (or one long prose word): flush and emit alone.
+                    if (current != null) {
+                        out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath));
+                        current = null;
+                    }
+                    out.add(toDraft(new Accumulator(part), nextOrdinal++, sectionOrdinal, headingPath));
+                    continue;
+                }
+
+                if (current != null && current.tokens() + tokens > maxTokens) {
+                    out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath));
+                    current = null;
+                }
+                if (current == null) {
+                    current = new Accumulator();
+                }
+                current.add(part);
+            }
+        }
+
+        if (current != null) {
+            out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath));
+        }
+        return nextOrdinal;
+    }
+
+    private ChunkDraft toDraft(
+            Accumulator accumulator,
+            int ordinal,
+            int sectionOrdinal,
+            String headingPath) {
+        String text = accumulator.text();
+        return new ChunkDraft(
+                ordinal,
+                sectionOrdinal,
+                text,
+                TokenCounter.count(text),
+                accumulator.kind(),
+                headingPath,
+                accumulator.lineStart(),
+                accumulator.lineEnd());
+    }
+
+    /**
+     * Applies the oversized-code fence rule. Tables are already Markdown and
+     * lists are left alone; only code is wrapped.
+     */
+    private Segment toSegment(NormBlock block, String raw, int lineStart, int lineEnd) {
+        if (block instanceof NormBlock.Code code) {
+            String text = raw;
+            if (TokenCounter.count(text) > maxTokens && !text.stripLeading().startsWith("```")) {
+                text = fence(text, code.language());
+            }
+            return new Segment(text, ChunkKind.CODE, lineStart, lineEnd);
+        }
+        if (block instanceof NormBlock.Table) {
+            return new Segment(raw, ChunkKind.TABLE, lineStart, lineEnd);
+        }
+        if (block instanceof NormBlock.ListItems) {
+            return new Segment(raw, ChunkKind.LIST, lineStart, lineEnd);
+        }
+        return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd);
+    }
+
+    private static String fence(String text, String language) {
+        String lang = language == null ? "" : language.strip();
+        int whitespace = lang.indexOf(' ');
+        if (whitespace > 0) {
+            lang = lang.substring(0, whitespace);
+        }
+        lang = lang.replace("`", "");
+        return "```" + lang + "\n" + text.strip() + "\n```";
+    }
+
+    /**
+     * Splits one prose block into pieces that fit the budget where possible.
+     * Sentences keep their original separating whitespace, so paragraph breaks
+     * survive and the concatenation of all pieces equals the original text
+     * (modulo trimming at chunk edges).
+     */
+    private List<Segment> splitProse(Segment block) {
+        String text = block.text().strip();
+        List<String> pieces = splitText(text);
+        if (pieces.isEmpty()) {
+            return List.of();
+        }
+
+        if (pieces.size() == 1) {
+            return List.of(new Segment(pieces.get(0), ChunkKind.PROSE, block.lineStart(), block.lineEnd()));
+        }
+
+        int totalNewlines = newlineCount(text);
+        int[] boundaries = new int[pieces.size()];
+        int cumulative = 0;
+        for (int i = 0; i < pieces.size(); i++) {
+            cumulative += newlineCount(pieces.get(i));
+            boundaries[i] = i == pieces.size() - 1
+                    ? totalNewlines
+                    // At least one line per boundary, proportional to newlines.
+                    : Math.min(totalNewlines, Math.max(cumulative, i + 1));
+        }
+
+        List<Segment> result = new ArrayList<>(pieces.size());
+        int previousBoundary = 0;
+        for (int i = 0; i < pieces.size(); i++) {
+            int start = block.lineStart() + previousBoundary;
+            int end = block.lineStart() + boundaries[i];
+            if (end < start) {
+                end = start;
+            }
+            result.add(new Segment(pieces.get(i), ChunkKind.PROSE, start, end));
+            previousBoundary = boundaries[i];
+        }
+        return result;
+    }
+
+    private List<String> splitText(String text) {
+        List<String> pieces = new ArrayList<>();
+        StringBuilder current = null;
+        int currentTokens = 0;
+
+        for (Sentence sentence : sentences(text)) {
+            String sentenceText = sentence.text();
+            int sentenceTokens = TokenCounter.count(sentenceText);
+            if (sentenceTokens == 0) {
+                continue;
+            }
+
+            if (currentTokens > 0 && currentTokens + sentenceTokens > maxTokens) {
+                pieces.add(current.toString().strip());
+                current = null;
+                currentTokens = 0;
+            }
+
+            if (sentenceTokens <= maxTokens) {
+                current = appendSentence(current, sentence);
+                currentTokens += sentenceTokens;
+                continue;
+            }
+
+            // The sentence alone is too long: fall back to word boundaries.
+            for (String word : WHITESPACE.split(sentenceText)) {
+                if (word.isEmpty()) {
+                    continue;
+                }
+                int wordTokens = TokenCounter.count(word);
+                if (currentTokens > 0 && currentTokens + wordTokens > maxTokens) {
+                    pieces.add(current.toString().strip());
+                    current = null;
+                    currentTokens = 0;
+                }
+                if (current == null) {
+                    current = new StringBuilder(word);
+                } else {
+                    current.append(' ').append(word);
+                }
+                currentTokens += wordTokens;
+            }
+        }
+
+        if (current != null && !current.toString().isBlank()) {
+            pieces.add(current.toString().strip());
+        }
+        return pieces;
+    }
+
+    private static StringBuilder appendSentence(StringBuilder current, Sentence sentence) {
+        if (current == null) {
+            return new StringBuilder(sentence.text());
+        }
+        String separator = sentence.separator();
+        if (separator == null || separator.isEmpty()) {
+            separator = " ";
+        }
+        return current.append(separator).append(sentence.text());
+    }
+
+    private static List<Sentence> sentences(String text) {
+        List<Sentence> result = new ArrayList<>();
+        Matcher matcher = SENTENCE_SEPARATOR.matcher(text);
+        int last = 0;
+        String separator = "";
+        while (matcher.find()) {
+            String sentence = text.substring(last, matcher.start()).strip();
+            if (!sentence.isEmpty()) {
+                result.add(new Sentence(separator, sentence));
+            }
+            separator = matcher.group();
+            last = matcher.end();
+        }
+        String tail = text.substring(last).strip();
+        if (!tail.isEmpty()) {
+            result.add(new Sentence(separator, tail));
+        }
+        return result;
+    }
+
+    private static int newlineCount(String text) {
+        if (text == null) {
+            return 0;
+        }
+        int count = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '\n') {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private record Segment(String text, ChunkKind kind, int lineStart, int lineEnd) {
+    }
+
+    private record Sentence(String separator, String text) {
+    }
+
+    /** Text plus line span of one block or one prose piece. */
+    private static final class Accumulator {
+
+        private final List<Segment> segments = new ArrayList<>();
+        private final EnumSet<ChunkKind> kinds = EnumSet.noneOf(ChunkKind.class);
+        private int tokens;
+
+        private Accumulator() {
+        }
+
+        private Accumulator(Segment segment) {
+            add(segment);
+        }
+
+        private void add(Segment segment) {
+            segments.add(segment);
+            kinds.add(segment.kind());
+            tokens += TokenCounter.count(segment.text());
+        }
+
+        private int tokens() {
+            return tokens;
+        }
+
+        private int lineStart() {
+            return segments.get(0).lineStart();
+        }
+
+        private int lineEnd() {
+            return segments.get(segments.size() - 1).lineEnd();
+        }
+
+        private ChunkKind kind() {
+            return kinds.size() == 1 ? kinds.iterator().next() : ChunkKind.PROSE;
+        }
+
+        private String text() {
+            // Prose pieces are continuations of the same paragraph; joining them with
+            // "\n\n" would invent paragraph breaks and corrupt the source text.
+            String separator = kinds.size() == 1 && kinds.contains(ChunkKind.PROSE) ? " " : "\n\n";
+            StringJoiner joiner = new StringJoiner(separator);
+            for (Segment segment : segments) {
+                joiner.add(segment.text());
+            }
+            return joiner.toString().strip();
+        }
+    }
+}

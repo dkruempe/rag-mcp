@@ -1,0 +1,132 @@
+package org.example.kb.ingest.batch;
+
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.SectionRecord;
+import org.example.kb.domain.norm.NormSection;
+import org.example.kb.ingest.ChangedDocument;
+import org.example.kb.ingest.ChunkDraft;
+import org.example.kb.ingest.IngestOutcome;
+import org.example.kb.ingest.UnchangedDocument;
+import org.example.kb.ingest.chunk.HeadingPaths;
+import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SectionRepository;
+import org.example.kb.util.Hashes;
+import org.springframework.batch.item.ItemWriter;
+
+/**
+ * Single transactional write per document: update the document row, replace its
+ * sections and chunks. Derby commits first; the index step catches up later.
+ */
+public class DocumentIngestWriter implements ItemWriter<IngestOutcome> {
+
+    private final DocumentRepository documents;
+    private final SectionRepository sections;
+    private final ChunkRepository chunks;
+    private final long writePauseMs;
+
+    public DocumentIngestWriter(DocumentRepository documents, SectionRepository sections,
+            ChunkRepository chunks, long writePauseMs) {
+        this.documents = documents;
+        this.sections = sections;
+        this.chunks = chunks;
+        this.writePauseMs = Math.max(0, writePauseMs);
+    }
+
+    @Override
+    public void write(org.springframework.batch.item.Chunk<? extends IngestOutcome> items) throws Exception {
+        for (IngestOutcome item : items) {
+            if (item instanceof UnchangedDocument unchanged) {
+                documents.markUnchanged(unchanged.document().id(), Instant.now());
+            } else if (item instanceof ChangedDocument changed) {
+                writeChanged(changed);
+                pause();
+            }
+        }
+    }
+
+    private void writeChanged(ChangedDocument changed) throws InterruptedException {
+        DocumentRecord document = changed.document();
+        long docId = document.id();
+        Instant now = Instant.now();
+        long rev = documents.nextRev();
+        documents.replaceContent(
+                docId,
+                changed.normDoc().title(),
+                changed.normDoc().product(),
+                changed.normDoc().productVersion(),
+                changed.normDoc().lang(),
+                changed.mime(),
+                changed.contentHash(),
+                changed.rawPath(),
+                rev,
+                now);
+
+        chunks.deleteByDocId(docId);
+        sections.deleteByDocId(docId);
+        List<String> headingPaths = HeadingPaths.compute(changed.normDoc());
+        Map<Integer, Long> sectionIds = insertSections(docId, changed.normDoc().sections(), headingPaths);
+
+        for (ChunkDraft draft : changed.chunks()) {
+            String chunkHash = Hashes.sha256Hex(
+                    draft.text() + "\n" + draft.headingPath() + "\n" + changed.normDoc().product());
+            chunks.insert(new ChunkRecord(
+                    0L,
+                    docId,
+                    sectionIds.get(draft.sectionOrdinal()),
+                    draft.ordinal(),
+                    draft.text(),
+                    draft.tokenCount(),
+                    chunkHash,
+                    draft.kind(),
+                    draft.lineStart(),
+                    draft.lineEnd()));
+        }
+    }
+
+    private Map<Integer, Long> insertSections(long docId, List<NormSection> normSections,
+            List<String> headingPaths) {
+        Map<Integer, Long> ids = new HashMap<>();
+        Deque<SectionRecord> stack = new ArrayDeque<>();
+        for (int ordinal = 0; ordinal < normSections.size(); ordinal++) {
+            NormSection section = normSections.get(ordinal);
+            while (!stack.isEmpty() && stack.peek().level() >= section.level()) {
+                stack.pop();
+            }
+            Long parentId = stack.isEmpty() ? null : stack.peek().id();
+            String headingPath = headingPaths.get(ordinal);
+            if (headingPath.length() > 2000) {
+                headingPath = headingPath.substring(0, 2000);
+            }
+            SectionRecord stored = new SectionRecord(
+                    0L,
+                    docId,
+                    parentId,
+                    ordinal,
+                    section.level(),
+                    headingPath,
+                    section.anchor(),
+                    section.pageFrom(),
+                    section.pageTo());
+            long id = sections.insert(stored);
+            ids.put(ordinal, id);
+            stack.push(new SectionRecord(id, docId, parentId, ordinal, section.level(), headingPath,
+                    section.anchor(), section.pageFrom(), section.pageTo()));
+        }
+        return ids;
+    }
+
+    private void pause() throws InterruptedException {
+        if (writePauseMs > 0) {
+            Thread.sleep(writePauseMs);
+        }
+    }
+}

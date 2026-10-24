@@ -1,0 +1,77 @@
+kb:
+  home: ${KB_HOME:./data}
+  mode: ${KB_MODE:serve}
+  db:
+    url: jdbc:derby:${kb.home}/derby/kb;create=true
+    network-server:
+      enabled: false
+      port: 1527
+  index:
+    path: ${kb.home}/lucene
+    commit-interval-docs: 5000
+    refresh-interval-ms: 1000
+  search:
+    bm25-top-k: 50
+    max-chunks-per-doc: 2
+    snippet-tokens: 300
+    identifier-boost: true
+  ingest:
+    chunk-tokens: 350
+    commit-interval: 5
+    write-pause-ms: 0
+    max-parallel-fetches: 6
+    user-agent: "kb-ingest/0.1 (local knowledge base)"
+  mcp:
+    transport: ${KB_MCP_TRANSPORT:streamable-http}
+    host: ${KB_MCP_HOST:127.0.0.1}
+    port: ${KB_MCP_PORT:8080}
+    path: /mcp
+    token: ${KB_MCP_TOKEN:}
+    request-timeout-seconds: 30
+  admin:
+    enabled: false
+  sources: []
+
+spring:
+  application:
+    name: kb
+  main:
+    banner-mode: "off"
+  datasource:
+    url: ${kb.db.url}
+    driver-class-name: org.apache.derby.jdbc.EmbeddedDriver
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 1
+      pool-name: kb-pool
+  sql:
+    init:
+      mode: never
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  address: ${kb.mcp.host}
+  port: ${kb.mcp.port}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    root: INFO
+    org.example.kb: INFO
+    org.apache.derby: WARN

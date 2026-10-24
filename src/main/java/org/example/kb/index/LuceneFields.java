@@ -1,0 +1,25 @@
+package org.example.kb.index;
+
+final class LuceneFields {
+
+    static final String ID = "id";
+    static final String DOC_ID = "doc_id_s";
+    static final String DOC_ID_POINT = "doc_id";
+    static final String URI = "uri";
+    static final String TITLE = "title";
+    static final String HEADING_PATH = "heading_path";
+    static final String BODY = "body";
+    static final String BODY_STEMMED = "body_stemmed";
+    static final String PRODUCT = "product";
+    static final String PRODUCT_VERSION = "product_ver";
+    static final String SOURCE_KIND = "source_kind";
+    static final String LICENSE_TAG = "license_tag";
+    static final String LANG = "lang";
+    static final String IDENTIFIERS = "identifiers";
+    static final String ORDINAL = "ord";
+    static final String LINE_START = "line_start";
+    static final String LINE_END = "line_end";
+
+    private LuceneFields() {
+    }
+}

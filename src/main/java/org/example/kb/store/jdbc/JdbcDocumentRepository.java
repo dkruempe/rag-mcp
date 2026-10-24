@@ -1,0 +1,234 @@
+package org.example.kb.store.jdbc;
+
+import java.sql.Types;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.store.DocumentRepository;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcDocumentRepository implements DocumentRepository {
+
+    private static final RowMapper<DocumentRecord> DOCUMENT_MAPPER = (rs, rowNum) -> new DocumentRecord(
+            rs.getLong("id"),
+            rs.getLong("source_id"),
+            rs.getString("external_id"),
+            rs.getString("uri"),
+            rs.getString("title"),
+            rs.getString("product"),
+            rs.getString("product_ver"),
+            rs.getString("lang"),
+            rs.getString("mime"),
+            rs.getString("license_tag"),
+            rs.getString("content_hash"),
+            rs.getString("etag"),
+            rs.getString("last_modified"),
+            rs.getString("raw_path"),
+            rs.getLong("rev"),
+            DocumentStatus.valueOf(rs.getString("status")),
+            JdbcMapping.instant(rs, "fetched_at"),
+            JdbcMapping.instant(rs, "updated_at"));
+
+    private final JdbcClient jdbc;
+
+    public JdbcDocumentRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public Optional<DocumentRecord> findById(long id) {
+        return jdbc.sql("SELECT * FROM document WHERE id = :id")
+                .param("id", id)
+                .query(DOCUMENT_MAPPER)
+                .optional();
+    }
+
+    @Override
+    public Optional<DocumentRecord> findBySourceAndExternalId(long sourceId, String externalId) {
+        return jdbc.sql("SELECT * FROM document WHERE source_id = :sourceId AND external_id = :externalId")
+                .param("sourceId", sourceId)
+                .param("externalId", externalId)
+                .query(DOCUMENT_MAPPER)
+                .optional();
+    }
+
+    @Override
+    public long createPending(DocumentRecord draft) {
+        jdbc.sql("""
+                INSERT INTO document (source_id, external_id, uri, title, product, product_ver, lang, mime,
+                                      license_tag, content_hash, etag, last_modified, raw_path, rev, status,
+                                      fetched_at, updated_at)
+                VALUES (:sourceId, :externalId, :uri, :title, :product, :productVersion, :lang, :mime,
+                        :licenseTag, :contentHash, :etag, :lastModified, :rawPath, :rev, :status,
+                        :fetchedAt, :updatedAt)
+                """)
+                .param("sourceId", draft.sourceId())
+                .param("externalId", draft.externalId())
+                .param("uri", draft.uri())
+                .param("title", draft.title())
+                .param("product", draft.product(), Types.VARCHAR)
+                .param("productVersion", draft.productVersion(), Types.VARCHAR)
+                .param("lang", draft.lang())
+                .param("mime", draft.mime(), Types.VARCHAR)
+                .param("licenseTag", draft.licenseTag())
+                .param("contentHash", draft.contentHash())
+                .param("etag", draft.etag(), Types.VARCHAR)
+                .param("lastModified", draft.lastModified(), Types.VARCHAR)
+                .param("rawPath", draft.rawPath(), Types.VARCHAR)
+                .param("rev", draft.rev())
+                .param("status", draft.status().name())
+                .param("fetchedAt", JdbcMapping.timestamp(draft.fetchedAt()))
+                .param("updatedAt", JdbcMapping.timestamp(draft.updatedAt()))
+                .update();
+        return jdbc.sql("SELECT id FROM document WHERE source_id = :sourceId AND external_id = :externalId")
+                .param("sourceId", draft.sourceId())
+                .param("externalId", draft.externalId())
+                .query(Long.class)
+                .single();
+    }
+
+    @Override
+    public void markPending(long id) {
+        jdbc.sql("UPDATE document SET status = 'PENDING', updated_at = :at WHERE id = :id")
+                .param("at", JdbcMapping.timestamp(Instant.now()))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public int markPendingForSource(long sourceId) {
+        return jdbc.sql("""
+                UPDATE document SET status = 'PENDING', updated_at = :at
+                WHERE source_id = :sourceId AND status = 'ACTIVE'
+                """)
+                .param("at", JdbcMapping.timestamp(Instant.now()))
+                .param("sourceId", sourceId)
+                .update();
+    }
+
+    @Override
+    public void markUnchanged(long id, Instant fetchedAt) {
+        jdbc.sql("""
+                UPDATE document SET status = 'ACTIVE', fetched_at = :fetchedAt, updated_at = :fetchedAt
+                WHERE id = :id
+                """)
+                .param("fetchedAt", JdbcMapping.timestamp(fetchedAt))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public long nextRev() {
+        Long value = jdbc.sql("VALUES NEXT VALUE FOR document_rev_seq").query(Long.class).single();
+        if (value == null) {
+            throw new IllegalStateException("document_rev_seq returned no value");
+        }
+        return value;
+    }
+
+    @Override
+    public void replaceContent(long id, String title, String product, String productVersion, String lang,
+            String mime, String contentHash, String rawPath, long rev, Instant at) {
+        jdbc.sql("""
+                UPDATE document
+                SET title = :title, product = :product, product_ver = :productVersion, lang = :lang,
+                    mime = :mime, content_hash = :contentHash, raw_path = :rawPath, rev = :rev,
+                    status = 'ACTIVE', fetched_at = :at, updated_at = :at
+                WHERE id = :id
+                """)
+                .param("title", title)
+                .param("product", product, Types.VARCHAR)
+                .param("productVersion", productVersion, Types.VARCHAR)
+                .param("lang", lang)
+                .param("mime", mime, Types.VARCHAR)
+                .param("contentHash", contentHash)
+                .param("rawPath", rawPath, Types.VARCHAR)
+                .param("rev", rev)
+                .param("at", JdbcMapping.timestamp(at))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public void markDeleted(long id, long rev, Instant at) {
+        jdbc.sql("""
+                UPDATE document SET status = 'DELETED', rev = :rev, updated_at = :at WHERE id = :id
+                """)
+                .param("rev", rev)
+                .param("at", JdbcMapping.timestamp(at))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public List<Long> findPendingIds() {
+        return jdbc.sql("SELECT id FROM document WHERE status = 'PENDING' ORDER BY id")
+                .query(Long.class)
+                .list();
+    }
+
+    @Override
+    public List<DocumentRecord> findChangedSince(long rev) {
+        return jdbc.sql("""
+                SELECT * FROM document
+                WHERE rev > :rev AND status <> 'PENDING'
+                ORDER BY rev ASC
+                """)
+                .param("rev", rev)
+                .query(DOCUMENT_MAPPER)
+                .list();
+    }
+
+    @Override
+    public List<DocumentRecord> findActive() {
+        return jdbc.sql("SELECT * FROM document WHERE status = 'ACTIVE' ORDER BY id")
+                .query(DOCUMENT_MAPPER)
+                .list();
+    }
+
+    @Override
+    public List<DocumentRecord> findActiveBySource(long sourceId) {
+        return jdbc.sql("SELECT * FROM document WHERE source_id = :sourceId AND status = 'ACTIVE' ORDER BY id")
+                .param("sourceId", sourceId)
+                .query(DOCUMENT_MAPPER)
+                .list();
+    }
+
+    @Override
+    public List<String> findExternalIdsBySource(long sourceId) {
+        return jdbc.sql("""
+                SELECT external_id FROM document
+                WHERE source_id = :sourceId AND status <> 'DELETED'
+                """)
+                .param("sourceId", sourceId)
+                .query(String.class)
+                .list();
+    }
+
+    @Override
+    public long count() {
+        Long count = jdbc.sql("SELECT COUNT(*) FROM document").query(Long.class).single();
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public long countByStatus(DocumentStatus status) {
+        Long count = jdbc.sql("SELECT COUNT(*) FROM document WHERE status = :status")
+                .param("status", status.name())
+                .query(Long.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public long maxRev() {
+        Long value = jdbc.sql("SELECT MAX(rev) FROM document").query(Long.class).single();
+        return value == null ? 0 : value;
+    }
+}

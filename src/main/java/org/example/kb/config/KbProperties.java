@@ -1,0 +1,423 @@
+package org.example.kb.config;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.example.kb.domain.SourceKind;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties(prefix = "kb")
+public class KbProperties {
+
+    private String home = "./data";
+    private String mode = "serve";
+    private String job = "ingestJob";
+    private String source;
+    private boolean fullRescan;
+    private String backupDir;
+    private Db db = new Db();
+    private Index index = new Index();
+    private Search search = new Search();
+    private Ingest ingest = new Ingest();
+    private Mcp mcp = new Mcp();
+    private Admin admin = new Admin();
+    private List<SourceDefinition> sources = new ArrayList<>();
+
+    public String getHome() {
+        return home;
+    }
+
+    public void setHome(String home) {
+        this.home = home;
+    }
+
+    public String getMode() {
+        return mode;
+    }
+
+    public void setMode(String mode) {
+        this.mode = mode;
+    }
+
+    public String getJob() {
+        return job;
+    }
+
+    public void setJob(String job) {
+        this.job = job;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
+    }
+
+    public boolean isFullRescan() {
+        return fullRescan;
+    }
+
+    public void setFullRescan(boolean fullRescan) {
+        this.fullRescan = fullRescan;
+    }
+
+    public String getBackupDir() {
+        return backupDir;
+    }
+
+    public void setBackupDir(String backupDir) {
+        this.backupDir = backupDir;
+    }
+
+    public Db getDb() {
+        return db;
+    }
+
+    public void setDb(Db db) {
+        this.db = db;
+    }
+
+    public Index getIndex() {
+        return index;
+    }
+
+    public void setIndex(Index index) {
+        this.index = index;
+    }
+
+    public Search getSearch() {
+        return search;
+    }
+
+    public void setSearch(Search search) {
+        this.search = search;
+    }
+
+    public Ingest getIngest() {
+        return ingest;
+    }
+
+    public void setIngest(Ingest ingest) {
+        this.ingest = ingest;
+    }
+
+    public Mcp getMcp() {
+        return mcp;
+    }
+
+    public void setMcp(Mcp mcp) {
+        this.mcp = mcp;
+    }
+
+    public Admin getAdmin() {
+        return admin;
+    }
+
+    public void setAdmin(Admin admin) {
+        this.admin = admin;
+    }
+
+    public List<SourceDefinition> getSources() {
+        return sources;
+    }
+
+    public void setSources(List<SourceDefinition> sources) {
+        this.sources = sources;
+    }
+
+    public static class Db {
+        private String url = "jdbc:derby:./data/derby/kb;create=true";
+        private int pageCachePages = 32768;
+        private NetworkServer networkServer = new NetworkServer();
+
+        public String getUrl() {
+            return url;
+        }
+
+        public void setUrl(String url) {
+            this.url = url;
+        }
+
+        public int getPageCachePages() {
+            return pageCachePages;
+        }
+
+        public void setPageCachePages(int pageCachePages) {
+            this.pageCachePages = pageCachePages;
+        }
+
+        public NetworkServer getNetworkServer() {
+            return networkServer;
+        }
+
+        public void setNetworkServer(NetworkServer networkServer) {
+            this.networkServer = networkServer;
+        }
+    }
+
+    public static class NetworkServer {
+        private boolean enabled;
+        private int port = 1527;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getPort() {
+            return port;
+        }
+
+        public void setPort(int port) {
+            this.port = port;
+        }
+    }
+
+    public static class Index {
+        private String path = "./data/lucene";
+        private int commitIntervalDocs = 5000;
+        private long refreshIntervalMs = 1000;
+
+        public String getPath() {
+            return path;
+        }
+
+        public void setPath(String path) {
+            this.path = path;
+        }
+
+        public int getCommitIntervalDocs() {
+            return commitIntervalDocs;
+        }
+
+        public void setCommitIntervalDocs(int commitIntervalDocs) {
+            this.commitIntervalDocs = commitIntervalDocs;
+        }
+
+        public long getRefreshIntervalMs() {
+            return refreshIntervalMs;
+        }
+
+        public void setRefreshIntervalMs(long refreshIntervalMs) {
+            this.refreshIntervalMs = refreshIntervalMs;
+        }
+    }
+
+    public static class Search {
+        private int bm25TopK = 50;
+        private int maxChunksPerDoc = 2;
+        private int snippetTokens = 300;
+        private boolean identifierBoost = true;
+
+        public int getBm25TopK() {
+            return bm25TopK;
+        }
+
+        public void setBm25TopK(int bm25TopK) {
+            this.bm25TopK = bm25TopK;
+        }
+
+        public int getMaxChunksPerDoc() {
+            return maxChunksPerDoc;
+        }
+
+        public void setMaxChunksPerDoc(int maxChunksPerDoc) {
+            this.maxChunksPerDoc = maxChunksPerDoc;
+        }
+
+        public int getSnippetTokens() {
+            return snippetTokens;
+        }
+
+        public void setSnippetTokens(int snippetTokens) {
+            this.snippetTokens = snippetTokens;
+        }
+
+        public boolean isIdentifierBoost() {
+            return identifierBoost;
+        }
+
+        public void setIdentifierBoost(boolean identifierBoost) {
+            this.identifierBoost = identifierBoost;
+        }
+    }
+
+    public static class Ingest {
+        private int chunkTokens = 350;
+        private int commitInterval = 5;
+        private long writePauseMs = 0;
+        private int maxParallelFetches = 6;
+        private String userAgent = "kb-ingest/0.1 (local knowledge base)";
+
+        public int getChunkTokens() {
+            return chunkTokens;
+        }
+
+        public void setChunkTokens(int chunkTokens) {
+            this.chunkTokens = chunkTokens;
+        }
+
+        public int getCommitInterval() {
+            return commitInterval;
+        }
+
+        public void setCommitInterval(int commitInterval) {
+            this.commitInterval = commitInterval;
+        }
+
+        public long getWritePauseMs() {
+            return writePauseMs;
+        }
+
+        public void setWritePauseMs(long writePauseMs) {
+            this.writePauseMs = writePauseMs;
+        }
+
+        public int getMaxParallelFetches() {
+            return maxParallelFetches;
+        }
+
+        public void setMaxParallelFetches(int maxParallelFetches) {
+            this.maxParallelFetches = maxParallelFetches;
+        }
+
+        public String getUserAgent() {
+            return userAgent;
+        }
+
+        public void setUserAgent(String userAgent) {
+            this.userAgent = userAgent;
+        }
+    }
+
+    public static class Mcp {
+        private String transport = "streamable-http";
+        private String host = "127.0.0.1";
+        private int port = 8080;
+        private String path = "/mcp";
+        private String token = "";
+        private int requestTimeoutSeconds = 30;
+
+        public String getTransport() {
+            return transport;
+        }
+
+        public void setTransport(String transport) {
+            this.transport = transport;
+        }
+
+        public String getHost() {
+            return host;
+        }
+
+        public void setHost(String host) {
+            this.host = host;
+        }
+
+        public int getPort() {
+            return port;
+        }
+
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        public String getPath() {
+            return path;
+        }
+
+        public void setPath(String path) {
+            this.path = path;
+        }
+
+        public String getToken() {
+            return token;
+        }
+
+        public void setToken(String token) {
+            this.token = token;
+        }
+
+        public int getRequestTimeoutSeconds() {
+            return requestTimeoutSeconds;
+        }
+
+        public void setRequestTimeoutSeconds(int requestTimeoutSeconds) {
+            this.requestTimeoutSeconds = requestTimeoutSeconds;
+        }
+    }
+
+    public static class Admin {
+        private boolean enabled;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    public static class SourceDefinition {
+        private SourceKind kind;
+        private String name;
+        private String baseUri;
+        private String licenseTag = "COMPANY_INTERNAL";
+        private String configJson;
+        private boolean enabled = true;
+
+        public SourceKind getKind() {
+            return kind;
+        }
+
+        public void setKind(SourceKind kind) {
+            this.kind = kind;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public String getBaseUri() {
+            return baseUri;
+        }
+
+        public void setBaseUri(String baseUri) {
+            this.baseUri = baseUri;
+        }
+
+        public String getLicenseTag() {
+            return licenseTag;
+        }
+
+        public void setLicenseTag(String licenseTag) {
+            this.licenseTag = licenseTag;
+        }
+
+        public String getConfigJson() {
+            return configJson;
+        }
+
+        public void setConfigJson(String configJson) {
+            this.configJson = configJson;
+        }
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+}

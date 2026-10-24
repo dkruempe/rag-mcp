@@ -1,0 +1,37 @@
+package org.example.kb.domain.norm;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * Common intermediate representation for every parser. The chunker only sees
+ * this format, so parsers (HTML, PDF, Confluence, ...) stay independent.
+ */
+public sealed interface NormBlock {
+
+    String text();
+
+    record Prose(String text) implements NormBlock {
+    }
+
+    record Code(String text, String language) implements NormBlock {
+    }
+
+    record Table(String markdown) implements NormBlock {
+        @Override
+        public String text() {
+            return markdown;
+        }
+    }
+
+    record ListItems(List<String> items) implements NormBlock {
+        public ListItems {
+            items = List.copyOf(items);
+        }
+
+        @Override
+        public String text() {
+            return items.stream().map(item -> "- " + item).collect(Collectors.joining("\n"));
+        }
+    }
+}

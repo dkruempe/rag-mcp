@@ -1,0 +1,7 @@
+kb:
+  sources:
+    - kind: GIT_REPO
+      name: spring-boot-docs
+      baseUri: https://github.com/spring-projects/spring-boot.git
+      licenseTag: APACHE2
+      configJson: '{"ref":"main","subdir":"documentation/spring-boot-docs/src/docs/antora/modules/reference/pages","includeGlob":"**/*.adoc","product":"spring-boot","version":"4.0","lang":"en","shallow":true}'

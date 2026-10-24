@@ -1,0 +1,181 @@
+package org.example.kb.ingest.parse;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import org.example.kb.domain.norm.NormBlock;
+import org.example.kb.domain.norm.NormDoc;
+import org.example.kb.domain.norm.NormSection;
+import org.example.kb.ingest.IngestCandidate;
+import org.example.kb.ingest.RawDocument;
+import org.example.kb.ingest.SourceConfig;
+import org.junit.jupiter.api.Test;
+
+class AsciiDocParserTest {
+
+    private static final String SAMPLE = """
+            = Spring Boot Reference
+            :url-spring-framework-site: https://spring.io
+
+            [[using.build-systems]]
+            == Build Systems
+
+            Choose {url-spring-framework-site}[Spring Framework] and xref:using/maven.adoc[Maven].
+            NOTE: You can still override versions.
+
+            === Maven
+
+            [source,xml]
+            ----
+            <dependency>
+              <groupId>org.example</groupId>
+            </dependency>
+            ----
+
+            |===
+            |Name |Value
+            |A |1
+            |===
+
+            * one
+            * two
+            """;
+
+    private final AsciiDocParser parser = new AsciiDocParser();
+
+    private static IngestCandidate candidate() {
+        return new IngestCandidate("docs/index.adoc", "file:///repo/docs/index.adoc",
+                "index", "spring-boot", "4.0", "en", "text/asciidoc");
+    }
+
+    private static SourceConfig config() {
+        return new SourceConfig("spring-boot", "4.0", "en", null, null, null, true);
+    }
+
+    @Test
+    void parsesTitlesSectionsMacrosCodeTablesAndLists() {
+        NormDoc doc = parser.parse(
+                new RawDocument(SAMPLE.getBytes(StandardCharsets.UTF_8), "text/asciidoc",
+                        "file:///repo/docs/index.adoc"),
+                candidate(), config());
+
+        assertThat(doc.title()).isEqualTo("Spring Boot Reference");
+        assertThat(doc.product()).isEqualTo("spring-boot");
+        assertThat(doc.sections()).hasSize(2);
+
+        NormSection build = doc.sections().get(0);
+        assertThat(build.level()).isEqualTo(1);
+        assertThat(build.heading()).isEqualTo("Build Systems");
+        assertThat(build.anchor()).isEqualTo("using.build-systems");
+
+        String prose = build.blocks().stream()
+                .filter(NormBlock.Prose.class::isInstance)
+                .map(NormBlock::text)
+                .reduce("", (left, right) -> left + " " + right);
+        assertThat(prose).contains("Spring Framework", "Maven", "NOTE: You can still override versions");
+        assertThat(prose).doesNotContain("{url-spring-framework-site}", "xref:", "`");
+
+        NormSection maven = doc.sections().get(1);
+        assertThat(maven.level()).isEqualTo(2);
+        assertThat(maven.heading()).isEqualTo("Maven");
+
+        NormBlock.Code code = maven.blocks().stream()
+                .filter(NormBlock.Code.class::isInstance)
+                .map(NormBlock.Code.class::cast)
+                .findFirst().orElseThrow();
+        assertThat(code.language()).isEqualTo("xml");
+        assertThat(code.text()).contains("<dependency>", "  <groupId>org.example</groupId>");
+
+        NormBlock.Table table = maven.blocks().stream()
+                .filter(NormBlock.Table.class::isInstance)
+                .map(NormBlock.Table.class::cast)
+                .findFirst().orElseThrow();
+        assertThat(table.text()).contains("| Name | Value |", "| --- | --- |", "| A | 1 |");
+
+        NormBlock.ListItems list = maven.blocks().stream()
+                .filter(NormBlock.ListItems.class::isInstance)
+                .map(NormBlock.ListItems.class::cast)
+                .findFirst().orElseThrow();
+        assertThat(list.items()).containsExactly("one", "two");
+    }
+
+    @Test
+    void supportsAsciiDocMimeAndExtensions() {
+        assertThat(parser.supports("text/asciidoc", "x")).isTrue();
+        assertThat(parser.supports("text/asciidoc;charset=UTF-8", "x")).isTrue();
+        assertThat(parser.supports(null, "docs/page.adoc")).isTrue();
+        assertThat(parser.supports("text/markdown", "page.md")).isFalse();
+    }
+
+    @Test
+    void keepsCodeIndentationAndIgnoresAttributeLines() {
+        String text = """
+                = Demo
+                :toc:
+
+                == Code
+                [source,java]
+                ----
+                if (x) {
+                    call();
+                }
+                ----
+                """;
+        NormDoc doc = parser.parse(
+                new RawDocument(text.getBytes(StandardCharsets.UTF_8), "text/asciidoc", "file:///demo.adoc"),
+                candidate(), config());
+        NormBlock.Code code = doc.sections().get(0).blocks().stream()
+                .filter(NormBlock.Code.class::isInstance)
+                .map(NormBlock.Code.class::cast)
+                .findFirst().orElseThrow();
+        assertThat(code.text()).isEqualTo("if (x) {\n    call();\n}");
+    }
+
+    @Test
+    void skipsAntoraIncludesAndUnknownDirectives() {
+        String text = """
+                = Demo
+
+                == Intro
+
+                include::partial$common.adoc[]
+
+                include-code::MyController[]
+
+                This paragraph survives.
+                """;
+        NormDoc doc = parser.parse(
+                new RawDocument(text.getBytes(StandardCharsets.UTF_8), "text/asciidoc", "file:///demo.adoc"),
+                candidate(), config());
+        String all = doc.sections().get(0).blocks().stream()
+                .map(NormBlock::text)
+                .reduce("", (a, b) -> a + " " + b);
+        assertThat(all).contains("This paragraph survives").doesNotContain("include::", "partial$");
+    }
+
+    @Test
+    void multipleListsAreSeparated() {
+        String text = """
+                = Demo
+
+                == Lists
+
+                * a
+                * b
+
+                Text between.
+
+                . first
+                . second
+                """;
+        NormDoc doc = parser.parse(
+                new RawDocument(text.getBytes(StandardCharsets.UTF_8), "text/asciidoc", "file:///demo.adoc"),
+                candidate(), config());
+        List<NormBlock> blocks = doc.sections().get(0).blocks();
+        assertThat(blocks).filteredOn(NormBlock.ListItems.class::isInstance).hasSize(2);
+        assertThat(blocks).filteredOn(NormBlock.Prose.class::isInstance)
+                .anyMatch(block -> block.text().contains("Text between"));
+    }
+}

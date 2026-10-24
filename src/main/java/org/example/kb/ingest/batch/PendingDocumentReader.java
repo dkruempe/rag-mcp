@@ -1,0 +1,58 @@
+package org.example.kb.ingest.batch;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.store.DocumentRepository;
+import org.springframework.batch.core.ExitStatus;
+import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.StepExecutionListener;
+import org.springframework.batch.item.ItemReader;
+
+/**
+ * Restartable reader. It loads the PENDING ids once per step and re-reads each
+ * document by primary key, avoiding an update-while-cursor-open conflict in Derby.
+ */
+public class PendingDocumentReader implements ItemReader<DocumentRecord>, StepExecutionListener {
+
+    private static final String POSITION_KEY = "ingest.pending.position";
+
+    private final DocumentRepository documents;
+    private List<Long> ids = new ArrayList<>();
+    private int position;
+
+    public PendingDocumentReader(DocumentRepository documents) {
+        this.documents = documents;
+    }
+
+    @Override
+    public void beforeStep(StepExecution stepExecution) {
+        ids = documents.findPendingIds();
+        Object stored = stepExecution.getExecutionContext().get(POSITION_KEY);
+        position = stored instanceof Number number ? number.intValue() : 0;
+        if (position > ids.size()) {
+            position = 0;
+        }
+        stepExecution.getExecutionContext().putInt("ingest.pending.total", ids.size());
+    }
+
+    @Override
+    public synchronized DocumentRecord read() {
+        while (position < ids.size()) {
+            long id = ids.get(position++);
+            var document = documents.findById(id);
+            if (document.isPresent() && document.get().status() == DocumentStatus.PENDING) {
+                return document.get();
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public ExitStatus afterStep(StepExecution stepExecution) {
+        stepExecution.getExecutionContext().putInt(POSITION_KEY, position);
+        return ExitStatus.COMPLETED;
+    }
+}

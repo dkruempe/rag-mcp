@@ -1,0 +1,136 @@
+package org.example.kb.ingest.batch;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.SourceRecord;
+import org.example.kb.ingest.IngestCandidate;
+import org.example.kb.ingest.connector.ConnectorRegistry;
+import org.example.kb.ingest.connector.SourceConnector;
+import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SectionRepository;
+import org.example.kb.store.SourceRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.batch.core.StepContribution;
+import org.springframework.batch.core.scope.context.ChunkContext;
+import org.springframework.batch.core.step.tasklet.Tasklet;
+import org.springframework.batch.repeat.RepeatStatus;
+
+/**
+ * Enumerates all candidates of the selected source(s). Every active document is
+ * marked PENDING so the next step re-fetches it and compares its content hash;
+ * documents that disappeared upstream are marked DELETED and their chunks are
+ * removed from Derby.
+ */
+public class DiscoverTasklet implements Tasklet {
+
+    private static final Logger log = LoggerFactory.getLogger(DiscoverTasklet.class);
+    private static final String ZERO_HASH = "0".repeat(64);
+
+    private final SourceRepository sources;
+    private final ConnectorRegistry connectors;
+    private final DocumentRepository documents;
+    private final ChunkRepository chunks;
+    private final SectionRepository sections;
+    private final String sourceName;
+
+    public DiscoverTasklet(SourceRepository sources, ConnectorRegistry connectors,
+            DocumentRepository documents, ChunkRepository chunks, SectionRepository sections,
+            String sourceName) {
+        this.sources = sources;
+        this.connectors = connectors;
+        this.documents = documents;
+        this.chunks = chunks;
+        this.sections = sections;
+        this.sourceName = sourceName;
+    }
+
+    @Override
+    public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) {
+        List<SourceRecord> selected = selectSources();
+        if (selected.isEmpty()) {
+            log.warn("No enabled sources found (source filter: {})", sourceName);
+            return RepeatStatus.FINISHED;
+        }
+        for (SourceRecord source : selected) {
+            discoverSource(source);
+        }
+        return RepeatStatus.FINISHED;
+    }
+
+    private List<SourceRecord> selectSources() {
+        if (sourceName == null || sourceName.isBlank()) {
+            return sources.findEnabled();
+        }
+        Optional<SourceRecord> source = sources.findByName(sourceName);
+        if (source.isEmpty()) {
+            throw new IllegalArgumentException("Unknown source: " + sourceName);
+        }
+        return List.of(source.get());
+    }
+
+    private void discoverSource(SourceRecord source) {
+        SourceConnector connector = connectors.connectorFor(source.kind());
+        List<IngestCandidate> candidates = connector.discover(source);
+        log.info("Source '{}': {} candidates", source.name(), candidates.size());
+
+        documents.markPendingForSource(source.id());
+        Set<String> seen = new HashSet<>();
+        Instant now = Instant.now();
+
+        for (IngestCandidate candidate : candidates) {
+            seen.add(candidate.externalId());
+            Optional<DocumentRecord> existing = documents.findBySourceAndExternalId(
+                    source.id(), candidate.externalId());
+            if (existing.isPresent()) {
+                if (existing.get().status() == DocumentStatus.DELETED) {
+                    documents.markPending(existing.get().id());
+                }
+                continue;
+            }
+            documents.createPending(new DocumentRecord(
+                    0L,
+                    source.id(),
+                    candidate.externalId(),
+                    candidate.uri(),
+                    candidate.title(),
+                    candidate.product(),
+                    candidate.productVersion(),
+                    candidate.lang(),
+                    candidate.mime(),
+                    source.licenseTag(),
+                    ZERO_HASH,
+                    null,
+                    null,
+                    null,
+                    documents.nextRev(),
+                    DocumentStatus.PENDING,
+                    now,
+                    now));
+        }
+
+        for (String externalId : documents.findExternalIdsBySource(source.id())) {
+            if (seen.contains(externalId)) {
+                continue;
+            }
+            Optional<DocumentRecord> stale = documents.findBySourceAndExternalId(source.id(), externalId);
+            if (stale.isEmpty() || stale.get().status() == DocumentStatus.DELETED) {
+                continue;
+            }
+            long docId = stale.get().id();
+            documents.markDeleted(docId, documents.nextRev(), now);
+            chunks.deleteByDocId(docId);
+            sections.deleteByDocId(docId);
+            log.info("Source '{}': document {} ({}) disappeared, marked DELETED",
+                    source.name(), docId, externalId);
+        }
+        sources.touchSync(source.id(), now);
+    }
+}
