@@ -70,7 +70,7 @@ final class LuceneQueryFactory {
         return query.build();
     }
 
-    /** Product/language filters shared by BM25 and vector retrieval. */
+    /** Product/language/license filters shared by BM25 and vector retrieval. */
     Query filter(SearchRequest request) {
         BooleanQuery.Builder filter = new BooleanQuery.Builder();
         boolean present = false;
@@ -82,6 +82,11 @@ final class LuceneQueryFactory {
         if (request.lang() != null && !request.lang().isBlank()) {
             filter.add(new TermQuery(new Term(LuceneFields.LANG,
                     request.lang().toLowerCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
+            present = true;
+        }
+        if (request.licenseTag() != null && !request.licenseTag().isBlank()) {
+            filter.add(new TermQuery(new Term(LuceneFields.LICENSE_TAG,
+                    request.licenseTag().toUpperCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
             present = true;
         }
         return present ? filter.build() : null;

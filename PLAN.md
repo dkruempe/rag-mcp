@@ -690,7 +690,7 @@ weiterhin den `Page N`-Fallback ab.
 | `id` | `StringField` (stored) | `chunkId`, stabiler Primary Key |
 | `doc_id_s` | `StringField` (stored) | Dokument-ID für Filter und `deleteDocuments`; `doc_id` ist als `LongPoint` deklariert, aber derzeit ungenutzt |
 | `uri` | `StringField` (stored) | Zitat-/Deep-Link |
-| `product`, `product_ver`, `source_kind`, `license_tag`, `lang` | `StringField` | Facetten/Filter (Filter aktuell nur `product`, `lang`) |
+| `product`, `product_ver`, `source_kind`, `license_tag`, `lang` | `StringField` | Facetten/Filter (Filter: `product`, `lang`, `license_tag`) |
 | `title` | `TextField` (stored) | Boost 3.0 |
 | `heading_path` | `TextField` (stored) | Boost 2.0 |
 | `body` | `TextField` (stored) | Boost 1.0, `StandardTokenizer` + LowerCase + ASCIIFolding (kein StopFilter, kein Stemming) |
@@ -711,12 +711,12 @@ konfigurierte `refresh-interval-ms` wird derzeit nicht ausgewertet.
 
 ```
 query
-  ├─ Normalisieren (strip, Länge ≤ 512; NFKC nur für Glossar-Vergleich)
+  ├─ Normalisieren (NFKC, strip, Länge ≤ 512)
   ├─ Identifier-Erkennung (Regex \b[A-Z]{2,8}[0-9]{2,5}\b plus SQLSTATE; lowercase)
   │    → exakter Boost auf identifiers
   ├─ Glossar-Expansion (term_alias, deutsch → englisch, produktbezogen; kein Sprachautomatismus)
   ├─ BM25-Teil:  MultiFieldQueryParser (title^3, heading_path^2, body^1, body_stemmed^0.5)
-  │    + Filter (product, lang) → Top 50
+  │    + Filter (product, lang, license_tag) → Top 50
   ├─ Vektor-Teil: Embedding der Query ("query: " Präfix bei e5) → KnnFloatVectorQuery → Top 50
   ├─ Fusion:     gewichtetes RRF, score = Σ w_i/(60 + rank_i); Default w=1.0,
   │              BM25 w=5.0 für db2/cics/cobol/zos; keyword = nur BM25
@@ -781,7 +781,7 @@ Client-Session). Optional stdio.
 
 | Tool | Argumente | Zweck |
 |---|---|---|
-| `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector` (Default `hybrid`), `product?`, `lang?`, `max_snippet_tokens`=300 (40–1000) | Primäre Suche |
+| `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector` (Default `hybrid`), `product?`, `lang?`, `license_tag?`, `max_snippet_tokens`=300 (40–1000) | Primäre Suche |
 | `kb_get_document` | `doc_id`*, `section_ordinal?`, `max_tokens`=2000 | Treffer vertiefen, Zitatkontext |
 | `kb_list_sources` | `limit`=50 (1–200), `cursor?` | Verfügbare Quellen/Produkte entdecken; stabile Reihenfolge nach Name/ID, `next_cursor` für die nächste Seite |
 | `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
@@ -798,8 +798,16 @@ Textblock (menschenlesbar) **und** `structuredContent`:
 ```json
 {
   "query": "Wie sperre ich eine Db2-Tabelle explizit?",
+  "original_query": "Wie sperre ich eine Db2-Tabelle explizit?",
+  "expanded_query": "Wie sperre ich eine Db2-Tabelle explizit? lock table",
   "requested_mode": "hybrid",
   "mode": "hybrid",
+  "filters": {
+    "product": "db2",
+    "lang": null,
+    "license_tag": null
+  },
+  "matched_identifiers": [],
   "hits": [{
     "id": "1042203",
     "doc_id": 10422,
@@ -835,6 +843,15 @@ Regeln: `additionalProperties:false`; die fünf Lese-Tools (`kb_search`, `kb_get
 `end` exklusiv), berechnet aus der expandierten Query; ohne Treffer im Snippet ist die Liste
 leer. `kb_list_sources` liefert `next_cursor` als opaken Base64-Offset, `null` auf der letzten
 Seite.
+
+**Query-Transparenz.** `original_query` ist die unveränderte Eingabe, `query` die normalisierte
+Form (NFKC, `strip`, ≤ 512 Zeichen) und `expanded_query` die tatsächlich an BM25 und Embedding
+gegangene Query inklusive Glossar-Erweiterung. `filters` enthält immer alle drei Schlüssel
+(`product`, `lang`, `license_tag`), nicht gesetzte Filter als `null`; `license_tag` wird
+großgeschrieben. `matched_identifiers` listet die in `original_query` erkannten technischen
+Identifier lowercase. Bei `hits: []` ergänzt `kb_search` `zero_hit_reason` (`empty_index`,
+`filter_mismatch`, `query_too_specific`) und eine deterministisch sortierte `suggestions`-Liste;
+bei Treffern fehlen beide Felder.
 
 `kb_search` hat **keinen** `next_cursor`: Offset-Pagination ist nicht implementiert, weil die
 Trefferliste erst nach RRF und Pro-Dokument-Cap im Index entsteht. Sie nachzurüsten erfordert
@@ -1270,7 +1287,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone, Sortierung nach Pfad | P2/P4: Nav-Parser |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap muss konfiguriert werden, nur HTML | P3: Import-Werkzeug + Dokumentation |
-| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | kein MMR, nur `product`/`lang`, NFKC nur im Glossar | §7.2 korrigiert; MMR nur bei Bedarf |
+| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | kein MMR; `license_tag`-Filter und NFKC für jede Query (nicht nur Glossar) umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose | §7.2/§8.2 angeglichen; MMR nur bei Bedarf |
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store | Usability-Fix §16 umgesetzt |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht | P4/P6 |

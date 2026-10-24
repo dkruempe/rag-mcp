@@ -42,6 +42,7 @@ class KbToolCatalogContractTest {
     private static final String SNIPPET_WITHOUT_TERMS = "Unrelated passage without matching words.";
 
     private SearchService searchService;
+    private StatsService statsService;
     private SourceRepository sourceRepository;
     private KbToolCatalog catalog;
 
@@ -49,7 +50,7 @@ class KbToolCatalogContractTest {
     void setUp() {
         searchService = mock(SearchService.class);
         DocumentService documentService = mock(DocumentService.class);
-        StatsService statsService = mock(StatsService.class);
+        statsService = mock(StatsService.class);
         sourceRepository = mock(SourceRepository.class);
         RuntimeStatusService runtimeStatus = mock(RuntimeStatusService.class);
 
@@ -89,12 +90,22 @@ class KbToolCatalogContractTest {
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
-        assertThat(structured).containsKeys("query", "requested_mode", "mode", "hits",
+        assertThat(structured).containsKeys("query", "original_query", "expanded_query",
+                "requested_mode", "mode", "filters", "matched_identifiers", "hits",
                 "total_matches", "returned", "truncated", "retrieved_at");
+        assertThat(structured.get("query")).isEqualTo("LOCK TABLE");
+        assertThat(structured.get("original_query")).isEqualTo("LOCK TABLE");
+        assertThat(structured.get("expanded_query")).isEqualTo("LOCK TABLE lock table");
         assertThat(structured.get("requested_mode")).isEqualTo("keyword");
         assertThat(structured.get("mode")).isEqualTo("keyword");
+        assertThat(asMap(structured.get("filters")))
+                .containsEntry("product", null)
+                .containsEntry("lang", null)
+                .containsEntry("license_tag", null);
+        assertThat(strings(structured, "matched_identifiers")).isEmpty();
         // Offset pagination for kb_search is deliberately not implemented (PLAN.md §8).
         assertThat(structured).doesNotContainKey("next_cursor");
+        assertThat(structured).doesNotContainKey("zero_hit_reason");
 
         List<?> hits = (List<?>) structured.get("hits");
         assertThat(hits).hasSize(2);
@@ -167,6 +178,64 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void searchEchoesOriginalQueryExpandedQueryFiltersAndIdentifiers() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "SQLCODE -803", "SQLCODE -803 duplicate key", List.of(), 0, 0, false,
+                "keyword", Instant.parse("2026-10-24T10:00:00Z")));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "SQLCODE -803", "product", "db2", "lang", "en",
+                "license_tag", "ibm_internal"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured.get("original_query")).isEqualTo("SQLCODE -803");
+        assertThat(structured.get("expanded_query")).isEqualTo("SQLCODE -803 duplicate key");
+        assertThat(structured.get("requested_mode")).isEqualTo("hybrid");
+        assertThat(structured.get("mode")).isEqualTo("keyword");
+        assertThat(strings(structured, "matched_identifiers"))
+                .containsExactly("sqlcode -803");
+        Map<String, Object> filters = asMap(structured.get("filters"));
+        assertThat(filters)
+                .containsEntry("product", "db2")
+                .containsEntry("lang", "en")
+                .containsEntry("license_tag", "IBM_INTERNAL");
+        assertThat(structured.get("zero_hit_reason")).isEqualTo("filter_mismatch");
+        assertThat(strings(structured, "suggestions")).isNotEmpty();
+    }
+
+    @Test
+    void zeroHitOnEmptyIndexSuggestsIngestion() {
+        when(searchService.search(any())).thenReturn(emptyResult("widgets"));
+        when(statsService.stats()).thenReturn(stats(0));
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "widgets", "mode", "keyword"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured.get("zero_hit_reason")).isEqualTo("empty_index");
+        assertThat(strings(structured, "suggestions"))
+                .contains("Ingest documents before searching (run batch mode for a source).");
+    }
+
+    @Test
+    void zeroHitWithoutFiltersReportsQueryTooSpecific() {
+        when(searchService.search(any())).thenReturn(emptyResult("very specific phrase"));
+        when(statsService.stats()).thenReturn(stats(1));
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "very specific phrase", "mode", "keyword"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured.get("zero_hit_reason")).isEqualTo("query_too_specific");
+        assertThat(strings(structured, "suggestions"))
+                .contains("Shorten the query to the essential terms or use one exact identifier "
+                        + "such as SQLCODE -803.");
+    }
+
+    @Test
     void invalidArgumentsReturnToolErrors() {
         assertThat(call("kb_search", Map.of()).isError()).isTrue();
         assertThat(call("kb_get_document", Map.of()).isError()).isTrue();
@@ -191,6 +260,10 @@ class KbToolCatalogContractTest {
         Map<String, Object> limit = asMap(properties.get("limit"));
         assertThat(limit).containsEntry("minimum", 1).containsEntry("maximum", 200);
         assertThat(sourcesSchema.get("additionalProperties")).isEqualTo(false);
+
+        Map<String, Object> searchProperties = asMap(searchSchema.get("properties"));
+        assertThat(searchProperties).containsKeys("product", "lang", "license_tag", "mode",
+                "max_snippet_tokens");
     }
 
     @Test
@@ -246,9 +319,23 @@ class KbToolCatalogContractTest {
         return sources(structured).stream().map(source -> (Long) asMap(source).get("id")).toList();
     }
 
+    private static List<String> strings(Map<String, Object> structured, String key) {
+        return ((List<?>) structured.get(key)).stream().map(String::valueOf).toList();
+    }
+
     private static SourceSummary source(long id, String name) {
         return new SourceSummary(id, SourceKind.HTML_DIR, name, "file:///docs/" + name,
                 "TEST", true, null, 2);
+    }
+
+    private static StatsService.KbStats stats(long documents) {
+        return new StatsService.KbStats(documents, documents, documents, 0, 0,
+                Instant.EPOCH, Instant.EPOCH, 0, 0, "none", false, List.of());
+    }
+
+    private static SearchResult emptyResult(String query) {
+        return new SearchResult(query, query, List.of(), 0, 0, false, "keyword",
+                Instant.parse("2026-10-24T10:00:00Z"));
     }
 
     private static SearchHit hit(long chunkId, long docId, int lineStart, int lineEnd,

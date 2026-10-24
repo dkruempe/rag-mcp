@@ -19,9 +19,11 @@ import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.domain.SourceSummary;
+import org.example.kb.index.IdentifierExtractor;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
+import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.SourceRepository;
 import org.springframework.stereotype.Component;
 
@@ -71,6 +73,8 @@ public class KbToolCatalog {
                 "type", "string",
                 "description", "Optional document language filter.",
                 "enum", List.of("en", "de"))));
+        properties.put("license_tag", property("string",
+                "Optional license filter, e.g. APACHE2, IBM_INTERNAL, COMPANY_INTERNAL."));
         properties.put("max_snippet_tokens", property("integer", "Snippet budget per hit.", 40, 1000, 300));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_search", schema(properties, List.of("query")))
@@ -98,9 +102,18 @@ public class KbToolCatalog {
                             stringArgOrDefault(args, "mode", "hybrid"),
                             stringArg(args, "product"),
                             stringArg(args, "lang"),
+                            stringArg(args, "license_tag"),
                             intArg(args, "max_snippet_tokens", 300));
                     SearchResult result = searchService.search(searchRequest);
-                    return success(searchText(result), searchStructured(result, searchRequest));
+                    ZeroHitDiagnosis diagnosis = null;
+                    Map<String, Object> structured = searchStructured(result, searchRequest, query);
+                    if (result.hits().isEmpty()) {
+                        diagnosis = ZeroHitDiagnosis.diagnose(
+                                statsService.stats().documents(), searchRequest);
+                        structured.put("zero_hit_reason", diagnosis.reason());
+                        structured.put("suggestions", diagnosis.suggestions());
+                    }
+                    return success(searchText(result, diagnosis), structured);
                 })
                 .build();
     }
@@ -276,9 +289,16 @@ public class KbToolCatalog {
                 .build();
     }
 
-    private static String searchText(SearchResult result) {
+    private static String searchText(SearchResult result, ZeroHitDiagnosis diagnosis) {
         if (result.hits().isEmpty()) {
-            return "No matches for: " + result.query();
+            StringBuilder text = new StringBuilder("No matches for: ").append(result.query()).append("\n");
+            if (diagnosis != null) {
+                text.append("Reason: ").append(diagnosis.reason()).append("\n");
+                text.append("Suggestions:\n");
+                diagnosis.suggestions().forEach(suggestion ->
+                        text.append("- ").append(suggestion).append("\n"));
+            }
+            return text.toString();
         }
         StringBuilder text = new StringBuilder();
         text.append("Matches: ").append(result.totalMatches())
@@ -297,11 +317,20 @@ public class KbToolCatalog {
         return text.toString();
     }
 
-    private static Map<String, Object> searchStructured(SearchResult result, SearchRequest request) {
+    private static Map<String, Object> searchStructured(SearchResult result, SearchRequest request,
+            String originalQuery) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("query", result.query());
+        root.put("original_query", originalQuery);
+        root.put("expanded_query", result.expandedQuery());
         root.put("requested_mode", request.mode());
         root.put("mode", result.mode());
+        Map<String, Object> filters = new LinkedHashMap<>();
+        filters.put("product", request.product());
+        filters.put("lang", request.lang());
+        filters.put("license_tag", request.licenseTag());
+        root.put("filters", filters);
+        root.put("matched_identifiers", List.copyOf(IdentifierExtractor.extract(originalQuery)));
         root.put("hits", result.hits().stream()
                 .map(hit -> hitMap(hit, result.expandedQuery()))
                 .toList());

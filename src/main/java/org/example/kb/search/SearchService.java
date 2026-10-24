@@ -38,11 +38,11 @@ public class SearchService {
         SearchRequest effective = expanded.equals(request.query())
                 ? request
                 : new SearchRequest(expanded, request.topK(), request.mode(), request.product(),
-                        request.lang(), request.maxSnippetTokens());
+                        request.lang(), request.licenseTag(), request.maxSnippetTokens());
         SearchOutcome outcome;
         try {
             float[] queryVector = needsVector(request.mode())
-                    ? embeddings.queryVector(expanded).orElse(null)
+                    ? embeddings.queryVector(effective.query()).orElse(null)
                     : null;
             outcome = index.search(effective, queryVector);
         } catch (IOException e) {
@@ -57,7 +57,7 @@ public class SearchService {
         }
         return new SearchResult(
                 request.query(),
-                expanded,
+                effective.query(),
                 outcome.hits(),
                 outcome.totalMatches(),
                 outcome.hits().size(),

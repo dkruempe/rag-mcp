@@ -35,6 +35,13 @@ class LuceneSearchIndexTest {
         return chunk(chunkId, docId, title, heading, body, product, lineStart, lineEnd, null);
     }
 
+    private IndexedChunk chunkWithLicense(long chunkId, long docId, String title, String heading,
+            String body, String product, String licenseTag, int lineStart, int lineEnd) {
+        return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
+                "https://example.test/" + docId, title, heading, body, product, "11.5",
+                "PUBLIC_WEB", licenseTag, "en", 0, lineStart, lineEnd, null);
+    }
+
     private IndexedChunk chunk(long chunkId, long docId, String title, String heading, String body,
             String product, int lineStart, int lineEnd, float[] vector) {
         return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
@@ -53,7 +60,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var lock = index.search(new SearchRequest(
-                    "explicit lock table", 5, "keyword", null, null, 200));
+                    "explicit lock table", 5, "keyword", null, null, null, 200));
             assertThat(lock.hits()).isNotEmpty();
             assertThat(lock.hits().get(0).docId()).isEqualTo(1L);
             assertThat(lock.hits().get(0).citation()).isEqualTo("[1:L42-L58]");
@@ -61,12 +68,41 @@ class LuceneSearchIndexTest {
             assertThat(lock.mode()).isEqualTo("keyword");
 
             var filtered = index.search(new SearchRequest(
-                    "table", 5, "keyword", "spring-boot", null, 200));
+                    "table", 5, "keyword", "spring-boot", null, null, 200));
             assertThat(filtered.hits()).allMatch(hit -> hit.product().equals("spring-boot"));
 
             var identifier = index.search(new SearchRequest(
-                    "SQLCODE -803", 5, "keyword", null, null, 200));
+                    "SQLCODE -803", 5, "keyword", null, null, null, 200));
             assertThat(identifier.hits()).isEmpty();
+        }
+    }
+
+    @Test
+    void filtersByLicenseTagTogetherWithProductAndLang() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunkWithLicense(10L, 1L, "LOCK TABLE statement", "Db2 > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive lock.", "db2", "APACHE2", 1, 2),
+                    chunkWithLicense(11L, 2L, "Internal locking", "Db2 > Locking",
+                            "Internal guidance about LOCK TABLE.", "db2", "IBM_INTERNAL", 3, 4),
+                    chunkWithLicense(12L, 3L, "Spring locking", "Spring > Locking",
+                            "LOCK TABLE does not exist in Spring.", "spring-boot", "APACHE2", 5, 6)));
+            index.commitAndRefresh();
+
+            var internal = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2", "en", "ibm_internal", 200));
+            assertThat(internal.hits()).hasSize(1);
+            assertThat(internal.hits().get(0).licenseTag()).isEqualTo("IBM_INTERNAL");
+
+            var apache = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", null, null, "APACHE2", 200));
+            assertThat(apache.hits()).extracting(hit -> hit.docId())
+                    .containsExactlyInAnyOrder(1L, 3L);
+            assertThat(apache.hits()).allMatch(hit -> hit.licenseTag().equals("APACHE2"));
+
+            var none = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", null, null, "COMPANY_INTERNAL", 200));
+            assertThat(none.hits()).isEmpty();
         }
     }
 
@@ -83,7 +119,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "Wie sperre ich eine Tabelle?", 5, "vector", null, null, 200),
+                    "Wie sperre ich eine Tabelle?", 5, "vector", null, null, null, 200),
                     new float[] {0.99f, 0.01f, 0f});
 
             assertThat(result.mode()).isEqualTo("vector");
@@ -106,7 +142,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "hybrid", null, null, 200),
+                    "lock table", 5, "hybrid", null, null, null, 200),
                     new float[] {0f, 1f, 0f});
 
             assertThat(result.mode()).isEqualTo("hybrid");
@@ -122,7 +158,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "alpha", 5, "hybrid", null, null, 200), null);
+                    "alpha", 5, "hybrid", null, null, null, 200), null);
 
             assertThat(result.mode()).isEqualTo("keyword");
             assertThat(result.hits()).hasSize(1);
@@ -136,7 +172,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "alpha", 5, "hybrid", null, null, 200), new float[] {1f, 0f, 0f});
+                    "alpha", 5, "hybrid", null, null, null, 200), new float[] {1f, 0f, 0f});
 
             assertThat(result.mode()).isEqualTo("keyword");
             assertThat(result.hits()).hasSize(1);
@@ -169,7 +205,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
             assertThat(index.stats().chunkCount()).isEqualTo(1);
 
-            var result = index.search(new SearchRequest("alpha", 5, "keyword", null, null, 200));
+            var result = index.search(new SearchRequest("alpha", 5, "keyword", null, null, null, 200));
             assertThat(result.hits()).extracting(hit -> hit.docId()).containsExactly(8L);
         }
     }

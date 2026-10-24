@@ -135,7 +135,7 @@ class KbIntegrationTest {
         long revAfterFirst = documents.maxRev();
 
         SearchResult result = searchService.search(
-                new SearchRequest("explicit lock table", 5, "keyword", "demo", "en", 300));
+                new SearchRequest("explicit lock table", 5, "keyword", "demo", "en", null, 300));
         assertThat(result.hits()).isNotEmpty();
         var hit = result.hits().get(0);
         assertThat(hit.citation()).matches("\\[\\d+:L\\d+-L\\d+\\]");
@@ -191,7 +191,7 @@ class KbIntegrationTest {
         assertThat(third.getStatus()).isEqualTo(BatchStatus.COMPLETED);
         assertThat(documents.maxRev()).isGreaterThan(revAfterFirst);
         SearchResult changed = searchService.search(
-                new SearchRequest("SQLSTATE 23505", 5, "keyword", null, null, 300));
+                new SearchRequest("SQLSTATE 23505", 5, "keyword", null, null, null, 300));
         assertThat(changed.hits()).isNotEmpty();
         assertThat(statsService.stats().indexedChunks()).isEqualTo(chunks.count());
 
@@ -202,7 +202,7 @@ class KbIntegrationTest {
         assertThat(documents.findById(hit.docId()).orElseThrow().status())
                 .isEqualTo(DocumentStatus.DELETED);
         SearchResult deleted = searchService.search(
-                new SearchRequest("SQLSTATE 23505", 5, "keyword", null, null, 300));
+                new SearchRequest("SQLSTATE 23505", 5, "keyword", null, null, null, 300));
         assertThat(deleted.hits()).isEmpty();
     }
 

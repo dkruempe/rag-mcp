@@ -112,7 +112,7 @@ public class EvalRunner {
 
             long start = System.nanoTime();
             SearchResult result = searchService.search(new SearchRequest(
-                    question.question(), topK, mode, question.product(), null, snippetTokens));
+                    question.question(), topK, mode, question.product(), null, null, snippetTokens));
             effectiveMode = result.mode();
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
