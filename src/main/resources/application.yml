@@ -19,6 +19,8 @@ kb:
     max-chunks-per-doc: 2
     snippet-tokens: 300
     identifier-boost: true
+    glossary-enabled: true
+    glossary-max-terms: 12
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
     model: multilingual-e5-small

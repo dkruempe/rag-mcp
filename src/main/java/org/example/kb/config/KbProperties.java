@@ -235,6 +235,8 @@ public class KbProperties {
         private int maxChunksPerDoc = 2;
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
+        private boolean glossaryEnabled = true;
+        private int glossaryMaxTerms = 12;
 
         public int getBm25TopK() {
             return bm25TopK;
@@ -298,6 +300,22 @@ public class KbProperties {
 
         public void setIdentifierBoost(boolean identifierBoost) {
             this.identifierBoost = identifierBoost;
+        }
+
+        public boolean isGlossaryEnabled() {
+            return glossaryEnabled;
+        }
+
+        public void setGlossaryEnabled(boolean glossaryEnabled) {
+            this.glossaryEnabled = glossaryEnabled;
+        }
+
+        public int getGlossaryMaxTerms() {
+            return glossaryMaxTerms;
+        }
+
+        public void setGlossaryMaxTerms(int glossaryMaxTerms) {
+            this.glossaryMaxTerms = glossaryMaxTerms;
         }
     }
 

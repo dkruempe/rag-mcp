@@ -1,5 +1,6 @@
 package org.example.kb.config;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
@@ -13,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +30,7 @@ public class DatabaseBootstrap implements InitializingBean {
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA = "org/springframework/batch/core/schema-derby.sql";
+    private static final String TERM_ALIAS_SEED = "db/seed-term-alias.sql";
 
     private final DataSource dataSource;
 
@@ -47,6 +50,7 @@ public class DatabaseBootstrap implements InitializingBean {
                 ScriptUtils.executeSqlScript(connection, new ClassPathResource(BATCH_SCHEMA));
             }
             seedIndexState(connection);
+            seedTermAliases(connection);
         } catch (SQLException e) {
             throw new IllegalStateException("Cannot bootstrap Derby schema: " + e.getMessage(), e);
         }
@@ -77,5 +81,18 @@ public class DatabaseBootstrap implements InitializingBean {
                 }
             }
         }
+    }
+
+    private void seedTermAliases(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM term_alias")) {
+            rs.next();
+            if (rs.getInt(1) > 0) {
+                return;
+            }
+        }
+        log.info("Seeding German/English query glossary");
+        ScriptUtils.executeSqlScript(connection, new EncodedResource(
+                new ClassPathResource(TERM_ALIAS_SEED), StandardCharsets.UTF_8));
     }
 }

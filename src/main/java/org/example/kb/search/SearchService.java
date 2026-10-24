@@ -21,22 +21,30 @@ public class SearchService {
 
     private final SearchIndex index;
     private final EmbeddingService embeddings;
+    private final QueryExpander expander;
     private final QueryLogRepository queryLog;
 
-    public SearchService(SearchIndex index, EmbeddingService embeddings, QueryLogRepository queryLog) {
+    public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
+            QueryLogRepository queryLog) {
         this.index = index;
         this.embeddings = embeddings;
+        this.expander = expander;
         this.queryLog = queryLog;
     }
 
     public SearchResult search(SearchRequest request) {
         long start = System.nanoTime();
+        String expanded = expander.expand(request.query(), request.product());
+        SearchRequest effective = expanded.equals(request.query())
+                ? request
+                : new SearchRequest(expanded, request.topK(), request.mode(), request.product(),
+                        request.lang(), request.maxSnippetTokens());
         SearchOutcome outcome;
         try {
             float[] queryVector = needsVector(request.mode())
-                    ? embeddings.queryVector(request.query()).orElse(null)
+                    ? embeddings.queryVector(expanded).orElse(null)
                     : null;
-            outcome = index.search(request, queryVector);
+            outcome = index.search(effective, queryVector);
         } catch (IOException e) {
             throw new SearchException("Search failed: " + e.getMessage(), e);
         }

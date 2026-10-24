@@ -15,7 +15,8 @@ Der durchgängige vertikale Pfad steht:
   Löschungserkennung.
 - **Suche:** Lucene-10 mit BM25 (Identifier-Boost `SQLCODE -803`, `DFHENTER`, `EXEC CICS …`),
   Produkt-/Sprachfilter, max. 2 Chunks pro Dokument, Snippets ohne HTML-Tags. Optional
-  Vektorsuche (`multilingual-e5-small`, ONNX) und hybride Fusion per RRF.
+  Vektorsuche (`multilingual-e5-small`, ONNX) und hybride Fusion per RRF; deutsche
+  Fachbegriffe werden per `term_alias` expandiert.
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats` über Streamable HTTP
   oder stdio. Jeder Treffer hat eine prüfbare Zitation `[doc_id:Lx-Ly]`.
 - **Evaluation:** Golden-Fragenset (`src/test/resources/eval/questions.yaml`), Eval-Modus mit
@@ -148,6 +149,31 @@ Wichtige Felder:
 Messwert auf 4 Kernen: ~7 Chunks/s für 350-Token-Passagen; 832 Chunks ≈ 2 min beim ersten
 Rebuild, danach Cache-Treffer in Millisekunden. Der int8-Stack braucht ~300 MB zusätzlich.
 Modell: `intfloat/multilingual-e5-small` (MIT), ONNX-Konvertierung von `Xenova`.
+
+### Glossar-Expansion
+
+Deutsche Fragen über englischen Handbüchern werden vor BM25 **und** Embedding um
+englische Fachbegriffe erweitert. Quelle ist die Tabelle `term_alias`, beim ersten Start
+mit ~80 Begriffen befüllt (`db/seed-term-alias.sql`).
+
+```sql
+-- eigene Begriffe ergänzen; product ist optional (NULL = alle Produkte)
+INSERT INTO term_alias (term_de, term_en, product)
+VALUES ('sperre', 'lock', 'db2');
+```
+
+Regeln: Whole-Word-Matching (kein Treffer in `Tabellenspalte` für `tabelle`),
+case-insensitiv, maximal `kb.search.glossary-max-terms` Ergänzungen, keine Duplikate.
+Die Erweiterung landet nur im Suchpfad; `query_log` und MCP-Antwort zeigen die
+Originalfrage. Neue Aliase werden beim nächsten Prozessstart geladen.
+
+| Feld | Default | Bedeutung |
+|---|---|---|
+| `kb.search.glossary-enabled` | `true` | Expansion an/aus |
+| `kb.search.glossary-max-terms` | `12` | Obergrenze der Ergänzungen |
+
+Wirkung im Evaluationsset: `keyword` Recall 0,833 → 0,967 und
+`de-paraphrase` MRR 0,461 → 0,911; `hybrid` erreicht 1,000 Recall / 0,950 MRR.
 
 ### OpenCode
 
@@ -318,25 +344,25 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 
 | Metrik | keyword | hybrid | vector |
 |---|---|---|---|
-| Recall@10 | 0,833 | 0,967 | 0,967 |
-| MRR@10 | 0,680 | 0,872 | 0,900 |
-| p95-Latenz | 24 ms | ~70 ms | ~60 ms |
+| Recall@10 | 0,967 | **1,000** | 1,000 |
+| MRR@10 | 0,808 | **0,950** | 0,933 |
+| p95-Latenz | 26 ms | ~70 ms | ~50 ms |
 | Citation resolvable | 100 % | 100 % | 100 % |
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase`:
 
 | Modus | identifier | en-natural | de-paraphrase |
 |---|---|---|---|
-| keyword | 0,900 / 0,820 | 1,000 / 0,758 | 0,600 / 0,461 |
-| hybrid | 1,000 / 1,000 | 1,000 / 0,900 | 0,900 / 0,717 |
-| vector | 1,000 / 0,950 | 1,000 / 0,900 | 0,900 / 0,850 |
+| keyword | 0,900 / 0,820 | 1,000 / 0,692 | 1,000 / 0,911 |
+| hybrid | 1,000 / 1,000 | 1,000 / 0,950 | 1,000 / 0,900 |
+| vector | 1,000 / 0,950 | 1,000 / 0,950 | 1,000 / 0,900 |
 
-Werte als `Recall@10 / MRR@10`. Die deutsche Paraphrase war die Lücke: 0,60 → 0,90.
-`hybrid` gewinnt bei exakten Identifiern (MRR 1,000), `vector` insgesamt leicht
-(MRR 0,900). Default ist `hybrid` mit BM25-Gewicht 0,1; `keyword` bleibt der
-Fallback ohne Modell. Einzelne deutsche Fragen scheitern weiter am 2-Chunk-Limit pro
-Dokument: mit `--kb.search.max-chunks-per-doc=5` erreicht `hybrid` Recall 0,967 /
-MRR 0,861 und `de-paraphrase` 0,900 / 0,683.
+Werte als `Recall@10 / MRR@10`. Die deutsche Paraphrase war die Lücke: mit
+Glossar-Expansion 1,00 Recall, mit Hybrid 0,90 MRR. `hybrid` gewinnt bei exakten
+Identifiern (MRR 1,000) und insgesamt (MRR 0,950). Default ist `hybrid` mit
+BM25-Gewicht 0,1; `keyword` bleibt der Fallback ohne Modell. Das 2-Chunk-Limit pro
+Dokument kostet in diesem Set keine Recall-Punkte mehr; `max-chunks-per-doc=5`
+ändert die Metriken nicht.
 
 ## Betrieb
 
@@ -355,8 +381,8 @@ Backup: Derby online sichern, Lucene **nicht** mitsichern. Nach einem Restore de
 
 - Vektorsuche ist optional und braucht einen manuellen Modell-Download; ohne Modell bleibt
   es bei BM25. Der erste Indexaufbau embedded den gesamten Korpus (CPU-gebunden).
-- Deutsche Paraphrasen erreichen mit Hybrid Recall@10 0,90; einzelne Abschnitte fallen dem
-  2-Chunk-Limit pro Dokument zum Opfer (siehe Evaluation).
+- Die Glossar-Expansion deckt häufige Fachbegriffe; projektspezifische Synonyme müssen in
+  `term_alias` ergänzt werden.
 - Connectoren: lokale HTML-/PDF-Verzeichnisse sowie öffentliche Git-Repos. Confluence/IBM folgen.
 - AsciiDoc-Includes/Partials und `include-code` werden ignoriert (Prosa und lokale Blöcke
   werden indexiert). Git-Repos nur per HTTPS (public), kein SSH/Token.
