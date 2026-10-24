@@ -73,7 +73,7 @@ public class ConfluenceConnector implements SourceConnector {
     public synchronized Discovery discover(SourceRecord source) {
         SourceConfig config = configCodec.parse(source.configJson());
         String base = baseUrl(source);
-        String token = token(config);
+        String token = tokenIfNeeded(config);
         String spaceKey = require(config.spaceKey(), "configJson.spaceKey is required for Confluence");
         bodyCache.clear();
 
@@ -126,7 +126,7 @@ public class ConfluenceConnector implements SourceConnector {
         }
         SourceConfig config = configCodec.parse(source.configJson());
         String base = baseUrl(source);
-        String token = token(config);
+        String token = tokenIfNeeded(config);
         String url = base + "/rest/api/content/" + encode(candidate.externalId())
                 + "?expand=body.storage,version,space,ancestors";
         JsonNode page = getJson(url, config, token);
@@ -164,12 +164,14 @@ public class ConfluenceConnector implements SourceConnector {
     private JsonNode getJson(String url, SourceConfig config, String token) {
         String authorization = authorization(config, token);
         for (int attempt = 1; attempt <= 3; attempt++) {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(60))
                     .header("Accept", "application/json")
-                    .header("Authorization", authorization)
-                    .GET()
-                    .build();
+                    .GET();
+            if (authorization != null) {
+                builder.header("Authorization", authorization);
+            }
+            HttpRequest request = builder.build();
             try {
                 HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
                 int status = response.statusCode();
@@ -229,6 +231,7 @@ public class ConfluenceConnector implements SourceConnector {
     private static String authorization(SourceConfig config, String token) {
         String auth = config.auth() == null ? "bearer" : config.auth().strip().toLowerCase();
         return switch (auth) {
+            case "none" -> null;
             case "bearer" -> "Bearer " + token;
             case "basic" -> {
                 String username = config.username();
@@ -244,8 +247,15 @@ public class ConfluenceConnector implements SourceConnector {
                         raw.getBytes(StandardCharsets.UTF_8));
             }
             default -> throw new ConnectorException(
-                    "Unsupported Confluence auth '" + config.auth() + "' (use bearer or basic)");
+                    "Unsupported Confluence auth '" + config.auth() + "' (use bearer, basic or none)");
         };
+    }
+
+    private static String tokenIfNeeded(SourceConfig config) {
+        if (config.auth() != null && "none".equalsIgnoreCase(config.auth().strip())) {
+            return "";
+        }
+        return token(config);
     }
 
     private static String token(SourceConfig config) {

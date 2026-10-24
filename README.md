@@ -128,7 +128,7 @@ java -jar target/kb.jar \
 | Feld | Default | Bedeutung |
 |---|---|---|
 | `spaceKey` | – | Space-Key, z. B. `ENG` (Pflicht) |
-| `auth` | `bearer` | `bearer` (PAT) oder `basic` |
+| `auth` | `bearer` | `bearer` (PAT), `basic` oder `none` (öffentlich, anonym) |
 | `username` | – | Nur bei `basic`; sonst `CONFLUENCE_USER` |
 | `tokenEnv` | `CONFLUENCE_TOKEN` | Name der Env-Variable/Systemproperty mit dem Token |
 | `incremental` | `true` | CQL `lastmodified` statt Vollscan |
@@ -156,6 +156,22 @@ java -jar target/kb.jar --kb.mode=batch --kb.source=eng-handbuch --kb.full-resca
 
 `--kb.full-rescan` erzwingt Neu-Parsing/Chunking der gefundenen Seiten; für einen echten
 kompletten API-Scan zusätzlich `"incremental":false` setzen.
+
+#### Öffentliche Testinstanz
+
+Zum Ausprobieren ohne eigenen Zugang: das Apache-CWiki ist ein öffentliches
+Confluence Data Center mit anonymer REST-API. Der Space `HTTPD` hat ~206 Seiten.
+
+```bash
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/confluence-public.yml \
+  --kb.home=/tmp/kb-httpd --kb.mode=batch --kb.source=apache-httpd
+```
+
+Danach `--kb.mode=serve` starten und `kb_search` mit z. B. `mod_rewrite` oder
+`SSL certificate` testen. `auth: none` funktioniert nur bei Instanzen, die anonymes
+Lesen erlauben. Kein Crawl: der Connector liest die Seiten über die API, gedrosselt
+durch den Batch-Commit-Intervall.
 
 ### Vektorsuche (optional)
 

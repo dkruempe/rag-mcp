@@ -1,0 +1,13 @@
+# Public Apache Confluence Data Center used for a read-only smoke test.
+# Space HTTPD has ~206 pages; anonymous REST access works.
+kb:
+  embedding:
+    enabled: false
+  sources:
+    - kind: CONFLUENCE
+      name: apache-httpd
+      baseUri: https://cwiki.apache.org/confluence
+      licenseTag: APACHE2
+      configJson: >-
+        {"spaceKey":"HTTPD","product":"httpd","version":"2.4","lang":"en",
+         "auth":"none","incremental":false,"pageSize":100}

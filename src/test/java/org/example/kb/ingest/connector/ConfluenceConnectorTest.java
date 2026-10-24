@@ -102,6 +102,19 @@ class ConfluenceConnectorTest {
     }
 
     @Test
+    void anonymousAccessNeedsNoToken() {
+        System.clearProperty(TOKEN_ENV);
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\",\"auth\":\"none\","
+                + "\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\",\"incremental\":false}");
+
+        Discovery discovery = connector.discover(source);
+
+        assertThat(discovery.complete()).isTrue();
+        assertThat(authorization.get()).isNull();
+    }
+
+    @Test
     void reportsMissingToken() {
         System.clearProperty(TOKEN_ENV);
         ConfluenceConnector connector = connector();
