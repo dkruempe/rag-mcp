@@ -166,6 +166,28 @@ class LuceneQueryFactoryTest {
         }
     }
 
+    @Test
+    void cicsCommandQueriesBoostTheCommandHeading() throws IOException {
+        Query query = factory.build(
+                request("How do I return control from a CICS program?", "cics"),
+                QueryParser.Operator.OR);
+
+        assertThat(terms(query, LuceneFields.HEADING_PATH)).contains("return");
+        assertThat(terms(query, LuceneFields.BODY)).contains("return");
+    }
+
+    private static List<String> terms(Query query, String field) {
+        List<String> terms = new ArrayList<>();
+        if (query instanceof BoostQuery boost) {
+            terms.addAll(terms(boost.getQuery(), field));
+        } else if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses().forEach(clause -> terms.addAll(terms(clause.query(), field)));
+        } else if (query instanceof TermQuery termQuery && field.equals(termQuery.getTerm().field())) {
+            terms.add(termQuery.getTerm().text());
+        }
+        return terms;
+    }
+
     private static SearchRequest request(String query) {
         return request(query, "db2");
     }

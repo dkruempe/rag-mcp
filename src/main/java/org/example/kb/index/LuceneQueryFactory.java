@@ -113,6 +113,9 @@ final class LuceneQueryFactory {
                 addPhrase(query, LuceneFields.BODY, phrase, BODY_PHRASE_BOOST);
             }
         }
+        if (isCics(request.product())) {
+            addCicsCommandBoosts(query, request);
+        }
 
         if (identifierBoost) {
             if (!identifiers.isEmpty()) {
@@ -150,6 +153,35 @@ final class LuceneQueryFactory {
 
     private static boolean isDb2(String product) {
         return product != null && "db2".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isCics(String product) {
+        return product != null && "cics".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * CICS commands are the strongest section signal in CICS manuals. A query
+     * that asks about RETURN/LINK/... must not be answered by a generic
+     * "Program control" section from another manual.
+     */
+    private void addCicsCommandBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        Set<String> commands = Set.of(
+                "return", "link", "xctl", "start", "handle", "abend", "syncpoint");
+        String lower = request.query().toLowerCase(Locale.ROOT);
+        for (String command : commands) {
+            if (!lower.matches(".*\\b" + command + "\\b.*")) {
+                continue;
+            }
+            Term heading = analyzedTerm(LuceneFields.HEADING_PATH, command);
+            if (heading != null) {
+                query.add(new BoostQuery(new TermQuery(heading), 10.0f), BooleanClause.Occur.SHOULD);
+            }
+            Term body = analyzedTerm(LuceneFields.BODY, command);
+            if (body != null) {
+                query.add(new BoostQuery(new TermQuery(body), 3.0f), BooleanClause.Occur.SHOULD);
+            }
+        }
     }
 
     /** First token the field analyzer produces; the indexed form of a term. */
