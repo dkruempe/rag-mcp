@@ -4,10 +4,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
+import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
 import org.example.kb.index.IndexMaintenanceService;
 import org.example.kb.ops.BackupService;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SkippedItemRepository;
+import org.example.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
@@ -18,7 +22,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
- * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio|status|doctor}.
+ * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio|status|doctor|retry-failed}.
  * Web mode (serve) never enters this class.
  */
 @Component
@@ -33,11 +37,15 @@ public class ModeRunner {
     private final BackupService backupService;
     private final EvalRunner evalRunner;
     private final RuntimeStatusService runtimeStatus;
+    private final SourceRepository sources;
+    private final DocumentRepository documents;
+    private final SkippedItemRepository skippedItems;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
-            EvalRunner evalRunner, RuntimeStatusService runtimeStatus) {
+            EvalRunner evalRunner, RuntimeStatusService runtimeStatus, SourceRepository sources,
+            DocumentRepository documents, SkippedItemRepository skippedItems) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.properties = properties;
@@ -45,6 +53,9 @@ public class ModeRunner {
         this.backupService = backupService;
         this.evalRunner = evalRunner;
         this.runtimeStatus = runtimeStatus;
+        this.sources = sources;
+        this.documents = documents;
+        this.skippedItems = skippedItems;
     }
 
     public int run(String mode) {
@@ -56,6 +67,7 @@ public class ModeRunner {
                 case "eval" -> runEval();
                 case "status" -> runStatus(false);
                 case "doctor" -> runStatus(true);
+                case "retry-failed" -> runRetryFailed();
                 case "stdio" -> {
                     log.info("MCP stdio mode active");
                     stopLatch.await();
@@ -131,6 +143,32 @@ public class ModeRunner {
         log.info("Job '{}' finished with status {} (exit={})",
                 ingestJob.getName(), execution.getStatus(), execution.getExitStatus().getExitCode());
         return execution.getStatus().isUnsuccessful() ? 1 : 0;
+    }
+
+    /**
+     * Puts FAILED documents back to PENDING and resolves their skipped items so the
+     * next batch run retries only them. No-op is still a successful mode.
+     */
+    private int runRetryFailed() {
+        String sourceName = properties.getSource();
+        Long sourceId = null;
+        if (sourceName != null && !sourceName.isBlank()) {
+            sourceId = sources.findByName(sourceName)
+                    .map(SourceRecord::id)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown source: " + sourceName));
+        }
+        String scope = sourceId == null ? "all sources" : "source '" + sourceName + "'";
+        int reset = documents.resetFailed(sourceId);
+        int resolved = skippedItems.markResolved(sourceId);
+        System.out.println("retry-failed: " + reset + " document(s) reset to PENDING (" + scope + ")"
+                + ", " + resolved + " skipped item(s) marked resolved.");
+        if (reset == 0) {
+            System.out.println("retry-failed: no FAILED documents found (" + scope
+                    + "); nothing to retry.");
+        }
+        log.info("Retry failed: {} document(s) reset, {} skipped item(s) resolved ({})",
+                reset, resolved, scope);
+        return 0;
     }
 
     private int runRebuild() throws Exception {

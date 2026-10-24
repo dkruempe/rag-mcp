@@ -10,6 +10,7 @@ import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
+import org.example.kb.ingest.NoWorkException;
 import org.example.kb.ingest.connector.ConnectorRegistry;
 import org.example.kb.ingest.connector.Discovery;
 import org.example.kb.ingest.connector.SourceConnector;
@@ -58,12 +59,25 @@ public class DiscoverTasklet implements Tasklet {
         List<SourceRecord> selected = selectSources();
         if (selected.isEmpty()) {
             log.warn("No enabled sources found (source filter: {})", sourceName);
-            return RepeatStatus.FINISHED;
+            throw new NoWorkException("No enabled sources found (source filter: "
+                    + filterDescription() + "). Add or enable a source in kb.sources before ingesting.");
         }
+        int candidates = 0;
         for (SourceRecord source : selected) {
-            discoverSource(source);
+            candidates += discoverSource(source);
+        }
+        if (candidates == 0) {
+            log.warn("No candidates found in {} selected source(s) (source filter: {})",
+                    selected.size(), sourceName);
+            throw new NoWorkException("Discovery found 0 candidates in " + selected.size()
+                    + " selected source(s) (source filter: " + filterDescription()
+                    + "). Check the source connector configuration and whether upstream is reachable.");
         }
         return RepeatStatus.FINISHED;
+    }
+
+    private String filterDescription() {
+        return sourceName == null || sourceName.isBlank() ? "<all enabled sources>" : sourceName;
     }
 
     private List<SourceRecord> selectSources() {
@@ -77,7 +91,7 @@ public class DiscoverTasklet implements Tasklet {
         return List.of(source.get());
     }
 
-    private void discoverSource(SourceRecord source) {
+    private int discoverSource(SourceRecord source) {
         SourceConnector connector = connectors.connectorFor(source.kind());
         Discovery discovery = connector.discover(source);
         List<IngestCandidate> candidates = discovery.candidates();
@@ -127,7 +141,7 @@ public class DiscoverTasklet implements Tasklet {
             log.warn("Source '{}': partial discovery without id sweep; deletions are not propagated",
                     source.name());
             sources.touchSync(source.id(), now);
-            return;
+            return candidates.size();
         }
         for (String externalId : documents.findExternalIdsBySource(source.id())) {
             if (upstream.contains(externalId)) {
@@ -145,5 +159,6 @@ public class DiscoverTasklet implements Tasklet {
                     source.name(), docId, externalId);
         }
         sources.touchSync(source.id(), now);
+        return candidates.size();
     }
 }

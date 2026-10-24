@@ -98,9 +98,10 @@ Embedded Derby sperrt das Datenbankverzeichnis über `db.lck`. Ein zweiter Proze
 Scheduler oder Admin-Tool), nicht als separater Prozess.
 
 **Ist-Stand.** Der Code trennt bereits sauber zwischen Web-Modus und Nicht-Web-Modi:
-`serve` startet den Daemon, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status` und
-`doctor` laufen als eigener, nicht-web Prozess (`ModeRunner`). Diese Modi setzen voraus, dass
-der Daemon **gestoppt** ist; andernfalls scheitert Derby mit `XSDB6`. Ein In-Process-Scheduler ist noch nicht implementiert.
+`serve` startet den Daemon, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`,
+`doctor` und `retry-failed` laufen als eigener, nicht-web Prozess (`ModeRunner`). Diese Modi
+setzen voraus, dass der Daemon **gestoppt** ist; andernfalls scheitert Derby mit `XSDB6`. Ein
+In-Process-Scheduler ist noch nicht implementiert.
 
 **Folgen.**
 - Ingestion läuft, während der MCP-Server antwortet → kurze Batch-Transaktionen, Batch-Schreiblast
@@ -257,6 +258,7 @@ nachpflegen. Für einen Daemon mit Stdio-Clients unbrauchbar.
 | `stdio` (Fallback) | `java -jar kb.jar --kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout; **stdout bleibt JSON-RPC-rein**, Logs → Datei/stderr |
 | `status` | `java -jar kb.jar --kb.mode=status` | Status, Gründe und nächster Schritt auf stdout; Exit 0 = READY, 1 = DEGRADED, 2 = DOWN/Fehler |
 | `doctor` | `java -jar kb.jar --kb.mode=doctor` | wie `status`, zusätzlich konkrete Hinweise zu Logs, Derby und Rebuild |
+| `retry-failed` | `java -jar kb.jar --kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING`, zugehörige `skipped_item` werden resolved; Exit 0 auch bei 0 Treffern |
 
 **Ein-JVM-Regel.** `serve` und die Nicht-Web-Modi dürfen nicht gleichzeitig auf dasselbe
 Derby-Verzeichnis zugreifen. Ein zweiter Prozess scheitert mit `XSDB6`; das ist kein Bug,
@@ -407,7 +409,7 @@ CREATE TABLE term_alias (
   CONSTRAINT uq_term_alias UNIQUE (term_de, term_en, product)
 );
 
--- 9) Fehlgeschlagene/skipped Dokumente (geplant, noch nicht in schema.sql)
+-- 9) Fehlgeschlagene/skipped Dokumente (in schema.sql)
 CREATE TABLE skipped_item (
   id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   doc_id        BIGINT,
@@ -419,7 +421,7 @@ CREATE TABLE skipped_item (
   resolved      BOOLEAN NOT NULL DEFAULT FALSE
 );
 
--- 10) Schema-Version für Migrationen (geplant, noch nicht in schema.sql)
+-- 10) Schema-Version für Migrationen (in schema.sql)
 CREATE TABLE schema_version (
   version       INT NOT NULL PRIMARY KEY,
   applied_at    TIMESTAMP NOT NULL,
@@ -489,9 +491,10 @@ DB-Write, aber vor Metadata-Commit, wiederholt den Chunk. Alle Writer sind daher
 abgesichert durch Unique-Constraints.
 
 **Fehlertoleranz.** Ist-Stand: `.skipLimit(50)` für `MalformedDocumentException`,
-`ConnectorException` und `UnsupportedOperationException`; Skips werden nur geloggt. Es gibt
-**keinen** Retry, keine Backoff-Policy und noch keine Tabelle `skipped_item`. Übersprungene
-Dokumente bleiben `PENDING` und werden beim nächsten Lauf erneut versucht. Zielbild:
+`ConnectorException` und `UnsupportedOperationException`. Skips setzen das Dokument auf
+`FAILED` und schreiben eine Zeile in `skipped_item` (Grund, Zeitpunkt, `resolved=false`);
+`--kb.mode=retry-failed` setzt sie wieder auf `PENDING`. Es gibt **keinen** automatischen
+Retry und keine Backoff-Policy. Zielbild:
 
 ```java
 step.faultTolerant()
@@ -500,8 +503,7 @@ step.faultTolerant()
     .backOffPolicy(new ExponentialBackOffPolicy(1000, 2.0, 10_000));
 ```
 Retry nur bei 408/429/5xx. 4xx (außer 429) ⇒ Skip, nie Retry. Übersprungene Items landen in
-`skipped_item` (geplant, §5) für manuelle Nacharbeit; `FAILED` wird erst gesetzt, wenn die
-Fehlerbehandlung implementiert ist.
+`skipped_item` für manuelle Nacharbeit; `--kb.mode=retry-failed` macht sie erneut versuchbar.
 
 **Commit-Intervalle.** Ist-Stand: ein gemeinsames `kb.ingest.commit-interval=5` für den
 Ingest-Step. Zielbild: fetch 1–5, parse 5–20 (PDF > 10 MB: 1), chunk 20–50, embed 16–32,
@@ -516,7 +518,8 @@ Spring Batch liefert `org/springframework/batch/core/schema-derby.sql`. Boot erk
 
 **Ist-Stand.** Das Batch-Schema wird **nicht** automatisch angelegt: `initialize-schema: never`,
 `spring.sql.init.mode: never`. `DatabaseBootstrap` legt das Anwendungsschema und das
-Spring-Batch-Schema idempotent an. Ein `schema_version`-Table und ein Migrationswerkzeug fehlen
+Spring-Batch-Schema idempotent an und schreibt `schema_version` (aktuell 1). Bei einer älteren
+DB-Version bricht der Start mit klarer Meldung ab; ein automatisches Migrationswerkzeug fehlt
 noch (§13 R12).
 
 ```yaml
@@ -857,7 +860,7 @@ und Löschung sind zu regeln (siehe §13 R13).
 ```yaml
 kb:
   home: ${KB_HOME:./data}
-  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio | status | doctor
+  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio | status | doctor | retry-failed
   db:
     url: jdbc:derby:${kb.home}/derby/kb;create=true
     network-server:
@@ -1116,7 +1119,7 @@ Lauf mit ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`).
 | R9 | Embedding-Modell zu langsam/schwach oder Dimensionswechsel | Ingest dauert, Recall leidet, Index muss neu gebaut werden | Benchmark e5-small vs. bge-m3 auf dem Evaluationsset; bei 1024 dim neuer Lucene-Index + Neu-Embedding |
 | R10 | Kontextfenster des Clients | Überlange Tool-Antworten | Snippet-Budget hart begrenzen, `truncated`-Flag, `get_document` für Details |
 | R11 | PDF-Outline fehlt, ist unvollständig oder hat defekte Sprungziele | Kein Heading-Pfad, MRR bleibt niedrig | Fallback `Page N`, Outline-Einträge ohne `PDPageDestination` überspringen, Stichproben pro Produkt, Outline-Titel normalisieren (§6.5) |
-| R12 | Kein Migrationswerkzeug, kein `schema_version` | Upgrades brechen still oder verweigern den Start | `schema_version`-Tabelle, idempotente Migrationen, Backup vor jedem Upgrade; §5/§16 P0 |
+| R12 | Kein Migrationswerkzeug, nur `schema_version` | Upgrades brechen still oder verweigern den Start | `schema_version` + Fail-fast sind vorhanden; idempotente Migrationen, Backup vor jedem Upgrade; §5/§16 P0 |
 | R13 | Prompt-Injection, ungeschützter MCP-Port, Retention von `raw/`/`query_log` | Datenabfluss, unerwünschte Aktionen, Datenschutzverstoß | Loopback-Bindung, Token, Admin-Tools getrennt, Schreib-Tools nur mit expliziter Freigabe, TTL/Cleanup für `query_log`, Löschkonzept für `raw/` |
 | R14 | Watermark ist nicht lückenlos | Einzelne Dokumente bleiben unindiziert, obwohl `derby_rev` aktuell aussieht | Replay über `status='PENDING'`, Health vergleicht Chunk-Zahlen, periodischer Rebuild |
 | R15 | `hybrid`/`vector` ohne Modell | Stilles Fallback auf Keyword, Qualitätsverlust unbemerkt | `mode_used` in der Antwort, Warnung im Log, `embedding_available` in `kb_stats`; Usability-Fix §16 |
@@ -1177,8 +1180,9 @@ PDF-Parser zweimal bauen.
    Embeddings? Beeinflusst `raw_path`, `license_tag`-Handling und die Backup-Größe.
 6. **Client-Ziel:** Nur lokal (ein Rechner) oder mehrere Entwickler? Bei mehreren braucht es
    einen zentralen Host mit Network-Server statt Embedded.
-7. **Schema-Migration:** `schema_version` und ein Migrationswerkzeug (Flyway/Liquibase oder
-   eigenes idempotentes Skript) sind offen. Vor dem ersten Upgrade entscheiden.
+7. **Schema-Migration:** `schema_version` ist vorhanden (Version 1, Fail-fast bei Mismatch); ein
+   automatisches Migrationswerkzeug (Flyway/Liquibase oder eigenes idempotentes Skript) ist offen.
+   Vor dem ersten Upgrade entscheiden.
 8. **Scheduling:** Externer `systemd`-Timer (Ist) oder In-Process-Scheduler (Ziel)? Die
    Entscheidung hängt an der Ein-JVM-Regel und am Admin-Tool.
 
@@ -1206,6 +1210,10 @@ Schritt?
 
 **Stand Q0.1:** Bugs 4–7 sind behoben (Modus-/stdio-Validierung, ehrlicher Health-Status
 `READY`/`DEGRADED`/`DOWN`, Warnung beim Hybrid-Fallback).
+
+**Stand Q0.3:** Bugs 2–3 sind behoben: 0 Quellen/0 Kandidaten lassen den Job `FAILED` enden;
+Skips setzen `FAILED` und landen sichtbar in `skipped_item`; `retry-failed` macht sie erneut
+versuchbar. Zusätzlich ist `schema_version` mit Fail-fast eingeführt.
 
 **Priorisierte Reihenfolge:**
 
@@ -1236,10 +1244,10 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A2 | PDF-Outline | Zielbild §6.5, Status **offen** | nur `Page N`, keine Outline, keine Seitenbereiche | P3: `PdfOutlineParser` implementieren, Test ergänzen |
 | A3 | MCP-Tools | fünf Lese-Tools + geplantes `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
-| A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | nicht in `schema.sql` | P0/P6 |
+| A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version 1 und bricht bei Mismatch ab | erledigt; Migrationswerkzeug bleibt offen (R12) |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |
 | A7 | Änderungserkennung | ETag → Last-Modified → Hash, Status `UNCHANGED` | nur Hash-Vergleich, `etag`/`last_modified` ungenutzt, kein `UNCHANGED` | P4: Conditional GET + Statusmodell |
-| A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | nur `skipLimit(50)`, Log; Skips bleiben `PENDING` | P0/P3: Fehlerstatus + Retry |
+| A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | `skipLimit(50)` + `FAILED` + `skipped_item`; `retry-failed`; kein automatischer Retry/Backoff | P0 erledigt; P3: Retry/Backoff |
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone, Sortierung nach Pfad | P2/P4: Nav-Parser |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap muss konfiguriert werden, nur HTML | P3: Import-Werkzeug + Dokumentation |
@@ -1247,7 +1255,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store | Usability-Fix §16 umgesetzt |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht | P4/P6 |
-| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor` | entspricht; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11 dokumentiert |
+| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed` | entspricht; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11 dokumentiert |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
 | A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |
 

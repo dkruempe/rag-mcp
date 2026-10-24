@@ -113,6 +113,33 @@ public class JdbcDocumentRepository implements DocumentRepository {
     }
 
     @Override
+    public void markFailed(long id, String reason) {
+        jdbc.sql("UPDATE document SET status = 'FAILED', updated_at = :at WHERE id = :id")
+                .param("at", JdbcMapping.timestamp(Instant.now()))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public int resetFailed(Long sourceId) {
+        if (sourceId == null) {
+            return jdbc.sql("""
+                    UPDATE document SET status = 'PENDING', updated_at = :at
+                    WHERE status = 'FAILED'
+                    """)
+                    .param("at", JdbcMapping.timestamp(Instant.now()))
+                    .update();
+        }
+        return jdbc.sql("""
+                UPDATE document SET status = 'PENDING', updated_at = :at
+                WHERE status = 'FAILED' AND source_id = :sourceId
+                """)
+                .param("at", JdbcMapping.timestamp(Instant.now()))
+                .param("sourceId", sourceId)
+                .update();
+    }
+
+    @Override
     public void markUnchanged(long id, Instant fetchedAt) {
         jdbc.sql("""
                 UPDATE document SET status = 'ACTIVE', fetched_at = :fetchedAt, updated_at = :fetchedAt

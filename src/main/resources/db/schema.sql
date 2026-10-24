@@ -100,3 +100,22 @@ CREATE TABLE term_alias (
   product       VARCHAR(64),
   CONSTRAINT uq_term_alias UNIQUE (term_de, term_en, product)
 );
+
+-- Skipped documents stay visible instead of silently remaining PENDING.
+CREATE TABLE skipped_item (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  doc_id        BIGINT,
+  source_id     BIGINT,
+  external_id   VARCHAR(512),
+  reason        VARCHAR(2000) NOT NULL,
+  failed_at     TIMESTAMP NOT NULL,
+  retry_count   INT NOT NULL DEFAULT 0,
+  resolved      BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- Applied schema version. DatabaseBootstrap fails fast on a version mismatch.
+CREATE TABLE schema_version (
+  version       INT NOT NULL PRIMARY KEY,
+  applied_at    TIMESTAMP NOT NULL,
+  description   VARCHAR(500)
+);

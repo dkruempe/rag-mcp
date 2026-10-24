@@ -24,8 +24,8 @@ Der durchgängige vertikale Pfad steht:
 - **Evaluation:** Golden-Fragenset (`src/test/resources/eval/questions.yaml`), Eval-Modus mit
   `Recall@K`, `MRR@K`, Latenz und Zitations-Auflösbarkeit, Markdown-/JSON-Report.
 - **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`,
-  `doctor`; Health-Endpoint mit ehrlichem `DEGRADED` bei Index-Drift; Lucene-Rebuild aus Derby
-  mit atomarem Verzeichnis-Swap.
+  `doctor`, `retry-failed`; Health-Endpoint mit ehrlichem `DEGRADED` bei Index-Drift;
+  Lucene-Rebuild aus Derby mit atomarem Verzeichnis-Swap.
 
 Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Admin-Tool `kb_ingest`.
 
@@ -379,6 +379,7 @@ Im stdio-Modus bleibt **stdout ausschließlich JSON-RPC**; Logs gehen nach stder
 | `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
 | `status` | `--kb.mode=status` | Status, Gründe, nächster Schritt; Exit 0/1/2 = READY/DEGRADED/DOWN |
 | `doctor` | `--kb.mode=doctor` | wie `status`, plus konkrete Diagnose-Hinweise |
+| `retry-failed` | `--kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING` und zugehörige `skipped_item` als erledigt markieren; Exit 0 auch bei 0 Treffern |
 
 Weitere Batch-Parameter:
 

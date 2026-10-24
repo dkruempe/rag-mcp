@@ -19,6 +19,16 @@ public interface DocumentRepository {
 
     int markPendingForSource(long sourceId);
 
+    /**
+     * Marks a document as FAILED after a skip. The reason is recorded in
+     * {@code skipped_item} by the skip listener; this repository only owns the
+     * document status.
+     */
+    void markFailed(long id, String reason);
+
+    /** Resets FAILED documents to PENDING; {@code sourceId == null} means all sources. */
+    int resetFailed(Long sourceId);
+
     void markUnchanged(long id, Instant fetchedAt);
 
     long nextRev();

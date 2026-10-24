@@ -1,0 +1,102 @@
+package org.example.kb;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SkippedItemRepository;
+import org.example.kb.store.SourceRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.Job;
+import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * A skipped document must not stay PENDING: it becomes FAILED, shows up in
+ * skipped_item, and retry-failed makes it PENDING again.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+class IngestFailureIntegrationTest {
+
+    private static final Path HOME;
+    private static final Path DOCS;
+
+    static {
+        try {
+            HOME = Files.createTempDirectory("kb-failure-it-");
+            Files.createDirectories(HOME.resolve("logs"));
+            System.setProperty("KB_LOG_FILE", HOME.resolve("logs/kb.log").toString());
+            DOCS = HOME.resolve("docs");
+            Files.createDirectories(DOCS);
+            // No heading, no paragraph: the HTML parser rejects this document.
+            Files.writeString(DOCS.resolve("empty.html"),
+                    "<html><head><title>Empty</title></head><body></body></html>");
+        } catch (IOException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("kb.home", HOME::toString);
+        registry.add("kb.db.url", () -> "jdbc:derby:memory:kb-failure-it;create=true");
+        registry.add("kb.index.path", () -> HOME.resolve("lucene").toString());
+        registry.add("kb.mcp.transport", () -> "none");
+        registry.add("kb.mode", () -> "serve");
+    }
+
+    @Autowired
+    private JobLauncher jobLauncher;
+    @Autowired
+    @Qualifier("ingestJob")
+    private Job ingestJob;
+    @Autowired
+    private SourceRepository sources;
+    @Autowired
+    private DocumentRepository documents;
+    @Autowired
+    private SkippedItemRepository skippedItems;
+
+    @Test
+    void skippedDocumentBecomesFailedAndCanBeRetried() throws Exception {
+        long sourceId = sources.upsert(new SourceRecord(0L, SourceKind.HTML_DIR, "failing",
+                DOCS.toString(), "TEST", "{\"product\":\"demo\",\"lang\":\"en\"}", true, null));
+
+        JobExecution execution = jobLauncher.run(ingestJob, new JobParametersBuilder()
+                .addLong("run.id", System.nanoTime())
+                .addString("fullRescan", "false")
+                .toJobParameters());
+
+        // The skip is tolerated (skipLimit 50), but it must be visible.
+        assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        DocumentRecord document = documents.findBySourceAndExternalId(sourceId, "empty.html").orElseThrow();
+        assertThat(document.status()).isEqualTo(DocumentStatus.FAILED);
+        assertThat(skippedItems.findUnresolved(sourceId)).singleElement()
+                .satisfies(item -> {
+                    assertThat(item.docId()).isEqualTo(document.id());
+                    assertThat(item.reason()).contains("no extractable content");
+                    assertThat(item.failedAt()).isBeforeOrEqualTo(Instant.now());
+                });
+
+        assertThat(documents.resetFailed(sourceId)).isEqualTo(1);
+        assertThat(documents.findById(document.id()).orElseThrow().status())
+                .isEqualTo(DocumentStatus.PENDING);
+        assertThat(skippedItems.markResolved(sourceId)).isEqualTo(1);
+        assertThat(skippedItems.countUnresolved()).isZero();
+    }
+}

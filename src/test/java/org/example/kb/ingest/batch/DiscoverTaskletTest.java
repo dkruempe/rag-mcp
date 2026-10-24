@@ -1,5 +1,6 @@
 package org.example.kb.ingest.batch;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -18,6 +19,7 @@ import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
+import org.example.kb.ingest.NoWorkException;
 import org.example.kb.ingest.connector.ConnectorRegistry;
 import org.example.kb.ingest.connector.Discovery;
 import org.example.kb.ingest.connector.SourceConnector;
@@ -81,6 +83,32 @@ class DiscoverTaskletTest {
 
         verify(documents).markPendingForSource(1L);
         verify(documents).createPending(any());
+    }
+
+    @Test
+    void zeroEnabledSourcesFailsTheJob() {
+        when(sources.findEnabled()).thenReturn(List.of());
+
+        DiscoverTasklet tasklet = new DiscoverTasklet(sources, connectors, documents, chunks, sections, null);
+
+        assertThatThrownBy(() -> tasklet.execute(null, null))
+                .isInstanceOf(NoWorkException.class)
+                .hasMessageContaining("No enabled sources");
+    }
+
+    @Test
+    void zeroCandidatesFailsTheJob() {
+        when(sources.findByName("confluence")).thenReturn(Optional.of(source));
+        when(connectors.connectorFor(SourceKind.CONFLUENCE)).thenReturn(connector);
+        when(connector.discover(source)).thenReturn(Discovery.complete(List.of()));
+        when(documents.findExternalIdsBySource(1L)).thenReturn(List.of());
+
+        DiscoverTasklet tasklet = new DiscoverTasklet(
+                sources, connectors, documents, chunks, sections, "confluence");
+
+        assertThatThrownBy(() -> tasklet.execute(null, null))
+                .isInstanceOf(NoWorkException.class)
+                .hasMessageContaining("0 candidates");
     }
 
     private static IngestCandidate candidate(String id) {
