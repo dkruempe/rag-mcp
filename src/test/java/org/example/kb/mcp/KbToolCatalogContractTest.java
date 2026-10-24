@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -80,7 +81,7 @@ class KbToolCatalogContractTest {
                 source(2L, "beta")));
 
         catalog = new KbToolCatalog(searchService, documentService, statsService,
-                sourceRepository, runtimeStatus);
+                sourceRepository, runtimeStatus, Optional.empty());
     }
 
     @Test

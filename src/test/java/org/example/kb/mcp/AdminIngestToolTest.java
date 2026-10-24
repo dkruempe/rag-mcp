@@ -1,0 +1,215 @@
+package org.example.kb.mcp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.config.RuntimeStatusService;
+import org.example.kb.search.DocumentService;
+import org.example.kb.search.SearchService;
+import org.example.kb.search.StatsService;
+import org.example.kb.store.SourceRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.batch.core.Job;
+import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.JobParameters;
+import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
+
+import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
+
+/**
+ * Security contract of the admin-only {@code kb_ingest} tool: absent by default,
+ * launched with unique parameters when enabled, non-read-only annotations and
+ * no exception details on the MCP wire.
+ */
+class AdminIngestToolTest {
+
+    private KbProperties properties;
+    private JobLauncher jobLauncher;
+    private Job ingestJob;
+    private AdminIngestService adminIngest;
+
+    @BeforeEach
+    void setUp() {
+        properties = new KbProperties();
+        jobLauncher = mock(JobLauncher.class);
+        ingestJob = mock(Job.class);
+        adminIngest = new AdminIngestService(jobLauncher, ingestJob, properties);
+    }
+
+    @Test
+    void disabledByDefaultOmitsToolAndRejectsLaunch() {
+        assertThat(properties.getAdmin().isEnabled()).isFalse();
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+
+        assertThat(toolNames(catalog)).doesNotContain("kb_ingest");
+        assertThat(toolNames(catalog)).containsExactlyInAnyOrder(
+                "kb_search", "kb_get_document", "kb_list_sources", "kb_stats", "kb_health");
+
+        assertThatThrownBy(() -> adminIngest.launch("db2", false, "127.0.0.1"))
+                .isInstanceOf(AdminIngestException.class)
+                .hasMessageContaining("admin disabled");
+        verifyNoInteractions(jobLauncher);
+    }
+
+    @Test
+    void missingAdminServiceAlsoOmitsTool() {
+        assertThat(toolNames(catalog(Optional.empty()))).doesNotContain("kb_ingest");
+    }
+
+    @Test
+    void enabledRegistersToolLaunchesJobAndReturnsExecutionId() throws Exception {
+        properties.getAdmin().setEnabled(true);
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+        assertThat(toolNames(catalog)).contains("kb_ingest");
+        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
+                .thenAnswer(invocation -> new JobExecution(77L, invocation.getArgument(1)));
+
+        McpSchema.CallToolResult result = call(catalog, "kb_ingest",
+                Map.of("source", "ibm-db2", "full_rescan", true));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsOnlyKeys("executionId", "status", "source");
+        assertThat(structured.get("executionId")).isEqualTo(77L);
+        assertThat(structured.get("status")).isEqualTo("STARTED");
+        assertThat(structured.get("source")).isEqualTo("ibm-db2");
+
+        ArgumentCaptor<JobParameters> parameters = ArgumentCaptor.forClass(JobParameters.class);
+        verify(jobLauncher).run(eq(ingestJob), parameters.capture());
+        JobParameters captured = parameters.getValue();
+        assertThat(captured.getString("source")).isEqualTo("ibm-db2");
+        assertThat(captured.getString("fullRescan")).isEqualTo("true");
+        assertThat(captured.getLong("run.id")).isNotNull();
+    }
+
+    @Test
+    void defaultsToAllSourcesIncrementalAndUniqueRunIds() throws Exception {
+        properties.getAdmin().setEnabled(true);
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
+                .thenAnswer(invocation -> new JobExecution(1L, invocation.getArgument(1)));
+
+        McpSchema.CallToolResult first = call(catalog, "kb_ingest", Map.of());
+        assertThat(first.isError()).isFalse();
+        assertThat(structured(first).get("source")).isNull();
+
+        call(catalog, "kb_ingest", Map.of());
+
+        ArgumentCaptor<JobParameters> parameters = ArgumentCaptor.forClass(JobParameters.class);
+        verify(jobLauncher, times(2)).run(eq(ingestJob), parameters.capture());
+        JobParameters firstParameters = parameters.getAllValues().get(0);
+        JobParameters secondParameters = parameters.getAllValues().get(1);
+        assertThat(firstParameters.getString("source")).isEmpty();
+        assertThat(firstParameters.getString("fullRescan")).isEqualTo("false");
+        assertThat(firstParameters.getLong("run.id"))
+                .isNotEqualTo(secondParameters.getLong("run.id"));
+    }
+
+    @Test
+    void ingestIsWriteOnlyWhileReadToolsStayReadOnly() {
+        properties.getAdmin().setEnabled(true);
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+
+        McpSchema.ToolAnnotations ingest = spec(catalog, "kb_ingest").tool().annotations();
+        assertThat(ingest.readOnlyHint()).isFalse();
+        assertThat(ingest.idempotentHint()).isFalse();
+        assertThat(ingest.destructiveHint()).isFalse();
+        assertThat(ingest.openWorldHint()).isTrue();
+
+        for (McpServerFeatures.SyncToolSpecification spec : catalog.toolSpecifications()) {
+            if (spec.tool().name().equals("kb_ingest")) {
+                continue;
+            }
+            McpSchema.ToolAnnotations annotations = spec.tool().annotations();
+            assertThat(annotations.readOnlyHint()).as(spec.tool().name()).isTrue();
+            assertThat(annotations.idempotentHint()).as(spec.tool().name()).isTrue();
+            assertThat(annotations.destructiveHint()).as(spec.tool().name()).isFalse();
+            assertThat(annotations.openWorldHint()).as(spec.tool().name()).isFalse();
+        }
+    }
+
+    @Test
+    void launchFailureReturnsGenericErrorWithoutExceptionDetails() throws Exception {
+        properties.getAdmin().setEnabled(true);
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
+                .thenThrow(new JobExecutionAlreadyRunningException(
+                        "token=secret-value /home/dominik/private"));
+
+        McpSchema.CallToolResult result = call(catalog, "kb_ingest", Map.of("source", "db2"));
+
+        assertThat(result.isError()).isTrue();
+        String text = text(result);
+        assertThat(text).contains("could not be started");
+        assertThat(text).doesNotContain("secret-value").doesNotContain("/home/dominik/private");
+        assertThat(result.structuredContent()).isNull();
+    }
+
+    @Test
+    void sourceValidationRejectsControlCharactersAndLongNames() {
+        properties.getAdmin().setEnabled(true);
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+
+        assertThat(call(catalog, "kb_ingest", Map.of("source", "db2\ninjected")).isError()).isTrue();
+        assertThat(call(catalog, "kb_ingest", Map.of("source", "x".repeat(201))).isError()).isTrue();
+        verifyNoInteractions(jobLauncher);
+    }
+
+    private static KbToolCatalog catalog(Optional<AdminIngestService> adminIngest) {
+        return new KbToolCatalog(mock(SearchService.class), mock(DocumentService.class),
+                mock(StatsService.class), mock(SourceRepository.class),
+                mock(RuntimeStatusService.class), adminIngest);
+    }
+
+    private static Set<String> toolNames(KbToolCatalog catalog) {
+        return catalog.toolSpecifications().stream()
+                .map(spec -> spec.tool().name())
+                .collect(Collectors.toSet());
+    }
+
+    private static McpServerFeatures.SyncToolSpecification spec(KbToolCatalog catalog, String name) {
+        return catalog.toolSpecifications().stream()
+                .filter(spec -> spec.tool().name().equals(name))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static McpSchema.CallToolResult call(KbToolCatalog catalog, String name,
+            Map<String, Object> arguments) {
+        return spec(catalog, name).callHandler().apply(null,
+                new McpSchema.CallToolRequest(name, arguments, null));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> structured(McpSchema.CallToolResult result) {
+        assertThat(result.structuredContent()).isInstanceOf(Map.class);
+        return (Map<String, Object>) result.structuredContent();
+    }
+
+    private static String text(McpSchema.CallToolResult result) {
+        List<McpSchema.Content> content = result.content();
+        return content.stream()
+                .filter(McpSchema.TextContent.class::isInstance)
+                .map(McpSchema.TextContent.class::cast)
+                .map(McpSchema.TextContent::text)
+                .collect(Collectors.joining("\n"));
+    }
+}

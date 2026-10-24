@@ -801,7 +801,7 @@ Client-Session). Optional stdio.
 | `kb_list_sources` | `limit`=50 (1–200), `cursor?` | Verfügbare Quellen/Produkte entdecken; stabile Reihenfolge nach Name/ID, `next_cursor` für die nächste Seite |
 | `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
 | `kb_health` | – | `status` (`READY\|DEGRADED\|DOWN`), `reasons[]`, `next_step`, `details{}`; gleiche Sicht wie Health-Endpoint und `--kb.mode=status` |
-| `kb_ingest` | `source`*, `full_rescan`=false | **Geplant (P6), nicht implementiert.** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true`; startet Batch-Job asynchron, liefert `executionId` |
+| `kb_ingest` | `source?` (Name; ohne Angabe alle aktivierten Quellen), `full_rescan`=false | **Implementiert (Q2.2).** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true` registriert; startet `ingestJob` asynchron auf virtuellen Threads, liefert `executionId`; Audit-Log `kb.admin.audit` |
 
 Bewusst **kein** `ask_kb`: Der Server liefert Belege, die Synthese macht der Client. Das hält
 Latenz, Kosten und Zitierbarkeit unter Kontrolle.
@@ -852,12 +852,16 @@ Textblock (menschenlesbar) **und** `structuredContent`:
 
 Regeln: `additionalProperties:false`; die fünf Lese-Tools (`kb_search`, `kb_get_document`,
 `kb_list_sources`, `kb_stats`, `kb_health`) tragen `readOnlyHint:true`, `idempotentHint:true`,
-`openWorldHint:false`, `destructiveHint:false`. Ein `kb_ingest` wäre **nicht** read-only und
-**nicht** idempotent. Die Tool-Beschreibung enthält die Zitier-Anweisung („Cite every claim as
-`[doc_id:Lx-Ly]`“). `highlight_spans` sind Zeichen-Offsets im `snippet` (`start` inklusive,
-`end` exklusiv), berechnet aus der expandierten Query; ohne Treffer im Snippet ist die Liste
-leer. `kb_list_sources` liefert `next_cursor` als opaken Base64-Offset, `null` auf der letzten
-Seite.
+`openWorldHint:false`, `destructiveHint:false`. `kb_ingest` ist **nicht** read-only und
+**nicht** idempotent (`readOnlyHint:false`, `idempotentHint:false`), aber additiv und damit
+`destructiveHint:false`; `openWorldHint:true`, weil Connectoren externe Systeme erreichen.
+Ohne `kb.admin.enabled=true` existiert der Service-Bean nicht und das Tool fehlt in
+`tools/list`; der Call-Handler prüft das Flag zusätzlich. Der Admin-Pfad ist auf den
+`serve`-Modus (Servlet-Transport) beschränkt. Die Tool-Beschreibung der Lese-Tools enthält die
+Zitier-Anweisung („Cite every claim as `[doc_id:Lx-Ly]`“). `highlight_spans` sind
+Zeichen-Offsets im `snippet` (`start` inklusive, `end` exklusiv), berechnet aus der
+expandierten Query; ohne Treffer im Snippet ist die Liste leer. `kb_list_sources` liefert
+`next_cursor` als opaken Base64-Offset, `null` auf der letzten Seite.
 
 **Query-Transparenz.** `original_query` ist die unveränderte Eingabe, `query` die normalisierte
 Form (NFKC, `strip`, ≤ 512 Zeichen) und `expanded_query` die tatsächlich an BM25 und Embedding
@@ -898,9 +902,12 @@ Spring-Banner aus. Ein einziger Log-Satz auf stdout bricht das Framing.
 Sicherheit: Bindung an `127.0.0.1`, optional Bearer-Token (`kb.mcp.token`), `kb.admin.enabled`
 default `false`. Es gibt **kein TLS** und kein Rate-Limit; der Server ist für Loopback gedacht.
 Der Token ist der einzige Schutz bei nicht-loopback-Bindung. Prompt-Injection aus indexierten
-Dokumenten darf keine schreibenden Tools auslösen — deshalb bleiben Admin-Tools außerhalb des
-normalen MCP-Pfads. `raw/` und `query_log` enthalten Originaltexte bzw. Suchanfragen; Aufbewahrung
-und Löschung sind zu regeln (siehe §13 R13).
+Dokumenten darf keine schreibenden Tools auslösen — deshalb wird `kb_ingest` nur bei
+`kb.admin.enabled=true` und nur im `serve`-Modus registriert. Jeder Aufruf schreibt Quelle,
+`full_rescan`, `executionId` und Remote-Adresse ins Audit-Log `kb.admin.audit`; Token und
+Exception-Details werden weder geloggt noch an den Client gegeben. `raw/` und `query_log`
+enthalten Originaltexte bzw. Suchanfragen; Aufbewahrung und Löschung sind zu regeln
+(siehe §13 R13).
 
 ---
 
@@ -1294,7 +1301,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 |---|---|---|---|---|
 | A1 | Suchmodus | BM25-Baseline, Vektoren additiv; `keyword`/`hybrid`/`vector` | Hybrid + ONNX + RRF aktiv, Default `hybrid` | Keine Abweichung; v1/v2-Stufung entfällt |
 | A2 | PDF-Outline | Zielbild §6.5 | umgesetzt: `PdfOutlineParser` + `PdfDocumentParser` liefern Outline-Heading-Pfade und `page_from`/`page_to`, `Page N`-Fallback bleibt; Chunk-Hash ändert sich | P3: Rescan der PDF-Quellen, MRR-Messung und Stichproben an echten IBM-PDFs offen |
-| A3 | MCP-Tools | fünf Lese-Tools + geplantes `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_list_sources`-Cursor und `highlight_spans` umgesetzt; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
+| A3 | MCP-Tools | fünf Lese-Tools + guarded `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_list_sources`-Cursor und `highlight_spans` umgesetzt; `kb_ingest` umgesetzt (Q2.2): nur bei `kb.admin.enabled=true` im `serve`-Modus registriert, asynchroner Start mit eindeutiger `run.id`, Audit `kb.admin.audit` | P6: separates Admin-Token/Rate-Limit und Admin-UI offen; CLI `batch` bleibt der manuelle Weg |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
 | A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version 1 und bricht bei Mismatch ab | erledigt; Migrationswerkzeug bleibt offen (R12) |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |

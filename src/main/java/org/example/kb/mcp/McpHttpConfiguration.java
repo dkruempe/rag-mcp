@@ -1,6 +1,7 @@
 package org.example.kb.mcp;
 
 import java.time.Duration;
+import java.util.Map;
 
 import org.example.kb.config.KbProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -11,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.transport.HttpServletStreamableServerTransportProvider;
@@ -25,6 +27,9 @@ public class McpHttpConfiguration {
     public HttpServletStreamableServerTransportProvider mcpTransportProvider(KbProperties properties) {
         return HttpServletStreamableServerTransportProvider.builder()
                 .mcpEndpoint(properties.getMcp().getPath())
+                .contextExtractor(request -> McpTransportContext.create(Map.of(
+                        AdminIngestService.TRANSPORT_REMOTE_ADDRESS,
+                        String.valueOf(request.getRemoteAddr()))))
                 .build();
     }
 

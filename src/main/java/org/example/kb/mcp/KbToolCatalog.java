@@ -27,7 +27,9 @@ import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.SourceRepository;
 import org.springframework.stereotype.Component;
 
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.server.McpSyncServerExchange;
 import io.modelcontextprotocol.spec.McpSchema;
 
 /**
@@ -44,18 +46,26 @@ public class KbToolCatalog {
     private final StatsService statsService;
     private final SourceRepository sources;
     private final RuntimeStatusService runtimeStatus;
+    private final Optional<AdminIngestService> adminIngest;
 
     public KbToolCatalog(SearchService searchService, DocumentService documentService,
-            StatsService statsService, SourceRepository sources, RuntimeStatusService runtimeStatus) {
+            StatsService statsService, SourceRepository sources, RuntimeStatusService runtimeStatus,
+            Optional<AdminIngestService> adminIngest) {
         this.searchService = searchService;
         this.documentService = documentService;
         this.statsService = statsService;
         this.sources = sources;
         this.runtimeStatus = runtimeStatus;
+        this.adminIngest = adminIngest;
     }
 
     public List<McpServerFeatures.SyncToolSpecification> toolSpecifications() {
-        return List.of(searchTool(), getDocumentTool(), listSourcesTool(), statsTool(), healthTool());
+        List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>(
+                List.of(searchTool(), getDocumentTool(), listSourcesTool(), statsTool(), healthTool()));
+        adminIngest.filter(AdminIngestService::isEnabled)
+                .map(this::ingestTool)
+                .ifPresent(tools::add);
+        return List.copyOf(tools);
     }
 
     private McpServerFeatures.SyncToolSpecification searchTool() {
@@ -289,6 +299,76 @@ public class KbToolCatalog {
                 .build();
     }
 
+    /**
+     * Admin-only, additive tool. Only reachable when an enabled
+     * {@link AdminIngestService} exists; the server therefore omits it from
+     * {@code tools/list} when {@code kb.admin.enabled=false}.
+     */
+    private McpServerFeatures.SyncToolSpecification ingestTool(AdminIngestService admin) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("source", property("string",
+                "Optional source name. Omit to ingest all enabled sources."));
+        properties.put("full_rescan", booleanProperty(
+                "Force a full rescan instead of the hash/conditional-GET fast path.", false));
+
+        McpSchema.Tool tool = McpSchema.Tool.builder("kb_ingest", schema(properties, List.of()))
+                .title("Start an ingest run (admin)")
+                .description("""
+                        Admin only. Start the ingest job asynchronously for all enabled sources or one
+                        source and return its Spring Batch execution id. Ingest is additive: it fetches,
+                        parses and indexes documents; it does not delete configured sources. Requires
+                        kb.admin.enabled=true. Every call is audited (source, full_rescan, execution id).
+                        """)
+                .annotations(adminAnnotations())
+                .build();
+
+        return McpServerFeatures.SyncToolSpecification.builder()
+                .tool(tool)
+                .callHandler((exchange, request) -> {
+                    Map<String, Object> args = arguments(request);
+                    String source = stringArg(args, "source");
+                    if (source != null) {
+                        source = source.strip();
+                        if (source.length() > 200) {
+                            return error("source must be at most 200 characters");
+                        }
+                        if (source.chars().anyMatch(Character::isISOControl)) {
+                            return error("source must not contain control characters");
+                        }
+                    }
+                    boolean fullRescan = booleanArg(args, "full_rescan", false);
+                    try {
+                        AdminIngestService.IngestLaunch launch = admin.launch(
+                                source, fullRescan, remoteAddress(exchange));
+                        Map<String, Object> structured = new LinkedHashMap<>();
+                        structured.put("executionId", launch.executionId());
+                        structured.put("status", launch.status());
+                        structured.put("source", launch.source());
+                        String scope = launch.source() == null
+                                ? "all enabled sources"
+                                : "source '" + launch.source() + "'";
+                        return success("Ingest started for " + scope
+                                + " (executionId=" + launch.executionId()
+                                + ", full_rescan=" + fullRescan + ").", structured);
+                    } catch (AdminIngestException e) {
+                        return error(e.getMessage());
+                    }
+                })
+                .build();
+    }
+
+    private static String remoteAddress(McpSyncServerExchange exchange) {
+        if (exchange == null) {
+            return null;
+        }
+        McpTransportContext context = exchange.transportContext();
+        if (context == null) {
+            return null;
+        }
+        Object value = context.get(AdminIngestService.TRANSPORT_REMOTE_ADDRESS);
+        return value == null ? null : value.toString();
+    }
+
     private static String searchText(SearchResult result, ZeroHitDiagnosis diagnosis) {
         if (result.hits().isEmpty()) {
             StringBuilder text = new StringBuilder("No matches for: ").append(result.query()).append("\n");
@@ -505,6 +585,20 @@ public class KbToolCatalog {
                 .build();
     }
 
+    /**
+     * Ingest writes to Derby/Lucene and is not idempotent (each call starts a new
+     * job execution). It is still non-destructive because it only adds/updates
+     * documents. openWorldHint is true because connectors reach external systems.
+     */
+    private static McpSchema.ToolAnnotations adminAnnotations() {
+        return McpSchema.ToolAnnotations.builder()
+                .readOnlyHint(false)
+                .idempotentHint(false)
+                .openWorldHint(true)
+                .destructiveHint(false)
+                .build();
+    }
+
     private static McpSchema.CallToolResult success(String text, Map<String, Object> structured) {
         return McpSchema.CallToolResult.builder()
                 .textContent(List.of(text))
@@ -548,6 +642,12 @@ public class KbToolCatalog {
         return property;
     }
 
+    private static Map<String, Object> booleanProperty(String description, boolean defaultValue) {
+        Map<String, Object> property = property("boolean", description);
+        property.put("default", defaultValue);
+        return property;
+    }
+
     /** Offset-based cursor: base64url of the next zero-based row offset. */
     private static String encodeCursor(int offset) {
         return Base64.getUrlEncoder().withoutPadding()
@@ -580,6 +680,17 @@ public class KbToolCatalog {
     private static int intArg(Map<String, Object> args, String key, int defaultValue) {
         Integer value = intArgOrNull(args, key);
         return value == null ? defaultValue : value;
+    }
+
+    private static boolean booleanArg(Map<String, Object> args, String key, boolean defaultValue) {
+        Object value = args.get(key);
+        if (value == null) {
+            return defaultValue;
+        }
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
+        return Boolean.parseBoolean(value.toString());
     }
 
     private static Integer intArgOrNull(Map<String, Object> args, String key) {
