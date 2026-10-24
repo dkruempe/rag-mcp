@@ -270,7 +270,7 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Ergebnis (Produktfilter, Hybrid, Section-Matching): Recall@10 1,000, MRR@10 0,850; p50 71 ms.
+Ergebnis (Produktfilter, Hybrid, Section-Matching): Recall@10 1,000, MRR@10 0,950; p50 81 ms.
 Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
 Die Zitation bleibt `[doc_id:Lx-Ly]`. Der erste Hybrid-Call lädt das ONNX-Modell
@@ -555,7 +555,7 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 | Citation resolvable | 100 % | 100 % | 100 % |
 
 Nach MMR-/Identifier-Tuning und IBM-spezifischer Phrase-Semantik (24.10.2026):
-Hybrid **Recall 1,000 / MRR 0,893**; IBM section-level **1,000 / 0,850**.
+Hybrid **Recall 1,000 / MRR 0,893**; IBM section-level **1,000 / 0,950**.
 Die Tabelle bleibt als Vorher-Baseline.
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
