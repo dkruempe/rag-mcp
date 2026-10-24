@@ -1,13 +1,17 @@
 package org.example.kb.ingest.parse;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDDestinationNameTreeNode;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
 import org.example.kb.config.KbProperties;
@@ -25,6 +29,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -222,6 +227,53 @@ class PdfOutlineParserTest {
         assertThat(PdfOutlineParser.normalizeTitle("  ")).isEmpty();
         assertThat(PdfOutlineParser.normalizeTitle("T".repeat(400)))
                 .hasSize(PdfOutlineParser.MAX_TITLE_LENGTH);
+    }
+
+    @Test
+    void resolvesGoToActionsWithNamedDestinations() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+
+            PDPageFitDestination fit = new PDPageFitDestination();
+            fit.setPage(page);
+            PDDocumentNameDictionary names =
+                    new PDDocumentNameDictionary(document.getDocumentCatalog());
+            PDDestinationNameTreeNode destinations = new PDDestinationNameTreeNode();
+            destinations.setNames(Map.of("chapter-one", fit));
+            names.setDests(destinations);
+            document.getDocumentCatalog().setNames(names);
+
+            PDDocumentOutline outline = new PDDocumentOutline();
+            document.getDocumentCatalog().setDocumentOutline(outline);
+            PDOutlineItem chapter = new PDOutlineItem();
+            chapter.setTitle("Chapter One");
+            PDActionGoTo goTo = new PDActionGoTo();
+            goTo.setDestination(new PDNamedDestination("chapter-one"));
+            chapter.setAction(goTo);
+            outline.addLast(chapter);
+
+            assertThat(PdfOutlineParser.readEntries(document))
+                    .containsExactly(new PdfOutlineParser.OutlineEntry(1, "Chapter One", 1));
+        }
+    }
+
+    @Test
+    void assignsPageRangesByPageNotByOutlineOrder() throws IOException {
+        byte[] pdf = pdfWithOutline("Manual", pages("alpha", "beta", "gamma"), (outline, pages) -> {
+            outline.addLast(item("Contents", pages.get(1)));
+            outline.addLast(item("Notices", pages.get(0)));
+            outline.addLast(item("Chapter", pages.get(2)));
+        });
+
+        NormDoc doc = parse(pdf);
+
+        assertThat(doc.sections())
+                .extracting(NormSection::heading, NormSection::pageFrom, NormSection::pageTo)
+                .containsExactly(
+                        tuple("Contents", 2, 2),
+                        tuple("Notices", 1, 1),
+                        tuple("Chapter", 3, 3));
     }
 
     // ------------------------------------------------------------------

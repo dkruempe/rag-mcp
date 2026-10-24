@@ -1,8 +1,13 @@
 package org.example.kb.ingest.parse;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDDestinationNameTreeNode;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
@@ -128,6 +133,12 @@ final class PdfOutlineParser {
     private static int resolvePage(PDDocument pdf, PDOutlineItem item) {
         try {
             PDDestination destination = item.getDestination();
+            if (destination == null && item.getAction() instanceof PDActionGoTo goTo) {
+                destination = goTo.getDestination();
+            }
+            if (destination instanceof PDNamedDestination named) {
+                destination = resolveNamedDestination(pdf, named.getNamedDestination());
+            }
             if (!(destination instanceof PDPageDestination pageDestination)) {
                 return -1;
             }
@@ -141,6 +152,31 @@ final class PdfOutlineParser {
             log.debug("Cannot resolve PDF outline destination: {}", ex.getMessage());
             return -1;
         }
+    }
+
+    /**
+     * Resolves a named destination through the document name tree. Many IBM
+     * manuals use GoTo actions with named destinations instead of direct page
+     * destinations; without this step every bookmark would be skipped.
+     */
+    private static PDDestination resolveNamedDestination(PDDocument pdf, String name)
+            throws IOException {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        PDDocumentCatalog catalog = pdf.getDocumentCatalog();
+        if (catalog == null) {
+            return null;
+        }
+        PDDocumentNameDictionary names = catalog.getNames();
+        if (names == null) {
+            return null;
+        }
+        PDDestinationNameTreeNode destinations = names.getDests();
+        if (destinations == null) {
+            return null;
+        }
+        return destinations.getValue(name);
     }
 
     /**
@@ -331,10 +367,16 @@ final class PdfOutlineParser {
         for (int i = 0; i < drafts.size(); i++) {
             Draft draft = drafts.get(i);
             int pageTo = pageCount;
-            for (int j = i + 1; j < drafts.size(); j++) {
-                if (drafts.get(j).level <= draft.level) {
-                    pageTo = drafts.get(j).pageFrom - 1;
-                    break;
+            // Outline order is not guaranteed to be page order (IBM manuals often
+            // put "Contents" before "Notices" even though the pages are reversed).
+            // Find the nearest later page at the same or a shallower level.
+            for (int j = 0; j < drafts.size(); j++) {
+                if (i == j) {
+                    continue;
+                }
+                Draft other = drafts.get(j);
+                if (other.pageFrom > draft.pageFrom && other.level <= draft.level) {
+                    pageTo = Math.min(pageTo, other.pageFrom - 1);
                 }
             }
             draft.pageTo = Math.max(draft.pageFrom, Math.min(pageCount, pageTo));
