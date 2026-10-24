@@ -189,6 +189,32 @@ class IbmDocsConnectorTest {
                 .hasMessageContaining("403");
     }
 
+    @Test
+    void derivesSitemapUrlFromIbmBaseUri() {
+        assertThat(IbmDocsConnector.deriveSitemap("https://www.ibm.com/docs/en/db2/11.5.x"))
+                .isEqualTo("https://www.ibm.com/docs/en/db2/0/sitemap.xml");
+        assertThat(IbmDocsConnector.deriveSitemap("https://www.ibm.com/docs/en/cics-ts/"))
+                .isEqualTo("https://www.ibm.com/docs/en/cics-ts/0/sitemap.xml");
+        assertThat(IbmDocsConnector.deriveSitemap("https://www.ibm.com/docs/de/db2/11.5.x?topic=x"))
+                .isEqualTo("https://www.ibm.com/docs/de/db2/0/sitemap.xml");
+        assertThat(IbmDocsConnector.deriveSitemap("https://example.org/docs/en/db2/11.5.x"))
+                .isNull();
+        assertThat(IbmDocsConnector.deriveSitemap("https://www.ibm.com/docs/en/"))
+                .isNull();
+        assertThat(IbmDocsConnector.deriveSitemap(null)).isNull();
+    }
+
+    @Test
+    void missingSitemapWithoutDerivableBaseUriKeepsClearError() {
+        IbmDocsConnector connector = connector();
+        SourceRecord source = new SourceRecord(1L, SourceKind.IBM_DOCS, "internal-docs",
+                "https://example.org/docs/en/db2/11.5.x", "IBM_COPYRIGHT", "{}", true, null);
+
+        assertThatThrownBy(() -> connector.discover(source))
+                .isInstanceOf(ConnectorException.class)
+                .hasMessageContaining("configJson.sitemap is required");
+    }
+
     private IngestCandidate candidate(String path) {
         return new IngestCandidate(path, base + path, "lock table", "db2", "11.5",
                 "en", "text/html");

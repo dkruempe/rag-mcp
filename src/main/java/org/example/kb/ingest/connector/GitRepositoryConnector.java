@@ -2,16 +2,20 @@ package org.example.kb.ingest.connector;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.eclipse.jgit.api.CloneCommand;
@@ -59,6 +63,12 @@ public class GitRepositoryConnector implements SourceConnector {
             ".git", ".gradle", ".idea", "node_modules", "build", "target", "partials", "examples",
             "attachments", "assets");
 
+    private static final List<String> NAV_FILE_NAMES = List.of(
+            "nav.adoc", "_nav.adoc", "nav.html", "_nav.html");
+
+    private static final Pattern NAV_TARGET =
+            Pattern.compile("(?:xref|link):([^\\[\\]\\s]+)\\[");
+
     private final Path repositoriesRoot;
     private final SourceConfigCodec configCodec;
 
@@ -86,7 +96,8 @@ public class GitRepositoryConnector implements SourceConnector {
 
         PathMatcher include = glob(config.includeGlob());
         PathMatcher exclude = config.excludeGlob().isBlank() ? null : glob(config.excludeGlob());
-        List<IngestCandidate> candidates = new ArrayList<>();
+        NavOrder nav = NavOrder.load(root);
+        List<Path> files = new ArrayList<>();
         try (Stream<Path> walk = Files.walk(root)) {
             walk.filter(Files::isRegularFile)
                     .filter(path -> !isHiddenOrSkipped(checkout, path))
@@ -94,13 +105,23 @@ public class GitRepositoryConnector implements SourceConnector {
                     .filter(path -> matches(include, config.includeGlob(), checkout.relativize(path)))
                     .filter(path -> exclude == null
                             || !matches(exclude, config.excludeGlob(), checkout.relativize(path)))
-                    .sorted(Comparator.comparing(path -> checkout.relativize(path).toString()))
-                    .forEach(path -> candidates.add(toCandidate(source, config, checkout, path)));
+                    .filter(path -> nav == null || !nav.file().equals(path))
+                    .forEach(files::add);
         } catch (IOException e) {
             throw new ConnectorException("Cannot scan repository checkout " + root + ": " + e.getMessage(), e);
         }
-        log.info("Repository '{}' at ref '{}': {} documentation files",
-                source.name(), config.ref(), candidates.size());
+        files.sort(nav == null
+                ? Comparator.comparing(path -> checkout.relativize(path).toString())
+                : nav.comparator(root));
+        List<IngestCandidate> candidates = new ArrayList<>();
+        files.forEach(path -> candidates.add(toCandidate(source, config, checkout, path)));
+        if (nav == null) {
+            log.info("Repository '{}' at ref '{}': {} documentation files, path order",
+                    source.name(), config.ref(), candidates.size());
+        } else {
+            log.info("Repository '{}' at ref '{}': {} documentation files ordered by nav file {}",
+                    source.name(), config.ref(), candidates.size(), checkout.relativize(nav.file()));
+        }
         return Discovery.complete(candidates);
     }
 
@@ -320,6 +341,97 @@ public class GitRepositoryConnector implements SourceConnector {
 
     private static String sanitize(String name) {
         return name.replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    private static String relativeKey(Path root, Path path) {
+        return root.relativize(path).toString().replace('\\', '/');
+    }
+
+    /**
+     * Candidate order taken from an Antora/AsciiDoc nav file. Targets that are
+     * not mentioned keep their path order after the listed ones.
+     */
+    private record NavOrder(Path file, Map<String, Integer> ranks) {
+
+        static NavOrder load(Path root) {
+            for (Path directory : List.of(root, root.resolve("docs"))) {
+                for (String name : NAV_FILE_NAMES) {
+                    Path candidate = directory.resolve(name);
+                    if (Files.isRegularFile(candidate)) {
+                        NavOrder order = parse(root, candidate);
+                        if (order != null) {
+                            return order;
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static NavOrder parse(Path root, Path file) {
+            Map<String, Integer> ranks = new LinkedHashMap<>();
+            try {
+                Matcher matcher = NAV_TARGET.matcher(
+                        Files.readString(file, StandardCharsets.UTF_8));
+                while (matcher.find()) {
+                    int rank = ranks.size();
+                    for (String target : targets(matcher.group(1))) {
+                        Path resolved = file.getParent().resolve(target).normalize();
+                        if (!resolved.startsWith(root)) {
+                            continue;
+                        }
+                        String key = relativeKey(root, resolved);
+                        ranks.putIfAbsent(key, rank);
+                        int dot = key.lastIndexOf('.');
+                        if (dot > key.lastIndexOf('/')) {
+                            ranks.putIfAbsent(key.substring(0, dot), rank);
+                        }
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                log.warn("Cannot parse nav file {}: {}", file, e.getMessage());
+                return null;
+            }
+            if (ranks.isEmpty()) {
+                log.warn("Nav file {} has no usable xref/link targets, using path order", file);
+                return null;
+            }
+            return new NavOrder(file, ranks);
+        }
+
+        private static List<String> targets(String raw) {
+            String target = raw;
+            int colon = target.lastIndexOf(':');
+            if (colon >= 0) {
+                target = target.substring(colon + 1);
+            }
+            int hash = target.indexOf('#');
+            if (hash >= 0) {
+                target = target.substring(0, hash);
+            }
+            int query = target.indexOf('?');
+            if (query >= 0) {
+                target = target.substring(0, query);
+            }
+            if (target.isBlank() || target.startsWith("//")) {
+                return List.of();
+            }
+            List<String> variants = new ArrayList<>();
+            variants.add(target);
+            if (target.lastIndexOf('.') <= target.lastIndexOf('/')) {
+                variants.add(target + ".adoc");
+                variants.add(target + ".html");
+                variants.add(target + ".md");
+            }
+            return variants;
+        }
+
+        Comparator<Path> comparator(Path root) {
+            return Comparator
+                    .comparingInt((Path path) -> ranks.getOrDefault(
+                            relativeKey(root, path), Integer.MAX_VALUE))
+                    .thenComparing(path -> relativeKey(root, path));
+        }
     }
 
     private static void deleteRecursively(Path path) throws IOException {

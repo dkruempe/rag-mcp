@@ -100,6 +100,37 @@ class GitRepositoryConnectorTest {
                 .containsExactly("docs/nested/other.md");
     }
 
+    @Test
+    void ordersCandidatesByNavFile() throws Exception {
+        Path remote = tempDir.resolve("remote-nav");
+        Files.createDirectories(remote.resolve("docs"));
+        Files.writeString(remote.resolve("docs/nav.adoc"), """
+                ****
+                * xref:zeta.adoc[Zeta]
+                * xref:alpha.adoc[Alpha]
+                ****
+                """);
+        Files.writeString(remote.resolve("docs/alpha.adoc"), "= Alpha\n\nText.\n");
+        Files.writeString(remote.resolve("docs/zeta.adoc"), "= Zeta\n\nText.\n");
+        Files.writeString(remote.resolve("docs/middle.adoc"), "= Middle\n\nText.\n");
+        commitAll(remote);
+
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.resolve("home-nav").toString());
+        GitRepositoryConnector connector = new GitRepositoryConnector(properties,
+                new SourceConfigCodec(new ObjectMapper()));
+
+        SourceRecord source = new SourceRecord(3L, SourceKind.GIT_REPO, "nav-docs",
+                remote.toString(), "APACHE2", "{\"ref\":\"main\",\"subdir\":\"docs\"}", true, null);
+
+        List<IngestCandidate> candidates = connector.discover(source).candidates();
+
+        // nav.adoc itself is navigation, not a document; listed pages come first,
+        // unlisted pages keep path order afterwards.
+        assertThat(candidates).extracting(IngestCandidate::externalId)
+                .containsExactly("docs/zeta.adoc", "docs/alpha.adoc", "docs/middle.adoc");
+    }
+
     private static void commitAll(Path repository) throws Exception {
         Git git;
         if (Files.isDirectory(repository.resolve(".git"))) {

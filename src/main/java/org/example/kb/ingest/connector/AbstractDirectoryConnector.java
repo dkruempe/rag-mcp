@@ -11,12 +11,18 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.RawDocument;
 import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.SourceConfigCodec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Shared filesystem connector for internal HTML/PDF directories. Source-specific
@@ -24,7 +30,11 @@ import org.example.kb.ingest.SourceConfigCodec;
  */
 public abstract class AbstractDirectoryConnector implements SourceConnector {
 
+    private static final Logger log = LoggerFactory.getLogger(AbstractDirectoryConnector.class);
+    private static final ObjectMapper SIDECAR_MAPPER = new ObjectMapper();
+
     private final SourceConfigCodec configCodec;
+    private final Set<Path> warnedSidecars = ConcurrentHashMap.newKeySet();
 
     protected AbstractDirectoryConnector(SourceConfigCodec configCodec) {
         this.configCodec = configCodec;
@@ -95,14 +105,66 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
         String product = config.product() == null || config.product().isBlank()
                 ? source.name()
                 : config.product();
+        String version = config.version();
+        String lang = config.lang();
+
+        SidecarMetadata metadata = readSidecar(file);
+        if (metadata != null) {
+            title = override(metadata.title(), title);
+            product = override(metadata.product(), product);
+            version = override(metadata.version(), version);
+            lang = override(metadata.lang(), lang);
+        }
+
         return new IngestCandidate(
                 externalId,
                 file.toUri().toString(),
                 title,
                 product,
-                config.version(),
-                config.lang(),
+                version,
+                lang,
                 mimeType());
+    }
+
+    /**
+     * Optional {@code <file>.meta.json} next to a document. Only these fields
+     * are read; the file is never used for credentials or arbitrary paths.
+     */
+    private SidecarMetadata readSidecar(Path file) {
+        Path sidecar = file.resolveSibling(file.getFileName() + ".meta.json");
+        if (!Files.isRegularFile(sidecar)) {
+            return null;
+        }
+        try {
+            JsonNode node = SIDECAR_MAPPER.readTree(sidecar.toFile());
+            if (node == null || !node.isObject()) {
+                throw new IOException("expected a JSON object");
+            }
+            return new SidecarMetadata(text(node, "title"), text(node, "product"),
+                    text(node, "version"), text(node, "lang"), text(node, "licenseTag"));
+        } catch (IOException | RuntimeException e) {
+            if (warnedSidecars.add(sidecar)) {
+                log.warn("Ignoring invalid metadata sidecar {}: {}", sidecar, e.getMessage());
+            }
+            return null;
+        }
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        String text = value.asText().strip();
+        return text.isEmpty() ? null : text;
+    }
+
+    private static String override(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private record SidecarMetadata(String title, String product, String version, String lang,
+            String licenseTag) {
     }
 
     private boolean hasExtension(Path path) {

@@ -20,6 +20,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -54,6 +56,8 @@ public class IbmDocsConnector implements SourceConnector {
     private static final Logger log = LoggerFactory.getLogger(IbmDocsConnector.class);
     private static final int MAX_SITEMAPS = 100;
     private static final String HTML_MIME = "text/html";
+    private static final Pattern IBM_DOCS_URI =
+            Pattern.compile("^https?://(?:www\\.)?ibm\\.com/docs/([^/?#]+)/([^/?#]+)(?:[/?#].*)?$");
 
     private final SourceConfigCodec configCodec;
     private final HttpClient http;
@@ -77,7 +81,16 @@ public class IbmDocsConnector implements SourceConnector {
         SourceConfig config = configCodec.parse(source.configJson());
         List<String> sitemaps = split(config.sitemap());
         if (sitemaps.isEmpty()) {
-            throw new ConnectorException("configJson.sitemap is required for IBM_DOCS");
+            String derived = deriveSitemap(source.baseUri());
+            if (derived != null) {
+                log.info("IBM docs: configJson.sitemap is empty, derived {} from baseUri {}",
+                        derived, source.baseUri());
+                sitemaps = List.of(derived);
+            }
+        }
+        if (sitemaps.isEmpty()) {
+            throw new ConnectorException("configJson.sitemap is required for IBM_DOCS"
+                    + " (or use a baseUri like https://www.ibm.com/docs/en/<library>/...)");
         }
         Map<String, SitemapEntry> entries = loadSitemaps(sitemaps, config);
         if (entries.isEmpty()) {
@@ -322,6 +335,23 @@ public class IbmDocsConnector implements SourceConnector {
             }
         }
         return result;
+    }
+
+    /**
+     * Derives {@code https://www.ibm.com/docs/{lang}/{library}/0/sitemap.xml}
+     * from a public IBM Documentation base URI. Returns {@code null} when the
+     * URI does not have the expected shape.
+     */
+    static String deriveSitemap(String baseUri) {
+        if (baseUri == null || baseUri.isBlank()) {
+            return null;
+        }
+        Matcher matcher = IBM_DOCS_URI.matcher(baseUri.strip());
+        if (!matcher.matches()) {
+            return null;
+        }
+        return "https://www.ibm.com/docs/" + matcher.group(1) + "/" + matcher.group(2)
+                + "/0/sitemap.xml";
     }
 
     private static long retryAfterMillis(HttpResponse<?> response, int attempt) {
