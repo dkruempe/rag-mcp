@@ -1,9 +1,17 @@
 package org.example.kb.mcp;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
@@ -135,19 +143,44 @@ public class KbToolCatalog {
     private McpServerFeatures.SyncToolSpecification listSourcesTool() {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("limit", property("integer", "Maximum number of sources.", 1, 200, 50));
+        properties.put("cursor", property("string",
+                "Opaque cursor from a previous kb_list_sources response (next_cursor)."));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_list_sources", schema(properties, List.of()))
                 .title("List knowledge base sources")
-                .description("List configured sources, their product scope and document counts.")
+                .description("""
+                        List configured sources, their product scope and document counts.
+                        Results are ordered by source name and id. Pass next_cursor as cursor to
+                        fetch the next page; next_cursor is null on the last page.
+                        """)
                 .annotations(readOnlyAnnotations())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(tool)
                 .callHandler((exchange, request) -> {
-                    int limit = intArg(arguments(request), "limit", 50);
-                    List<SourceSummary> all = sources.findAllSummaries();
-                    List<SourceSummary> selected = all.stream().limit(limit).toList();
+                    Map<String, Object> args = arguments(request);
+                    int limit = intArg(args, "limit", 50);
+                    if (limit < 1 || limit > 200) {
+                        return error("limit must be between 1 and 200");
+                    }
+                    int offset = 0;
+                    String cursor = stringArg(args, "cursor");
+                    if (cursor != null && !cursor.isBlank()) {
+                        try {
+                            offset = decodeCursor(cursor);
+                        } catch (IllegalArgumentException e) {
+                            return error("Invalid cursor");
+                        }
+                    }
+                    List<SourceSummary> all = sources.findAllSummaries().stream()
+                            .sorted(Comparator.comparing(SourceSummary::name, String.CASE_INSENSITIVE_ORDER)
+                                    .thenComparingLong(SourceSummary::id))
+                            .toList();
+                    int from = Math.min(offset, all.size());
+                    int to = Math.min(from + limit, all.size());
+                    List<SourceSummary> selected = all.subList(from, to);
+                    String nextCursor = to < all.size() ? encodeCursor(to) : null;
                     StringBuilder text = new StringBuilder("Sources: ").append(selected.size())
                             .append(" of ").append(all.size()).append("\n");
                     for (SourceSummary source : selected) {
@@ -156,10 +189,14 @@ public class KbToolCatalog {
                                 .append(source.documentCount()).append(" docs, ")
                                 .append(source.licenseTag()).append(")\n");
                     }
+                    if (nextCursor != null) {
+                        text.append("Next cursor: ").append(nextCursor).append("\n");
+                    }
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("sources", selected.stream().map(KbToolCatalog::sourceMap).toList());
                     structured.put("returned", selected.size());
                     structured.put("total", all.size());
+                    structured.put("next_cursor", nextCursor);
                     return success(text.toString(), structured);
                 })
                 .build();
@@ -265,7 +302,9 @@ public class KbToolCatalog {
         root.put("query", result.query());
         root.put("requested_mode", request.mode());
         root.put("mode", result.mode());
-        root.put("hits", result.hits().stream().map(KbToolCatalog::hitMap).toList());
+        root.put("hits", result.hits().stream()
+                .map(hit -> hitMap(hit, result.expandedQuery()))
+                .toList());
         root.put("total_matches", result.totalMatches());
         root.put("returned", result.returned());
         root.put("truncated", result.truncated());
@@ -273,7 +312,7 @@ public class KbToolCatalog {
         return root;
     }
 
-    private static Map<String, Object> hitMap(SearchHit hit) {
+    private static Map<String, Object> hitMap(SearchHit hit, String query) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", Long.toString(hit.chunkId()));
         map.put("doc_id", hit.docId());
@@ -289,7 +328,77 @@ public class KbToolCatalog {
         map.put("heading_path", hit.headingPath());
         map.put("lines", Map.of("start", hit.lineStart(), "end", hit.lineEnd()));
         map.put("citation", hit.citation());
+        map.put("highlight_spans", highlightSpans(hit.snippet(), query));
         return map;
+    }
+
+    /**
+     * Character spans (end exclusive) of case-insensitive query terms in the snippet.
+     * Terms come from the glossary-expanded query that actually drove retrieval, so
+     * German terms also match their English aliases in the snippet.
+     */
+    private static List<Map<String, Object>> highlightSpans(String snippet, String query) {
+        if (snippet == null || snippet.isEmpty() || query == null || query.isBlank()) {
+            return List.of();
+        }
+        String haystack = snippet.toLowerCase(Locale.ROOT);
+        List<Highlight> found = new ArrayList<>();
+        for (String term : queryTerms(query)) {
+            String needle = term.toLowerCase(Locale.ROOT);
+            int from = 0;
+            while (from <= haystack.length() - needle.length()) {
+                int at = haystack.indexOf(needle, from);
+                if (at < 0) {
+                    break;
+                }
+                found.add(new Highlight(at, at + needle.length(), term));
+                from = at + needle.length();
+            }
+        }
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        found.sort(Comparator.comparingInt(Highlight::start).thenComparingInt(Highlight::end));
+        List<Map<String, Object>> spans = new ArrayList<>();
+        Highlight current = found.get(0);
+        for (Highlight next : found.subList(1, found.size())) {
+            if (next.start() < current.end()) {
+                if (next.end() > current.end()) {
+                    current = new Highlight(current.start(), next.end(), current.term());
+                }
+            } else {
+                spans.add(spanMap(current));
+                current = next;
+            }
+        }
+        spans.add(spanMap(current));
+        return List.copyOf(spans);
+    }
+
+    private static List<String> queryTerms(String query) {
+        Set<String> seen = new HashSet<>();
+        Set<String> terms = new LinkedHashSet<>();
+        for (String part : query.split("[^\\p{L}\\p{N}]+")) {
+            if (part.length() < 2 || !seen.add(part.toLowerCase(Locale.ROOT))) {
+                continue;
+            }
+            terms.add(part);
+            if (terms.size() >= 16) {
+                break;
+            }
+        }
+        return List.copyOf(terms);
+    }
+
+    private static Map<String, Object> spanMap(Highlight span) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("start", span.start());
+        map.put("end", span.end());
+        map.put("term", span.term());
+        return map;
+    }
+
+    private record Highlight(int start, int end, String term) {
     }
 
     private static Map<String, Object> sourceMap(SourceSummary source) {
@@ -408,6 +517,25 @@ public class KbToolCatalog {
         property.put("maximum", max);
         property.put("default", defaultValue);
         return property;
+    }
+
+    /** Offset-based cursor: base64url of the next zero-based row offset. */
+    private static String encodeCursor(int offset) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(Integer.toString(offset).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static int decodeCursor(String cursor) {
+        try {
+            String decoded = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            int offset = Integer.parseInt(decoded);
+            if (offset < 0) {
+                throw new IllegalArgumentException("negative offset");
+            }
+            return offset;
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid cursor", e);
+        }
     }
 
     private static String stringArg(Map<String, Object> args, String key) {

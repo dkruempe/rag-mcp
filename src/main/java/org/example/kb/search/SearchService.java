@@ -57,6 +57,7 @@ public class SearchService {
         }
         return new SearchResult(
                 request.query(),
+                expanded,
                 outcome.hits(),
                 outcome.totalMatches(),
                 outcome.hits().size(),

@@ -783,7 +783,7 @@ Client-Session). Optional stdio.
 |---|---|---|
 | `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector` (Default `hybrid`), `product?`, `lang?`, `max_snippet_tokens`=300 (40–1000) | Primäre Suche |
 | `kb_get_document` | `doc_id`*, `section_ordinal?`, `max_tokens`=2000 | Treffer vertiefen, Zitatkontext |
-| `kb_list_sources` | `limit`=50 (1–200) | Verfügbare Quellen/Produkte entdecken; `cursor` ist **nicht** implementiert |
+| `kb_list_sources` | `limit`=50 (1–200), `cursor?` | Verfügbare Quellen/Produkte entdecken; stabile Reihenfolge nach Name/ID, `next_cursor` für die nächste Seite |
 | `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
 | `kb_health` | – | `status` (`READY\|DEGRADED\|DOWN`), `reasons[]`, `next_step`, `details{}`; gleiche Sicht wie Health-Endpoint und `--kb.mode=status` |
 | `kb_ingest` | `source`*, `full_rescan`=false | **Geplant (P6), nicht implementiert.** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true`; startet Batch-Job asynchron, liefert `executionId` |
@@ -814,7 +814,11 @@ Textblock (menschenlesbar) **und** `structuredContent`:
     "snippet": "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive lock ...",
     "heading_path": "Db2 11.5 > SQL Reference > Statements > LOCK TABLE",
     "lines": {"start": 42, "end": 58},
-    "citation": "[10422:L42-L58]"
+    "citation": "[10422:L42-L58]",
+    "highlight_spans": [
+      {"start": 0, "end": 4, "term": "LOCK"},
+      {"start": 5, "end": 10, "term": "TABLE"}
+    ]
   }],
   "total_matches": 37,
   "returned": 1,
@@ -823,11 +827,20 @@ Textblock (menschenlesbar) **und** `structuredContent`:
 }
 ```
 
-Regeln: `additionalProperties:false`; die vier Lese-Tools tragen `readOnlyHint:true`,
-`idempotentHint:true`, `openWorldHint:false`, `destructiveHint:false`. Ein `kb_ingest` wäre
-**nicht** read-only und **nicht** idempotent. Die Tool-Beschreibung enthält die Zitier-Anweisung
-(„Cite every claim as `[doc_id:Lx-Ly]`“). `highlight_spans`, `next_cursor` und ein Cursor für
-`kb_list_sources` sind **geplant**, aber nicht im aktuellen Schema.
+Regeln: `additionalProperties:false`; die fünf Lese-Tools (`kb_search`, `kb_get_document`,
+`kb_list_sources`, `kb_stats`, `kb_health`) tragen `readOnlyHint:true`, `idempotentHint:true`,
+`openWorldHint:false`, `destructiveHint:false`. Ein `kb_ingest` wäre **nicht** read-only und
+**nicht** idempotent. Die Tool-Beschreibung enthält die Zitier-Anweisung („Cite every claim as
+`[doc_id:Lx-Ly]`“). `highlight_spans` sind Zeichen-Offsets im `snippet` (`start` inklusive,
+`end` exklusiv), berechnet aus der expandierten Query; ohne Treffer im Snippet ist die Liste
+leer. `kb_list_sources` liefert `next_cursor` als opaken Base64-Offset, `null` auf der letzten
+Seite.
+
+`kb_search` hat **keinen** `next_cursor`: Offset-Pagination ist nicht implementiert, weil die
+Trefferliste erst nach RRF und Pro-Dokument-Cap im Index entsteht. Sie nachzurüsten erfordert
+einen stabilen Sortierschlüssel und Offset-Unterstützung in `SearchIndex` (nicht nur `top_k`).
+**TODO:** `kb_search`-Pagination erst implementieren, wenn ein Client sie braucht; bis dahin
+lieber neue Query statt Schein-Cursor.
 
 ### 8.3 Client-Konfiguration
 
@@ -1189,6 +1202,8 @@ PDF-Parser zweimal bauen.
    Vor dem ersten Upgrade entscheiden.
 8. **Scheduling:** Externer `systemd`-Timer (Ist) oder In-Process-Scheduler (Ziel)? Die
    Entscheidung hängt an der Ein-JVM-Regel und am Admin-Tool.
+9. **`kb_search`-Pagination:** `next_cursor` ist bewusst nicht implementiert (siehe §8.2).
+   Erst mit stabilem Sortierschlüssel und Offset im `SearchIndex` nachrüsten.
 
 ---
 
@@ -1246,7 +1261,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 |---|---|---|---|---|
 | A1 | Suchmodus | BM25-Baseline, Vektoren additiv; `keyword`/`hybrid`/`vector` | Hybrid + ONNX + RRF aktiv, Default `hybrid` | Keine Abweichung; v1/v2-Stufung entfällt |
 | A2 | PDF-Outline | Zielbild §6.5 | umgesetzt: `PdfOutlineParser` + `PdfDocumentParser` liefern Outline-Heading-Pfade und `page_from`/`page_to`, `Page N`-Fallback bleibt; Chunk-Hash ändert sich | P3: Rescan der PDF-Quellen, MRR-Messung und Stichproben an echten IBM-PDFs offen |
-| A3 | MCP-Tools | fünf Lese-Tools + geplantes `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
+| A3 | MCP-Tools | fünf Lese-Tools + geplantes `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_list_sources`-Cursor und `highlight_spans` umgesetzt; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
 | A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version 1 und bricht bei Mismatch ab | erledigt; Migrationswerkzeug bleibt offen (R12) |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |

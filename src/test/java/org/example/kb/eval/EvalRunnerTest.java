@@ -224,8 +224,8 @@ class EvalRunnerTest {
     }
 
     private static SearchResult result(SearchRequest request, List<SearchHit> hits) {
-        return new SearchResult(request.query(), hits, hits.size(), hits.size(), false,
-                request.mode(), Instant.EPOCH);
+        return new SearchResult(request.query(), request.query(), hits, hits.size(), hits.size(),
+                false, request.mode(), Instant.EPOCH);
     }
 
     private static SearchHit hit(long docId, String heading, String snippet) {

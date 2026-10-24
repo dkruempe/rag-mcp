@@ -5,6 +5,7 @@ import java.util.List;
 
 public record SearchResult(
         String query,
+        String expandedQuery,
         List<SearchHit> hits,
         long totalMatches,
         int returned,
@@ -15,5 +16,6 @@ public record SearchResult(
     public SearchResult {
         hits = List.copyOf(hits);
         mode = mode == null ? "keyword" : mode;
+        expandedQuery = expandedQuery == null || expandedQuery.isBlank() ? query : expandedQuery;
     }
 }
