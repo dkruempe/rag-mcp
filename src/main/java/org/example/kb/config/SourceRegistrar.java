@@ -1,6 +1,7 @@
 package org.example.kb.config;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.store.SourceRepository;
@@ -13,8 +14,10 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Declarative source registration from application.yml. Sources remain rows in
- * Derby; YAML is only the bootstrap/declaration convenience and is idempotent.
+ * Declarative source registration from application.yml. YAML is bootstrap only:
+ * a source is created when it does not exist yet. Existing Derby rows are
+ * authoritative, so runtime edits to base_uri, license_tag, config_json or
+ * enabled survive restarts and YAML changes do not silently reset them.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -37,6 +40,13 @@ public class SourceRegistrar implements ApplicationRunner {
             if (definition.getKind() == null || definition.getName() == null
                     || definition.getName().isBlank()) {
                 log.warn("Skipping invalid kb.sources entry: kind and name are required");
+                continue;
+            }
+            Optional<SourceRecord> existing = sources.findByName(definition.getName());
+            if (existing.isPresent()) {
+                log.info("Source '{}' already exists with id {}; keeping the Derby row as authoritative "
+                                + "and ignoring application.yml changes",
+                        definition.getName(), existing.get().id());
                 continue;
             }
             long id = sources.upsert(new SourceRecord(

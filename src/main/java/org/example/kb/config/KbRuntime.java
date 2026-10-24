@@ -6,21 +6,32 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Runtime bootstrap that has to happen before Spring (and therefore Derby) starts:
- * directory layout and Derby system properties. Derby page size is persistent per
- * conglomerate and must be set before the first CREATE TABLE.
+ * directory layout, single-instance lock and Derby system properties. Derby page
+ * size is persistent per conglomerate and must be set before the first CREATE TABLE.
  */
 public final class KbRuntime {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final PrintStream DEFAULT_OUT = System.out;
     private static final List<String> KNOWN_MODES = List.of(
             "serve", "batch", "rebuild-index", "backup", "eval", "stdio", "status", "doctor");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
+
+    /** Held for the JVM lifetime so the OS lock is never released early. */
+    private static volatile KbInstanceLock instanceLock;
+    private static volatile Path instanceFile;
 
     private KbRuntime() {
     }
@@ -31,6 +42,9 @@ public final class KbRuntime {
         for (String dir : new String[] {"derby", "lucene", "raw", "logs", "backup", "models"}) {
             Files.createDirectories(homePath.resolve(dir));
         }
+
+        acquireInstanceLock(homePath);
+        writeInstanceFile(homePath, resolveMode(args), resolveMcpPort(args));
 
         System.setProperty("KB_LOG_FILE", homePath.resolve("logs/kb.log").toString());
         System.setProperty("derby.stream.error.file", homePath.resolve("logs/derby.log").toString());
@@ -109,6 +123,65 @@ public final class KbRuntime {
                     + "add --kb.mcp.transport=stdio (or set KB_MCP_TRANSPORT=stdio).");
         }
         return Optional.empty();
+    }
+
+    private static synchronized void acquireInstanceLock(Path homePath) throws IOException {
+        if (instanceLock != null) {
+            return;
+        }
+        try {
+            instanceLock = KbInstanceLock.acquire(homePath);
+        } catch (KbInstanceLockException e) {
+            System.err.println(e.getMessage());
+            throw e;
+        }
+    }
+
+    private static synchronized void writeInstanceFile(Path homePath, String mode, Integer mcpPort)
+            throws IOException {
+        if (instanceFile != null) {
+            return;
+        }
+        Map<String, Object> instance = new LinkedHashMap<>();
+        instance.put("pid", ProcessHandle.current().pid());
+        instance.put("mode", mode);
+        instance.put("started_at", Instant.now().toString());
+        if (mcpPort != null) {
+            instance.put("mcp_port", mcpPort);
+        }
+
+        Path target = homePath.resolve("instance.json");
+        Path temporary = Files.createTempFile(homePath, "instance-", ".json.tmp");
+        try {
+            JSON.writerWithDefaultPrettyPrinter().writeValue(temporary.toFile(), instance);
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+        instanceFile = target;
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException ignored) {
+                // Best effort: a stale instance.json is harmless because the lock decides.
+            }
+        }, "kb-instance-file"));
+    }
+
+    static Integer resolveMcpPort(String[] args) {
+        String value = Arrays.stream(args)
+                .filter(a -> a.startsWith("--kb.mcp.port="))
+                .map(a -> a.substring("--kb.mcp.port=".length()))
+                .findFirst()
+                .orElseGet(() -> property("KB_MCP_PORT", null));
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static String property(String key, String defaultValue) {
