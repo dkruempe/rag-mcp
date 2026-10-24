@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +14,7 @@ import java.util.Optional;
 
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.store.EmbeddingRepository;
+import org.example.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
 class EmbeddingServiceTest {
@@ -60,6 +62,40 @@ class EmbeddingServiceTest {
         List<IndexedChunk> chunks = List.of(chunk(1L, "a"));
         assertThat(service.withVectors(chunks)).isSameAs(chunks);
         assertThat(service.queryVector("anything")).isEmpty();
+        assertThat(service.withHeadingVectors(chunks)).isSameAs(chunks);
+    }
+
+    @Test
+    void cachesHeadingVectorsByHeadingTextAndStoresThemOnce() {
+        FakeModel model = new FakeModel(List.of(A));
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        String headingModel = "fake#heading";
+        String headingHash = Hashes.sha256Hex("heading");
+        when(repository.find(headingHash, headingModel)).thenReturn(Optional.empty());
+        EmbeddingService service = new EmbeddingService(model, repository);
+
+        List<IndexedChunk> result = service.withHeadingVectors(
+                List.of(chunk(1L, "a"), chunk(2L, "b")));
+
+        assertThat(result).extracting(IndexedChunk::headingVector).containsExactly(A, A);
+        assertThat(model.passageCalls).isEqualTo(1);
+        verify(repository, times(1)).save(headingHash, headingModel, A);
+    }
+
+    @Test
+    void reusesCachedHeadingVectorsWithoutEmbedding() {
+        FakeModel model = new FakeModel(List.of());
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        String headingModel = "fake#heading";
+        String headingHash = Hashes.sha256Hex("heading");
+        when(repository.find(headingHash, headingModel)).thenReturn(Optional.of(B));
+        EmbeddingService service = new EmbeddingService(model, repository);
+
+        List<IndexedChunk> result = service.withHeadingVectors(List.of(chunk(1L, "a")));
+
+        assertThat(result).extracting(IndexedChunk::headingVector).containsExactly(B);
+        assertThat(model.passageCalls).isZero();
+        verify(repository, never()).save(eq(headingHash), eq(headingModel), any(float[].class));
     }
 
     private static IndexedChunk chunk(long id, String hash) {

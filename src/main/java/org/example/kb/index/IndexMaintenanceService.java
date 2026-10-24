@@ -74,7 +74,7 @@ public class IndexMaintenanceService {
                 // avoid orphaned chunks with stale ids.
                 index.deleteDocument(document.id());
                 List<IndexedChunk> indexed = chunks.findIndexableByDocId(document.id());
-                index.indexChunks(embeddings.withVectors(indexed));
+                index.indexChunks(embeddings.prepareForIndexing(indexed));
                 indexedChunks += indexed.size();
             }
         }
@@ -99,7 +99,7 @@ public class IndexMaintenanceService {
                 if (batch.isEmpty()) {
                     return;
                 }
-                consumer.accept(embeddings.withVectors(batch));
+                consumer.accept(embeddings.prepareForIndexing(batch));
                 after = batch.get(batch.size() - 1).chunkId();
             }
         });

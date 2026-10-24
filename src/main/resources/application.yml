@@ -16,6 +16,12 @@ kb:
     rrf-k: 60
     rrf-bm25-weight: 1.0
     rrf-vector-weight: 1.0
+    # IBM only: re-rank fused candidates by cosine between the query and the
+    # section heading. Similarity is normalised per document, so it fixes
+    # "right manual, wrong section" without disturbing cross-document order.
+    # 0 disables the signal. Requires --kb.mode=rebuild-index once (older
+    # indexes have no stored heading vectors and fall back automatically).
+    heading-vector-boost: ${KB_SEARCH_HEADING_VECTOR_BOOST:5.0}
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
       # small multilingual embedding; heading rerank and phrase boosts do the

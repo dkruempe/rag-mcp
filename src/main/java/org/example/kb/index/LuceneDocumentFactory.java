@@ -10,6 +10,7 @@ import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
 import org.apache.lucene.index.VectorSimilarityFunction;
 import org.example.kb.domain.IndexedChunk;
+import org.example.kb.embed.VectorCodec;
 
 final class LuceneDocumentFactory {
 
@@ -42,6 +43,15 @@ final class LuceneDocumentFactory {
         if (chunk.hasVector()) {
             doc.add(new KnnFloatVectorField(LuceneFields.VECTOR, chunk.vector(),
                     VectorSimilarityFunction.COSINE));
+        }
+        if (chunk.hasHeadingVector()) {
+            // Stored, not indexed: heading similarity is computed exactly for
+            // the ~100 fused candidates at query time. A KNN field would only
+            // return the global top-K and silently miss candidates whose
+            // heading is not in that cut (the per-document comparison is what
+            // matters for "right document, wrong section").
+            doc.add(new StoredField(LuceneFields.HEADING_VECTOR,
+                    VectorCodec.encode(chunk.headingVector())));
         }
         return doc;
     }

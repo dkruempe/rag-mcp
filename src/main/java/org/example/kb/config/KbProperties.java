@@ -235,6 +235,7 @@ public class KbProperties {
         private int rrfK = 60;
         private double rrfBm25Weight = 1.0;
         private double rrfVectorWeight = 1.0;
+        private double headingVectorBoost = 5.0;
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.7;
         private int maxChunksPerDoc = 2;
@@ -290,6 +291,19 @@ public class KbProperties {
 
         public void setRrfVectorWeight(double rrfVectorWeight) {
             this.rrfVectorWeight = rrfVectorWeight;
+        }
+
+        /**
+         * Multiplier for the semantic heading-vector rerank of IBM candidates.
+         * Zero disables the signal (BM25 + body KNN only). Measured optimum on
+         * the 160-question IBM set is 5.0.
+         */
+        public double getHeadingVectorBoost() {
+            return headingVectorBoost;
+        }
+
+        public void setHeadingVectorBoost(double headingVectorBoost) {
+            this.headingVectorBoost = headingVectorBoost;
         }
 
         public Map<String, Double> getRrfBm25Weights() {

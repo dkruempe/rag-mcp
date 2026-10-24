@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -36,10 +37,12 @@ import org.apache.lucene.search.SearcherManager;
 import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.util.BytesRef;
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
+import org.example.kb.embed.VectorCodec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -51,8 +54,9 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>{@code keyword}: BM25 with identifier boost (v1 behaviour)</li>
  *   <li>{@code vector}: cosine KNN only</li>
- *   <li>{@code hybrid}: BM25 top-N + KNN top-N fused with RRF, then re-ranked
- *       with MMR ({@code kb.search.mmr-lambda}) for diversity</li>
+ *   <li>{@code hybrid}: BM25 top-N + KNN top-N fused with RRF, then a
+ *       per-document heading-vector rerank for IBM products and MMR
+ *       ({@code kb.search.mmr-lambda}) for diversity</li>
  * </ul>
  *
  * MMR is intentionally hybrid-only: keyword and pure vector modes keep their
@@ -63,6 +67,7 @@ import org.springframework.stereotype.Component;
 public class LuceneSearchIndex implements SearchIndex {
 
     private static final Logger log = LoggerFactory.getLogger(LuceneSearchIndex.class);
+    private static final Set<String> IBM_PRODUCTS = Set.of("db2", "cics", "cobol", "zos");
 
     private final Path path;
     private final KbProperties properties;
@@ -93,17 +98,27 @@ public class LuceneSearchIndex implements SearchIndex {
     @Override
     public synchronized void indexChunks(List<IndexedChunk> chunks) throws IOException {
         for (IndexedChunk chunk : chunks) {
-            if (chunk.hasVector() && chunk.vector().length != vectorDim) {
-                throw new IllegalArgumentException("Chunk " + chunk.chunkId() + " has vector dim "
-                        + chunk.vector().length + " but kb.embedding.dim=" + vectorDim
-                        + "; run --kb.mode=rebuild-index");
-            }
+            validateVectors(chunk);
             writer.updateDocument(new Term(LuceneFields.ID, Long.toString(chunk.chunkId())),
                     LuceneDocumentFactory.toDocument(chunk));
         }
         uncommittedWrites += chunks.size();
         if (uncommittedWrites >= commitIntervalDocs) {
             commitAndRefresh();
+        }
+    }
+
+    private void validateVectors(IndexedChunk chunk) {
+        if (chunk.hasVector() && chunk.vector().length != vectorDim) {
+            throw new IllegalArgumentException("Chunk " + chunk.chunkId() + " has vector dim "
+                    + chunk.vector().length + " but kb.embedding.dim=" + vectorDim
+                    + "; run --kb.mode=rebuild-index");
+        }
+        if (chunk.hasHeadingVector() && chunk.headingVector().length != vectorDim) {
+            throw new IllegalArgumentException("Chunk " + chunk.chunkId()
+                    + " has heading vector dim " + chunk.headingVector().length
+                    + " but kb.embedding.dim=" + vectorDim
+                    + "; run --kb.mode=rebuild-index");
         }
     }
 
@@ -309,6 +324,37 @@ public class LuceneSearchIndex implements SearchIndex {
             vectorOrder.add(candidate.chunkId());
         }
 
+        // Heading signal: exact cosine between the query and the stored heading
+        // vector of every fused candidate. Storing the vector instead
+        // of a KNN field avoids the global top-K cut, which would silently
+        // withhold the heading score from candidates outside that cut.
+        // Identifier queries stay on the exact-match path.
+        Map<Long, Double> headingSimilarity = Map.of();
+        if (headingBranchEnabled() && identifiers.isEmpty()) {
+            Map<Long, Double> scores = new HashMap<>();
+            for (Map.Entry<Long, Candidate> entry : byChunkId.entrySet()) {
+                if (!isIbmProduct(entry.getValue().document().get(LuceneFields.PRODUCT))) {
+                    continue;
+                }
+                BytesRef bytes = entry.getValue().document()
+                        .getBinaryValue(LuceneFields.HEADING_VECTOR);
+                if (bytes == null) {
+                    continue;
+                }
+                float[] headingVector = VectorCodec.decode(
+                        Arrays.copyOfRange(bytes.bytes, bytes.offset, bytes.offset + bytes.length),
+                        vectorDim);
+                double cosine = 0.0;
+                for (int i = 0; i < vectorDim; i++) {
+                    cosine += (double) queryVector[i] * headingVector[i];
+                }
+                if (cosine > 0.0) {
+                    scores.put(entry.getKey(), cosine);
+                }
+            }
+            headingSimilarity = scores;
+        }
+
         int rrfK = Math.max(1, properties.getSearch().getRrfK());
         Map<Long, Double> fused = RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
                 bm25Weight(request),
@@ -317,6 +363,28 @@ public class LuceneSearchIndex implements SearchIndex {
         // question can lose to prose. Lift by heading token overlap before MMR;
         // scores only grow, so the candidate set and the per-doc cap are intact.
         Map<Long, Double> reranked = new LinkedHashMap<>(fused.size());
+        Map<Long, Double> headingScores = headingSimilarity;
+        boolean applyHeadingBoost = !headingScores.isEmpty() && headingWeight() > 0.0;
+        // Heading similarity is only trustworthy within one document: across
+        // manuals the manual title dominates the embedding, within a manual the
+        // heading path separates sibling sections. Normalising per document
+        // therefore improves "right document, wrong section" misses without
+        // disturbing the cross-document order that BM25 already gets right.
+        Map<Long, double[]> headingRangeByDoc = new HashMap<>();
+        if (applyHeadingBoost) {
+            for (Map.Entry<Long, Double> entry : fused.entrySet()) {
+                Candidate candidate = byChunkId.get(entry.getKey());
+                double similarity = headingScores.getOrDefault(entry.getKey(), 0.0);
+                if (candidate == null
+                        || !isIbmProduct(candidate.document().get(LuceneFields.PRODUCT))) {
+                    continue;
+                }
+                double[] range = headingRangeByDoc.computeIfAbsent(candidate.docId(),
+                        ignored -> new double[] {Double.MAX_VALUE, -Double.MAX_VALUE});
+                range[0] = Math.min(range[0], similarity);
+                range[1] = Math.max(range[1], similarity);
+            }
+        }
         for (Map.Entry<Long, Double> entry : fused.entrySet()) {
             Candidate candidate = byChunkId.get(entry.getKey());
             double score = candidate == null
@@ -326,6 +394,16 @@ public class LuceneSearchIndex implements SearchIndex {
                             request.query(),
                             candidate.document().get(LuceneFields.HEADING_PATH),
                             properties.getSearch().isIdentifierBoost());
+            if (applyHeadingBoost && candidate != null
+                    && isIbmProduct(candidate.document().get(LuceneFields.PRODUCT))) {
+                double similarity = headingScores.getOrDefault(entry.getKey(), 0.0);
+                double[] range = headingRangeByDoc.get(candidate.docId());
+                double normalized = 0.0;
+                if (range != null && range[1] > range[0] && similarity > 0.0) {
+                    normalized = (similarity - range[0]) / (range[1] - range[0]);
+                }
+                score *= 1.0 + headingWeight() * normalized;
+            }
             reranked.put(entry.getKey(), score);
         }
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
@@ -431,6 +509,22 @@ public class LuceneSearchIndex implements SearchIndex {
         return properties.getSearch().getRrfBm25Weight();
     }
 
+    private boolean headingBranchEnabled() {
+        return headingWeight() > 0.0;
+    }
+
+    /**
+     * The heading vector is tuned for the long, flat IBM PDFs; short Spring
+     * pages already rank well and must not be perturbed by a noisy signal.
+     */
+    private static boolean isIbmProduct(String product) {
+        return product != null && IBM_PRODUCTS.contains(product.toLowerCase(Locale.ROOT));
+    }
+
+    private double headingWeight() {
+        return properties.getSearch().getHeadingVectorBoost();
+    }
+
     @Override
     public IndexStats stats() throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
@@ -456,11 +550,7 @@ public class LuceneSearchIndex implements SearchIndex {
                 IndexWriter tempWriter = new IndexWriter(tempDirectory, writerConfig())) {
             source.forEachBatch(chunks -> {
                 for (IndexedChunk chunk : chunks) {
-                    if (chunk.hasVector() && chunk.vector().length != vectorDim) {
-                        throw new IllegalArgumentException("Chunk " + chunk.chunkId()
-                                + " has vector dim " + chunk.vector().length
-                                + " but kb.embedding.dim=" + vectorDim);
-                    }
+                    validateVectors(chunk);
                     tempWriter.updateDocument(new Term(LuceneFields.ID, Long.toString(chunk.chunkId())),
                             LuceneDocumentFactory.toDocument(chunk));
                 }

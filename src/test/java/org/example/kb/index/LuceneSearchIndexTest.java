@@ -19,16 +19,21 @@ class LuceneSearchIndexTest {
     Path tempDir;
 
     private LuceneSearchIndex index() {
-        return index(0.7);
+        return index(0.7, 0.5);
     }
 
     private LuceneSearchIndex index(double mmrLambda) {
+        return index(mmrLambda, 0.5);
+    }
+
+    private LuceneSearchIndex index(double mmrLambda, double headingWeight) {
         KbProperties properties = new KbProperties();
         properties.getIndex().setPath(tempDir.resolve("lucene").toString());
         properties.getIndex().setCommitIntervalDocs(100);
         properties.getSearch().setBm25TopK(50);
         properties.getSearch().setVectorTopK(50);
         properties.getSearch().setRrfK(60);
+        properties.getSearch().setHeadingVectorBoost(headingWeight);
         properties.getSearch().setMmrLambda(mmrLambda);
         properties.getSearch().setMaxChunksPerDoc(2);
         properties.getEmbedding().setDim(DIM);
@@ -52,6 +57,13 @@ class LuceneSearchIndexTest {
         return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
                 "https://example.test/" + docId, title, heading, body, product, "11.5",
                 "PUBLIC_WEB", "APACHE2", "en", 0, lineStart, lineEnd, vector);
+    }
+
+    private IndexedChunk chunkWithHeadingVector(long chunkId, long docId, String title,
+            String heading, String body, String product, float[] vector, float[] headingVector) {
+        return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
+                "https://example.test/" + docId, title, heading, body, product, "11.5",
+                "PUBLIC_WEB", "APACHE2", "en", 0, 1, 2, vector, headingVector);
     }
 
     @Test
@@ -291,6 +303,54 @@ class LuceneSearchIndexTest {
 
             assertThat(result.mode()).isEqualTo("keyword");
             assertThat(result.hits()).hasSize(1);
+        }
+    }
+
+    @Test
+    void hybridReranksCandidatesBySemanticHeadingSimilarity() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunkWithHeadingVector(10L, 1L, "LOCK TABLE statement",
+                            "Db2 > SQL Reference > LOCK TABLE",
+                            "lock table lock table acquires an exclusive lock", "db2",
+                            new float[] {0f, 0f, 1f}, new float[] {0f, 1f, 0f}),
+                    chunkWithHeadingVector(11L, 1L, "Table lock overview",
+                            "Db2 > Locking > Table lock",
+                            "table lock overview for readers", "db2",
+                            new float[] {0f, 0f, 1f}, new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 5, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            // Chunk 10 wins BM25, but chunk 11 is the semantic heading match.
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(hit -> hit.chunkId())
+                    .startsWith(11L);
+        }
+    }
+
+    @Test
+    void headingWeightZeroKeepsTheBm25Order() throws Exception {
+        try (LuceneSearchIndex index = index(0.7, 0.0)) {
+            index.indexChunks(List.of(
+                    chunkWithHeadingVector(10L, 1L, "LOCK TABLE statement",
+                            "Db2 > SQL Reference > LOCK TABLE",
+                            "lock table lock table acquires an exclusive lock", "db2",
+                            new float[] {0f, 0f, 1f}, new float[] {0f, 1f, 0f}),
+                    chunkWithHeadingVector(11L, 1L, "Table lock overview",
+                            "Db2 > Locking > Table lock",
+                            "table lock overview for readers", "db2",
+                            new float[] {0f, 0f, 1f}, new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 5, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.hits()).extracting(hit -> hit.chunkId())
+                    .startsWith(10L);
         }
     }
 
