@@ -6,11 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
+import org.example.kb.store.SkippedItemRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -24,20 +26,27 @@ public class RuntimeStatusService {
     private static final String REBUILD_HINT =
             "Run --kb.mode=rebuild-index (or --kb.mode=batch for pending documents) "
                     + "to catch up the Lucene index.";
+    private static final String RETRY_HINT =
+            "Run --kb.mode=retry-failed to retry failed documents and unresolved skipped items.";
+    private static final String REBUILD_AND_RETRY_HINT =
+            REBUILD_HINT + " Then run --kb.mode=retry-failed for failed documents and "
+                    + "unresolved skipped items.";
 
     private final JdbcTemplate jdbc;
     private final SearchIndex index;
     private final IndexStateRepository indexState;
     private final ChunkRepository chunks;
     private final DocumentRepository documents;
+    private final SkippedItemRepository skippedItems;
 
     public RuntimeStatusService(JdbcTemplate jdbc, SearchIndex index, IndexStateRepository indexState,
-            ChunkRepository chunks, DocumentRepository documents) {
+            ChunkRepository chunks, DocumentRepository documents, SkippedItemRepository skippedItems) {
         this.jdbc = jdbc;
         this.index = index;
         this.indexState = indexState;
         this.chunks = chunks;
         this.documents = documents;
+        this.skippedItems = skippedItems;
     }
 
     public RuntimeStatus status() {
@@ -65,11 +74,15 @@ public class RuntimeStatusService {
         long dbChunks;
         long maxRev;
         long documentCount;
+        long failedDocuments;
+        long unresolvedSkipped;
         try {
             state = indexState.load();
             dbChunks = chunks.count();
             maxRev = documents.maxRev();
             documentCount = documents.count();
+            failedDocuments = documents.countByStatus(DocumentStatus.FAILED);
+            unresolvedSkipped = skippedItems.countUnresolved();
         } catch (RuntimeException e) {
             details.put("derby", "unreachable");
             details.put("error", message(e));
@@ -77,6 +90,10 @@ public class RuntimeStatusService {
                     List.of("Derby read failed: " + message(e)),
                     "Check kb.db.url and the Derby log for a broken database.", details);
         }
+
+        details.put("derby", "up");
+        details.put("failed_documents", failedDocuments);
+        details.put("unresolved_skipped_items", unresolvedSkipped);
 
         long luceneChunks;
         int segments;
@@ -103,21 +120,37 @@ public class RuntimeStatusService {
         details.put("indexed_at", state.updatedAt() == null ? "" : state.updatedAt().toString());
 
         List<String> reasons = new ArrayList<>();
+        boolean indexLag = false;
         if (dbChunks != luceneChunks) {
             details.put("index_lag", true);
             reasons.add("Chunk counts differ: Derby=" + dbChunks + ", Lucene=" + luceneChunks);
+            indexLag = true;
         }
         if (state.derbyRev() < maxRev) {
             details.put("index_lag", true);
             reasons.add("Lucene is behind Derby: derby_rev=" + state.derbyRev()
                     + ", max_document_rev=" + maxRev);
+            indexLag = true;
+        }
+        boolean attention = failedDocuments > 0 || unresolvedSkipped > 0;
+        if (attention) {
+            reasons.add(failedDocuments + " failed documents / " + unresolvedSkipped
+                    + " skipped items need attention");
         }
 
         if (reasons.isEmpty()) {
             return new RuntimeStatus(RuntimeStatus.Status.READY, List.of(),
                     "No action required; Derby and Lucene are consistent.", details);
         }
-        return new RuntimeStatus(RuntimeStatus.Status.DEGRADED, reasons, REBUILD_HINT, details);
+        String nextStep;
+        if (indexLag && attention) {
+            nextStep = REBUILD_AND_RETRY_HINT;
+        } else if (indexLag) {
+            nextStep = REBUILD_HINT;
+        } else {
+            nextStep = RETRY_HINT;
+        }
+        return new RuntimeStatus(RuntimeStatus.Status.DEGRADED, reasons, nextStep, details);
     }
 
     private static String message(Exception e) {

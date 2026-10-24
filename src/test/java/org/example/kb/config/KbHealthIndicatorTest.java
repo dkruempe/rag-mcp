@@ -7,11 +7,13 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.time.Instant;
 
+import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
+import org.example.kb.store.SkippedItemRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.actuate.health.Health;
@@ -24,13 +26,14 @@ class KbHealthIndicatorTest {
     private final IndexStateRepository indexState = mock(IndexStateRepository.class);
     private final ChunkRepository chunks = mock(ChunkRepository.class);
     private final DocumentRepository documents = mock(DocumentRepository.class);
+    private final SkippedItemRepository skippedItems = mock(SkippedItemRepository.class);
 
     private KbHealthIndicator healthIndicator;
 
     @BeforeEach
     void setUp() {
-        healthIndicator = new KbHealthIndicator(
-                new RuntimeStatusService(jdbc, index, indexState, chunks, documents));
+        healthIndicator = new KbHealthIndicator(new RuntimeStatusService(
+                jdbc, index, indexState, chunks, documents, skippedItems));
     }
 
     @Test
@@ -49,6 +52,8 @@ class KbHealthIndicatorTest {
                 .containsEntry("indexed_chunks", 10L)
                 .containsEntry("derby_rev", 7L)
                 .containsEntry("max_document_rev", 7L)
+                .containsEntry("failed_documents", 0L)
+                .containsEntry("unresolved_skipped_items", 0L)
                 .containsEntry("reasons", java.util.List.of());
     }
 
@@ -87,6 +92,52 @@ class KbHealthIndicatorTest {
     }
 
     @Test
+    void reportsDegradedWhenFailedDocumentsOrSkippedItemsNeedAttention() throws Exception {
+        when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
+        when(indexState.load()).thenReturn(new IndexState(7L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
+        when(chunks.count()).thenReturn(10L);
+        when(documents.maxRev()).thenReturn(7L);
+        when(documents.count()).thenReturn(2L);
+        when(documents.countByStatus(DocumentStatus.FAILED)).thenReturn(2L);
+        when(skippedItems.countUnresolved()).thenReturn(3L);
+        when(index.stats()).thenReturn(new SearchIndex.IndexStats(10L, 1));
+
+        Health health = healthIndicator.health();
+
+        assertThat(health.getStatus().getCode()).isEqualTo("DEGRADED");
+        assertThat(health.getDetails())
+                .containsEntry("failed_documents", 2L)
+                .containsEntry("unresolved_skipped_items", 3L);
+        assertThat((java.util.List<?>) health.getDetails().get("reasons"))
+                .anySatisfy(reason -> assertThat(reason.toString())
+                        .contains("2 failed documents / 3 skipped items need attention"));
+        assertThat(health.getDetails().get("next_step").toString()).contains("--kb.mode=retry-failed");
+    }
+
+    @Test
+    void reportsBothIndexLagAndFailureReasons() throws Exception {
+        when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
+        when(indexState.load()).thenReturn(new IndexState(6L, 3L, 9L, Instant.parse("2026-10-24T10:00:00Z")));
+        when(chunks.count()).thenReturn(10L);
+        when(documents.maxRev()).thenReturn(8L);
+        when(documents.count()).thenReturn(2L);
+        when(documents.countByStatus(DocumentStatus.FAILED)).thenReturn(1L);
+        when(skippedItems.countUnresolved()).thenReturn(0L);
+        when(index.stats()).thenReturn(new SearchIndex.IndexStats(9L, 1));
+
+        Health health = healthIndicator.health();
+
+        assertThat(health.getStatus().getCode()).isEqualTo("DEGRADED");
+        assertThat(health.getDetails()).containsEntry("index_lag", true);
+        assertThat((java.util.List<?>) health.getDetails().get("reasons"))
+                .anySatisfy(reason -> assertThat(reason.toString()).contains("Chunk counts differ"))
+                .anySatisfy(reason -> assertThat(reason.toString()).contains("need attention"));
+        assertThat(health.getDetails().get("next_step").toString())
+                .contains("--kb.mode=rebuild-index")
+                .contains("--kb.mode=retry-failed");
+    }
+
+    @Test
     void reportsDownWhenDerbyIsUnreachable() {
         when(jdbc.queryForObject("VALUES 1", Integer.class))
                 .thenThrow(new IllegalStateException("XSDB6"));
@@ -109,6 +160,8 @@ class KbHealthIndicatorTest {
         Health health = healthIndicator.health();
 
         assertThat(health.getStatus().getCode()).isEqualTo("DOWN");
-        assertThat(health.getDetails()).containsEntry("lucene", "unreachable");
+        assertThat(health.getDetails()).containsEntry("lucene", "unreachable")
+                .containsEntry("failed_documents", 0L)
+                .containsEntry("unresolved_skipped_items", 0L);
     }
 }

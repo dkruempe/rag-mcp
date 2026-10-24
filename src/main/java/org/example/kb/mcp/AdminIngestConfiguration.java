@@ -1,7 +1,9 @@
 package org.example.kb.mcp;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.store.SourceRepository;
 import org.springframework.batch.core.Job;
+import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -27,13 +29,14 @@ public class AdminIngestConfiguration {
 
     @Bean
     public AdminIngestService adminIngestService(JobRepository jobRepository,
-            @Qualifier("ingestJob") Job ingestJob, KbProperties properties) throws Exception {
+            @Qualifier("ingestJob") Job ingestJob, JobExplorer jobExplorer,
+            SourceRepository sources, KbProperties properties) throws Exception {
         SimpleAsyncTaskExecutor executor = new SimpleAsyncTaskExecutor("kb-admin-ingest-");
         executor.setVirtualThreads(true);
         TaskExecutorJobLauncher launcher = new TaskExecutorJobLauncher();
         launcher.setJobRepository(jobRepository);
         launcher.setTaskExecutor(executor);
         launcher.afterPropertiesSet();
-        return new AdminIngestService(launcher, ingestJob, properties);
+        return new AdminIngestService(launcher, ingestJob, jobExplorer, sources, properties);
     }
 }

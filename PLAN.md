@@ -806,7 +806,7 @@ Client-Session). Optional stdio.
 | `kb_list_sources` | `limit`=50 (1–200), `cursor?` | Verfügbare Quellen/Produkte entdecken; stabile Reihenfolge nach Name/ID, `next_cursor` für die nächste Seite |
 | `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
 | `kb_health` | – | `status` (`READY\|DEGRADED\|DOWN`), `reasons[]`, `next_step`, `details{}`; gleiche Sicht wie Health-Endpoint und `--kb.mode=status` |
-| `kb_ingest` | `source?` (Name; ohne Angabe alle aktivierten Quellen), `full_rescan`=false | **Implementiert (Q2.2).** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true` registriert; startet `ingestJob` asynchron auf virtuellen Threads, liefert `executionId`; Audit-Log `kb.admin.audit` |
+| `kb_ingest` | `source?` (Name; ohne Angabe alle aktivierten Quellen), `full_rescan`=false | **Implementiert (Q2.2, gehärtet in Wave 3).** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true` registriert; startet `ingestJob` asynchron auf virtuellen Threads, liefert `executionId`; Audit-Log `kb.admin.audit`; lehnt parallele Läufe und unbekannte Quellnamen mit klarer Meldung ab |
 
 Bewusst **kein** `ask_kb`: Der Server liefert Belege, die Synthese macht der Client. Das hält
 Latenz, Kosten und Zitierbarkeit unter Kontrolle.
@@ -1297,11 +1297,19 @@ vor Spring ausgeführt und brauchen weder Derby noch den Instanz-Lock. Die read-
 Statusseite (`/` und `/status`) rendert `RuntimeStatusService` plus `StatsService` als
 statisches, HTML-escaptes HTML – ohne JavaScript, CDN oder Thymeleaf.
 
+**Stand Wave 3 (Hardening):** `kb_ingest` serialisiert Läufe: ist bereits eine
+`ingestJob`-Execution aktiv, wird der Start mit „An ingest job is already running“ abgelehnt;
+ein angegebener Quellenname muss über `SourceRepository.findByName` existieren, sonst kommt
+„Unknown source“. Deaktiviert bleibt das Tool standardmäßig (`kb.admin.enabled=false`). Der
+Status zählt zusätzlich `failed_documents` und `unresolved_skipped_items`; Werte > 0 erzeugen
+einen Degraded-Grund mit `--kb.mode=retry-failed` als nächstem Schritt, bei gleichzeitigem
+Index-Lag nennt `next_step` Rebuild und Retry.
+
 **Priorisierte Reihenfolge:**
 
 | Prio | Inhalt |
 |---|---|
-| P0 | Statusmodell (`kb status`/`doctor`, MCP `kb_health`), Silent-Success-Fixes, Quellen-Autorität, Schema-Versionierung, Single-Instance-Schutz |
+| P0 | Statusmodell (`kb status`/`doctor`, MCP `kb_health`), Silent-Success-Fixes, Quellen-Autorität, Schema-Versionierung, Single-Instance-Schutz; Wave 3: `failed_documents`/`unresolved_skipped_items` im Status, serialisierter Admin-Ingest |
 | P1 | **umgesetzt (Q2.4):** `kb init` + Demo-Korpus, `kb connect` + `kb probe` für OpenCode/Claude |
 | P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
 | P3 | Source-Preflight/Preview, Ingest-Digest, Retry nur fehlgeschlagene Dokumente |
@@ -1324,18 +1332,18 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 |---|---|---|---|---|
 | A1 | Suchmodus | BM25-Baseline, Vektoren additiv; `keyword`/`hybrid`/`vector` | Hybrid + ONNX + RRF aktiv, Default `hybrid` | Keine Abweichung; v1/v2-Stufung entfällt |
 | A2 | PDF-Outline | Zielbild §6.5 | umgesetzt: `PdfOutlineParser` + `PdfDocumentParser` liefern Outline-Heading-Pfade und `page_from`/`page_to`, `Page N`-Fallback bleibt; Chunk-Hash ändert sich | P3: Rescan der PDF-Quellen, MRR-Messung und Stichproben an echten IBM-PDFs offen |
-| A3 | MCP-Tools | fünf Lese-Tools + guarded `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_list_sources`-Cursor und `highlight_spans` umgesetzt; `kb_ingest` umgesetzt (Q2.2): nur bei `kb.admin.enabled=true` im `serve`-Modus registriert, asynchroner Start mit eindeutiger `run.id`, Audit `kb.admin.audit` | P6: separates Admin-Token/Rate-Limit und Admin-UI offen; CLI `batch` bleibt der manuelle Weg |
+| A3 | MCP-Tools | fünf Lese-Tools + guarded `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_list_sources`-Cursor und `highlight_spans` umgesetzt; `kb_ingest` umgesetzt (Q2.2): nur bei `kb.admin.enabled=true` im `serve`-Modus registriert, asynchroner Start mit eindeutiger `run.id`, Audit `kb.admin.audit`; Wave 3 prüft vor dem Start `JobExplorer.findRunningJobExecutions("ingestJob")` und die Quelle über `SourceRepository.findByName`, parallele Läufe und unbekannte Quellen werden abgelehnt | P6: separates Admin-Token/Rate-Limit und Admin-UI offen; CLI `batch` bleibt der manuelle Weg |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
 | A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version 1 und bricht bei Mismatch ab | erledigt; Migrationswerkzeug bleibt offen (R12) |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |
 | A7 | Änderungserkennung | ETag → Last-Modified → Hash, Status `UNCHANGED` | Conditional GET (IBM/Confluence), 304 ⇒ unverändert, ETag/Last-Modified persistiert; Hash-Fallback; kein DB-Status `UNCHANGED` (bleibt `ACTIVE`) | P4 umgesetzt; Statusmodell bewusst nicht eingeführt |
-| A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | `skipLimit(50)` + `FAILED` + `skipped_item`; `retryLimit(3)` + exponentieller Backoff für `TransientConnectorException`/`IOException`; 4xx permanent; `retry-failed` | P0/P3 umgesetzt; nach erschöpften Retries greift Skip |
+| A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | `skipLimit(50)` + `FAILED` + `skipped_item`; `retryLimit(3)` + exponentieller Backoff für `TransientConnectorException`/`IOException`; 4xx permanent; `retry-failed`; Status zählt `failed_documents` und `unresolved_skipped_items` (A14) | P0/P3 umgesetzt; nach erschöpften Retries greift Skip |
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone; Nav-Datei im Docs-/Repo-Root ordnet Kandidaten, Pfad-Sortierung bleibt Fallback | P2/P4: Nav-Parser umgesetzt (Q1.3); Sitemap-Fallback offen |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap wird bei leerem `configJson.sitemap` aus `baseUri` (`/docs/{lang}/{lib}/…` → `/docs/{lang}/{lib}/0/sitemap.xml`) abgeleitet; nur HTML | P3: Import-Werkzeug + Dokumentation offen |
 | A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose | §7.2/§7.3/§12 angeglichen; erneuter Gold-Lauf auf echtem Korpus offen |
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
-| A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store | Usability-Fix §16 umgesetzt |
+| A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
 | A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |

@@ -17,7 +17,8 @@ class StatusPageRendererTest {
         RuntimeStatus status = new RuntimeStatus(RuntimeStatus.Status.DEGRADED,
                 List.of("Chunk counts differ: Derby=34, Lucene=30"),
                 "Run --kb.mode=rebuild-index to catch up the Lucene index.",
-                Map.of("derby", "up", "lucene_segments", 2, "checked_at", "2026-10-24T10:00:00Z"));
+                Map.of("derby", "up", "lucene_segments", 2, "checked_at", "2026-10-24T10:00:00Z",
+                        "failed_documents", 2L, "unresolved_skipped_items", 3L));
         KbStats stats = new KbStats(12, 34, 30, 8, 7, Instant.parse("2026-10-24T09:59:00Z"),
                 Instant.parse("2026-10-24T10:00:00Z"), 41, 30, "multilingual-e5-small", true,
                 List.of());
@@ -35,6 +36,8 @@ class StatusPageRendererTest {
         assertThat(html).contains("<dt>Sources</dt><dd>0</dd>");
         assertThat(html).contains("available (multilingual-e5-small)");
         assertThat(html).contains("lucene_segments");
+        assertThat(html).contains("<th>failed_documents</th><td>2</td>");
+        assertThat(html).contains("<th>unresolved_skipped_items</th><td>3</td>");
         assertThat(html).doesNotContain("<script");
     }
 

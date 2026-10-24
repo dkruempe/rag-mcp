@@ -3,6 +3,7 @@ package org.example.kb.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -18,6 +19,8 @@ import java.util.stream.Collectors;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.config.RuntimeStatusService;
+import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
@@ -28,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
+import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
 
@@ -44,6 +48,8 @@ class AdminIngestToolTest {
     private KbProperties properties;
     private JobLauncher jobLauncher;
     private Job ingestJob;
+    private JobExplorer jobExplorer;
+    private SourceRepository sources;
     private AdminIngestService adminIngest;
 
     @BeforeEach
@@ -51,7 +57,13 @@ class AdminIngestToolTest {
         properties = new KbProperties();
         jobLauncher = mock(JobLauncher.class);
         ingestJob = mock(Job.class);
-        adminIngest = new AdminIngestService(jobLauncher, ingestJob, properties);
+        when(ingestJob.getName()).thenReturn("ingestJob");
+        jobExplorer = mock(JobExplorer.class);
+        sources = mock(SourceRepository.class);
+        when(sources.findByName(anyString())).thenAnswer(invocation -> Optional.of(
+                new SourceRecord(1L, SourceKind.HTML_DIR, invocation.getArgument(0), null,
+                        "APACHE2", "{}", true, null)));
+        adminIngest = new AdminIngestService(jobLauncher, ingestJob, jobExplorer, sources, properties);
     }
 
     @Test
@@ -98,6 +110,35 @@ class AdminIngestToolTest {
         assertThat(captured.getString("source")).isEqualTo("ibm-db2");
         assertThat(captured.getString("fullRescan")).isEqualTo("true");
         assertThat(captured.getLong("run.id")).isNotNull();
+        verify(sources).findByName("ibm-db2");
+    }
+
+    @Test
+    void rejectsLaunchWhileAnotherIngestIsRunning() {
+        properties.getAdmin().setEnabled(true);
+        when(jobExplorer.findRunningJobExecutions("ingestJob"))
+                .thenReturn(Set.of(mock(JobExecution.class)));
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+
+        assertThatThrownBy(() -> adminIngest.launch(null, false, "127.0.0.1"))
+                .isInstanceOf(AdminIngestException.class)
+                .hasMessageContaining("already running");
+
+        McpSchema.CallToolResult result = call(catalog, "kb_ingest", Map.of());
+        assertThat(result.isError()).isTrue();
+        assertThat(text(result)).contains("already running");
+        verifyNoInteractions(jobLauncher);
+    }
+
+    @Test
+    void rejectsUnknownSourceWithoutLaunching() {
+        properties.getAdmin().setEnabled(true);
+        when(sources.findByName("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> adminIngest.launch("missing", false, "127.0.0.1"))
+                .isInstanceOf(AdminIngestException.class)
+                .hasMessage("Unknown source: missing");
+        verifyNoInteractions(jobLauncher);
     }
 
     @Test

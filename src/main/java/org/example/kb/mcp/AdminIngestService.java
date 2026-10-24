@@ -3,12 +3,14 @@ package org.example.kb.mcp;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
 
 /**
@@ -17,6 +19,11 @@ import org.springframework.batch.core.launch.JobLauncher;
  * property again before every launch. Launches use an asynchronous launcher, so
  * {@link JobLauncher#run} returns as soon as the execution row exists and the job
  * continues on a virtual thread.
+ *
+ * <p>Only one ingest run may be active at a time: every call creates a fresh
+ * {@code run.id}, so Spring Batch would otherwise accept parallel executions. The
+ * check against {@link JobExplorer} plus the {@code synchronized} entry point keep
+ * callers from stacking runs.</p>
  */
 public class AdminIngestService {
 
@@ -32,12 +39,17 @@ public class AdminIngestService {
 
     private final JobLauncher jobLauncher;
     private final Job ingestJob;
+    private final JobExplorer jobExplorer;
+    private final SourceRepository sources;
     private final KbProperties properties;
     private final AtomicLong runIds = new AtomicLong();
 
-    public AdminIngestService(JobLauncher jobLauncher, Job ingestJob, KbProperties properties) {
+    public AdminIngestService(JobLauncher jobLauncher, Job ingestJob, JobExplorer jobExplorer,
+            SourceRepository sources, KbProperties properties) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
+        this.jobExplorer = jobExplorer;
+        this.sources = sources;
         this.properties = properties;
     }
 
@@ -52,13 +64,20 @@ public class AdminIngestService {
      * @param fullRescan force refetching even when hashes match
      * @param remoteAddress client address for the audit log, may be null
      */
-    public IngestLaunch launch(String source, boolean fullRescan, String remoteAddress) {
+    public synchronized IngestLaunch launch(String source, boolean fullRescan, String remoteAddress) {
         if (!isEnabled()) {
             throw new AdminIngestException("admin disabled: kb_ingest is not available");
         }
-        String normalizedSource = source == null ? null : source.strip();
+        String normalizedSource = source;
         try {
             normalizedSource = normalizeSource(source);
+            if (!jobExplorer.findRunningJobExecutions(ingestJob.getName()).isEmpty()) {
+                throw new AdminIngestException(
+                        "An ingest job is already running; wait for it to finish.");
+            }
+            if (normalizedSource != null && sources.findByName(normalizedSource).isEmpty()) {
+                throw new AdminIngestException("Unknown source: " + normalizedSource);
+            }
             JobParameters parameters = new JobParametersBuilder()
                     .addLong("run.id", nextRunId())
                     .addString("source", normalizedSource == null ? "" : normalizedSource)
