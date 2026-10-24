@@ -270,8 +270,11 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Ergebnis (Produktfilter, Hybrid, Section-Matching): Recall@10 1,000, MRR@10 1,000; p50 84 ms, p95 112 ms warm.
-Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893; p95 101 ms.
+Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen):
+Recall@10 **0,675**, MRR@10 **0,538**, p50 57 ms, p95 94 ms warm.
+Das frühere 10-Fragen-Dev-Set erreichte 1,000/1,000; es ist als Smoke-Set zu klein.
+Kategorien im 160er-Set: identifier 0,917, en-natural 0,659, de-paraphrase 0,333.
+Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893; p95 101 ms.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
 Die Zitation bleibt `[doc_id:Lx-Ly]`. Der Eval-Lauf wärmt das ONNX-Modell vor und
 weist die Warmup-Zeit separat aus. Der Serve-Prozess lädt Modell und Tokenizer
@@ -561,7 +564,8 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 | Citation resolvable | 100 % | 100 % | 100 % |
 
 Nach MMR-/Identifier-Tuning und IBM-spezifischer Phrase-Semantik (24.10.2026):
-Hybrid **Recall 1,000 / MRR 0,893**; IBM section-level **1,000 / 1,000**.
+Hybrid **Recall 1,000 / MRR 0,893**; IBM 10-Fragen-Dev **1,000 / 1,000**;
+IBM 160-Fragen-Gold **0,675 / 0,538**.
 Die Tabelle bleibt als Vorher-Baseline.
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
