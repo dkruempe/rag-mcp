@@ -97,6 +97,29 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void keywordRetriesWithoutIdentifiersWhenTheCodeHasNoPostings() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            // The chunk discusses SQLCODE but never emits the exact identifier
+            // term "sqlcode -803" into the identifiers field.
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "SQLCODE messages", "Db2 11.5 > SQL Reference > SQLCODE",
+                            "The SQLCODE field means the insert violates a unique index.",
+                            "db2", 42, 58),
+                    chunk(11L, 2L, "Command Reference", "Db2 11.5 > Command Reference > CLP options",
+                            "Command line processor options control connection output.",
+                            "db2", 60, 70)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "What does SQLCODE -803 mean?", 5, "keyword", "db2", "en", null, 200));
+
+            assertThat(result.hits()).isNotEmpty();
+            assertThat(result.hits().get(0).docId()).isEqualTo(1L);
+            assertThat(result.hits().get(0).snippet()).contains("SQLCODE");
+        }
+    }
+
+    @Test
     void filtersByLicenseTagTogetherWithProductAndLang() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(

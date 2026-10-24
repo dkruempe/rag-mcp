@@ -193,20 +193,48 @@ public class LuceneSearchIndex implements SearchIndex {
                 : QueryParser.Operator.AND;
     }
 
-    private SearchOutcome keywordOnly(IndexSearcher searcher, SearchRequest request,
+    /**
+     * BM25 with the product-specific operator and two independent safety nets:
+     * an identifier the corpus never spells exactly (skip the MUST clause once)
+     * and an empty AND result (retry with OR). Both preserve the operator unless
+     * the retry is the documented operator fallback.
+     */
+    private Bm25Hits bm25Search(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
         QueryParser.Operator primary = bm25Operator(request);
         QueryParser.Operator fallback = primary == QueryParser.Operator.AND
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
+        Set<String> identifiers = IdentifierExtractor.extract(request.query());
+        boolean hasIdentifiers = !identifiers.isEmpty();
+
         Query query = queries.build(request, primary);
         TopDocs topDocs = searcher.search(query, candidatePool(request));
+        if (topDocs.scoreDocs.length == 0 && hasIdentifiers) {
+            log.debug("BM25 found no postings for identifier(s) {} in '{}'; "
+                    + "retrying without the identifier restriction", identifiers, request.query());
+            query = queries.build(request, primary, false);
+            topDocs = searcher.search(query, candidatePool(request));
+        }
         if (topDocs.scoreDocs.length == 0) {
             query = queries.build(request, fallback);
             topDocs = searcher.search(query, candidatePool(request));
+            if (topDocs.scoreDocs.length == 0 && hasIdentifiers) {
+                log.debug("BM25 fallback operator still empty for identifier(s) {} in '{}'; "
+                        + "retrying without the identifier restriction", identifiers,
+                        request.query());
+                query = queries.build(request, fallback, false);
+                topDocs = searcher.search(query, candidatePool(request));
+            }
         }
-        return new SearchOutcome(hitsFromBm25(searcher, request, query, topDocs),
-                topDocs.totalHits.value(), "keyword");
+        return new Bm25Hits(query, topDocs);
+    }
+
+    private SearchOutcome keywordOnly(IndexSearcher searcher, SearchRequest request,
+            LuceneQueryFactory queries) throws IOException {
+        Bm25Hits bm25 = bm25Search(searcher, request, queries);
+        return new SearchOutcome(hitsFromBm25(searcher, request, bm25.query(), bm25.topDocs()),
+                bm25.topDocs().totalHits.value(), "keyword");
     }
 
     private SearchOutcome vectorOnly(IndexSearcher searcher, SearchRequest request,
@@ -239,16 +267,9 @@ public class LuceneSearchIndex implements SearchIndex {
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
             LuceneQueryFactory queries) throws IOException {
-        QueryParser.Operator primary = bm25Operator(request);
-        QueryParser.Operator fallback = primary == QueryParser.Operator.AND
-                ? QueryParser.Operator.OR
-                : QueryParser.Operator.AND;
-        Query bm25Query = queries.build(request, primary);
-        TopDocs bm25 = searcher.search(bm25Query, candidatePool(request));
-        if (bm25.scoreDocs.length == 0) {
-            bm25Query = queries.build(request, fallback);
-            bm25 = searcher.search(bm25Query, candidatePool(request));
-        }
+        Bm25Hits bm25Hits = bm25Search(searcher, request, queries);
+        Query bm25Query = bm25Hits.query();
+        TopDocs bm25 = bm25Hits.topDocs();
 
         int vectorK = vectorK(request);
         Set<String> identifiers = IdentifierExtractor.extract(request.query());
@@ -292,9 +313,23 @@ public class LuceneSearchIndex implements SearchIndex {
         Map<Long, Double> fused = RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
                 bm25Weight(request),
                 properties.getSearch().getRrfVectorWeight());
-        SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
-        List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(fused.size());
+        // RRF only sees ranks, so an IBM section whose heading repeats the
+        // question can lose to prose. Lift by heading token overlap before MMR;
+        // scores only grow, so the candidate set and the per-doc cap are intact.
+        Map<Long, Double> reranked = new LinkedHashMap<>(fused.size());
         for (Map.Entry<Long, Double> entry : fused.entrySet()) {
+            Candidate candidate = byChunkId.get(entry.getKey());
+            double score = candidate == null
+                    ? entry.getValue()
+                    : HeadingTokenRerank.adjust(entry.getValue(),
+                            candidate.document().get(LuceneFields.PRODUCT),
+                            request.query(),
+                            candidate.document().get(LuceneFields.HEADING_PATH));
+            reranked.put(entry.getKey(), score);
+        }
+        SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
+        List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(reranked.size());
+        for (Map.Entry<Long, Double> entry : reranked.entrySet()) {
             Candidate candidate = byChunkId.get(entry.getKey());
             if (candidate != null) {
                 mmrCandidates.add(new MmrDiversifier.Candidate(candidate.chunkId(),
@@ -312,9 +347,10 @@ public class LuceneSearchIndex implements SearchIndex {
             String snippet = candidate.snippetQuery() == null
                     ? snippets.fallback(candidate.document())
                     : snippets.extract(candidate.document(), candidate.scoreDoc(), candidate.snippetQuery());
-            hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet, fused.get(chunkId)));
+            hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet,
+                    reranked.get(chunkId)));
         }
-        return new SearchOutcome(hits, fused.size(), "hybrid");
+        return new SearchOutcome(hits, reranked.size(), "hybrid");
     }
 
     private List<SearchHit> hitsFromBm25(IndexSearcher searcher, SearchRequest request, Query query,
@@ -515,5 +551,9 @@ public class LuceneSearchIndex implements SearchIndex {
 
     private record Candidate(long chunkId, long docId, Document document, ScoreDoc scoreDoc,
             Query snippetQuery) {
+    }
+
+    /** The query actually executed (relevant for highlighting) and its hits. */
+    private record Bm25Hits(Query query, TopDocs topDocs) {
     }
 }

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.TokenStream;
@@ -36,6 +37,12 @@ final class LuceneQueryFactory {
     private static final float TITLE_PHRASE_BOOST = 4.0f;
     private static final float BODY_PHRASE_BOOST = 2.0f;
 
+    /** SQLCODE/SQLSTATE questions belong to the SQL Reference, not a random manual page. */
+    private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
+    private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
+    private static final Pattern SQL_MESSAGE_CODE = Pattern.compile(
+            "\\bSQL(?:CODE|STATE)\\b", Pattern.CASE_INSENSITIVE);
+
     private final Analyzer analyzer;
     private final boolean identifierBoost;
 
@@ -45,7 +52,18 @@ final class LuceneQueryFactory {
     }
 
     Query build(SearchRequest request, QueryParser.Operator operator) throws IOException {
-        Set<String> identifiers = identifierBoost
+        return build(request, operator, true);
+    }
+
+    /**
+     * @param allowIdentifiers when {@code false}, skip the exact identifier
+     *                         restriction. Used as a one-shot fallback when the
+     *                         indexed corpus has no posting for an identifier
+     *                         the question mentions (otherwise BM25 is empty).
+     */
+    Query build(SearchRequest request, QueryParser.Operator operator, boolean allowIdentifiers)
+            throws IOException {
+        Set<String> identifiers = identifierBoost && allowIdentifiers
                 ? IdentifierExtractor.extract(request.query())
                 : Set.of();
         // Natural-language questions benefit from section headings; identifier
@@ -72,6 +90,18 @@ final class LuceneQueryFactory {
 
         BooleanQuery.Builder query = new BooleanQuery.Builder();
         query.add(parsed, BooleanClause.Occur.MUST);
+
+        // SQLCODE/SQLSTATE are documented in the SQL Reference. A question about
+        // one of them should not rank a different Db2 manual by accident; both
+        // clauses are SHOULD so they only lift, never filter.
+        if (isDb2(request.product()) && SQL_MESSAGE_CODE.matcher(request.query()).find()) {
+            addPhrase(query, LuceneFields.TITLE, "sql reference", DB2_SQL_REFERENCE_BOOST);
+            Term sqlcode = analyzedTerm(LuceneFields.BODY, "sqlcode");
+            if (sqlcode != null) {
+                query.add(new BoostQuery(new TermQuery(sqlcode), DB2_SQLCODE_BODY_BOOST),
+                        BooleanClause.Occur.SHOULD);
+            }
+        }
 
         // Phrases are pure boosts: they never exclude a document that the parsed
         // query matches, they only lift chunks that repeat the exact wording.
@@ -108,7 +138,7 @@ final class LuceneQueryFactory {
         return TechnicalPhraseExtractor.extract(request.query());
     }
 
-    private static boolean isIbmProduct(String product) {
+    static boolean isIbmProduct(String product) {
         if (product == null) {
             return false;
         }
@@ -116,6 +146,24 @@ final class LuceneQueryFactory {
             case "db2", "cics", "cobol", "zos" -> true;
             default -> false;
         };
+    }
+
+    private static boolean isDb2(String product) {
+        return product != null && "db2".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /** First token the field analyzer produces; the indexed form of a term. */
+    private Term analyzedTerm(String field, String text) throws IOException {
+        String analyzed = null;
+        try (TokenStream stream = analyzer.tokenStream(field, text)) {
+            CharTermAttribute term = stream.addAttribute(CharTermAttribute.class);
+            stream.reset();
+            if (stream.incrementToken() && term.length() > 0) {
+                analyzed = term.toString();
+            }
+            stream.end();
+        }
+        return analyzed == null ? null : new Term(field, analyzed);
     }
 
     private void addPhrase(BooleanQuery.Builder query, String field, String phrase, float boost)

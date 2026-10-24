@@ -70,6 +70,102 @@ class LuceneQueryFactoryTest {
                 .contains("exec cics link");
     }
 
+    @Test
+    void buildBoostsDb2SqlReferenceAndSqlcodeForSqlMessageQuestions() throws IOException {
+        Query query = factory.build(
+                request("What does SQLCODE -803 mean?", "db2"), QueryParser.Operator.OR);
+
+        assertThat(phraseQueries(query))
+                .anySatisfy(phrase -> {
+                    assertThat(phrase.getTerms()[0].field()).isEqualTo(LuceneFields.TITLE);
+                    assertThat(phrase.getTerms())
+                            .extracting(term -> term.text())
+                            .containsExactly("sql", "reference");
+                });
+        assertThat(boostedTerms(query))
+                .containsEntry(new BoostedTerm(LuceneFields.BODY, "sqlcode"),
+                        DB2_SQLCODE_BODY_BOOST);
+        assertThat(phraseBoosts(query))
+                .containsEntry(new BoostedTerm(LuceneFields.TITLE, "sql"),
+                        DB2_SQL_REFERENCE_BOOST);
+    }
+
+    @Test
+    void sqlReferenceLexiconStaysScopedToDb2() throws IOException {
+        Query cics = factory.build(
+                request("What does SQLCODE -803 mean?", "cics"), QueryParser.Operator.OR);
+        Query spring = factory.build(
+                request("What does SQLCODE -803 mean?", "spring-boot"), QueryParser.Operator.OR);
+
+        assertThat(phraseQueries(cics)).noneMatch(phrase -> isSqlReferencePhrase(phrase));
+        assertThat(phraseQueries(spring)).noneMatch(phrase -> isSqlReferencePhrase(phrase));
+        assertThat(boostedTerms(cics)).doesNotContainEntry(
+                new BoostedTerm(LuceneFields.BODY, "sqlcode"), DB2_SQLCODE_BODY_BOOST);
+    }
+
+    @Test
+    void buildWithoutIdentifiersDropsTheMustClause() throws IOException {
+        Query withIdentifiers = factory.build(
+                request("What does SQLCODE -803 mean?", "db2"), QueryParser.Operator.OR, true);
+        Query withoutIdentifiers = factory.build(
+                request("What does SQLCODE -803 mean?", "db2"), QueryParser.Operator.OR, false);
+
+        assertThat(identifierTerms(withIdentifiers)).contains("sqlcode -803");
+        assertThat(identifierTerms(withoutIdentifiers)).isEmpty();
+    }
+
+    private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
+    private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
+
+    private record BoostedTerm(String field, String text) {
+    }
+
+    private static boolean isSqlReferencePhrase(PhraseQuery phrase) {
+        return LuceneFields.TITLE.equals(phrase.getTerms()[0].field())
+                && java.util.Arrays.stream(phrase.getTerms())
+                        .map(term -> term.text())
+                        .toList()
+                        .equals(List.of("sql", "reference"));
+    }
+
+    private static Map<BoostedTerm, Float> boostedTerms(Query query) {
+        Map<BoostedTerm, Float> boosts = new java.util.HashMap<>();
+        collectBoostedTerms(query, boosts);
+        return boosts;
+    }
+
+    private static void collectBoostedTerms(Query query, Map<BoostedTerm, Float> boosts) {
+        if (query instanceof BoostQuery boost) {
+            if (boost.getQuery() instanceof TermQuery term) {
+                boosts.put(new BoostedTerm(term.getTerm().field(), term.getTerm().text()),
+                        boost.getBoost());
+            }
+            collectBoostedTerms(boost.getQuery(), boosts);
+        } else if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses()
+                    .forEach(clause -> collectBoostedTerms(clause.query(), boosts));
+        }
+    }
+
+    private static Map<BoostedTerm, Float> phraseBoosts(Query query) {
+        Map<BoostedTerm, Float> boosts = new java.util.HashMap<>();
+        collectPhraseBoosts(query, boosts);
+        return boosts;
+    }
+
+    private static void collectPhraseBoosts(Query query, Map<BoostedTerm, Float> boosts) {
+        if (query instanceof BoostQuery boost) {
+            if (boost.getQuery() instanceof PhraseQuery phrase && phrase.getTerms().length > 0) {
+                boosts.put(new BoostedTerm(phrase.getTerms()[0].field(),
+                        phrase.getTerms()[0].text()), boost.getBoost());
+            }
+            collectPhraseBoosts(boost.getQuery(), boosts);
+        } else if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses()
+                    .forEach(clause -> collectPhraseBoosts(clause.query(), boosts));
+        }
+    }
+
     private static SearchRequest request(String query) {
         return request(query, "db2");
     }

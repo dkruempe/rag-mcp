@@ -36,18 +36,7 @@ public final class TechnicalPhraseExtractor {
      * Single tokens are skipped: they are already covered by the term query.
      */
     public static List<String> extract(String query) {
-        if (query == null || query.isBlank()) {
-            return List.of();
-        }
-        String normalized = Normalizer.normalize(query, Normalizer.Form.NFKC)
-                .toLowerCase(Locale.ROOT);
-        List<String> tokens = new ArrayList<>();
-        for (String token : SEPARATOR.split(normalized)) {
-            if (!token.isEmpty() && !STOPWORDS.contains(token)) {
-                tokens.add(token);
-            }
-        }
-
+        List<String> tokens = contentTokens(query);
         Set<String> phrases = new LinkedHashSet<>();
         for (int size = 2; size <= MAX_PHRASE_TOKENS; size++) {
             for (int start = 0; start + size <= tokens.size(); start++) {
@@ -55,5 +44,36 @@ public final class TechnicalPhraseExtractor {
             }
         }
         return List.copyOf(phrases);
+    }
+
+    /**
+     * NFKC/lowercase tokens of the question with question words removed. This is
+     * the same token stream that feeds phrase extraction, exposed so heading
+     * overlap and phrase boosts agree on what counts as content.
+     */
+    public static List<String> contentTokens(String text) {
+        List<String> tokens = new ArrayList<>();
+        for (String token : tokens(text)) {
+            if (!STOPWORDS.contains(token)) {
+                tokens.add(token);
+            }
+        }
+        return tokens;
+    }
+
+    /** NFKC/lowercase word tokens without stopword removal. */
+    public static List<String> tokens(String text) {
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT);
+        List<String> tokens = new ArrayList<>();
+        for (String token : SEPARATOR.split(normalized)) {
+            if (!token.isEmpty()) {
+                tokens.add(token);
+            }
+        }
+        return tokens;
     }
 }
