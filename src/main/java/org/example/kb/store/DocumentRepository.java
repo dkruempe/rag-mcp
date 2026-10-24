@@ -34,7 +34,17 @@ public interface DocumentRepository {
     long nextRev();
 
     void replaceContent(long id, String title, String product, String productVersion, String lang,
-            String mime, String contentHash, String rawPath, long rev, Instant at);
+            String mime, String contentHash, String etag, String lastModified, String rawPath,
+            long rev, Instant at);
+
+    /**
+     * Backwards-compatible variant for callers without HTTP validators.
+     */
+    default void replaceContent(long id, String title, String product, String productVersion,
+            String lang, String mime, String contentHash, String rawPath, long rev, Instant at) {
+        replaceContent(id, title, product, productVersion, lang, mime, contentHash, null, null,
+                rawPath, rev, at);
+    }
 
     void markDeleted(long id, long rev, Instant at);
 

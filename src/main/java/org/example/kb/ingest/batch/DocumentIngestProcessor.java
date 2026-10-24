@@ -14,6 +14,7 @@ import org.example.kb.ingest.RawDocument;
 import org.example.kb.ingest.UnchangedDocument;
 import org.example.kb.ingest.chunk.StructureAwareChunker;
 import org.example.kb.ingest.connector.ConnectorRegistry;
+import org.example.kb.ingest.connector.NotModifiedException;
 import org.example.kb.ingest.connector.SourceConnector;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
@@ -72,7 +73,13 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
                 document.lang(),
                 document.mime());
 
-        RawDocument raw = connector.fetch(source, candidate);
+        RawDocument raw;
+        try {
+            raw = connector.fetch(source, candidate, document);
+        } catch (NotModifiedException e) {
+            // Server confirmed the cached content is current; no parse or write.
+            return new UnchangedDocument(document);
+        }
         String contentHash = Hashes.sha256Hex(raw.content());
         if (!fullRescan && contentHash.equals(document.contentHash())) {
             return new UnchangedDocument(document);
@@ -86,6 +93,7 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
             throw new MalformedDocumentException("Document " + document.id() + " produced no chunks");
         }
         String rawPath = blobs.store(raw.content(), contentHash);
-        return new ChangedDocument(document, contentHash, raw.mime(), rawPath, normDoc, chunks);
+        return new ChangedDocument(document, contentHash, raw.mime(), rawPath, raw.etag(),
+                raw.lastModified(), normDoc, chunks);
     }
 }

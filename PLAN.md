@@ -475,10 +475,10 @@ ingestJob
 
 - `discover`: `MERGE` auf `(source_id, external_id)` ist implementiert. Ein vollständiger Lauf
   markiert alle aktiven Dokumente erneut als `PENDING`; es gibt noch keinen `changedDecider`.
-- `fetch`: **Ist:** Der Processor lädt immer den vollständigen Inhalt und vergleicht danach den
-  `content_hash`. **Ziel:** bedingtes GET (`If-None-Match`, `If-Modified-Since`) → 304 oder
-  gleicher Hash ⇒ kein erneutes Parsen/Indizieren. `etag`/`last_modified` werden derzeit nicht
-  geschrieben; einen Status `UNCHANGED` gibt es nicht (unverändert bleibt `ACTIVE`).
+- `fetch`: **Ist:** Der Processor lädt per bedingtem GET (`If-None-Match`, `If-Modified-Since`)
+  aus `etag`/`last_modified`; HTTP 304 ⇒ kein Parsen/Indizieren. Ohne Validatoren entscheidet
+  der `content_hash`. `etag`/`last_modified` werden bei HTTP 200 persistiert; einen Status
+  `UNCHANGED` gibt es nicht (unverändert bleibt `ACTIVE`).
 - `parse`: Es gibt keine Spalte `doc_version`; die Identität ist `content_hash`. Sections/Chunks
   des Dokuments werden in **einer** Writer-Transaktion gelöscht und neu eingefügt.
 - `embed`: `embedding` ist per `(chunk_hash, model)` dedupliziert; nur fehlende Zeilen werden
@@ -491,19 +491,19 @@ DB-Write, aber vor Metadata-Commit, wiederholt den Chunk. Alle Writer sind daher
 abgesichert durch Unique-Constraints.
 
 **Fehlertoleranz.** Ist-Stand: `.skipLimit(50)` für `MalformedDocumentException`,
-`ConnectorException` und `UnsupportedOperationException`. Skips setzen das Dokument auf
-`FAILED` und schreiben eine Zeile in `skipped_item` (Grund, Zeitpunkt, `resolved=false`);
-`--kb.mode=retry-failed` setzt sie wieder auf `PENDING`. Es gibt **keinen** automatischen
-Retry und keine Backoff-Policy. Zielbild:
+`ConnectorException` und `UnsupportedOperationException`. Transiente Fehler
+(`TransientConnectorException`: HTTP 408/429/5xx sowie Netzwerk-I/O) werden bis zu dreimal mit
+exponentiellem Backoff (1 s, ×2, max. 10 s) wiederholt; danach greift der Skip. 4xx außer
+408/429 bleiben permanent und werden nie wiederholt. Skips setzen das Dokument auf `FAILED` und
+schreiben eine Zeile in `skipped_item` (Grund, Zeitpunkt, `resolved=false`);
+`--kb.mode=retry-failed` setzt sie wieder auf `PENDING`.
 
 ```java
 step.faultTolerant()
-    .skipLimit(50).skip(MalformedDocumentException.class)
-    .retryLimit(3).retry(IOException.class).retry(HttpServerErrorException.class)
+    .skipLimit(50).skip(MalformedDocumentException.class).skip(ConnectorException.class)
+    .retryLimit(3).retry(TransientConnectorException.class).retry(IOException.class)
     .backOffPolicy(new ExponentialBackOffPolicy(1000, 2.0, 10_000));
 ```
-Retry nur bei 408/429/5xx. 4xx (außer 429) ⇒ Skip, nie Retry. Übersprungene Items landen in
-`skipped_item` für manuelle Nacharbeit; `--kb.mode=retry-failed` macht sie erneut versuchbar.
 
 **Commit-Intervalle.** Ist-Stand: ein gemeinsames `kb.ingest.commit-interval=5` für den
 Ingest-Step. Zielbild: fetch 1–5, parse 5–20 (PDF > 10 MB: 1), chunk 20–50, embed 16–32,
@@ -543,9 +543,11 @@ spring:
 | **Interne PDFs** | Dateiverzeichnis (`*.pdf`) | PDFBox 3 `Loader.loadPDF`, `setSortByPosition(true)`; **Ist:** pro Seite eine Level-1-Section `Page N`, Outline/Bookmarks noch nicht ausgewertet (§6.5, offen); Scans (< 100 Zeichen/Seite) werden übersprungen, ohne OCR-Flag. |
 | **Interne HTMLs** | Dateiverzeichnis | jsoup mit seitenspezifischem Selektor (`article`, `main`, `[role=main]`), Boilerplate entfernen. **Ist:** kein Intranet-URL-/Sitemap-Crawl. |
 
-**Änderungserkennung.** Ziel: `ETag` → `Last-Modified` → `content_hash`. **Ist:** nur
-`content_hash` wird verglichen; `etag`/`last_modified` bleiben leer. Confluence nutzt derzeit
-keine `version.number`; gelöschte Seiten werden über den ID-Sweep erkannt (→ `status=DELETED`).
+**Änderungserkennung.** Reihenfolge: `ETag` → `Last-Modified` → `content_hash`. **Ist:**
+IBM Docs und Confluence senden `If-None-Match`/`If-Modified-Since` aus den gespeicherten
+Validatoren und behandeln HTTP 304 als unverändert (kein Parsen, `ACTIVE`); Datei-/Git-Quellen
+vergleichen den `content_hash`. Confluence nutzt weiterhin keine `version.number`; gelöschte
+Seiten werden über den ID-Sweep erkannt (→ `status=DELETED`).
 
 ### 6.4 Normalisierung
 
@@ -1246,8 +1248,8 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
 | A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version 1 und bricht bei Mismatch ab | erledigt; Migrationswerkzeug bleibt offen (R12) |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |
-| A7 | Änderungserkennung | ETag → Last-Modified → Hash, Status `UNCHANGED` | nur Hash-Vergleich, `etag`/`last_modified` ungenutzt, kein `UNCHANGED` | P4: Conditional GET + Statusmodell |
-| A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | `skipLimit(50)` + `FAILED` + `skipped_item`; `retry-failed`; kein automatischer Retry/Backoff | P0 erledigt; P3: Retry/Backoff |
+| A7 | Änderungserkennung | ETag → Last-Modified → Hash, Status `UNCHANGED` | Conditional GET (IBM/Confluence), 304 ⇒ unverändert, ETag/Last-Modified persistiert; Hash-Fallback; kein DB-Status `UNCHANGED` (bleibt `ACTIVE`) | P4 umgesetzt; Statusmodell bewusst nicht eingeführt |
+| A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | `skipLimit(50)` + `FAILED` + `skipped_item`; `retryLimit(3)` + exponentieller Backoff für `TransientConnectorException`/`IOException`; 4xx permanent; `retry-failed` | P0/P3 umgesetzt; nach erschöpften Retries greift Skip |
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone, Sortierung nach Pfad | P2/P4: Nav-Parser |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap muss konfiguriert werden, nur HTML | P3: Import-Werkzeug + Dokumentation |

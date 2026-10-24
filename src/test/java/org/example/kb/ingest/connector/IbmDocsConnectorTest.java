@@ -1,6 +1,7 @@
 package org.example.kb.ingest.connector;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -9,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
@@ -27,6 +30,8 @@ class IbmDocsConnectorTest {
     private HttpServer server;
     private String base;
     private final AtomicReference<String> userAgent = new AtomicReference<>();
+    private final AtomicReference<String> ifNoneMatch = new AtomicReference<>();
+    private final AtomicReference<String> ifModifiedSince = new AtomicReference<>();
 
     @BeforeEach
     void startServer() throws IOException {
@@ -56,6 +61,32 @@ class IbmDocsConnectorTest {
                     <html><body><main><h1>LOCK TABLE</h1>
                     <p>Use LOCK TABLE to lock a table explicitly.</p></main></body></html>
                     """);
+        });
+        server.createContext("/conditional/", exchange -> {
+            capture(exchange);
+            if ("\"v1\"".equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+                exchange.sendResponseHeaders(304, -1);
+                exchange.close();
+                return;
+            }
+            byte[] bytes = ("<html><body><main><h1>LOCK TABLE</h1><p>Conditional body.</p>"
+                    + "</main></body></html>").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "text/html");
+            exchange.getResponseHeaders().add("ETag", "\"v1\"");
+            exchange.getResponseHeaders().add("Last-Modified", "Wed, 21 Oct 2026 07:28:00 GMT");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        server.createContext("/transient/", exchange -> {
+            exchange.getResponseHeaders().add("Retry-After", "0");
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        server.createContext("/permanent/", exchange -> {
+            exchange.sendResponseHeaders(403, -1);
+            exchange.close();
         });
         server.start();
     }
@@ -110,6 +141,67 @@ class IbmDocsConnectorTest {
         assertThat(raw.mime()).isEqualTo("text/html");
     }
 
+    @Test
+    void conditionalFetchCapturesValidatorsFrom200() {
+        IbmDocsConnector connector = connector();
+        SourceRecord source = source("{\"requestDelayMs\":0}");
+        IngestCandidate candidate = candidate("/conditional/lock-table.html");
+
+        RawDocument raw = connector.fetch(source, candidate, document(null, null));
+
+        assertThat(raw.etag()).isEqualTo("\"v1\"");
+        assertThat(raw.lastModified()).isEqualTo("Wed, 21 Oct 2026 07:28:00 GMT");
+        assertThat(ifNoneMatch.get()).isNull();
+    }
+
+    @Test
+    void conditionalFetchSendsValidatorsAndReturnsNotModified() {
+        IbmDocsConnector connector = connector();
+        SourceRecord source = source("{\"requestDelayMs\":0}");
+        IngestCandidate candidate = candidate("/conditional/lock-table.html");
+
+        assertThatThrownBy(() -> connector.fetch(source, candidate,
+                document("\"v1\"", "Wed, 21 Oct 2026 07:28:00 GMT")))
+                .isInstanceOf(NotModifiedException.class)
+                .hasMessageContaining("not modified");
+        assertThat(ifNoneMatch.get()).isEqualTo("\"v1\"");
+        assertThat(ifModifiedSince.get()).isEqualTo("Wed, 21 Oct 2026 07:28:00 GMT");
+    }
+
+    @Test
+    void transientHttpStatusIsRetryable() {
+        IbmDocsConnector connector = connector();
+        SourceRecord source = source("{\"requestDelayMs\":0}");
+
+        assertThatThrownBy(() -> connector.fetch(source, candidate("/transient/page.html")))
+                .isInstanceOf(TransientConnectorException.class)
+                .hasMessageContaining("503");
+    }
+
+    @Test
+    void clientErrorIsPermanent() {
+        IbmDocsConnector connector = connector();
+        SourceRecord source = source("{\"requestDelayMs\":0}");
+
+        assertThatThrownBy(() -> connector.fetch(source, candidate("/permanent/page.html")))
+                .isInstanceOf(ConnectorException.class)
+                .isNotInstanceOf(TransientConnectorException.class)
+                .hasMessageContaining("403");
+    }
+
+    private IngestCandidate candidate(String path) {
+        return new IngestCandidate(path, base + path, "lock table", "db2", "11.5",
+                "en", "text/html");
+    }
+
+    private static DocumentRecord document(String etag, String lastModified) {
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+        return new DocumentRecord(1L, 1L, "/conditional/lock-table.html",
+                "http://127.0.0.1:1/conditional/lock-table.html", "lock table", "db2", "11.5",
+                "en", "text/html", "TEST", "hash", etag, lastModified, "raw/a", 1L,
+                DocumentStatus.ACTIVE, now, now);
+    }
+
     private IbmDocsConnector connector() {
         return new IbmDocsConnector(new SourceConfigCodec(new ObjectMapper()));
     }
@@ -122,6 +214,8 @@ class IbmDocsConnectorTest {
 
     private void capture(HttpExchange exchange) {
         userAgent.set(exchange.getRequestHeaders().getFirst("User-Agent"));
+        ifNoneMatch.set(exchange.getRequestHeaders().getFirst("If-None-Match"));
+        ifModifiedSince.set(exchange.getRequestHeaders().getFirst("If-Modified-Since"));
     }
 
     private static void respond(HttpExchange exchange, String body) throws IOException {

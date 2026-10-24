@@ -10,10 +10,17 @@ public record ChangedDocument(
         String contentHash,
         String mime,
         String rawPath,
+        String etag,
+        String lastModified,
         NormDoc normDoc,
         List<ChunkDraft> chunks) implements IngestOutcome {
 
     public ChangedDocument {
         chunks = List.copyOf(chunks);
+    }
+
+    public ChangedDocument(DocumentRecord document, String contentHash, String mime,
+            String rawPath, NormDoc normDoc, List<ChunkDraft> chunks) {
+        this(document, contentHash, mime, rawPath, null, null, normDoc, chunks);
     }
 }

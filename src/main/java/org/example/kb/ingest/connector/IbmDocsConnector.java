@@ -24,6 +24,7 @@ import java.util.Set;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
@@ -110,14 +111,24 @@ public class IbmDocsConnector implements SourceConnector {
 
     @Override
     public RawDocument fetch(SourceRecord source, IngestCandidate candidate) {
+        return fetch(source, candidate, null);
+    }
+
+    @Override
+    public RawDocument fetch(SourceRecord source, IngestCandidate candidate,
+            DocumentRecord previous) {
         SourceConfig config = configCodec.parse(source.configJson());
         sleep(config.requestDelayMillis());
-        byte[] content = getBytes(candidate.uri(), HTML_MIME, config);
+        HttpResult result = send(candidate.uri(), HTML_MIME, config,
+                previous == null ? null : previous.etag(),
+                previous == null ? null : previous.lastModified());
+        byte[] content = result.content();
         if (content.length < 2000 && new String(content, StandardCharsets.UTF_8)
                 .contains("IBM notice: The page you requested cannot be displayed")) {
             throw new ConnectorException("IBM docs returned a notice page for " + candidate.uri());
         }
-        return new RawDocument(content, HTML_MIME, candidate.uri());
+        return new RawDocument(content, HTML_MIME, candidate.uri(), result.etag(),
+                result.lastModified());
     }
 
     private Map<String, SitemapEntry> loadSitemaps(List<String> sitemapUrls, SourceConfig config) {
@@ -206,21 +217,43 @@ public class IbmDocsConnector implements SourceConnector {
     }
 
     private byte[] getBytes(String url, String accept, SourceConfig config) {
+        return send(url, accept, config, null, null).content();
+    }
+
+    private HttpResult send(String url, String accept, SourceConfig config, String ifNoneMatch,
+            String ifModifiedSince) {
+        boolean conditional = (ifNoneMatch != null && !ifNoneMatch.isBlank())
+                || (ifModifiedSince != null && !ifModifiedSince.isBlank());
+        int lastStatus = -1;
         for (int attempt = 1; attempt <= 3; attempt++) {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(60))
                     .header("Accept", accept)
                     .header("User-Agent", config.userAgentOrDefault())
-                    .GET()
-                    .build();
+                    .GET();
+            if (ifNoneMatch != null && !ifNoneMatch.isBlank()) {
+                builder.header("If-None-Match", ifNoneMatch);
+            }
+            if (ifModifiedSince != null && !ifModifiedSince.isBlank()) {
+                builder.header("If-Modified-Since", ifModifiedSince);
+            }
             try {
-                HttpResponse<byte[]> response = http.send(request,
+                HttpResponse<byte[]> response = http.send(builder.build(),
                         HttpResponse.BodyHandlers.ofByteArray());
                 int status = response.statusCode();
-                if (status / 100 == 2) {
-                    return response.body();
+                if (status == 304) {
+                    if (conditional) {
+                        throw new NotModifiedException("IBM docs not modified: " + url);
+                    }
+                    throw new ConnectorException(
+                            "IBM docs returned HTTP 304 without conditional request for " + url);
                 }
-                if (status == 429 || status >= 500) {
+                if (status / 100 == 2) {
+                    return new HttpResult(response.body(), header(response, "ETag"),
+                            header(response, "Last-Modified"));
+                }
+                if (status == 408 || status == 429 || status >= 500) {
+                    lastStatus = status;
                     long delay = retryAfterMillis(response, attempt);
                     log.warn("IBM docs HTTP {} for {}; retrying in {} ms", status, url, delay);
                     sleep(delay);
@@ -229,7 +262,8 @@ public class IbmDocsConnector implements SourceConnector {
                 throw new ConnectorException("IBM docs returned HTTP " + status + " for " + url);
             } catch (IOException e) {
                 if (attempt == 3) {
-                    throw new ConnectorException("IBM docs request failed: " + e.getMessage(), e);
+                    throw new TransientConnectorException(
+                            "IBM docs request failed: " + e.getMessage(), e);
                 }
                 sleep(500L * attempt);
             } catch (InterruptedException e) {
@@ -237,7 +271,12 @@ public class IbmDocsConnector implements SourceConnector {
                 throw new ConnectorException("IBM docs request interrupted", e);
             }
         }
-        throw new ConnectorException("IBM docs request failed after retries: " + url);
+        throw new TransientConnectorException("IBM docs request failed after retries (last HTTP status "
+                + lastStatus + "): " + url);
+    }
+
+    private static String header(HttpResponse<?> response, String name) {
+        return response.headers().firstValue(name).orElse(null);
     }
 
     private static Document parseXml(byte[] xml) {
@@ -310,5 +349,8 @@ public class IbmDocsConnector implements SourceConnector {
     }
 
     private record SitemapEntry(String url, LocalDate lastModified) {
+    }
+
+    private record HttpResult(byte[] content, String etag, String lastModified) {
     }
 }

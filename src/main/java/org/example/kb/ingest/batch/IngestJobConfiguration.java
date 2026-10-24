@@ -8,6 +8,7 @@ import org.example.kb.ingest.MalformedDocumentException;
 import org.example.kb.ingest.chunk.StructureAwareChunker;
 import org.example.kb.ingest.connector.ConnectorException;
 import org.example.kb.ingest.connector.ConnectorRegistry;
+import org.example.kb.ingest.connector.TransientConnectorException;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.SourceConfigCodec;
@@ -28,6 +29,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.retry.backoff.ExponentialBackOffPolicy;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
@@ -109,8 +111,20 @@ public class IngestJobConfiguration {
                 .skip(MalformedDocumentException.class)
                 .skip(ConnectorException.class)
                 .skip(UnsupportedOperationException.class)
+                .retryLimit(3)
+                .retry(TransientConnectorException.class)
+                .retry(java.io.IOException.class)
+                .backOffPolicy(exponentialBackOff())
                 .listener(ingestSkipListener)
                 .build();
+    }
+
+    private static ExponentialBackOffPolicy exponentialBackOff() {
+        ExponentialBackOffPolicy policy = new ExponentialBackOffPolicy();
+        policy.setInitialInterval(1000L);
+        policy.setMultiplier(2.0);
+        policy.setMaxInterval(10_000L);
+        return policy;
     }
 
     @Bean

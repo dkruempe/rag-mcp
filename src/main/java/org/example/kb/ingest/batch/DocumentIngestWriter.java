@@ -66,6 +66,8 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome> {
                 changed.normDoc().lang(),
                 changed.mime(),
                 changed.contentHash(),
+                changed.etag(),
+                changed.lastModified(),
                 changed.rawPath(),
                 rev,
                 now);

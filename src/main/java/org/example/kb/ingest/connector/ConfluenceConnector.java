@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
@@ -120,6 +121,12 @@ public class ConfluenceConnector implements SourceConnector {
 
     @Override
     public RawDocument fetch(SourceRecord source, IngestCandidate candidate) {
+        return fetch(source, candidate, null);
+    }
+
+    @Override
+    public RawDocument fetch(SourceRecord source, IngestCandidate candidate,
+            DocumentRecord previous) {
         RawDocument cached = bodyCache.get(candidate.externalId());
         if (cached != null) {
             return cached;
@@ -129,12 +136,14 @@ public class ConfluenceConnector implements SourceConnector {
         String token = tokenIfNeeded(config);
         String url = base + "/rest/api/content/" + encode(candidate.externalId())
                 + "?expand=body.storage,version,space,ancestors";
-        JsonNode page = getJson(url, config, token);
+        HttpResult result = send(url, config, token, previous);
+        JsonNode page = result.json();
         String body = page.path("body").path("storage").path("value").asText("");
         if (body.isBlank()) {
             throw new ConnectorException("Confluence page " + candidate.externalId() + " has no storage body");
         }
-        return new RawDocument(body.getBytes(StandardCharsets.UTF_8), STORAGE_MIME, candidate.uri());
+        return new RawDocument(body.getBytes(StandardCharsets.UTF_8), STORAGE_MIME, candidate.uri(),
+                result.etag(), result.lastModified());
     }
 
     private List<JsonNode> paged(String url, SourceConfig config, String token) {
@@ -162,7 +171,15 @@ public class ConfluenceConnector implements SourceConnector {
     }
 
     private JsonNode getJson(String url, SourceConfig config, String token) {
+        return send(url, config, token, null).json();
+    }
+
+    private HttpResult send(String url, SourceConfig config, String token, DocumentRecord previous) {
         String authorization = authorization(config, token);
+        String ifNoneMatch = previous == null ? null : previous.etag();
+        String ifModifiedSince = previous == null ? null : previous.lastModified();
+        boolean conditional = notBlank(ifNoneMatch) || notBlank(ifModifiedSince);
+        int lastStatus = -1;
         for (int attempt = 1; attempt <= 3; attempt++) {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(60))
@@ -171,14 +188,29 @@ public class ConfluenceConnector implements SourceConnector {
             if (authorization != null) {
                 builder.header("Authorization", authorization);
             }
+            if (notBlank(ifNoneMatch)) {
+                builder.header("If-None-Match", ifNoneMatch);
+            }
+            if (notBlank(ifModifiedSince)) {
+                builder.header("If-Modified-Since", ifModifiedSince);
+            }
             HttpRequest request = builder.build();
             try {
                 HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
                 int status = response.statusCode();
-                if (status / 100 == 2) {
-                    return json.readTree(response.body());
+                if (status == 304) {
+                    if (conditional) {
+                        throw new NotModifiedException("Confluence page not modified: " + url);
+                    }
+                    throw new ConnectorException(
+                            "Confluence returned HTTP 304 without conditional request for " + url);
                 }
-                if (status == 429 || status >= 500) {
+                if (status / 100 == 2) {
+                    return new HttpResult(json.readTree(response.body()),
+                            header(response, "ETag"), header(response, "Last-Modified"));
+                }
+                if (status == 408 || status == 429 || status >= 500) {
+                    lastStatus = status;
                     sleep(retryAfterMillis(response, attempt));
                     continue;
                 }
@@ -186,7 +218,8 @@ public class ConfluenceConnector implements SourceConnector {
                         + ": " + truncate(response.body()));
             } catch (IOException e) {
                 if (attempt == 3) {
-                    throw new ConnectorException("Confluence request failed: " + e.getMessage(), e);
+                    throw new TransientConnectorException(
+                            "Confluence request failed: " + e.getMessage(), e);
                 }
                 sleep(500L * attempt);
             } catch (InterruptedException e) {
@@ -194,7 +227,16 @@ public class ConfluenceConnector implements SourceConnector {
                 throw new ConnectorException("Confluence request interrupted", e);
             }
         }
-        throw new ConnectorException("Confluence request failed after retries: " + url);
+        throw new TransientConnectorException("Confluence request failed after retries (last HTTP status "
+                + lastStatus + "): " + url);
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private static String header(HttpResponse<?> response, String name) {
+        return response.headers().firstValue(name).orElse(null);
     }
 
     private IngestCandidate candidate(SourceRecord source, SourceConfig config, String base,
@@ -326,5 +368,8 @@ public class ConfluenceConnector implements SourceConnector {
             return "";
         }
         return value.length() <= 300 ? value : value.substring(0, 300) + "...";
+    }
+
+    private record HttpResult(JsonNode json, String etag, String lastModified) {
     }
 }

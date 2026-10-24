@@ -161,11 +161,13 @@ public class JdbcDocumentRepository implements DocumentRepository {
 
     @Override
     public void replaceContent(long id, String title, String product, String productVersion, String lang,
-            String mime, String contentHash, String rawPath, long rev, Instant at) {
+            String mime, String contentHash, String etag, String lastModified, String rawPath,
+            long rev, Instant at) {
         jdbc.sql("""
                 UPDATE document
                 SET title = :title, product = :product, product_ver = :productVersion, lang = :lang,
-                    mime = :mime, content_hash = :contentHash, raw_path = :rawPath, rev = :rev,
+                    mime = :mime, content_hash = :contentHash, etag = :etag,
+                    last_modified = :lastModified, raw_path = :rawPath, rev = :rev,
                     status = 'ACTIVE', fetched_at = :at, updated_at = :at
                 WHERE id = :id
                 """)
@@ -175,6 +177,8 @@ public class JdbcDocumentRepository implements DocumentRepository {
                 .param("lang", lang)
                 .param("mime", mime, Types.VARCHAR)
                 .param("contentHash", contentHash)
+                .param("etag", etag, Types.VARCHAR)
+                .param("lastModified", lastModified, Types.VARCHAR)
                 .param("rawPath", rawPath, Types.VARCHAR)
                 .param("rev", rev)
                 .param("at", JdbcMapping.timestamp(at))

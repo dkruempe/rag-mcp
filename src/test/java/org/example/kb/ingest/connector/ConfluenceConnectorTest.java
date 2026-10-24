@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.IngestCandidate;
@@ -32,6 +34,7 @@ class ConfluenceConnectorTest {
     private HttpServer server;
     private String base;
     private final AtomicReference<String> authorization = new AtomicReference<>();
+    private final AtomicReference<String> ifNoneMatch = new AtomicReference<>();
     private final AtomicInteger pageRequests = new AtomicInteger();
 
     @BeforeEach
@@ -49,6 +52,26 @@ class ConfluenceConnectorTest {
                 respond(exchange, metadataJson());
             } else {
                 pageRequests.incrementAndGet();
+                String path = exchange.getRequestURI().getPath();
+                if (path.endsWith("/503")) {
+                    exchange.getResponseHeaders().add("Retry-After", "0");
+                    exchange.sendResponseHeaders(503, -1);
+                    exchange.close();
+                    return;
+                }
+                if (path.endsWith("/403")) {
+                    exchange.sendResponseHeaders(403, -1);
+                    exchange.close();
+                    return;
+                }
+                if ("\"v1\"".equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+                    exchange.sendResponseHeaders(304, -1);
+                    exchange.close();
+                    return;
+                }
+                exchange.getResponseHeaders().add("ETag", "\"page-101\"");
+                exchange.getResponseHeaders().add("Last-Modified",
+                        "Fri, 23 Oct 2026 07:28:00 GMT");
                 respond(exchange, pageJson());
             }
         });
@@ -80,7 +103,43 @@ class ConfluenceConnectorTest {
         RawDocument raw = connector.fetch(source, discovery.candidates().get(0));
         assertThat(new String(raw.content(), StandardCharsets.UTF_8)).contains("LOCK TABLE");
         assertThat(raw.mime()).isEqualTo(ConfluenceStorageParser.STORAGE_MIME);
+        assertThat(raw.etag()).isEqualTo("\"page-101\"");
+        assertThat(raw.lastModified()).isEqualTo("Fri, 23 Oct 2026 07:28:00 GMT");
         assertThat(pageRequests.get()).isEqualTo(1);
+    }
+
+    @Test
+    void conditionalPageFetchSendsValidatorsAndReturnsNotModified() {
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\",\"product\":\"internal\",\"lang\":\"de\","
+                + "\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\",\"incremental\":false}");
+        IngestCandidate candidate = new IngestCandidate("101", base + "/spaces/ENG/pages/101",
+                "Lock Table", "internal", null, "de", ConfluenceStorageParser.STORAGE_MIME);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> connector.fetch(source, candidate, document("\"v1\"", "old-date")))
+                .isInstanceOf(NotModifiedException.class)
+                .hasMessageContaining("not modified");
+        assertThat(ifNoneMatch.get()).isEqualTo("\"v1\"");
+    }
+
+    @Test
+    void transientStatusIsRetryableAndPermanentStatusIsNot() {
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\",\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\","
+                + "\"incremental\":false}");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> connector.fetch(source,
+                new IngestCandidate("503", base + "/spaces/ENG/pages/503", "Busy", "internal",
+                        null, "de", ConfluenceStorageParser.STORAGE_MIME)))
+                .isInstanceOf(TransientConnectorException.class)
+                .hasMessageContaining("503");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> connector.fetch(source,
+                new IngestCandidate("403", base + "/spaces/ENG/pages/403", "Forbidden",
+                        "internal", null, "de", ConfluenceStorageParser.STORAGE_MIME)))
+                .isInstanceOf(ConnectorException.class)
+                .isNotInstanceOf(TransientConnectorException.class)
+                .hasMessageContaining("403");
     }
 
     @Test
@@ -164,6 +223,14 @@ class ConfluenceConnectorTest {
 
     private void capture(HttpExchange exchange) {
         authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+        ifNoneMatch.set(exchange.getRequestHeaders().getFirst("If-None-Match"));
+    }
+
+    private static DocumentRecord document(String etag, String lastModified) {
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+        return new DocumentRecord(1L, 1L, "101", "http://localhost/101", "Lock Table",
+                "internal", null, "de", ConfluenceStorageParser.STORAGE_MIME, "COMPANY_INTERNAL",
+                "hash", etag, lastModified, "raw/a", 1L, DocumentStatus.ACTIVE, now, now);
     }
 
     private static void respond(HttpExchange exchange, String body) throws IOException {
