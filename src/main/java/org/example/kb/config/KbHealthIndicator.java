@@ -1,77 +1,34 @@
 package org.example.kb.config;
 
-import java.time.Instant;
-
-import org.example.kb.domain.IndexState;
-import org.example.kb.index.SearchIndex;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.IndexStateRepository;
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.HealthIndicator;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Health shows the two-store contract explicitly: Derby must be reachable and the
- * Lucene chunk count must match the last committed watermark.
+ * Actuator adapter for {@link RuntimeStatusService}. Health is only UP when Derby and
+ * Lucene agree; a lagging or divergent index is DEGRADED, an unreachable store is DOWN.
  */
 @Component("kb")
 public class KbHealthIndicator implements HealthIndicator {
 
-    private final JdbcTemplate jdbc;
-    private final SearchIndex index;
-    private final IndexStateRepository indexState;
-    private final ChunkRepository chunks;
-    private final DocumentRepository documents;
+    private final RuntimeStatusService runtimeStatus;
 
-    public KbHealthIndicator(JdbcTemplate jdbc, SearchIndex index, IndexStateRepository indexState,
-            ChunkRepository chunks, DocumentRepository documents) {
-        this.jdbc = jdbc;
-        this.index = index;
-        this.indexState = indexState;
-        this.chunks = chunks;
-        this.documents = documents;
+    public KbHealthIndicator(RuntimeStatusService runtimeStatus) {
+        this.runtimeStatus = runtimeStatus;
     }
 
     @Override
     public Health health() {
-        Integer one;
-        try {
-            one = jdbc.queryForObject("VALUES 1", Integer.class);
-        } catch (RuntimeException e) {
-            return Health.down(e).withDetail("derby", "unreachable").build();
-        }
-        if (one == null || one != 1) {
-            return Health.down().withDetail("derby", "unexpected probe result").build();
-        }
-
-        IndexState state = indexState.load();
-        long dbChunks = chunks.count();
-        long maxRev = documents.maxRev();
-        long luceneChunks;
-        int segments;
-        try {
-            var stats = index.stats();
-            luceneChunks = stats.chunkCount();
-            segments = stats.segments();
-        } catch (Exception e) {
-            return Health.down(e).withDetail("lucene", "unreachable").build();
-        }
-
-        Health.Builder builder = dbChunks == luceneChunks && state.derbyRev() >= maxRev
-                ? Health.up()
-                : Health.up().withDetail("index_lag", true);
+        RuntimeStatus status = runtimeStatus.status();
+        Health.Builder builder = switch (status.status()) {
+            case READY -> Health.up();
+            case DEGRADED -> Health.status("DEGRADED");
+            case DOWN -> Health.down();
+        };
+        status.details().forEach(builder::withDetail);
         return builder
-                .withDetail("derby", "up")
-                .withDetail("documents", documents.count())
-                .withDetail("chunks", dbChunks)
-                .withDetail("indexed_chunks", luceneChunks)
-                .withDetail("lucene_segments", segments)
-                .withDetail("derby_rev", state.derbyRev())
-                .withDetail("max_document_rev", maxRev)
-                .withDetail("indexed_at", state.updatedAt() == null ? "" : state.updatedAt().toString())
-                .withDetail("checked_at", Instant.now().toString())
+                .withDetail("reasons", status.reasons())
+                .withDetail("next_step", status.nextStep())
                 .build();
     }
 }

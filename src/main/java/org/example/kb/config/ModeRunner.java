@@ -1,6 +1,7 @@
 package org.example.kb.config;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 import org.example.kb.eval.EvalReport;
@@ -17,8 +18,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
- * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio}. Web mode
- * (serve) never enters this class.
+ * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio|status|doctor}.
+ * Web mode (serve) never enters this class.
  */
 @Component
 public class ModeRunner {
@@ -31,17 +32,19 @@ public class ModeRunner {
     private final IndexMaintenanceService maintenance;
     private final BackupService backupService;
     private final EvalRunner evalRunner;
+    private final RuntimeStatusService runtimeStatus;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
-            EvalRunner evalRunner) {
+            EvalRunner evalRunner, RuntimeStatusService runtimeStatus) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.properties = properties;
         this.maintenance = maintenance;
         this.backupService = backupService;
         this.evalRunner = evalRunner;
+        this.runtimeStatus = runtimeStatus;
     }
 
     public int run(String mode) {
@@ -51,14 +54,16 @@ public class ModeRunner {
                 case "rebuild-index" -> runRebuild();
                 case "backup" -> runBackup();
                 case "eval" -> runEval();
+                case "status" -> runStatus(false);
+                case "doctor" -> runStatus(true);
                 case "stdio" -> {
                     log.info("MCP stdio mode active");
                     stopLatch.await();
                     yield 0;
                 }
                 default -> {
-                    log.warn("Unknown mode '{}', nothing to do", mode);
-                    yield 0;
+                    log.error("Unknown mode '{}', nothing to do", mode);
+                    yield 2;
                 }
             };
         } catch (InterruptedException e) {
@@ -66,8 +71,51 @@ public class ModeRunner {
             return 130;
         } catch (Exception e) {
             log.error("Mode '{}' failed: {}", mode, e.getMessage(), e);
-            return 1;
+            return "status".equals(mode) || "doctor".equals(mode) ? 2 : 1;
         }
+    }
+
+    private int runStatus(boolean doctor) {
+        RuntimeStatus status = runtimeStatus.status();
+        System.out.println("Status: " + status.status().name());
+        if (status.reasons().isEmpty()) {
+            System.out.println("Reasons: none");
+        } else {
+            System.out.println("Reasons:");
+            status.reasons().forEach(reason -> System.out.println("  - " + reason));
+        }
+        System.out.println("Next step: " + status.nextStep());
+        System.out.println("Details:");
+        status.details().forEach((key, value) -> System.out.println("  " + key + ": " + value));
+        if (doctor) {
+            System.out.println("Doctor hints:");
+            doctorHints(status).forEach(hint -> System.out.println("  - " + hint));
+        }
+        return switch (status.status()) {
+            case READY -> 0;
+            case DEGRADED -> 1;
+            case DOWN -> 2;
+        };
+    }
+
+    private List<String> doctorHints(RuntimeStatus status) {
+        String logs = Path.of(properties.getHome()).toAbsolutePath().normalize().resolve("logs").toString();
+        return switch (status.status()) {
+            case READY -> List.of(
+                    "No action required. Health endpoint: curl http://"
+                            + properties.getMcp().getHost() + ":" + properties.getMcp().getPort()
+                            + "/actuator/health",
+                    "MCP clients can call kb_health for the same view.");
+            case DEGRADED -> List.of(
+                    "Run --kb.mode=rebuild-index to rebuild Lucene from Derby.",
+                    "Run --kb.mode=batch first if documents are still pending.",
+                    "Inspect " + logs + "/kb.log if the rebuild fails.");
+            case DOWN -> List.of(
+                    "Verify kb.home (" + properties.getHome() + ") and kb.db.url are readable.",
+                    "Ensure no other process is using the Derby directory.",
+                    "Inspect " + logs + "/derby.log and " + logs + "/kb.log.",
+                    "After Derby is reachable, run --kb.mode=rebuild-index if Lucene is the failing store.");
+        };
     }
 
     private int runBatch() throws Exception {

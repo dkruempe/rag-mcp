@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.kb.config.RuntimeStatus;
+import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
@@ -31,17 +33,19 @@ public class KbToolCatalog {
     private final DocumentService documentService;
     private final StatsService statsService;
     private final SourceRepository sources;
+    private final RuntimeStatusService runtimeStatus;
 
     public KbToolCatalog(SearchService searchService, DocumentService documentService,
-            StatsService statsService, SourceRepository sources) {
+            StatsService statsService, SourceRepository sources, RuntimeStatusService runtimeStatus) {
         this.searchService = searchService;
         this.documentService = documentService;
         this.statsService = statsService;
         this.sources = sources;
+        this.runtimeStatus = runtimeStatus;
     }
 
     public List<McpServerFeatures.SyncToolSpecification> toolSpecifications() {
-        return List.of(searchTool(), getDocumentTool(), listSourcesTool(), statsTool());
+        return List.of(searchTool(), getDocumentTool(), listSourcesTool(), statsTool(), healthTool());
     }
 
     private McpServerFeatures.SyncToolSpecification searchTool() {
@@ -198,6 +202,39 @@ public class KbToolCatalog {
                     structured.put("embedding_available", stats.embeddingAvailable());
                     structured.put("sources", stats.sources().stream().map(KbToolCatalog::sourceMap).toList());
                     return success(text, structured);
+                })
+                .build();
+    }
+
+    private McpServerFeatures.SyncToolSpecification healthTool() {
+        McpSchema.Tool tool = McpSchema.Tool.builder("kb_health", schema(new LinkedHashMap<>(), List.of()))
+                .title("Knowledge base runtime status")
+                .description("""
+                        Return whether the knowledge base is ready to answer: Derby and Lucene
+                        consistency, index lag, reasons and the next step. Read-only; no query.
+                        """)
+                .annotations(readOnlyAnnotations())
+                .build();
+
+        return McpServerFeatures.SyncToolSpecification.builder()
+                .tool(tool)
+                .callHandler((exchange, request) -> {
+                    RuntimeStatus status = runtimeStatus.status();
+                    StringBuilder text = new StringBuilder("Status: ")
+                            .append(status.status().name()).append("\n");
+                    if (status.reasons().isEmpty()) {
+                        text.append("Reasons: none\n");
+                    } else {
+                        text.append("Reasons:\n");
+                        status.reasons().forEach(reason -> text.append("- ").append(reason).append("\n"));
+                    }
+                    text.append("Next step: ").append(status.nextStep()).append("\n");
+                    Map<String, Object> structured = new LinkedHashMap<>();
+                    structured.put("status", status.status().name());
+                    structured.put("reasons", status.reasons());
+                    structured.put("next_step", status.nextStep());
+                    structured.put("details", status.details());
+                    return success(text.toString(), structured);
                 })
                 .build();
     }

@@ -98,9 +98,9 @@ Embedded Derby sperrt das Datenbankverzeichnis über `db.lck`. Ein zweiter Proze
 Scheduler oder Admin-Tool), nicht als separater Prozess.
 
 **Ist-Stand.** Der Code trennt bereits sauber zwischen Web-Modus und Nicht-Web-Modi:
-`serve` startet den Daemon, `batch`, `rebuild-index`, `backup`, `eval` und `stdio` laufen als
-eigener, nicht-web Prozess (`ModeRunner`). Diese Modi setzen voraus, dass der Daemon **gestoppt**
-ist; andernfalls scheitert Derby mit `XSDB6`. Ein In-Process-Scheduler ist noch nicht implementiert.
+`serve` startet den Daemon, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status` und
+`doctor` laufen als eigener, nicht-web Prozess (`ModeRunner`). Diese Modi setzen voraus, dass
+der Daemon **gestoppt** ist; andernfalls scheitert Derby mit `XSDB6`. Ein In-Process-Scheduler ist noch nicht implementiert.
 
 **Folgen.**
 - Ingestion läuft, während der MCP-Server antwortet → kurze Batch-Transaktionen, Batch-Schreiblast
@@ -130,8 +130,8 @@ ist; andernfalls scheitert Derby mit `XSDB6`. Ein In-Process-Scheduler ist noch 
 
 Spring AI 2.0 koppelt an Spring Boot 4.1, wo Derby bereits als deprecated markiert ist. Das
 offizielle `io.modelcontextprotocol.sdk:mcp:2.1.0` ist unabhängig, MIT-lizenziert und reicht für
-die vier Lese-Tools (`kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`). Ein fünftes
-Admin-Tool (`kb_ingest`) ist geplant, aber nicht implementiert. Wir bleiben auf
+die fünf Lese-Tools (`kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`).
+Ein Admin-Tool (`kb_ingest`) ist geplant, aber nicht implementiert. Wir bleiben auf
 **Spring Boot 3.5.x + Spring Batch 5.2.x** (Derby-Integration dort noch vollständig, inklusive
 `schema-derby.sql`).
 
@@ -255,6 +255,8 @@ nachpflegen. Für einen Daemon mit Stdio-Clients unbrauchbar.
 | `backup` | `java -jar kb.jar --kb.mode=backup --kb.backup-dir=…` | Derby-Backup; Daemon muss gestoppt sein (Embedded-Derby) |
 | `eval` | `java -jar kb.jar --kb.mode=eval --kb.eval.file=…` | Evaluationslauf, Exit 2 bei ungültigen Fragen |
 | `stdio` (Fallback) | `java -jar kb.jar --kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout; **stdout bleibt JSON-RPC-rein**, Logs → Datei/stderr |
+| `status` | `java -jar kb.jar --kb.mode=status` | Status, Gründe und nächster Schritt auf stdout; Exit 0 = READY, 1 = DEGRADED, 2 = DOWN/Fehler |
+| `doctor` | `java -jar kb.jar --kb.mode=doctor` | wie `status`, zusätzlich konkrete Hinweise zu Logs, Derby und Rebuild |
 
 **Ein-JVM-Regel.** `serve` und die Nicht-Web-Modi dürfen nicht gleichzeitig auf dasselbe
 Derby-Verzeichnis zugreifen. Ein zweiter Prozess scheitert mit `XSDB6`; das ist kein Bug,
@@ -776,6 +778,7 @@ Client-Session). Optional stdio.
 | `kb_get_document` | `doc_id`*, `section_ordinal?`, `max_tokens`=2000 | Treffer vertiefen, Zitatkontext |
 | `kb_list_sources` | `limit`=50 (1–200) | Verfügbare Quellen/Produkte entdecken; `cursor` ist **nicht** implementiert |
 | `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
+| `kb_health` | – | `status` (`READY\|DEGRADED\|DOWN`), `reasons[]`, `next_step`, `details{}`; gleiche Sicht wie Health-Endpoint und `--kb.mode=status` |
 | `kb_ingest` | `source`*, `full_rescan`=false | **Geplant (P6), nicht implementiert.** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true`; startet Batch-Job asynchron, liefert `executionId` |
 
 Bewusst **kein** `ask_kb`: Der Server liefert Belege, die Synthese macht der Client. Das hält
@@ -854,7 +857,7 @@ und Löschung sind zu regeln (siehe §13 R13).
 ```yaml
 kb:
   home: ${KB_HOME:./data}
-  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio
+  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio | status | doctor
   db:
     url: jdbc:derby:${kb.home}/derby/kb;create=true
     network-server:
@@ -1201,6 +1204,9 @@ Schritt?
 6. `hybrid` fällt ohne Modell still auf `keyword` zurück.
 7. `stdio` benötigt zwei Flags; sonst wartet der Prozess ohne MCP-Server.
 
+**Stand Q0.1:** Bugs 4–7 sind behoben (Modus-/stdio-Validierung, ehrlicher Health-Status
+`READY`/`DEGRADED`/`DOWN`, Warnung beim Hybrid-Fallback).
+
 **Priorisierte Reihenfolge:**
 
 | Prio | Inhalt |
@@ -1228,7 +1234,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 |---|---|---|---|---|
 | A1 | Suchmodus | BM25-Baseline, Vektoren additiv; `keyword`/`hybrid`/`vector` | Hybrid + ONNX + RRF aktiv, Default `hybrid` | Keine Abweichung; v1/v2-Stufung entfällt |
 | A2 | PDF-Outline | Zielbild §6.5, Status **offen** | nur `Page N`, keine Outline, keine Seitenbereiche | P3: `PdfOutlineParser` implementieren, Test ergänzen |
-| A3 | MCP-Tools | vier Lese-Tools + geplantes `kb_ingest` | vier Lese-Tools; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
+| A3 | MCP-Tools | fünf Lese-Tools + geplantes `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
 | A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | nicht in `schema.sql` | P0/P6 |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |
@@ -1239,9 +1245,9 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap muss konfiguriert werden, nur HTML | P3: Import-Werkzeug + Dokumentation |
 | A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | kein MMR, nur `product`/`lang`, NFKC nur im Glossar | §7.2 korrigiert; MMR nur bei Bedarf |
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
-| A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht, meldet aber `UP` trotz `index_lag=true` | Usability-Fix §16; Health auf `degraded` |
+| A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store | Usability-Fix §16 umgesetzt |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht | P4/P6 |
-| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio` | entspricht; `stdio` braucht `--kb.mode=stdio` | §3/§9/§11 dokumentiert |
+| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor` | entspricht; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11 dokumentiert |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
 | A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |
 

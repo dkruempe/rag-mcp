@@ -19,12 +19,13 @@ Der durchgängige vertikale Pfad steht:
   Produkt-/Sprachfilter, max. 2 Chunks pro Dokument, Snippets ohne HTML-Tags. Optional
   Vektorsuche (`multilingual-e5-small`, ONNX) und hybride Fusion per RRF; deutsche
   Fachbegriffe werden per `term_alias` expandiert.
-- **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats` über Streamable HTTP
-  oder stdio. Jeder Treffer hat eine prüfbare Zitation `[doc_id:Lx-Ly]`.
+- **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health` über
+  Streamable HTTP oder stdio. Jeder Treffer hat eine prüfbare Zitation `[doc_id:Lx-Ly]`.
 - **Evaluation:** Golden-Fragenset (`src/test/resources/eval/questions.yaml`), Eval-Modus mit
   `Recall@K`, `MRR@K`, Latenz und Zitations-Auflösbarkeit, Markdown-/JSON-Report.
-- **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`; Health-Endpoint;
-  Lucene-Rebuild aus Derby mit atomarem Verzeichnis-Swap.
+- **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`,
+  `doctor`; Health-Endpoint mit ehrlichem `DEGRADED` bei Index-Drift; Lucene-Rebuild aus Derby
+  mit atomarem Verzeichnis-Swap.
 
 Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Admin-Tool `kb_ingest`.
 
@@ -376,6 +377,8 @@ Im stdio-Modus bleibt **stdout ausschließlich JSON-RPC**; Logs gehen nach stder
 | `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | `SYSCS_BACKUP_DATABASE`, online |
 | `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen den Live-Index messen |
 | `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
+| `status` | `--kb.mode=status` | Status, Gründe, nächster Schritt; Exit 0/1/2 = READY/DEGRADED/DOWN |
+| `doctor` | `--kb.mode=doctor` | wie `status`, plus konkrete Diagnose-Hinweise |
 
 Weitere Batch-Parameter:
 
@@ -527,7 +530,9 @@ curl http://127.0.0.1:8080/actuator/health
 ```
 
 `kb`-Health prüft Derby, Lucene-Reader und den Abgleich
-`index_state.derby_rev`/`max(document.rev)` sowie Chunk-Zahlen. Bei Drift:
+`index_state.derby_rev`/`max(document.rev)` sowie Chunk-Zahlen. Bei Drift meldet der
+Endpoint `DEGRADED` mit Gründen; nicht erreichbare Stores melden `DOWN`. Dieselbe Sicht
+liefern `--kb.mode=status`/`doctor` und das MCP-Tool `kb_health`. Bei Drift:
 `--kb.mode=rebuild-index`.
 
 Backup: Derby online sichern, Lucene **nicht** mitsichern. Nach einem Restore den Index mit

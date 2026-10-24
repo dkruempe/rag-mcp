@@ -228,7 +228,7 @@ public class JdbcDocumentRepository implements DocumentRepository {
 
     @Override
     public long maxRev() {
-        Long value = jdbc.sql("SELECT MAX(rev) FROM document").query(Long.class).single();
+        Long value = jdbc.sql("SELECT COALESCE(MAX(rev), 0) FROM document").query(Long.class).single();
         return value == null ? 0 : value;
     }
 }

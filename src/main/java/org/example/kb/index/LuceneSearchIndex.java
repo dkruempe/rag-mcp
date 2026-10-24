@@ -70,6 +70,7 @@ public class LuceneSearchIndex implements SearchIndex {
     private IndexWriter writer;
     private SearcherManager searcherManager;
     private int uncommittedWrites;
+    private volatile boolean vectorFallbackLogged;
 
     public LuceneSearchIndex(KbProperties properties) {
         this.properties = properties;
@@ -137,6 +138,15 @@ public class LuceneSearchIndex implements SearchIndex {
             LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties);
             boolean vectorUsable = queryVector != null && queryVector.length == vectorDim;
             String mode = effectiveMode(request.mode(), vectorUsable);
+            String requestedMode = request.mode() == null
+                    ? "keyword"
+                    : request.mode().strip().toLowerCase(Locale.ROOT);
+            if (!vectorUsable && ("hybrid".equals(requestedMode) || "vector".equals(requestedMode))
+                    && !vectorFallbackLogged) {
+                vectorFallbackLogged = true;
+                log.warn("Search mode '{}' requested but no query vector is available "
+                        + "(embedding model missing or not loaded); using keyword", requestedMode);
+            }
             try {
                 return switch (mode) {
                     case "vector" -> vectorOnly(searcher, request, queryVector, queries);

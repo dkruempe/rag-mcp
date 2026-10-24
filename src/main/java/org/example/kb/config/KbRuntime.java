@@ -7,6 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Runtime bootstrap that has to happen before Spring (and therefore Derby) starts:
@@ -16,6 +18,8 @@ import java.util.Arrays;
 public final class KbRuntime {
 
     private static final PrintStream DEFAULT_OUT = System.out;
+    private static final List<String> KNOWN_MODES = List.of(
+            "serve", "batch", "rebuild-index", "backup", "eval", "stdio", "status", "doctor");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
 
     private KbRuntime() {
@@ -63,9 +67,48 @@ public final class KbRuntime {
                 .orElseGet(() -> property("KB_MODE", "serve"));
     }
 
+    public static String resolveTransport(String[] args) {
+        return Arrays.stream(args)
+                .filter(a -> a.startsWith("--kb.mcp.transport="))
+                .map(a -> a.substring("--kb.mcp.transport=".length()))
+                .findFirst()
+                .orElseGet(() -> property("KB_MCP_TRANSPORT", "streamable-http"));
+    }
+
+    /** Only {@code serve} starts a web server; every other known mode is a short-lived process. */
     public static boolean isWebMode(String mode) {
-        return !"batch".equals(mode) && !"rebuild-index".equals(mode) && !"backup".equals(mode)
-                && !"eval".equals(mode) && !"stdio".equals(mode);
+        return "serve".equals(mode);
+    }
+
+    public static List<String> knownModes() {
+        return KNOWN_MODES;
+    }
+
+    /**
+     * Pure validation so the entry point can reject a bad mode before Spring (and Derby)
+     * starts. Empty means the mode is known.
+     */
+    public static Optional<String> validateMode(String mode) {
+        if (mode == null || mode.isBlank()) {
+            return Optional.of("No mode configured. Known modes: " + String.join(", ", KNOWN_MODES));
+        }
+        if (!KNOWN_MODES.contains(mode)) {
+            return Optional.of("Unknown mode '" + mode + "'. Known modes: "
+                    + String.join(", ", KNOWN_MODES));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * stdio only works when both flags agree. A lone {@code --kb.mode=stdio} would otherwise
+     * wait forever without an MCP server.
+     */
+    public static Optional<String> validateStdio(String mode, String transport) {
+        if ("stdio".equals(mode) && !"stdio".equals(transport)) {
+            return Optional.of("Mode 'stdio' requires transport 'stdio': "
+                    + "add --kb.mcp.transport=stdio (or set KB_MCP_TRANSPORT=stdio).");
+        }
+        return Optional.empty();
     }
 
     private static String property(String key, String defaultValue) {

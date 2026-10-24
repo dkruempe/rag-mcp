@@ -165,6 +165,19 @@ class KbIntegrationTest {
         assertThat(stats.documents()).isEqualTo(2);
         assertThat(stats.indexedChunks()).isEqualTo(chunksAfterFirst);
 
+        var healthSpec = toolSpec("kb_health");
+        McpSchema.CallToolResult healthResult = healthSpec.callHandler().apply(null,
+                new McpSchema.CallToolRequest("kb_health", Map.of(), null));
+        assertThat(healthResult.isError()).isFalse();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> healthStructured = (Map<String, Object>) healthResult.structuredContent();
+        assertThat(healthStructured).containsKeys("status", "reasons", "next_step", "details");
+        assertThat(healthStructured.get("status")).isIn("READY", "DEGRADED");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> healthDetails = (Map<String, Object>) healthStructured.get("details");
+        assertThat(healthDetails).containsKeys(
+                "derby", "chunks", "indexed_chunks", "derby_rev", "max_document_rev");
+
         // Second run: content unchanged -> no revision bump, no chunk rewrite.
         JobExecution second = runIngest();
         assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
