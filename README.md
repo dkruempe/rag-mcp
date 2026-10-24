@@ -260,7 +260,7 @@ eigene Sitemap; dafür die PDFs/Redbooks nutzen.
 #### Evaluation
 
 `src/test/resources/eval/questions-ibm.yaml` enthält 10 produktübergreifende Fragen.
-Mit dem vollständigen Satz (23 PDFs, 30.417 IBM-Chunks, 31.249 Chunks inkl.
+Mit dem vollständigen Satz (23 PDFs, 30.382 IBM-Chunks, 31.249 Chunks inkl.
 Spring Boot):
 
 ```bash
@@ -270,11 +270,11 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Ergebnis (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,703; p50 53 ms.
-Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,905.
-PDF-Abschnitte sind seitenbasiert (`Page N`); die Zitation bleibt `[doc_id:Lx-Ly]`.
-Der erste Hybrid-Call lädt das ONNX-Modell (~5 s), danach liegt p95 im
-zweistelligen Millisekundenbereich.
+Ergebnis (Produktfilter, Hybrid, Section-Matching): Recall@10 1,000, MRR@10 0,717; p50 61 ms.
+Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893.
+PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
+Die Zitation bleibt `[doc_id:Lx-Ly]`. Der erste Hybrid-Call lädt das ONNX-Modell
+(~5 s), danach liegt p95 im zweistelligen Millisekundenbereich.
 
 Für PDF-lastige Produkte ist BM25 stärker als Vektoren. Deshalb gibt es
 produktspezifische RRF-Gewichte:
@@ -542,7 +542,7 @@ Dokument fehlt), `1` = technischer Fehler.
 - `Citation resolvable`: Anteil der korrekten Treffer, die per `kb_get_document` auflösbar sind.
 - Kategorien getrennt ausgewertet: `identifier`, `en-natural`, `de-paraphrase`.
 
-### Baseline (24.10.2026)
+### Baseline (24.10.2026, vor MMR/Identifier-Tuning)
 
 Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 `max-chunks-per-doc = 2`:
@@ -553,6 +553,9 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 | MRR@10 | 0,675 | 0,905 | **0,933** |
 | p95-Latenz | 32 ms | 82 ms | 63 ms |
 | Citation resolvable | 100 % | 100 % | 100 % |
+
+Nach MMR-/Identifier-Tuning (24.10.2026): Hybrid **Recall 1,000 / MRR 0,893**;
+die Tabelle bleibt als Vorher-Baseline.
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
 
