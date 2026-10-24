@@ -422,7 +422,7 @@ spring:
 | **Spring Boot Docs** | Git-Clone der AsciiDoc-Quellen (`documentation/spring-boot-docs/src/docs/antora`), Nav-Datei als Reihenfolge | Beste Qualität: Struktur, Code-Blöcke, Apache-2.0. Fallback: HTML-Crawl über `sitemap.xml`, 1 req/s (`crawl-delay: 1`) |
 | **IBM Docs (Db2, CICS, COBOL, z/OS)** | Pro Produkt `https://www.ibm.com/docs/en/{lib}/0/sitemap.xml`; bevorzugt **IBM Documentation Offline** (Login, EULA) als manueller Import | `ibm.com/docs` blockt Bots (403). **Nicht umgehen.** Keine offizielle API (`/docs/api` per robots.txt gesperrt). Alternative: IBM Redbooks (PDF/EPUB, frei, aber copyrighted) |
 | **Confluence** | REST v2: `/wiki/api/v2/pages?space-id=…&body-format=storage&limit=250&cursor=…`; inkrementell per CQL `lastmodified >= "…"` | `body.storage` (kanonisch) statt `body.view`; Cursor aus `_links.next`; 429 + `Retry-After` respektieren; max. 2–4 parallel; PAT nur bei Data Center/Server |
-| **Interne PDFs** | Verzeichnis-Manifest (`*.pdf` + `.meta.json` optional) | PDFBox 3 `Loader.loadPDF`, `setSortByPosition(true)`; Scans (< 100 Zeichen/Seite) → OCR-Flag, nicht automatisch OCR |
+| **Interne PDFs** | Verzeichnis-Manifest (`*.pdf` + `.meta.json` optional) | PDFBox 3 `Loader.loadPDF`, `setSortByPosition(true)`; **Outline/Bookmarks als Heading-Hierarchie**, Fallback `Page N` (§6.5); Scans (< 100 Zeichen/Seite) → OCR-Flag, nicht automatisch OCR |
 | **Interne HTMLs** | Verzeichnis oder Intranet-URL + Sitemap | jsoup mit seitenspezifischem Selektor (`article`, `main`, `[role=main]`), Boilerplate entfernen |
 
 **Änderungserkennung.** Priorität: `ETag` → `Last-Modified` → `content_hash`. Confluence
@@ -451,6 +451,101 @@ Regeln:
 - Tabellen: als Markdown mit Kopfzeile; Header bei Seitenumbruch wiederholen.
 - Inhaltsverzeichnisse, Feedback-Formulare, Sprachwähler, Breadcrumbs verwerfen.
 
+### 6.5 PDF-Outline/Bookmarks als Heading-Pfad
+
+**Problem.** Der aktuelle PDF-Parser erzeugt pro Seite genau eine Level-1-Section
+(`"Page N"`). Damit ist `heading_path` bei PDFs wertlos: Der Boost 2.0 aus §7.1 greift nie,
+Snippets zeigen nur Seitenzahlen, `kb_get_document` kann nicht nach Kapiteln navigieren, und
+das Evaluationsset kann keine Abschnittsziele prüfen. Gleichzeitig liefern die IBM-Handbücher
+(Db2, CICS, COBOL, z/OS) und die meisten Redbooks eine vollständige PDF-Outline mit Kapitel-,
+Abschnitts- und Unterabschnittstiteln.
+
+**Entscheidung.** Die PDF-Outline ist die primäre Heading-Quelle. Nur wenn eine PDF keine
+brauchbare Outline hat, bleibt es beim bisherigen `Page N`-Fallback. Das Datenmodell ändert
+sich nicht: `NormSection.level`, `heading`, `anchor`, `pageFrom`, `pageTo` und
+`heading_path` reichen aus.
+
+**Extraktion (PDFBox 3).**
+
+```java
+PDDocumentOutline outline = pdf.getDocumentCatalog().getDocumentOutline();
+// rekursiv über PDOutlineItem:
+//   title      = item.getTitle()
+//   level      = Tiefe (1..6, kappen)
+//   destination= item.getDestination()
+//   pageIndex  = pdf.getPages().indexOf(((PDPageDestination) destination).getPage())
+```
+
+- Einträge ohne auflösbares `PDPageDestination` (URLs, externe Ziele, defekte Sprungziele)
+  werden übersprungen und nur auf `DEBUG` geloggt.
+- Titel: NFKC, Whitespace normalisieren, führende Nummerierung behalten (sie ist Teil des
+  Handbuchs), Seitenzahlen/Leader-Punkte am Ende entfernen, Länge auf 300 Zeichen kappen.
+- Doppelte Titel sind erlaubt; der volle `heading_path` disambiguiert sie
+  (`Db2 11.5 > SQL Reference > Statements > LOCK TABLE`).
+- Ein Level-1-Outline-Titel, der dem Dokumenttitel entspricht oder ihn nur wiederholt
+  (z. B. `SQL Reference` bei Titel `IBM Db2 V11.5: SQL Reference`), wird nicht als
+  eigenes Segment geführt. Das verhindert `... SQL Reference > SQL Reference > ...`.
+- Anker: `outline-<ordinal>`; bei fehlendem Outline-Titel `page-<N>`.
+
+**Abbildung auf Sections.**
+
+1. Outline-Tiefensuche in Dokumentreihenfolge; pro Eintrag `pageFrom` = Zielseite,
+   `pageTo` = Seite vor dem nächsten Eintrag gleicher oder höherer Ebene (sonst PDF-Ende).
+2. Text wird weiterhin **seitenweise** extrahiert. Die Blöcke einer Seite gehören dem
+   tiefsten Outline-Eintrag, der auf dieser Seite beginnt; bei mehreren Einträgen auf
+   derselben Seite (z. B. Kapitel und erster Abschnitt) gewinnt der letzte/detiefste.
+3. Fehlende Vorfahren werden als **leere Sections** eingefügt (`blocks = []`). Sie erzeugen
+   keine Chunks (`StructureAwareChunker` überspringt sie), halten aber den Heading-Stack von
+   `HeadingPaths` intakt. Ohne sie würde ein Sprung von Level 1 auf Level 3 die Kapitelzeile
+   verlieren.
+4. Seiten ohne Outline-Treffer (Cover, Index, Lücken) bleiben `Page N` auf Level 1. Es werden
+   keine Kapitel erfunden.
+5. `page_from`/`page_to` werden erstmals wirklich gefüllt; die bestehende Section-Tabelle
+   trägt sie bereits.
+
+**Beispiel.** Outline `SQL Reference > Statements > LOCK TABLE` auf Seite 412 ergibt:
+
+```
+document.title = "IBM Db2 V11.5: SQL Reference"
+section[..] level=2 heading="Statements"           blocks=[]      page 400..500
+section[..] level=3 heading="LOCK TABLE"           blocks=[...]   page 412..412
+heading_path = "IBM Db2 V11.5: SQL Reference > Statements > LOCK TABLE"
+```
+
+`SQL Reference` als Level-1-Outline-Titel wird unterdrückt, weil er den Dokumenttitel
+wiederholt.
+
+**Konsequenzen.**
+
+- **Chunk-Hash ändert sich**, weil `chunk_hash = SHA-256(text + heading_path + product)`.
+  Bestehende PDF-Embeddings werden zu Cache-Misses. Nach dem Rollout ist ein
+  `--kb.full-rescan=true` für die PDF-Quellen plus `--kb.mode=rebuild-index` nötig;
+  bei ~30 k IBM-Chunks sind das ca. 80 min auf 4 Kernen.
+- **Kein Schema-Umbau.** `section`, `chunk`, Lucene-Felder bleiben unverändert.
+- **Qualität ist PDF-abhängig.** Manche Handbücher haben nur Kapitel-Bookmarks, andere
+  gar keine. Der Fallback bleibt Pflicht, kein harter Fehler.
+- **Grenzen.** Outline-Titel sind Fremdtext (normalisieren, kein HTML); `heading_path`
+  bleibt bei 2000 Zeichen gekappt; Seitenbereiche können bei kaputten Zielen falsch sein,
+  dann greift der Seiten-Fallback.
+- **Zitation.** Kurzfristig bleibt `[doc_id:Lx-Ly]`; die jetzt korrekten
+  `page_from`/`page_to` ermöglichen später `[doc_id:S. 412]` bzw. Deep-Links.
+
+**Akzeptanzkriterien.**
+
+- [ ] Fixture-PDF mit 3-Ebenen-Outline liefert die erwarteten `heading_path`-Werte und
+      Seitenbereiche; leere Vorfahren erzeugen keine Chunks.
+- [ ] PDF ohne Outline, mit defekten Zielen und mit doppelten Titeln fällt sauber zurück
+      bzw. disambiguiert über den Pfad.
+- [ ] Zweiter Ingestion-Lauf ist idempotent (keine neuen Chunks/Revisionen).
+- [ ] `questions-ibm.yaml` (Produktfilter, Hybrid) verbessert MRR@10 von 0,703 auf
+      **≥ 0,80**, Recall@10 bleibt 1,000.
+- [ ] Stichprobe pro Produkt (Db2, CICS, COBOL, z/OS): Heading-Pfad und Seitenbereich
+      stimmen bei mindestens drei zufälligen Kapiteln.
+
+**Test.** `PdfOutlineParserTest` erzeugt zur Laufzeit ein kleines PDF mit
+`PDDocumentOutline`/`PDOutlineItem` (kein Binär-Fixture im Repo) und prüft Hierarchie,
+Fallback, defekte Ziele und Seitengrenzen.
+
 ---
 
 ## 7. Suche und Index
@@ -470,6 +565,10 @@ Regeln:
 | `vec` | `KnnFloatVectorField(dim=384, COSINE)` | Vektorsuche |
 | `rev` | `NumericDocValuesField` | Konsistenzprüfung gegen Derby |
 | `ord` | `IntPoint` | Sortierung innerhalb Dokument |
+
+Bei PDFs kommt `heading_path` aus der PDF-Outline (Kapitel > Abschnitt > Unterabschnitt,
+§6.5). Nur ohne brauchbare Outline bleibt der bisherige `Page N`-Pfad. Damit greift der
+`heading_path`-Boost 2.0 auch für Handbücher.
 
 `MMapDirectory`, ein `IndexWriter` pro JVM (`write.lock` schützt zusätzlich), `SearcherManager`
 mit `applyAllDeletes=true` für Near-Real-Time (Refresh nach jedem Batch, nicht pro Dokument).
@@ -793,6 +892,7 @@ als Überlappungsschutz.
 | Ebene | Inhalt |
 |---|---|
 | Unit | Chunker (Code-Blöcke nie zerteilt, Tabellen-Header wiederholt), Normalisierung (Ligaturen, Silbentrennung), RRF-Fusion, VectorCodec |
+| PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5) |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
 | Batch | `JobLauncherTestUtils` mit 10-Fixture-Korpus; zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test) |
 | Index | Golden-Dokumente: 20 Seiten mit bekannten Antworten; Recall@10 ≥ 0,85, MRR ≥ 0,70 |
@@ -820,6 +920,7 @@ Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl.
 | R8 | Lizenz/Weitergabe von IBM-Texten | Rechtliches Risiko | `license_tag` pro Quelle, IBM nur intern, keine Volltext-Exports, Takedown-Pfad (`status=DELETED` + Reindex) |
 | R9 | Embedding-Modell zu langsam/schwach | Ingest dauert, Recall leidet | Benchmark im Spike: e5-small vs. bge-m3 auf Evaluationsset, dann entscheiden |
 | R10 | Kontextfenster des Clients | Überlange Tool-Antworten | Snippet-Budget hart begrenzen, `truncated`-Flag, `get_document` für Details |
+| R11 | PDF-Outline fehlt, ist unvollständig oder hat defekte Sprungziele | Kein Heading-Pfad, MRR bleibt niedrig | Fallback `Page N`, Outline-Einträge ohne `PDPageDestination` überspringen, Stichproben pro Produkt, Outline-Titel normalisieren (§6.5) |
 
 ---
 
@@ -844,9 +945,9 @@ kommen die harten Quellen.
 | **P0 – Spike** | Derby 10.17 + Batch 5.2 JobRepository + Lucene 10 + MCP-SDK 2.1 in einem JVM; 20 Seiten End-to-End | Alle vier Technologien nachweislich kompatibel; Startzeit und p95 gemessen | 2–3 T |
 | **P1 – Fundament** | Schema, Repositories, BlobStore, Modus-Switch, Health | `kb_stats` liefert Zahlen, Derby-Restore getestet | 3–4 T |
 | **P2 – Erster Pfad** | Spring-AsciiDoc-Connector, Normalisierung, Chunker, BM25-Index, `kb_search` | 10 echte Fragen in OpenCode korrekt beantwortet, Idempotenz-Test grün | 4–6 T |
-| **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), Identifier-Boost | Db2 + CICS + COBOL durchsuchbar, Stichproben-Review je Produkt | 5–7 T |
+| **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T |
 | **P4 – Interne Quellen** | Confluence-Connector (inkrementell), PDF-/HTML-Verzeichnisse, Scheduler | Interne Handbücher aktiv, Löschungen propagiert | 4–6 T |
-| **P5 – Qualität** | Evaluationsset (60–100 Fragen), Tuning, optional Embeddings + RRF | Recall@10 ≥ 0,85, MRR ≥ 0,70, p95 < 150 ms | 4–5 T |
+| **P5 – Qualität** | Evaluationsset (60–100 Fragen), Tuning, optional Embeddings + RRF; PDF-Set separat messen | Recall@10 ≥ 0,85, MRR ≥ 0,70, p95 < 150 ms; PDF-/IBM-Set nach Outline MRR ≥ 0,80 | 4–5 T |
 | **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook | Ein-Tages-Restore-Probe erfolgreich | 3–4 T |
 
 **Gesamt:** ca. 5–7 Wochen für eine Person. Nutzbar ab Ende P2 (~2 Wochen).
@@ -873,3 +974,40 @@ PDF-Parser zweimal bauen.
    Embeddings? Beeinflusst `raw_path` und `license_tag`-Handling.
 5. **Client-Ziel:** Nur lokal (ein Rechner) oder mehrere Entwickler? Bei mehreren braucht es
    einen zentralen Host mit Network-Server statt Embedded.
+
+---
+
+## 16. Usability-Roadmap
+
+Die detaillierte Usability-Planung liegt in
+[docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md). Sie ergänzt diesen Plan, ersetzt ihn
+nicht.
+
+**Leitprinzip:** Erst Wahrheit und Selbsterklärung, dann Oberfläche. Jede Funktion soll
+beantworten können: Was ist der Zustand? Warum ist das Ergebnis so? Was ist der nächste
+Schritt?
+
+**Zuerst zu behebende Usability-Bugs:**
+
+1. `SourceRegistrar` überschreibt Laufzeit-Änderungen an Quellen bei jedem Start.
+2. 0 Quellen/0 Kandidaten erzeugen einen grünen `COMPLETED`-Job ohne Index.
+3. `DocumentStatus.FAILED` wird nie gesetzt; Skips bleiben `PENDING` und unsichtbar.
+4. Unbekannter `--kb.mode` exitet mit 0 statt mit Fehler und Hilfe.
+5. `KbHealthIndicator` meldet `UP` trotz `index_lag=true`.
+6. `hybrid` fällt ohne Modell still auf `keyword` zurück.
+7. `stdio` benötigt zwei Flags; sonst wartet der Prozess ohne MCP-Server.
+
+**Priorisierte Reihenfolge:**
+
+| Prio | Inhalt |
+|---|---|
+| P0 | Statusmodell (`kb status`/`doctor`, MCP `kb_health`), Silent-Success-Fixes, Quellen-Autorität, Schema-Versionierung, Single-Instance-Schutz |
+| P1 | `kb init` + Demo-Korpus, `kb connect` + `kb probe` für OpenCode/Claude |
+| P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
+| P3 | Source-Preflight/Preview, Ingest-Digest, Retry nur fehlgeschlagene Dokumente |
+| P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
+| P5 | Read-only-UI, danach Admin-UI, zuletzt `jpackage`-Paketierung |
+
+**Nächster Schnitt:** zwei Wochen. Woche 1: Status/Doctor, Silent-Success-Fixes,
+Single-Instance, Quellen-Autorität, `schema_version`. Woche 2: `kb init`, Demo-Korpus,
+`kb connect`/`kb probe`, Query-Transparenz, Zero-Hit-Diagnose, Read-only-UI.
