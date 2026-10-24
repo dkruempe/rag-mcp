@@ -391,6 +391,7 @@ public class KbProperties {
 
     public static class Embedding {
         private boolean enabled = true;
+        private boolean warmup = true;
         private String model = "multilingual-e5-small";
         private int dim = 384;
         private String modelPath = "./data/models/multilingual-e5-small.onnx";
@@ -408,6 +409,14 @@ public class KbProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+
+        public boolean isWarmup() {
+            return warmup;
+        }
+
+        public void setWarmup(boolean warmup) {
+            this.warmup = warmup;
         }
 
         public String getModel() {

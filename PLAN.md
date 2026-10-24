@@ -752,7 +752,7 @@ query
 | Batch | 4–8 virtuelle Threads nur im Fetch (HTTP-gebunden), CPU-Schritte sequenziell begrenzt | Netzwerk wartet, CPU skaliert |
 | Diversität | MMR hybrid-only über max. ~200 Fusionskandidaten, Jaccard auf Body-Token | Near-Duplicates verdrängt, Zusatzaufwand O(k·n·Tokenmenge) |
 | Embedding | Batch 16, 4 Threads, ONNX `intra_op_num_threads=4` | ~40–80 Chunks/s auf 4 Kernen |
-| Start | Lazy-Init, Index-Warmup; AppCDS ist **nicht** konfiguriert | Warmstart < 3 s, Kaltstart < 5 s |
+| Start | Lazy-Init, Index-Warmup, blockierendes Embedding-Warmup (`@PostConstruct`, Default an); AppCDS ist **nicht** konfiguriert | Warmstart < 3 s, Webserver erst nach Modelllast bereit, Kaltstart inkl. ~5 s Modell |
 | Payload | Snippets auf 300 Token begrenzt, `top_k` ≤ 20 | MCP-Antwort < 4 KB |
 
 **Zielwerte (Akzeptanzkriterien):**
@@ -761,7 +761,7 @@ query
 |---|---|
 | p95 Latenz `kb_search` (1 M Chunks, warm) | < 150 ms; aktuell 101–112 ms auf dem Testkorpus |
 | p95 Latenz `kb_get_document` | < 60 ms |
-| Kaltstart bis erste erfolgreiche Suche | < 5 s App-Start; Modell-Warmup asynchron ~5 s, separat geloggt |
+| Kaltstart bis erste erfolgreiche Suche | Start enthält Modelllast (~5 s) und blockiert vor dem ersten Request; erste Suche danach warm, kein Modellaufschlag |
 | Speicher (RSS, Serve-Modus, Heap ≤ 3 GB) | < 3,5 GB |
 | Indexgröße pro 100 k Chunks | ~250–400 MB |
 | Recall@10 auf goldenem Fragenset | ≥ 0,85 |
@@ -1349,8 +1349,8 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone; Nav-Datei im Docs-/Repo-Root ordnet Kandidaten, Pfad-Sortierung bleibt Fallback | P2/P4: Nav-Parser umgesetzt (Q1.3); Sitemap-Fallback offen |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap wird bei leerem `configJson.sitemap` aus `baseUri` (`/docs/{lang}/{lib}/…` → `/docs/{lang}/{lib}/0/sitemap.xml`) abgeleitet; nur HTML | P3: Import-Werkzeug + Dokumentation offen |
-| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts, Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND | Gemessen 2026-10-24: Spring Recall 1,000 / MRR 0,893, p95 101 ms; IBM section-level Recall 1,000 / MRR **1,000**, p95 **112 ms** warm. Modell-Warmup (5,5 s) wird im Eval separat ausgewiesen und nicht in p50/p95 gerechnet. |
-| A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell asynchron nach `ApplicationReady` | §7.3/§9 als Zielbild markiert; Cold-Start-Modelllast ist jetzt sichtbar statt p95 zu verfälschen |
+| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts, Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND | Gemessen 2026-10-24: Spring Recall 1,000 / MRR 0,893, p95 101 ms; IBM section-level Recall 1,000 / MRR **1,000**, p95 **112 ms** warm. Modell-Warmup (5,5 s) liegt jetzt im Start und wird im Eval separat ausgewiesen; p50/p95 bleiben warm. |
+| A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | §7.3/§9 als Zielbild markiert; Start enthält die Modelllast, p95 bleibt warm bei 101–112 ms ohne Modellaufschlag |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
 | A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |

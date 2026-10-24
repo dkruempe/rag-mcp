@@ -274,9 +274,12 @@ Ergebnis (Produktfilter, Hybrid, Section-Matching): Recall@10 1,000, MRR@10 1,00
 Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893; p95 101 ms.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
 Die Zitation bleibt `[doc_id:Lx-Ly]`. Der Eval-Lauf wärmt das ONNX-Modell vor und
-weist die Warmup-Zeit separat aus; der Serve-Prozess lädt das Modell asynchron nach
-`ApplicationReady`. Der erste Hybrid-Call unmittelbar nach dem Start kann daher
-weiterhin ~5 s warten, zählt aber nicht als warmer p95.
+weist die Warmup-Zeit separat aus. Der Serve-Prozess lädt Modell und Tokenizer
+**blockierend** beim Start (`kb.embedding.warmup`, Default `true`), bevor der Webserver
+Requests annimmt: Der Start dauert dadurch ~5 s länger, die erste Hybrid-Query ist aber
+sofort warm und zahlt keine Modelllast. Die Warmup-Zeit zählt nicht in den warmen p95.
+Mit `--kb.embedding.warmup=false` startet der Prozess schneller; der erste Hybrid-Call
+wartet dann ~5 s auf das Modell.
 
 Für PDF-lastige Produkte ist BM25 stärker als Vektoren. Deshalb gibt es
 produktspezifische RRF-Gewichte:
@@ -331,6 +334,7 @@ Wichtige Felder:
 | Feld | Default | Bedeutung |
 |---|---|---|
 | `kb.embedding.enabled` | `true` | Ohne Modelldateien automatisch aus |
+| `kb.embedding.warmup` | `true` | Blockierendes Modell-Warmup beim Start (`KB_EMBEDDING_WARMUP`) |
 | `kb.embedding.model` | `multilingual-e5-small` | Cache-Key in `embedding.model` |
 | `kb.embedding.dim` | `384` | Muss zur ONNX-Ausgabe passen |
 | `kb.embedding.model-path` | `${kb.home}/models/multilingual-e5-small.onnx` | ONNX-Datei |

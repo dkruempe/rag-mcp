@@ -32,6 +32,7 @@ kb:
     glossary-max-terms: 12
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
+    warmup: ${KB_EMBEDDING_WARMUP:true}
     model: multilingual-e5-small
     dim: 384
     model-path: ${kb.home}/models/multilingual-e5-small.onnx

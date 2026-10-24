@@ -2,7 +2,7 @@ package org.example.kb.config;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,21 +12,32 @@ import org.junit.jupiter.api.Test;
 class EmbeddingWarmupTest {
 
     private final EmbeddingService embeddings = mock(EmbeddingService.class);
+    private final KbProperties properties = new KbProperties();
 
     @Test
-    void warmsTheModelAsynchronouslyWhenAvailable() {
+    void warmsTheModelSynchronouslyWhenAvailable() {
         when(embeddings.available()).thenReturn(true);
 
-        new EmbeddingWarmup(embeddings).warmUpAsync();
+        new EmbeddingWarmup(embeddings, properties).warmUp();
 
-        verify(embeddings, timeout(2000)).queryVector("warmup");
+        verify(embeddings, times(1)).queryVector("warmup");
     }
 
     @Test
     void doesNothingWhenTheModelIsMissing() {
         when(embeddings.available()).thenReturn(false);
 
-        new EmbeddingWarmup(embeddings).warmUpAsync();
+        new EmbeddingWarmup(embeddings, properties).warmUp();
+
+        verify(embeddings, never()).queryVector("warmup");
+    }
+
+    @Test
+    void doesNothingWhenWarmupIsDisabled() {
+        when(embeddings.available()).thenReturn(true);
+        properties.getEmbedding().setWarmup(false);
+
+        new EmbeddingWarmup(embeddings, properties).warmUp();
 
         verify(embeddings, never()).queryVector("warmup");
     }
