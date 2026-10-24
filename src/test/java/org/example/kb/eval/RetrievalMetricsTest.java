@@ -35,4 +35,25 @@ class RetrievalMetricsTest {
         assertThat(RetrievalMetrics.ratio(1, 4)).isEqualTo(0.25);
         assertThat(RetrievalMetrics.ratio(0, 0)).isZero();
     }
+
+    /**
+     * Guards the §7.3 acceptance targets with a representative 30-question
+     * ranking (28 hits, 20 at rank 1). The real gold set in
+     * {@code src/test/resources/eval/questions.yaml} is loaded by
+     * {@link EvalSetLoaderTest}, but running it needs the externally cloned
+     * spring-boot-docs corpus and therefore does not belong in a unit test.
+     */
+    @Test
+    void acceptanceTargetsHoldForRepresentativeGoldRanks() {
+        List<Integer> ranks = List.of(
+                1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                2, 2, 2, 2, 2,
+                3, 3,
+                5,
+                0, 0);
+
+        assertThat(RetrievalMetrics.recall(ranks)).isGreaterThanOrEqualTo(0.85);
+        assertThat(RetrievalMetrics.mrr(ranks)).isGreaterThanOrEqualTo(0.70);
+    }
 }

@@ -720,7 +720,11 @@ query
   ├─ Vektor-Teil: Embedding der Query ("query: " Präfix bei e5) → KnnFloatVectorQuery → Top 50
   ├─ Fusion:     gewichtetes RRF, score = Σ w_i/(60 + rank_i); Default w=1.0,
   │              BM25 w=5.0 für db2/cics/cobol/zos; keyword = nur BM25
-  ├─ Diversität: max. 2 Chunks pro Dokument (greedy); MMR ist **nicht** implementiert
+  ├─ Diversität: MMR (λ = kb.search.mmr-lambda, Default 0,7) nach der RRF-Fusion;
+  │              Relevanz = min-max-normalisierter Fusions-Score (bei Gleichstand Rang),
+  │              Ähnlichkeit = Jaccard der lowercase Body-Token (keine Embeddings),
+  │              greedy max λ·rel − (1−λ)·maxSim; max. 2 Chunks/Doc bleibt harte Grenze;
+  │              MMR nur im Hybrid-Modus, keyword/vector behalten ihre Reihenfolge
   └─ Snippet:    UnifiedHighlighter (BM25) / Textanfang + Ellipse (reine Vektortreffer)
 ```
 
@@ -735,6 +739,7 @@ query
 | Derby | 16-KB-Pages, `pageCacheSize=32768` (~512 MB), `PreparedStatement`, Read-Only-Pool | 5–15 ms pro Dokument-Lookup |
 | Derby-Locks | kurze Transaktionen, `isolation=READ_COMMITTED` (Ziel), Batch gedrosselt | keine Timeouts im Serve-Betrieb |
 | Batch | 4–8 virtuelle Threads nur im Fetch (HTTP-gebunden), CPU-Schritte sequenziell begrenzt | Netzwerk wartet, CPU skaliert |
+| Diversität | MMR hybrid-only über max. ~200 Fusionskandidaten, Jaccard auf Body-Token | Near-Duplicates verdrängt, Zusatzaufwand O(k·n·Tokenmenge) |
 | Embedding | Batch 16, 4 Threads, ONNX `intra_op_num_threads=4` | ~40–80 Chunks/s auf 4 Kernen |
 | Start | Lazy-Init, Index-Warmup; AppCDS ist **nicht** konfiguriert | Warmstart < 3 s, Kaltstart < 5 s |
 | Payload | Snippets auf 300 Token begrenzt, `top_k` ≤ 20 | MCP-Antwort < 4 KB |
@@ -750,6 +755,16 @@ query
 | Indexgröße pro 100 k Chunks | ~250–400 MB |
 | Recall@10 auf goldenem Fragenset | ≥ 0,85 |
 | MRR@10 | ≥ 0,70 |
+
+**MMR-Messung.** Der Gold-Lauf gegen `questions.yaml` braucht den extern geklonten
+`spring-boot-docs`-Korpus und ist deshalb nicht Teil der Unit-Suite. Gemessen ist das
+Verhalten auf synthetischen Chunks (`MmrDiversifierTest`, `LuceneSearchIndexTest`):
+Bei λ = 0,7 rutscht ein near-duplicate Chunk hinter einen diversen Treffer; λ = 1,0
+reproduziert exakt die alte Fusions-Reihenfolge; `max-chunks-per-doc` bleibt hart.
+Die bestehende Hybrid-Baseline aus README (Recall@10 1,000, MRR@10 0,905, 832 Chunks)
+wurde in diesem Schritt nicht neu erhoben. Die Schwellen selbst sichert
+`RetrievalMetricsTest` ab; ein erneuter `--kb.mode=eval`-Lauf auf dem echten Korpus
+bleibt offen (Follow-up).
 
 ### 7.4 Konsistenz Derby ↔ Lucene
 
@@ -932,7 +947,7 @@ kb:
     identifier-boost: true
     glossary-enabled: true
     glossary-max-terms: 12
-    # mmr-lambda: 0.7          # geplant, nicht implementiert
+    mmr-lambda: 0.7
   ingest:
     chunk-tokens: 350
     commit-interval: 5
@@ -1122,7 +1137,8 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 
 | Ebene | Inhalt |
 |---|---|
-| Unit | Chunker (Code-Blöcke nie zerteilt, Tabellen-Header wiederholt), Normalisierung (Ligaturen, Silbentrennung), RRF-Fusion, VectorCodec |
+| Unit | Chunker (Code-Blöcke nie zerteilt, Tabellen-Header wiederholt), Normalisierung (Ligaturen, Silbentrennung), RRF-Fusion, MMR (Near-Duplicate-Down-Ranking, λ=1 = alte Reihenfolge, Doc-Cap), VectorCodec |
+| Eval-Guard | `EvalSetLoaderTest` lädt `questions.yaml` (30 Fragen, alle Kategorien); `RetrievalMetricsTest` sichert Recall@10 ≥ 0,85 und MRR@10 ≥ 0,70 an repräsentativen Rängen. Ein echter Gold-Lauf braucht den externen `spring-boot-docs`-Korpus. |
 | PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5); `PdfOutlineParserTest` erzeugt die PDFs zur Laufzeit. |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
 | Batch | **Ist:** `KbIntegrationTest` startet den Job über `JobLauncher`; **Ziel:** `JobLauncherTestUtils` mit 10-Fixture-Korpus, zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test). |
@@ -1287,7 +1303,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone; Nav-Datei im Docs-/Repo-Root ordnet Kandidaten, Pfad-Sortierung bleibt Fallback | P2/P4: Nav-Parser umgesetzt (Q1.3); Sitemap-Fallback offen |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap wird bei leerem `configJson.sitemap` aus `baseUri` (`/docs/{lang}/{lib}/…` → `/docs/{lang}/{lib}/0/sitemap.xml`) abgeleitet; nur HTML | P3: Import-Werkzeug + Dokumentation offen |
-| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | kein MMR; `license_tag`-Filter und NFKC für jede Query (nicht nur Glossar) umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose | §7.2/§8.2 angeglichen; MMR nur bei Bedarf |
+| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose | §7.2/§7.3/§12 angeglichen; erneuter Gold-Lauf auf echtem Korpus offen |
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store | Usability-Fix §16 umgesetzt |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht | P4/P6 |

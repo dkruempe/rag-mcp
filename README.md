@@ -306,6 +306,7 @@ Wichtige Felder:
 | `kb.search.rrf-bm25-weight` | `1.0` | BM25-Gewicht in der Fusion (Default) |
 | `kb.search.rrf-bm25-weights` | leer | Produkt-Overrides, z. B. `db2: 5.0` |
 | `kb.search.rrf-vector-weight` | `1.0` | Vektor-Gewicht in der Fusion |
+| `kb.search.mmr-lambda` | `0.7` | MMR-Diversität im Hybrid-Modus; `1.0` = reine Fusions-Reihenfolge |
 
 Messwert auf 4 Kernen: ~7 Chunks/s für 350-Token-Passagen; 832 Chunks ≈ 2 min beim ersten
 Rebuild, danach Cache-Treffer in Millisekunden. Der int8-Stack braucht ~300 MB zusätzlich.

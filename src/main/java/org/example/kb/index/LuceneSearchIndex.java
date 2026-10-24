@@ -50,10 +50,13 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>{@code keyword}: BM25 with identifier boost (v1 behaviour)</li>
  *   <li>{@code vector}: cosine KNN only</li>
- *   <li>{@code hybrid}: BM25 top-N + KNN top-N fused with RRF</li>
+ *   <li>{@code hybrid}: BM25 top-N + KNN top-N fused with RRF, then re-ranked
+ *       with MMR ({@code kb.search.mmr-lambda}) for diversity</li>
  * </ul>
  *
- * A missing query vector degrades hybrid/vector to keyword.
+ * MMR is intentionally hybrid-only: keyword and pure vector modes keep their
+ * rank order and only apply the per-document chunk cap. A missing query vector
+ * degrades hybrid/vector to keyword.
  */
 @Component
 public class LuceneSearchIndex implements SearchIndex {
@@ -255,20 +258,26 @@ public class LuceneSearchIndex implements SearchIndex {
                 bm25Weight(request),
                 properties.getSearch().getRrfVectorWeight());
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
-        Map<Long, Integer> perDocument = new HashMap<>();
-        List<SearchHit> hits = new ArrayList<>();
+        List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(fused.size());
         for (Map.Entry<Long, Double> entry : fused.entrySet()) {
-            if (hits.size() >= request.topK()) {
-                break;
-            }
             Candidate candidate = byChunkId.get(entry.getKey());
-            if (candidate == null || capReached(perDocument, candidate.docId())) {
-                continue;
+            if (candidate != null) {
+                mmrCandidates.add(new MmrDiversifier.Candidate(candidate.chunkId(),
+                        candidate.docId(), entry.getValue(),
+                        candidate.document().get(LuceneFields.BODY)));
             }
+        }
+        List<Long> diversified = MmrDiversifier.select(mmrCandidates,
+                properties.getSearch().getMmrLambda(),
+                properties.getSearch().getMaxChunksPerDoc(),
+                request.topK());
+        List<SearchHit> hits = new ArrayList<>(diversified.size());
+        for (Long chunkId : diversified) {
+            Candidate candidate = byChunkId.get(chunkId);
             String snippet = candidate.snippetQuery() == null
                     ? snippets.fallback(candidate.document())
                     : snippets.extract(candidate.document(), candidate.scoreDoc(), candidate.snippetQuery());
-            hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet, entry.getValue()));
+            hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet, fused.get(chunkId)));
         }
         return new SearchOutcome(hits, fused.size(), "hybrid");
     }

@@ -21,6 +21,7 @@ kb:
       cics: 5.0
       cobol: 5.0
       zos: 5.0
+    mmr-lambda: ${KB_SEARCH_MMR_LAMBDA:0.7}
     max-chunks-per-doc: 2
     snippet-tokens: 300
     identifier-boost: true

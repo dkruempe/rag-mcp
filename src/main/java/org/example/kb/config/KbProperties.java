@@ -235,6 +235,7 @@ public class KbProperties {
         private double rrfBm25Weight = 1.0;
         private double rrfVectorWeight = 1.0;
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
+        private double mmrLambda = 0.7;
         private int maxChunksPerDoc = 2;
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
@@ -289,6 +290,14 @@ public class KbProperties {
             this.rrfBm25Weights = rrfBm25Weights == null
                     ? new LinkedHashMap<>()
                     : new LinkedHashMap<>(rrfBm25Weights);
+        }
+
+        public double getMmrLambda() {
+            return mmrLambda;
+        }
+
+        public void setMmrLambda(double mmrLambda) {
+            this.mmrLambda = mmrLambda;
         }
 
         public int getMaxChunksPerDoc() {

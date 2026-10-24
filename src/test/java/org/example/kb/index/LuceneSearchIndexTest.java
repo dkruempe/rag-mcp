@@ -19,12 +19,17 @@ class LuceneSearchIndexTest {
     Path tempDir;
 
     private LuceneSearchIndex index() {
+        return index(0.7);
+    }
+
+    private LuceneSearchIndex index(double mmrLambda) {
         KbProperties properties = new KbProperties();
         properties.getIndex().setPath(tempDir.resolve("lucene").toString());
         properties.getIndex().setCommitIntervalDocs(100);
         properties.getSearch().setBm25TopK(50);
         properties.getSearch().setVectorTopK(50);
         properties.getSearch().setRrfK(60);
+        properties.getSearch().setMmrLambda(mmrLambda);
         properties.getSearch().setMaxChunksPerDoc(2);
         properties.getEmbedding().setDim(DIM);
         return new LuceneSearchIndex(properties);
@@ -148,6 +153,53 @@ class LuceneSearchIndexTest {
             assertThat(result.mode()).isEqualTo("hybrid");
             assertThat(result.hits()).extracting(hit -> hit.docId())
                     .containsExactlyInAnyOrder(1L, 2L);
+        }
+    }
+
+    @Test
+    void hybridMmrDownRanksNearDuplicateChunksBeforeTopK() throws Exception {
+        try (LuceneSearchIndex index = index(0.5)) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive table lock", "db2", 1, 2,
+                            new float[] {1f, 0f, 0f}),
+                    chunk(11L, 2L, "LOCK TABLE", "Manual > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive table lock", "db2", 3, 4,
+                            new float[] {0.99f, 0.01f, 0f}),
+                    chunk(12L, 3L, "Email", "Manual > Email",
+                            "configure the mail sender host and port", "db2", 5, 6,
+                            new float[] {0f, 0f, 1f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 2, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(hit -> hit.docId()).containsExactly(1L, 3L);
+        }
+    }
+
+    @Test
+    void hybridMmrLambdaOneKeepsFusedOrder() throws Exception {
+        try (LuceneSearchIndex index = index(1.0)) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive table lock", "db2", 1, 2,
+                            new float[] {1f, 0f, 0f}),
+                    chunk(11L, 2L, "LOCK TABLE", "Manual > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive table lock", "db2", 3, 4,
+                            new float[] {0.99f, 0.01f, 0f}),
+                    chunk(12L, 3L, "Email", "Manual > Email",
+                            "configure the mail sender host and port", "db2", 5, 6,
+                            new float[] {0f, 0f, 1f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 2, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.hits()).extracting(hit -> hit.docId()).containsExactly(1L, 2L);
         }
     }
 
