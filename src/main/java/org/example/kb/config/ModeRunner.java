@@ -8,6 +8,7 @@ import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
 import org.example.kb.index.IndexMaintenanceService;
+import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.BackupService;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
@@ -68,6 +69,16 @@ public class ModeRunner {
                 case "status" -> runStatus(false);
                 case "doctor" -> runStatus(true);
                 case "retry-failed" -> runRetryFailed();
+                // KbApplication dispatches these before Spring so they work while a
+                // serve process holds the lock; the cases keep the mode contract in
+                // one place and serve direct callers/tests.
+                case "init" -> OnboardingCli.init(Path.of(properties.getHome()),
+                        properties.getMcp().getHost(), properties.getMcp().getPort(), System.out);
+                case "connect" -> OnboardingCli.connect(properties.getMcp().getHost(),
+                        properties.getMcp().getPort(), properties.getMcp().getToken(),
+                        Path.of(properties.getHome()), System.out);
+                case "probe" -> OnboardingCli.probe(properties.getMcp().getHost(),
+                        properties.getMcp().getPort(), System.out);
                 case "stdio" -> {
                     log.info("MCP stdio mode active");
                     stopLatch.await();

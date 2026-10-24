@@ -101,7 +101,9 @@ Scheduler oder Admin-Tool), nicht als separater Prozess.
 `serve` startet den Daemon, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`,
 `doctor` und `retry-failed` laufen als eigener, nicht-web Prozess (`ModeRunner`). Diese Modi
 setzen voraus, dass der Daemon **gestoppt** ist; andernfalls scheitert Derby mit `XSDB6`. Ein
-In-Process-Scheduler ist noch nicht implementiert.
+In-Process-Scheduler ist noch nicht implementiert. Ausnahme: `init`, `connect` und `probe`
+werden in `KbApplication` **vor** Spring und ohne Instanz-Lock ausgeführt; `probe` ist damit
+auch bei laufendem `serve` nutzbar, und `init`/`connect` berühren Derby nicht.
 
 **Folgen.**
 - Ingestion läuft, während der MCP-Server antwortet → kurze Batch-Transaktionen, Batch-Schreiblast
@@ -259,6 +261,9 @@ nachpflegen. Für einen Daemon mit Stdio-Clients unbrauchbar.
 | `status` | `java -jar kb.jar --kb.mode=status` | Status, Gründe und nächster Schritt auf stdout; Exit 0 = READY, 1 = DEGRADED, 2 = DOWN/Fehler |
 | `doctor` | `java -jar kb.jar --kb.mode=doctor` | wie `status`, zusätzlich konkrete Hinweise zu Logs, Derby und Rebuild |
 | `retry-failed` | `java -jar kb.jar --kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING`, zugehörige `skipped_item` werden resolved; Exit 0 auch bei 0 Treffern |
+| `init` | `java -jar kb.jar --kb.mode=init --kb.home=<dir>` | Layout, kommentierte `application.yml` und Demo-Korpus; idempotent, überschreibt nichts; kein Derby/Lock |
+| `connect` | `java -jar kb.jar --kb.mode=connect --kb.home=<dir>` | druckt OpenCode-/Claude-Snippets mit aufgelöstem Host/Port/Token; schreibt keine Client-Config |
+| `probe` | `java -jar kb.jar --kb.mode=probe --kb.mcp.port=8080` | `GET /actuator/health`; Exit 0 = gesund, 1 = nicht erreichbar/ungesund; kein MCP-Handshake, kein Derby |
 
 **Ein-JVM-Regel.** `serve` und die Nicht-Web-Modi dürfen nicht gleichzeitig auf dasselbe
 Derby-Verzeichnis zugreifen. Ein zweiter Prozess scheitert mit `XSDB6`; das ist kein Bug,
@@ -916,7 +921,7 @@ enthalten Originaltexte bzw. Suchanfragen; Aufbewahrung und Löschung sind zu re
 ```yaml
 kb:
   home: ${KB_HOME:./data}
-  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio | status | doctor | retry-failed
+  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio | status | doctor | retry-failed | init | connect | probe
   db:
     url: jdbc:derby:${kb.home}/derby/kb;create=true
     network-server:
@@ -1282,16 +1287,26 @@ Schritt?
 Skips setzen `FAILED` und landen sichtbar in `skipped_item`; `retry-failed` macht sie erneut
 versuchbar. Zusätzlich ist `schema_version` mit Fail-fast eingeführt.
 
+**Stand Q2.4 (Onboarding + Statusseite):** `--kb.mode=init` legt das KB_HOME-Layout, eine
+kommentierte `application.yml` (nur wenn sie fehlt) und ein Demo-Korpus aus drei HTML-Seiten
+an; der Lauf ist idempotent und überschreibt keine Datei. `--kb.mode=connect` druckt die
+OpenCode- und Claude-Desktop-Snippets aus aufgelöstem Host/Port/Token, schreibt aber keine
+Client-Konfiguration. `--kb.mode=probe` prüft `GET /actuator/health` ohne MCP-Handshake und
+liefert bei nicht erreichbarem Server eine klare Meldung mit Exit 1. Alle drei Modi werden
+vor Spring ausgeführt und brauchen weder Derby noch den Instanz-Lock. Die read-only
+Statusseite (`/` und `/status`) rendert `RuntimeStatusService` plus `StatsService` als
+statisches, HTML-escaptes HTML – ohne JavaScript, CDN oder Thymeleaf.
+
 **Priorisierte Reihenfolge:**
 
 | Prio | Inhalt |
 |---|---|
 | P0 | Statusmodell (`kb status`/`doctor`, MCP `kb_health`), Silent-Success-Fixes, Quellen-Autorität, Schema-Versionierung, Single-Instance-Schutz |
-| P1 | `kb init` + Demo-Korpus, `kb connect` + `kb probe` für OpenCode/Claude |
+| P1 | **umgesetzt (Q2.4):** `kb init` + Demo-Korpus, `kb connect` + `kb probe` für OpenCode/Claude |
 | P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
 | P3 | Source-Preflight/Preview, Ingest-Digest, Retry nur fehlgeschlagene Dokumente |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
-| P5 | Read-only-UI (Woche 2 des nächsten Schnitts), danach Admin-UI, zuletzt `jpackage`-Paketierung |
+| P5 | **Q2.4:** read-only Statusseite (`/`, `/status`) umgesetzt; Dashboard, Suche und Dokumentansicht offen, danach Admin-UI, zuletzt `jpackage`-Paketierung |
 
 **Nächster Schnitt:** zwei Wochen. Woche 1: Status/Doctor, Silent-Success-Fixes,
 Single-Instance, Quellen-Autorität, `schema_version`. Woche 2: `kb init`, Demo-Korpus,
@@ -1322,7 +1337,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store | Usability-Fix §16 umgesetzt |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
-| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed` | entspricht; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11 dokumentiert |
+| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
 | A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |
 

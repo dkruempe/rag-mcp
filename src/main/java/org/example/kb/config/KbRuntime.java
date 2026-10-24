@@ -27,7 +27,7 @@ public final class KbRuntime {
     private static final PrintStream DEFAULT_OUT = System.out;
     private static final List<String> KNOWN_MODES = List.of(
             "serve", "batch", "rebuild-index", "backup", "eval", "stdio", "status", "doctor",
-            "retry-failed");
+            "retry-failed", "init", "connect", "probe");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
 
     /** Held for the JVM lifetime so the OS lock is never released early. */
@@ -168,11 +168,8 @@ public final class KbRuntime {
         }, "kb-instance-file"));
     }
 
-    static Integer resolveMcpPort(String[] args) {
-        String value = Arrays.stream(args)
-                .filter(a -> a.startsWith("--kb.mcp.port="))
-                .map(a -> a.substring("--kb.mcp.port=".length()))
-                .findFirst()
+    public static Integer resolveMcpPort(String[] args) {
+        String value = flag(args, "--kb.mcp.port=")
                 .orElseGet(() -> property("KB_MCP_PORT", null));
         if (value == null || value.isBlank()) {
             return null;
@@ -182,6 +179,25 @@ public final class KbRuntime {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /** Host for pre-Spring commands such as {@code probe}; mirrors {@code kb.mcp.host}. */
+    public static String resolveMcpHost(String[] args) {
+        return flag(args, "--kb.mcp.host=")
+                .orElseGet(() -> property("KB_MCP_HOST", "127.0.0.1"));
+    }
+
+    /** Token for {@code connect}; mirrors {@code kb.mcp.token}. */
+    public static String resolveMcpToken(String[] args) {
+        return flag(args, "--kb.mcp.token=")
+                .orElseGet(() -> property("KB_MCP_TOKEN", ""));
+    }
+
+    private static Optional<String> flag(String[] args, String prefix) {
+        return Arrays.stream(args)
+                .filter(a -> a.startsWith(prefix))
+                .map(a -> a.substring(prefix.length()))
+                .findFirst();
     }
 
     private static String property(String key, String defaultValue) {

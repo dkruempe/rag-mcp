@@ -24,7 +24,8 @@ Der durchgängige vertikale Pfad steht:
 - **Evaluation:** Golden-Fragenset (`src/test/resources/eval/questions.yaml`), Eval-Modus mit
   `Recall@K`, `MRR@K`, Latenz und Zitations-Auflösbarkeit, Markdown-/JSON-Report.
 - **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`,
-  `doctor`, `retry-failed`; Health-Endpoint mit ehrlichem `DEGRADED` bei Index-Drift;
+  `doctor`, `retry-failed`, `init`, `connect`, `probe`; Health-Endpoint mit ehrlichem
+  `DEGRADED` bei Index-Drift; read-only Statusseite unter `/` und `/status`;
   Lucene-Rebuild aus Derby mit atomarem Verzeichnis-Swap.
 
 Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Admin-Tool `kb_ingest`.
@@ -34,6 +35,39 @@ Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Admin-Tool `kb_ingest`.
 - JDK 21
 - Maven 3.9+
 - Optional für Vektorsuche: ~130 MB Modell (`scripts/download-model.sh`)
+
+## Onboarding in fünf Minuten
+
+```bash
+mvn package
+
+# 1) Layout, Kommentar-YAML und Demo-Korpus anlegen (idempotent, überschreibt nichts)
+java -jar target/kb.jar --kb.mode=init --kb.home=/tmp/kb-demo
+
+# 2) Demo-Korpus einlesen (die Ausgabe von init nennt den exakten Befehl)
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:/tmp/kb-demo/application.yml \
+  --kb.home=/tmp/kb-demo --kb.mode=batch
+
+# 3) Server starten, dann Client-Snippets und Health prüfen
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:/tmp/kb-demo/application.yml \
+  --kb.home=/tmp/kb-demo
+java -jar target/kb.jar --kb.mode=connect --kb.home=/tmp/kb-demo
+java -jar target/kb.jar --kb.mode=probe
+```
+
+`init` legt `derby/`, `lucene/`, `raw/`, `logs/`, `backup/`, `models/`, drei
+Demo-HTML-Seiten unter `demo-docs/` und eine kommentierte `application.yml` an. Die
+YAML enthält bereits die Quelle `demo` (`HTML_DIR`). `connect` druckt nur die
+OpenCode- und Claude-Desktop-Snippets; es schreibt keine Client-Konfiguration.
+`probe` ruft `GET /actuator/health` ab, braucht keinen MCP-Handshake und funktioniert
+auch, während `serve` läuft.
+
+Die Statusseite ist unter `http://127.0.0.1:8080/` und `/status` erreichbar:
+read-only, ohne JavaScript und ohne externe Assets. Sie zeigt denselben
+`RuntimeStatusService`-Zustand wie `status`/`doctor`/`kb_health` plus die Zähler aus
+`StatsService`.
 
 ## Schnellstart
 
@@ -381,6 +415,9 @@ Im stdio-Modus bleibt **stdout ausschließlich JSON-RPC**; Logs gehen nach stder
 | `status` | `--kb.mode=status` | Status, Gründe, nächster Schritt; Exit 0/1/2 = READY/DEGRADED/DOWN |
 | `doctor` | `--kb.mode=doctor` | wie `status`, plus konkrete Diagnose-Hinweise |
 | `retry-failed` | `--kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING` und zugehörige `skipped_item` als erledigt markieren; Exit 0 auch bei 0 Treffern |
+| `init` | `--kb.mode=init [--kb.home=<dir>]` | Layout, kommentierte `application.yml` und Demo-Korpus anlegen; idempotent, überschreibt nichts |
+| `connect` | `--kb.mode=connect [--kb.home=<dir>]` | OpenCode- und Claude-Desktop-Snippets drucken (`host`/`port`/`token` aus Flags, Env, Defaults); schreibt keine Client-Config |
+| `probe` | `--kb.mode=probe [--kb.mcp.host=<host>] [--kb.mcp.port=<port>]` | `GET /actuator/health`, Exit 0 = erreichbar/gesund, 1 = nicht erreichbar oder ungesund; kein MCP-Handshake |
 
 Betrieb, Backup/Restore-Drill, Index-Rebuild, Logs und Health-Checks:
 [docs/OPERATIONS.md](docs/OPERATIONS.md).
@@ -538,7 +575,9 @@ curl http://127.0.0.1:8080/actuator/health
 `index_state.derby_rev`/`max(document.rev)` sowie Chunk-Zahlen. Bei Drift meldet der
 Endpoint `DEGRADED` mit Gründen; nicht erreichbare Stores melden `DOWN`. Dieselbe Sicht
 liefern `--kb.mode=status`/`doctor` und das MCP-Tool `kb_health`. Bei Drift:
-`--kb.mode=rebuild-index`.
+`--kb.mode=rebuild-index`. Dieselbe Sicht zeigt die read-only Statusseite unter
+`http://127.0.0.1:8080/` bzw. `/status` (ohne JavaScript, ohne externe Assets); `probe`
+prüft sie per HTTP, ohne MCP-Handshake.
 
 Backup: Derby online sichern, Lucene **nicht** mitsichern. Nach einem Restore den Index mit
 `--kb.mode=rebuild-index` neu aufbauen.

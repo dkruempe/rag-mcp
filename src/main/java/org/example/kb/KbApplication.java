@@ -1,11 +1,13 @@
 package org.example.kb;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Optional;
 
 import org.example.kb.config.KbRuntime;
 import org.example.kb.config.KbInstanceLockException;
 import org.example.kb.config.ModeRunner;
+import org.example.kb.onboarding.OnboardingCli;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -34,6 +36,13 @@ public class KbApplication {
             return;
         }
 
+        // Onboarding is deliberately dispatched before Spring: it must not require
+        // Derby, and probe must also work while serve holds the instance lock.
+        if (OnboardingCli.isOfflineMode(mode)) {
+            System.exit(runOfflineMode(mode, args));
+            return;
+        }
+
         try {
             KbRuntime.prepare(args);
         } catch (KbInstanceLockException e) {
@@ -54,6 +63,19 @@ public class KbApplication {
             int code = SpringApplication.exit(context, () -> exitCode);
             System.exit(code);
         }
+    }
+
+    private static int runOfflineMode(String mode, String[] args) {
+        Path home = Path.of(KbRuntime.resolveHome(args));
+        String host = KbRuntime.resolveMcpHost(args);
+        int port = Optional.ofNullable(KbRuntime.resolveMcpPort(args)).orElse(8080);
+        String token = KbRuntime.resolveMcpToken(args);
+        return switch (mode) {
+            case "init" -> OnboardingCli.init(home, host, port, System.out);
+            case "connect" -> OnboardingCli.connect(host, port, token, home, System.out);
+            case "probe" -> OnboardingCli.probe(host, port, System.out);
+            default -> 2;
+        };
     }
 
     private static void printModeError(String message) {
