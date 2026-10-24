@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.example.kb.domain.IndexState;
 import org.example.kb.domain.SourceSummary;
+import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
@@ -23,15 +24,18 @@ public class StatsService {
     private final IndexStateRepository indexState;
     private final QueryLogRepository queryLog;
     private final SearchIndex index;
+    private final EmbeddingService embeddings;
 
     public StatsService(DocumentRepository documents, ChunkRepository chunks, SourceRepository sources,
-            IndexStateRepository indexState, QueryLogRepository queryLog, SearchIndex index) {
+            IndexStateRepository indexState, QueryLogRepository queryLog, SearchIndex index,
+            EmbeddingService embeddings) {
         this.documents = documents;
         this.chunks = chunks;
         this.sources = sources;
         this.indexState = indexState;
         this.queryLog = queryLog;
         this.index = index;
+        this.embeddings = embeddings;
     }
 
     public KbStats stats() {
@@ -51,6 +55,9 @@ public class StatsService {
                 state.updatedAt(),
                 Instant.now(),
                 queryLog.count(),
+                embeddings.available() ? embeddings.cachedCount() : 0,
+                embeddings.modelId(),
+                embeddings.available(),
                 sources.findAllSummaries());
     }
 
@@ -63,6 +70,9 @@ public class StatsService {
             Instant indexedAt,
             Instant retrievedAt,
             long queryCount,
+            long embeddedChunks,
+            String embeddingModel,
+            boolean embeddingAvailable,
             List<SourceSummary> sources) {
     }
 }

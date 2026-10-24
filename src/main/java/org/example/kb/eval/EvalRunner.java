@@ -1,0 +1,340 @@
+package org.example.kb.eval;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+import java.util.stream.Collectors;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.SearchHit;
+import org.example.kb.domain.SearchRequest;
+import org.example.kb.domain.SearchResult;
+import org.example.kb.domain.SourceRecord;
+import org.example.kb.search.DocumentService;
+import org.example.kb.search.SearchService;
+import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SourceRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+
+/**
+ * Runs the gold question set against the live index: resolves each expected
+ * document from Derby, searches with the same {@link SearchService} the MCP
+ * tool uses, and reports Recall@K, MRR@K, latency and citation resolvability.
+ *
+ * <p>Questions whose expected document cannot be resolved are reported as
+ * invalid and excluded from the metrics; they almost always mean the corpus is
+ * missing or the gold set drifted.
+ */
+@Service
+public class EvalRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(EvalRunner.class);
+
+    private final EvalSetLoader loader;
+    private final SourceRepository sources;
+    private final DocumentRepository documents;
+    private final ChunkRepository chunks;
+    private final SearchService searchService;
+    private final DocumentService documentService;
+    private final KbProperties properties;
+
+    public EvalRunner(EvalSetLoader loader, SourceRepository sources, DocumentRepository documents,
+            ChunkRepository chunks, SearchService searchService, DocumentService documentService,
+            KbProperties properties) {
+        this.loader = loader;
+        this.sources = sources;
+        this.documents = documents;
+        this.chunks = chunks;
+        this.searchService = searchService;
+        this.documentService = documentService;
+        this.properties = properties;
+    }
+
+    public EvalReport runAndWrite(Path evalFile) throws IOException {
+        EvalReport report = run(evalFile);
+        Path outputDir = outputDir();
+        Files.createDirectories(outputDir);
+        Path json = outputDir.resolve("eval-report.json");
+        Path markdown = outputDir.resolve("eval-report.md");
+
+        ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+        mapper.writeValue(json.toFile(), report);
+        Files.writeString(markdown, report.renderMarkdown());
+
+        log.info("Eval report written to {} and {}", markdown.toAbsolutePath(), json.toAbsolutePath());
+        return report;
+    }
+
+    public EvalReport run(Path evalFile) {
+        EvalQuestionSet questionSet = loader.load(evalFile);
+        int topK = Math.max(1, properties.getEval().getTopK());
+        int snippetTokens = Math.max(40, properties.getEval().getSnippetTokens());
+        String mode = properties.getEval().getMode() == null
+                ? "keyword"
+                : properties.getEval().getMode().strip().toLowerCase(java.util.Locale.ROOT);
+
+        Map<String, Resolution> resolutions = new HashMap<>();
+        List<EvalReport.QuestionResult> results = new ArrayList<>();
+        List<Integer> validRanks = new ArrayList<>();
+        List<Long> latencies = new ArrayList<>();
+        long citationChecked = 0;
+        long citationResolvable = 0;
+        long termChecked = 0;
+        long termMatched = 0;
+        String effectiveMode = mode;
+
+        for (EvalQuestion question : questionSet.questions()) {
+            Resolution resolution = resolutions.computeIfAbsent(
+                    resolutionKey(question), key -> resolve(question));
+            if (!resolution.valid()) {
+                results.add(invalid(question, resolution.reason()));
+                continue;
+            }
+
+            long start = System.nanoTime();
+            SearchResult result = searchService.search(new SearchRequest(
+                    question.question(), topK, mode, null, null, snippetTokens));
+            effectiveMode = result.mode();
+            long latencyMs = (System.nanoTime() - start) / 1_000_000;
+
+            int rank = HitMatcher.firstMatchingRank(
+                    result.hits(), resolution.docIds(), question.headingContains());
+            SearchHit matched = rank > 0 ? result.hits().get(rank - 1) : null;
+            String top1Title = result.hits().isEmpty() ? null : result.hits().get(0).title();
+
+            Boolean citationOk = null;
+            if (matched != null) {
+                citationChecked++;
+                citationOk = documentService.get(matched.docId(), null, 200).isPresent();
+                if (citationOk) {
+                    citationResolvable++;
+                }
+            }
+
+            boolean termsCheckedHere = !question.mustContainTerms().isEmpty();
+            boolean termsFound = false;
+            if (termsCheckedHere && matched != null) {
+                termChecked++;
+                String text = chunks.findById(matched.chunkId())
+                        .map(ChunkRecord::text)
+                        .orElse(matched.snippet());
+                termsFound = HitMatcher.containsAllTerms(text, question.mustContainTerms());
+                if (termsFound) {
+                    termMatched++;
+                }
+            }
+
+            validRanks.add(rank);
+            latencies.add(latencyMs);
+            results.add(new EvalReport.QuestionResult(
+                    question.id(),
+                    question.question(),
+                    question.category().slug(),
+                    question.expectedDescription(),
+                    rank > 0 ? EvalReport.Status.HIT : EvalReport.Status.MISS,
+                    null,
+                    rank,
+                    matched == null ? null : matched.docId(),
+                    matched == null ? null : matched.title(),
+                    matched == null ? null : matched.headingPath(),
+                    top1Title,
+                    latencyMs,
+                    citationOk,
+                    termsCheckedHere,
+                    termsFound));
+        }
+
+        int invalidCount = results.size() - validRanks.size();
+        return new EvalReport(
+                Instant.now().toString(),
+                evalFile.toString(),
+                topK,
+                effectiveMode,
+                questionSet.questions().size(),
+                validRanks.size(),
+                invalidCount,
+                RetrievalMetrics.recall(validRanks),
+                RetrievalMetrics.mrr(validRanks),
+                RetrievalMetrics.percentile(latencies, 50),
+                RetrievalMetrics.percentile(latencies, 95),
+                citationChecked,
+                citationResolvable,
+                termChecked,
+                termMatched,
+                categoryMetrics(results),
+                List.copyOf(results));
+    }
+
+    private Path outputDir() {
+        String configured = properties.getEval().getOutputDir();
+        if (configured != null && !configured.isBlank()) {
+            return Path.of(configured).toAbsolutePath().normalize();
+        }
+        return Path.of(properties.getHome(), "eval").toAbsolutePath().normalize();
+    }
+
+    private static EvalReport.QuestionResult invalid(EvalQuestion question, String reason) {
+        return new EvalReport.QuestionResult(
+                question.id(),
+                question.question(),
+                question.category().slug(),
+                question.expectedDescription(),
+                EvalReport.Status.INVALID,
+                reason,
+                0,
+                null,
+                null,
+                null,
+                null,
+                0,
+                null,
+                !question.mustContainTerms().isEmpty(),
+                false);
+    }
+
+    private Resolution resolve(EvalQuestion question) {
+        Optional<SourceRecord> source = sources.findByName(question.source());
+        if (source.isEmpty()) {
+            return Resolution.invalid("unknown source '" + question.source() + "'");
+        }
+        if (question.externalId() != null) {
+            Optional<DocumentRecord> document = documents.findBySourceAndExternalId(
+                    source.get().id(), question.externalId());
+            if (document.isEmpty()) {
+                return resolveBySuffix(question, source.get());
+            }
+            if (document.get().status() != DocumentStatus.ACTIVE) {
+                return Resolution.invalid("expected document is " + document.get().status()
+                        + ": " + question.externalId());
+            }
+            return Resolution.valid(Set.of(document.get().id()));
+        }
+
+        Pattern pattern;
+        try {
+            pattern = Pattern.compile(question.titleRegex(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        } catch (PatternSyntaxException e) {
+            return Resolution.invalid("invalid title_regex: " + e.getDescription());
+        }
+        Set<Long> ids = documents.findActiveBySource(source.get().id()).stream()
+                .filter(document -> document.title() != null && pattern.matcher(document.title()).find())
+                .map(DocumentRecord::id)
+                .collect(Collectors.toUnmodifiableSet());
+        if (ids.isEmpty()) {
+            return Resolution.invalid("title_regex matched no active document in source '"
+                    + question.source() + "': " + question.titleRegex());
+        }
+        return Resolution.valid(ids);
+    }
+
+    /**
+     * The stored external id of a Git source is repository-relative, so it
+     * contains the configured {@code subdir}. Gold sets should not depend on
+     * that layout: if the exact id is missing, accept a unique path-suffix
+     * match. Ambiguous suffixes are reported instead of guessed.
+     */
+    private Resolution resolveBySuffix(EvalQuestion question, SourceRecord source) {
+        String suffix = normalizePath(question.externalId());
+        List<DocumentRecord> matches = documents.findActiveBySource(source.id()).stream()
+                .filter(document -> pathMatches(document.externalId(), suffix))
+                .toList();
+        if (matches.isEmpty()) {
+            return Resolution.invalid("external_id not found in source '"
+                    + question.source() + "': " + question.externalId());
+        }
+        if (matches.size() > 1) {
+            return Resolution.invalid("ambiguous external_id suffix in source '"
+                    + question.source() + "': " + question.externalId()
+                    + " matches " + matches.size() + " documents");
+        }
+        return Resolution.valid(Set.of(matches.get(0).id()));
+    }
+
+    private static boolean pathMatches(String storedId, String suffix) {
+        if (storedId == null || suffix.isEmpty()) {
+            return false;
+        }
+        String stored = normalizePath(storedId);
+        return stored.equals(suffix) || stored.endsWith("/" + suffix);
+    }
+
+    private static String normalizePath(String value) {
+        if (value == null) {
+            return "";
+        }
+        String normalized = value.replace('\\', '/').strip();
+        while (normalized.startsWith("./")) {
+            normalized = normalized.substring(2);
+        }
+        while (normalized.startsWith("/")) {
+            normalized = normalized.substring(1);
+        }
+        return normalized;
+    }
+
+    private static List<EvalReport.CategoryMetrics> categoryMetrics(
+            List<EvalReport.QuestionResult> results) {
+        Map<String, List<Integer>> ranksByCategory = new LinkedHashMap<>();
+        for (EvalQuestion.Category category : EvalQuestion.Category.values()) {
+            ranksByCategory.put(category.slug(), new ArrayList<>());
+        }
+        for (EvalReport.QuestionResult result : results) {
+            if (result.status() != EvalReport.Status.INVALID) {
+                ranksByCategory.computeIfAbsent(result.category(), key -> new ArrayList<>())
+                        .add(result.rank());
+            }
+        }
+        List<EvalReport.CategoryMetrics> metrics = new ArrayList<>();
+        for (Map.Entry<String, List<Integer>> entry : ranksByCategory.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                continue;
+            }
+            metrics.add(new EvalReport.CategoryMetrics(
+                    entry.getKey(),
+                    entry.getValue().size(),
+                    RetrievalMetrics.recall(entry.getValue()),
+                    RetrievalMetrics.mrr(entry.getValue())));
+        }
+        return List.copyOf(metrics);
+    }
+
+    private static String resolutionKey(EvalQuestion question) {
+        return question.source() + '\u0000'
+                + (question.externalId() == null ? "" : question.externalId()) + '\u0000'
+                + (question.titleRegex() == null ? "" : question.titleRegex());
+    }
+
+    private record Resolution(Set<Long> docIds, String reason) {
+
+        static Resolution valid(Set<Long> docIds) {
+            return new Resolution(docIds, null);
+        }
+
+        static Resolution invalid(String reason) {
+            return new Resolution(Set.of(), reason);
+        }
+
+        boolean valid() {
+            return reason == null;
+        }
+    }
+}

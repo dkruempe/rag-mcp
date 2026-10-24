@@ -1,0 +1,86 @@
+package org.example.kb.eval;
+
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+/**
+ * One gold-standard retrieval question. The expected answer is identified by a
+ * document (stable source + external id, or a title regex as a fallback) and,
+ * optionally, a section heading. Matching is deliberately section-level: a hit
+ * on the right page but the wrong section does not count.
+ */
+@JsonIgnoreProperties(ignoreUnknown = false)
+public record EvalQuestion(
+        String id,
+        String question,
+        Category category,
+        String source,
+        String externalId,
+        String titleRegex,
+        String headingContains,
+        List<String> mustContainTerms) {
+
+    public enum Category {
+        IDENTIFIER("identifier"),
+        NATURAL_EN("en-natural"),
+        PARAPHRASE_DE("de-paraphrase");
+
+        private final String slug;
+
+        Category(String slug) {
+            this.slug = slug;
+        }
+
+        @JsonValue
+        public String slug() {
+            return slug;
+        }
+
+        @JsonCreator
+        public static Category from(String value) {
+            if (value == null) {
+                return null;
+            }
+            String normalized = value.strip().toLowerCase(java.util.Locale.ROOT);
+            for (Category category : values()) {
+                if (category.slug.equals(normalized) || category.name().equalsIgnoreCase(normalized)) {
+                    return category;
+                }
+            }
+            throw new IllegalArgumentException("Unknown category '" + value
+                    + "' (expected identifier, en-natural or de-paraphrase)");
+        }
+    }
+
+    public EvalQuestion {
+        if (question == null || question.isBlank()) {
+            throw new IllegalArgumentException("question is required");
+        }
+        category = category == null ? Category.NATURAL_EN : category;
+        if (source == null || source.isBlank()) {
+            throw new IllegalArgumentException("source is required");
+        }
+        boolean hasExternalId = externalId != null && !externalId.isBlank();
+        boolean hasTitleRegex = titleRegex != null && !titleRegex.isBlank();
+        if (hasExternalId == hasTitleRegex) {
+            throw new IllegalArgumentException(
+                    "exactly one of external_id or title_regex is required");
+        }
+        headingContains = blankToNull(headingContains);
+        mustContainTerms = mustContainTerms == null ? List.of() : List.copyOf(mustContainTerms);
+    }
+
+    public String expectedDescription() {
+        return externalId != null ? externalId : "title ~ /" + titleRegex + "/";
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.strip();
+    }
+}

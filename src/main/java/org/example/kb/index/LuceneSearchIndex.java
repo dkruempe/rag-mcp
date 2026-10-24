@@ -8,7 +8,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -26,6 +28,7 @@ import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.queryparser.classic.QueryParser;
 import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.search.KnnFloatVectorQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.SearcherManager;
@@ -41,8 +44,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Lucene 10 adapter. BM25 only in v1: the index is a derived store, never the
- * source of truth. All writes come from the ingest job or a rebuild from Derby.
+ * Lucene 10 adapter. Derby remains the source of truth; the index holds BM25
+ * fields plus an optional HNSW vector per chunk. Modes:
+ *
+ * <ul>
+ *   <li>{@code keyword}: BM25 with identifier boost (v1 behaviour)</li>
+ *   <li>{@code vector}: cosine KNN only</li>
+ *   <li>{@code hybrid}: BM25 top-N + KNN top-N fused with RRF</li>
+ * </ul>
+ *
+ * A missing query vector degrades hybrid/vector to keyword.
  */
 @Component
 public class LuceneSearchIndex implements SearchIndex {
@@ -53,6 +64,7 @@ public class LuceneSearchIndex implements SearchIndex {
     private final KbProperties properties;
     private final Analyzer analyzer;
     private final int commitIntervalDocs;
+    private final int vectorDim;
 
     private Directory directory;
     private IndexWriter writer;
@@ -64,6 +76,7 @@ public class LuceneSearchIndex implements SearchIndex {
         this.path = Path.of(properties.getIndex().getPath()).toAbsolutePath().normalize();
         this.analyzer = createAnalyzer();
         this.commitIntervalDocs = Math.max(100, properties.getIndex().getCommitIntervalDocs());
+        this.vectorDim = Math.max(1, properties.getEmbedding().getDim());
         try {
             open();
         } catch (IOException e) {
@@ -75,6 +88,11 @@ public class LuceneSearchIndex implements SearchIndex {
     @Override
     public synchronized void indexChunks(List<IndexedChunk> chunks) throws IOException {
         for (IndexedChunk chunk : chunks) {
+            if (chunk.hasVector() && chunk.vector().length != vectorDim) {
+                throw new IllegalArgumentException("Chunk " + chunk.chunkId() + " has vector dim "
+                        + chunk.vector().length + " but kb.embedding.dim=" + vectorDim
+                        + "; run --kb.mode=rebuild-index");
+            }
             writer.updateDocument(new Term(LuceneFields.ID, Long.toString(chunk.chunkId())),
                     LuceneDocumentFactory.toDocument(chunk));
         }
@@ -109,44 +127,182 @@ public class LuceneSearchIndex implements SearchIndex {
 
     @Override
     public SearchOutcome search(SearchRequest request) throws IOException {
+        return search(request, null);
+    }
+
+    @Override
+    public SearchOutcome search(SearchRequest request, float[] queryVector) throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
         try {
-            LuceneQueryFactory queryFactory = new LuceneQueryFactory(analyzer, properties);
-            Query query = queryFactory.build(request, QueryParser.Operator.AND);
-            TopDocs topDocs = searcher.search(query, candidatePool(request));
-            if (topDocs.scoreDocs.length == 0) {
-                query = queryFactory.build(request, QueryParser.Operator.OR);
-                topDocs = searcher.search(query, candidatePool(request));
+            LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties);
+            boolean vectorUsable = queryVector != null && queryVector.length == vectorDim;
+            String mode = effectiveMode(request.mode(), vectorUsable);
+            try {
+                return switch (mode) {
+                    case "vector" -> vectorOnly(searcher, request, queryVector, queries);
+                    case "hybrid" -> hybrid(searcher, request, queryVector, queries);
+                    default -> keywordOnly(searcher, request, queries);
+                };
+            } catch (IllegalArgumentException e) {
+                // Upgrade path: an index built before vectors existed, or a model
+                // with a different dimension. Keyword still works; rebuild fixes it.
+                log.warn("Vector search unavailable ({}); falling back to keyword", e.getMessage());
+                return keywordOnly(searcher, request, queries);
             }
-
-            SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer,
-                    request.maxSnippetTokens());
-            StoredFields storedFields = searcher.storedFields();
-
-            Map<Long, Integer> perDocument = new HashMap<>();
-            List<SearchHit> hits = new ArrayList<>();
-            for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
-                if (hits.size() >= request.topK()) {
-                    break;
-                }
-                Document doc = storedFields.document(scoreDoc.doc);
-                long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
-                int seen = perDocument.getOrDefault(docId, 0);
-                if (seen >= Math.max(1, properties.getSearch().getMaxChunksPerDoc())) {
-                    continue;
-                }
-                perDocument.put(docId, seen + 1);
-                hits.add(toHit(doc, scoreDoc, snippets, query));
-            }
-            return new SearchOutcome(hits, topDocs.totalHits.value());
         } finally {
             searcherManager.release(searcher);
         }
     }
 
-    private SearchHit toHit(Document doc, ScoreDoc scoreDoc, SnippetExtractor snippets, Query query)
+    private static String effectiveMode(String requested, boolean vectorUsable) {
+        String mode = requested == null ? "keyword" : requested.strip().toLowerCase(Locale.ROOT);
+        if (!vectorUsable) {
+            return "keyword";
+        }
+        return switch (mode) {
+            case "vector", "hybrid" -> mode;
+            default -> "keyword";
+        };
+    }
+
+    private SearchOutcome keywordOnly(IndexSearcher searcher, SearchRequest request,
+            LuceneQueryFactory queries) throws IOException {
+        Query query = queries.build(request, QueryParser.Operator.AND);
+        TopDocs topDocs = searcher.search(query, candidatePool(request));
+        if (topDocs.scoreDocs.length == 0) {
+            query = queries.build(request, QueryParser.Operator.OR);
+            topDocs = searcher.search(query, candidatePool(request));
+        }
+        return new SearchOutcome(hitsFromBm25(searcher, request, query, topDocs),
+                topDocs.totalHits.value(), "keyword");
+    }
+
+    private SearchOutcome vectorOnly(IndexSearcher searcher, SearchRequest request,
+            float[] queryVector, LuceneQueryFactory queries) throws IOException {
+        int k = vectorK(request);
+        KnnFloatVectorQuery knn = new KnnFloatVectorQuery(
+                LuceneFields.VECTOR, queryVector, k, queries.filter(request));
+        TopDocs topDocs = searcher.search(knn, k);
+        if (topDocs.scoreDocs.length == 0) {
+            return keywordOnly(searcher, request, queries);
+        }
+
+        SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
+        StoredFields storedFields = searcher.storedFields();
+        Map<Long, Integer> perDocument = new HashMap<>();
+        List<SearchHit> hits = new ArrayList<>();
+        for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
+            if (hits.size() >= request.topK()) {
+                break;
+            }
+            Document doc = storedFields.document(scoreDoc.doc);
+            long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
+            if (capReached(perDocument, docId)) {
+                continue;
+            }
+            hits.add(toHit(doc, scoreDoc, snippets.fallback(doc), scoreDoc.score));
+        }
+        return new SearchOutcome(hits, topDocs.totalHits.value(), "vector");
+    }
+
+    private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
+            LuceneQueryFactory queries) throws IOException {
+        Query bm25Query = queries.build(request, QueryParser.Operator.AND);
+        TopDocs bm25 = searcher.search(bm25Query, candidatePool(request));
+        if (bm25.scoreDocs.length == 0) {
+            bm25Query = queries.build(request, QueryParser.Operator.OR);
+            bm25 = searcher.search(bm25Query, candidatePool(request));
+        }
+
+        int vectorK = vectorK(request);
+        KnnFloatVectorQuery knn = new KnnFloatVectorQuery(
+                LuceneFields.VECTOR, queryVector, vectorK, queries.filter(request));
+        TopDocs vector = searcher.search(knn, vectorK);
+        if (vector.scoreDocs.length == 0) {
+            return new SearchOutcome(hitsFromBm25(searcher, request, bm25Query, bm25),
+                    bm25.totalHits.value(), "keyword");
+        }
+
+        StoredFields storedFields = searcher.storedFields();
+        Map<Long, Candidate> byChunkId = new LinkedHashMap<>();
+        List<Long> bm25Order = new ArrayList<>();
+        for (ScoreDoc scoreDoc : bm25.scoreDocs) {
+            Candidate candidate = candidate(storedFields, scoreDoc, bm25Query);
+            if (byChunkId.putIfAbsent(candidate.chunkId(), candidate) == null) {
+                bm25Order.add(candidate.chunkId());
+            }
+        }
+        List<Long> vectorOrder = new ArrayList<>();
+        for (ScoreDoc scoreDoc : vector.scoreDocs) {
+            Candidate candidate = candidate(storedFields, scoreDoc, null);
+            // Keep the BM25 candidate for snippets (it has query terms).
+            byChunkId.putIfAbsent(candidate.chunkId(), candidate);
+            vectorOrder.add(candidate.chunkId());
+        }
+
+        int rrfK = Math.max(1, properties.getSearch().getRrfK());
+        Map<Long, Double> fused = RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
+                properties.getSearch().getRrfBm25Weight(),
+                properties.getSearch().getRrfVectorWeight());
+        SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
+        Map<Long, Integer> perDocument = new HashMap<>();
+        List<SearchHit> hits = new ArrayList<>();
+        for (Map.Entry<Long, Double> entry : fused.entrySet()) {
+            if (hits.size() >= request.topK()) {
+                break;
+            }
+            Candidate candidate = byChunkId.get(entry.getKey());
+            if (candidate == null || capReached(perDocument, candidate.docId())) {
+                continue;
+            }
+            String snippet = candidate.snippetQuery() == null
+                    ? snippets.fallback(candidate.document())
+                    : snippets.extract(candidate.document(), candidate.scoreDoc(), candidate.snippetQuery());
+            hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet, entry.getValue()));
+        }
+        return new SearchOutcome(hits, fused.size(), "hybrid");
+    }
+
+    private List<SearchHit> hitsFromBm25(IndexSearcher searcher, SearchRequest request, Query query,
+            TopDocs topDocs) throws IOException {
+        SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
+        StoredFields storedFields = searcher.storedFields();
+        Map<Long, Integer> perDocument = new HashMap<>();
+        List<SearchHit> hits = new ArrayList<>();
+        for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
+            if (hits.size() >= request.topK()) {
+                break;
+            }
+            Document doc = storedFields.document(scoreDoc.doc);
+            long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
+            if (capReached(perDocument, docId)) {
+                continue;
+            }
+            String snippet = snippets.extract(doc, scoreDoc, query);
+            hits.add(toHit(doc, scoreDoc, snippet, scoreDoc.score));
+        }
+        return hits;
+    }
+
+    private boolean capReached(Map<Long, Integer> perDocument, long docId) {
+        int seen = perDocument.getOrDefault(docId, 0);
+        if (seen >= Math.max(1, properties.getSearch().getMaxChunksPerDoc())) {
+            return true;
+        }
+        perDocument.put(docId, seen + 1);
+        return false;
+    }
+
+    private Candidate candidate(StoredFields storedFields, ScoreDoc scoreDoc, Query snippetQuery)
             throws IOException {
-        String snippet = snippets.extract(doc, scoreDoc, query);
+        Document doc = storedFields.document(scoreDoc.doc);
+        return new Candidate(
+                Long.parseLong(doc.get(LuceneFields.ID)),
+                Long.parseLong(doc.get(LuceneFields.DOC_ID)),
+                doc, scoreDoc, snippetQuery);
+    }
+
+    private SearchHit toHit(Document doc, ScoreDoc scoreDoc, String snippet, double score) {
         return new SearchHit(
                 Long.parseLong(doc.get(LuceneFields.ID)),
                 Long.parseLong(doc.get(LuceneFields.DOC_ID)),
@@ -158,7 +314,7 @@ public class LuceneSearchIndex implements SearchIndex {
                 doc.get(LuceneFields.LICENSE_TAG),
                 doc.get(LuceneFields.LANG),
                 doc.get(LuceneFields.HEADING_PATH),
-                scoreDoc.score,
+                score,
                 snippet,
                 intField(doc, LuceneFields.LINE_START),
                 intField(doc, LuceneFields.LINE_END));
@@ -166,6 +322,11 @@ public class LuceneSearchIndex implements SearchIndex {
 
     private int candidatePool(SearchRequest request) {
         return Math.min(200, Math.max(request.topK() * 6, properties.getSearch().getBm25TopK()));
+    }
+
+    private int vectorK(SearchRequest request) {
+        return Math.min(1000, Math.max(request.topK(),
+                Math.max(1, properties.getSearch().getVectorTopK())));
     }
 
     @Override
@@ -193,6 +354,11 @@ public class LuceneSearchIndex implements SearchIndex {
                 IndexWriter tempWriter = new IndexWriter(tempDirectory, writerConfig())) {
             source.forEachBatch(chunks -> {
                 for (IndexedChunk chunk : chunks) {
+                    if (chunk.hasVector() && chunk.vector().length != vectorDim) {
+                        throw new IllegalArgumentException("Chunk " + chunk.chunkId()
+                                + " has vector dim " + chunk.vector().length
+                                + " but kb.embedding.dim=" + vectorDim);
+                    }
                     tempWriter.updateDocument(new Term(LuceneFields.ID, Long.toString(chunk.chunkId())),
                             LuceneDocumentFactory.toDocument(chunk));
                 }
@@ -280,5 +446,9 @@ public class LuceneSearchIndex implements SearchIndex {
     @Override
     public synchronized void close() throws IOException {
         closeInternal();
+    }
+
+    private record Candidate(long chunkId, long docId, Document document, ScoreDoc scoreDoc,
+            Query snippetQuery) {
     }
 }

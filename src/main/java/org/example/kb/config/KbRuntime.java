@@ -65,7 +65,7 @@ public final class KbRuntime {
 
     public static boolean isWebMode(String mode) {
         return !"batch".equals(mode) && !"rebuild-index".equals(mode) && !"backup".equals(mode)
-                && !"stdio".equals(mode);
+                && !"eval".equals(mode) && !"stdio".equals(mode);
     }
 
     private static String property(String key, String defaultValue) {

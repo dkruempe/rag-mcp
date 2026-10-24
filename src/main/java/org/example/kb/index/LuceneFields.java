@@ -16,6 +16,7 @@ final class LuceneFields {
     static final String LICENSE_TAG = "license_tag";
     static final String LANG = "lang";
     static final String IDENTIFIERS = "identifiers";
+    static final String VECTOR = "vec";
     static final String ORDINAL = "ord";
     static final String LINE_START = "line_start";
     static final String LINE_END = "line_end";

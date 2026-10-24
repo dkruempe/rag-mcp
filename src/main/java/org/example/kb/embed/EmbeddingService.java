@@ -1,0 +1,127 @@
+package org.example.kb.embed;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.example.kb.domain.IndexedChunk;
+import org.example.kb.store.EmbeddingRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Cache-first embedding service. Identical chunk hashes share one vector across
+ * documents and products; the Derby {@code embedding} table survives Lucene
+ * rebuilds, so re-indexing never re-runs inference for unchanged text.
+ */
+@Service
+public class EmbeddingService {
+
+    private static final Logger log = LoggerFactory.getLogger(EmbeddingService.class);
+
+    private final EmbeddingModel model;
+    private final EmbeddingRepository repository;
+    private volatile boolean queryFailureLogged;
+
+    public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository) {
+        this.model = model;
+        this.repository = repository;
+    }
+
+    public boolean available() {
+        return model.available();
+    }
+
+    public String modelId() {
+        return model.modelId();
+    }
+
+    public int dimension() {
+        return model.dimension();
+    }
+
+    public long cachedCount() {
+        return repository.count(model.modelId());
+    }
+
+    /** Query embedding; empty means keyword-only fallback. */
+    public Optional<float[]> queryVector(String query) {
+        if (!available()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(model.embedQuery(query));
+        } catch (RuntimeException e) {
+            if (!queryFailureLogged) {
+                queryFailureLogged = true;
+                log.warn("Query embedding failed, falling back to keyword: {}", e.getMessage());
+            }
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Attaches vectors to chunks, reading the cache first and embedding only
+     * hashes that are missing. Chunks without a hash are returned unchanged.
+     */
+    public List<IndexedChunk> withVectors(List<IndexedChunk> chunks) {
+        if (chunks.isEmpty() || !available()) {
+            return chunks;
+        }
+        Map<String, float[]> byHash = new HashMap<>();
+        Map<String, String> missingTexts = new LinkedHashMap<>();
+        List<String> missingHashes = new ArrayList<>();
+
+        for (IndexedChunk chunk : chunks) {
+            if (chunk.hasVector() || chunk.chunkHash() == null || chunk.chunkHash().isBlank()) {
+                continue;
+            }
+            float[] cached = byHash.get(chunk.chunkHash());
+            if (cached == null) {
+                cached = repository.find(chunk.chunkHash(), model.modelId()).orElse(null);
+            }
+            if (cached != null) {
+                byHash.put(chunk.chunkHash(), cached);
+            } else if (!missingTexts.containsKey(chunk.chunkHash())) {
+                missingTexts.put(chunk.chunkHash(), chunk.body());
+                missingHashes.add(chunk.chunkHash());
+            }
+        }
+
+        if (!missingHashes.isEmpty()) {
+            if (missingHashes.size() >= 100) {
+                log.info("Embedding {} chunks with {} (this may take a while)",
+                        missingHashes.size(), model.modelId());
+            }
+            List<float[]> vectors;
+            try {
+                vectors = model.embedPassages(new ArrayList<>(missingTexts.values()));
+            } catch (RuntimeException e) {
+                log.error("Embedding failed, indexing without vectors: {}", e.getMessage(), e);
+                return chunks;
+            }
+            if (vectors.size() != missingHashes.size()) {
+                throw new IllegalStateException("Embedding model returned " + vectors.size()
+                        + " vectors for " + missingHashes.size() + " passages");
+            }
+            for (int i = 0; i < missingHashes.size(); i++) {
+                String hash = missingHashes.get(i);
+                float[] vector = vectors.get(i);
+                repository.save(hash, model.modelId(), vector);
+                byHash.put(hash, vector);
+            }
+            log.debug("Embedded {} new chunks ({} cached)", missingHashes.size(), byHash.size());
+        }
+
+        List<IndexedChunk> result = new ArrayList<>(chunks.size());
+        for (IndexedChunk chunk : chunks) {
+            float[] vector = chunk.chunkHash() == null ? null : byHash.get(chunk.chunkHash());
+            result.add(vector == null ? chunk : chunk.withVector(vector));
+        }
+        return result;
+    }
+}

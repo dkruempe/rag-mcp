@@ -26,6 +26,8 @@
         <jsoup.version>1.23.2</jsoup.version>
         <jgit.version>7.8.0.202609011348-r</jgit.version>
         <commonmark.version>0.31.0</commonmark.version>
+        <onnxruntime.version>1.31.0</onnxruntime.version>
+        <djl.version>0.39.0</djl.version>
     </properties>
 
     <dependencies>
@@ -116,6 +118,24 @@
             <groupId>org.eclipse.jgit</groupId>
             <artifactId>org.eclipse.jgit</artifactId>
             <version>${jgit.version}</version>
+        </dependency>
+
+        <!-- Evaluation question sets (YAML) -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+        </dependency>
+
+        <!-- Embeddings (v2 vector search) -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>${onnxruntime.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.djl.huggingface</groupId>
+            <artifactId>tokenizers</artifactId>
+            <version>${djl.version}</version>
         </dependency>
 
         <!-- Markdown rendering, then reuse the HTML parser -->

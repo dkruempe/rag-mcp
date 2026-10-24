@@ -19,8 +19,10 @@ public class KbProperties {
     private Index index = new Index();
     private Search search = new Search();
     private Ingest ingest = new Ingest();
+    private Embedding embedding = new Embedding();
     private Mcp mcp = new Mcp();
     private Admin admin = new Admin();
+    private Eval eval = new Eval();
     private List<SourceDefinition> sources = new ArrayList<>();
 
     public String getHome() {
@@ -103,6 +105,14 @@ public class KbProperties {
         this.ingest = ingest;
     }
 
+    public Embedding getEmbedding() {
+        return embedding;
+    }
+
+    public void setEmbedding(Embedding embedding) {
+        this.embedding = embedding;
+    }
+
     public Mcp getMcp() {
         return mcp;
     }
@@ -117,6 +127,14 @@ public class KbProperties {
 
     public void setAdmin(Admin admin) {
         this.admin = admin;
+    }
+
+    public Eval getEval() {
+        return eval;
+    }
+
+    public void setEval(Eval eval) {
+        this.eval = eval;
     }
 
     public List<SourceDefinition> getSources() {
@@ -210,6 +228,10 @@ public class KbProperties {
 
     public static class Search {
         private int bm25TopK = 50;
+        private int vectorTopK = 50;
+        private int rrfK = 60;
+        private double rrfBm25Weight = 1.0;
+        private double rrfVectorWeight = 1.0;
         private int maxChunksPerDoc = 2;
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
@@ -220,6 +242,38 @@ public class KbProperties {
 
         public void setBm25TopK(int bm25TopK) {
             this.bm25TopK = bm25TopK;
+        }
+
+        public int getVectorTopK() {
+            return vectorTopK;
+        }
+
+        public void setVectorTopK(int vectorTopK) {
+            this.vectorTopK = vectorTopK;
+        }
+
+        public int getRrfK() {
+            return rrfK;
+        }
+
+        public void setRrfK(int rrfK) {
+            this.rrfK = rrfK;
+        }
+
+        public double getRrfBm25Weight() {
+            return rrfBm25Weight;
+        }
+
+        public void setRrfBm25Weight(double rrfBm25Weight) {
+            this.rrfBm25Weight = rrfBm25Weight;
+        }
+
+        public double getRrfVectorWeight() {
+            return rrfVectorWeight;
+        }
+
+        public void setRrfVectorWeight(double rrfVectorWeight) {
+            this.rrfVectorWeight = rrfVectorWeight;
         }
 
         public int getMaxChunksPerDoc() {
@@ -295,6 +349,108 @@ public class KbProperties {
         }
     }
 
+    public static class Embedding {
+        private boolean enabled = true;
+        private String model = "multilingual-e5-small";
+        private int dim = 384;
+        private String modelPath = "./data/models/multilingual-e5-small.onnx";
+        private String tokenizerPath = "./data/models/tokenizer.json";
+        private String queryPrefix = "query: ";
+        private String passagePrefix = "passage: ";
+        private int maxTokens = 512;
+        private int batchSize = 16;
+        private int threads = 4;
+        private int padTokenId = 1;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getModel() {
+            return model;
+        }
+
+        public void setModel(String model) {
+            this.model = model;
+        }
+
+        public int getDim() {
+            return dim;
+        }
+
+        public void setDim(int dim) {
+            this.dim = dim;
+        }
+
+        public String getModelPath() {
+            return modelPath;
+        }
+
+        public void setModelPath(String modelPath) {
+            this.modelPath = modelPath;
+        }
+
+        public String getTokenizerPath() {
+            return tokenizerPath;
+        }
+
+        public void setTokenizerPath(String tokenizerPath) {
+            this.tokenizerPath = tokenizerPath;
+        }
+
+        public String getQueryPrefix() {
+            return queryPrefix;
+        }
+
+        public void setQueryPrefix(String queryPrefix) {
+            this.queryPrefix = queryPrefix;
+        }
+
+        public String getPassagePrefix() {
+            return passagePrefix;
+        }
+
+        public void setPassagePrefix(String passagePrefix) {
+            this.passagePrefix = passagePrefix;
+        }
+
+        public int getMaxTokens() {
+            return maxTokens;
+        }
+
+        public void setMaxTokens(int maxTokens) {
+            this.maxTokens = maxTokens;
+        }
+
+        public int getBatchSize() {
+            return batchSize;
+        }
+
+        public void setBatchSize(int batchSize) {
+            this.batchSize = batchSize;
+        }
+
+        public int getThreads() {
+            return threads;
+        }
+
+        public void setThreads(int threads) {
+            this.threads = threads;
+        }
+
+        public int getPadTokenId() {
+            return padTokenId;
+        }
+
+        public void setPadTokenId(int padTokenId) {
+            this.padTokenId = padTokenId;
+        }
+    }
+
     public static class Mcp {
         private String transport = "streamable-http";
         private String host = "127.0.0.1";
@@ -361,6 +517,54 @@ public class KbProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+    }
+
+    public static class Eval {
+        private String file = "src/test/resources/eval/questions.yaml";
+        private int topK = 10;
+        private int snippetTokens = 1000;
+        private String mode = "keyword";
+        private String outputDir;
+
+        public String getFile() {
+            return file;
+        }
+
+        public void setFile(String file) {
+            this.file = file;
+        }
+
+        public String getMode() {
+            return mode;
+        }
+
+        public void setMode(String mode) {
+            this.mode = mode;
+        }
+
+        public int getTopK() {
+            return topK;
+        }
+
+        public void setTopK(int topK) {
+            this.topK = topK;
+        }
+
+        public int getSnippetTokens() {
+            return snippetTokens;
+        }
+
+        public void setSnippetTokens(int snippetTokens) {
+            this.snippetTokens = snippetTokens;
+        }
+
+        public String getOutputDir() {
+            return outputDir;
+        }
+
+        public void setOutputDir(String outputDir) {
+            this.outputDir = outputDir;
         }
     }
 

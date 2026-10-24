@@ -1,0 +1,53 @@
+package org.example.kb.eval;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+
+import org.example.kb.domain.SearchHit;
+import org.junit.jupiter.api.Test;
+
+class HitMatcherTest {
+
+    private static SearchHit hit(long docId, String heading, String snippet) {
+        return new SearchHit(1L, docId, "Title", "uri", "product", "1.0", "GIT_REPO", "APACHE2",
+                "en", heading, 1.0, snippet, 1, 2);
+    }
+
+    @Test
+    void requiresExpectedDocumentAndHeading() {
+        List<SearchHit> hits = List.of(
+                hit(99L, "Other > LOCK TABLE", "wrong document"),
+                hit(10L, "Manual > Locking", "right document, wrong section"),
+                hit(10L, "Manual > LOCK TABLE", "right document and section"));
+
+        assertThat(HitMatcher.firstMatchingRank(hits, Set.of(10L), "LOCK TABLE")).isEqualTo(3);
+    }
+
+    @Test
+    void withoutHeadingMatchesAtDocumentLevel() {
+        List<SearchHit> hits = List.of(
+                hit(99L, "Other", "x"),
+                hit(10L, "Manual > Anything", "x"));
+
+        assertThat(HitMatcher.firstMatchingRank(hits, Set.of(10L), null)).isEqualTo(2);
+    }
+
+    @Test
+    void returnsZeroWhenNoHitMatches() {
+        assertThat(HitMatcher.firstMatchingRank(
+                List.of(hit(99L, "Other > LOCK TABLE", "x")), Set.of(10L), "LOCK TABLE")).isZero();
+    }
+
+    @Test
+    void headingAndTermMatchingIsCaseAndWhitespaceInsensitive() {
+        List<SearchHit> hits = List.of(hit(10L, "Manual  >  lock   table", "an EXCLUSIVE lock"));
+
+        assertThat(HitMatcher.firstMatchingRank(hits, Set.of(10L), "LOCK TABLE")).isEqualTo(1);
+        assertThat(HitMatcher.containsAllTerms("an EXCLUSIVE lock", List.of("exclusive"))).isTrue();
+        assertThat(HitMatcher.containsAllTerms("an EXCLUSIVE lock", List.of("shared"))).isFalse();
+        assertThat(HitMatcher.containsAllTerms(null, List.of())).isTrue();
+    }
+}

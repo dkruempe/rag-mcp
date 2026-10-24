@@ -13,20 +13,24 @@ Der durchgängige vertikale Pfad steht:
   öffentliche Repos (GitHub/GitLab, AsciiDoc/Markdown/HTML/PDF), Normalisierung,
   struktur-bewusster Chunker, content-addressed Raw-Blobs, Hash-basierte Idempotenz,
   Löschungserkennung.
-- **Suche:** Lucene-10-BM25 mit Identifier-Boost (`SQLCODE -803`, `DFHENTER`, `EXEC CICS …`),
-  Produkt-/Sprachfilter, max. 2 Chunks pro Dokument, Snippets ohne HTML-Tags.
+- **Suche:** Lucene-10 mit BM25 (Identifier-Boost `SQLCODE -803`, `DFHENTER`, `EXEC CICS …`),
+  Produkt-/Sprachfilter, max. 2 Chunks pro Dokument, Snippets ohne HTML-Tags. Optional
+  Vektorsuche (`multilingual-e5-small`, ONNX) und hybride Fusion per RRF.
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats` über Streamable HTTP
   oder stdio. Jeder Treffer hat eine prüfbare Zitation `[doc_id:Lx-Ly]`.
-- **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `stdio`; Health-Endpoint;
+- **Evaluation:** Golden-Fragenset (`src/test/resources/eval/questions.yaml`), Eval-Modus mit
+  `Recall@K`, `MRR@K`, Latenz und Zitations-Auflösbarkeit, Markdown-/JSON-Report.
+- **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`; Health-Endpoint;
   Lucene-Rebuild aus Derby mit atomarem Verzeichnis-Swap.
 
 Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Confluence, IBM-Offline-Import,
-Vektorsuche/Embeddings, Admin-Tool `kb_ingest`, Evaluationsset.
+Admin-Tool `kb_ingest`.
 
 ## Voraussetzungen
 
 - JDK 21
 - Maven 3.9+
+- Optional für Vektorsuche: ~130 MB Modell (`scripts/download-model.sh`)
 
 ## Schnellstart
 
@@ -94,6 +98,57 @@ Hinweis: Antora-Includes (`include-code::`, `partial$...`) werden nicht aufgelö
 Seitentexte selbst werden vollständig indexiert; eingebundene Code-Snippets fehlen. Für
 präzise Code-Fragen später einen Include-Resolver oder Asciidoctor ergänzen.
 
+### Vektorsuche (optional)
+
+Hybride Suche ist additiv: ohne Modell läuft alles wie bisher über BM25. Mit Modell kommen
+`multilingual-e5-small` (384 dim, int8-ONNX) und eine HNSW-Vektorsuche in Lucene dazu.
+Die Query wird mit `query: `, Passagen mit `passage: ` präfixiert; Vektoren werden
+mean-gepoolt und L2-normalisiert.
+
+```bash
+# 1) Modell nach data/models/ laden (~130 MB)
+scripts/download-model.sh
+
+# 2) Index neu bauen: berechnet fehlende Embeddings, schreibt Vektoren, atomarer Swap
+java -jar target/kb.jar --kb.mode=rebuild-index
+
+# 3) Prüfen
+java -jar target/kb.jar --kb.mode=eval --kb.eval.mode=hybrid
+```
+
+Neue oder geänderte Dokumente werden im normalen `batch`-Lauf mit-embedded
+(`indexStep`). Der Embedding-Cache liegt in Derby und überlebt jeden Lucene-Rebuild;
+identische Chunk-Hashes werden über Dokumente und Produkte hinweg geteilt.
+
+| Modus | Verhalten |
+|---|---|
+| `keyword` | BM25 + Identifier-Boost (Default im Eval, Fallback ohne Modell) |
+| `hybrid` | BM25-Top-N + KNN-Top-N, Fusion per RRF; **Default für `kb_search`** |
+| `vector` | nur Cosine-KNN |
+
+Ohne Query-Vektor (Modell fehlt/deaktiviert) fallen `hybrid` und `vector` auf `keyword`
+zurück; `structuredContent.mode` meldet den tatsächlich verwendeten Modus.
+
+Wichtige Felder:
+
+| Feld | Default | Bedeutung |
+|---|---|---|
+| `kb.embedding.enabled` | `true` | Ohne Modelldateien automatisch aus |
+| `kb.embedding.model` | `multilingual-e5-small` | Cache-Key in `embedding.model` |
+| `kb.embedding.dim` | `384` | Muss zur ONNX-Ausgabe passen |
+| `kb.embedding.model-path` | `${kb.home}/models/multilingual-e5-small.onnx` | ONNX-Datei |
+| `kb.embedding.tokenizer-path` | `${kb.home}/models/tokenizer.json` | HF-Tokenizer |
+| `kb.embedding.batch-size` | `16` | Passagen pro ONNX-Lauf |
+| `kb.embedding.threads` | `4` | ONNX `intra_op_num_threads` |
+| `kb.search.vector-top-k` | `50` | KNN-Kandidaten |
+| `kb.search.rrf-k` | `60` | RRF-Rank-Konstante |
+| `kb.search.rrf-bm25-weight` | `0.1` | BM25-Gewicht in der Fusion |
+| `kb.search.rrf-vector-weight` | `1.0` | Vektor-Gewicht in der Fusion |
+
+Messwert auf 4 Kernen: ~7 Chunks/s für 350-Token-Passagen; 832 Chunks ≈ 2 min beim ersten
+Rebuild, danach Cache-Treffer in Millisekunden. Der int8-Stack braucht ~300 MB zusätzlich.
+Modell: `intfloat/multilingual-e5-small` (MIT), ONNX-Konvertierung von `Xenova`.
+
 ### OpenCode
 
 ```jsonc
@@ -129,10 +184,11 @@ Im stdio-Modus bleibt **stdout ausschließlich JSON-RPC**; Logs gehen nach stder
 
 | Modus | Aufruf | Verhalten |
 |---|---|---|
-| `serve` | `java -jar kb.jar` | MCP + HTTP + Scheduler/Admin (admin noch deaktiviert) |
+| `serve` | `java -jar kb.jar` | MCP + HTTP; Admin deaktiviert, kein Scheduler |
 | `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Exit-Code = Job-Status |
 | `rebuild-index` | `--kb.mode=rebuild-index` | Lucene komplett aus Derby neu bauen (atomarer Swap) |
 | `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | `SYSCS_BACKUP_DATABASE`, online |
+| `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen den Live-Index messen |
 | `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
 
 Weitere Batch-Parameter:
@@ -153,6 +209,10 @@ Wichtige Punkte:
   `excludeGlob`, `recursive`.
 - `kb.mcp.transport`: `streamable-http` (Default) oder `stdio`.
 - `kb.mcp.token`: optionaler Bearer-Token für `/mcp`.
+- `kb.eval.file`: Golden-Set (Default `src/test/resources/eval/questions.yaml`),
+  `kb.eval.top-k` (10), `kb.eval.snippet-tokens` (1000), `kb.eval.mode`
+  (`keyword`|`hybrid`|`vector`), `kb.eval.output-dir` (Default `${kb.home}/eval`).
+- `kb.embedding.*`: siehe [Vektorsuche](#vektorsuche-optional).
 
 Derby-Systemproperties (Page Size, Page Cache) setzt `KbRuntime` **vor** dem ersten
 Datenbankzugriff. `derby.storage.pageSize` ist persistent pro Conglomerate.
@@ -164,9 +224,11 @@ src/main/java/org/example/kb/
 ├── config/     Properties, Runtime-Bootstrap, Schema-Bootstrap, ModeRunner, Health
 ├── domain/     Records und Enums (Document, Chunk, SearchHit, NormDoc, …)
 ├── store/      Repository-Ports + JDBC-Adapter (JdbcClient)
-├── index/      SearchIndex-Port, Lucene-Adapter, Identifier, Watermark-Reconciliation
+├── index/      SearchIndex-Port, Lucene-Adapter, BM25/KNN/RRF, Watermark-Reconciliation
+├── embed/      ONNX-e5-Modell, Tokenizer, Embedding-Cache, VectorCodec
 ├── ingest/     Connectoren, HTML/PDF-Parser, Chunker, Batch-Steps
 ├── search/     SearchService, DocumentService, StatsService
+├── eval/       Golden-Set-Loader, Hit-Matching, Metriken, Report
 ├── mcp/        Tool-Katalog, HTTP-/stdio-Transport, Token-Filter
 └── ops/        Backup
 ```
@@ -194,6 +256,87 @@ mvn test
 Enthalten sind Unit-Tests für Chunker, HTML-/PDF-Parser, Lucene-Suche sowie ein
 Spring-Boot-Integrationstest mit In-Memory-Derby: Ingestion, Suche, Zitation,
 MCP-Tool-Aufruf, Idempotenz beim zweiten Lauf, Änderungs- und Löschungspfad.
+Dazu kommen Tests für den Eval-Loader, die Treffer-/Metriklogik und ein
+End-to-End-Eval-Lauf gegen Derby + Lucene.
+
+## Evaluation
+
+Das Golden-Set liegt in [src/test/resources/eval/questions.yaml](src/test/resources/eval/questions.yaml).
+Es misst den Suchpfad, den auch `kb_search` nutzt, gegen den **Live-Index**. Voraussetzung
+ist also ein ingestierter Korpus; bei fehlenden Dokumenten meldet der Lauf `invalid` statt
+still zu nullen.
+
+```bash
+# Korpus laden (Beispiel: Spring-Boot-Dokumentation)
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+  --kb.mode=batch --kb.source=spring-boot-docs
+
+# Messen (keyword | hybrid | vector)
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+  --kb.mode=eval --kb.eval.mode=hybrid
+
+cat data/eval/eval-report.md
+```
+
+Exit-Code: `0` = alle Fragen auflösbar, `2` = mindestens eine Frage ungültig (Quelle oder
+Dokument fehlt), `1` = technischer Fehler.
+
+### Fragenschema
+
+```yaml
+- id: config-import                 # optional, sonst q-01 …
+  question: "How do I load an extra configuration file with spring.config.import?"
+  category: identifier              # identifier | en-natural | de-paraphrase
+  source: spring-boot-docs          # kb.sources[].name
+  external_id: features/external-config.adoc   # ODER title_regex
+  heading_contains: "Importing Additional Data"
+  must_contain_terms: ["spring.config.import"]
+```
+
+- `external_id` wird exakt aufgelöst. Fehlt die exakte ID (z. B. weil `subdir` den
+  Repo-Pfad verändert), akzeptiert der Runner einen **eindeutigen Pfad-Suffix**; mehrdeutige
+  Suffixe sind `invalid`, nicht geraten.
+- `heading_contains` prüft den gespeicherten Heading-Pfad. Ein Treffer auf der richtigen
+  Seite, aber im falschen Abschnitt, zählt **nicht**.
+- `must_contain_terms` wird gegen den vollständigen Chunk-Text geprüft (nicht nur das Snippet)
+  und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
+- Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
+
+### Metriken
+
+- `Recall@K`: Anteil der Fragen, deren erwarteter Abschnitt in den Top K liegt.
+- `MRR@K`: Mittelwert von `1/rank` des ersten korrekten Treffers.
+- `Citation resolvable`: Anteil der korrekten Treffer, die per `kb_get_document` auflösbar sind.
+- Kategorien getrennt ausgewertet: `identifier`, `en-natural`, `de-paraphrase`.
+
+### Baseline (24.10.2026)
+
+Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
+`max-chunks-per-doc = 2`:
+
+| Metrik | keyword | hybrid | vector |
+|---|---|---|---|
+| Recall@10 | 0,833 | 0,967 | 0,967 |
+| MRR@10 | 0,680 | 0,872 | 0,900 |
+| p95-Latenz | 24 ms | ~70 ms | ~60 ms |
+| Citation resolvable | 100 % | 100 % | 100 % |
+
+Aufteilung `identifier` / `en-natural` / `de-paraphrase`:
+
+| Modus | identifier | en-natural | de-paraphrase |
+|---|---|---|---|
+| keyword | 0,900 / 0,820 | 1,000 / 0,758 | 0,600 / 0,461 |
+| hybrid | 1,000 / 1,000 | 1,000 / 0,900 | 0,900 / 0,717 |
+| vector | 1,000 / 0,950 | 1,000 / 0,900 | 0,900 / 0,850 |
+
+Werte als `Recall@10 / MRR@10`. Die deutsche Paraphrase war die Lücke: 0,60 → 0,90.
+`hybrid` gewinnt bei exakten Identifiern (MRR 1,000), `vector` insgesamt leicht
+(MRR 0,900). Default ist `hybrid` mit BM25-Gewicht 0,1; `keyword` bleibt der
+Fallback ohne Modell. Einzelne deutsche Fragen scheitern weiter am 2-Chunk-Limit pro
+Dokument: mit `--kb.search.max-chunks-per-doc=5` erreicht `hybrid` Recall 0,967 /
+MRR 0,861 und `de-paraphrase` 0,900 / 0,683.
 
 ## Betrieb
 
@@ -210,7 +353,10 @@ Backup: Derby online sichern, Lucene **nicht** mitsichern. Nach einem Restore de
 
 ## Bekannte Grenzen (v1)
 
-- Nur Keyword/BM25; `mode=hybrid|vector` fällt bewusst auf `keyword` zurück.
+- Vektorsuche ist optional und braucht einen manuellen Modell-Download; ohne Modell bleibt
+  es bei BM25. Der erste Indexaufbau embedded den gesamten Korpus (CPU-gebunden).
+- Deutsche Paraphrasen erreichen mit Hybrid Recall@10 0,90; einzelne Abschnitte fallen dem
+  2-Chunk-Limit pro Dokument zum Opfer (siehe Evaluation).
 - Connectoren: lokale HTML-/PDF-Verzeichnisse sowie öffentliche Git-Repos. Confluence/IBM folgen.
 - AsciiDoc-Includes/Partials und `include-code` werden ignoriert (Prosa und lokale Blöcke
   werden indexiert). Git-Repos nur per HTTPS (public), kein SSH/Token.

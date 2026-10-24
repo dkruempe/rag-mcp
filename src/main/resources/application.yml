@@ -12,9 +12,25 @@ kb:
     refresh-interval-ms: 1000
   search:
     bm25-top-k: 50
+    vector-top-k: 50
+    rrf-k: 60
+    rrf-bm25-weight: 0.1
+    rrf-vector-weight: 1.0
     max-chunks-per-doc: 2
     snippet-tokens: 300
     identifier-boost: true
+  embedding:
+    enabled: ${KB_EMBEDDING_ENABLED:true}
+    model: multilingual-e5-small
+    dim: 384
+    model-path: ${kb.home}/models/multilingual-e5-small.onnx
+    tokenizer-path: ${kb.home}/models/tokenizer.json
+    query-prefix: "query: "
+    passage-prefix: "passage: "
+    max-tokens: 512
+    batch-size: 16
+    threads: 4
+    pad-token-id: 1
   ingest:
     chunk-tokens: 350
     commit-interval: 5
@@ -30,6 +46,12 @@ kb:
     request-timeout-seconds: 30
   admin:
     enabled: false
+  eval:
+    file: ${KB_EVAL_FILE:src/test/resources/eval/questions.yaml}
+    top-k: 10
+    snippet-tokens: 1000
+    mode: ${KB_EVAL_MODE:keyword}
+    # output-dir defaults to ${kb.home}/eval
   sources: []
 
 spring:

@@ -1,0 +1,241 @@
+package org.example.kb.eval;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.SearchHit;
+import org.example.kb.domain.SearchRequest;
+import org.example.kb.domain.SearchResult;
+import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
+import org.example.kb.search.DocumentService;
+import org.example.kb.search.SearchService;
+import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.SourceRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class EvalRunnerTest {
+
+    @TempDir
+    Path tempDir;
+
+    private SourceRepository sources;
+    private DocumentRepository documents;
+    private ChunkRepository chunks;
+    private SearchService search;
+    private DocumentService documentService;
+    private KbProperties properties;
+    private EvalRunner runner;
+
+    private final SourceRecord source = new SourceRecord(
+            1L, SourceKind.GIT_REPO, "docs", null, "APACHE2", "{}", true, null);
+    private final DocumentRecord lockDoc = document(10L, "a.adoc", "Locking Manual");
+    private final DocumentRecord otherDoc = document(11L, "b.adoc", "Other Manual");
+
+    @BeforeEach
+    void setUp() {
+        sources = mock(SourceRepository.class);
+        documents = mock(DocumentRepository.class);
+        chunks = mock(ChunkRepository.class);
+        search = mock(SearchService.class);
+        documentService = mock(DocumentService.class);
+        properties = new KbProperties();
+        properties.getEval().setOutputDir(tempDir.resolve("eval").toString());
+        runner = new EvalRunner(new EvalSetLoader(), sources, documents, chunks, search,
+                documentService, properties);
+
+        when(sources.findByName("docs")).thenReturn(Optional.of(source));
+        when(documents.findBySourceAndExternalId(1L, "a.adoc")).thenReturn(Optional.of(lockDoc));
+        when(documents.findBySourceAndExternalId(1L, "b.adoc")).thenReturn(Optional.of(otherDoc));
+        when(documentService.get(eq(10L), isNull(), anyInt()))
+                .thenReturn(Optional.of(new DocumentService.DocumentDetail(lockDoc, List.of())));
+        when(chunks.findById(100L)).thenReturn(Optional.of(new org.example.kb.domain.ChunkRecord(
+                100L, 10L, null, 0, "exclusive lock on a table", 10, "hash",
+                org.example.kb.domain.ChunkKind.PROSE, 1, 2)));
+
+        when(search.search(any(SearchRequest.class))).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            if (request.query().toLowerCase().contains("lock")) {
+                return result(request, List.of(
+                        hit(99L, "Other > LOCK TABLE", "wrong"),
+                        hit(10L, "Locking Manual > LOCK TABLE", "lock table statement")));
+            }
+            return result(request, List.of(hit(99L, "Other > Unrelated", "nothing useful")));
+        });
+    }
+
+    @Test
+    void computesRecallMrrAndDiagnosticsAndSkipsInvalidQuestions() throws Exception {
+        Path file = write("""
+                version: 1
+                questions:
+                  - id: hit-second
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                    must_contain_terms: ["exclusive"]
+                  - id: miss
+                    question: "unfindable topic"
+                    category: de-paraphrase
+                    source: docs
+                    external_id: b.adoc
+                  - id: invalid
+                    question: "where is it?"
+                    category: identifier
+                    source: missing
+                    external_id: x.adoc
+                """);
+
+        EvalReport report = runner.run(file);
+
+        assertThat(report.totalQuestions()).isEqualTo(3);
+        assertThat(report.validQuestions()).isEqualTo(2);
+        assertThat(report.invalidQuestions()).isEqualTo(1);
+        assertThat(report.recallAtK()).isEqualTo(0.5);
+        assertThat(report.mrrAtK()).isEqualTo(0.25);
+        assertThat(report.citationChecked()).isEqualTo(1);
+        assertThat(report.citationResolvable()).isEqualTo(1);
+        assertThat(report.termChecked()).isEqualTo(1);
+        assertThat(report.termMatched()).isEqualTo(1);
+        assertThat(report.results()).filteredOn(result -> result.status() == EvalReport.Status.HIT)
+                .singleElement()
+                .satisfies(result -> {
+                    assertThat(result.rank()).isEqualTo(2);
+                    assertThat(result.matchedDocId()).isEqualTo(10L);
+                    assertThat(result.citationOk()).isTrue();
+                });
+        assertThat(report.results()).filteredOn(result -> result.status() == EvalReport.Status.INVALID)
+                .singleElement()
+                .satisfies(result -> assertThat(result.reason()).contains("unknown source"));
+        assertThat(report.categories()).extracting(EvalReport.CategoryMetrics::category)
+                .containsExactlyInAnyOrder("en-natural", "de-paraphrase");
+        verify(search, times(2)).search(any(SearchRequest.class));
+    }
+
+    @Test
+    void writesMarkdownAndJson() throws Exception {
+        Path file = write("""
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                """);
+
+        EvalReport report = runner.runAndWrite(file);
+
+        Path markdown = tempDir.resolve("eval/eval-report.md");
+        Path json = tempDir.resolve("eval/eval-report.json");
+        assertThat(markdown).exists();
+        assertThat(json).exists();
+        assertThat(Files.readString(markdown))
+                .contains("# KB retrieval evaluation")
+                .contains("| Recall@10 | 1.000 |");
+        assertThat(Files.readString(json))
+                .contains("\"recallAtK\" : 1.0")
+                .contains("\"status\" : \"HIT\"");
+        assertThat(report.recallAtK()).isEqualTo(1.0);
+    }
+
+    @Test
+    void titleRegexSelectsExpectedDocuments() throws Exception {
+        when(documents.findActiveBySource(1L)).thenReturn(List.of(lockDoc, otherDoc));
+        Path file = write("""
+                questions:
+                  - question: "How do I lock a table?"
+                    source: docs
+                    title_regex: "Locking.*"
+                    heading_contains: "LOCK TABLE"
+                """);
+
+        EvalReport report = runner.run(file);
+
+        assertThat(report.invalidQuestions()).isZero();
+        assertThat(report.recallAtK()).isEqualTo(1.0);
+    }
+
+    @Test
+    void resolvesExternalIdByUniquePathSuffix() throws Exception {
+        when(documents.findBySourceAndExternalId(1L, "features/a.adoc"))
+                .thenReturn(Optional.empty());
+        when(documents.findActiveBySource(1L)).thenReturn(List.of(
+                document(20L, "documentation/pages/features/a.adoc", "A"),
+                document(21L, "documentation/pages/other.adoc", "Other")));
+        Path file = write("""
+                questions:
+                  - question: "unfindable topic"
+                    source: docs
+                    external_id: features/a.adoc
+                """);
+
+        EvalReport report = runner.run(file);
+
+        assertThat(report.invalidQuestions()).isZero();
+        assertThat(report.results()).singleElement()
+                .satisfies(result -> assertThat(result.status()).isEqualTo(EvalReport.Status.MISS));
+    }
+
+    @Test
+    void rejectsAmbiguousPathSuffix() throws Exception {
+        when(documents.findBySourceAndExternalId(1L, "a.adoc")).thenReturn(Optional.empty());
+        when(documents.findActiveBySource(1L)).thenReturn(List.of(
+                document(20L, "pages/one/a.adoc", "One"),
+                document(21L, "pages/two/a.adoc", "Two")));
+        Path file = write("""
+                questions:
+                  - question: "unfindable topic"
+                    source: docs
+                    external_id: a.adoc
+                """);
+
+        EvalReport report = runner.run(file);
+
+        assertThat(report.invalidQuestions()).isEqualTo(1);
+        assertThat(report.results()).singleElement()
+                .satisfies(result -> assertThat(result.reason()).contains("ambiguous"));
+    }
+
+    private Path write(String yaml) throws Exception {
+        Path file = tempDir.resolve("questions.yaml");
+        Files.writeString(file, yaml);
+        return file;
+    }
+
+    private static SearchResult result(SearchRequest request, List<SearchHit> hits) {
+        return new SearchResult(request.query(), hits, hits.size(), hits.size(), false,
+                request.mode(), Instant.EPOCH);
+    }
+
+    private static SearchHit hit(long docId, String heading, String snippet) {
+        return new SearchHit(docId * 10, docId, "Title", "uri", "product", "1.0", "GIT_REPO", "APACHE2",
+                "en", heading, 1.0, snippet, 1, 2);
+    }
+
+    private static DocumentRecord document(long id, String externalId, String title) {
+        return new DocumentRecord(id, 1L, externalId, "uri", title, "product", "1.0", "en",
+                "text/asciidoc", "APACHE2", "hash", null, null, null, 1L,
+                DocumentStatus.ACTIVE, Instant.EPOCH, Instant.EPOCH);
+    }
+}

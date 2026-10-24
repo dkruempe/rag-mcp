@@ -1,7 +1,10 @@
 package org.example.kb.config;
 
+import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 
+import org.example.kb.eval.EvalReport;
+import org.example.kb.eval.EvalRunner;
 import org.example.kb.index.IndexMaintenanceService;
 import org.example.kb.ops.BackupService;
 import org.slf4j.Logger;
@@ -14,7 +17,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
- * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|stdio}. Web mode
+ * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio}. Web mode
  * (serve) never enters this class.
  */
 @Component
@@ -27,15 +30,18 @@ public class ModeRunner {
     private final KbProperties properties;
     private final IndexMaintenanceService maintenance;
     private final BackupService backupService;
+    private final EvalRunner evalRunner;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
-            KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService) {
+            KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
+            EvalRunner evalRunner) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.properties = properties;
         this.maintenance = maintenance;
         this.backupService = backupService;
+        this.evalRunner = evalRunner;
     }
 
     public int run(String mode) {
@@ -44,6 +50,7 @@ public class ModeRunner {
                 case "batch" -> runBatch();
                 case "rebuild-index" -> runRebuild();
                 case "backup" -> runBackup();
+                case "eval" -> runEval();
                 case "stdio" -> {
                     log.info("MCP stdio mode active");
                     stopLatch.await();
@@ -88,5 +95,17 @@ public class ModeRunner {
         String target = backupService.backup(properties.getBackupDir());
         log.info("Derby backup written to {}", target);
         return 0;
+    }
+
+    private int runEval() throws Exception {
+        Path file = Path.of(properties.getEval().getFile()).toAbsolutePath().normalize();
+        EvalReport report = evalRunner.runAndWrite(file);
+        log.info("Eval ({}): {} questions ({} valid, {} invalid), Recall@{}={}, MRR@{}={}, p95={} ms",
+                report.mode(), report.totalQuestions(), report.validQuestions(),
+                report.invalidQuestions(),
+                report.topK(), String.format(java.util.Locale.ROOT, "%.3f", report.recallAtK()),
+                report.topK(), String.format(java.util.Locale.ROOT, "%.3f", report.mrrAtK()),
+                report.p95LatencyMs());
+        return report.invalidQuestions() > 0 ? 2 : 0;
     }
 }

@@ -1,6 +1,8 @@
 package org.example.kb.index;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.embed.EmbeddingService;
+import org.example.kb.store.ChunkRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -22,10 +24,15 @@ public class IndexCatchUpRunner implements ApplicationRunner {
 
     private final IndexMaintenanceService maintenance;
     private final KbProperties properties;
+    private final ChunkRepository chunks;
+    private final EmbeddingService embeddings;
 
-    public IndexCatchUpRunner(IndexMaintenanceService maintenance, KbProperties properties) {
+    public IndexCatchUpRunner(IndexMaintenanceService maintenance, KbProperties properties,
+            ChunkRepository chunks, EmbeddingService embeddings) {
         this.maintenance = maintenance;
         this.properties = properties;
+        this.chunks = chunks;
+        this.embeddings = embeddings;
     }
 
     @Override
@@ -36,6 +43,10 @@ public class IndexCatchUpRunner implements ApplicationRunner {
         try {
             int indexed = maintenance.catchUp();
             log.info("Startup index reconciliation complete ({} chunks indexed)", indexed);
+            if (embeddings.available() && chunks.count() > 0 && embeddings.cachedCount() == 0) {
+                log.warn("Embedding model is available but no vectors are cached; "
+                        + "run --kb.mode=rebuild-index to enable hybrid search");
+            }
         } catch (Exception e) {
             log.error("Startup index reconciliation failed: {}", e.getMessage(), e);
         }

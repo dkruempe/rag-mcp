@@ -1,0 +1,58 @@
+package org.example.kb.embed;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.example.kb.config.KbProperties;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Real-model smoke test. Skipped when the model has not been downloaded
+ * (see {@code scripts/download-model.sh}), so CI stays offline-friendly.
+ */
+class OnnxEmbeddingModelTest {
+
+    @Test
+    void embedsRelatedPassageCloserThanUnrelatedOne() {
+        Path modelPath = Path.of("data/models/multilingual-e5-small.onnx");
+        Path tokenizerPath = Path.of("data/models/tokenizer.json");
+        assumeTrue(Files.isRegularFile(modelPath) && Files.isRegularFile(tokenizerPath),
+                "embedding model not downloaded");
+
+        KbProperties properties = new KbProperties();
+        properties.getEmbedding().setModelPath(modelPath.toAbsolutePath().toString());
+        properties.getEmbedding().setTokenizerPath(tokenizerPath.toAbsolutePath().toString());
+        properties.getEmbedding().setBatchSize(2);
+
+        try (OnnxEmbeddingModel model = new OnnxEmbeddingModel(properties)) {
+            assertThat(model.available()).isTrue();
+            assertThat(model.dimension()).isEqualTo(384);
+
+            float[] query = model.embedQuery("How do I lock a database table explicitly?");
+            List<float[]> passages = model.embedPassages(List.of(
+                    "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive lock.",
+                    "Sending an email with JavaMailSender and SMTP."));
+
+            assertThat(dot(query, passages.get(0))).isGreaterThan(dot(query, passages.get(1)));
+            assertThat(norm(query)).isCloseTo(1.0, within(1e-4));
+            assertThat(norm(passages.get(0))).isCloseTo(1.0, within(1e-4));
+        }
+    }
+
+    private static double dot(float[] left, float[] right) {
+        double sum = 0.0;
+        for (int i = 0; i < left.length; i++) {
+            sum += (double) left[i] * right[i];
+        }
+        return sum;
+    }
+
+    private static double norm(float[] vector) {
+        return Math.sqrt(dot(vector, vector));
+    }
+}

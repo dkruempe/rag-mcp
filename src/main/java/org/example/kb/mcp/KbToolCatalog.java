@@ -50,9 +50,10 @@ public class KbToolCatalog {
         properties.put("top_k", property("integer", "Maximum number of hits (1-20).", 1, 20, 8));
         properties.put("mode", new LinkedHashMap<>(Map.of(
                 "type", "string",
-                "description", "v1 supports keyword/BM25; hybrid and vector gracefully fall back to keyword.",
+                "description", "keyword (BM25), hybrid (BM25+vector RRF) or vector. "
+                        + "Falls back to keyword when no embedding model is installed.",
                 "enum", List.of("keyword", "hybrid", "vector"),
-                "default", "keyword")));
+                "default", "hybrid")));
         properties.put("product", property("string", "Optional product filter, e.g. db2, cics, spring-boot."));
         properties.put("lang", new LinkedHashMap<>(Map.of(
                 "type", "string",
@@ -82,7 +83,7 @@ public class KbToolCatalog {
                     SearchRequest searchRequest = new SearchRequest(
                             query,
                             intArg(args, "top_k", 8),
-                            stringArgOrDefault(args, "mode", "keyword"),
+                            stringArgOrDefault(args, "mode", "hybrid"),
                             stringArg(args, "product"),
                             stringArg(args, "lang"),
                             intArg(args, "max_snippet_tokens", 300));
@@ -178,9 +179,12 @@ public class KbToolCatalog {
                             Derby revision: %d
                             Lucene generation: %d
                             Indexed at: %s
+                            Embeddings: %d (%s, available=%s)
                             Sources: %d
                             """.formatted(stats.documents(), stats.chunks(), stats.indexedChunks(),
-                            stats.derbyRev(), stats.luceneGen(), stats.indexedAt(), stats.sources().size());
+                            stats.derbyRev(), stats.luceneGen(), stats.indexedAt(),
+                            stats.embeddedChunks(), stats.embeddingModel(), stats.embeddingAvailable(),
+                            stats.sources().size());
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("documents", stats.documents());
                     structured.put("chunks", stats.chunks());
@@ -189,6 +193,9 @@ public class KbToolCatalog {
                     structured.put("lucene_gen", stats.luceneGen());
                     structured.put("indexed_at", stats.indexedAt().toString());
                     structured.put("query_count", stats.queryCount());
+                    structured.put("embedded_chunks", stats.embeddedChunks());
+                    structured.put("embedding_model", stats.embeddingModel());
+                    structured.put("embedding_available", stats.embeddingAvailable());
                     structured.put("sources", stats.sources().stream().map(KbToolCatalog::sourceMap).toList());
                     return success(text, structured);
                 })
@@ -220,7 +227,7 @@ public class KbToolCatalog {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("query", result.query());
         root.put("requested_mode", request.mode());
-        root.put("mode", "keyword");
+        root.put("mode", result.mode());
         root.put("hits", result.hits().stream().map(KbToolCatalog::hitMap).toList());
         root.put("total_matches", result.totalMatches());
         root.put("returned", result.returned());

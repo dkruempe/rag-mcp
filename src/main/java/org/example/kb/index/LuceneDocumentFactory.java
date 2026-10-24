@@ -4,9 +4,11 @@ import java.util.Set;
 
 import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
+import org.apache.lucene.document.KnnFloatVectorField;
 import org.apache.lucene.document.StoredField;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
+import org.apache.lucene.index.VectorSimilarityFunction;
 import org.example.kb.domain.IndexedChunk;
 
 final class LuceneDocumentFactory {
@@ -36,6 +38,10 @@ final class LuceneDocumentFactory {
                 safe(chunk.title()) + " " + safe(chunk.headingPath()) + " " + safe(chunk.body()));
         for (String identifier : identifiers) {
             doc.add(new StringField(LuceneFields.IDENTIFIERS, identifier, Field.Store.NO));
+        }
+        if (chunk.hasVector()) {
+            doc.add(new KnnFloatVectorField(LuceneFields.VECTOR, chunk.vector(),
+                    VectorSimilarityFunction.COSINE));
         }
         return doc;
     }

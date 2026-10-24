@@ -9,9 +9,11 @@ public record SearchResult(
         long totalMatches,
         int returned,
         boolean truncated,
+        String mode,
         Instant retrievedAt) {
 
     public SearchResult {
         hits = List.copyOf(hits);
+        mode = mode == null ? "keyword" : mode;
     }
 }

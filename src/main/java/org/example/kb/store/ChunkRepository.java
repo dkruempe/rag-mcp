@@ -1,6 +1,7 @@
 package org.example.kb.store;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.IndexedChunk;
@@ -12,6 +13,8 @@ public interface ChunkRepository {
     void deleteByDocId(long docId);
 
     List<ChunkRecord> findByDocId(long docId);
+
+    Optional<ChunkRecord> findById(long id);
 
     List<IndexedChunk> findIndexableByDocId(long docId);
 

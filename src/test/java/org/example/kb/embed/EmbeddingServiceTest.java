@@ -1,0 +1,109 @@
+package org.example.kb.embed;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.example.kb.domain.IndexedChunk;
+import org.example.kb.store.EmbeddingRepository;
+import org.junit.jupiter.api.Test;
+
+class EmbeddingServiceTest {
+
+    private static final float[] A = {1f, 0f, 0f};
+    private static final float[] B = {0f, 1f, 0f};
+
+    @Test
+    void embedsOnlyMissingHashesAndStoresThem() {
+        FakeModel model = new FakeModel(List.of(B));
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        when(repository.find("a", "fake")).thenReturn(Optional.of(A));
+        when(repository.find("b", "fake")).thenReturn(Optional.empty());
+        EmbeddingService service = new EmbeddingService(model, repository);
+
+        List<IndexedChunk> result = service.withVectors(List.of(chunk(1L, "a"), chunk(2L, "b")));
+
+        assertThat(result).extracting(IndexedChunk::vector).containsExactly(A, B);
+        verify(repository).save("b", "fake", B);
+        verify(repository, never()).save(eq("a"), eq("fake"), any(float[].class));
+    }
+
+    @Test
+    void deduplicatesIdenticalHashesWithinOneBatch() {
+        FakeModel model = new FakeModel(List.of(A));
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        when(repository.find("a", "fake")).thenReturn(Optional.empty());
+        EmbeddingService service = new EmbeddingService(model, repository);
+
+        List<IndexedChunk> result = service.withVectors(
+                List.of(chunk(1L, "a"), chunk(2L, "a")));
+
+        assertThat(result).extracting(IndexedChunk::vector).containsExactly(A, A);
+        assertThat(model.passageCalls).isEqualTo(1);
+        verify(repository).save("a", "fake", A);
+    }
+
+    @Test
+    void passesThroughWhenModelUnavailable() {
+        FakeModel model = new FakeModel(List.of());
+        model.available = false;
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        EmbeddingService service = new EmbeddingService(model, repository);
+
+        List<IndexedChunk> chunks = List.of(chunk(1L, "a"));
+        assertThat(service.withVectors(chunks)).isSameAs(chunks);
+        assertThat(service.queryVector("anything")).isEmpty();
+    }
+
+    private static IndexedChunk chunk(long id, String hash) {
+        return new IndexedChunk(id, hash, 1L, "uri", "title", "heading", "body", "product", "1.0",
+                "GIT_REPO", "APACHE2", "en", 0, 1, 2, null);
+    }
+
+    private static final class FakeModel implements EmbeddingModel {
+        private final List<float[]> passages;
+        private boolean available = true;
+        private int passageCalls;
+
+        private FakeModel(List<float[]> passages) {
+            this.passages = passages;
+        }
+
+        @Override
+        public String modelId() {
+            return "fake";
+        }
+
+        @Override
+        public int dimension() {
+            return 3;
+        }
+
+        @Override
+        public boolean available() {
+            return available;
+        }
+
+        @Override
+        public float[] embedQuery(String text) {
+            return A;
+        }
+
+        @Override
+        public List<float[]> embedPassages(List<String> texts) {
+            passageCalls++;
+            return passages.subList(0, texts.size());
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+}

@@ -13,6 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 class LuceneSearchIndexTest {
 
+    private static final int DIM = 3;
+
     @TempDir
     Path tempDir;
 
@@ -21,14 +23,23 @@ class LuceneSearchIndexTest {
         properties.getIndex().setPath(tempDir.resolve("lucene").toString());
         properties.getIndex().setCommitIntervalDocs(100);
         properties.getSearch().setBm25TopK(50);
+        properties.getSearch().setVectorTopK(50);
+        properties.getSearch().setRrfK(60);
         properties.getSearch().setMaxChunksPerDoc(2);
+        properties.getEmbedding().setDim(DIM);
         return new LuceneSearchIndex(properties);
     }
 
     private IndexedChunk chunk(long chunkId, long docId, String title, String heading, String body,
             String product, int lineStart, int lineEnd) {
-        return new IndexedChunk(chunkId, docId, "https://example.test/" + docId, title, heading, body,
-                product, "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, lineStart, lineEnd);
+        return chunk(chunkId, docId, title, heading, body, product, lineStart, lineEnd, null);
+    }
+
+    private IndexedChunk chunk(long chunkId, long docId, String title, String heading, String body,
+            String product, int lineStart, int lineEnd, float[] vector) {
+        return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
+                "https://example.test/" + docId, title, heading, body, product, "11.5",
+                "PUBLIC_WEB", "APACHE2", "en", 0, lineStart, lineEnd, vector);
     }
 
     @Test
@@ -47,6 +58,7 @@ class LuceneSearchIndexTest {
             assertThat(lock.hits().get(0).docId()).isEqualTo(1L);
             assertThat(lock.hits().get(0).citation()).isEqualTo("[1:L42-L58]");
             assertThat(lock.hits().get(0).snippet()).doesNotContain("<b>");
+            assertThat(lock.mode()).isEqualTo("keyword");
 
             var filtered = index.search(new SearchRequest(
                     "table", 5, "keyword", "spring-boot", null, 200));
@@ -55,6 +67,91 @@ class LuceneSearchIndexTest {
             var identifier = index.search(new SearchRequest(
                     "SQLCODE -803", 5, "keyword", null, null, 200));
             assertThat(identifier.hits()).isEmpty();
+        }
+    }
+
+    @Test
+    void vectorSearchReturnsNearestChunk() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
+                            "acquire an exclusive table lock", "db2", 1, 2,
+                            new float[] {1f, 0f, 0f}),
+                    chunk(11L, 2L, "Email", "Manual > Email",
+                            "configure the mail sender", "spring-boot", 1, 2,
+                            new float[] {0f, 1f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "Wie sperre ich eine Tabelle?", 5, "vector", null, null, 200),
+                    new float[] {0.99f, 0.01f, 0f});
+
+            assertThat(result.mode()).isEqualTo("vector");
+            assertThat(result.hits()).isNotEmpty();
+            assertThat(result.hits().get(0).docId()).isEqualTo(1L);
+            assertThat(result.hits().get(0).snippet()).contains("exclusive");
+        }
+    }
+
+    @Test
+    void hybridFusesBm25AndVectorCandidates() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive lock", "db2", 1, 2,
+                            new float[] {1f, 0f, 0f}),
+                    chunk(11L, 2L, "Table lock", "Manual > Locking",
+                            "another page about locking tables", "db2", 3, 4,
+                            new float[] {0f, 1f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 5, "hybrid", null, null, 200),
+                    new float[] {0f, 1f, 0f});
+
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(hit -> hit.docId())
+                    .containsExactlyInAnyOrder(1L, 2L);
+        }
+    }
+
+    @Test
+    void hybridFallsBackToKeywordWithoutQueryVector() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(chunk(10L, 1L, "A", "A", "alpha beta", "demo", 1, 2)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "alpha", 5, "hybrid", null, null, 200), null);
+
+            assertThat(result.mode()).isEqualTo("keyword");
+            assertThat(result.hits()).hasSize(1);
+        }
+    }
+
+    @Test
+    void hybridFallsBackWhenIndexHasNoVectorsYet() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(chunk(10L, 1L, "A", "A", "alpha beta", "demo", 1, 2)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "alpha", 5, "hybrid", null, null, 200), new float[] {1f, 0f, 0f});
+
+            assertThat(result.mode()).isEqualTo("keyword");
+            assertThat(result.hits()).hasSize(1);
+        }
+    }
+
+    @Test
+    void rejectsVectorDimensionMismatch() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            IndexedChunk wrong = chunk(10L, 1L, "A", "A", "alpha", "demo", 1, 2,
+                    new float[] {1f, 0f});
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> index.indexChunks(List.of(wrong)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("kb.embedding.dim");
         }
     }
 

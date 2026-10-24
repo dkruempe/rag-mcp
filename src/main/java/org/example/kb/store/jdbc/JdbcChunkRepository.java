@@ -2,6 +2,7 @@ package org.example.kb.store.jdbc;
 
 import java.sql.Types;
 import java.util.List;
+import java.util.Optional;
 
 import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
@@ -27,7 +28,7 @@ public class JdbcChunkRepository implements ChunkRepository {
             rs.getInt("line_end"));
 
     private static final String INDEXABLE_SELECT = """
-            SELECT c.id AS chunk_id, c.doc_id, d.uri, d.title, s.heading_path, c.text AS body,
+            SELECT c.id AS chunk_id, c.chunk_hash, c.doc_id, d.uri, d.title, s.heading_path, c.text AS body,
                    d.product, d.product_ver, src.kind AS source_kind, d.license_tag, d.lang,
                    c.ordinal, c.line_start, c.line_end
             FROM chunk c
@@ -38,6 +39,7 @@ public class JdbcChunkRepository implements ChunkRepository {
 
     private static final RowMapper<IndexedChunk> INDEXED_CHUNK_MAPPER = (rs, rowNum) -> new IndexedChunk(
             rs.getLong("chunk_id"),
+            rs.getString("chunk_hash"),
             rs.getLong("doc_id"),
             rs.getString("uri"),
             rs.getString("title"),
@@ -50,7 +52,8 @@ public class JdbcChunkRepository implements ChunkRepository {
             rs.getString("lang"),
             rs.getInt("ordinal"),
             rs.getInt("line_start"),
-            rs.getInt("line_end"));
+            rs.getInt("line_end"),
+            null);
 
     private final JdbcClient jdbc;
 
@@ -94,6 +97,14 @@ public class JdbcChunkRepository implements ChunkRepository {
                 .param("docId", docId)
                 .query(CHUNK_MAPPER)
                 .list();
+    }
+
+    @Override
+    public Optional<ChunkRecord> findById(long id) {
+        return jdbc.sql("SELECT * FROM chunk WHERE id = :id")
+                .param("id", id)
+                .query(CHUNK_MAPPER)
+                .optional();
     }
 
     @Override

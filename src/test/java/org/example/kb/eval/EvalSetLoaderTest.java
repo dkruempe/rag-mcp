@@ -1,0 +1,120 @@
+package org.example.kb.eval;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class EvalSetLoaderTest {
+
+    private final EvalSetLoader loader = new EvalSetLoader();
+
+    @Test
+    void loadsSeedSetWithEveryCategory() throws URISyntaxException {
+        Path file = Path.of(getClass().getResource("/eval/questions.yaml").toURI());
+
+        EvalQuestionSet set = loader.load(file);
+
+        assertThat(set.version()).isEqualTo(1);
+        assertThat(set.questions()).hasSize(30);
+        assertThat(set.questions()).extracting(EvalQuestion::id).doesNotHaveDuplicates();
+        assertThat(set.questions()).extracting(EvalQuestion::category)
+                .containsOnly(EvalQuestion.Category.values());
+        assertThat(set.questions()).allSatisfy(question -> {
+            assertThat(question.source()).isEqualTo("spring-boot-docs");
+            assertThat(question.externalId()).isNotBlank();
+            assertThat(question.titleRegex()).isNull();
+        });
+        assertThat(set.questions().stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        EvalQuestion::category, java.util.stream.Collectors.counting())))
+                .containsEntry(EvalQuestion.Category.IDENTIFIER, 10L)
+                .containsEntry(EvalQuestion.Category.NATURAL_EN, 10L)
+                .containsEntry(EvalQuestion.Category.PARAPHRASE_DE, 10L);
+    }
+
+    @Test
+    void assignsIdsWhenMissing(@TempDir Path tempDir) throws Exception {
+        Path file = write(tempDir, """
+                version: 1
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                """);
+
+        EvalQuestionSet set = loader.load(file);
+
+        assertThat(set.questions()).singleElement()
+                .satisfies(question -> assertThat(question.id()).isEqualTo("q-01"));
+    }
+
+    @Test
+    void rejectsUnknownFields(@TempDir Path tempDir) throws Exception {
+        Path file = write(tempDir, """
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contain: "LOCK TABLE"
+                """);
+
+        assertThatThrownBy(() -> loader.load(file))
+                .isInstanceOf(EvalException.class)
+                .hasMessageContaining("heading_contain");
+    }
+
+    @Test
+    void rejectsTwoDocumentSelectors(@TempDir Path tempDir) throws Exception {
+        Path file = write(tempDir, """
+                questions:
+                  - question: "How do I lock a table?"
+                    source: docs
+                    external_id: a.adoc
+                    title_regex: "LOCK.*"
+                """);
+
+        assertThatThrownBy(() -> loader.load(file))
+                .isInstanceOf(EvalException.class)
+                .hasMessageContaining("exactly one");
+    }
+
+    @Test
+    void rejectsDuplicateIds(@TempDir Path tempDir) throws Exception {
+        Path file = write(tempDir, """
+                questions:
+                  - id: same
+                    question: "one"
+                    source: docs
+                    external_id: a.adoc
+                  - id: same
+                    question: "two"
+                    source: docs
+                    external_id: b.adoc
+                """);
+
+        assertThatThrownBy(() -> loader.load(file))
+                .isInstanceOf(EvalException.class)
+                .hasMessageContaining("Duplicate question id");
+    }
+
+    @Test
+    void reportsMissingFile() {
+        assertThatThrownBy(() -> loader.load(Path.of("does/not/exist.yaml")))
+                .isInstanceOf(EvalException.class)
+                .hasMessageContaining("not found");
+    }
+
+    private static Path write(Path dir, String yaml) throws Exception {
+        Path file = dir.resolve("questions.yaml");
+        Files.writeString(file, yaml);
+        return file;
+    }
+}

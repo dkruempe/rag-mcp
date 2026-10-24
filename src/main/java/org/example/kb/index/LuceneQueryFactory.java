@@ -63,14 +63,27 @@ final class LuceneQueryFactory {
                         BooleanClause.Occur.SHOULD);
             }
         }
-        if (request.product() != null && !request.product().isBlank()) {
-            query.add(new TermQuery(new Term(LuceneFields.PRODUCT,
-                    request.product().toLowerCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
-        }
-        if (request.lang() != null && !request.lang().isBlank()) {
-            query.add(new TermQuery(new Term(LuceneFields.LANG,
-                    request.lang().toLowerCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
+        Query filter = filter(request);
+        if (filter != null) {
+            query.add(filter, BooleanClause.Occur.FILTER);
         }
         return query.build();
+    }
+
+    /** Product/language filters shared by BM25 and vector retrieval. */
+    Query filter(SearchRequest request) {
+        BooleanQuery.Builder filter = new BooleanQuery.Builder();
+        boolean present = false;
+        if (request.product() != null && !request.product().isBlank()) {
+            filter.add(new TermQuery(new Term(LuceneFields.PRODUCT,
+                    request.product().toLowerCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
+            present = true;
+        }
+        if (request.lang() != null && !request.lang().isBlank()) {
+            filter.add(new TermQuery(new Term(LuceneFields.LANG,
+                    request.lang().toLowerCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
+            present = true;
+        }
+        return present ? filter.build() : null;
     }
 }

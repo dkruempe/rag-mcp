@@ -8,6 +8,7 @@ import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.domain.IndexedChunk;
+import org.example.kb.embed.EmbeddingService;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
@@ -30,13 +31,15 @@ public class IndexMaintenanceService {
     private final ChunkRepository chunks;
     private final IndexStateRepository indexState;
     private final SearchIndex index;
+    private final EmbeddingService embeddings;
 
     public IndexMaintenanceService(DocumentRepository documents, ChunkRepository chunks,
-            IndexStateRepository indexState, SearchIndex index) {
+            IndexStateRepository indexState, SearchIndex index, EmbeddingService embeddings) {
         this.documents = documents;
         this.chunks = chunks;
         this.indexState = indexState;
         this.index = index;
+        this.embeddings = embeddings;
     }
 
     public synchronized int catchUp() throws IOException {
@@ -55,7 +58,7 @@ public class IndexMaintenanceService {
                 // avoid orphaned chunks with stale ids.
                 index.deleteDocument(document.id());
                 List<IndexedChunk> indexed = chunks.findIndexableByDocId(document.id());
-                index.indexChunks(indexed);
+                index.indexChunks(embeddings.withVectors(indexed));
                 indexedChunks += indexed.size();
             }
         }
@@ -80,7 +83,7 @@ public class IndexMaintenanceService {
                 if (batch.isEmpty()) {
                     return;
                 }
-                consumer.accept(batch);
+                consumer.accept(embeddings.withVectors(batch));
                 after = batch.get(batch.size() - 1).chunkId();
             }
         });

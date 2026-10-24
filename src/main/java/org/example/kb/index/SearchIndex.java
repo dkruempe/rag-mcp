@@ -22,6 +22,12 @@ public interface SearchIndex extends AutoCloseable {
 
     SearchOutcome search(SearchRequest request) throws IOException;
 
+    /**
+     * @param queryVector precomputed query embedding; null or wrong dimension
+     *                    degrades hybrid/vector to keyword
+     */
+    SearchOutcome search(SearchRequest request, float[] queryVector) throws IOException;
+
     IndexStats stats() throws IOException;
 
     void rebuild(BatchChunkSource source) throws IOException;

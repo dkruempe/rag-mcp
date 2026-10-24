@@ -19,6 +19,7 @@ import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.EmbeddingRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
@@ -106,7 +107,19 @@ class KbIntegrationTest {
     @Autowired
     private StatsService statsService;
     @Autowired
+    private EmbeddingRepository embeddingRepository;
+    @Autowired
     private KbToolCatalog tools;
+
+    @Test
+    void storesAndReadsEmbeddingVectorsInDerby() {
+        float[] vector = {0.1f, -0.2f, 0.3f};
+        embeddingRepository.save("integration-hash", "test-model", vector);
+
+        assertThat(embeddingRepository.find("integration-hash", "test-model"))
+                .hasValueSatisfying(stored -> assertThat(stored).containsExactly(vector));
+        assertThat(embeddingRepository.find("integration-hash", "other-model")).isEmpty();
+    }
 
     @Test
     void ingestsSearchesCitesAndIsIdempotent() throws Exception {

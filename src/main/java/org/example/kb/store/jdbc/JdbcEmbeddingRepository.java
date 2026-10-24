@@ -1,0 +1,80 @@
+package org.example.kb.store.jdbc;
+
+import java.time.Instant;
+import java.util.Optional;
+
+import org.example.kb.embed.VectorCodec;
+import org.example.kb.store.EmbeddingRepository;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcEmbeddingRepository implements EmbeddingRepository {
+
+    private final JdbcClient jdbc;
+
+    public JdbcEmbeddingRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public Optional<float[]> find(String chunkHash, String model) {
+        return jdbc.sql("SELECT dim, vector FROM embedding WHERE chunk_hash = :hash AND model = :model")
+                .param("hash", chunkHash)
+                .param("model", model)
+                .query((rs, rowNum) -> VectorCodec.decode(rs.getBytes("vector"), rs.getInt("dim")))
+                .optional();
+    }
+
+    @Override
+    public void save(String chunkHash, String model, float[] vector) {
+        byte[] bytes = VectorCodec.encode(vector);
+        int updated = jdbc.sql("""
+                UPDATE embedding SET dim = :dim, vector = :vector, created_at = :createdAt
+                WHERE chunk_hash = :hash AND model = :model
+                """)
+                .param("dim", vector.length)
+                .param("vector", bytes)
+                .param("createdAt", JdbcMapping.timestamp(Instant.now()))
+                .param("hash", chunkHash)
+                .param("model", model)
+                .update();
+        if (updated > 0) {
+            return;
+        }
+        try {
+            jdbc.sql("""
+                    INSERT INTO embedding (chunk_hash, model, dim, vector, created_at)
+                    VALUES (:hash, :model, :dim, :vector, :createdAt)
+                    """)
+                    .param("hash", chunkHash)
+                    .param("model", model)
+                    .param("dim", vector.length)
+                    .param("vector", bytes)
+                    .param("createdAt", JdbcMapping.timestamp(Instant.now()))
+                    .update();
+        } catch (DuplicateKeyException e) {
+            // Concurrent embed of the same chunk: the other writer won, which is fine.
+            jdbc.sql("""
+                    UPDATE embedding SET dim = :dim, vector = :vector, created_at = :createdAt
+                    WHERE chunk_hash = :hash AND model = :model
+                    """)
+                    .param("dim", vector.length)
+                    .param("vector", bytes)
+                    .param("createdAt", JdbcMapping.timestamp(Instant.now()))
+                    .param("hash", chunkHash)
+                    .param("model", model)
+                    .update();
+        }
+    }
+
+    @Override
+    public long count(String model) {
+        Long count = jdbc.sql("SELECT COUNT(*) FROM embedding WHERE model = :model")
+                .param("model", model)
+                .query(Long.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+}

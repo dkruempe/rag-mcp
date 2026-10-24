@@ -30,12 +30,20 @@ final class SnippetExtractor {
     }
 
     String extract(Document document, ScoreDoc scoreDoc, Query query) throws IOException {
+        if (query == null) {
+            return fallback(document);
+        }
         TopDocs single = new TopDocs(
                 new TotalHits(1, TotalHits.Relation.EQUAL_TO), new ScoreDoc[] {scoreDoc});
         String[] fragments = highlighter.highlight(LuceneFields.BODY, query, single);
         if (fragments.length > 0 && fragments[0] != null && !fragments[0].isBlank()) {
             return fragments[0].strip();
         }
+        return fallback(document);
+    }
+
+    /** Plain text window for vector-only hits, where no query terms exist. */
+    String fallback(Document document) {
         String body = document.get(LuceneFields.BODY);
         if (body == null) {
             return "";
