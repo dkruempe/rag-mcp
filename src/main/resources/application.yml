@@ -18,8 +18,9 @@ kb:
     rrf-vector-weight: 1.0
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
-      # small multilingual embedding; keep vectors as a recall reserve.
-      db2: 40.0
+      # small multilingual embedding; heading rerank and phrase boosts do the
+      # heavy lifting, so the weight stays at the balanced default.
+      db2: 5.0
       cics: 5.0
       cobol: 5.0
       zos: 5.0
