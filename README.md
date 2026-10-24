@@ -375,12 +375,15 @@ Im stdio-Modus bleibt **stdout ausschließlich JSON-RPC**; Logs gehen nach stder
 | `serve` | `java -jar kb.jar` | MCP + HTTP; Admin deaktiviert, kein Scheduler |
 | `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Exit-Code = Job-Status |
 | `rebuild-index` | `--kb.mode=rebuild-index` | Lucene komplett aus Derby neu bauen (atomarer Swap) |
-| `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | `SYSCS_BACKUP_DATABASE`, online |
+| `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | `SYSCS_BACKUP_DATABASE`; Daemon gestoppt (Embedded Derby) |
 | `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen den Live-Index messen |
 | `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
 | `status` | `--kb.mode=status` | Status, Gründe, nächster Schritt; Exit 0/1/2 = READY/DEGRADED/DOWN |
 | `doctor` | `--kb.mode=doctor` | wie `status`, plus konkrete Diagnose-Hinweise |
 | `retry-failed` | `--kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING` und zugehörige `skipped_item` als erledigt markieren; Exit 0 auch bei 0 Treffern |
+
+Betrieb, Backup/Restore-Drill, Index-Rebuild, Logs und Health-Checks:
+[docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 Weitere Batch-Parameter:
 

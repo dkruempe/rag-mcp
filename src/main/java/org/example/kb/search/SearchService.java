@@ -9,6 +9,7 @@ import org.example.kb.domain.SearchResult;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.index.SearchOutcome;
+import org.example.kb.ops.KbMetrics;
 import org.example.kb.store.QueryLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,13 +24,15 @@ public class SearchService {
     private final EmbeddingService embeddings;
     private final QueryExpander expander;
     private final QueryLogRepository queryLog;
+    private final KbMetrics metrics;
 
     public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
-            QueryLogRepository queryLog) {
+            QueryLogRepository queryLog, KbMetrics metrics) {
         this.index = index;
         this.embeddings = embeddings;
         this.expander = expander;
         this.queryLog = queryLog;
+        this.metrics = metrics;
     }
 
     public SearchResult search(SearchRequest request) {
@@ -46,9 +49,12 @@ public class SearchService {
                     : null;
             outcome = index.search(effective, queryVector);
         } catch (IOException e) {
+            metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
             throw new SearchException("Search failed: " + e.getMessage(), e);
         }
-        long latencyMs = (System.nanoTime() - start) / 1_000_000;
+        long elapsedNanos = System.nanoTime() - start;
+        long latencyMs = elapsedNanos / 1_000_000;
+        metrics.search(outcome.mode(), "ok", elapsedNanos, outcome.hits().size());
         Long topDocId = outcome.hits().isEmpty() ? null : outcome.hits().get(0).docId();
         try {
             queryLog.log(request.query(), outcome.mode(), topDocId, outcome.hits().size(), (int) latencyMs);

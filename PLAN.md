@@ -1114,7 +1114,9 @@ java -jar kb.jar --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions
 3. `raw/` ist optional, aber für Re-Parsing ohne erneuten Download wertvoll. Wenn `raw/`
    nicht gesichert wird, ist nach einem Restore nur der normalisierte Text in Derby vorhanden.
 4. Aufbewahrung: 7 täglich, 4 wöchentlich. Restore-Test monatlich (Automatisierung: Job starten,
-   `kb_stats` gegen erwartete Zahlen prüfen).
+   `kb_stats` gegen erwartete Zahlen prüfen). **Ist:** `scripts/kb-backup.sh` und
+   `scripts/kb-verify-restore.sh` (Temp-Home, `status`/`doctor`, Rebuild, Cleanup) sowie
+   `docs/OPERATIONS.md`.
 
 ### Scheduling
 
@@ -1131,10 +1133,16 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 ### Monitoring
 
 - `/actuator/health`: Derby erreichbar, Lucene `IndexReader` offen, `index_state.derby_rev` >=
-  `MAX(document.rev)` und Chunk-Zahlen konsistent. **Ist:** `KbHealthIndicator` meldet trotz
-  `index_lag=true` noch `UP`; das ist ein bekannter Usability-Bug (§16).
-- Metriken: `kb.search.latency`, `kb.search.hits`, `kb.index.docs`, `kb.ingest.duration`,
-  `kb.embed.queue` (die letzten drei sind Zielbild, nicht alle implementiert).
+  `MAX(document.rev)` und Chunk-Zahlen konsistent. **Ist:** `KbHealthIndicator` meldet
+  `DEGRADED` bei `index_lag` und `DOWN` bei nicht erreichbarem Store; die Details enthalten
+  `index_lag`, `reasons` und `next_step`.
+- Metriken (Micrometer/Actuator, keine Zusatzabhängigkeit): `kb.search.latency` (Timer,
+  Tags `mode`/`outcome`), `kb.search.hits` (Counter), `kb.ingest.duration` (Timer, Tag
+  `outcome`), `kb.index.catchup.duration` (Timer, Tag `outcome`) und
+  `kb.index.catchup.chunks` (Counter). Abruf über `/actuator/metrics/<name>`.
+- Logs: `logs/kb.log` rollt täglich bzw. bei 100 MB, 7 Tage Aufbewahrung, 700 MB
+  Gesamtdeckel; `stdout` bleibt im stdio-Modus JSON-RPC-rein. Runbook:
+  `docs/OPERATIONS.md`.
 - Alarm bei `index_lag=true` länger als 10 min (Index hängt). `lucene_rev` existiert nicht;
   verwendet wird `lucene_gen`.
 
@@ -1313,7 +1321,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose | §7.2/§7.3/§12 angeglichen; erneuter Gold-Lauf auf echtem Korpus offen |
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store | Usability-Fix §16 umgesetzt |
-| A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht | P4/P6 |
+| A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
 | A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed` | entspricht; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11 dokumentiert |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
 | A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |

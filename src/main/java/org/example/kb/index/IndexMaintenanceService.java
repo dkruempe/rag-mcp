@@ -9,6 +9,7 @@ import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.embed.EmbeddingService;
+import org.example.kb.ops.KbMetrics;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
@@ -32,17 +33,32 @@ public class IndexMaintenanceService {
     private final IndexStateRepository indexState;
     private final SearchIndex index;
     private final EmbeddingService embeddings;
+    private final KbMetrics metrics;
 
     public IndexMaintenanceService(DocumentRepository documents, ChunkRepository chunks,
-            IndexStateRepository indexState, SearchIndex index, EmbeddingService embeddings) {
+            IndexStateRepository indexState, SearchIndex index, EmbeddingService embeddings,
+            KbMetrics metrics) {
         this.documents = documents;
         this.chunks = chunks;
         this.indexState = indexState;
         this.index = index;
         this.embeddings = embeddings;
+        this.metrics = metrics;
     }
 
     public synchronized int catchUp() throws IOException {
+        long start = System.nanoTime();
+        try {
+            int indexedChunks = catchUpInternal();
+            metrics.indexCatchUp("ok", System.nanoTime() - start, indexedChunks);
+            return indexedChunks;
+        } catch (IOException | RuntimeException e) {
+            metrics.indexCatchUp("error", System.nanoTime() - start, 0);
+            throw e;
+        }
+    }
+
+    private int catchUpInternal() throws IOException {
         IndexState state = indexState.load();
         List<DocumentRecord> changed = documents.findChangedSince(state.derbyRev());
         long maxRev = state.derbyRev();

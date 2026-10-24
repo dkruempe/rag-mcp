@@ -12,6 +12,8 @@ import org.example.kb.ingest.connector.TransientConnectorException;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.SourceConfigCodec;
+import org.example.kb.ops.IngestMetricsListener;
+import org.example.kb.ops.KbMetrics;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
@@ -39,9 +41,11 @@ public class IngestJobConfiguration {
     public Job ingestJob(JobRepository jobRepository,
             @Qualifier("discoverStep") Step discoverStep,
             @Qualifier("ingestStep") Step ingestStep,
-            @Qualifier("indexStep") Step indexStep) {
+            @Qualifier("indexStep") Step indexStep,
+            KbMetrics metrics) {
         return new JobBuilder("ingestJob", jobRepository)
                 .incrementer(new RunIdIncrementer())
+                .listener(new IngestMetricsListener(metrics))
                 .start(discoverStep)
                 .next(ingestStep)
                 .next(indexStep)
