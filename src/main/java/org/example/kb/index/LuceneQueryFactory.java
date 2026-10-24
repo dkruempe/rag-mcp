@@ -152,6 +152,34 @@ final class LuceneQueryFactory {
         return builder.build();
     }
 
+    /**
+     * Vector candidates must obey the same identifier restriction as BM25:
+     * a question about "SQLCODE -803" should not surface semantically similar
+     * prose that never mentions the code. Returns {@code null} when the query
+     * has no identifier or no filters at all.
+     */
+    Query vectorFilter(SearchRequest request, Set<String> identifiers) {
+        BooleanQuery.Builder filter = new BooleanQuery.Builder();
+        boolean present = false;
+        if (!identifiers.isEmpty()) {
+            BooleanQuery.Builder anyIdentifier = new BooleanQuery.Builder();
+            for (String identifier : identifiers) {
+                anyIdentifier.add(new TermQuery(
+                        new Term(LuceneFields.IDENTIFIERS, identifier)),
+                        BooleanClause.Occur.SHOULD);
+            }
+            anyIdentifier.setMinimumNumberShouldMatch(1);
+            filter.add(anyIdentifier.build(), BooleanClause.Occur.FILTER);
+            present = true;
+        }
+        Query fieldFilter = filter(request);
+        if (fieldFilter != null) {
+            filter.add(fieldFilter, BooleanClause.Occur.FILTER);
+            present = true;
+        }
+        return present ? filter.build() : null;
+    }
+
     /** Product/language/license filters shared by BM25 and vector retrieval. */
     Query filter(SearchRequest request) {
         BooleanQuery.Builder filter = new BooleanQuery.Builder();

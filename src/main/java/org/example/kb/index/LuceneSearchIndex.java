@@ -251,9 +251,21 @@ public class LuceneSearchIndex implements SearchIndex {
         }
 
         int vectorK = vectorK(request);
+        Set<String> identifiers = IdentifierExtractor.extract(request.query());
+        Query vectorFilter = queries.vectorFilter(request, identifiers);
         KnnFloatVectorQuery knn = new KnnFloatVectorQuery(
-                LuceneFields.VECTOR, queryVector, vectorK, queries.filter(request));
+                LuceneFields.VECTOR, queryVector, vectorK, vectorFilter);
         TopDocs vector = searcher.search(knn, vectorK);
+        if (vector.scoreDocs.length == 0 && !identifiers.isEmpty()) {
+            // Identifier terms are rare in prose. Never lose the vector branch
+            // just because the corpus does not spell the code exactly like the
+            // question does; retry once with only the product/lang filter.
+            log.debug("Identifier-filtered KNN returned no hits for '{}'; "
+                    + "retrying without the identifier restriction", request.query());
+            knn = new KnnFloatVectorQuery(
+                    LuceneFields.VECTOR, queryVector, vectorK, queries.filter(request));
+            vector = searcher.search(knn, vectorK);
+        }
         if (vector.scoreDocs.length == 0) {
             return new SearchOutcome(hitsFromBm25(searcher, request, bm25Query, bm25),
                     bm25.totalHits.value(), "keyword");

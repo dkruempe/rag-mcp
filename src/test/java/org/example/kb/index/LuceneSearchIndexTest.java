@@ -171,6 +171,46 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void hybridDropsVectorCandidatesWithoutTheQueryIdentifier() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "SQLCODE -803", "Db2 11.5 > SQL Reference > SQLCODE",
+                            "What does SQLCODE -803 mean? It means a duplicate key was supplied.",
+                            "db2", 1, 2, new float[] {0f, 0f, 1f}),
+                    chunk(11L, 2L, "Command Reference", "Db2 11.5 > Command Reference > CLP options",
+                            "Command line processor options control connection and output format.",
+                            "db2", 3, 4, new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "What does SQLCODE -803 mean?", 5, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
+            assertThat(result.hits().get(0).snippet()).contains("SQLCODE -803");
+        }
+    }
+
+    @Test
+    void hybridRetriesUnfilteredKnnWhenIdentifierFilterHasNoHits() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "CLP options", "Db2 11.5 > Command Reference > CLP options",
+                            "Command line processor options control connection and output format.",
+                            "db2", 1, 2, new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "What does SQLCODE -803 mean?", 5, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
+        }
+    }
+
+    @Test
     void hybridMmrDownRanksNearDuplicateChunksBeforeTopK() throws Exception {
         try (LuceneSearchIndex index = index(0.5)) {
             index.indexChunks(List.of(
