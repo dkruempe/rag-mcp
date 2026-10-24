@@ -270,11 +270,13 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Ergebnis (Produktfilter, Hybrid, Section-Matching): Recall@10 1,000, MRR@10 1,000; p50 81 ms.
-Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893.
+Ergebnis (Produktfilter, Hybrid, Section-Matching): Recall@10 1,000, MRR@10 1,000; p50 84 ms, p95 112 ms warm.
+Spring-Boot-Set (Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893; p95 101 ms.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
-Die Zitation bleibt `[doc_id:Lx-Ly]`. Der erste Hybrid-Call lädt das ONNX-Modell
-(~5 s), danach liegt p95 im zweistelligen Millisekundenbereich.
+Die Zitation bleibt `[doc_id:Lx-Ly]`. Der Eval-Lauf wärmt das ONNX-Modell vor und
+weist die Warmup-Zeit separat aus; der Serve-Prozess lädt das Modell asynchron nach
+`ApplicationReady`. Der erste Hybrid-Call unmittelbar nach dem Start kann daher
+weiterhin ~5 s warten, zählt aber nicht als warmer p95.
 
 Für PDF-lastige Produkte ist BM25 stärker als Vektoren. Deshalb gibt es
 produktspezifische RRF-Gewichte:
