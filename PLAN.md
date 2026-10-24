@@ -677,8 +677,8 @@ wiederholt.
 - [ ] Zweiter Ingestion-Lauf ist idempotent (keine neuen Chunks/Revisionen).
 - [x] `questions-ibm.yaml` (Produktfilter, Hybrid) verbessert MRR@10 von der dokumentierten
       Baseline 0,703 (Stand 2026-10-24, `--kb.mode=eval`) auf **≥ 0,80**; Recall@10 bleibt 1,000.
-      **Stand 2026-10-24:** Recall 1,000, MRR 0,950 nach Section-Matching, PDF-Outline,
-      IBM-spezifischer Query-Semantik und Heading-Rerank.
+      **Stand 2026-10-24:** Recall 1,000, MRR 1,000 nach Section-Matching, PDF-Outline,
+      IBM-spezifischer Query-Semantik, Heading-Rerank und CICS-Kommando-Boost.
 - [ ] Stichprobe pro Produkt (Db2, CICS, COBOL, z/OS): Heading-Pfad und Seitenbereich
       stimmen bei mindestens drei zufälligen Kapiteln.
 
@@ -1349,7 +1349,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone; Nav-Datei im Docs-/Repo-Root ordnet Kandidaten, Pfad-Sortierung bleibt Fallback | P2/P4: Nav-Parser umgesetzt (Q1.3); Sitemap-Fallback offen |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap wird bei leerem `configJson.sitemap` aus `baseUri` (`/docs/{lang}/{lib}/…` → `/docs/{lang}/{lib}/0/sitemap.xml`) abgeleitet; nur HTML | P3: Import-Werkzeug + Dokumentation offen |
-| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts, Heading-Token-Rerank, Identifier-Fallback und Db2-SQLCODE-Lexikon; Spring bleibt AND | Gemessen 2026-10-24: Spring Recall 1,000 / MRR 0,893; IBM section-level Recall 1,000 / MRR **0,950**; IBM p95 5,5 s nur durch Cold-Model-Load, warm p50 81 ms |
+| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts, Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND | Gemessen 2026-10-24: Spring Recall 1,000 / MRR 0,893; IBM section-level Recall 1,000 / MRR **1,000**; IBM p95 5,5 s nur durch Cold-Model-Load, warm p50 81 ms |
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Warmmessungen: Spring p95 97 ms, IBM p50 61 ms | §7.3/§9 als Zielbild markiert; Cold-Start-Modelllast separat messen |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
@@ -1378,7 +1378,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | 1 – Ingestion/Suche/MCP | Conditional GET/ETag, Transient-Retry, PDF-Outline (inkl. Named-Destination-Fix `c620b2c`), Nav-Reihenfolge, Sidecar-Metadaten, IBM-Sitemap-Ableitung, Query-Transparenz, License-Filter, Cursor, `highlight_spans`, Contract-Test | `mvn test` (163+); PDF-Outline-Tests; Contract-Tests | `47cb6ca`, `dff1d66`, `65cd0aa`, `a929d1e`, `462b77a`, `c620b2c` |
 | 2 – Qualität/Admin/Ops/UX | MMR, Eval-Guard, guarded `kb_ingest`, Backup-/Restore-Skripte, Metriken, Log-Rotation, `init`/`connect`/`probe`, read-only Statusseite | `mvn test`; `init` → `batch` (3 Docs/13 Chunks) → `status` READY → `probe` 200; Backup + Restore-Drill READY | `fe72c4c`, `ef89eeb`, `50dc43f`, `537e755` |
 | 3 – Härtung | Admin-Ingest serialisiert, Quellenvalidierung, `failed_documents`/`unresolved_skipped_items` im Status | `mvn test`; `mvn package` | `3cf99c1` |
-| Nachtrag PDF/Eval | Named-Destination-Fix, IBM-Re-Ingestion (30.382 Chunks), strengeres Section-Matching, Identifier-MUST/Heading-Boost, IBM-spezifische OR-/Phrase-Semantik, Identifier-Vektorfilter, Heading-Token-Rerank, Db2-SQLCODE-Lexikon | 224 Tests; Spring Recall 1,000/MRR 0,893; IBM section-level Recall 1,000/MRR 0,950 | `c620b2c`, `6fb880c`, `4150319`, `7082df8`, `1256904`, `172e498`, `02ef97b` |
+| Nachtrag PDF/Eval | Named-Destination-Fix, IBM-Re-Ingestion (30.382 Chunks), strengeres Section-Matching, Identifier-MUST/Heading-Boost, IBM-spezifische OR-/Phrase-Semantik, Identifier-Vektorfilter, Heading-Token-Rerank, Db2-SQLCODE-Lexikon, CICS-Kommando-Boost | 225 Tests; Spring Recall 1,000/MRR 0,893; IBM section-level Recall 1,000/MRR 1,000 | `c620b2c`, `6fb880c`, `4150319`, `7082df8`, `1256904`, `172e498`, `02ef97b`, `e89eac1` |
 
 **Offen (bewusst):** Confluence v2/Cursor, IBM-Offline-/EULA-Import, Gold-Eval auf echtem
 IBM-/Spring-Korpus, MMR-Tuning, Caffeine/AppCDS, separates Admin-Token/Rate-Limit,
