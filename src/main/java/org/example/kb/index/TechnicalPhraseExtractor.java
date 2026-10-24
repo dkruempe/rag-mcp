@@ -21,7 +21,19 @@ public final class TechnicalPhraseExtractor {
             "how", "do", "does", "i", "a", "an", "the", "is", "are", "what",
             "to", "in", "of", "for", "with", "and", "or", "on", "at", "by",
             "from", "as", "work", "works", "explicitly", "control", "data",
-            "pass", "managed", "mean", "means");
+            "pass", "managed", "mean", "means",
+            // German question words; the corpus is English, so they only
+            // dilute heading overlap and produce meaningless phrase boosts.
+            "wie", "wer", "wo", "wann", "warum", "welche", "welchen",
+            "welcher", "welches", "ich", "du", "sie", "wir",
+            "ein", "eine", "einen", "einem", "einer", "eines", "der",
+            "das", "den", "dem", "des", "und", "oder", "aber", "mit", "ohne",
+            "für", "von", "zu", "zum", "zur", "im", "am", "auf",
+            "aus", "bei", "beim", "nach", "über", "unter", "zwischen", "um",
+            "ist", "sind", "wird", "werden", "kann", "können", "muss",
+            "soll", "sich", "nicht", "nur", "auch", "mehr", "als",
+            "habe", "haben", "mir", "mich", "mein", "meine", "wenn",
+            "dann", "dort", "hier", "diese", "dieser", "dieses", "diesem");
 
     /** Anything that is not a letter or digit separates tokens (dots, slashes, dashes). */
     private static final Pattern SEPARATOR = Pattern.compile("[^\\p{L}\\p{N}]+");

@@ -114,6 +114,8 @@ class EvalRunnerTest {
         assertThat(report.invalidQuestions()).isEqualTo(1);
         assertThat(report.recallAtK()).isEqualTo(0.5);
         assertThat(report.mrrAtK()).isEqualTo(0.25);
+        assertThat(report.strictRecallAtK()).isEqualTo(0.5);
+        assertThat(report.strictMrrAtK()).isEqualTo(0.25);
         assertThat(report.citationChecked()).isEqualTo(1);
         assertThat(report.citationResolvable()).isEqualTo(1);
         assertThat(report.termChecked()).isEqualTo(1);
@@ -153,11 +155,34 @@ class EvalRunnerTest {
         assertThat(json).exists();
         assertThat(Files.readString(markdown))
                 .contains("# KB retrieval evaluation")
-                .contains("| Recall@10 | 1.000 |");
+                .contains("| Recall@10 | 1.000 |")
+                .contains("(strict substring)");
         assertThat(Files.readString(json))
                 .contains("\"recallAtK\" : 1.0")
                 .contains("\"status\" : \"HIT\"");
         assertThat(report.recallAtK()).isEqualTo(1.0);
+    }
+
+    @Test
+    void writesTopHitsDiagnosticsWhenRequested() throws Exception {
+        properties.getEval().setDiagnostics(true);
+        Path file = write("""
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                """);
+
+        runner.runAndWrite(file);
+
+        Path diagnostics = tempDir.resolve("eval/eval-diagnostics.md");
+        assertThat(diagnostics).exists();
+        assertThat(Files.readString(diagnostics))
+                .contains("# KB retrieval diagnostics")
+                .contains("Locking Manual > LOCK TABLE")
+                .contains("| # | doc | title | heading | score |");
     }
 
     @Test

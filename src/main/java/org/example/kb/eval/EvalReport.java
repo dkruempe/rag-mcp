@@ -17,6 +17,8 @@ public record EvalReport(
         int invalidQuestions,
         double recallAtK,
         double mrrAtK,
+        double strictRecallAtK,
+        double strictMrrAtK,
         long p50LatencyMs,
         long p95LatencyMs,
         long warmupMs,
@@ -77,6 +79,10 @@ public record EvalReport(
         out.append("| Metric | Value |\n|---|---|\n");
         out.append("| Recall@").append(topK).append(" | ").append(decimal(recallAtK)).append(" |\n");
         out.append("| MRR@").append(topK).append(" | ").append(decimal(mrrAtK)).append(" |\n");
+        out.append("| Recall@").append(topK).append(" (strict substring) | ")
+                .append(decimal(strictRecallAtK)).append(" |\n");
+        out.append("| MRR@").append(topK).append(" (strict substring) | ")
+                .append(decimal(strictMrrAtK)).append(" |\n");
         out.append("| p50 latency | ").append(p50LatencyMs).append(" ms |\n");
         out.append("| p95 latency | ").append(p95LatencyMs).append(" ms |\n");
         out.append("| warmup (excluded) | ").append(warmupMs).append(" ms |\n");

@@ -26,6 +26,14 @@ kb:
       zos: 5.0
     mmr-lambda: ${KB_SEARCH_MMR_LAMBDA:0.7}
     max-chunks-per-doc: 2
+    # IBM PDFs: sections span many chunks, so two chunks per document can hide
+    # the expected section behind sibling chunks. Only applies when the request
+    # is product-scoped; mixed result sets keep the conservative default.
+    max-chunks-per-doc-by-product:
+      db2: 4
+      cics: 4
+      cobol: 4
+      zos: 4
     snippet-tokens: 300
     identifier-boost: true
     glossary-enabled: true

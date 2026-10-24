@@ -35,11 +35,113 @@ public final class HitMatcher {
                 return index + 1;
             }
             String actualHeading = normalize(hit.headingPath());
+            if (actualHeading != null && headingMatches(actualHeading, expectedHeading)) {
+                return index + 1;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Strict variant of {@link #firstMatchingRank}: only an exact substring of
+     * the heading path counts. Kept as a second metric so a more tolerant
+     * section matcher can never silently inflate the reported quality.
+     */
+    public static int firstMatchingRankStrict(List<SearchHit> hits, Set<Long> expectedDocIds,
+            String headingContains) {
+        if (hits == null || expectedDocIds == null || expectedDocIds.isEmpty()) {
+            return 0;
+        }
+        String expectedHeading = normalize(headingContains);
+        for (int index = 0; index < hits.size(); index++) {
+            SearchHit hit = hits.get(index);
+            if (!expectedDocIds.contains(hit.docId())) {
+                continue;
+            }
+            if (expectedHeading == null) {
+                return index + 1;
+            }
+            String actualHeading = normalize(hit.headingPath());
             if (actualHeading != null && actualHeading.contains(expectedHeading)) {
                 return index + 1;
             }
         }
         return 0;
+    }
+
+    /**
+     * Section match on the normalized heading path. An exact substring is the
+     * common case. Otherwise all expected heading words must occur in the
+     * actual path and at least two of them must be adjacent there; that accepts
+     * reordered titles ("Passing data by a COMMAREA" vs "Passing data to other
+     * programs > COMMAREA") without letting words from different hierarchy
+     * levels ("Defining resources > File organization" for "Defining a file")
+     * count as the requested section. Expected headings with section numbers
+     * only match exactly, so "6.41" never matches "6.50".
+     */
+    static boolean headingMatches(String actualHeading, String expectedHeading) {
+        List<String> expectedNumbers = leadingNumbers(expectedHeading);
+        if (!expectedNumbers.isEmpty()) {
+            // Section numbers are version-specific: only the same number in the
+            // actual leaf section counts, so "1 Data" never matches "1.1 Data".
+            return expectedNumbers.equals(leadingNumbers(leaf(actualHeading)))
+                    && words(actualHeading).containsAll(words(expectedHeading));
+        }
+        if (actualHeading.contains(expectedHeading)) {
+            return true;
+        }
+        Set<String> expectedWords = words(expectedHeading);
+        if (expectedWords.size() < 2) {
+            return false;
+        }
+        List<String> actualWords = wordList(actualHeading);
+        if (!actualWords.containsAll(expectedWords)) {
+            return false;
+        }
+        int run = 0;
+        int bestRun = 0;
+        for (String word : actualWords) {
+            if (expectedWords.contains(word)) {
+                bestRun = Math.max(bestRun, ++run);
+            } else {
+                run = 0;
+            }
+        }
+        return bestRun >= 2;
+    }
+
+    private static String leaf(String headingPath) {
+        int separator = headingPath.lastIndexOf(" > ");
+        return separator < 0 ? headingPath : headingPath.substring(separator + 3);
+    }
+
+    private static List<String> leadingNumbers(String value) {
+        List<String> numbers = new java.util.ArrayList<>();
+        for (String word : wordList(value)) {
+            if (!hasDigit(word)) {
+                break;
+            }
+            numbers.add(word);
+        }
+        return numbers;
+    }
+
+    private static boolean hasDigit(String word) {
+        return word.chars().anyMatch(Character::isDigit);
+    }
+
+    private static final Set<String> FUNCTION_WORDS = Set.of(
+            "a", "an", "the", "of", "to", "and", "or", "in", "for", "with", "by",
+            "on", "at", "from", "as", "is", "are", "be", "using", "into", "via");
+
+    private static Set<String> words(String value) {
+        return Set.copyOf(wordList(value));
+    }
+
+    private static List<String> wordList(String value) {
+        return java.util.Arrays.stream(value.split("[^\\p{L}\\p{N}]+"))
+                .filter(word -> !word.isEmpty() && !FUNCTION_WORDS.contains(word))
+                .toList();
     }
 
     public static boolean containsAllTerms(String text, List<String> terms) {

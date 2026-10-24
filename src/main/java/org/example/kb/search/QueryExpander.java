@@ -55,8 +55,11 @@ public class QueryExpander {
                 break;
             }
             TermAlias alias = entry.alias();
-            if (product != null && alias.product() != null
-                    && !alias.product().equalsIgnoreCase(product)) {
+            if (alias.product() != null && !alias.product().isBlank()
+                    && (product == null || !alias.product().equalsIgnoreCase(product))) {
+                // Product-scoped aliases only apply when that product is known:
+                // otherwise "kopiere" would expand to both CICS "copy" and
+                // COBOL "move" and turn a mixed AND query into a contradiction.
                 continue;
             }
             if (!entry.germanPattern().matcher(normalized).find()) {

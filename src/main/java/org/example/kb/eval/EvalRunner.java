@@ -56,6 +56,7 @@ public class EvalRunner {
     private final SearchService searchService;
     private final DocumentService documentService;
     private final KbProperties properties;
+    private volatile List<QuestionDiagnostic> lastDiagnostics = List.of();
 
     public EvalRunner(EvalSetLoader loader, SourceRepository sources, DocumentRepository documents,
             ChunkRepository chunks, SearchService searchService, DocumentService documentService,
@@ -80,6 +81,12 @@ public class EvalRunner {
         mapper.writeValue(json.toFile(), report);
         Files.writeString(markdown, report.renderMarkdown());
 
+        if (properties.getEval().isDiagnostics()) {
+            Path diagnostics = outputDir.resolve("eval-diagnostics.md");
+            Files.writeString(diagnostics, renderDiagnostics());
+            log.info("Eval diagnostics written to {}", diagnostics.toAbsolutePath());
+        }
+
         log.info("Eval report written to {} and {}", markdown.toAbsolutePath(), json.toAbsolutePath());
         return report;
     }
@@ -97,7 +104,9 @@ public class EvalRunner {
             resolutions.computeIfAbsent(resolutionKey(question), key -> resolve(question));
         }
         List<EvalReport.QuestionResult> results = new ArrayList<>();
+        List<QuestionDiagnostic> diagnostics = new ArrayList<>();
         List<Integer> validRanks = new ArrayList<>();
+        List<Integer> strictRanks = new ArrayList<>();
         List<Long> latencies = new ArrayList<>();
         long citationChecked = 0;
         long citationResolvable = 0;
@@ -140,8 +149,23 @@ public class EvalRunner {
 
             int rank = HitMatcher.firstMatchingRank(
                     result.hits(), resolution.docIds(), question.headingContains());
+            int strictRank = HitMatcher.firstMatchingRankStrict(
+                    result.hits(), resolution.docIds(), question.headingContains());
             SearchHit matched = rank > 0 ? result.hits().get(rank - 1) : null;
             String top1Title = result.hits().isEmpty() ? null : result.hits().get(0).title();
+
+            if (properties.getEval().isDiagnostics()) {
+                diagnostics.add(new QuestionDiagnostic(
+                        question.id(),
+                        question.question(),
+                        question.category().slug(),
+                        question.expectedDescription(),
+                        rank,
+                        result.hits().stream()
+                                .map(hit -> new HitLine(hit.docId(), hit.title(), hit.headingPath(),
+                                        hit.score()))
+                                .toList()));
+            }
 
             Boolean citationOk = null;
             if (matched != null) {
@@ -166,6 +190,7 @@ public class EvalRunner {
             }
 
             validRanks.add(rank);
+            strictRanks.add(strictRank);
             latencies.add(latencyMs);
             results.add(new EvalReport.QuestionResult(
                     question.id(),
@@ -186,6 +211,7 @@ public class EvalRunner {
         }
 
         int invalidCount = results.size() - validRanks.size();
+        lastDiagnostics = List.copyOf(diagnostics);
         return new EvalReport(
                 Instant.now().toString(),
                 evalFile.toString(),
@@ -196,6 +222,8 @@ public class EvalRunner {
                 invalidCount,
                 RetrievalMetrics.recall(validRanks),
                 RetrievalMetrics.mrr(validRanks),
+                RetrievalMetrics.recall(strictRanks),
+                RetrievalMetrics.mrr(strictRanks),
                 RetrievalMetrics.percentile(latencies, 50),
                 RetrievalMetrics.percentile(latencies, 95),
                 warmupMs,
@@ -205,6 +233,44 @@ public class EvalRunner {
                 termMatched,
                 categoryMetrics(results),
                 List.copyOf(results));
+    }
+
+    private String renderDiagnostics() {
+        StringBuilder out = new StringBuilder("# KB retrieval diagnostics\n\n");
+        for (QuestionDiagnostic diagnostic : lastDiagnostics) {
+            out.append("## ").append(diagnostic.id())
+                    .append(" (").append(diagnostic.category()).append(")\n\n");
+            out.append("- Question: ").append(diagnostic.question()).append('\n');
+            out.append("- Expected: ").append(diagnostic.expected()).append('\n');
+            out.append("- Rank: ").append(diagnostic.rank() > 0 ? diagnostic.rank() : "MISS")
+                    .append("\n\n");
+            out.append("| # | doc | title | heading | score |\n|---|---|---|---|---|\n");
+            int position = 1;
+            for (HitLine hit : diagnostic.hits()) {
+                out.append("| ").append(position++)
+                        .append(" | ").append(hit.docId())
+                        .append(" | ").append(escape(hit.title()))
+                        .append(" | ").append(escape(hit.heading()))
+                        .append(" | ").append(String.format(java.util.Locale.ROOT, "%.4f", hit.score()))
+                        .append(" |\n");
+            }
+            out.append('\n');
+        }
+        return out.toString();
+    }
+
+    private static String escape(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("|", "\\|").replace("\n", " ");
+    }
+
+    private record QuestionDiagnostic(String id, String question, String category, String expected,
+            int rank, List<HitLine> hits) {
+    }
+
+    private record HitLine(long docId, String title, String heading, double score) {
     }
 
     private Path outputDir() {

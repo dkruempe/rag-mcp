@@ -257,7 +257,7 @@ public class LuceneSearchIndex implements SearchIndex {
             }
             Document doc = storedFields.document(scoreDoc.doc);
             long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
-            if (capReached(perDocument, docId)) {
+            if (capReached(perDocument, docId, request)) {
                 continue;
             }
             hits.add(toHit(doc, scoreDoc, snippets.fallback(doc), scoreDoc.score));
@@ -324,7 +324,8 @@ public class LuceneSearchIndex implements SearchIndex {
                     : HeadingTokenRerank.adjust(entry.getValue(),
                             candidate.document().get(LuceneFields.PRODUCT),
                             request.query(),
-                            candidate.document().get(LuceneFields.HEADING_PATH));
+                            candidate.document().get(LuceneFields.HEADING_PATH),
+                            properties.getSearch().isIdentifierBoost());
             reranked.put(entry.getKey(), score);
         }
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
@@ -339,7 +340,7 @@ public class LuceneSearchIndex implements SearchIndex {
         }
         List<Long> diversified = MmrDiversifier.select(mmrCandidates,
                 properties.getSearch().getMmrLambda(),
-                properties.getSearch().getMaxChunksPerDoc(),
+                properties.getSearch().maxChunksPerDoc(request.product()),
                 request.topK());
         List<SearchHit> hits = new ArrayList<>(diversified.size());
         for (Long chunkId : diversified) {
@@ -365,7 +366,7 @@ public class LuceneSearchIndex implements SearchIndex {
             }
             Document doc = storedFields.document(scoreDoc.doc);
             long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
-            if (capReached(perDocument, docId)) {
+            if (capReached(perDocument, docId, request)) {
                 continue;
             }
             String snippet = snippets.extract(doc, scoreDoc, query);
@@ -374,9 +375,9 @@ public class LuceneSearchIndex implements SearchIndex {
         return hits;
     }
 
-    private boolean capReached(Map<Long, Integer> perDocument, long docId) {
+    private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request) {
         int seen = perDocument.getOrDefault(docId, 0);
-        if (seen >= Math.max(1, properties.getSearch().getMaxChunksPerDoc())) {
+        if (seen >= Math.max(1, properties.getSearch().maxChunksPerDoc(request.product()))) {
             return true;
         }
         perDocument.put(docId, seen + 1);

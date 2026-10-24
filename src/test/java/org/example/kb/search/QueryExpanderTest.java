@@ -48,6 +48,19 @@ class QueryExpanderTest {
     }
 
     @Test
+    void doesNotApplyProductSpecificTermsWithoutAProduct() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("kopiere", "copy", "cics"),
+                new TermAlias("kopiere", "move", "cobol"),
+                new TermAlias("kopiere", "duplicate", null)));
+
+        String expanded = expander.expand("Wie kopiere ich Daten?", null);
+
+        assertThat(expanded).contains(" duplicate").doesNotContain(" copy").doesNotContain(" move");
+        assertThat(expander.expand("Wie kopiere ich Daten?", " ")).contains(" duplicate");
+    }
+
+    @Test
     void respectsMaxTerms() {
         properties.getSearch().setGlossaryMaxTerms(1);
         QueryExpander expander = expander(List.of(

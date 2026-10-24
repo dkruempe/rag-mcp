@@ -42,6 +42,38 @@ class HeadingTokenRerankTest {
     }
 
     @Test
+    void stemsInflectedQuestionWordsBeforeComparing() {
+        assertThat(HeadingTokenRerank.overlap(
+                "How are data items moved to another field?",
+                "COBOL > MOVE statement"))
+                .isGreaterThan(0.0);
+        assertThat(HeadingTokenRerank.overlap(
+                "How do I pass data between programs?",
+                "CICS > Passing data to other programs"))
+                .isGreaterThan(0.0);
+    }
+
+    @Test
+    void germanQuestionWithGlossaryTermsStillOverlaps() {
+        String heading = "CICS > Passing data to other programs > COMMAREA";
+
+        assertThat(HeadingTokenRerank.overlap(
+                "Wie übergebe ich Daten mit einer COMMAREA zwischen CICS-Programmen passing data",
+                heading)).isGreaterThan(0.0);
+    }
+
+    @Test
+    void identifierQueriesAreNotReranked() {
+        String query = "What does SQLCODE -803 mean?";
+        String heading = "Db2 > SQL Reference > SQLCODE";
+
+        assertThat(HeadingTokenRerank.adjust(0.5, "db2", query, heading))
+                .isEqualTo(0.5);
+        assertThat(HeadingTokenRerank.adjust(0.5, "db2", query, heading, false))
+                .isGreaterThan(0.5);
+    }
+
+    @Test
     void emptyHeadingOrQueryHasNoOverlap() {
         assertThat(HeadingTokenRerank.overlap("How do I lock a table?",
                 "Db2 11.5 > Page 12")).isZero();

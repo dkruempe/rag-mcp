@@ -42,6 +42,47 @@ class HitMatcherTest {
     }
 
     @Test
+    void acceptsReorderedHeadingWordsButStillRequiresAllOfThem() {
+        List<SearchHit> hits = List.of(
+                hit(10L, "Manual > Passing data to other programs > COMMAREA", "x"),
+                hit(10L, "Manual > Passing data", "x"));
+
+        assertThat(HitMatcher.firstMatchingRank(
+                hits, Set.of(10L), "Passing data by a COMMAREA")).isEqualTo(1);
+        assertThat(HitMatcher.firstMatchingRank(
+                hits, Set.of(10L), "Passing data by a channel")).isZero();
+    }
+
+    @Test
+    void strictMatcherRequiresAnExactHeadingSubstring() {
+        List<SearchHit> hits = List.of(
+                hit(10L, "Manual > Passing data to other programs > COMMAREA", "x"));
+
+        assertThat(HitMatcher.firstMatchingRank(hits, Set.of(10L), "Passing data by a COMMAREA"))
+                .isEqualTo(1);
+        assertThat(HitMatcher.firstMatchingRankStrict(
+                hits, Set.of(10L), "Passing data by a COMMAREA")).isZero();
+    }
+
+    @Test
+    void wordsFromDifferentHierarchyLevelsDoNotMatchASection() {
+        List<SearchHit> hits = List.of(hit(10L, "Manual > Defining resources > File organization", "x"));
+
+        assertThat(HitMatcher.firstMatchingRank(hits, Set.of(10L), "Defining a file")).isZero();
+    }
+
+    @Test
+    void numberedSectionsDoNotMatchADifferentNumber() {
+        List<SearchHit> hits = List.of(
+                hit(10L, "ABCs > 6.50 Select option", "x"),
+                hit(10L, "ABCs > 1.1 Data", "x"));
+
+        assertThat(HitMatcher.firstMatchingRank(
+                hits, Set.of(10L), "6.41 Create an access ACL")).isZero();
+        assertThat(HitMatcher.firstMatchingRank(hits, Set.of(10L), "1 Data")).isZero();
+    }
+
+    @Test
     void headingAndTermMatchingIsCaseAndWhitespaceInsensitive() {
         List<SearchHit> hits = List.of(hit(10L, "Manual  >  lock   table", "an EXCLUSIVE lock"));
 

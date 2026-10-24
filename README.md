@@ -16,7 +16,8 @@ Der durchgängige vertikale Pfad steht:
   struktur-bewusster Chunker, content-addressed Raw-Blobs, Hash-basierte Idempotenz,
   Löschungserkennung.
 - **Suche:** Lucene-10 mit BM25 (Identifier-Boost `SQLCODE -803`, `DFHENTER`, `EXEC CICS …`),
-  Produkt-/Sprachfilter, max. 2 Chunks pro Dokument, Snippets ohne HTML-Tags. Optional
+  Produkt-/Sprachfilter, max. 2 Chunks pro Dokument (produktbezogen 4 für IBM-PDFs),
+  Snippets ohne HTML-Tags. Optional
   Vektorsuche (`multilingual-e5-small`, ONNX) und hybride Fusion per RRF; deutsche
   Fachbegriffe werden per `term_alias` expandiert.
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health` über
@@ -259,7 +260,7 @@ eigene Sitemap; dafür die PDFs/Redbooks nutzen.
 
 #### Evaluation
 
-`src/test/resources/eval/questions-ibm.yaml` enthält 10 produktübergreifende Fragen.
+`src/test/resources/eval/questions-ibm.yaml` enthält 160 produktübergreifende Fragen.
 Mit dem vollständigen Satz (23 PDFs, 30.382 IBM-Chunks, 31.249 Chunks inkl.
 Spring Boot):
 
@@ -270,14 +271,18 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen):
-Recall@10 **0,675**, MRR@10 **0,538**, p50 57 ms, p95 94 ms warm.
+Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen, Qualitätsrunde 2):
+Recall@10 **0,788**, MRR@10 **0,638**, p50 50 ms, p95 93 ms warm.
+Unter der strikten Substring-Prüfung sind es 0,763/0,617; der Eval-Report weist beide
+Zahlen aus (`Recall@10`/`MRR@10` und die `strict substring`-Zeilen).
 Das frühere 10-Fragen-Dev-Set erreichte 1,000/1,000; es ist als Smoke-Set zu klein.
-Kategorien im 160er-Set: identifier 0,917, en-natural 0,659, de-paraphrase 0,333.
-Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893; p95 101 ms.
+Kategorien im 160er-Set: identifier 0,938, en-natural 0,720, de-paraphrase 0,733
+(vorher 0,333; die Glossar-Expansion deckt die deutschen Fragen ab).
+Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893; p95 91 ms.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
 Die Zitation bleibt `[doc_id:Lx-Ly]`. Der Eval-Lauf wärmt das ONNX-Modell vor und
-weist die Warmup-Zeit separat aus. Der Serve-Prozess lädt Modell und Tokenizer
+weist die Warmup-Zeit separat aus. `--kb.eval.diagnostics=true` schreibt zusätzlich
+`eval-diagnostics.md` mit allen Top-K-Treffern je Frage. Der Serve-Prozess lädt Modell und Tokenizer
 **blockierend** beim Start (`kb.embedding.warmup`, Default `true`), bevor der Webserver
 Requests annimmt: Der Start dauert dadurch ~5 s länger, die erste Hybrid-Query ist aber
 sofort warm und zahlt keine Modelllast. Die Warmup-Zeit zählt nicht in den warmen p95.
@@ -358,8 +363,12 @@ Modell: `intfloat/multilingual-e5-small` (MIT), ONNX-Konvertierung von `Xenova`.
 ### Glossar-Expansion
 
 Deutsche Fragen über englischen Handbüchern werden vor BM25 **und** Embedding um
-englische Fachbegriffe erweitert. Quelle ist die Tabelle `term_alias`, beim ersten Start
-mit ~80 Begriffen befüllt (`db/seed-term-alias.sql`).
+englische Fachbegriffe erweitert. Quelle ist die Tabelle `term_alias`; die Seed-Datei
+`db/seed-term-alias.sql` wird bei jedem Start idempotent nachgezogen (aktuell ~140
+Begriffe), damit neue Seeds auch bestehende Datenbanken ohne Migration erreichen. Beim
+ersten Start wird die Tabelle aus derselben Datei befüllt. Die Seed-Zeilen sind kuratiert:
+eigene Synonyme als zusätzliche Zeilen anlegen, nicht Seed-Zeilen löschen oder umbiegen –
+sie werden beim nächsten Start wieder ergänzt.
 
 ```sql
 -- eigene Begriffe ergänzen; product ist optional (NULL = alle Produkte)
@@ -563,9 +572,9 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 | p95-Latenz | 32 ms | 82 ms | 63 ms |
 | Citation resolvable | 100 % | 100 % | 100 % |
 
-Nach MMR-/Identifier-Tuning und IBM-spezifischer Phrase-Semantik (24.10.2026):
-Hybrid **Recall 1,000 / MRR 0,893**; IBM 10-Fragen-Dev **1,000 / 1,000**;
-IBM 160-Fragen-Gold **0,675 / 0,538**.
+Nach MMR-/Identifier-Tuning, IBM-spezifischer Phrase-Semantik und der Glossar-Runde
+(24.10.2026): Hybrid **Recall 1,000 / MRR 0,893**; IBM 10-Fragen-Dev **1,000 / 1,000**;
+IBM 160-Fragen-Gold **0,788 / 0,638** (strikt 0,763/0,617).
 Die Tabelle bleibt als Vorher-Baseline.
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
@@ -577,7 +586,8 @@ Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
 Werte als `Recall@10 / MRR@10`, jeweils mit `product: spring-boot`. Die deutsche
 Paraphrase war die Lücke: mit Glossar-Expansion 1,00 Recall. Default ist `hybrid`
 mit BM25-Gewicht 1,0; `keyword` bleibt der Fallback ohne Modell. Das 2-Chunk-Limit
-pro Dokument kostet in diesem Set keine Recall-Punkte mehr.
+pro Dokument kostet in diesem Set keine Recall-Punkte mehr; für IBM-PDFs gilt
+produktbezogen ein Limit von 4, weil dort ein Abschnitt mehrere Chunks umfasst.
 
 ## Betrieb
 

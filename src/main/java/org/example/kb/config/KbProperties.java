@@ -3,6 +3,7 @@ package org.example.kb.config;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.example.kb.domain.SourceKind;
@@ -237,6 +238,7 @@ public class KbProperties {
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.7;
         private int maxChunksPerDoc = 2;
+        private Map<String, Integer> maxChunksPerDocByProduct = new LinkedHashMap<>();
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
         private boolean glossaryEnabled = true;
@@ -306,6 +308,32 @@ public class KbProperties {
 
         public void setMaxChunksPerDoc(int maxChunksPerDoc) {
             this.maxChunksPerDoc = maxChunksPerDoc;
+        }
+
+        public Map<String, Integer> getMaxChunksPerDocByProduct() {
+            return maxChunksPerDocByProduct;
+        }
+
+        public void setMaxChunksPerDocByProduct(Map<String, Integer> maxChunksPerDocByProduct) {
+            this.maxChunksPerDocByProduct = maxChunksPerDocByProduct;
+        }
+
+        /**
+         * Product-scoped chunk cap for the final hit list. IBM manuals have
+         * long, multi-chunk sections, so a strict two-chunk cap hides the
+         * correct section behind sibling chunks of the same document; short
+         * Spring pages keep the default. Without a product filter the mixed
+         * result set keeps the conservative default to preserve diversity.
+         */
+        public int maxChunksPerDoc(String product) {
+            if (product != null && !product.isBlank() && maxChunksPerDocByProduct != null) {
+                Integer override = maxChunksPerDocByProduct.get(
+                        product.strip().toLowerCase(Locale.ROOT));
+                if (override != null && override > 0) {
+                    return override;
+                }
+            }
+            return maxChunksPerDoc;
         }
 
         public int getSnippetTokens() {
@@ -576,6 +604,7 @@ public class KbProperties {
         private String mode = "keyword";
         private String outputDir;
         private boolean warmup = true;
+        private boolean diagnostics = false;
 
         public String getFile() {
             return file;
@@ -607,6 +636,14 @@ public class KbProperties {
 
         public void setSnippetTokens(int snippetTokens) {
             this.snippetTokens = snippetTokens;
+        }
+
+        public boolean isDiagnostics() {
+            return diagnostics;
+        }
+
+        public void setDiagnostics(boolean diagnostics) {
+            this.diagnostics = diagnostics;
         }
 
         public String getOutputDir() {

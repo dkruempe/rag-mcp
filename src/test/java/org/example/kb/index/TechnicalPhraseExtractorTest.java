@@ -26,10 +26,15 @@ class TechnicalPhraseExtractorTest {
     }
 
     @Test
-    void keepsGermanWordsAndIdentifierPairs() {
-        assertThat(TechnicalPhraseExtractor.extract("Was bedeutet SQLCODE -803?"))
-                .containsExactly("was bedeutet", "bedeutet sqlcode", "sqlcode 803",
-                        "was bedeutet sqlcode", "bedeutet sqlcode 803");
+    void dropsGermanQuestionWordsButKeepsContentAndIdentifiers() {
+        assertThat(TechnicalPhraseExtractor.extract("Wie lautet SQLCODE -803?"))
+                .containsExactly("lautet sqlcode", "sqlcode 803", "lautet sqlcode 803");
+        assertThat(TechnicalPhraseExtractor.contentTokens(
+                "Wie übergebe ich Daten mit einer COMMAREA zwischen CICS-Programmen?"))
+                .containsExactly("übergebe", "daten", "commarea", "cics", "programmen");
+        // English/IBM homographs must survive the German stopword list.
+        assertThat(TechnicalPhraseExtractor.contentTokens("WAS man page and WAR file"))
+                .containsExactly("was", "man", "page", "war", "file");
     }
 
     @Test

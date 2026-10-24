@@ -161,14 +161,10 @@ public class DatabaseBootstrap implements InitializingBean {
     }
 
     private void seedTermAliases(Connection connection) throws SQLException {
-        try (Statement statement = connection.createStatement();
-                ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM term_alias")) {
-            rs.next();
-            if (rs.getInt(1) > 0) {
-                return;
-            }
-        }
-        log.info("Seeding German/English query glossary");
+        // The seed script is idempotent (INSERT ... WHERE NOT EXISTS), so it runs
+        // on every start. That is how new glossary terms reach an existing
+        // database without a schema migration or a manual re-seed.
+        log.info("Applying German/English query glossary seeds");
         ScriptUtils.executeSqlScript(connection, new EncodedResource(
                 new ClassPathResource(TERM_ALIAS_SEED), StandardCharsets.UTF_8));
     }

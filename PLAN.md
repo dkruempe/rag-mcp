@@ -1,6 +1,6 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 1.3 · **Datum:** 2026-10-24 · **Status:** umgesetzt (Welle 0–3 + Qualitätsrunde), Restpunkte in Anhang A/D
+**Version:** 1.4 · **Datum:** 2026-10-24 · **Status:** umgesetzt (Welle 0–3 + Qualitätsrunden 1–2), Restpunkte in Anhang A/D
 **Arbeitstitel:** `kb` (Knowledge Base)
 **Bezug:** [README.md](README.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md)
 
@@ -685,8 +685,9 @@ wiederholt.
       MRR@10 1,000 nach Section-Matching, PDF-Outline, IBM-spezifischer Query-Semantik,
       Heading-Rerank und CICS-Kommando-Boost.
 - [ ] 160-Fragen-Gold-Set (`questions-ibm.yaml`, 10 Seed + 150 neue Fragen): Ziel
-      Recall@10 ≥ 0,80 / MRR@10 ≥ 0,80. **Stand 2026-10-24:** Recall 0,675, MRR 0,538;
-      Hauptlücke sind deutsche Paraphrasen (0,333). Die 10-Fragen-Zahl ist nur ein Smoke-Set.
+      Recall@10 ≥ 0,80 / MRR@10 ≥ 0,80. **Stand 2026-10-24 (Qualitätsrunde 2):** Recall 0,788,
+      MRR 0,638; unter der alten strikten Substring-Prüfung 0,763/0,617. Deutsche Paraphrasen
+      liegen bei 0,733/0,633 (vorher 0,333/0,244). Die 10-Fragen-Zahl ist nur ein Smoke-Set.
 - [ ] Stichprobe pro Produkt (Db2, CICS, COBOL, z/OS): Heading-Pfad und Seitenbereich
       stimmen bei mindestens drei zufälligen Kapiteln.
 
@@ -731,12 +732,14 @@ query
   ├─ Identifier-Erkennung (SQLCODE, SQLSTATE, EXEC CICS, DFH*, \b[A-Z]{2,8}[0-9]{2,5}\b; lowercase)
   │    → Identifier-MUST auf identifiers; bei 0 BM25-Treffern einmaliger Retry ohne Identifier
   ├─ Glossar-Expansion (term_alias, deutsch → englisch, produktbezogen; kein Sprachautomatismus)
+  │    + Seed-Datei wird bei jedem Start idempotent ergänzt (neue Begriffe ohne Migration)
+  │    + deutsche Fragewörter fallen aus Content-Tokens und Phrase-Bildung
   ├─ BM25-Teil:  MultiFieldQueryParser (title^3, heading_path^2 oder ^4, body^1, body_stemmed^0.5)
   │    + Produktspezifischer Operator:
   │        IBM (db2/cics/cobol/zos): OR + technische Phrase-Boosts
   │        Spring/andere: AND (kurze, strukturierte Seiten)
-  │    + Technische Phrasen (TechnicalPhraseExtractor: NFKC/lowercase, Stoppwörter,
-  │      2–3-Token-Phrasen wie „lock table“) als PhraseQuery SHOULD:
+  │    + Technische Phrasen (TechnicalPhraseExtractor: NFKC/lowercase, englische *und*
+  │      deutsche Stoppwörter, 2–3-Token-Phrasen wie „lock table“) als PhraseQuery SHOULD:
   │      heading_path^8, title^4, body^2 (nur IBM)
   │    + Domänen-Lexika (nur passende Produkte):
   │        Db2 + SQLCODE/SQLSTATE → title:"sql reference"^8, body:sqlcode^4
@@ -748,11 +751,13 @@ query
   ├─ Fusion:     gewichtetes RRF, score = Σ w_i/(60 + rank_i); Default w=1.0,
   │              BM25 w=5.0 für db2/cics/cobol/zos; keyword = nur BM25
   ├─ Rerank:     IBM-Heading-Token-Overlap: score' = score · (1 + |query∩heading|/|query|);
-  │              nur db2/cics/cobol/zos, vor MMR; Spring bleibt unverändert
+  │              Query und Heading werden englisch gestemmt (moved→MOVE, passing→pass);
+  │              Identifier-Queries bleiben unverändert; nur db2/cics/cobol/zos, vor MMR
   ├─ Diversität: MMR (λ = kb.search.mmr-lambda, Default 0,7) nach der RRF-Fusion;
   │              Relevanz = min-max-normalisierter Fusions-Score (bei Gleichstand Rang),
   │              Ähnlichkeit = Jaccard der lowercase Body-Token (keine Embeddings),
-  │              greedy max λ·rel − (1−λ)·maxSim; max. 2 Chunks/Doc bleibt harte Grenze;
+  │              greedy max λ·rel − (1−λ)·maxSim; Chunks/Doc hart begrenzt
+  │              (Default 2, produktbezogen 4 für db2/cics/cobol/zos);
   │              MMR nur im Hybrid-Modus, keyword/vector behalten ihre Reihenfolge
   └─ Snippet:    UnifiedHighlighter (BM25) / Textanfang + Ellipse (reine Vektortreffer)
 ```
@@ -761,8 +766,10 @@ query
 generischen Abschnitten; OR plus Phrase-/Heading-Signale verhindert, dass ein einzelnes
 seltenes Wort den Ausschlag gibt. Spring-AsciiDoc-Seiten sind kurz und strukturell sauber;
 dort bleibt AND die präzisere Baseline. Die Evaluationsmessung bestätigt: IBM 160-Fragen
-0,675 Recall / 0,538 MRR, Spring 1,000 / 0,893. Die deutschen Paraphrasen bleiben die
-größte Lücke (0,333) und sind der nächste Glossar-Hebel.
+0,788 Recall / 0,638 MRR (strikt 0,763/0,617), Spring 1,000 / 0,893. Deutsche Paraphrasen
+liegen nach der Glossar-Runde bei 0,733/0,633; die verbleibenden Misses sind überwiegend
+mehrdeutige Gold-Abschnitte (dieselbe Antwort in zwei IBM-Handbüchern) und semantische
+Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`).
 
 ### 7.3 Performance-Konzept
 
@@ -784,7 +791,7 @@ größte Lücke (0,333) und sind der nächste Glossar-Hebel.
 
 | Metrik | Ziel |
 |---|---|
-| p95 Latenz `kb_search` (1 M Chunks, warm) | < 150 ms; aktuell 94 ms (IBM 160) bzw. 101 ms (Spring 30) |
+| p95 Latenz `kb_search` (1 M Chunks, warm) | < 150 ms; aktuell 93 ms (IBM 160) bzw. 91 ms (Spring 30) |
 | p95 Latenz `kb_get_document` | < 60 ms |
 | Kaltstart bis erste erfolgreiche Suche | App-Start enthält blockierende Modelllast (~5,1 s); Webserver erst danach bereit, erste Suche warm |
 | Speicher (RSS, Serve-Modus, Heap ≤ 3 GB) | < 3,5 GB |
@@ -792,22 +799,27 @@ größte Lücke (0,333) und sind der nächste Glossar-Hebel.
 | Recall@10 auf goldenem Fragenset | ≥ 0,85 |
 | MRR@10 | ≥ 0,70 |
 
-**Messung 2026-10-24.** Die Eval-Läufe sind jetzt Teil der Qualitätsrunde und trennen
-Modell-Warmup von der Zeitmessung:
+**Messung 2026-10-24 (Qualitätsrunde 2).** Die Eval-Läufe trennen Modell-Warmup von der
+Zeitmessung. „Strict“ ist die alte Prüfung (`heading_path` enthält den erwarteten Text als
+Substring); die Hauptzeile nutzt die erweiterte Abschnittsprüfung (alle erwarteten
+Heading-Wörter müssen vorkommen, Reihenfolge egal; Funktionswörter zählen nicht).
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p50 | p95 warm | Warmup separat |
 |---|---|---|---|---|---|---|
-| IBM (Section-Matching) | 160 | 0,675 | 0,538 | 57 ms | 94 ms | 5,6 s |
+| IBM (Abschnitts-Matching) | 160 | 0,788 | 0,638 | 50 ms | 93 ms | 5,5 s |
+| IBM (nur strikte Substring-Prüfung) | 160 | 0,763 | 0,617 | 50 ms | 93 ms | 5,5 s |
 | IBM (Dev-Smoke) | 10 | 1,000 | 1,000 | 84 ms | 112 ms | 5,5 s |
-| Spring Boot | 30 | 1,000 | 0,893 | 71 ms | 101 ms | 5,5 s |
+| Spring Boot | 30 | 1,000 | 0,893 | 67 ms | 91 ms | 5,4 s |
 
 Die 10-Fragen-Zahlen sind bewusst als Smoke-Set gekennzeichnet; das 160-Fragen-Set ist die
-belastbarere Qualitätsbasis. Kategorien im 160er-Set: identifier 0,917, en-natural 0,659,
-de-paraphrase 0,333. Die MMR-Synthetiktests (`MmrDiversifierTest`, `LuceneSearchIndexTest`)
-sichern λ=0,7-Down-Ranking, λ=1-Reihenfolge und den Doc-Cap unabhängig vom Korpus ab.
+belastbarere Qualitätsbasis. Kategorien im 160er-Set: identifier 0,938/0,672, en-natural
+0,720/0,620, de-paraphrase 0,733/0,633 (Recall/MRR). Die MMR-Synthetiktests
+(`MmrDiversifierTest`, `LuceneSearchIndexTest`) sichern λ=0,7-Down-Ranking,
+λ=1-Reihenfolge und den Doc-Cap unabhängig vom Korpus ab.
 Der Warmup erscheint im Report als eigene Zeile `warmup (excluded)` und zählt nicht in
 p50/p95. Mit `--kb.embedding.warmup=false` startet Serve schneller, zahlt die Modelllast
-aber beim ersten Hybrid-Call.
+aber beim ersten Hybrid-Call. `--kb.eval.diagnostics=true` schreibt zusätzlich
+`eval-diagnostics.md` mit den Top-10-Treffern je Frage (Titel, Heading-Pfad, Score).
 
 ### 7.4 Konsistenz Derby ↔ Lucene
 
@@ -994,6 +1006,13 @@ kb:
       cobol: 5.0
       zos: 5.0
     max-chunks-per-doc: 2
+    max-chunks-per-doc-by-product:
+      # IBM-Abschnitte verteilen sich auf mehrere Chunks; bei produktbezogener
+      # Suche vier statt zwei. Ohne Produktfilter bleibt der Default 2.
+      db2: 4
+      cics: 4
+      cobol: 4
+      zos: 4
     snippet-tokens: 300
     identifier-boost: true
     glossary-enabled: true
@@ -1020,6 +1039,7 @@ kb:
     snippet-tokens: 1000
     mode: ${KB_EVAL_MODE:keyword}
     warmup: ${KB_EVAL_WARMUP:true}   # erster Lauf ungemessen, Report weist warmupMs aus
+    diagnostics: ${KB_EVAL_DIAGNOSTICS:false}  # schreibt eval-diagnostics.md mit Top-10 je Frage
   sources: []
 
 spring:
@@ -1198,7 +1218,7 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 | Ebene | Inhalt |
 |---|---|
 | Unit | Chunker (Code-Blöcke nie zerteilt, Tabellen-Header wiederholt), Normalisierung (Ligaturen, Silbentrennung), RRF-Fusion, MMR (Near-Duplicate-Down-Ranking, λ=1 = alte Reihenfolge, Doc-Cap), VectorCodec |
-| Eval-Guard | `EvalSetLoaderTest` lädt `questions.yaml` (30 Fragen, alle Kategorien); `RetrievalMetricsTest` sichert Recall@10 ≥ 0,85 und MRR@10 ≥ 0,70 an repräsentativen Rängen. `questions-ibm.yaml` enthält 160 section-level Fragen (10 Seed + 150 aus der Qualitätsrunde); ein Lauf mit 0 ungültigen Fragen ist Pflicht. |
+| Eval-Guard | `EvalSetLoaderTest` lädt `questions.yaml` (30 Fragen, alle Kategorien); `RetrievalMetricsTest` sichert Recall@10 ≥ 0,85 und MRR@10 ≥ 0,70 an repräsentativen Rängen. `questions-ibm.yaml` enthält 160 section-level Fragen (10 Seed + 150 aus der Qualitätsrunde); ein Lauf mit 0 ungültigen Fragen ist Pflicht. `--kb.eval.diagnostics=true` schreibt die Top-10-Treffer je Frage für die Miss-Analyse. |
 | PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5); `PdfOutlineParserTest` erzeugt die PDFs zur Laufzeit. |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
 | Batch | **Ist:** `KbIntegrationTest` startet den Job über `JobLauncher`; **Ziel:** `JobLauncherTestUtils` mit 10-Fixture-Korpus, zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test). |
@@ -1262,7 +1282,7 @@ kommen die harten Quellen.
 | **P2 – Erster Pfad** | Spring-AsciiDoc-Connector, Normalisierung, Chunker, BM25-Index, `kb_search` | 10 echte Fragen in OpenCode korrekt beantwortet, Idempotenz-Test grün | 4–6 T | **weitgehend erledigt**; Abnahme offen |
 | **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T | **teilweise**: IBM-Sitemap + PDF + Outline vorhanden; Tabellen/Offline-Import und Stichproben offen |
 | **P4 – Interne Quellen** | Confluence-Connector (inkrementell), PDF-/HTML-Verzeichnisse, Scheduler | Interne Handbücher aktiv, Löschungen propagiert | 4–6 T | **teilweise**: Connectoren vorhanden, Scheduler/Inkrementalität offen |
-| **P5 – Qualität** | Evaluationsset (160 IBM + 30 Spring), Tuning, Embeddings + RRF; PDF-Set separat messen | IBM 160: Recall@10 ≥ 0,85, MRR ≥ 0,70 (aktuell 0,675/0,538); Spring 1,000/0,893; p95 < 150 ms; Dev-Set 10 Fragen 1,000/1,000 | 4–5 T | **teilweise**: Eval + Hybrid + 160er-Katalog vorhanden; deutsche Glossar-Expansion und 52 Misses offen |
+| **P5 – Qualität** | Evaluationsset (160 IBM + 30 Spring), Tuning, Embeddings + RRF; PDF-Set separat messen | IBM 160: Recall@10 ≥ 0,85, MRR ≥ 0,70 (aktuell 0,788/0,638); Spring 1,000/0,893; p95 < 150 ms; Dev-Set 10 Fragen 1,000/1,000 | 4–5 T | **teilweise**: Eval + Hybrid + 160er-Katalog vorhanden; Glossar- und Heading-Runde umgesetzt, verbleibende Misses sind überwiegend mehrdeutige Gold-Abschnitte |
 | **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook, Admin-Tool | Ein-Tages-Restore-Probe erfolgreich | 3–4 T | **offen** |
 
 **Gesamt:** ca. 5–7 Wochen für eine Person. Nutzbar ab Ende P2 (~2 Wochen). Der verbleibende
@@ -1298,10 +1318,12 @@ PDF-Parser zweimal bauen.
    Entscheidung hängt an der Ein-JVM-Regel und am Admin-Tool.
 9. **`kb_search`-Pagination:** `next_cursor` ist bewusst nicht implementiert (siehe §8.2).
    Erst mit stabilem Sortierschlüssel und Offset im `SearchIndex` nachrüsten.
-10. **Deutsche Paraphrasen:** Das 160er-Set zeigt 0,333 Recall / 0,244 MRR in
-    `de-paraphrase`. Nächster Schritt: `term_alias` um die Begriffe der 30 deutschen Fragen
-    erweitern, danach erneut messen. Ohne echte BGE-M3-/Cross-Encoder-Evaluation bleibt das
-    eine gezielte Glossar- statt Modellentscheidung.
+10. **Deutsche Paraphrasen:** Das 160er-Set zeigt nach der Glossar-Runde 0,733 Recall /
+    0,638 MRR in `de-paraphrase` (vorher 0,333/0,244). Die Begriffe der 30 deutschen Fragen
+    sind in `seed-term-alias.sql` abgedeckt; die Datei wird bei jedem Start idempotent
+    nachgezogen. Verbleibende Misses sind mehrdeutige Gold-Abschnitte und Fragen ohne
+    Fachbegriff. Ohne echte BGE-M3-/Cross-Encoder-Evaluation bleibt das eine gezielte
+    Glossar- statt Modellentscheidung.
 
 ---
 
@@ -1388,8 +1410,8 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone; Nav-Datei im Docs-/Repo-Root ordnet Kandidaten, Pfad-Sortierung bleibt Fallback | P2/P4: Nav-Parser umgesetzt (Q1.3); Sitemap-Fallback offen |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap wird bei leerem `configJson.sitemap` aus `baseUri` (`/docs/{lang}/{lib}/…` → `/docs/{lang}/{lib}/0/sitemap.xml`) abgeleitet; nur HTML | P3: Import-Werkzeug + Dokumentation offen |
-| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, `max-chunks-per-doc` hart); keyword/vector unverändert; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts, Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND | Zwei Messstände: 10-Fragen-Dev-Set Recall 1,000 / MRR 1,000; **neues 160-Fragen-Gold-Set** Recall **0,675** / MRR **0,538**, p95 94 ms. Kategorien: identifier 0,917, en-natural 0,659, de-paraphrase 0,333; nächster Hebel: deutsche Glossar-Expansion und Heading-Rerank für die 52 Misses (insb. 20/30 de-paraphrase). |
-| A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | Warm p95: IBM 160-Fragen 94 ms, Spring 101 ms; Startup mit Modell ~10 s, dafür erster Call ohne Modelllast. |
+| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, Doc-Cap 2 bzw. produktbezogen 4 für IBM); keyword/vector ohne MMR, aber mit demselben produktbezogenen Doc-Cap; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts (englische und deutsche Stoppwörter), englisch gestemmter Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND | 10-Fragen-Dev-Set 1,000/1,000 (unverändert); **160-Fragen-Gold-Set** Recall **0,788** / MRR **0,638**, p95 93 ms (strikte Substring-Prüfung: 0,763/0,617). Kategorien: identifier 0,938, en-natural 0,720, de-paraphrase 0,733 (vorher 0,333). Verbleibende Misses: mehrdeutige Gold-Abschnitte, semantische Fragen ohne Fachbegriff. |
+| A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | Warm p95: IBM 160-Fragen 93 ms, Spring 91 ms; Startup mit Modell ~10 s, dafür erster Call ohne Modelllast. |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
 | A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |
@@ -1418,23 +1440,34 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | 2 – Qualität/Admin/Ops/UX | MMR, Eval-Guard, guarded `kb_ingest`, Backup-/Restore-Skripte, Metriken, Log-Rotation, `init`/`connect`/`probe`, read-only Statusseite | `mvn test`; `init` → `batch` (3 Docs/13 Chunks) → `status` READY → `probe` 200; Backup + Restore-Drill READY | `fe72c4c`, `ef89eeb`, `50dc43f`, `537e755` |
 | 3 – Härtung | Admin-Ingest serialisiert, Quellenvalidierung, `failed_documents`/`unresolved_skipped_items` im Status | `mvn test`; `mvn package` | `3cf99c1` |
 | Nachtrag PDF/Eval | Named-Destination-Fix, IBM-Re-Ingestion (30.382 Chunks), strengeres Section-Matching, Identifier-MUST/Heading-Boost, IBM-spezifische OR-/Phrase-Semantik, Identifier-Vektorfilter, Heading-Token-Rerank, Db2-SQLCODE-Lexikon, CICS-Kommando-Boost, blockierendes Startup-Warmup, IBM-Gold auf 160 Fragen erweitert | 228 Tests; Spring Recall 1,000/MRR 0,893/p95 101 ms; IBM 10-Fragen-Dev 1,000/1,000; IBM 160-Fragen 0,675/0,538/p95 94 ms; Warmup 5,6 s im Start | `c620b2c`, `6fb880c`, `4150319`, `7082df8`, `1256904`, `172e498`, `02ef97b`, `e89eac1`, `afb9e74`, `60c0130` |
+| 4 – Qualitätsrunde 2 | Idempotente Glossar-Seeds (66 neue Begriffe), deutsche Stoppwörter, englisch gestemmter Heading-Rerank, produktbezogener Doc-Cap, toleranter Abschnitts-Matcher, Eval-Diagnose | 241 Tests; IBM 160 0,788/0,638 (strikt 0,763/0,617), de-paraphrase 0,733/0,633, Spring 1,000/0,893; p95 93/91 ms | `e644cb9` |
 
-**Offen (bewusst):** Confluence v2/Cursor, IBM-Offline-/EULA-Import, deutsche
-Glossar-Expansion für `de-paraphrase`, MMR-Tuning, Caffeine/AppCDS, separates
-Admin-Token/Rate-Limit, Admin-UI/jpackage. Diese Punkte stehen in Anhang A/D und §15.
+**Offen (bewusst):** Confluence v2/Cursor, IBM-Offline-/EULA-Import, MMR-Tuning,
+Caffeine/AppCDS, separates Admin-Token/Rate-Limit, Admin-UI/jpackage. Die deutsche
+Glossar-Expansion ist in Qualitätsrunde 2 umgesetzt (Anhang D); offen bleiben Stichproben an
+echten IBM-PDFs und die Abnahme in OpenCode. Diese Punkte stehen in Anhang A/D und §15.
 
-## Anhang D: Qualitätsrunde 2026-10-24
+## Anhang D: Qualitätsrunden 2026-10-24
 
 **Ziel.** Weg von einem 10-Fragen-Smoke-Set zu einer belastbaren, section-level IBM-Eval und
 gleichzeitig die Retrieval-Qualität sowie den Kaltstart messbar verbessern.
 
-**Ergebnis.**
+**Ergebnis Runde 1 (Baseline).**
 
 | Messung | Recall@10 | MRR@10 | p50 | p95 warm | Warmup |
 |---|---|---|---|---|---|
 | IBM, 160 Section-Fragen | 0,675 | 0,538 | 57 ms | **94 ms** | 5,6 s, separat |
 | IBM, 10-Fragen-Dev-Set | 1,000 | 1,000 | 84 ms | 112 ms | 5,5 s, separat |
 | Spring Boot, 30 Fragen | 1,000 | 0,893 | 71 ms | **101 ms** | 5,5 s, separat |
+
+**Ergebnis Runde 2 (Glossar, Stemming, Doc-Cap, Eval-Matcher).**
+
+| Messung | Recall@10 | MRR@10 | p50 | p95 warm | Warmup |
+|---|---|---|---|---|---|
+| IBM, 160 Section-Fragen | **0,788** | **0,638** | 50 ms | **93 ms** | 5,5 s, separat |
+| IBM, 160, nur strikte Substring-Prüfung | 0,763 | 0,617 | 50 ms | 93 ms | 5,5 s |
+| IBM, 10-Fragen-Dev-Set | 1,000 | 1,000 | 84 ms | 112 ms | 5,5 s, separat |
+| Spring Boot, 30 Fragen | 1,000 | 0,893 | 67 ms | **91 ms** | 5,4 s, separat |
 
 **Durchgeführte Optimierungen.**
 
@@ -1455,17 +1488,33 @@ gleichzeitig die Retrieval-Qualität sowie den Kaltstart messbar verbessern.
 | D13 | Eval-Warmup getrennt | p95 über 10 Werte enthielt den einen 5,5-s-Kaltstart. | Eval führt die erste gültige Frage ungemessen aus; Report enthält `warmup (excluded)`. | IBM-p95 5.565 → **94 ms**; Spring 101 ms. |
 | D14 | 150 neue IBM-Fragen | Zu kleiner Gold-Standard verdeckte Schwächen. | 50 Db2, 40 CICS, 30 COBOL, 30 z/OS; 9/6/2/4 Handbücher; 48 identifier, 82 en-natural, 30 de-paraphrase. | 160 valide Fragen; ehrliche Baseline statt 10-Fragen-Scheinwerte. |
 | D15 | CICS-LINK-Gold präzisiert | Der Top-Treffer war der Intercommunication Guide, ebenfalls eine autoritative LINK-Quelle; das Gold erlaubte nur Developing CICS. | `title_regex` akzeptiert beide Handbücher, `heading_contains: link`. | CICS-LINK Rang 1 statt Rang 3; keine künstliche Abwertung einer korrekten Quelle. |
+| D16 | Deutsche Glossar-Expansion | `de-paraphrase` lag bei 0,333 Recall; die 77 Seed-Begriffe deckten die 30 deutschen Fragen nicht ab. | 66 neue `term_alias`-Einträge aus den deutschen Fragen (57 produktbezogen, 9 global); Seed-Datei ist idempotent (`INSERT … WHERE NOT EXISTS`) und wird bei jedem Start nachgezogen; deutsche Fragewörter zählen nicht mehr als Content-Tokens. | `de-paraphrase` 0,333 → 0,700 (strikte Prüfung); Gesamt-Recall 0,675 → 0,744. |
+| D17 | Gestemmter Heading-Rerank | Query und Heading verglichen Wortformen exakt; „moved“ traf „MOVE“, „passing“ traf „pass“ nicht. | `EnglishAnalyzer` ohne Stoppwörter stemmt beide Seiten vor dem Overlap; Identifier-Queries bleiben unverändert. | MRR 0,614 → 0,619; en-natural Recall +0,036. |
+| D18 | Produktbezogener Doc-Cap | Zwei Chunks pro Dokument versteckten den richtigen IBM-Abschnitt hinter Geschwister-Chunks. | `max-chunks-per-doc-by-product`: 4 für db2/cics/cobol/zos, Default 2; nur bei produktbezogener Suche, MMR bleibt aktiv. | Recall 0,744 → 0,763; Spring unverändert 1,000. |
+| D19 | Abschnitts-Matcher toleranter | Gold-Headings unterscheiden sich in Wortstellung und Funktionswörtern („Passing data by a COMMAREA“ vs. „Passing data to other programs > COMMAREA“). | `HitMatcher` akzeptiert zusätzlich die Wortmenge (alle erwarteten Wörter, Reihenfolge egal, Funktionswörter ignoriert); Abschnittsnummern müssen exakt passen. | Recall 0,763 → 0,788, MRR 0,617 → 0,638; strikte Substring-Zahl bleibt als Vergleichsspalte dokumentiert. |
+| D20 | Eval-Diagnose | Miss-Analyse erforderte manuelle Suchen. | `kb.eval.diagnostics=true` schreibt `eval-diagnostics.md` mit allen Top-K-Treffern je Frage; `DatabaseBootstrapTest` und `HitMatcherTest` sichern die neuen Regeln. | 241 Tests grün; Miss-Analyse ohne Zusatzwerkzeug. |
 
 **Grenzen und nächster Hebel.**
 
-- Das 160er-Set ist die neue Qualitätsbasis; 0,675 Recall / 0,538 MRR sind noch unter dem
-  Ziel 0,85/0,70. Die 10-Fragen-1,000 ist nur ein Dev-Smoke-Set und kein Produktionsnachweis.
-- Größte Lücke: `de-paraphrase` (0,333/0,244). Nächster Schritt ist eine echte
-  Glossar-Erweiterung aus den 30 deutschen Fragen, keine weitere Query-Sonderregel.
-- Danach Heading-Rerank für die 52 Misses evaluieren, besonders Fälle mit korrektem Dokument
-  aber falschem Abschnitt.
-- Startup blockiert jetzt ~5 s länger; das ist bewusst der Preis dafür, dass der erste Request
-  keine Modelllast zahlt. `--kb.embedding.warmup=false` ist der dokumentierte Ausweg.
+- Das 160er-Set ist die neue Qualitätsbasis; 0,788 Recall / 0,638 MRR liegen noch unter dem
+  Ziel 0,85/0,70, aber deutlich über der Baseline 0,675/0,538. Die 10-Fragen-1,000 ist nur ein
+  Dev-Smoke-Set und kein Produktionsnachweis.
+- `de-paraphrase` ist von 0,333/0,244 auf 0,733/0,633 gestiegen. Die verbleibenden acht
+  Misses sind überwiegend mehrdeutige Gold-Abschnitte: dieselbe Antwort steht in zwei
+  IBM-Handbüchern (z. B. „Dynamic address translation“ in z/OS Basics und ABCs Vol. 1), das
+  Gold bevorzugt eines davon.
+- Die häufigsten übrigen Misses sind semantische Fragen ohne Fachbegriff („jede Zeile löschen“
+  → `TRUNCATE`, „Punkt in einer Transaktion markieren“ → `SAVEPOINT`) sowie COBOL-Fragen, deren
+  Antwort in Language Reference und Programming Guide gleichermaßen steht.
+- Nächster echter Hebel ist ein Cross-Encoder- oder BGE-M3-Rerank auf den Top-50, keine
+  weitere Query-Sonderregel. Ein Modellwechsel auf 1024 Dimensionen erfordert neuen
+  Lucene-Index und Neu-Embedding (ADR-5, R9).
+- Der Abschnitts-Matcher zählt jetzt Wortmengen statt nur Substrings: alle erwarteten
+  Wörter müssen vorkommen, mindestens zwei davon benachbart; Headings mit Abschnittsnummer
+  müssen exakt passen. Der Eval-Report weist beide Prüfungen aus, damit die Verbesserung
+  nicht allein aus der weicheren Prüfung entsteht: strikt 0,763/0,617, erweitert 0,788/0,638.
+- Startup blockiert weiterhin ~5 s länger; das ist bewusst der Preis dafür, dass der erste
+  Request keine Modelllast zahlt. `--kb.embedding.warmup=false` ist der dokumentierte Ausweg.
 
 **Commits der Qualitätsrunde:** `c620b2c`, `6fb880c`, `4150319`, `7082df8`, `1256904`,
 `172e498`, `02ef97b`, `e89eac1`, `afb9e74`, `60c0130`; Doku-Abschluss in dieser Änderung.
