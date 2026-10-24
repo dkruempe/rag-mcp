@@ -167,6 +167,40 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void usesConfiguredFieldAndPhraseBoosts() throws IOException {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setHeadingBoost(2.5f);
+        properties.getSearch().setBodyStemmedBoost(1.5f);
+        properties.getSearch().setPhraseHeadingBoost(11.0f);
+        LuceneQueryFactory configured = new LuceneQueryFactory(analyzer, properties);
+
+        Query query = configured.build(
+                request("How do I lock a table explicitly?", "db2"), QueryParser.Operator.AND);
+
+        assertThat(termBoostsByField(query))
+                .containsEntry(LuceneFields.HEADING_PATH, 2.5f)
+                .containsEntry(LuceneFields.BODY_STEMMED, 1.5f);
+        assertThat(boostsByField(query)).containsEntry(LuceneFields.HEADING_PATH, 11.0f);
+    }
+
+    private static Map<String, Float> termBoostsByField(Query query) {
+        Map<String, Float> boosts = new java.util.HashMap<>();
+        collectTermBoosts(query, boosts);
+        return boosts;
+    }
+
+    private static void collectTermBoosts(Query query, Map<String, Float> boosts) {
+        if (query instanceof BoostQuery boost) {
+            if (boost.getQuery() instanceof TermQuery term) {
+                boosts.put(term.getTerm().field(), boost.getBoost());
+            }
+            collectTermBoosts(boost.getQuery(), boosts);
+        } else if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses().forEach(clause -> collectTermBoosts(clause.query(), boosts));
+        }
+    }
+
+    @Test
     void cicsCommandQueriesBoostTheCommandHeading() throws IOException {
         Query query = factory.build(
                 request("How do I return control from a CICS program?", "cics"),

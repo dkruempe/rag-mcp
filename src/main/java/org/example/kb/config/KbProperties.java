@@ -241,6 +241,14 @@ public class KbProperties {
         private Map<String, Integer> maxChunksPerDocByProduct = new LinkedHashMap<>();
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
+        private float titleBoost = 3.0f;
+        private float headingBoost = 2.0f;
+        private float identifierHeadingBoost = 2.0f;
+        private float bodyBoost = 1.0f;
+        private float bodyStemmedBoost = 1.5f;
+        private float phraseHeadingBoost = 8.0f;
+        private float phraseTitleBoost = 4.0f;
+        private float phraseBodyBoost = 2.0f;
         private boolean glossaryEnabled = true;
         private int glossaryMaxTerms = 12;
 
@@ -350,6 +358,70 @@ public class KbProperties {
 
         public void setIdentifierBoost(boolean identifierBoost) {
             this.identifierBoost = identifierBoost;
+        }
+
+        public float getTitleBoost() {
+            return titleBoost;
+        }
+
+        public void setTitleBoost(float titleBoost) {
+            this.titleBoost = titleBoost;
+        }
+
+        public float getHeadingBoost() {
+            return headingBoost;
+        }
+
+        public void setHeadingBoost(float headingBoost) {
+            this.headingBoost = headingBoost;
+        }
+
+        public float getIdentifierHeadingBoost() {
+            return identifierHeadingBoost;
+        }
+
+        public void setIdentifierHeadingBoost(float identifierHeadingBoost) {
+            this.identifierHeadingBoost = identifierHeadingBoost;
+        }
+
+        public float getBodyBoost() {
+            return bodyBoost;
+        }
+
+        public void setBodyBoost(float bodyBoost) {
+            this.bodyBoost = bodyBoost;
+        }
+
+        public float getBodyStemmedBoost() {
+            return bodyStemmedBoost;
+        }
+
+        public void setBodyStemmedBoost(float bodyStemmedBoost) {
+            this.bodyStemmedBoost = bodyStemmedBoost;
+        }
+
+        public float getPhraseHeadingBoost() {
+            return phraseHeadingBoost;
+        }
+
+        public void setPhraseHeadingBoost(float phraseHeadingBoost) {
+            this.phraseHeadingBoost = phraseHeadingBoost;
+        }
+
+        public float getPhraseTitleBoost() {
+            return phraseTitleBoost;
+        }
+
+        public void setPhraseTitleBoost(float phraseTitleBoost) {
+            this.phraseTitleBoost = phraseTitleBoost;
+        }
+
+        public float getPhraseBodyBoost() {
+            return phraseBodyBoost;
+        }
+
+        public void setPhraseBodyBoost(float phraseBodyBoost) {
+            this.phraseBodyBoost = phraseBodyBoost;
         }
 
         public boolean isGlossaryEnabled() {

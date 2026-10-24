@@ -36,6 +36,16 @@ kb:
       zos: 4
     snippet-tokens: 300
     identifier-boost: true
+    # Field weights measured against the 160-question IBM set; the stemmed
+    # body is the recall reserve for inflected English and German expansions.
+    title-boost: 3.0
+    heading-boost: 2.0
+    identifier-heading-boost: 2.0
+    body-boost: 1.0
+    body-stemmed-boost: 1.5
+    phrase-heading-boost: 8.0
+    phrase-title-boost: 4.0
+    phrase-body-boost: 2.0
     glossary-enabled: true
     glossary-max-terms: 12
   embedding:

@@ -272,13 +272,13 @@ KB_HOME=./data java -jar target/kb.jar \
 ```
 
 Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen, Qualitätsrunde 2):
-Recall@10 **0,788**, MRR@10 **0,638**, p50 50 ms, p95 93 ms warm.
-Unter der strikten Substring-Prüfung sind es 0,763/0,617; der Eval-Report weist beide
+Recall@10 **0,806**, MRR@10 **0,636**, p50 50 ms, p95 96 ms warm.
+Unter der strikten Substring-Prüfung sind es 0,781/0,615; der Eval-Report weist beide
 Zahlen aus (`Recall@10`/`MRR@10` und die `strict substring`-Zeilen).
 Das frühere 10-Fragen-Dev-Set erreichte 1,000/1,000; es ist als Smoke-Set zu klein.
-Kategorien im 160er-Set: identifier 0,938, en-natural 0,720, de-paraphrase 0,733
+Kategorien im 160er-Set: identifier 0,938, en-natural 0,756, de-paraphrase 0,733
 (vorher 0,333; die Glossar-Expansion deckt die deutschen Fragen ab).
-Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,893; p95 91 ms.
+Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,933; p95 103 ms.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
 Die Zitation bleibt `[doc_id:Lx-Ly]`. Der Eval-Lauf wärmt das ONNX-Modell vor und
 weist die Warmup-Zeit separat aus. `--kb.eval.diagnostics=true` schreibt zusätzlich
@@ -573,8 +573,8 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 | Citation resolvable | 100 % | 100 % | 100 % |
 
 Nach MMR-/Identifier-Tuning, IBM-spezifischer Phrase-Semantik und der Glossar-Runde
-(24.10.2026): Hybrid **Recall 1,000 / MRR 0,893**; IBM 10-Fragen-Dev **1,000 / 1,000**;
-IBM 160-Fragen-Gold **0,788 / 0,638** (strikt 0,763/0,617).
+(24.10.2026): Hybrid **Recall 1,000 / MRR 0,933**; IBM 10-Fragen-Dev **1,000 / 1,000**;
+IBM 160-Fragen-Gold **0,806 / 0,636** (strikt 0,781/0,615).
 Die Tabelle bleibt als Vorher-Baseline.
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):

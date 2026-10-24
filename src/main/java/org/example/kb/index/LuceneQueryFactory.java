@@ -33,10 +33,6 @@ import org.example.kb.domain.SearchRequest;
  */
 final class LuceneQueryFactory {
 
-    private static final float HEADING_PHRASE_BOOST = 8.0f;
-    private static final float TITLE_PHRASE_BOOST = 4.0f;
-    private static final float BODY_PHRASE_BOOST = 2.0f;
-
     /** SQLCODE/SQLSTATE questions belong to the SQL Reference, not a random manual page. */
     private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
     private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
@@ -44,11 +40,13 @@ final class LuceneQueryFactory {
             "\\bSQL(?:CODE|STATE)\\b", Pattern.CASE_INSENSITIVE);
 
     private final Analyzer analyzer;
+    private final KbProperties.Search config;
     private final boolean identifierBoost;
 
     LuceneQueryFactory(Analyzer analyzer, KbProperties properties) {
         this.analyzer = analyzer;
-        this.identifierBoost = properties.getSearch().isIdentifierBoost();
+        this.config = properties.getSearch();
+        this.identifierBoost = config.isIdentifierBoost();
     }
 
     Query build(SearchRequest request, QueryParser.Operator operator) throws IOException {
@@ -69,12 +67,14 @@ final class LuceneQueryFactory {
         // Natural-language questions benefit from section headings; identifier
         // queries are already anchored by the exact-match field and must not be
         // drowned out by long heading paths.
-        float headingBoost = identifiers.isEmpty() ? 4.0f : 2.0f;
+        float headingBoost = identifiers.isEmpty()
+                ? config.getHeadingBoost()
+                : config.getIdentifierHeadingBoost();
         Map<String, Float> boosts = Map.of(
-                LuceneFields.TITLE, 3.0f,
+                LuceneFields.TITLE, config.getTitleBoost(),
                 LuceneFields.HEADING_PATH, headingBoost,
-                LuceneFields.BODY, 1.0f,
-                LuceneFields.BODY_STEMMED, 0.5f);
+                LuceneFields.BODY, config.getBodyBoost(),
+                LuceneFields.BODY_STEMMED, config.getBodyStemmedBoost());
         MultiFieldQueryParser parser = new MultiFieldQueryParser(
                 new String[] {LuceneFields.TITLE, LuceneFields.HEADING_PATH, LuceneFields.BODY,
                         LuceneFields.BODY_STEMMED},
@@ -108,9 +108,9 @@ final class LuceneQueryFactory {
         // Target long, flat IBM PDFs; short Spring pages keep AND precision.
         if (isIbmProduct(request.product())) {
             for (String phrase : phrases(request)) {
-                addPhrase(query, LuceneFields.HEADING_PATH, phrase, HEADING_PHRASE_BOOST);
-                addPhrase(query, LuceneFields.TITLE, phrase, TITLE_PHRASE_BOOST);
-                addPhrase(query, LuceneFields.BODY, phrase, BODY_PHRASE_BOOST);
+                addPhrase(query, LuceneFields.HEADING_PATH, phrase, config.getPhraseHeadingBoost());
+                addPhrase(query, LuceneFields.TITLE, phrase, config.getPhraseTitleBoost());
+                addPhrase(query, LuceneFields.BODY, phrase, config.getPhraseBodyBoost());
             }
         }
         if (isCics(request.product())) {
