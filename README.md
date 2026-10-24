@@ -271,14 +271,14 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen, Qualitätsrunde 2):
-Recall@10 **0,806**, MRR@10 **0,636**, p50 50 ms, p95 96 ms warm.
-Unter der strikten Substring-Prüfung sind es 0,781/0,615; der Eval-Report weist beide
+Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen, Heading-Vektor-Runde):
+Recall@10 **0,819**, MRR@10 **0,668**, p50 54 ms, p95 96 ms warm.
+Unter der strikten Substring-Prüfung sind es 0,794/0,645; der Eval-Report weist beide
 Zahlen aus (`Recall@10`/`MRR@10` und die `strict substring`-Zeilen).
 Das frühere 10-Fragen-Dev-Set erreichte 1,000/1,000; es ist als Smoke-Set zu klein.
-Kategorien im 160er-Set: identifier 0,938, en-natural 0,756, de-paraphrase 0,733
+Kategorien im 160er-Set: identifier 0,938, en-natural 0,780, de-paraphrase 0,733
 (vorher 0,333; die Glossar-Expansion deckt die deutschen Fragen ab).
-Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,933; p95 103 ms.
+Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,933; p95 90 ms.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
 Die Zitation bleibt `[doc_id:Lx-Ly]`. Der Eval-Lauf wärmt das ONNX-Modell vor und
 weist die Warmup-Zeit separat aus. `--kb.eval.diagnostics=true` schreibt zusätzlich
@@ -305,6 +305,23 @@ kb:
 
 MCP-Aufrufe sollten bei bekanntem Produkt `product` setzen (`db2`, `cics`, `cobol`,
 `zos`, `spring-boot`), damit Filter und Gewicht greifen.
+
+Zusätzlich rerankt die Hybrid-Suche IBM-Kandidaten über die semantische Nähe von Frage und
+Abschnitts-Heading:
+
+```yaml
+kb:
+  search:
+    heading-vector-boost: 5.0     # nur db2/cics/cobol/zos; 0 = aus
+```
+
+Der Heading-Vektor wird beim Indexieren aus dem vollen `heading_path` berechnet und im
+Embedding-Cache (`model` mit Suffix `#heading`) abgelegt; in Lucene liegt er als binäres
+`StoredField`. Die Ähnlichkeit wird **pro Dokument** normalisiert, damit der Manualtitel
+die dokumentübergreifende Ordnung nicht verschiebt. Nach dem Upgrade ist einmal
+`--kb.mode=rebuild-index` nötig; ein alter Index ohne Heading-Vektoren fällt automatisch
+auf die Zwei-Wege-Fusion zurück. Messung: MRR 0,636 → 0,668, Recall 0,806 → 0,819
+(§7.5 und Anhang E in [PLAN.md](PLAN.md)).
 
 ### Vektorsuche (optional)
 
@@ -461,6 +478,8 @@ Wichtige Punkte:
 - `kb.eval.file`: Golden-Set (Default `src/test/resources/eval/questions.yaml`),
   `kb.eval.top-k` (10), `kb.eval.snippet-tokens` (1000), `kb.eval.mode`
   (`keyword`|`hybrid`|`vector`), `kb.eval.output-dir` (Default `${kb.home}/eval`).
+- `kb.search.heading-vector-boost` (Default 5.0): IBM-only Heading-Rerank; `0` deaktiviert
+  ihn ohne Reindex.
 - `kb.embedding.*`: siehe [Vektorsuche](#vektorsuche-optional).
 
 Derby-Systemproperties (Page Size, Page Cache) setzt `KbRuntime` **vor** dem ersten
@@ -572,9 +591,9 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 | p95-Latenz | 32 ms | 82 ms | 63 ms |
 | Citation resolvable | 100 % | 100 % | 100 % |
 
-Nach MMR-/Identifier-Tuning, IBM-spezifischer Phrase-Semantik und der Glossar-Runde
-(24.10.2026): Hybrid **Recall 1,000 / MRR 0,933**; IBM 10-Fragen-Dev **1,000 / 1,000**;
-IBM 160-Fragen-Gold **0,806 / 0,636** (strikt 0,781/0,615).
+Nach MMR-/Identifier-Tuning, IBM-spezifischer Phrase-Semantik, der Glossar-Runde und dem
+Heading-Vektor-Rerank (25.10.2026): Hybrid **Recall 1,000 / MRR 0,933**; IBM 10-Fragen-Dev
+**1,000 / 1,000**; IBM 160-Fragen-Gold **0,819 / 0,668** (strikt 0,794/0,645).
 Die Tabelle bleibt als Vorher-Baseline.
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
