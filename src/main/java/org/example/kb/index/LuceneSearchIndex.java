@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.apache.lucene.analysis.Analyzer;
@@ -178,12 +179,30 @@ public class LuceneSearchIndex implements SearchIndex {
         };
     }
 
+    /**
+     * IBM PDFs are long, flat text where natural-language questions need OR
+     * semantics plus phrase boosts; Spring AsciiDoc pages are short and benefit
+     * from the precision of AND. This is deliberately product-scoped.
+     */
+    static QueryParser.Operator bm25Operator(SearchRequest request) {
+        String product = request.product() == null
+                ? ""
+                : request.product().strip().toLowerCase(Locale.ROOT);
+        return Set.of("db2", "cics", "cobol", "zos").contains(product)
+                ? QueryParser.Operator.OR
+                : QueryParser.Operator.AND;
+    }
+
     private SearchOutcome keywordOnly(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
-        Query query = queries.build(request, QueryParser.Operator.AND);
+        QueryParser.Operator primary = bm25Operator(request);
+        QueryParser.Operator fallback = primary == QueryParser.Operator.AND
+                ? QueryParser.Operator.OR
+                : QueryParser.Operator.AND;
+        Query query = queries.build(request, primary);
         TopDocs topDocs = searcher.search(query, candidatePool(request));
         if (topDocs.scoreDocs.length == 0) {
-            query = queries.build(request, QueryParser.Operator.OR);
+            query = queries.build(request, fallback);
             topDocs = searcher.search(query, candidatePool(request));
         }
         return new SearchOutcome(hitsFromBm25(searcher, request, query, topDocs),
@@ -220,10 +239,14 @@ public class LuceneSearchIndex implements SearchIndex {
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
             LuceneQueryFactory queries) throws IOException {
-        Query bm25Query = queries.build(request, QueryParser.Operator.AND);
+        QueryParser.Operator primary = bm25Operator(request);
+        QueryParser.Operator fallback = primary == QueryParser.Operator.AND
+                ? QueryParser.Operator.OR
+                : QueryParser.Operator.AND;
+        Query bm25Query = queries.build(request, primary);
         TopDocs bm25 = searcher.search(bm25Query, candidatePool(request));
         if (bm25.scoreDocs.length == 0) {
-            bm25Query = queries.build(request, QueryParser.Operator.OR);
+            bm25Query = queries.build(request, fallback);
             bm25 = searcher.search(bm25Query, candidatePool(request));
         }
 

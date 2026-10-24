@@ -55,6 +55,20 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void usesOrForIbmPdfsAndAndForSpringPages() {
+        assertThat(LuceneSearchIndex.bm25Operator(request("db2", "How do I lock a table?")))
+                .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
+        assertThat(LuceneSearchIndex.bm25Operator(request("cics", "How does EXEC CICS LINK work?")))
+                .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
+        assertThat(LuceneSearchIndex.bm25Operator(request("spring-boot", "How do profiles work?")))
+                .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.AND);
+    }
+
+    private static SearchRequest request(String product, String query) {
+        return new SearchRequest(query, 5, "keyword", product, "en", null, 200);
+    }
+
+    @Test
     void searchesIdentifiersAndFiltersByProduct() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(

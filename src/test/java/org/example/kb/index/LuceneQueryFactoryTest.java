@@ -32,14 +32,14 @@ class LuceneQueryFactoryTest {
 
     @Test
     void exposesTechnicalPhrasesForLockTableQuestion() {
-        assertThat(factory.phrases(request("How do I lock a table explicitly?")))
+        assertThat(factory.phrases(request("How do I lock a table explicitly?", "db2")))
                 .containsExactly("lock table");
     }
 
     @Test
     void buildAddsBoostedPhraseQueriesForHeadingTitleAndBody() throws IOException {
         Query query = factory.build(
-                request("How do I lock a table explicitly?"), QueryParser.Operator.AND);
+                request("How do I lock a table explicitly?", "db2"), QueryParser.Operator.AND);
 
         List<PhraseQuery> phrases = phraseQueries(query);
 
@@ -58,7 +58,7 @@ class LuceneQueryFactoryTest {
     @Test
     void buildKeepsIdentifierMustClause() throws IOException {
         Query query = factory.build(
-                request("How does EXEC CICS LINK work?"), QueryParser.Operator.AND);
+                request("How does EXEC CICS LINK work?", "cics"), QueryParser.Operator.AND);
 
         assertThat(query).isInstanceOf(BooleanQuery.class);
         BooleanQuery booleanQuery = (BooleanQuery) query;
@@ -66,12 +66,16 @@ class LuceneQueryFactoryTest {
                 .filteredOn(clause -> clause.occur() == BooleanClause.Occur.MUST)
                 .anySatisfy(clause -> assertThat(identifierTerms(clause.query()))
                         .contains("exec cics link"));
-        assertThat(factory.phrases(request("How does EXEC CICS LINK work?")))
+        assertThat(factory.phrases(request("How does EXEC CICS LINK work?", "cics")))
                 .contains("exec cics link");
     }
 
     private static SearchRequest request(String query) {
-        return new SearchRequest(query, 5, "keyword", null, null, null, 200);
+        return request(query, "db2");
+    }
+
+    private static SearchRequest request(String query, String product) {
+        return new SearchRequest(query, 5, "keyword", product, null, null, 200);
     }
 
     private static List<PhraseQuery> phraseQueries(Query query) {

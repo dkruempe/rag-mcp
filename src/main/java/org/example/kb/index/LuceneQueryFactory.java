@@ -75,10 +75,13 @@ final class LuceneQueryFactory {
 
         // Phrases are pure boosts: they never exclude a document that the parsed
         // query matches, they only lift chunks that repeat the exact wording.
-        for (String phrase : phrases(request)) {
-            addPhrase(query, LuceneFields.HEADING_PATH, phrase, HEADING_PHRASE_BOOST);
-            addPhrase(query, LuceneFields.TITLE, phrase, TITLE_PHRASE_BOOST);
-            addPhrase(query, LuceneFields.BODY, phrase, BODY_PHRASE_BOOST);
+        // Target long, flat IBM PDFs; short Spring pages keep AND precision.
+        if (isIbmProduct(request.product())) {
+            for (String phrase : phrases(request)) {
+                addPhrase(query, LuceneFields.HEADING_PATH, phrase, HEADING_PHRASE_BOOST);
+                addPhrase(query, LuceneFields.TITLE, phrase, TITLE_PHRASE_BOOST);
+                addPhrase(query, LuceneFields.BODY, phrase, BODY_PHRASE_BOOST);
+            }
         }
 
         if (identifierBoost) {
@@ -103,6 +106,16 @@ final class LuceneQueryFactory {
     /** Technical phrases derived from the question, in query order. */
     List<String> phrases(SearchRequest request) {
         return TechnicalPhraseExtractor.extract(request.query());
+    }
+
+    private static boolean isIbmProduct(String product) {
+        if (product == null) {
+            return false;
+        }
+        return switch (product.strip().toLowerCase(Locale.ROOT)) {
+            case "db2", "cics", "cobol", "zos" -> true;
+            default -> false;
+        };
     }
 
     private void addPhrase(BooleanQuery.Builder query, String field, String phrase, float boost)
