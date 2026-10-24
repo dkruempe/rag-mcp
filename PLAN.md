@@ -1,6 +1,6 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 1.1 · **Datum:** 2026-10-24 · **Status:** Entwurf, an Implementierungsstand angeglichen
+**Version:** 1.2 · **Datum:** 2026-10-24 · **Status:** umgesetzt (Welle 0–3), Restpunkte in Anhang A
 **Arbeitstitel:** `kb` (Knowledge Base)
 **Bezug:** [README.md](README.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md)
 
@@ -134,7 +134,8 @@ auch bei laufendem `serve` nutzbar, und `init`/`connect` berühren Derby nicht.
 Spring AI 2.0 koppelt an Spring Boot 4.1, wo Derby bereits als deprecated markiert ist. Das
 offizielle `io.modelcontextprotocol.sdk:mcp:2.1.0` ist unabhängig, MIT-lizenziert und reicht für
 die fünf Lese-Tools (`kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`).
-Ein Admin-Tool (`kb_ingest`) ist geplant, aber nicht implementiert. Wir bleiben auf
+Ein fünftes Admin-Tool (`kb_ingest`) ist implementiert, aber standardmäßig deaktiviert
+(`kb.admin.enabled=false`) und nur im `serve`-Modus registriert. Wir bleiben auf
 **Spring Boot 3.5.x + Spring Batch 5.2.x** (Derby-Integration dort noch vollständig, inklusive
 `schema-derby.sql`).
 
@@ -1280,6 +1281,8 @@ Schritt?
 6. `hybrid` fällt ohne Modell still auf `keyword` zurück.
 7. `stdio` benötigt zwei Flags; sonst wartet der Prozess ohne MCP-Server.
 
+**Stand Welle 0:** alle sieben Punkte behoben; Details in den folgenden Stand-Abschnitten.
+
 **Stand Q0.1:** Bugs 4–7 sind behoben (Modus-/stdio-Validierung, ehrlicher Health-Status
 `READY`/`DEGRADED`/`DOWN`, Warnung beim Hybrid-Fallback).
 
@@ -1352,8 +1355,8 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 ## Anhang B: Änderungen in Version 1.1
 
 - Header, Status und Messmethode präzisiert; Begriffe Dokument/Abschnitt/Chunk/Zeile definiert.
-- ADR-2/3/4/5/7 an den tatsächlichen Stand angeglichen (Hybrid aktiv, vier Lese-Tools,
-  Ein-JVM-Grenzen, `kb_ingest` offen).
+- ADR-2/3/4/5/7 an den tatsächlichen Stand angeglichen (Hybrid aktiv, fünf Lese-Tools,
+  Ein-JVM-Grenzen, `kb_ingest` zunächst offen).
 - Datenmodell mit `schema.sql` synchronisiert (`line_start`/`line_end`, `PENDING`,
   `document_rev_seq`, `ix_document_status`) und geplante Tabellen markiert.
 - Ingestion, Suche, MCP, Konfiguration und Betrieb in „Ist-Stand“ und „Zielbild“ getrennt;
@@ -1361,3 +1364,16 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 - Risiken R12–R16 ergänzt (Migration, Security/Retention, Watermark, Fallback, Config-Drift).
 - Roadmap mit Statusspalte; offene Punkte neu nummeriert und entstaubt.
 - Anhang A als verbindliche Abweichungsliste ergänzt.
+
+## Anhang C: Umsetzungsstand Welle 0–3 (2026-10-24)
+
+| Welle | Umgesetzt | Verifikation | Commit(s) |
+|---|---|---|---|
+| 0 – Wahrheit/Fundament | Modus-/stdio-Validierung, `status`/`doctor`, `kb_health`, DEGRADED-Health, Quellen-Autorität, Single-Instance-Lock, `schema_version`, `skipped_item`, `FAILED`, `retry-failed`, 0-Work-Fail | `mvn test`; unknown mode/stdio exit 2; `status` READY | `048063f`, `352fd63`, `ad57c7d`, `3b4562e` |
+| 1 – Ingestion/Suche/MCP | Conditional GET/ETag, Transient-Retry, PDF-Outline, Nav-Reihenfolge, Sidecar-Metadaten, IBM-Sitemap-Ableitung, Query-Transparenz, License-Filter, Cursor, `highlight_spans`, Contract-Test | `mvn test` (163+); PDF-Outline-Tests; Contract-Tests | `47cb6ca`, `dff1d66`, `65cd0aa`, `a929d1e`, `462b77a` |
+| 2 – Qualität/Admin/Ops/UX | MMR, Eval-Guard, guarded `kb_ingest`, Backup-/Restore-Skripte, Metriken, Log-Rotation, `init`/`connect`/`probe`, read-only Statusseite | `mvn test`; `init` → `batch` (3 Docs/13 Chunks) → `status` READY → `probe` 200; Backup + Restore-Drill READY | `fe72c4c`, `ef89eeb`, `50dc43f`, `537e755` |
+| 3 – Härtung | Admin-Ingest serialisiert, Quellenvalidierung, `failed_documents`/`unresolved_skipped_items` im Status | `mvn test`; `mvn package` | `3cf99c1` |
+
+**Offen (bewusst):** Confluence v2/Cursor, IBM-Offline-/EULA-Import, Gold-Eval auf echtem
+IBM-/Spring-Korpus, MMR-Tuning, Caffeine/AppCDS, separates Admin-Token/Rate-Limit,
+Admin-UI/jpackage. Diese Punkte stehen in Anhang A und §15.
