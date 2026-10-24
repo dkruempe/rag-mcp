@@ -1,7 +1,13 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 1.0 · **Datum:** 2026-10-23 · **Status:** Entwurf
+**Version:** 1.1 · **Datum:** 2026-10-24 · **Status:** Entwurf, an Implementierungsstand angeglichen
 **Arbeitstitel:** `kb` (Knowledge Base)
+**Bezug:** [README.md](README.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md)
+
+> **Lesart.** Der Plan beschreibt das Zielbild. Wo der aktuelle Code davon abweicht, steht
+> das ausdrücklich als **Ist-Stand** oder **offen** daneben. Anhang A listet alle bekannten
+> Abweichungen zwischen Plan und Implementierung. Der Plan ist kein Fortschrittsbericht:
+> Ein erfülltes Akzeptanzkriterium wird hier nicht automatisch als „fertig“ markiert.
 
 ---
 
@@ -10,6 +16,13 @@
 Eine vollständig lokal betreibbare Wissensbibliothek für technische Dokumentation. Ein
 Ingestionsprozess (Spring Batch) holt, parst, chunked und indiziert Dokumente. Ein MCP-Server
 stellt die Suche für LLM-Clients (Claude Desktop, OpenCode, IDE-Assistenten) bereit.
+
+**Begriffe.** *Dokument* = eine logische Seite oder ein Handbuch (Tabelle `document`).
+*Abschnitt* = ein Heading-Knoten (Tabelle `section`). *Chunk* = Sucheinheit (Tabelle `chunk`,
+1..n pro Abschnitt). *Zeile* = Zeile im normalisierten Text, **nicht** im PDF-Layout; bei PDFs
+ist der Seitenbereich (`page_from`/`page_to`) die primäre prüfbare Stelle. *Serve* = langlebiger
+Web-/MCP-Prozess; *Batch* = einmaliger, nicht-web Prozess für Ingestion, Rebuild, Backup oder
+Evaluation.
 
 ### Muss-Anforderungen
 
@@ -30,14 +43,22 @@ Nicht „die Suche läuft“, sondern:
 
 1. Eine echte Frage („Wie sperre ich in Db2 eine Tabelle explizit?“) liefert in **≤ 2 Tool-Calls**
    den richtigen Abschnitt – nicht 10 Treffer, aus denen das Modell raten muss.
-2. Jede Antwort enthält eine **prüfbare Stelle** (`doc_id` + Zeilenbereich), nicht nur eine Behauptung.
+2. Jede Antwort enthält eine **prüfbare Stelle** (`doc_id` + Zeilenbereich, bei PDFs
+   Seitenbereich), nicht nur eine Behauptung.
 3. Gegenprobe: ohne KB antwortet das Modell allgemein/falsch, mit KB nachweislich laut Handbuch.
 4. Messbar über 60–100 Fragen mit erwartetem Abschnitt (`Recall@10`, `MRR`) plus 10 manuelle
    OpenCode-Sessions mit Abnahme durch dich.
 
-### Nicht-Ziele (v1)
+**Messmethode.** `Recall@10`/`MRR@10` werden mit `--kb.mode=eval` gegen `questions.yaml` bzw.
+`questions-ibm.yaml` gemessen; die Baseline wird im Report festgehalten. Die Zahl der Tool-Calls
+wird aus den MCP-Session-Logs gezählt (ein Feld `tool_calls` im `query_log` ist geplant, noch
+nicht im Schema). Ein Zitat gilt als prüfbar, wenn `doc_id`, `line_start` und `line_end` im Hit
+stehen und `kb_get_document` den Bereich auflöst. Die 10 manuellen Sessions dienen der
+Qualitätsabnahme, nicht als statistischer Nachweis.
 
-- Kein Multi-Tenant, keine Benutzerverwaltung, keine Web-Oberfläche.
+### Nicht-Ziele (Version 1.1)
+
+- Kein Multi-Tenant, keine Benutzerverwaltung, keine Web-Oberfläche in Version 1.1 (UI ist Roadmap, §16).
 - Kein Betrieb als verteiltes System, keine Cloud-Abhängigkeit (keine externe Vektor-DB).
 - Keine generative Antwort-Synthese im Server. Der MCP-Server liefert **Belege**, das LLM formuliert.
 
@@ -72,18 +93,29 @@ siehe §7.4).
 Embedded Derby sperrt das Datenbankverzeichnis über `db.lck`. Ein zweiter Prozess scheitert mit
 `XSDB6` („Another instance of Derby may have already booted the database“).
 
-**Entscheidung.** Batch und MCP-Server laufen in **einem** Spring-Boot-Prozess (`kb-daemon`).
-Ingestion wird als Batch-Job im laufenden Prozess gestartet (CLI-Argument, Scheduler oder
-Admin-Tool), nicht als separater Prozess.
+**Entscheidung (Zielbild).** Batch und MCP-Server laufen in **einem** Spring-Boot-Prozess
+(`kb-daemon`). Ingestion wird als Batch-Job im laufenden Prozess gestartet (CLI-Argument,
+Scheduler oder Admin-Tool), nicht als separater Prozess.
+
+**Ist-Stand.** Der Code trennt bereits sauber zwischen Web-Modus und Nicht-Web-Modi:
+`serve` startet den Daemon, `batch`, `rebuild-index`, `backup`, `eval` und `stdio` laufen als
+eigener, nicht-web Prozess (`ModeRunner`). Diese Modi setzen voraus, dass der Daemon **gestoppt**
+ist; andernfalls scheitert Derby mit `XSDB6`. Ein In-Process-Scheduler ist noch nicht implementiert.
 
 **Folgen.**
 - Ingestion läuft, während der MCP-Server antwortet → kurze Batch-Transaktionen, Batch-Schreiblast
-  gedrosselt (`kb.ingest.write-pause-ms`).
-- Cron/getrennte Skripte entfallen; stattdessen `systemd`-Timer, der den Daemon startet (Ingest-Modus).
+  gedrosselt (`kb.ingest.write-pause-ms`). Das ist das Zielbild; der aktuelle Code startet
+  Nicht-Web-Modi separat und verlangt einen gestoppten Daemon.
+- Cron/getrennte Skripte entfallen nicht vollständig: `systemd`-Timer startet den Daemon im
+  Batch-Modus, solange kein Serve-Prozess läuft. Ein paralleler Betrieb von Serve und Batch auf
+  derselben Embedded-DB ist ausgeschlossen.
 - Sonderfall „nur Ingest, Daemon aus“: startet mit `--kb.mode=batch` und beendet sich danach.
 - Fremdzugriff (DBeaver, `ij`): optional **Derby Network Server** im selben JVM
   (`derby.drda.startNetworkServer=true`, `127.0.0.1:1527`), Clients mit `derbyclient`.
-  Standardmäßig **aus** (Angriffsfläche, Locks).
+  Standardmäßig **aus** (Angriffsfläche, Locks). Die Network-Server-Abhängigkeiten und der
+  Start sind derzeit **nicht** im Build; die Konfigurationsfelder sind inert.
+- `backup` als eigener Prozess ist nur bei gestopptem Daemon möglich. Ein Online-Backup bei
+  laufendem Daemon ist erst mit Network-Server oder In-Process-Admin-Tool möglich.
 
 > **Wenn Derby nur „die DB ist, die ich kenne“ und keine harte Vorgabe ist:** H2 im File-Modus
 > mit `AUTO_SERVER=TRUE` erlaubt **mehrere lokale Prozesse** auf derselben DB-Datei. Damit
@@ -98,24 +130,33 @@ Admin-Tool), nicht als separater Prozess.
 
 Spring AI 2.0 koppelt an Spring Boot 4.1, wo Derby bereits als deprecated markiert ist. Das
 offizielle `io.modelcontextprotocol.sdk:mcp:2.1.0` ist unabhängig, MIT-lizenziert und reicht für
-vier Tools. Wir bleiben auf **Spring Boot 3.5.x + Spring Batch 5.2.x** (Derby-Integration dort
-noch vollständig, inkl. `schema-derby.sql`).
+die vier Lese-Tools (`kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`). Ein fünftes
+Admin-Tool (`kb_ingest`) ist geplant, aber nicht implementiert. Wir bleiben auf
+**Spring Boot 3.5.x + Spring Batch 5.2.x** (Derby-Integration dort noch vollständig, inklusive
+`schema-derby.sql`).
 
 ### ADR-4: Hybride Suche mit Reciprocal Rank Fusion
 
 Reine Vektorsuche verliert exakte Identifier (`SQLCODE -803`, `DFHENTER`, `EXEC CICS`, `DFHCOMMAREA`).
 Reines BM25 verliert Paraphrasen und deutsche Fragen über englische IBM-Handbücher.
-→ BM25-Top-50 + HNSW-Top-50, Fusion per RRF (k=60), danach regelbasiertes Reranking.
+→ BM25-Top-50 + HNSW-Top-50, Fusion per gewichtetem RRF (k=60), danach regelbasiertes Reranking.
 
-**Stufung:** v1 fährt nur den BM25-Zweig (siehe ADR-7), die Fusion ist vorbereitet und wird in v2
-aktiviert. Der Suchpfad bleibt derselbe Code – ein zusätzlicher `Ranker` in der Kette.
+**Stand 1.1.** Die hybride Suche ist implementiert und im MCP-Tool `kb_search` als Default
+(`mode=hybrid`) aktiv. Fehlt das Embedding-Modell, fällt der Suchpfad auf `keyword` zurück.
+BM25 bleibt der immer verfügbare Baseline-Pfad. Die RRF-Gewichte sind konfigurierbar
+(Default 1.0; BM25-Gewicht 5.0 für `db2`, `cics`, `cobol`, `zos`). Ein echtes Reranking über
+die Fusion hinaus (z. B. Cross-Encoder) ist **nicht** implementiert; „regelbasiert“ meint
+Identifier-Boost und Filter.
 
-### ADR-5: Mehrsprachige Embeddings (ab v2)
+### ADR-5: Mehrsprachige Embeddings (optional, aktiv)
 
 Interne Fragen sind deutsch, IBM-Handbücher englisch. Ein englisches Modell (MiniLM) scheitert
-cross-lingual. Default: **multilingual-e5-small** (384 dim, int8, ~120 MB, ONNX). Upgrade-Pfad:
-**bge-m3** (1024 dim, ~560 MB int8) bei zu schwacher Recall. Bis dahin übernimmt die
-Glossar-Expansion (`term_alias`) einen Teil der Übersetzung.
+cross-lingual. Default: **multilingual-e5-small** (384 dim, int8, ~120 MB, ONNX), im Code
+bereits aktiv (`kb.embedding.enabled=true`, `model-path`). Upgrade-Pfad: **bge-m3** (1024 dim,
+~560 MB int8) bei zu schwacher Recall. Ein Wechsel auf 1024 Dimensionen erfordert einen neuen
+Lucene-Index und ein Neu-Embedding; „nichts umgebaut“ gilt nur für einen Wechsel innerhalb
+derselben Dimension. Bis zur Entscheidung übernimmt die Glossar-Expansion (`term_alias`) einen
+Teil der Übersetzung.
 
 ### ADR-6: Lucene ist eine Library, kein Dienst
 
@@ -128,29 +169,35 @@ vergleichbar mit einem `InputStream`.
 Der Unterschied zu Derby: Lucene hat **kein Transaktionslog, kein Recovery, kein SQL**. Es ist
 ausschließlich ein Suchindex, weshalb Derby die Rolle „System of Record“ behält (ADR-1).
 
-### ADR-7: BM25 zuerst, Vektoren additiv
+### ADR-7: BM25 ist Baseline, Vektoren additiv
 
 Vektorsuche ist eine **Qualitätsstufe**, keine Voraussetzung. Für technische Handbücher ist BM25
 erstaunlich stark, weil die entscheidenden Suchbegriffe exakte Bezeichner sind (`SQLCODE -803`,
 `DFHENTER`, `EXEC CICS LINK`, `MERGE statement`). Diese finden sich per Keyword zuverlässig und
 per Embedding oft gar nicht.
 
-**Entscheidung.** v1 = Derby + Lucene mit BM25 und Identifier-Boost, **ohne** ONNX, HNSW und
-Embedding-Cache. v2 ergänzt die Vektorsuche additiv. Das Datenmodell (`embedding`, `vec`) ist
-bereits vorbereitet, es wird nichts umgebaut – nur eingeschaltet.
+**Entscheidung.** BM25 mit Identifier-Boost ist der immer verfügbare Pfad und bleibt Fallback.
+Die Vektorsuche ist additiv: `mode=keyword` erzwingt BM25, `mode=hybrid` kombiniert beide,
+`mode=vector` ist nur mit installiertem Modell sinnvoll. Der ursprüngliche v1-Schnitt ohne ONNX
+ist damit überholt; die ONNX-Abhängigkeiten sind optional, aber im Build enthalten.
 
-**Folgen.** Kein Modell-Download, kein 120-MB-ONNX-Stack, ~40 % weniger Code, Index ~5× kleiner,
-Ingestion ~10× schneller. Erst messen (Evaluationsset), dann erweitern.
+**Folgen.** Kein Modell-Download ist für den Betrieb nötig; ohne Modell läuft `keyword` stabil.
+Mit Modell kostet der Index zusätzlichen Speicher (~1,5 KB/Chunk float32) und die Ingestion
+zusätzliche Inferenzzeit. Die Qualitätsgewinne werden gegen das Evaluationsset gemessen, nicht
+angenommen.
 
 ### Verworfene Alternativen (Übersicht)
 
-| # | Architektur | Skala | p95 | RAM | Start | Urteil |
+| # | Architektur | Skala | p95 (warm) | RAM | Start | Urteil |
 |---|---|---|---|---|---|---|
-| **A** | Derby + **Lucene-Dateien** (gewählt) | 1 M+ Chunks | < 150 ms | 2–3 GB | 3 s | **gewählt** |
+| **A** | Derby + **Lucene-Dateien** (gewählt) | 1 M+ Chunks | < 150 ms | 2–3 GB | 3–5 s | **gewählt** |
 | B | Derby als **invertierter Index** (`term`/`posting`-Tabellen) | ~50 k Chunks | 50–300 ms | 1 GB | 3 s | Notlösung, wenn keine Zusatzdateien erlaubt sind |
 | C | Derby + **In-Memory-Index** beim Start | ~200 k Chunks | < 100 ms | 2–3 GB | 30–60 s | bei 30 k+ Seiten unrealistisch (Startzeit, Heap) |
 | D | Derby nur Metadaten + **Markdown-Dateien** | 10 k+ | 10–50 ms | klein | 1 s | gut für selbst gepflegte Notizen, nicht für fremde Handbücher |
 | E | **Kein Server**: kuratierte Dateien + `AGENTS.md` | < 500 Seiten | 0 ms | – | – | für den Start sinnvoll, skaliert nicht auf IBM |
+
+Die Zahlen sind Zielwerte bzw. Plausibilitätsannahmen, keine Messungen. „Start“ meint einen
+warmen Start mit vorhandenem Index; der Kaltstart nach Rebuild ist in §7.3 separat definiert.
 
 **Warum B verworfen wird, obwohl es „nur Derby“ wörtlich erfüllt:** Der Index wäre 2–4× so groß
 wie der Text, jeder Ingest schreibt massenhaft B-Tree-Seiten, und häufige Wörter („table“ in
@@ -202,10 +249,16 @@ nachpflegen. Für einen Daemon mit Stdio-Clients unbrauchbar.
 
 | Modus | Start | Verhalten |
 |---|---|---|
-| `serve` (Default) | `java -jar kb.jar` | MCP auf `127.0.0.1:8080/mcp`, Scheduler aktiv, Admin-Tools aktiv |
-| `batch` | `java -jar kb.jar --kb.mode=batch --kb.job=ingest --kb.source=confluence` | Job läuft, Prozess endet danach (Exit-Code = Job-Status) |
-| `rebuild-index` | `java -jar kb.jar --kb.mode=rebuild-index` | Lucene-Index aus Derby neu bauen, atomarer Verzeichnis-Swap |
-| `stdio` (Fallback) | `java -jar kb.jar --kb.mcp.transport=stdio` | MCP über stdin/stdout; **stdout bleibt JSON-RPC-rein**, Logs → Datei/stderr |
+| `serve` (Default) | `java -jar kb.jar` | MCP auf `127.0.0.1:8080/mcp`, Admin-Tools **aus** (`kb.admin.enabled=false`), Scheduler derzeit **nicht** aktiv |
+| `batch` | `java -jar kb.jar --kb.mode=batch --kb.source=confluence` | Job `ingestJob` läuft, Prozess endet danach (Exit 0 = Erfolg, 1 = Fehler); Daemon muss gestoppt sein |
+| `rebuild-index` | `java -jar kb.jar --kb.mode=rebuild-index` | Lucene-Index aus Derby neu bauen, Verzeichnis-Swap; Daemon muss gestoppt sein |
+| `backup` | `java -jar kb.jar --kb.mode=backup --kb.backup-dir=…` | Derby-Backup; Daemon muss gestoppt sein (Embedded-Derby) |
+| `eval` | `java -jar kb.jar --kb.mode=eval --kb.eval.file=…` | Evaluationslauf, Exit 2 bei ungültigen Fragen |
+| `stdio` (Fallback) | `java -jar kb.jar --kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout; **stdout bleibt JSON-RPC-rein**, Logs → Datei/stderr |
+
+**Ein-JVM-Regel.** `serve` und die Nicht-Web-Modi dürfen nicht gleichzeitig auf dasselbe
+Derby-Verzeichnis zugreifen. Ein zweiter Prozess scheitert mit `XSDB6`; das ist kein Bug,
+sondern die Folge von Embedded Derby (ADR-2).
 
 ---
 
@@ -215,24 +268,25 @@ nachpflegen. Für einen Daemon mit Stdio-Clients unbrauchbar.
 |---|---|---|---|
 | JDK | 21 (LTS) | – | Sprachlevel, Virtual Threads |
 | Spring Boot | 3.5.16 | `spring-boot-starter-parent` | Container, Config |
-| Spring Batch | 5.2.6 | `spring-boot-starter-batch` | Ingestion-Pipeline |
-| Apache Derby | 10.17.1.0 | `org.apache.derby:derby`, `derbyshared` | System of Record |
-| Derby Network Server | 10.17.1.0 | `org.apache.derby:derbynet`, `derbyclient` | optional, Fremdzugriff |
-| Apache Lucene | 10.5.2 | `lucene-core`, `lucene-analysis-common`, `lucene-queryparser`, `lucene-highlighter`, `lucene-sandbox` | BM25 + HNSW |
+| Spring Batch | 5.2.x | `spring-boot-starter-batch` | Ingestion-Pipeline |
+| Apache Derby | 10.17.1.0 | `org.apache.derby:derby`, `derbyshared`, `derbytools` | System of Record |
+| Apache Lucene | 10.5.2 | `lucene-core`, `lucene-analysis-common`, `lucene-queryparser`, `lucene-highlighter` | BM25 + HNSW |
 | MCP Java SDK | 2.1.0 | `io.modelcontextprotocol.sdk:mcp` | MCP-Server |
-| ONNX Runtime | 1.31.0 | `com.microsoft.onnxruntime:onnxruntime` | Embedding-Inferenz (**nur v2**) |
-| Tokenizer | 0.39.0 | `ai.djl.huggingface:tokenizers` | WordPiece für e5 (**nur v2**) |
-| PDFBox | 3.0.7 | `org.apache.pdfbox:pdfbox` | PDF-Extraktion |
-| jsoup | 1.21.1 | `org.jsoup:jsoup` | HTML-Extraktion |
-| Jackson | via Boot | `jackson-databind` | JSON (Confluence, Config) |
-| Caffeine | via Boot | `com.github.ben-manes.caffeine:caffeine` | Query-Cache |
+| ONNX Runtime | 1.31.0 | `com.microsoft.onnxruntime:onnxruntime` | Embedding-Inferenz (optional) |
+| Tokenizer | 0.39.0 | `ai.djl.huggingface:tokenizers` | WordPiece für e5 (optional) |
+| PDFBox | 3.0.8 | `org.apache.pdfbox:pdfbox` | PDF-Extraktion |
+| jsoup | 1.23.2 | `org.jsoup:jsoup` | HTML-Extraktion |
+| JGit | 7.8.0.202609011348-r | `org.eclipse.jgit:org.eclipse.jgit` | Git-Clone der Spring-Docs |
+| commonmark | 0.31.0 | `commonmark`, `commonmark-ext-gfm-tables` | Markdown → HTML |
+| Jackson YAML | via Boot | `jackson-dataformat-yaml` | Evaluationsfragen, Config |
 | Micrometer | via Boot | `spring-boot-starter-actuator` | Metriken/Health |
 | JUnit 5 + AssertJ | via Boot | `spring-boot-starter-test`, `spring-batch-test` | Tests |
 
-**Bewusst nicht:** Spring AI (Versionskopplung), Tika (PDFBox+jsoup reichen, Tika zieht 100+ MB),
-Tabula (pinnt PDFBox 2 → Klassenkonflikt; Tabellen stattdessen per Koordinaten-Clustering oder
-separater Prozess), LangChain4j (nur für Modell-Download; ONNX direkt ist schlanker und
-kontrollierbarer).
+**Nicht enthalten (bewusst oder offen):** Derby Network Server (`derbynet`, `derbyclient`),
+`lucene-sandbox`, Caffeine-Query-Cache und AppCDS. Die entsprechenden Passagen in §7.3/§9 sind
+Zielbild, nicht Ist-Stand. Ebenfalls bewusst nicht: Spring AI (Versionskopplung), Tika
+(PDFBox+jsoup reichen, Tika zieht 100+ MB), Tabula (pinnt PDFBox 2 → Klassenkonflikt),
+LangChain4j (ONNX direkt ist schlanker).
 
 ---
 
@@ -246,7 +300,7 @@ Konventionen: `BIGINT GENERATED ALWAYS AS IDENTITY` als PK, `CLOB` für Fließte
 -- 1) Quelle (Web-Crawl, Confluence-Space, Dateiverzeichnis)
 CREATE TABLE source (
   id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  kind          VARCHAR(32)  NOT NULL,      -- PUBLIC_WEB | CONFLUENCE | PDF_DIR | HTML_DIR
+  kind          VARCHAR(32)  NOT NULL,      -- PUBLIC_WEB | CONFLUENCE | PDF_DIR | HTML_DIR | GIT_REPO | IBM_DOCS
   name          VARCHAR(200) NOT NULL,      -- 'ibm-db2-11.5', 'ENG-Handbuecher'
   base_uri      VARCHAR(1000),
   license_tag   VARCHAR(32)  NOT NULL,      -- APACHE2 | IBM_INTERNAL | COMPANY_INTERNAL
@@ -266,20 +320,22 @@ CREATE TABLE document (
   product       VARCHAR(64),                -- spring-boot | db2 | cics | cobol | zos | internal
   product_ver   VARCHAR(64),
   lang          VARCHAR(8)   NOT NULL,      -- en | de
-  mime          VARCHAR(100),
+  mime          VARCHAR(200),
   license_tag   VARCHAR(32)  NOT NULL,
   content_hash  CHAR(64)     NOT NULL,      -- SHA-256 des normalisierten Textes
   etag          VARCHAR(256),
   last_modified VARCHAR(64),
   raw_path      VARCHAR(1000),              -- Blob in data/raw/<sha256[0:2]>/<sha256>
   rev           BIGINT       NOT NULL,      -- monoton, Watermark für Lucene
-  status        VARCHAR(16)  NOT NULL,      -- ACTIVE | DELETED | FAILED
+  status        VARCHAR(16)  NOT NULL,      -- PENDING | ACTIVE | DELETED | FAILED
   fetched_at    TIMESTAMP    NOT NULL,
   updated_at    TIMESTAMP    NOT NULL,
   CONSTRAINT uq_document UNIQUE (source_id, external_id)
 );
 CREATE INDEX ix_document_rev     ON document (rev);
 CREATE INDEX ix_document_product ON document (product, product_ver);
+CREATE INDEX ix_document_status  ON document (status);
+CREATE SEQUENCE document_rev_seq AS BIGINT START WITH 1 INCREMENT BY 1;
 
 -- 3) Abschnitt (Heading-Hierarchie, für Zitate und Kontext)
 CREATE TABLE section (
@@ -305,9 +361,10 @@ CREATE TABLE chunk (
   token_count   INT NOT NULL,
   chunk_hash    CHAR(64) NOT NULL,          -- SHA-256(text + heading_path + product)
   kind          VARCHAR(16) NOT NULL,       -- PROSE | CODE | TABLE | LIST
+  line_start    INT NOT NULL,               -- Zeile im normalisierten Text
+  line_end      INT NOT NULL,
   CONSTRAINT uq_chunk UNIQUE (doc_id, ordinal)
 );
-CREATE INDEX ix_chunk_doc ON chunk (doc_id);
 CREATE INDEX ix_chunk_hash ON chunk (chunk_hash);
 
 -- 5) Embedding-Cache (dedupliziert identische Chunks über Produkte hinweg)
@@ -323,8 +380,8 @@ CREATE TABLE embedding (
 -- 6) Index-Watermark: Kopplung Derby ↔ Lucene
 CREATE TABLE index_state (
   id            INT NOT NULL PRIMARY KEY,   -- immer 1
-  derby_rev     BIGINT NOT NULL,            -- letzte in Lucene bestätigte document.rev
-  lucene_gen    BIGINT NOT NULL,
+  derby_rev     BIGINT NOT NULL,            -- höchste verarbeitete document.rev (nicht lückenlos)
+  lucene_gen    BIGINT NOT NULL,            -- Generation des Lucene-Commits
   chunk_count   BIGINT NOT NULL,
   updated_at    TIMESTAMP NOT NULL
 );
@@ -347,7 +404,33 @@ CREATE TABLE term_alias (
   product       VARCHAR(64),
   CONSTRAINT uq_term_alias UNIQUE (term_de, term_en, product)
 );
+
+-- 9) Fehlgeschlagene/skipped Dokumente (geplant, noch nicht in schema.sql)
+CREATE TABLE skipped_item (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  doc_id        BIGINT,
+  source_id     BIGINT,
+  external_id   VARCHAR(512),
+  reason        VARCHAR(2000) NOT NULL,
+  failed_at     TIMESTAMP NOT NULL,
+  retry_count   INT NOT NULL DEFAULT 0,
+  resolved      BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- 10) Schema-Version für Migrationen (geplant, noch nicht in schema.sql)
+CREATE TABLE schema_version (
+  version       INT NOT NULL PRIMARY KEY,
+  applied_at    TIMESTAMP NOT NULL,
+  description   VARCHAR(500)
+);
 ```
+
+**`rev` und Watermark.** `document.rev` wird nicht von Derby automatisch vergeben, sondern aus
+`document_rev_seq` gezogen (Discovery, Replace, Delete). Die Sequenz ist global monoton, aber
+`index_state.derby_rev` ist **kein lückenloser Zähler**: Der Indexer verarbeitet nur Dokumente mit
+`status='PENDING'` und setzt den Watermark auf die höchste dabei gesehene Revision. Für den
+Replay ist deshalb `status='PENDING'` die Wahrheit, nicht `rev > watermark`. `lucene_gen` ist ein
+Generationenzähler, keine Revision.
 
 **Warum Embeddings in Derby?** Lucene bleibt ein reiner Derived Index. Ein Rebuild kostet dann
 keine erneute Inferenz (bei 500 k Chunks wären das ~1,5 h CPU). Speicherkosten: 384 × 4 B =
@@ -360,10 +443,23 @@ keine erneute Inferenz (bei 500 k Chunks wären das ~1,5 h CPU). Speicherkosten:
 
 ### 6.1 Job-Struktur
 
+**Ist-Stand (Code).** Der Job besteht aus drei Schritten; Fetch, Parse, Chunk und DB-Write sind
+im Processor/Writer zusammengefasst:
+
 ```
 ingestJob
- ├── discoverStep        (Tasklet)      Quellen enumerieren → doc_ref (MERGE, idempotent)
- ├── changedDecider      (Decider)      irgendwas geändert? sonst JobEnde
+ ├── discoverStep   (Tasklet)   Quellen enumerieren, Dokumente als PENDING markieren
+ ├── ingestStep     (Chunk 5)   fetch + parse + chunk + sections/chunks schreiben
+ └── indexStep      (Tasklet)   Lucene-Catch-up inkl. fehlender Embeddings
+```
+
+**Zielbild (offen, sobald die Quellen breiter werden).** Eine Aufteilung in getrennte Schritte
+erlaubt eigene Commit-Intervalle und gezielte Retries:
+
+```
+ingestJob
+ ├── discoverStep        (Tasklet)      Quellen enumerieren → document (MERGE, idempotent)
+ ├── changedDecider      (Decider)      irgendetwas geändert? sonst JobEnde
  ├── fetchStep           (Chunk 1–5)    HTTP/Datei lesen, Hash + ETag prüfen → raw blob
  ├── parseStep           (Chunk 5–20)   PDF/HTML/Confluence → normalisierter Text + sections
  ├── chunkStep           (Chunk 20–50)  struktur-basiertes Splitting → chunk-Zeilen
@@ -371,21 +467,30 @@ ingestJob
  └── indexStep           (Tasklet)      Lucene-Upserts + commit + Watermark setzen
 ```
 
-**Idempotenz.** Jeder Schritt ist wiederholbar:
-- `discover`: `MERGE` auf `(source_id, external_id)`.
-- `fetch`: bedingtes GET (`If-None-Match`, `If-Modified-Since`) → 304 oder gleicher
-  `content_hash` ⇒ Status `UNCHANGED`, alle Folgeschritte überspringen.
-- `parse`: `doc_version` = `content_hash`. Sections/Chunks des Dokuments werden in **einer**
-  Transaktion gelöscht und neu eingefügt.
+**Idempotenz.** Jeder Schritt muss wiederholbar sein. Ist-Stand und Zielbild unterscheiden sich:
+
+- `discover`: `MERGE` auf `(source_id, external_id)` ist implementiert. Ein vollständiger Lauf
+  markiert alle aktiven Dokumente erneut als `PENDING`; es gibt noch keinen `changedDecider`.
+- `fetch`: **Ist:** Der Processor lädt immer den vollständigen Inhalt und vergleicht danach den
+  `content_hash`. **Ziel:** bedingtes GET (`If-None-Match`, `If-Modified-Since`) → 304 oder
+  gleicher Hash ⇒ kein erneutes Parsen/Indizieren. `etag`/`last_modified` werden derzeit nicht
+  geschrieben; einen Status `UNCHANGED` gibt es nicht (unverändert bleibt `ACTIVE`).
+- `parse`: Es gibt keine Spalte `doc_version`; die Identität ist `content_hash`. Sections/Chunks
+  des Dokuments werden in **einer** Writer-Transaktion gelöscht und neu eingefügt.
 - `embed`: `embedding` ist per `(chunk_hash, model)` dedupliziert; nur fehlende Zeilen werden
-  berechnet.
-- `index`: `updateDocument(Term("id", chunkId))` → Upsert. Löschen per `deleteDocuments(Term("doc_id", …))`.
+  berechnet. Die Inferenz läuft im Index-Catch-up, nicht in einem eigenen Batch-Step.
+- `index`: `updateDocument(Term("id", chunkId))` → Upsert. Löschen per
+  `deleteDocuments(Term("doc_id_s", …))` (Lucene-Feldname, siehe §7.1).
 
 **At-least-once.** Spring Batch garantiert Zustellung nur bis zum Commit. Ein Crash nach
 DB-Write, aber vor Metadata-Commit, wiederholt den Chunk. Alle Writer sind daher Upserts,
 abgesichert durch Unique-Constraints.
 
-**Fehlertoleranz.**
+**Fehlertoleranz.** Ist-Stand: `.skipLimit(50)` für `MalformedDocumentException`,
+`ConnectorException` und `UnsupportedOperationException`; Skips werden nur geloggt. Es gibt
+**keinen** Retry, keine Backoff-Policy und noch keine Tabelle `skipped_item`. Übersprungene
+Dokumente bleiben `PENDING` und werden beim nächsten Lauf erneut versucht. Zielbild:
+
 ```java
 step.faultTolerant()
     .skipLimit(50).skip(MalformedDocumentException.class)
@@ -393,40 +498,49 @@ step.faultTolerant()
     .backOffPolicy(new ExponentialBackOffPolicy(1000, 2.0, 10_000));
 ```
 Retry nur bei 408/429/5xx. 4xx (außer 429) ⇒ Skip, nie Retry. Übersprungene Items landen in
-`skipped_item` (eigene Tabelle) für manuelle Nacharbeit.
+`skipped_item` (geplant, §5) für manuelle Nacharbeit; `FAILED` wird erst gesetzt, wenn die
+Fehlerbehandlung implementiert ist.
 
-**Commit-Intervalle (Startwerte).** fetch 1–5, parse 5–20 (PDF > 10 MB: 1), chunk 20–50,
-embed 16–32, Lucene-Commit alle 5 000 Chunks.
+**Commit-Intervalle.** Ist-Stand: ein gemeinsames `kb.ingest.commit-interval=5` für den
+Ingest-Step. Zielbild: fetch 1–5, parse 5–20 (PDF > 10 MB: 1), chunk 20–50, embed 16–32,
+Lucene-Commit alle 5 000 Chunks.
 
 ### 6.2 JobRepository auf Derby
 
-Spring Batch liefert `org/springframework/batch/core/schema-derby.sql`; Boot erkennt die Plattform
-`derby` automatisch. Derby braucht keine Sequences – die `BATCH_*_SEQ`-Tabellen nutzen
-`DerbyMaxValueIncrementer`. `ExecutionContext` wird als `CLOB` serialisiert (unterstützt).
+Spring Batch liefert `org/springframework/batch/core/schema-derby.sql`. Boot erkennt die Plattform
+`derby` automatisch. Die `BATCH_*_SEQ`-Tabellen nutzen `DerbyMaxValueIncrementer`;
+`ExecutionContext` wird als `CLOB` serialisiert (unterstützt). Die Anwendungsrevision
+`document.rev` nutzt dagegen die eigene Sequenz `document_rev_seq` (§5).
+
+**Ist-Stand.** Das Batch-Schema wird **nicht** automatisch angelegt: `initialize-schema: never`,
+`spring.sql.init.mode: never`. `DatabaseBootstrap` legt das Anwendungsschema und das
+Spring-Batch-Schema idempotent an. Ein `schema_version`-Table und ein Migrationswerkzeug fehlen
+noch (§13 R12).
 
 ```yaml
 spring:
   batch:
     jdbc:
-      initialize-schema: always        # bei Derby zwingend (auch im Network-Server-Modus)
-      isolation-level-for-create: READ_COMMITTED   # Default SERIALIZABLE → Lock-Timeouts
-      max-varchar-length: 2500
+      initialize-schema: never        # Schema kommt aus DatabaseBootstrap
+      # isolation-level-for-create: READ_COMMITTED   # geplant, derzeit Default
+      # max-varchar-length: 2500                     # geplant
     job:
       enabled: false                   # Jobs nur explizit starten
 ```
 
 ### 6.3 Quellen-Connectoren
 
-| Quelle | Zugriff | Besonderheiten |
+| Quelle | Zugriff | Besonderheiten / Ist-Stand |
 |---|---|---|
-| **Spring Boot Docs** | Git-Clone der AsciiDoc-Quellen (`documentation/spring-boot-docs/src/docs/antora`), Nav-Datei als Reihenfolge | Beste Qualität: Struktur, Code-Blöcke, Apache-2.0. Fallback: HTML-Crawl über `sitemap.xml`, 1 req/s (`crawl-delay: 1`) |
-| **IBM Docs (Db2, CICS, COBOL, z/OS)** | Pro Produkt `https://www.ibm.com/docs/en/{lib}/0/sitemap.xml`; bevorzugt **IBM Documentation Offline** (Login, EULA) als manueller Import | `ibm.com/docs` blockt Bots (403). **Nicht umgehen.** Keine offizielle API (`/docs/api` per robots.txt gesperrt). Alternative: IBM Redbooks (PDF/EPUB, frei, aber copyrighted) |
-| **Confluence** | REST v2: `/wiki/api/v2/pages?space-id=…&body-format=storage&limit=250&cursor=…`; inkrementell per CQL `lastmodified >= "…"` | `body.storage` (kanonisch) statt `body.view`; Cursor aus `_links.next`; 429 + `Retry-After` respektieren; max. 2–4 parallel; PAT nur bei Data Center/Server |
-| **Interne PDFs** | Verzeichnis-Manifest (`*.pdf` + `.meta.json` optional) | PDFBox 3 `Loader.loadPDF`, `setSortByPosition(true)`; **Outline/Bookmarks als Heading-Hierarchie**, Fallback `Page N` (§6.5); Scans (< 100 Zeichen/Seite) → OCR-Flag, nicht automatisch OCR |
-| **Interne HTMLs** | Verzeichnis oder Intranet-URL + Sitemap | jsoup mit seitenspezifischem Selektor (`article`, `main`, `[role=main]`), Boilerplate entfernen |
+| **Spring Boot Docs** | JGit-Clone der AsciiDoc-Quellen (`documentation/spring-boot-docs/src/docs/antora`) | Struktur, Code-Blöcke, Apache-2.0. **Ist:** Kandidaten werden nach Pfad sortiert; eine Nav-Datei als Reihenfolge ist nicht implementiert. HTML-Sitemap-Fallback fehlt. |
+| **IBM Docs (Db2, CICS, COBOL, z/OS)** | Pro Produkt eine Sitemap-URL, die in `configJson.sitemap` konfiguriert wird; HTML-Topics | `ibm.com/docs` blockt Bots (403). **Nicht umgehen.** Keine offizielle API (`/docs/api` per robots.txt gesperrt). **Ist:** Sitemap wird nicht automatisch aus `{lib}/0` abgeleitet; IBM Documentation Offline/EULA-Import und Redbooks-Import fehlen. |
+| **Confluence** | REST **v1**: `/rest/api/content?spaceKey=…`, Suche über `/rest/api/content/search`; Pagination `start`/`limit` | `body.storage` (kanonisch) statt `body.view`; 429 + `Retry-After` respektieren; PAT für Data Center/Server. **Ist:** Cloud-Auth (Basic+API-Token), v2-Cursor-Pagination und `version.number`-Änderungserkennung fehlen; jeder Lauf macht einen vollständigen ID-Sweep. |
+| **Interne PDFs** | Dateiverzeichnis (`*.pdf`) | PDFBox 3 `Loader.loadPDF`, `setSortByPosition(true)`; **Ist:** pro Seite eine Level-1-Section `Page N`, Outline/Bookmarks noch nicht ausgewertet (§6.5, offen); Scans (< 100 Zeichen/Seite) werden übersprungen, ohne OCR-Flag. |
+| **Interne HTMLs** | Dateiverzeichnis | jsoup mit seitenspezifischem Selektor (`article`, `main`, `[role=main]`), Boilerplate entfernen. **Ist:** kein Intranet-URL-/Sitemap-Crawl. |
 
-**Änderungserkennung.** Priorität: `ETag` → `Last-Modified` → `content_hash`. Confluence
-zusätzlich `version.number`; wöchentlicher ID-Sweep erkennt gelöschte Seiten (→ `status=DELETED`).
+**Änderungserkennung.** Ziel: `ETag` → `Last-Modified` → `content_hash`. **Ist:** nur
+`content_hash` wird verglichen; `etag`/`last_modified` bleiben leer. Confluence nutzt derzeit
+keine `version.number`; gelöschte Seiten werden über den ID-Sweep erkannt (→ `status=DELETED`).
 
 ### 6.4 Normalisierung
 
@@ -442,27 +556,35 @@ record NormSection(int level, String heading, String anchor,
 sealed interface NormBlock permits Prose, Code, Table, ListBlock, Admonition {}
 ```
 
-Regeln:
+Regeln (Zielbild, mit Ist-Stand):
 - Unicode NFKC, Ligaturen auflösen (`ﬁ` → `fi`), Silbentrennung am Zeilenende zusammenführen.
-- Wiederkehrende Kopf-/Fußzeilen entfernen (Texte, die auf > 60 % der Seiten in gleicher
-  y-Position auftreten).
+  **Ist:** in `TextNormalizer` implementiert.
+- Wiederkehrende Kopf-/Fußzeilen entfernen. **Ist:** zeilenbasiert (erste/letzte nicht-leere
+  Zeile auf > 60 % der Seiten), nicht y-positionsbasiert.
 - Code-Blöcke: `Element.wholeText()` (nicht `.text()` – das zerstört Einrückung), Sprache aus
-  `class="language-*"` bzw. Confluence-Makro `ac:name="code"`.
-- Tabellen: als Markdown mit Kopfzeile; Header bei Seitenumbruch wiederholen.
-- Inhaltsverzeichnisse, Feedback-Formulare, Sprachwähler, Breadcrumbs verwerfen.
+  `class="language-*"` bzw. Confluence-Makro `ac:name="code"`. **Ist:** HTML/AsciiDoc liefern
+  Code-Blöcke; PDF liefert derzeit nur `Prose`.
+- Tabellen: als Markdown mit Kopfzeile; Header bei Seitenumbruch wiederholen. **Ist:** HTML-
+  Tabellen werden als Markdown mit erster Zeile als Header gerendert; PDF-Tabellen und
+  Header-Wiederholung bei Seitenumbruch fehlen.
+- Inhaltsverzeichnisse, Feedback-Formulare, Sprachwähler, Breadcrumbs verwerfen. **Ist:** nur
+  teilweise (Boilerplate-Selektoren in HTML/Confluence), keine allgemeine Regel.
 
 ### 6.5 PDF-Outline/Bookmarks als Heading-Pfad
 
-**Problem.** Der aktuelle PDF-Parser erzeugt pro Seite genau eine Level-1-Section
-(`"Page N"`). Damit ist `heading_path` bei PDFs wertlos: Der Boost 2.0 aus §7.1 greift nie,
+**Status: offen (P3).** Der aktuelle Parser (`PdfDocumentParser`) erzeugt pro Seite genau eine
+Level-1-Section (`"Page N"`). Die folgende Outline-Auswertung ist Zielbild, noch nicht
+implementiert; es gibt weder `PDDocumentOutline`-Nutzung noch `page_from`/`page_to`-Bereiche.
+
+**Problem.** Damit ist `heading_path` bei PDFs wertlos: Der Boost 2.0 aus §7.1 greift nie,
 Snippets zeigen nur Seitenzahlen, `kb_get_document` kann nicht nach Kapiteln navigieren, und
 das Evaluationsset kann keine Abschnittsziele prüfen. Gleichzeitig liefern die IBM-Handbücher
 (Db2, CICS, COBOL, z/OS) und die meisten Redbooks eine vollständige PDF-Outline mit Kapitel-,
 Abschnitts- und Unterabschnittstiteln.
 
-**Entscheidung.** Die PDF-Outline ist die primäre Heading-Quelle. Nur wenn eine PDF keine
-brauchbare Outline hat, bleibt es beim bisherigen `Page N`-Fallback. Das Datenmodell ändert
-sich nicht: `NormSection.level`, `heading`, `anchor`, `pageFrom`, `pageTo` und
+**Entscheidung (Zielbild).** Die PDF-Outline ist die primäre Heading-Quelle. Nur wenn eine PDF
+keine brauchbare Outline hat, bleibt es beim bisherigen `Page N`-Fallback. Das Datenmodell
+ändert sich nicht: `NormSection.level`, `heading`, `anchor`, `pageFrom`, `pageTo` und
 `heading_path` reichen aus.
 
 **Extraktion (PDFBox 3).**
@@ -519,8 +641,9 @@ wiederholt.
 
 - **Chunk-Hash ändert sich**, weil `chunk_hash = SHA-256(text + heading_path + product)`.
   Bestehende PDF-Embeddings werden zu Cache-Misses. Nach dem Rollout ist ein
-  `--kb.full-rescan=true` für die PDF-Quellen plus `--kb.mode=rebuild-index` nötig;
-  bei ~30 k IBM-Chunks sind das ca. 80 min auf 4 Kernen.
+  `--kb.full-rescan=true` für die PDF-Quellen plus `--kb.mode=rebuild-index` nötig.
+  Rechenbeispiel: bei 30 k Chunks und 40–80 Chunks/s ca. 6–12 min, bei 150 k Chunks
+  30–60 min auf 4 Kernen. Die frühere Angabe „30 k IBM-Chunks / 80 min“ war inkonsistent.
 - **Kein Schema-Umbau.** `section`, `chunk`, Lucene-Felder bleiben unverändert.
 - **Qualität ist PDF-abhängig.** Manche Handbücher haben nur Kapitel-Bookmarks, andere
   gar keine. Der Fallback bleibt Pflicht, kein harter Fehler.
@@ -537,14 +660,15 @@ wiederholt.
 - [ ] PDF ohne Outline, mit defekten Zielen und mit doppelten Titeln fällt sauber zurück
       bzw. disambiguiert über den Pfad.
 - [ ] Zweiter Ingestion-Lauf ist idempotent (keine neuen Chunks/Revisionen).
-- [ ] `questions-ibm.yaml` (Produktfilter, Hybrid) verbessert MRR@10 von 0,703 auf
-      **≥ 0,80**, Recall@10 bleibt 1,000.
+- [ ] `questions-ibm.yaml` (Produktfilter, Hybrid) verbessert MRR@10 von der dokumentierten
+      Baseline 0,703 (Stand 2026-10-24, `--kb.mode=eval`) auf **≥ 0,80**; Recall@10 bleibt 1,000.
 - [ ] Stichprobe pro Produkt (Db2, CICS, COBOL, z/OS): Heading-Pfad und Seitenbereich
       stimmen bei mindestens drei zufälligen Kapiteln.
 
-**Test.** `PdfOutlineParserTest` erzeugt zur Laufzeit ein kleines PDF mit
+**Test (geplant).** `PdfOutlineParserTest` erzeugt zur Laufzeit ein kleines PDF mit
 `PDDocumentOutline`/`PDOutlineItem` (kein Binär-Fixture im Repo) und prüft Hierarchie,
-Fallback, defekte Ziele und Seitengrenzen.
+Fallback, defekte Ziele und Seitengrenzen. Der bestehende `PdfDocumentParserTest` deckt nur den
+`Page N`-Fallback ab.
 
 ---
 
@@ -555,53 +679,55 @@ Fallback, defekte Ziele und Seitengrenzen.
 | Feld | Typ | Zweck |
 |---|---|---|
 | `id` | `StringField` (stored) | `chunkId`, stabiler Primary Key |
-| `doc_id` | `LongPoint` + `NumericDocValues` | Filter, Gruppierung |
-| `product`, `product_ver`, `source_kind`, `license_tag`, `lang` | `StringField` | Facetten/Filter |
+| `doc_id_s` | `StringField` (stored) | Dokument-ID für Filter und `deleteDocuments`; `doc_id` ist als `LongPoint` deklariert, aber derzeit ungenutzt |
+| `uri` | `StringField` (stored) | Zitat-/Deep-Link |
+| `product`, `product_ver`, `source_kind`, `license_tag`, `lang` | `StringField` | Facetten/Filter (Filter aktuell nur `product`, `lang`) |
 | `title` | `TextField` (stored) | Boost 3.0 |
 | `heading_path` | `TextField` (stored) | Boost 2.0 |
-| `body` | `TextField` | Boost 1.0, `StandardAnalyzer` (kein Stemming → Identifier bleiben intakt) |
+| `body` | `TextField` (stored) | Boost 1.0, `StandardTokenizer` + LowerCase + ASCIIFolding (kein StopFilter, kein Stemming) |
 | `body_stemmed` | `TextField` | `EnglishAnalyzer`, Recall-Reserve, Boost 0.5 |
-| `identifiers` | `StringField` (mehrfach) | exakte Treffer für `SQLCODE`, `DFH*`, `EXEC CICS` |
-| `vec` | `KnnFloatVectorField(dim=384, COSINE)` | Vektorsuche |
-| `rev` | `NumericDocValuesField` | Konsistenzprüfung gegen Derby |
-| `ord` | `IntPoint` | Sortierung innerhalb Dokument |
+| `identifiers` | `StringField` (mehrfach, lowercase) | exakte Treffer für `SQLCODE`, `DFH*`, `EXEC CICS` |
+| `vec` | `KnnFloatVectorField(dim=384, COSINE)` | Vektorsuche, nur wenn Embedding vorhanden |
+| `ord`, `line_start`, `line_end` | `StoredField` | Sortierung/Zitat, nicht indexiert |
+| ~~`rev`~~ | – | **nicht im Lucene-Index**; Konsistenz läuft über `index_state` und `status` |
 
-Bei PDFs kommt `heading_path` aus der PDF-Outline (Kapitel > Abschnitt > Unterabschnitt,
-§6.5). Nur ohne brauchbare Outline bleibt der bisherige `Page N`-Pfad. Damit greift der
-`heading_path`-Boost 2.0 auch für Handbücher.
+Bei PDFs kommt `heading_path` erst nach Umsetzung von §6.5 aus der PDF-Outline. Derzeit bleibt
+es beim `Page N`-Pfad; der Boost 2.0 greift dort nur auf `Page N`.
 
 `MMapDirectory`, ein `IndexWriter` pro JVM (`write.lock` schützt zusätzlich), `SearcherManager`
-mit `applyAllDeletes=true` für Near-Real-Time (Refresh nach jedem Batch, nicht pro Dokument).
+mit `applyAllDeletes=true` für Near-Real-Time. **Ist:** Refresh erfolgt commit-getrieben; das
+konfigurierte `refresh-interval-ms` wird derzeit nicht ausgewertet.
 
 ### 7.2 Query-Pipeline
 
 ```
 query
-  ├─ Normalisieren (trim, NFKC, Länge ≤ 512)
-  ├─ Identifier-Erkennung (Regex: SQLCODE -?\d+, [A-Z]{3,8}[0-9]{0,4}, EXEC CICS …)
-  │    → exakter Boost 4.0 auf identifiers
-  ├─ Glossar-Expansion (term_alias, deutsch → englisch, nur wenn Sprache ≠ Korpussprache)
+  ├─ Normalisieren (strip, Länge ≤ 512; NFKC nur für Glossar-Vergleich)
+  ├─ Identifier-Erkennung (Regex \b[A-Z]{2,8}[0-9]{2,5}\b plus SQLSTATE; lowercase)
+  │    → exakter Boost auf identifiers
+  ├─ Glossar-Expansion (term_alias, deutsch → englisch, produktbezogen; kein Sprachautomatismus)
   ├─ BM25-Teil:  MultiFieldQueryParser (title^3, heading_path^2, body^1, body_stemmed^0.5)
-  │    + Filter (product, license_tag, lang) → Top 50
-  ├─ Vektor-Teil: (v2) Embedding der Query ("query: " Präfix bei e5) → KnnFloatVectorQuery → Top 50
-  ├─ Fusion:     (v2) RRF, score = Σ 1/(60 + rank_i)   |  v1: BM25-Score + Identifier-Boost
-  ├─ Diversität: max. 2 Chunks pro Dokument, MMR (λ=0.7) gegen Redundanz
-  └─ Snippet:    UnifiedHighlighter (BM25-Treffer) / Satzfenster (reine Vektortreffer)
+  │    + Filter (product, lang) → Top 50
+  ├─ Vektor-Teil: Embedding der Query ("query: " Präfix bei e5) → KnnFloatVectorQuery → Top 50
+  ├─ Fusion:     gewichtetes RRF, score = Σ w_i/(60 + rank_i); Default w=1.0,
+  │              BM25 w=5.0 für db2/cics/cobol/zos; keyword = nur BM25
+  ├─ Diversität: max. 2 Chunks pro Dokument (greedy); MMR ist **nicht** implementiert
+  └─ Snippet:    UnifiedHighlighter (BM25) / Textanfang + Ellipse (reine Vektortreffer)
 ```
 
 ### 7.3 Performance-Konzept
 
 | Hebel | Maßnahme | Erwartung |
 |---|---|---|
-| Lesepfad | `MMapDirectory`, OS-Page-Cache, `-Xmx4g` | Index bis 4 GB ohne Heap-Druck |
+| Lesepfad | `MMapDirectory`, OS-Page-Cache, Heap ≤ 3 GB | Index bis ~4 GB ohne Heap-Druck |
 | Vektorindex | HNSW `M=16`, `beamWidth=100`; optional int8-Skalarquantisierung | ~1,7 KB/Chunk float32, ~0,5 KB int8 |
 | NRT | `SearcherManager.maybeRefreshBlocking()` nach Batch | Sichtbarkeit in ms, kein fsync pro Doc |
-| Cache | Caffeine: 5 000 Queries, TTL 5 min, Invalidation bei Index-Commit | Wiederholungsfragen ~0 ms |
+| Cache | Query-Cache ist **nicht** implementiert (Caffeine geplant) | – |
 | Derby | 16-KB-Pages, `pageCacheSize=32768` (~512 MB), `PreparedStatement`, Read-Only-Pool | 5–15 ms pro Dokument-Lookup |
-| Derby-Locks | kurze Transaktionen, `isolation=READ_COMMITTED`, Batch gedrosselt | keine Timeouts im Serve-Betrieb |
+| Derby-Locks | kurze Transaktionen, `isolation=READ_COMMITTED` (Ziel), Batch gedrosselt | keine Timeouts im Serve-Betrieb |
 | Batch | 4–8 virtuelle Threads nur im Fetch (HTTP-gebunden), CPU-Schritte sequenziell begrenzt | Netzwerk wartet, CPU skaliert |
-| Embedding | Batch 32, 4 Threads, ONNX `intra_op_num_threads=4` | ~40–80 Chunks/s auf 4 Kernen |
-| Start | AppCDS (`-XX:SharedArchiveFile`), Lazy-Init, Index-Warmup | Serve-Start < 3 s |
+| Embedding | Batch 16, 4 Threads, ONNX `intra_op_num_threads=4` | ~40–80 Chunks/s auf 4 Kernen |
+| Start | Lazy-Init, Index-Warmup; AppCDS ist **nicht** konfiguriert | Warmstart < 3 s, Kaltstart < 5 s |
 | Payload | Snippets auf 300 Token begrenzt, `top_k` ≤ 20 | MCP-Antwort < 4 KB |
 
 **Zielwerte (Akzeptanzkriterien):**
@@ -611,7 +737,7 @@ query
 | p95 Latenz `kb_search` (1 M Chunks, warm) | < 150 ms |
 | p95 Latenz `kb_get_document` | < 60 ms |
 | Kaltstart bis erste erfolgreiche Suche | < 5 s |
-| Speicher (RSS, Serve-Modus) | < 2,5 GB |
+| Speicher (RSS, Serve-Modus, Heap ≤ 3 GB) | < 3,5 GB |
 | Indexgröße pro 100 k Chunks | ~250–400 MB |
 | Recall@10 auf goldenem Fragenset | ≥ 0,85 |
 | MRR@10 | ≥ 0,70 |
@@ -620,16 +746,20 @@ query
 
 Es gibt **kein XA** zwischen Derby und Lucene → bewusst eventual consistency mit klarer Regel:
 
-1. Derby-Commit **zuerst** (Zeile + `rev`).
+1. Derby-Commit **zuerst** (Zeile + `rev` aus `document_rev_seq`).
 2. Lucene `updateDocument` danach; `commit()` im Batch-Intervall.
-3. Bei Start: `SELECT … FROM document WHERE rev > :lastConfirmedRev` → Replay.
-4. Nach jedem Lucene-Commit: `index_state` fortschreiben (`derby_rev`, `lucene_gen`).
+3. Bei Start: `SELECT … FROM document WHERE status='PENDING'` → Replay. Ein Replay über
+   `rev > :lastConfirmedRev` ist **nicht** ausreichend, weil der Watermark wegen `PENDING`-Lücken
+   höher stehen kann als einzelne unindizierte Revisionen.
+4. Nach jedem Lucene-Commit: `index_state` fortschreiben (`derby_rev` = höchste verarbeitete
+   Revision, `lucene_gen` = Commit-Generation).
 5. Ghost-Dokumente sind ausgeschlossen, weil Lucene nie vor Derby committed.
-6. Verwaiste Chunks (Dokument gelöscht): `deleteDocuments(Term("doc_id", id))`.
+6. Verwaiste Chunks (Dokument gelöscht): `deleteDocuments(Term("doc_id_s", id))`.
 
 **Voll-Rebuild** (bei Verdacht auf Drift, Modellwechsel, Format-Upgrade):
-`--kb.mode=rebuild-index` schreibt in `data/lucene.new`, committet, tauscht das Verzeichnis
-atomar (Rename), startet Suche neu. Bei 1 M Chunks ca. 5–10 min (ohne Neu-Embedding).
+`--kb.mode=rebuild-index` schreibt in ein neues Verzeichnis, committet, tauscht das Verzeichnis
+per Rename (bestehendes Verzeichnis vorher wegräumen; ein Rename über ein nicht-leeres Ziel ist
+nicht atomar), startet Suche neu. Bei 1 M Chunks ca. 5–10 min (ohne Neu-Embedding).
 
 ---
 
@@ -642,11 +772,11 @@ Client-Session). Optional stdio.
 
 | Tool | Argumente | Zweck |
 |---|---|---|
-| `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector`, `product?`, `lang?`, `max_snippet_tokens`=300 | Primäre Suche |
+| `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector` (Default `hybrid`), `product?`, `lang?`, `max_snippet_tokens`=300 (40–1000) | Primäre Suche |
 | `kb_get_document` | `doc_id`*, `section_ordinal?`, `max_tokens`=2000 | Treffer vertiefen, Zitatkontext |
-| `kb_list_sources` | `limit`=50, `cursor?` | Verfügbare Quellen/Produkte entdecken |
-| `kb_stats` | – | `docs`, `chunks`, `indexed_at`, `model`, `sources[]` |
-| `kb_ingest` | `source`*, `full_rescan`=false | **Admin**, nur im `serve`-Modus mit `kb.admin.enabled=true`; startet Batch-Job asynchron, liefert `executionId` |
+| `kb_list_sources` | `limit`=50 (1–200) | Verfügbare Quellen/Produkte entdecken; `cursor` ist **nicht** implementiert |
+| `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
+| `kb_ingest` | `source`*, `full_rescan`=false | **Geplant (P6), nicht implementiert.** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true`; startet Batch-Job asynchron, liefert `executionId` |
 
 Bewusst **kein** `ask_kb`: Der Server liefert Belege, die Synthese macht der Client. Das hält
 Latenz, Kosten und Zitierbarkeit unter Kontrolle.
@@ -658,31 +788,36 @@ Textblock (menschenlesbar) **und** `structuredContent`:
 ```json
 {
   "query": "Wie sperre ich eine Db2-Tabelle explizit?",
+  "requested_mode": "hybrid",
+  "mode": "hybrid",
   "hits": [{
-    "id": "db2:SSEPGG_11.5.0:sqlref-lock-table:3",
+    "id": "1042203",
     "doc_id": 10422,
     "title": "LOCK TABLE statement",
     "uri": "https://www.ibm.com/docs/en/SSEPGG_11.5.0?topic=statements-lock-table",
     "product": "db2",
     "version": "11.5",
+    "source_kind": "IBM_DOCS",
+    "license_tag": "IBM_INTERNAL",
+    "lang": "en",
     "score": 0.0312,
     "snippet": "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive lock ...",
-    "highlight_spans": [[0, 10], [31, 40]],
     "heading_path": "Db2 11.5 > SQL Reference > Statements > LOCK TABLE",
     "lines": {"start": 42, "end": 58},
-    "citation": "[db2/sqlref/lock-table:L42-L58]"
+    "citation": "[10422:L42-L58]"
   }],
   "total_matches": 37,
   "returned": 1,
   "truncated": false,
-  "next_cursor": null,
   "retrieved_at": "2026-10-23T18:04:11Z"
 }
 ```
 
-Regeln: `additionalProperties:false`; `readOnlyHint:true`, `idempotentHint:true`,
-`openWorldHint:false`; Tool-Beschreibung enthält die Zitier-Anweisung
-(„Cite every claim as `[doc_id:Lx-Ly]`“).
+Regeln: `additionalProperties:false`; die vier Lese-Tools tragen `readOnlyHint:true`,
+`idempotentHint:true`, `openWorldHint:false`, `destructiveHint:false`. Ein `kb_ingest` wäre
+**nicht** read-only und **nicht** idempotent. Die Tool-Beschreibung enthält die Zitier-Anweisung
+(„Cite every claim as `[doc_id:Lx-Ly]`“). `highlight_spans`, `next_cursor` und ein Cursor für
+`kb_list_sources` sind **geplant**, aber nicht im aktuellen Schema.
 
 ### 8.3 Client-Konfiguration
 
@@ -695,7 +830,7 @@ Regeln: `additionalProperties:false`; `readOnlyHint:true`, `idempotentHint:true`
   "mcpServers": {
     "kb": {
       "command": "/usr/bin/java",
-      "args": ["-jar", "/opt/kb/kb.jar", "--kb.mcp.transport=stdio"],
+      "args": ["-jar", "/opt/kb/kb.jar", "--kb.mode=stdio", "--kb.mcp.transport=stdio"],
       "env": { "KB_HOME": "/var/lib/kb" }
     }
   }
@@ -706,7 +841,11 @@ Bei stdio: **stdout ausschließlich JSON-RPC.** Logback-Appender auf Datei/stder
 Spring-Banner aus. Ein einziger Log-Satz auf stdout bricht das Framing.
 
 Sicherheit: Bindung an `127.0.0.1`, optional Bearer-Token (`kb.mcp.token`), `kb.admin.enabled`
-default `false`.
+default `false`. Es gibt **kein TLS** und kein Rate-Limit; der Server ist für Loopback gedacht.
+Der Token ist der einzige Schutz bei nicht-loopback-Bindung. Prompt-Injection aus indexierten
+Dokumenten darf keine schreibenden Tools auslösen — deshalb bleiben Admin-Tools außerhalb des
+normalen MCP-Pfads. `raw/` und `query_log` enthalten Originaltexte bzw. Suchanfragen; Aufbewahrung
+und Löschung sind zu regeln (siehe §13 R13).
 
 ---
 
@@ -715,44 +854,66 @@ default `false`.
 ```yaml
 kb:
   home: ${KB_HOME:./data}
-  mode: serve                 # serve | batch | rebuild-index | stdio
+  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio
   db:
     url: jdbc:derby:${kb.home}/derby/kb;create=true
-    page-cache-pages: 32768   # 32768 * 16 KB ≈ 512 MB
     network-server:
-      enabled: false
+      enabled: false           # derzeit ohne Wirkung (keine derbynet-Abhängigkeit)
       port: 1527
   index:
     path: ${kb.home}/lucene
     commit-interval-docs: 5000
-    refresh-interval-ms: 1000
+    refresh-interval-ms: 1000  # derzeit nicht ausgewertet
   embedding:
+    enabled: ${KB_EMBEDDING_ENABLED:true}
     model: multilingual-e5-small
     dim: 384
-    onnx-path: ${kb.home}/models/multilingual-e5-small.onnx
+    model-path: ${kb.home}/models/multilingual-e5-small.onnx
     tokenizer-path: ${kb.home}/models/tokenizer.json
-    batch-size: 32
-    threads: 4
     query-prefix: "query: "
     passage-prefix: "passage: "
+    max-tokens: 512
+    batch-size: 16
+    threads: 4
+    pad-token-id: 1
   search:
     bm25-top-k: 50
     vector-top-k: 50
     rrf-k: 60
+    rrf-bm25-weight: 1.0
+    rrf-vector-weight: 1.0
+    rrf-bm25-weights:
+      db2: 5.0
+      cics: 5.0
+      cobol: 5.0
+      zos: 5.0
     max-chunks-per-doc: 2
-    mmr-lambda: 0.7
+    snippet-tokens: 300
+    identifier-boost: true
+    glossary-enabled: true
+    glossary-max-terms: 12
+    # mmr-lambda: 0.7          # geplant, nicht implementiert
   ingest:
+    chunk-tokens: 350
+    commit-interval: 5
     max-parallel-fetches: 6
-    write-pause-ms: 20
-    user-agent: "kb-ingest/1.0 (internal knowledge base; contact: ops@example.org)"
+    write-pause-ms: 0
+    user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
   mcp:
-    transport: streamable-http
-    host: 127.0.0.1
-    port: 8080
+    transport: ${KB_MCP_TRANSPORT:streamable-http}
+    host: ${KB_MCP_HOST:127.0.0.1}
+    port: ${KB_MCP_PORT:8080}
     path: /mcp
     token: ${KB_MCP_TOKEN:}
+    request-timeout-seconds: 30
   admin:
     enabled: false
+  eval:
+    file: ${KB_EVAL_FILE:src/test/resources/eval/questions.yaml}
+    top-k: 10
+    snippet-tokens: 1000
+    mode: ${KB_EVAL_MODE:keyword}
+  sources: []
 
 spring:
   datasource:
@@ -760,26 +921,32 @@ spring:
     driver-class-name: org.apache.derby.jdbc.EmbeddedDriver
     hikari:
       maximum-pool-size: 8
-      minimum-idle: 2
+      minimum-idle: 1
+  sql:
+    init:
+      mode: never
   batch:
     job.enabled: false
     jdbc:
-      initialize-schema: always
-      isolation-level-for-create: READ_COMMITTED
+      initialize-schema: never
   threads.virtual.enabled: true
 
 server:
-  address: 127.0.0.1
-  port: 8080
+  address: ${kb.mcp.host}
+  port: ${kb.mcp.port}
+  shutdown: graceful
 
 management:
   endpoints.web.exposure.include: health,info,metrics
 ```
 
-JVM-Start:
+Die Liste ist ein dokumentierter Auszug aus `src/main/resources/application.yml`; maßgeblich ist
+die Datei. `kb.db.page-cache-pages` existiert nicht als Property: Der Page-Cache wird über
+`KB_DERBY_PAGE_CACHE_SIZE` bzw. `derby.storage.pageCacheSize` gesetzt.
+
+JVM-Start (Werte aus `KbRuntime`, nicht zwingend als `-D` nötig):
 ```
-java -Xms2g -Xmx4g -XX:+UseG1GC \
-     -XX:SharedArchiveFile=data/kb.jsa \
+java -Xms1g -Xmx3g -XX:+UseG1GC \
      -Dderby.storage.pageSize=16384 \
      -Dderby.storage.pageCacheSize=32768 \
      -Dderby.language.statementCacheSize=500 \
@@ -788,7 +955,8 @@ java -Xms2g -Xmx4g -XX:+UseG1GC \
 
 > **Reihenfolge beachten:** `derby.storage.pageSize` muss **vor** dem ersten `CREATE TABLE`
 > gesetzt sein, es ist pro Conglomerate persistent. Ein späterer Wechsel erfordert einen
-> Neuaufbau der Datenbank.
+> Neuaufbau der Datenbank. `KbRuntime.prepare()` setzt die Properties vor dem Spring-Start;
+> AppCDS ist nicht konfiguriert.
 
 ---
 
@@ -802,26 +970,36 @@ kb/
 ├── pom.xml
 ├── PLAN.md
 ├── src/main/java/org/example/kb/
-│   ├── KbApplication.java              # Mode-Switch: serve | batch | rebuild-index | stdio
-│   ├── config/                         # Derby, Lucene, Embedding, MCP, Batch-Config
-│   ├── domain/                         # Records: NormDoc, NormSection, NormBlock, Chunk, SearchHit
-│   ├── store/                          # JDBC-Repositories (Document, Chunk, Embedding, IndexState)
-│   ├── index/                          # LuceneIndexer, SearcherManager-Halter, HybridSearcher, RrfFusion
-│   ├── embed/                          # OnnxEmbeddingModel, Tokenizer, VectorCodec
+│   ├── KbApplication.java              # Web-Start; Nicht-Web-Modi über ModeRunner
+│   ├── config/                         # KbProperties, KbRuntime, ModeRunner, DatabaseBootstrap,
+│   │                                   # SourceRegistrar, StoreConfiguration, Health
+│   ├── domain/                         # Records/Enums; domain/norm für NormDoc/NormSection/NormBlock
+│   ├── store/                          # Repository-Interfaces + store/jdbc-Implementierungen
+│   ├── index/                          # LuceneSearchIndex, LuceneDocumentFactory, QueryFactory,
+│   │                                   # SearcherManager, RrfFusion, SnippetExtractor, Catch-up
+│   ├── embed/                          # OnnxEmbeddingModel, EmbeddingService, VectorCodec
+│   ├── eval/                           # EvalRunner, EvalSetLoader, RetrievalMetrics, HitMatcher
+│   ├── search/                         # SearchService, QueryExpander, DocumentService, StatsService
 │   ├── ingest/
-│   │   ├── discover/                   # Sitemap-, Confluence-, Filesystem-Discovery
-│   │   ├── fetch/                      # HttpFetcher (ETag/304), FileFetcher, BlobStore
-│   │   ├── parse/                      # PdfParser, HtmlParser, ConfluenceStorageParser, AsciiDocParser
-│   │   ├── chunk/                      # StructureAwareChunker, TokenCounter
-│   │   └── batch/                      # Job/Step-Definitionen, Policies
-│   ├── mcp/                            # ToolSpecifications, Transport-Setup, Response-Mapping
-│   └── ops/                            # Backup, Rebuild, Metrics, HealthIndicator
+│   │   ├── connector/                  # GitRepository, IBM Docs, Confluence, PDF/HTML-Verzeichnisse
+│   │   ├── fetch/                      # BlobStore, FileBlobStore
+│   │   ├── parse/                      # Pdf, Html, AsciiDoc, Markdown, ConfluenceStorage
+│   │   ├── chunk/                      # StructureAwareChunker, HeadingPaths, TokenCounter
+│   │   └── batch/                      # Job/Step-Definitionen, Reader/Processor/Writer
+│   ├── mcp/                            # KbToolCatalog, HTTP-/stdio-Transport, TokenFilter
+│   ├── ops/                            # BackupService
+│   └── util/                           # Hashes
 ├── src/main/resources/
 │   ├── application.yml
+│   ├── logback-spring.xml
 │   ├── db/schema.sql
 │   └── db/seed-term-alias.sql
-└── src/test/java/...                   # Unit, Batch-Job-Tests, MCP-Contract-Tests, Recall-Eval
+└── src/test/java/...                   # Unit, Batch-/Store-Tests, MCP-/Eval-Tests
 ```
+
+**Nicht im Baum, obwohl im Zielbild:** `ingest/discover/`, `HttpFetcher`, `PdfOutlineParser`,
+`HybridSearcher` als eigene Klasse, `ops/Rebuild`, `ops/Metrics`, Caffeine-Cache. Diese
+existieren nur als Konzept oder sind in andere Klassen eingebettet.
 
 ### Datenverzeichnis
 
@@ -829,8 +1007,8 @@ kb/
 data/
 ├── derby/kb/                # System of Record
 ├── lucene/                  # abgeleiteter Index (jederzeit löschbar)
-├── raw/ab/cd/<sha256>       # content-addressed Originale (optional, für Re-Parsing)
-├── models/                  # ONNX + tokenizer.json
+├── raw/<sha256[0:2]>/<sha256>  # content-addressed Originale (optional, für Re-Parsing)
+├── models/                  # ONNX + tokenizer.json (optional)
 ├── backup/                  # SYSCS_BACKUP_DATABASE-Ziele
 └── logs/
 ```
@@ -842,48 +1020,61 @@ data/
 ### Kommandos
 
 ```bash
-# Daemon starten (MCP + Scheduler)
+# Daemon starten (MCP; kein Scheduler, Admin-Tools standardmäßig aus)
 java -jar kb.jar
 
 # Einmal-Ingestion, Daemon gestoppt
-java -jar kb.jar --kb.mode=batch --kb.job=ingestJob --kb.source=confluence
+java -jar kb.jar --kb.mode=batch --kb.source=confluence
 
 # Nur eine Quelle vollständig neu scannen
-java -jar kb.jar --kb.mode=batch --kb.job=ingestJob --kb.source=ibm-db2 --kb.full-rescan=true
+java -jar kb.jar --kb.mode=batch --kb.source=ibm-db2 --kb.full-rescan=true
 
-# Index aus Derby neu bauen (ohne Neu-Embedding)
+# Index aus Derby neu bauen (ohne Neu-Embedding), Daemon gestoppt
 java -jar kb.jar --kb.mode=rebuild-index
 
-# Backup (bei laufendem Daemon, nicht blockierend)
+# Backup (Daemon gestoppt; Embedded Derby verträgt keinen zweiten Prozess)
 java -jar kb.jar --kb.mode=backup --kb.backup-dir=/backup/kb-2026-10-23
+
+# Evaluation
+java -jar kb.jar --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm.yaml
 ```
+
+`--kb.job` wird nicht ausgewertet; der Job heißt fest `ingestJob`. `--kb.source` und
+`--kb.full-rescan` sind die unterstützten Batch-Parameter.
 
 ### Backup-Strategie
 
-1. `CALL SYSCS_UTIL.SYSCS_BACKUP_DATABASE('/backup/kb-YYYY-MM-DD')` – online, ohne Downtime.
+1. `CALL SYSCS_UTIL.SYSCS_BACKUP_DATABASE('/backup/kb-YYYY-MM-DD')` – nur bei gestopptem
+   Daemon. Der Derby Network Server ist derzeit nicht im Build; ein „Online-Backup bei laufendem
+   Embedded-Daemon“ ist damit nicht möglich.
 2. Lucene **nicht** mitsichern. Nach Restore wird der Index aus Derby neu gebaut
    (`rebuild-index`), das eliminiert jede Cross-Store-Inkonsistenz.
-3. Aufbewahrung: 7 täglich, 4 wöchentlich. Restore-Test monatlich (Automatisierung: Job starten,
+3. `raw/` ist optional, aber für Re-Parsing ohne erneuten Download wertvoll. Wenn `raw/`
+   nicht gesichert wird, ist nach einem Restore nur der normalisierte Text in Derby vorhanden.
+4. Aufbewahrung: 7 täglich, 4 wöchentlich. Restore-Test monatlich (Automatisierung: Job starten,
    `kb_stats` gegen erwartete Zahlen prüfen).
 
 ### Scheduling
 
-`systemd`-Timer (empfohlen, extern, sichtbar im Journal):
+`systemd`-Timer (empfohlen, extern, sichtbar im Journal), **solange der Serve-Daemon gestoppt
+ist**:
 ```
 täglich 02:00  Confluence inkrementell
-wöchentlich So 03:00  öffentliche Docs (ETag-basiert, meist No-Op)
+wöchentlich So 03:00  öffentliche Docs (Hash-basiert, meist No-Op)
 monatlich  IBM-Offline-Import manuell
 ```
-Bei laufendem Daemon stattdessen `@Scheduled` im Prozess + `JobExplorer.findRunningJobExecutions()`
-als Überlappungsschutz.
+Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon muss Ingestion
+über ein Admin-Tool im selben JVM laufen (geplant) oder der Daemon wird kurz gestoppt.
 
 ### Monitoring
 
-- `/actuator/health`: Derby erreichbar, Lucene `IndexReader` offen, `index_state.derby_rev` ==
-  `MAX(document.rev)`.
+- `/actuator/health`: Derby erreichbar, Lucene `IndexReader` offen, `index_state.derby_rev` >=
+  `MAX(document.rev)` und Chunk-Zahlen konsistent. **Ist:** `KbHealthIndicator` meldet trotz
+  `index_lag=true` noch `UP`; das ist ein bekannter Usability-Bug (§16).
 - Metriken: `kb.search.latency`, `kb.search.hits`, `kb.index.docs`, `kb.ingest.duration`,
-  `kb.embed.queue`.
-- Alarm bei `derby_rev > lucene_rev` länger als 10 min (Index hängt).
+  `kb.embed.queue` (die letzten drei sind Zielbild, nicht alle implementiert).
+- Alarm bei `index_lag=true` länger als 10 min (Index hängt). `lucene_rev` existiert nicht;
+  verwendet wird `lucene_gen`.
 
 ---
 
@@ -892,17 +1083,18 @@ als Überlappungsschutz.
 | Ebene | Inhalt |
 |---|---|
 | Unit | Chunker (Code-Blöcke nie zerteilt, Tabellen-Header wiederholt), Normalisierung (Ligaturen, Silbentrennung), RRF-Fusion, VectorCodec |
-| PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5) |
+| PDF-Outline | **Geplant:** 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5). **Ist:** `PdfDocumentParserTest` prüft nur den Seiten-Fallback. |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
-| Batch | `JobLauncherTestUtils` mit 10-Fixture-Korpus; zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test) |
-| Index | Golden-Dokumente: 20 Seiten mit bekannten Antworten; Recall@10 ≥ 0,85, MRR ≥ 0,70 |
-| MCP | SDK-Testclient: `tools/list`, `tools/call`, ungültige Argumente ⇒ `isError:true` (kein JSON-RPC-Fehler), `doc_id` aus jedem Hit via `kb_get_document` auflösbar |
-| Contract | Golden-File der JSON-Antwort (Feldnamen, Cursor-Format, Token-Budget) |
-| Last | 1 M synthetische Chunks, 200 Queries: p95 < 150 ms |
+| Batch | **Ist:** `KbIntegrationTest` startet den Job über `JobLauncher`; **Ziel:** `JobLauncherTestUtils` mit 10-Fixture-Korpus, zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test). |
+| Index | Golden-Dokumente mit bekannten Antworten; Recall@10 ≥ 0,85, MRR ≥ 0,70. **Nicht** 20 Seiten, sondern das Evaluationsset unten. |
+| MCP | **Ist:** `KbIntegrationTest` ruft die Tool-Handler direkt auf. **Ziel:** SDK-Testclient mit `tools/list`, `tools/call`, ungültigen Argumenten ⇒ `isError:true` (kein JSON-RPC-Fehler), `doc_id` aus jedem Hit via `kb_get_document` auflösbar. |
+| Contract | **Ziel:** Golden-File der JSON-Antwort (Feldnamen, `requested_mode`/`mode`, Zitatformat, Token-Budget). **Ist:** noch kein Golden-File. |
+| Last | **Geplant:** 1 M synthetische Chunks, 200 Queries: p95 < 150 ms |
 
 **Evaluationsset.** 60–100 echte Fragen (deutsch + englisch) mit erwartetem Dokument und
-erwartetem Abschnitt, gepflegt in `src/test/resources/eval/questions.yaml`. Jede
-Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl.
+erwartetem Abschnitt, gepflegt in `src/test/resources/eval/questions.yaml` und
+`questions-ibm.yaml`. Jede Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl. Ein
+Lauf mit ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`).
 
 ---
 
@@ -911,16 +1103,21 @@ Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl.
 | # | Risiko | Auswirkung | Gegenmaßnahme |
 |---|---|---|---|
 | R1 | **Derby ist retired** (letztes Release 10.17.1.0, keine CVE-Fixes mehr) | Sicherheitslücken bleiben offen | Version pinnen, `kb.store`-Interface strikt kapseln, SQL portabel halten (keine Derby-Extensions), Migrationspfad H2/PostgreSQL dokumentiert und mit einem Spike erprobt |
-| R2 | Spring Batch 6.1 deprecated Derby, Entfall in 7.0 | Kein Upgrade-Pfad für Batch | Auf 5.2.6 pinnen, `JobRepository`-Schema eigenständig versionieren |
+| R2 | Künftige Spring-Batch-Versionen entfernen die Derby-Unterstützung | Kein Upgrade-Pfad für Batch | Auf 5.2.x pinnen, `JobRepository`-Schema eigenständig versionieren, Migration auf H2/PostgreSQL vorbereiten |
 | R3 | IBM-Docs blocken Crawler (403) | Öffentliche IBM-Handbücher fehlen | IBM Documentation Offline (legal, Login) als primärer Weg; Redbooks als Ergänzung; kein Bot-Umgehen |
 | R4 | PDF-Tabellen und zweispaltige Layouts | Falsche/garbled Chunks, schlechtere Recall | Layout-Heuristik (y-Bänder, Font-Mono-Erkennung), Tabellen nur übernehmen wenn rekonstruierbar, sonst Seitenreferenz + OCR-Flag; Stichproben-Review pro Quelle |
 | R5 | Cross-linguale Suche (DE-Frage, EN-Korpus) | Recall-Einbruch | Mehrsprachiges Embedding, Glossar-Expansion, optional Query-Übersetzung im Client |
-| R6 | Embedded Derby = ein Prozess | Betriebsfehler (`XSDB6`) | Ein-Daemon-Design, klare Fehlermeldung + Doku, Network-Server als dokumentierter Ausweg |
-| R7 | Zwei Stores, kein XA | Drift Derby ↔ Lucene | Derby-first-Regel + `rev`-Watermark + Rebuild-Befehl |
+| R6 | Embedded Derby = ein Prozess | Betriebsfehler (`XSDB6`), besonders bei `batch`/`backup` neben `serve` | Ein-Daemon-Design, klare Fehlermeldung + Doku, Network-Server als dokumentierter Ausweg; Betriebsanleitung in §11 |
+| R7 | Zwei Stores, kein XA | Drift Derby ↔ Lucene | Derby-first-Regel + `status=PENDING`-Replay + Rebuild-Befehl |
 | R8 | Lizenz/Weitergabe von IBM-Texten | Rechtliches Risiko | `license_tag` pro Quelle, IBM nur intern, keine Volltext-Exports, Takedown-Pfad (`status=DELETED` + Reindex) |
-| R9 | Embedding-Modell zu langsam/schwach | Ingest dauert, Recall leidet | Benchmark im Spike: e5-small vs. bge-m3 auf Evaluationsset, dann entscheiden |
+| R9 | Embedding-Modell zu langsam/schwach oder Dimensionswechsel | Ingest dauert, Recall leidet, Index muss neu gebaut werden | Benchmark e5-small vs. bge-m3 auf dem Evaluationsset; bei 1024 dim neuer Lucene-Index + Neu-Embedding |
 | R10 | Kontextfenster des Clients | Überlange Tool-Antworten | Snippet-Budget hart begrenzen, `truncated`-Flag, `get_document` für Details |
 | R11 | PDF-Outline fehlt, ist unvollständig oder hat defekte Sprungziele | Kein Heading-Pfad, MRR bleibt niedrig | Fallback `Page N`, Outline-Einträge ohne `PDPageDestination` überspringen, Stichproben pro Produkt, Outline-Titel normalisieren (§6.5) |
+| R12 | Kein Migrationswerkzeug, kein `schema_version` | Upgrades brechen still oder verweigern den Start | `schema_version`-Tabelle, idempotente Migrationen, Backup vor jedem Upgrade; §5/§16 P0 |
+| R13 | Prompt-Injection, ungeschützter MCP-Port, Retention von `raw/`/`query_log` | Datenabfluss, unerwünschte Aktionen, Datenschutzverstoß | Loopback-Bindung, Token, Admin-Tools getrennt, Schreib-Tools nur mit expliziter Freigabe, TTL/Cleanup für `query_log`, Löschkonzept für `raw/` |
+| R14 | Watermark ist nicht lückenlos | Einzelne Dokumente bleiben unindiziert, obwohl `derby_rev` aktuell aussieht | Replay über `status='PENDING'`, Health vergleicht Chunk-Zahlen, periodischer Rebuild |
+| R15 | `hybrid`/`vector` ohne Modell | Stilles Fallback auf Keyword, Qualitätsverlust unbemerkt | `mode_used` in der Antwort, Warnung im Log, `embedding_available` in `kb_stats`; Usability-Fix §16 |
+| R16 | Konfigurationsdrift zwischen Plan und `application.yml` | Betrieb nach falschen Annahmen | `application.yml` ist maßgeblich; Anhang A bei jeder Änderung nachziehen |
 
 ---
 
@@ -932,25 +1129,28 @@ aus OpenCode heraus beantwortet ist.
 
 ### MVK — Minimaler viabler Korpus (Woche 1–2)
 
-Eine Quelle, ein Tool, kein Embedding: **Spring Boot Docs** (AsciiDoc aus GitHub, Apache-2.0,
-saubere Struktur, kein Bot-Schutz) → Derby → Lucene BM25 → `kb_search` über HTTP → in OpenCode
-eintragen → 10 echte Fragen stellen.
+Der ursprüngliche MVK startete ohne Embedding: **Spring Boot Docs** (AsciiDoc aus GitHub,
+Apache-2.0, saubere Struktur, kein Bot-Schutz) → Derby → Lucene BM25 → `kb_search` über HTTP →
+in OpenCode eintragen → 10 echte Fragen stellen. Der heutige Stand geht darüber hinaus
+(Embeddings, IBM-/Confluence-Connectoren, Eval), aber der dünne Pfad bleibt die Leitidee.
 
 Das ist bewusst NICHT IBM: an Spring lässt sich die Pipeline in Tagen validieren, ohne gegen
 403-Blocker, PDF-Layouts und 13 000 Topics gleichzeitig zu kämpfen. Erst wenn der Pfad steht,
 kommen die harten Quellen.
 
-| Phase | Inhalt | Ergebnis / DoD | Aufwand |
-|---|---|---|---|
-| **P0 – Spike** | Derby 10.17 + Batch 5.2 JobRepository + Lucene 10 + MCP-SDK 2.1 in einem JVM; 20 Seiten End-to-End | Alle vier Technologien nachweislich kompatibel; Startzeit und p95 gemessen | 2–3 T |
-| **P1 – Fundament** | Schema, Repositories, BlobStore, Modus-Switch, Health | `kb_stats` liefert Zahlen, Derby-Restore getestet | 3–4 T |
-| **P2 – Erster Pfad** | Spring-AsciiDoc-Connector, Normalisierung, Chunker, BM25-Index, `kb_search` | 10 echte Fragen in OpenCode korrekt beantwortet, Idempotenz-Test grün | 4–6 T |
-| **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T |
-| **P4 – Interne Quellen** | Confluence-Connector (inkrementell), PDF-/HTML-Verzeichnisse, Scheduler | Interne Handbücher aktiv, Löschungen propagiert | 4–6 T |
-| **P5 – Qualität** | Evaluationsset (60–100 Fragen), Tuning, optional Embeddings + RRF; PDF-Set separat messen | Recall@10 ≥ 0,85, MRR ≥ 0,70, p95 < 150 ms; PDF-/IBM-Set nach Outline MRR ≥ 0,80 | 4–5 T |
-| **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook | Ein-Tages-Restore-Probe erfolgreich | 3–4 T |
+| Phase | Inhalt | Ergebnis / DoD | Aufwand | Stand 2026-10-24 |
+|---|---|---|---|---|
+| **P0 – Spike** | Derby 10.17 + Batch 5.2 JobRepository + Lucene 10 + MCP-SDK 2.1 in einem JVM; 20 Seiten End-to-End | Alle vier Technologien nachweislich kompatibel; Startzeit und p95 gemessen | 2–3 T | **erledigt** |
+| **P1 – Fundament** | Schema, Repositories, BlobStore, Modus-Switch, Health | `kb_stats` liefert Zahlen, Derby-Restore getestet | 3–4 T | **weitgehend erledigt**; Restore-Test offen |
+| **P2 – Erster Pfad** | Spring-AsciiDoc-Connector, Normalisierung, Chunker, BM25-Index, `kb_search` | 10 echte Fragen in OpenCode korrekt beantwortet, Idempotenz-Test grün | 4–6 T | **weitgehend erledigt**; Abnahme offen |
+| **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T | **teilweise**: IBM-Sitemap + PDF, Outline/Tabellen/Offline-Import offen |
+| **P4 – Interne Quellen** | Confluence-Connector (inkrementell), PDF-/HTML-Verzeichnisse, Scheduler | Interne Handbücher aktiv, Löschungen propagiert | 4–6 T | **teilweise**: Connectoren vorhanden, Scheduler/Inkrementalität offen |
+| **P5 – Qualität** | Evaluationsset (60–100 Fragen), Tuning, Embeddings + RRF; PDF-Set separat messen | Recall@10 ≥ 0,85, MRR ≥ 0,70, p95 < 150 ms; PDF-/IBM-Set nach Outline MRR ≥ 0,80 | 4–5 T | **teilweise**: Eval + Hybrid vorhanden, Tuning/Outline-Messung offen |
+| **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook, Admin-Tool | Ein-Tages-Restore-Probe erfolgreich | 3–4 T | **offen** |
 
-**Gesamt:** ca. 5–7 Wochen für eine Person. Nutzbar ab Ende P2 (~2 Wochen).
+**Gesamt:** ca. 5–7 Wochen für eine Person. Nutzbar ab Ende P2 (~2 Wochen). Der verbleibende
+Aufwand liegt vor allem in P3 (PDF-Outline, Tabellen, Offline-Import), P4 (Scheduler,
+Inkrementalität) und P6 (Härtung).
 
 **Reihenfolge-Begründung:** P3 (IBM) vor P4 (intern), weil die IBM-Daten die schmutzigsten sind –
 wer die überlebt, hat den Parser bereits für alles andere gehärtet. Umgekehrt würde man den
@@ -958,22 +1158,26 @@ PDF-Parser zweimal bauen.
 
 ---
 
-## 15. Offene Punkte (vor P1 zu klären)
+## 15. Offene Punkte (Stand 2026-10-24)
 
-1. **Embedding-Modell (erst ab P5 relevant):** e5-small (schnell, 384 dim) vs. bge-m3 (stärker,
-   1024 dim, ~4× langsamer) – Entscheidung anhand des Evaluationssets, nur falls BM25 allein die
-   Zielwerte nicht erreicht.
-2. **Derby endgültig bestätigen:** Bleibt es bei Derby (Ein-JVM-Design, ADR-2) oder ist H2 mit
-   `AUTO_SERVER=TRUE` die entspanntere Wahl, weil Batch-CLI und MCP-Daemon getrennt laufen dürfen?
-   Einmal entscheiden, bevor das Schema entsteht – danach ist es teuer.
-2. **IBM-Zugang:** Liegt eine IBMid mit EULA-Zustimmung für Documentation Offline vor? Sonst
+1. **Embedding-Modell:** e5-small (schnell, 384 dim) ist aktiv. bge-m3 (1024 dim, ~4× langsamer)
+   nur, wenn das Evaluationsset die Zielwerte mit e5 nicht erreicht; ein Wechsel erfordert neuen
+   Index und Neu-Embedding.
+2. **Derby:** entschieden (ADR-2). H2 mit `AUTO_SERVER=TRUE` bleibt dokumentierter Ausweg, falls
+   Serve und Batch parallel laufen müssen. Eine späte Migration wäre teuer; deshalb ist das
+   `store`-Interface gekapselt.
+3. **IBM-Zugang:** Liegt eine IBMid mit EULA-Zustimmung für Documentation Offline vor? Sonst
    Scope auf Redbooks reduzieren.
-3. **Confluence-Variante:** Cloud oder Data Center/Server? Bestimmt Auth (Basic+API-Token vs.
-   PAT) und Pagination (Cursor vs. `start`).
-4. **Volltextspeicherung:** Dürfen IBM-Texte im Original gespeichert werden, oder nur Chunks +
-   Embeddings? Beeinflusst `raw_path` und `license_tag`-Handling.
-5. **Client-Ziel:** Nur lokal (ein Rechner) oder mehrere Entwickler? Bei mehreren braucht es
+4. **Confluence-Variante:** Data Center/Server (PAT, REST v1, `start`/`limit`) ist implementiert.
+   Cloud (Basic+API-Token, CQL/Cursor) ist offen; sie bestimmt Auth und Pagination.
+5. **Volltextspeicherung:** Dürfen IBM-Texte im Original gespeichert werden, oder nur Chunks +
+   Embeddings? Beeinflusst `raw_path`, `license_tag`-Handling und die Backup-Größe.
+6. **Client-Ziel:** Nur lokal (ein Rechner) oder mehrere Entwickler? Bei mehreren braucht es
    einen zentralen Host mit Network-Server statt Embedded.
+7. **Schema-Migration:** `schema_version` und ein Migrationswerkzeug (Flyway/Liquibase oder
+   eigenes idempotentes Skript) sind offen. Vor dem ersten Upgrade entscheiden.
+8. **Scheduling:** Externer `systemd`-Timer (Ist) oder In-Process-Scheduler (Ziel)? Die
+   Entscheidung hängt an der Ein-JVM-Regel und am Admin-Tool.
 
 ---
 
@@ -992,7 +1196,7 @@ Schritt?
 1. `SourceRegistrar` überschreibt Laufzeit-Änderungen an Quellen bei jedem Start.
 2. 0 Quellen/0 Kandidaten erzeugen einen grünen `COMPLETED`-Job ohne Index.
 3. `DocumentStatus.FAILED` wird nie gesetzt; Skips bleiben `PENDING` und unsichtbar.
-4. Unbekannter `--kb.mode` exitet mit 0 statt mit Fehler und Hilfe.
+4. Unbekannter `--kb.mode` startet den Web-Server (`isWebMode` behandelt Unbekanntes als Web) oder tut still nichts; Exit 0 statt Fehler und Hilfe.
 5. `KbHealthIndicator` meldet `UP` trotz `index_lag=true`.
 6. `hybrid` fällt ohne Modell still auf `keyword` zurück.
 7. `stdio` benötigt zwei Flags; sonst wartet der Prozess ohne MCP-Server.
@@ -1006,8 +1210,50 @@ Schritt?
 | P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
 | P3 | Source-Preflight/Preview, Ingest-Digest, Retry nur fehlgeschlagene Dokumente |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
-| P5 | Read-only-UI, danach Admin-UI, zuletzt `jpackage`-Paketierung |
+| P5 | Read-only-UI (Woche 2 des nächsten Schnitts), danach Admin-UI, zuletzt `jpackage`-Paketierung |
 
 **Nächster Schnitt:** zwei Wochen. Woche 1: Status/Doctor, Silent-Success-Fixes,
 Single-Instance, Quellen-Autorität, `schema_version`. Woche 2: `kb init`, Demo-Korpus,
 `kb connect`/`kb probe`, Query-Transparenz, Zero-Hit-Diagnose, Read-only-UI.
+
+---
+
+## Anhang A: Ist-Stand vs. Plan (2026-10-24)
+
+Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild in diesem Dokument,
+„Ist“ den Code unter `src/main/java`. Bei Widersprüchen gilt für den Betrieb die
+`application.yml` bzw. der Code; für die Weiterentwicklung der Plan.
+
+| # | Thema | Plan | Ist-Stand | Konsequenz / nächster Schritt |
+|---|---|---|---|---|
+| A1 | Suchmodus | BM25-Baseline, Vektoren additiv; `keyword`/`hybrid`/`vector` | Hybrid + ONNX + RRF aktiv, Default `hybrid` | Keine Abweichung; v1/v2-Stufung entfällt |
+| A2 | PDF-Outline | Zielbild §6.5, Status **offen** | nur `Page N`, keine Outline, keine Seitenbereiche | P3: `PdfOutlineParser` implementieren, Test ergänzen |
+| A3 | MCP-Tools | vier Lese-Tools + geplantes `kb_ingest` | vier Lese-Tools; `kb_ingest` fehlt | P6: Admin-Tool mit eigenem Auth-/Audit-Pfad; bis dahin CLI |
+| A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
+| A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | nicht in `schema.sql` | P0/P6 |
+| A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |
+| A7 | Änderungserkennung | ETag → Last-Modified → Hash, Status `UNCHANGED` | nur Hash-Vergleich, `etag`/`last_modified` ungenutzt, kein `UNCHANGED` | P4: Conditional GET + Statusmodell |
+| A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | nur `skipLimit(50)`, Log; Skips bleiben `PENDING` | P0/P3: Fehlerstatus + Retry |
+| A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
+| A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone, Sortierung nach Pfad | P2/P4: Nav-Parser |
+| A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap muss konfiguriert werden, nur HTML | P3: Import-Werkzeug + Dokumentation |
+| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | kein MMR, nur `product`/`lang`, NFKC nur im Glossar | §7.2 korrigiert; MMR nur bei Bedarf |
+| A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB | §7.3/§9 als Zielbild markiert |
+| A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht, meldet aber `UP` trotz `index_lag=true` | Usability-Fix §16; Health auf `degraded` |
+| A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht | P4/P6 |
+| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio` | entspricht; `stdio` braucht `--kb.mode=stdio` | §3/§9/§11 dokumentiert |
+| A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
+| A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |
+
+## Anhang B: Änderungen in Version 1.1
+
+- Header, Status und Messmethode präzisiert; Begriffe Dokument/Abschnitt/Chunk/Zeile definiert.
+- ADR-2/3/4/5/7 an den tatsächlichen Stand angeglichen (Hybrid aktiv, vier Lese-Tools,
+  Ein-JVM-Grenzen, `kb_ingest` offen).
+- Datenmodell mit `schema.sql` synchronisiert (`line_start`/`line_end`, `PENDING`,
+  `document_rev_seq`, `ix_document_status`) und geplante Tabellen markiert.
+- Ingestion, Suche, MCP, Konfiguration und Betrieb in „Ist-Stand“ und „Zielbild“ getrennt;
+  falsche Aussagen zu Scheduler, Backup, MMR, Caffeine, AppCDS und Tools entfernt.
+- Risiken R12–R16 ergänzt (Migration, Security/Retention, Watermark, Fallback, Config-Drift).
+- Roadmap mit Statusspalte; offene Punkte neu nummeriert und entstaubt.
+- Anhang A als verbindliche Abweichungsliste ergänzt.
