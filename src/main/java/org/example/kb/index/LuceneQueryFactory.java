@@ -34,9 +34,16 @@ final class LuceneQueryFactory {
     }
 
     Query build(SearchRequest request, QueryParser.Operator operator) throws IOException {
+        Set<String> identifiers = identifierBoost
+                ? IdentifierExtractor.extract(request.query())
+                : Set.of();
+        // Natural-language questions benefit from section headings; identifier
+        // queries are already anchored by the exact-match field and must not be
+        // drowned out by long heading paths.
+        float headingBoost = identifiers.isEmpty() ? 4.0f : 2.0f;
         Map<String, Float> boosts = Map.of(
                 LuceneFields.TITLE, 3.0f,
-                LuceneFields.HEADING_PATH, 2.0f,
+                LuceneFields.HEADING_PATH, headingBoost,
                 LuceneFields.BODY, 1.0f,
                 LuceneFields.BODY_STEMMED, 0.5f);
         MultiFieldQueryParser parser = new MultiFieldQueryParser(
@@ -56,11 +63,15 @@ final class LuceneQueryFactory {
         query.add(parsed, BooleanClause.Occur.MUST);
 
         if (identifierBoost) {
-            Set<String> identifiers = IdentifierExtractor.extract(request.query());
-            for (String identifier : identifiers) {
-                query.add(new BoostQuery(
-                        new TermQuery(new Term(LuceneFields.IDENTIFIERS, identifier)), 4.0f),
-                        BooleanClause.Occur.SHOULD);
+            if (!identifiers.isEmpty()) {
+                BooleanQuery.Builder identifierQuery = new BooleanQuery.Builder();
+                for (String identifier : identifiers) {
+                    identifierQuery.add(new BoostQuery(
+                            new TermQuery(new Term(LuceneFields.IDENTIFIERS, identifier)), 4.0f),
+                            BooleanClause.Occur.SHOULD);
+                }
+                identifierQuery.setMinimumNumberShouldMatch(1);
+                query.add(identifierQuery.build(), BooleanClause.Occur.MUST);
             }
         }
         Query filter = filter(request);

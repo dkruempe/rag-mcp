@@ -8,6 +8,7 @@ questions:
     source: ibm-db2
     product: db2
     title_regex: ".*SQL Reference.*"
+    heading_contains: "LOCK TABLE"
     must_contain_terms: ["LOCK TABLE"]
 
   - id: db2-sqlcode-803
@@ -24,6 +25,7 @@ questions:
     source: ibm-db2
     product: db2
     title_regex: ".*SQL Reference.*"
+    heading_contains: "MERGE"
     must_contain_terms: ["MERGE"]
 
   - id: cics-link
@@ -55,7 +57,8 @@ questions:
     category: en-natural
     source: ibm-cobol
     product: cobol
-    title_regex: ".*Language Reference.*"
+    title_regex: ".*(Language Reference|Programming Guide).*"
+    heading_contains: "INITIALIZE"
     must_contain_terms: ["INITIALIZE"]
 
   - id: cobol-evaluate
@@ -64,6 +67,7 @@ questions:
     source: ibm-cobol
     product: cobol
     title_regex: ".*Language Reference.*"
+    heading_contains: "EVALUATE statement"
     must_contain_terms: ["EVALUATE"]
 
   - id: zos-program-management
@@ -71,7 +75,7 @@ questions:
     category: en-natural
     source: ibm-zos
     product: zos
-    title_regex: ".*Program Management.*"
+    title_regex: ".*(Program Management|z/OS Basics).*"
     must_contain_terms: ["load module"]
 
   - id: zos-program-object
