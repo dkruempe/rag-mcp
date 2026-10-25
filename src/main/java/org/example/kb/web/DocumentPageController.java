@@ -1,0 +1,129 @@
+package org.example.kb.web;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.example.kb.search.DocumentService;
+import org.example.kb.search.DocumentService.DocumentDetail;
+import org.example.kb.search.DocumentService.SectionDetail;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+
+/**
+ * Read-only HTML document view. It reuses {@link DocumentService} and returns a
+ * plain 404 page when no document exists; no endpoint writes to Derby or Lucene.
+ */
+@Controller
+public class DocumentPageController {
+
+    static final int DEFAULT_MAX_TOKENS = 2000;
+    static final int MIN_MAX_TOKENS = 100;
+    static final int MAX_MAX_TOKENS = 20000;
+
+    private final DocumentService documentService;
+
+    public DocumentPageController(DocumentService documentService) {
+        this.documentService = documentService;
+    }
+
+    @GetMapping(value = "/document/{docId}", produces = MediaType.TEXT_HTML_VALUE)
+    @ResponseBody
+    public ResponseEntity<String> document(
+            @PathVariable("docId") String docId,
+            @RequestParam(name = "section", required = false) String section,
+            @RequestParam(name = "lines", required = false) String lines,
+            @RequestParam(name = "max_tokens", required = false) String maxTokens) {
+        Long id = parseId(docId);
+        if (id == null) {
+            return notFound(docId);
+        }
+        Integer selectedSection = parseSection(section);
+        if (selectedSection == null) {
+            selectedSection = parseLines(lines)
+                    .flatMap(range -> documentService.sectionForLines(id, range[0], range[1]))
+                    .orElse(null);
+        }
+        int budget = parseMaxTokens(maxTokens);
+
+        Optional<DocumentDetail> full = documentService.get(id, null, budget);
+        if (full.isEmpty()) {
+            return notFound(docId);
+        }
+
+        DocumentDetail outline = full.get();
+        List<SectionDetail> bodies = selectedSection == null
+                ? outline.sections()
+                : documentService.get(id, selectedSection, budget)
+                        .map(DocumentDetail::sections)
+                        .orElseGet(List::of);
+        String html = DocumentPageRenderer.render(outline.document(), outline.sections(), bodies,
+                selectedSection, budget);
+        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(html);
+    }
+
+    private static ResponseEntity<String> notFound(String docId) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.TEXT_HTML)
+                .body(DocumentPageRenderer.renderNotFound(docId));
+    }
+
+    private static Long parseId(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            long id = Long.parseLong(raw.strip());
+            return id > 0 ? id : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Integer parseSection(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(raw.strip());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Parses {@code L12-L34} / {@code 12-34}; both bounds are inclusive. */
+    private static Optional<int[]> parseLines(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("L?(\\d+)-L?(\\d+)")
+                .matcher(raw.strip());
+        if (!matcher.matches()) {
+            return Optional.empty();
+        }
+        try {
+            int start = Integer.parseInt(matcher.group(1));
+            int end = Integer.parseInt(matcher.group(2));
+            return start > 0 && end >= start ? Optional.of(new int[] {start, end}) : Optional.empty();
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static int parseMaxTokens(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return DEFAULT_MAX_TOKENS;
+        }
+        try {
+            return Math.max(MIN_MAX_TOKENS, Math.min(MAX_MAX_TOKENS, Integer.parseInt(raw.strip())));
+        } catch (NumberFormatException e) {
+            return DEFAULT_MAX_TOKENS;
+        }
+    }
+}

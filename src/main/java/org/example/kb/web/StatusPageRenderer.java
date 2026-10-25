@@ -61,9 +61,17 @@ public final class StatusPageRenderer {
                 .warn { color: #8a4b00; }
                 footer { margin-top: 1.5rem; }
                 </style>
+                <style>
+                """);
+        html.append(PageChrome.NAV_CSS);
+        html.append("""
+                </style>
                 </head>
                 <body>
                 <main>
+                """);
+        html.append(PageChrome.nav());
+        html.append("""
                 <h1>kb <span class="muted">/ status</span></h1>
                 <p class="muted">Read-only runtime view of Derby, Lucene and the index. No actions are available here.</p>
                 """);

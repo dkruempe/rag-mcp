@@ -61,6 +61,32 @@ public class DocumentService {
         return Optional.of(new DocumentDetail(document.get(), List.copyOf(details)));
     }
 
+    /**
+     * Section ordinal that contains the given line range. Used by deep links
+     * from search hits so the document view can jump to a section that lies
+     * beyond the default token budget.
+     */
+    public Optional<Integer> sectionForLines(long docId, int lineStart, int lineEnd) {
+        List<SectionRecord> sectionRecords = sections.findByDocId(docId);
+        java.util.Map<Long, Integer> ordinalBySection = new java.util.HashMap<>();
+        for (SectionRecord section : sectionRecords) {
+            ordinalBySection.put(section.id(), section.ordinal());
+        }
+        for (ChunkRecord chunk : chunks.findByDocId(docId)) {
+            if (chunk.sectionId() == null) {
+                continue;
+            }
+            boolean overlaps = chunk.lineStart() <= lineEnd && chunk.lineEnd() >= lineStart;
+            if (overlaps) {
+                Integer ordinal = ordinalBySection.get(chunk.sectionId());
+                if (ordinal != null) {
+                    return Optional.of(ordinal);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
     private static int approxTokens(String text) {
         if (text == null || text.isBlank()) {
             return 0;
