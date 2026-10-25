@@ -2,6 +2,9 @@
 -- Keep terms lowercase; matching is case-insensitive and whole-word.
 -- Each statement inserts only when the (term_de, term_en, product) triple is missing,
 -- so new seeds reach existing databases without a schema migration.
+--
+-- `term_de` is the query-side concept, not strictly a German word. Product-scoped
+-- acronym aliases are kept here too so BM25 and embedding see the same expansion.
 
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'herunterfahren', 'shutdown', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='herunterfahren' AND term_en='shutdown' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'kontrolliert', 'graceful', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='kontrolliert' AND term_en='graceful' AND product IS NULL);
@@ -146,3 +149,4 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'datenbanken', 'databa
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'transaktionen', 'transactions', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='transaktionen' AND term_en='transactions' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'ausnahmen', 'exceptions', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='ausnahmen' AND term_en='exceptions' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'befehle', 'commands', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='befehle' AND term_en='commands' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'concurrent tasks', 'MXT', 'cics' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='concurrent tasks' AND term_en='MXT' AND product='cics');

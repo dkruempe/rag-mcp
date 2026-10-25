@@ -61,6 +61,17 @@ class QueryExpanderTest {
     }
 
     @Test
+    void expandsProductScopedAcronymAlias() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("concurrent tasks", "MXT", "cics")));
+        String question = "How do I set the maximum number of concurrent tasks in a CICS region?";
+
+        assertThat(expander.expand(question, "cics")).endsWith(" MXT");
+        assertThat(expander.expand(question, "db2")).doesNotContain("MXT");
+        assertThat(expander.expand(question, null)).doesNotContain("MXT");
+    }
+
+    @Test
     void respectsMaxTerms() {
         properties.getSearch().setGlossaryMaxTerms(1);
         QueryExpander expander = expander(List.of(

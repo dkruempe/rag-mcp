@@ -18,9 +18,11 @@ import org.springframework.stereotype.Service;
 
 /**
  * Appends English equivalents for German query terms using the {@code term_alias}
- * glossary. Expansion happens before both BM25 and embedding, so the two
- * branches see the same query. Whole-word matching avoids "Tabelle" matching
- * inside "Tabellenspalte"; product-specific aliases are honoured.
+ * glossary. Product-scoped acronym/concept aliases (for example CICS
+ * {@code concurrent tasks -> MXT}) use the same table. Expansion happens before
+ * both BM25 and embedding, so the two branches see the same query. Whole-word
+ * matching avoids "Tabelle" matching inside "Tabellenspalte"; product-specific
+ * aliases are honoured.
  */
 @Service
 public class QueryExpander {
