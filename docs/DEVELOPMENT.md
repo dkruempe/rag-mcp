@@ -6,13 +6,13 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 329 Tests)
+mvn test                    # kompletter Testlauf (derzeit 334 Tests)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 
-Voraussetzungen: JDK 21, Maven 3.9+. Die Tests laufen mit In-Memory-Derby und benötigen
-keinen laufenden Server. Modell-Smoke-Tests werden übersprungen, wenn die ONNX-Dateien
-fehlen.
+Voraussetzungen: JDK 21, Maven 3.9+. Die Tests laufen mit In-Memory-Derby sowie
+H2-Schema-/Bootstrap-/Store-Tests und benötigen keinen laufenden Server. Modell-Smoke-Tests
+werden übersprungen, wenn die ONNX-Dateien fehlen.
 
 ```bash
 # Einzelnen Modus lokal starten
@@ -20,14 +20,55 @@ java -jar target/kb.jar --kb.mode=init --kb.home=/tmp/kb-dev
 java -jar target/kb.jar --kb.home=/tmp/kb-dev --spring.config.additional-location=file:/tmp/kb-dev/application.yml
 ```
 
+## H2 lokal testen
+
+Derby bleibt Default. H2 läuft über dieselbe Anwendung, braucht aber ein frisches Home:
+
+```bash
+java -jar target/kb.jar --kb.mode=init --kb.home=/tmp/kb-h2
+KB_DB_URL='jdbc:h2:file:/tmp/kb-h2/h2/kb;AUTO_SERVER=TRUE' \
+  java -jar target/kb.jar --kb.home=/tmp/kb-h2 \
+  --spring.config.additional-location=file:/tmp/kb-h2/application.yml --kb.mode=batch
+KB_DB_URL='jdbc:h2:file:/tmp/kb-h2/h2/kb;AUTO_SERVER=TRUE' \
+  java -jar target/kb.jar --kb.home=/tmp/kb-h2 --kb.mode=status
+```
+
+`DatabaseBootstrap` erkennt das Produkt und wählt `schema-h2.sql` für Spring Batch; das
+Anwendungsschema `schema.sql` ist geteilt. `KbRuntime` setzt Derby-Properties nur bei
+Derby-URLs, `BackupService` nutzt H2 `BACKUP TO`. Keine Datenmigration Derby→H2, keine
+H2-Zugangsdaten (Benutzer/Passwort leer), kein H2-Restore-Drill. Tests:
+`DatabaseBootstrapTest`, Store-/Batch-Smoke-Tests auf H2. Details:
+[H2-SPIKE.md](H2-SPIKE.md).
+
+## Docker und Gitea
+
+```bash
+docker build -t kb:local .
+docker compose config          # Syntax/Environment prüfen
+docker compose up -d --build
+docker compose ps
+docker compose logs -f kb
+docker compose down            # Volume kb-data bleibt
+```
+
+Der Build ist zweistufig (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`),
+läuft als UID/GID `10001`, nutzt `/data` und Port 8080 mit Healthcheck. Compose setzt H2
+als Default, `KB_ADMIN_ENABLED=true` und bindet den Host-Port auf Loopback. Ein Container
+pro Volume, weil Lucene genau einen Schreiber hat. Der lokale Build konnte in dieser
+Umgebung mangels `docker.sock`-Berechtigung nicht ausgeführt werden; Compose-Konfiguration
+und Entrypoint-Syntax wurden validiert. Gitea-Workflow:
+`.gitea/workflows/build-and-push.yml` (`mvn test` → Package → Docker-Build; Login/Push nur
+mit `vars.REGISTRY` und `secrets.REGISTRY_USERNAME/PASSWORD`). Details:
+[DOCKER.md](DOCKER.md).
+
 ## Projektstruktur
 
 ```
 src/main/java/org/example/kb/
 ├── KbApplication.java      Web-Start und Pre-Spring-Modi
-├── config/                 Properties, Runtime, Schema, ModeRunner, Health
+├── config/                 Properties, Runtime (Derby-Properties nur bei Derby), Schema, ModeRunner, Health
 ├── domain/                 Records/Enums, domain/norm
-├── store/                  Repository-Ports + JDBC-Adapter
+├── store/                  Repository-Ports + JDBC-Adapter (Derby/H2)
 ├── index/                  Lucene, QueryFactory, RRF, MMR, Rerank, Catch-up
 ├── embed/                  ONNX-e5, Tokenizer, Embedding-Cache
 ├── rerank/                 optionaler Cross-Encoder (default aus)
@@ -66,6 +107,7 @@ Navigation, Copy-Buttons), die Seiten funktionieren auch ohne JavaScript.
 | UI-Seite | `web/`, `PageChrome`, `src/main/resources/static/assets/app.css`, `app.js` |
 | Modus/CLI | `config/ModeRunner`, `config/KbRuntime`, `KbApplication` |
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
+| DB-Backend | `config/DatabaseBootstrap` (Produkt/Schema), `KbRuntime` (nur Derby-Properties), `ops/BackupService` (Derby/H2) |
 | Chunk-Seitenbereiche | `ChunkDraft`, `ChunkRecord`, `StructureAwareChunker`, `DocumentIngestWriter`, `JdbcChunkRepository`, `LuceneFields`, `SearchHit` |
 | Glossar | `resources/db/seed-term-alias.sql`, `QueryExpander` |
 
@@ -171,6 +213,7 @@ WP3 nicht. Danach mit `pdf-layout=true` und `chunk-tokens=350` neu ingestieren u
 |---|---|
 | Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory |
 | Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v2 inkl. Backfill (`DatabaseBootstrapTest`) |
+| H2 | Produkterkennung, geteiltes `schema.sql`, `schema-h2.sql` für Spring Batch, H2-Store-/Batch-Smoke, H2-`BACKUP TO` |
 | PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Multi-Heading-Split (mehrere Starts pro Seite), Text vor dem ersten Heading und Fallback. |
 | Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks, Seitenfelder im Hit |
 | Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, Digest |
@@ -202,6 +245,10 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
   Single-Heading-Split war flach (0,911 → 0,910), WP3 Budget 500 ohne Gewinn. Details in
   [PLAN.md Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25) und
   [PDF-QUALITY.md](PDF-QUALITY.md).
+- Plattform-/Qualitätsrunde: Gold-Hygiene (19 Labels, IBM 0,881/0,745 → **0,913/0,802**,
+  0 Fragen entfernt), Duplikat-Report (0 exakte Korpus-Duplikate), optionale H2-Implementierung,
+  Docker/Gitea. Details in [PLAN.md Anhang J](../PLAN.md#anhang-j-plattform--und-qualitätsrunde-2026-10-25),
+  [QUALITY-REPORT.md](QUALITY-REPORT.md), [PLATFORM-PLAN.md](PLATFORM-PLAN.md).
 
 Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.
 
@@ -230,5 +277,5 @@ Logs: `data/logs/kb.log`, Rollover 7 Tage/100 MB. Health:
 - Conventional Commits (`feat`, `fix`, `docs`, `test`, `refactor`).
 - Docs und Code im selben Commit, wenn eine Änderung beides betrifft.
 - Öffentliche APIs/Records dokumentieren; keine stillen Fallbacks ohne Log/Warnung.
-- Derby bleibt System of Record; Lucene nie als Wahrheit behandeln.
+- Derby bleibt Default-System of Record, H2 ist optional; Lucene nie als Wahrheit behandeln.
 - `application.yml` ist für den Betrieb maßgeblich; Plan bei Abweichungen nachziehen.

@@ -1,8 +1,9 @@
 # H2/SQLite-Migration — Verifikation
 
 **Stand:** 2026-10-25
-**Bezug:** [PLAN.md](../PLAN.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [USAGE.md](USAGE.md)
-**Status:** H2 technisch tragfähig, SQLite nicht empfohlen; Derby bleibt Default
+**Bezug:** [PLAN.md](../PLAN.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [USAGE.md](USAGE.md) · [OPERATIONS.md](OPERATIONS.md)
+**Status:** H2 **optional implementiert** (Commit `699f0f1`), SQLite verworfen; Derby bleibt Default
+**Runtime:** H2 2.3.232 als optionale Abhängigkeit
 
 ## 1. Ziel
 
@@ -13,7 +14,9 @@ Prüfen, ob Derby als System of Record durch H2 oder SQLite ersetzt werden kann,
 
 ## 2. Verifikation
 
-Getestet mit H2 **2.3.232** (JDBC, In-Memory):
+Der Spike wurde mit H2 **2.3.232** (JDBC, In-Memory) durchgeführt. Seit Commit `699f0f1`
+ist H2 als optionale Laufzeitabhängigkeit im Build; Derby bleibt der Default. Die
+Spike-Befehle:
 
 ```bash
 java -cp h2-2.3.232.jar org.h2.tools.RunScript \
@@ -35,16 +38,17 @@ Ergebnis: **Das Anwendungsschema und das Batch-Schema sind H2-kompatibel.** Kein
 Derby-spezifischen Typen im Kern (`GENERATED ALWAYS AS IDENTITY`, `CLOB`, `BOOLEAN`,
 `SEQUENCE`, `CREATE INDEX`).
 
-## 3. Code-Blocker für eine Migration
+## 3. Code-Blocker und Umsetzungsstand
 
-| Stelle | Problem | Aufwand |
+| Stelle | Problem | Stand |
 |---|---|---|
-| `DatabaseBootstrap` | Batch-Schema fest auf `schema-derby.sql` | klein: Produktname erkennen, `schema-h2.sql` wählen |
-| `BackupService` | `SYSCS_UTIL.SYSCS_BACKUP_DATABASE` | klein: H2 `BACKUP TO '<dir>'` |
-| `KbRuntime` | setzt Derby-Systemproperties und `derby/`-Verzeichnis | klein: nur bei Derby-URL setzen |
-| Tests | `KbIntegrationTest` nutzt Derby-Memory | mittel: H2-Testprofil |
-| `KbInstanceLock` | schützt `KB_HOME`, nicht die DB | bleibt nötig (Lucene `write.lock`) |
-| Health/Texte | „Derby“ in Meldungen | klein |
+| `DatabaseBootstrap` | Batch-Schema fest auf `schema-derby.sql` | **umgesetzt:** Produktname erkennen, `schema-h2.sql` wählen; `schema.sql` geteilt |
+| `BackupService` | `SYSCS_UTIL.SYSCS_BACKUP_DATABASE` | **umgesetzt:** H2 `BACKUP TO '<dir>'`, Archiv `kb.zip` |
+| `KbRuntime` | setzt Derby-Systemproperties und `derby/`-Verzeichnis | **umgesetzt:** nur bei Derby-URL setzen |
+| Tests | `KbIntegrationTest` nutzt Derby-Memory | **umgesetzt:** H2-Schema-/Bootstrap-/Store-/Batch-Smoke; Gesamtlauf 334 Tests |
+| `KbInstanceLock` | schützt `KB_HOME`, nicht die DB | **bleibt nötig** (Lucene `write.lock`) |
+| Seeds | `SYSIBM.SYSDUMMY1` ist Derby-spezifisch | **umgesetzt:** portables `VALUES (0)` |
+| Health/Texte | „Derby“ in Meldungen | nicht separat geprüft |
 
 ## 4. H2 vs. SQLite
 
@@ -72,18 +76,24 @@ H2 hilft nur bei:
 ## 6. Entscheidung
 
 1. **Derby bleibt Default** für die bestehende Installation.
-2. **H2 wird als optionale URL** vorbereitet (`KB_DB_URL=jdbc:h2:file:...`), inklusive
-   Schema-Auswahl und Backup. Kein automatischer Datenimport Derby→H2.
+2. **H2 ist als optionale URL implementiert** (`KB_DB_URL=jdbc:h2:file:...`), inklusive
+   Schema-Auswahl, Backup und portablen Seeds. Kein automatischer Datenimport Derby→H2;
+   H2 braucht ein frisches `KB_HOME`.
 3. **SQLite wird verworfen**: kein Batch-Schema, schwächere Parallelität, Typ-/CLOB-Risiken.
-4. **Laufzeit-Ingestion** wird über `kb_ingest` im `serve`-Prozess dokumentiert und im
-   Docker-Setup aktiviert; kein zweiter Prozess.
+4. **Laufzeit-Ingestion** läuft über `kb_ingest` im `serve`-Prozess und ist im Docker-Setup
+   aktiviert; kein zweiter Prozess.
 5. Ein späterer **Derby→H2-Export** ist möglich (Schema kompatibel), aber nicht Teil dieses
-   Schnitts.
+   Schnitts. **Keine Datenmigration** vorhanden.
 
 ## 7. Offene Punkte
 
-- H2-Datei-Backup und Restore-Drill testen.
-- H2-`AUTO_SERVER` mit zwei CLI-Prozessen testen (ohne Lucene-Schreibzugriff).
-- Migrationswerkzeug Derby→H2 (Daten, Sequenzen, `schema_version`).
-- Docker-Image mit H2-Default oder Derby-Default? Empfehlung: **H2 im Container**, weil
-  ein Volume und externe Tools einfacher sind; Lucene bleibt im selben Container.
+- **H2-Zugangsdaten:** Benutzer und Passwort sind derzeit leer; der Schutz ist der Datei-/
+  Volume-Zugriff. Eine explizite Auth-Konfiguration ist offen.
+- **H2-Restore-Drill:** `BACKUP TO` ist implementiert; ein Restore-/Verify-Lauf für H2
+  fehlt (der bestehende Drill deckt Derby ab).
+- **H2-Datenmigration:** kein Derby→H2-Werkzeug (Daten, Sequenzen, `schema_version`).
+- **H2-`AUTO_SERVER`:** DB-Mehrprozesse sind möglich; Lucene bleibt Single-Writer, der
+  Instanz-Lock bleibt. Ein Mehrprozess-Betrieb ohne Lucene-Schreibzugriff ist nicht
+  dokumentiert/getestet.
+- **Docker-Image:** H2 ist Compose-Default; der lokale Image-Build ist mangels
+  `docker.sock`-Recht offen. Lucene bleibt im selben Container.

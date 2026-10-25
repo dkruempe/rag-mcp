@@ -10,7 +10,7 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 |---|---|---|
 | **Wofür brauche ich das?** | Damit ein LLM Fragen zu Spring, Db2, CICS, COBOL, z/OS oder internen Handbüchern mit prüfbaren Zitaten beantwortet, statt zu raten. | [USAGE.md](USAGE.md#wofür) |
 | **Wie verwende ich es?** | `init` → `batch` → `serve` → `connect`; danach `kb_search` im Client oder die read-only Oberfläche unter `http://127.0.0.1:8080/`. | [USAGE.md](USAGE.md) |
-| **Wie funktioniert es?** | Spring Batch holt und chunked Dokumente, Derby ist das System of Record, Lucene der abgeleitete Suchindex, ein MCP-Server liefert Belege. | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| **Wie funktioniert es?** | Spring Batch holt und chunked Dokumente, Derby (oder optional H2) ist das System of Record, Lucene der abgeleitete Suchindex, ein MCP-Server liefert Belege. | [ARCHITECTURE.md](ARCHITECTURE.md) |
 
 ## Dokumentationslandkarte
 
@@ -23,8 +23,12 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [PDF-QUALITY.md](PDF-QUALITY.md) | Analyse der IBM-PDF-Misses, Multi-Heading-Split, finale Metriken, verworfene Varianten | Entwicklung |
 | [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Multi-Heading-Split, Budget-A/B, Ergebnis und Entscheidung | Entwicklung |
 | [CHUNKING-PHASE2-IMPLEMENTATION.md](CHUNKING-PHASE2-IMPLEMENTATION.md) | Umsetzungsplan mit Status, Messbefehlen und Ergebnissen je Arbeitspaket | Entwicklung |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, neue Connectoren/Parser, Qualitätsrunden, Debugging | Entwicklung |
-| [OPERATIONS.md](OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health, Restore-Drill | Betrieb |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, Docker/Gitea, neue Connectoren/Parser, Qualitätsrunden, Debugging | Entwicklung |
+| [OPERATIONS.md](OPERATIONS.md) | Backup/Restore (Derby/H2), Docker-Volume, Rebuild, Logs, Health, Laufzeit-Ingestion, Restore-Drill | Betrieb |
+| [DOCKER.md](DOCKER.md) | Image bauen, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen | Betrieb, Entwicklung |
+| [H2-SPIKE.md](H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, Entscheidung und offene Punkte | Architektur, Betrieb |
+| [PLATFORM-PLAN.md](PLATFORM-PLAN.md) | Status der Plattform- und Qualitätsrunde: Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion | Entwicklung |
+| [QUALITY-REPORT.md](QUALITY-REPORT.md) | Gold-Hygiene, IBM-160-Metriken, Korpus-Duplikate, verbleibende Misses | Entwicklung, Qualität |
 | [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit | Produkt, Entwicklung |
 | [../PLAN.md](../PLAN.md) | Zielbild, Architekturentscheidungen, Datenmodell, Qualitätsrunden, Risiken | Architektur, Entwicklung |
 
@@ -38,7 +42,8 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 **Ich will es betreiben**
 1. [USAGE.md → Modi](USAGE.md#modi)
 2. [OPERATIONS.md](OPERATIONS.md) (Backup, Restore, Logs, Health)
-3. [USAGE.md → Troubleshooting](USAGE.md#troubleshooting)
+3. [DOCKER.md](DOCKER.md) (Container, Volume, Registry) bzw.
+   [USAGE.md → Troubleshooting](USAGE.md#troubleshooting)
 
 **Ich will es verstehen oder erweitern**
 1. [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -62,16 +67,24 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 
 - Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs und
   IBM-PDF-Handbücher.
+- Persistenz: Derby ist Default (Schema v2); H2 2.3.232 ist optional über `KB_DB_URL`,
+  ohne automatische Derby→H2-Migration.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
   Produktanker; Cross-Encoder optional, standardmäßig aus.
-- MCP: fünf Lese-Tools plus guarded `kb_ingest` (standardmäßig deaktiviert).
+- MCP: fünf Lese-Tools plus guarded `kb_ingest`; Laufzeit-Ingestion im `serve`-JVM,
+  standardmäßig deaktiviert.
 - UI: read-only Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
-- Qualität: IBM 160 Recall@10 **0,881** / MRR@10 **0,745**; Spring 30 1,000/0,903;
-  Chunking-Regressionsset (29 Fragen) 0,966/**0,925**.
+- Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit H2-Default,
+  Gitea-Actions für Test/Build/Registry-Push.
+- Qualität: IBM 160 nach Gold-Hygiene Recall@10 **0,913** / MRR@10 **0,802**
+  (strict 0,888/0,786); Spring 30 1,000/0,903; Chunking-Regressionsset (29 Fragen)
+  0,966/**0,925**. Reine Layout-Messung davor: 0,881/0,745.
 - Chunking: IBM-Boilerplate-Filter aktiv; Chunk-Seitenbereiche aktiv (Schema v2, `pages`
   in MCP/UI); **Multi-Heading-Split aktiv** (`kb.ingest.pdf-layout=true`), Budget 500
   ohne Gewinn und aus ([Details](PDF-QUALITY.md), [Phase 2](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
-- Tests: **329**, 0 Fehler.
+- Korpus: 0 exakte Dokument-Duplikate, 0 dokumentübergreifende Chunk-Duplikate; drei
+  Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitim.
+- Tests: **334**, 0 Fehler.
 
 Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).

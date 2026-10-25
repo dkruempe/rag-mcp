@@ -2,8 +2,8 @@
 
 `kb` macht technische Dokumentation für LLM-Clients durchsuchbar: Spring, Db2, CICS, COBOL,
 z/OS, Confluence und interne PDFs/HTMLs. Ingestion und Suche laufen lokal auf einem Rechner;
-Apache Derby ist das System of Record, Apache Lucene der abgeleitete Suchindex, ein
-MCP-Server liefert Belege mit prüfbaren Zitaten.
+Apache Derby ist das Default-System of Record, H2 ist optional, Apache Lucene der abgeleitete
+Suchindex, ein MCP-Server liefert Belege mit prüfbaren Zitaten.
 
 ## Wofür?
 
@@ -31,53 +31,69 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 | [docs/SEARCH.md](docs/SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. Chunking-Set), Tuning |
 | [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) | IBM-PDF-Analyse, Multi-Heading-Split, finale Metriken, verworfene Varianten |
 | [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Multi-Heading-Split, Budget-A/B, Ergebnis |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, neue Connectoren/Parser |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, Docker/Gitea, neue Connectoren/Parser |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore (Derby/H2), Docker-Volume, Rebuild, Logs, Health, Laufzeit-Ingestion |
+| [docs/DOCKER.md](docs/DOCKER.md) | Image, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen |
+| [docs/H2-SPIKE.md](docs/H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, offene Migrationspunkte |
+| [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) | Arbeitsplan und Status für Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion |
+| [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) | Gold-Hygiene, IBM-160-Messung, Korpus-Duplikate, verbleibende Misses |
 | [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) | Read-only UI, Preflight/Digest, offene Punkte |
-| [PLAN.md](PLAN.md) | Zielbild, ADRs, Datenmodell, Qualitätsrunden, Risiken |
+| [PLAN.md](PLAN.md) | Zielbild, ADRs, Datenmodell, Qualitätsrunden, Plattformrunde, Risiken |
 
 ## Status
 
 Der vertikale Pfad steht und ist gemessen:
 
-- **Persistenz:** Derby-Schema v2 (Chunk-Seitenbereiche), idempotenter Bootstrap,
-  v1→v2-Migration mit Backfill, Spring-Batch-JobRepository.
+- **Persistenz:** Derby-Schema v2 (Chunk-Seitenbereiche) bleibt Default; **H2 2.3.232
+  optional** über `KB_DB_URL` / `--kb.db.url` (`jdbc:h2:file:…;AUTO_SERVER=TRUE`).
+  `DatabaseBootstrap` erkennt das Produkt und nutzt für Spring Batch `schema-h2.sql`;
+  das Anwendungsschema ist geteilt. Keine automatische Derby→H2-Datenmigration.
 - **Ingestion:** Git-Repos, HTML-/PDF-Verzeichnisse, Confluence Data Center/Server,
   IBM-Docs-Sitemaps, IBM-PDF-Handbücher; Hash-/ETag-Idempotenz, Löschungserkennung,
   `ingest-digest`.
 - **Suche:** BM25 + HNSW (`multilingual-e5-base`, 768 dim), RRF, Heading-Vektor-Rerank,
   MMR, Produktanker; Cross-Encoder optional, standardmäßig **aus** (gemessen negativ).
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`;
-  `kb_ingest` implementiert, standardmäßig deaktiviert.
+  `kb_ingest` für Laufzeit-Ingestion im `serve`-JVM, standardmäßig deaktiviert.
 - **Belege:** Zeilenbereich plus bei PDFs `pages` (`from`/`to`), in der UI `S. 1764-1764`;
   Schema v2 migriert bestehende v1-Datenbanken automatisch.
 - **UI:** read-only Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status,
   Suche und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
   Light/Dark-Theme und mobiler Navigation.
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
-  Preflight/Preview.
-- **Qualität:** IBM 160 Recall@10 **0,881** / MRR@10 **0,745**; Spring 30 1,000/0,903;
-  Chunking-Regressionsset (29 Fragen) 0,966/**0,925**.
+  Preflight/Preview; **Docker** (non-root, `/data`-Volume, Healthcheck) und
+  **Gitea-Actions** für Build/Registry-Push ([docs/DOCKER.md](docs/DOCKER.md)).
+- **Qualität:** IBM 160 nach Gold-Hygiene Recall@10 **0,913** / MRR@10 **0,802**
+  (strict 0,888/0,786); Spring 30 1,000/0,903; Chunking-Regressionsset (29 Fragen)
+  0,966/**0,925**. Die reine Layout-Messung davor bleibt 0,881/0,745
+  ([docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md)).
 - **Chunking Phase 2:** WP1 aktiv (Seitenbereiche); WP2 **Multi-Heading-Split aktiv**
   (`kb.ingest.pdf-layout=true`, IBM 0,825/0,704 → 0,881/0,745); WP3 Budget 500 ohne
   Gewinn, nicht aktiviert ([PDF-Qualität](docs/PDF-QUALITY.md)).
-- **Tests:** 329, 0 Fehler.
+- **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
+  Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
+  Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
+- **Tests:** 334, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
 ## Architektur in 60 Sekunden
 
 ```
-Quellen → Spring Batch (discover/fetch/parse/chunk) → Derby (SoT)
+Quellen → Spring Batch (discover/fetch/parse/chunk) → Derby/H2 (SoT)
                                                    ↘ Lucene (BM25 + HNSW)
 MCP/UI  ← SearchService (RRF, Heading-Rerank, MMR) ←┘
 ```
 
 - **Ein JVM-Prozess:** Embedded Derby verträgt nur einen Zugriff; Serve und Batch laufen
-  nicht parallel auf demselben Datenverzeichnis.
-- **Lucene ist ableitbar:** Jederzeit per `--kb.mode=rebuild-index` aus Derby neu baubar.
-- **Kein XA:** Derby committet zuerst, Lucene wird per `PENDING`-Replay nachgezogen.
+  nicht parallel auf demselben Datenverzeichnis. H2 mit `AUTO_SERVER=TRUE` löst nur den
+  DB-Zugriff, **nicht** den Lucene-Schreiber: Es bleibt bei einem `serve`-Prozess pro
+  `KB_HOME`.
+- **Lucene ist ableitbar:** Jederzeit per `--kb.mode=rebuild-index` aus Derby/H2 neu baubar.
+- **Kein XA:** Die DB committet zuerst, Lucene wird per `PENDING`-Replay nachgezogen.
 - **MCP liefert Belege:** keine generative Antwort im Server; das LLM formuliert.
+- **Docker:** ein Container, ein `/data`-Volume; Laufzeit-Ingestion über `kb_ingest` im
+  selben JVM, kein zweiter `batch`-Container gegen denselben Index.
 
 Vollständig: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -113,6 +129,20 @@ Danach:
 
 Voraussetzungen: JDK 21, Maven 3.9+. Optional für Vektorsuche:
 `scripts/download-model.sh` (~266 MB).
+
+### Docker (optional)
+
+```bash
+docker compose up -d --build
+curl -fsS http://127.0.0.1:8080/actuator/health
+```
+
+Compose nutzt ein `kb-data:/data`-Volume, H2 als Container-Default
+(`KB_DB_URL=jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE`), `KB_ADMIN_ENABLED=true` und
+bindet den Host-Port nur auf Loopback. Ohne `KB_DB_URL` greift Derby. Das Image enthält
+kein ONNX-Modell; Keyword-Suche läuft sofort. Ein Container pro Volume, weil Lucene nur
+einen Schreiber hat. Details, Backup und Gitea-Registry:
+[docs/DOCKER.md](docs/DOCKER.md).
 
 ## Quellen
 
@@ -158,11 +188,17 @@ bei PDFs zusätzlich `pages` mit `from`/`to`, in der UI als `S. 1764-1764`.
 `product` setzen (`db2`, `cics`, `cobol`, `zos`, `spring-boot`), damit Filter,
 Produktanker und Doc-Cap greifen.
 
-Aktuelle Messung (IBM 160, Hybrid, Top-10): **Recall 0,881 / MRR 0,745**, p95 132 ms;
-Spring 30: 1,000/0,903, p95 132 ms. Das Chunking-Regressionsset (29 Fragen zu Tabellen,
-Code, Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings) liegt bei
+Aktuelle Messung (IBM 160, Hybrid, Top-10, nach Gold-Hygiene): **Recall 0,913 / MRR 0,802**,
+strict 0,888/0,786, p95 137 ms; Spring 30: 1,000/0,903. Kategorien: identifier 0,958/0,934,
+en-natural 0,902/0,728, de-paraphrase 0,867/0,795. Das Chunking-Regressionsset (29 Fragen zu
+Tabellen, Code, Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings) liegt bei
 **0,966/0,925**, p95 184 ms. Der Spring-Rückgang gegenüber e5-small (0,933) ist ein
 dokumentierter Tradeoff.
+
+Die **reine Layout-Messung** vor der Gold-Hygiene bleibt **0,881/0,745** (strict
+0,856/0,728); die Gold-Hygiene änderte nur Bewertungslabels, keine Gewichte, keinen Index und
+keine Frage. Details: [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md),
+[docs/SEARCH.md](docs/SEARCH.md#aktuelle-messwerte-2026-10-25-e5-base--produktanker--multi-heading-split).
 
 Chunking-Phase 2: Seitenbereiche sind aktiv; der **Multi-Heading-Split** ist Default
 (`kb.ingest.pdf-layout=true`) und hob IBM 160 von 0,825/0,704 auf **0,881/0,745** sowie
@@ -185,7 +221,12 @@ Ranking, Filter, Tuning und Eval: [docs/SEARCH.md](docs/SEARCH.md).
 | `kb_list_sources` | Quellen/Produkte entdecken |
 | `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
 | `kb_health` | READY/DEGRADED/DOWN, Gründe, nächster Schritt |
-| `kb_ingest` | Admin-Ingestion; nur bei `kb.admin.enabled=true` im `serve`-Modus |
+| `kb_ingest` | Laufzeit-Ingestion im `serve`-JVM; nur bei `kb.admin.enabled=true` |
+
+`kb_ingest` startet den Batch-Job im laufenden `serve`-Prozess: asynchron, serialisiert und
+mit Audit-Log. Damit lassen sich neue Inhalte einlesen, ohne den Dienst zu stoppen. Docker
+setzt `KB_ADMIN_ENABLED=true`; ein paralleler Lauf wird abgelehnt, ein zweiter
+`batch`-Container gegen denselben Lucene-Index bleibt verboten.
 
 **OpenCode** (`opencode.json`):
 
@@ -205,7 +246,7 @@ Client-Details: [docs/USAGE.md](docs/USAGE.md#clients-verbinden).
 | `serve` | MCP + HTTP-Daemon |
 | `batch` | Ingestion, endet mit `ingest-digest` |
 | `rebuild-index` | Lucene aus Derby neu bauen |
-| `backup` | Derby-Backup (Daemon gestoppt) |
+| `backup` | DB-Backup (Derby oder H2); Daemon gestoppt |
 | `eval` | Golden-Set gegen Live-Index messen |
 | `stdio` | MCP über stdin/stdout |
 | `status`, `doctor` | Zustand, Gründe, Diagnose |
@@ -222,6 +263,8 @@ Maßgeblich ist [`application.yml`](src/main/resources/application.yml). Wichtig
 ```yaml
 kb:
   home: ./data
+  db:
+    url: ${KB_DB_URL:jdbc:derby:${kb.home}/derby/kb;create=true}   # H2 optional
   embedding:
     enabled: true
     model: multilingual-e5-base
@@ -240,6 +283,13 @@ kb:
     preview-chunks: 3
 ```
 
+**H2 statt Derby:** `KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'` (oder
+`--kb.db.url=…`). Der Treiber wird aus der URL abgeleitet; Derby bleibt Default. H2 braucht
+ein frisches `KB_HOME` (keine Datenmigration) und läuft derzeit ohne Benutzer/Passwort.
+`AUTO_SERVER` hilft nur bei mehreren DB-Prozessen; wegen des einzelnen Lucene-Schreibers
+bleibt es bei einem `serve`-Prozess pro Home. Details:
+[docs/H2-SPIKE.md](docs/H2-SPIKE.md), [docs/DOCKER.md](docs/DOCKER.md).
+
 Vollständige Referenz: [PLAN.md §9](PLAN.md#9-konfiguration),
 [docs/SEARCH.md](docs/SEARCH.md).
 
@@ -251,8 +301,11 @@ java -jar target/kb.jar --kb.mode=status
 java -jar target/kb.jar --kb.mode=doctor
 ```
 
-Health prüft Derby, Lucene-Reader, Watermark und Chunk-Zahlen. Bei Drift:
-`--kb.mode=rebuild-index`. Backup ohne Lucene; nach Restore den Index neu bauen.
+Health prüft Derby/H2, Lucene-Reader, Watermark und Chunk-Zahlen. Bei Drift:
+`--kb.mode=rebuild-index`. Backup ohne Lucene; nach Restore den Index neu bauen. Derby
+nutzt `SYSCS_BACKUP_DATABASE`, H2 `BACKUP TO` (Archiv `kb.zip`); der H2-Restore-Drill ist
+noch offen. Docker-Backup über gestoppten Container und Volume-Snapshot:
+[docs/DOCKER.md](docs/DOCKER.md#persistenz-und-backup).
 
 Runbook, Backup/Restore-Drill, Logs: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
@@ -263,8 +316,9 @@ mvn test
 mvn package
 ```
 
-329 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
-neue Connectoren/Parser, Schema-Migration und Phase-2-A/B: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+334 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
+Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Bekannte Grenzen
 
@@ -275,10 +329,20 @@ neue Connectoren/Parser, Schema-Migration und Phase-2-A/B: [docs/DEVELOPMENT.md]
 - AsciiDoc-Includes/Partials werden nicht aufgelöst; Git nur per HTTPS.
 - Spring-MRR 0,903 statt 0,933 mit e5-small (bewusster Tradeoff).
 - PDF-Layout ist Default (`kb.ingest.pdf-layout=true`); der Multi-Heading-Split füllt
-  zuvor leere Abschnitte und hebt IBM 160 auf 0,881/0,745. Der frühere
-  Single-Heading-Split war flach (0,911 → 0,910); Budget 500 ebenfalls ohne Gewinn
-  (0,911 → 0,911), Default bleibt 350. Analyse: [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md).
-- Kein Scheduler im Prozess; Ingestion über `batch` oder guarded `kb_ingest`.
+  zuvor leere Abschnitte und hob IBM 160 auf 0,881/0,745 (nach Gold-Hygiene
+  **0,913/0,802**). Der frühere Single-Heading-Split war flach (0,911 → 0,910); Budget 500
+  ebenfalls ohne Gewinn (0,911 → 0,911), Default bleibt 350. Analyse:
+  [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md).
+- Kein Scheduler im Prozess; Ingestion über `batch` oder guarded `kb_ingest` im
+  `serve`-JVM. Ein zweiter `batch`-Prozess gegen denselben Lucene-Index bleibt verboten.
+- H2 ist optional und braucht ein frisches `KB_HOME`; es gibt keine Derby→H2-Datenmigration,
+  keine H2-Zugangsdaten (Benutzer/Passwort leer) und noch keinen H2-Restore-Drill.
+  `AUTO_SERVER=TRUE` löst nur den DB-Mehrprozesszugriff, nicht den einzelnen Lucene-Writer.
+- Docker/Gitea sind implementiert; der lokale Docker-Build konnte mangels
+  `docker.sock`-Berechtigung nicht ausgeführt werden. Compose-Konfiguration und
+  Entrypoint-Syntax wurden validiert. Registry-Push läuft nur mit `vars.REGISTRY` und
+  `secrets.REGISTRY_USERNAME/PASSWORD`.
+- bge-m3 bleibt zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms); nicht implementiert.
 - Keine Admin-UI, kein `jpackage`; die vorhandene Website ist read-only.
 
 ## Lizenz- und Texthinweise

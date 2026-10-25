@@ -67,6 +67,43 @@ Eine bestehende Datenbank mit Schema v1 wird beim Start automatisch und idempote
 `section.page_from/page_to` zurückgefüllt. Chunk-Hashes und Embeddings bleiben unverändert;
 für die Anzeige im Lucene-Index danach `--kb.mode=rebuild-index` ausführen.
 
+## Docker (optional)
+
+```bash
+docker compose up -d --build
+curl -fsS http://127.0.0.1:8080/actuator/health
+```
+
+Compose startet genau einen `serve`-Container mit `kb-data:/data`, Loopback-Port
+`127.0.0.1:8080`, `KB_ADMIN_ENABLED=true` und H2 als Default:
+
+```bash
+KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
+```
+
+Ohne `KB_DB_URL` greift Derby. Ein zweiter Container auf demselben Volume ist wegen des
+Lucene-Schreibers verboten; für Offline-Arbeit den Dienst stoppen und
+`docker compose run --rm kb --kb.mode=…` verwenden. Modell, Backup und Registry:
+[DOCKER.md](DOCKER.md).
+
+## Datenbank: Derby oder H2
+
+Derby bleibt der Default. Für H2 die URL setzen, entweder als Umgebungsvariable oder als
+CLI-Flag:
+
+```bash
+KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE' java -jar target/kb.jar
+java -jar target/kb.jar --kb.db.url='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
+```
+
+- Der Treiber wird aus der URL abgeleitet; weitere Properties sind nicht nötig.
+- H2 braucht ein **frisches `KB_HOME`**. Ein Wechsel Derby ↔ H2 migriert keine Daten.
+- Benutzer/Passwort sind derzeit leer; der Schutz ist der Datei-/Volume-Zugriff.
+- `AUTO_SERVER=TRUE` erlaubt mehrere DB-Prozesse, aber **nicht** mehrere Lucene-Writer.
+  Es bleibt bei einem `serve`-Prozess pro `KB_HOME`.
+- Backup: H2 nutzt `BACKUP TO` und schreibt `kb.zip`; der Restore-Drill ist für H2 noch
+  offen ([H2-SPIKE.md](H2-SPIKE.md), [OPERATIONS.md](OPERATIONS.md#backup)).
+
 ## Quellen anbinden
 
 Quellen werden deklarativ unter `kb.sources[]` registriert. Die vollständige Referenz steht
@@ -106,8 +143,9 @@ java -jar target/kb.jar --kb.mode=preflight --kb.source=ibm-db2 --kb.limit=5
 java -jar target/kb.jar --kb.mode=preview --kb.source=ibm-db2 --kb.limit=2 --kb.preview-chunks=3
 ```
 
-`preflight` und `preview` lesen, parsen und chunken nur; sie schreiben weder Derby noch
-Blobs noch Lucene. Sie brauchen Derby und damit einen **gestoppten** `serve`-Daemon.
+`preflight` und `preview` lesen, parsen und chunken nur; sie schreiben weder Derby/H2 noch
+Blobs noch Lucene. Sie brauchen die Datenbank und damit einen **gestoppten**
+`serve`-Daemon.
 
 ## Ingestion und Digest
 
@@ -136,6 +174,28 @@ java -jar target/kb.jar --kb.mode=retry-failed
 java -jar target/kb.jar --kb.mode=retry-failed --kb.source=meine-quelle
 ```
 
+### Laufzeit-Ingestion über `kb_ingest`
+
+Neue Inhalte lassen sich im laufenden `serve`-Prozess über das MCP-Tool `kb_ingest`
+einlesen, ohne den Dienst zu stoppen. Der Job läuft im selben JVM, asynchron und
+serialisiert; Start, Ende und Fehler landen im Audit-Log. Voraussetzung ist
+`kb.admin.enabled=true` (Docker-Compose setzt das), bei gesetztem `KB_MCP_TOKEN`
+zusätzlich der Bearer-Token.
+
+```json
+{
+  "name": "kb_ingest",
+  "arguments": {
+    "source": "ibm-db2",
+    "full_rescan": false
+  }
+}
+```
+
+`source` weglassen, um alle aktivierten Quellen zu verarbeiten. Ein paralleler Aufruf wird
+abgelehnt. Ein separater `batch`-Prozess gegen denselben Lucene-Index bleibt verboten – auch
+mit H2.
+
 ## Suche messen (Chunking-Eval)
 
 Zusätzlich zum 160er-IBM-Set gibt es ein 29-Fragen-Regressionsset für Tabellen, Code,
@@ -154,6 +214,12 @@ e5-base): **0,966 Recall / 0,925 MRR**, p95 184 ms. Die frühere Phase-1-Baselin
 0,966/0,834. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true` ingestieren und
 den Index neu bauen. Details: [SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),
 [PDF-QUALITY.md](PDF-QUALITY.md).
+
+IBM 160 (Hybrid, Top-10) steht nach der Gold-Hygiene bei **0,913/0,802**, strict
+0,888/0,786. Die reine Layout-Messung davor bleibt **0,881/0,745**; die 19 korrigierten
+Gold-Labels änderten weder Index noch Gewichte, nur die Bewertung. Kategorien: identifier
+0,958/0,934, en-natural 0,902/0,728, de-paraphrase 0,867/0,795. Spring 30 bleibt
+1,000/0,903. Details: [QUALITY-REPORT.md](QUALITY-REPORT.md), [SEARCH.md](SEARCH.md).
 
 Phase 2 hat die Chunk-Seitenbereiche aktiviert (`S. 1764-1764` in der UI, `pages` in
 `kb_search`) und den **Multi-Heading-Split** als Default (`kb.ingest.pdf-layout=true`):
@@ -241,7 +307,7 @@ Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]` und bei PDFs `pages`
 | `serve` | `java -jar kb.jar` | MCP + HTTP; kein Scheduler; Admin standardmäßig aus |
 | `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Digest am Ende |
 | `rebuild-index` | `--kb.mode=rebuild-index` | Lucene aus Derby neu bauen, atomarer Swap |
-| `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | Derby-Backup; Daemon gestoppt |
+| `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | DB-Backup (Derby oder H2); Daemon gestoppt |
 | `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen Live-Index messen |
 | `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
 | `status` | `--kb.mode=status` | Status/Details; Exit 0/1/2 |
@@ -254,9 +320,10 @@ Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]` und bei PDFs `pages`
 | `probe` | `--kb.mode=probe` | Health per HTTP prüfen |
 
 **Ein-JVM-Regel:** `serve` und die meisten Nicht-Web-Modi dürfen nicht gleichzeitig auf
-dasselbe Derby-Verzeichnis zugreifen. Ein zweiter Prozess scheitert mit `XSDB6`.
-Ausnahmen: `init`, `connect` und `probe` laufen vor Spring; `probe` funktioniert auch bei
-laufendem `serve`.
+dasselbe Datenbankverzeichnis zugreifen. Mit Derby scheitert ein zweiter Prozess mit
+`XSDB6`. H2 mit `AUTO_SERVER=TRUE` erlaubt zwar mehrere DB-Prozesse, aber Lucene hat
+weiterhin nur einen `IndexWriter`; der Instanz-Lock bleibt. Ausnahmen: `init`, `connect`
+und `probe` laufen vor Spring; `probe` funktioniert auch bei laufendem `serve`.
 
 ## Konfiguration
 
@@ -266,6 +333,7 @@ Die wichtigsten Werte:
 | Eigenschaft | Default | Bedeutung |
 |---|---|---|
 | `kb.home` | `./data` | Datenverzeichnis |
+| `kb.db.url` | `jdbc:derby:${kb.home}/derby/kb;create=true` | DB-URL; H2 optional über `KB_DB_URL`/`--kb.db.url`, Treiber aus URL |
 | `kb.mcp.host` / `port` | `127.0.0.1` / `8080` | MCP/HTTP-Bindung |
 | `kb.mcp.token` | leer | optionaler Bearer-Token |
 | `kb.embedding.enabled` | `true` | Vektorsuche; ohne Modelldateien automatisch aus |
@@ -286,6 +354,8 @@ Vollständige Referenz: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](S
 | Symptom | Ursache / Lösung |
 |---|---|
 | `XSDB6: Another instance of Derby ...` | Ein `serve`-Prozess läuft. Daemon stoppen oder anderen `kb.home` verwenden. |
+| **H2-Datei gesperrt / zweiter Schreiber** | Lucene und Instanz-Lock erlauben nur einen `serve` pro Home, auch mit `AUTO_SERVER=TRUE`. Zweiten Prozess stoppen. |
+| **H2-Treiberfehler / leere DB** | `KB_DB_URL` prüfen; H2 braucht ein frisches `KB_HOME`, keine Derby-Datenmigration. |
 | **0 Treffer, Index leer** | `kb status`/`kb_health` prüfen; Quellen ingestieren; `--kb.mode=batch`. |
 | **Hybrid liefert nur Keyword** | Embedding-Modell fehlt/deaktiviert; `scripts/download-model.sh`, `--kb.mode=rebuild-index`, `kb_stats.embedding_available` prüfen. |
 | **DEGRADED / `index_lag`** | `--kb.mode=rebuild-index`; danach `status`. |

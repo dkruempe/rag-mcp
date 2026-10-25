@@ -1,7 +1,8 @@
 # Qualitätsbericht: Gold-Hygiene und Korpus-Duplikate
 
 **Stand:** 2026-10-25
-**Bezug:** [PLATFORM-PLAN.md](PLATFORM-PLAN.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
+**Bezug:** [PLATFORM-PLAN.md](PLATFORM-PLAN.md) · [PDF-QUALITY.md](PDF-QUALITY.md) · [SEARCH.md](SEARCH.md)
+**Status:** umgesetzt (Commit `6986619`); nur Gold-Labels, keine Frage, kein Index und keine Gewichte geändert
 **Basis:** IBM 160, Hybrid, Top-10, aktuelle Derby-DB (27 617 Chunks)
 
 ## 1. Ergebnis

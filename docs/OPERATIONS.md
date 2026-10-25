@@ -2,31 +2,36 @@
 
 Kurz-Runbook für die lokale Wissensbibliothek. Maßgeblich sind `application.yml` und der
 Code; das Zielbild steht in [PLAN.md](../PLAN.md) §11. Alle Pfade beziehen sich auf
-`KB_HOME` (Default `./data`).
+`KB_HOME` (Default `./data`). Derby ist Default; H2 ist optional über `KB_DB_URL`.
 
 ## Siehe auch
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) – Komponenten und Derby/Lucene-Konsistenz
+- [ARCHITECTURE.md](ARCHITECTURE.md) – Komponenten und DB/Lucene-Konsistenz
 - [USAGE.md](USAGE.md) – Modi und Troubleshooting
+- [DOCKER.md](DOCKER.md) – Container, Volume-Backup, Healthcheck
+- [H2-SPIKE.md](H2-SPIKE.md) – H2-Entscheidung und offene Punkte
 - [SEARCH.md](SEARCH.md) – Evaluation und Tuning
 
 ## Grundregeln
 
 - **Ein Prozess pro `KB_HOME`.** Embedded Derby und Lucene vertragen keinen zweiten
   Schreiber. `KbRuntime` hält dafür `.kb.lock`; ein zweiter Start endet mit einer klaren
-  Meldung (Derby-Code `XSDB6`).
+  Meldung (Derby-Code `XSDB6`). H2 mit `AUTO_SERVER=TRUE` erlaubt mehrere DB-Prozesse,
+  aber **nicht** mehrere Lucene-Writer; der Lock bleibt.
 - **Daemon stoppen vor** `batch`, `backup`, `rebuild-index` und `retry-failed`. `serve`
-  ist der einzige langlaufende Modus.
+  ist der einzige langlaufende Modus. Ausnahme: Laufzeit-Ingestion über `kb_ingest` im
+  laufenden `serve`-JVM.
 - **Kein Scheduler im Prozess.** Zeitpläne laufen extern (z. B. systemd-Timer), solange
-  `serve` gestoppt ist.
+  `serve` gestoppt ist; alternativ `kb_ingest` im laufenden Dienst.
 - Nach jedem Restore oder Upgrade: `rebuild-index`, dann `status` bzw. `doctor`.
 
 ## Verzeichnisse, Logs, Health
 
 ```
 $KB_HOME/
-├── derby/kb/       System of Record (Derby)
-├── lucene/         abgeleiteter Index, jederzeit aus Derby neu baubar
+├── derby/kb/       System of Record (Derby, Default)
+├── h2/kb.mv.db     System of Record (H2, optional; bei `KB_DB_URL`)
+├── lucene/         abgeleiteter Index, jederzeit aus der DB neu baubar
 ├── raw/            optionale Original-Blobs (Re-Parsing ohne erneuten Download)
 ├── logs/kb.log     Anwendungslog, rollierend
 ├── logs/derby.log  Derby-Diagnose
@@ -41,8 +46,8 @@ $KB_HOME/
 - Unter systemd landen `stderr`/`stdout` zusätzlich im Journal
   (`journalctl -u kb -f`).
 - Health: `curl -fsS http://127.0.0.1:8080/actuator/health` (nur `serve`).
-  `DEGRADED` bedeutet Index-Drift; `DOWN` bedeutet Derby oder Lucene nicht erreichbar.
-  Die Details enthalten `index_lag`, `reasons`, `derby`, `documents`, `chunks`,
+  `DEGRADED` bedeutet Index-Drift; `DOWN` bedeutet Datenbank (Derby/H2) oder Lucene nicht
+  erreichbar. Die Details enthalten `index_lag`, `reasons`, `derby`, `documents`, `chunks`,
   `indexed_chunks`, `derby_rev`, `max_document_rev` und `next_step`.
 - Dieselbe Sicht ohne HTTP:
 
@@ -78,9 +83,10 @@ scripts/kb-backup.sh /backup/kb-2026-10-24
 # oder ohne Ziel: $KB_HOME/backup/kb-<UTC-Zeitstempel>
 ```
 
-Das Skript prüft Jar, Derby-Verzeichnis und eine laufende Instanz, ruft
-`--kb.mode=backup --kb.backup-dir=…` auf und prüft, dass `service.properties` und `seg0`
-im Ziel liegen. Bei Fehlern bleibt das Teilziel zur Diagnose stehen.
+Das Skript prüft Jar, DB-Verzeichnis und eine laufende Instanz, ruft
+`--kb.mode=backup --kb.backup-dir=…` auf. Bei Derby prüft es `service.properties` und
+`seg0` im Ziel; bei H2 entsteht ein ZIP-Archiv. Bei Fehlern bleibt das Teilziel zur
+Diagnose stehen.
 
 Manuell (ohne Skript):
 
@@ -89,20 +95,31 @@ java -jar target/kb.jar --kb.home=./data \
   --kb.mode=backup --kb.backup-dir=/backup/kb-2026-10-24
 ```
 
+**Derby:** `SYSCS_UTIL.SYSCS_BACKUP_DATABASE` schreibt das Verzeichnis-Backup.
+**H2:** `BackupService` nutzt `BACKUP TO` und legt im Ziel `kb.zip` ab. Ein H2-Restore-Drill
+ist **noch nicht getestet**; der bestehende `kb-verify-restore.sh` deckt Derby ab. Für H2
+bis dahin zusätzlich einen Volume-Snapshot des gesamten `KB_HOME` bei gestopptem Dienst
+behalten.
+
 Regeln:
 
-- **Lucene nicht mitsichern.** Nach einem Restore wird der Index aus Derby neu gebaut.
+- **Lucene nicht mitsichern.** Nach einem Restore wird der Index aus der DB neu gebaut.
 - `raw/` ist optional. Ohne `raw/` ist nach einem Restore nur der normalisierte Text in
-  Derby vorhanden.
+  der DB vorhanden.
 - Aufbewahrung: 7 tägliche, 4 wöchentliche Stände. Backups außerhalb von `KB_HOME` oder
   auf ein anderes Medium kopieren.
 - Ein Backup ist erst nach einem erfolgreichen Restore-Drill brauchbar.
+
+**Docker:** Volume `kb-data` nur bei gestopptem Container sichern. Entweder der
+App-Backup-Modus (`docker compose run --rm kb --kb.mode=backup …`) oder ein
+`tar`-Snapshot des Volumes; Befehle und Restore in ein leeres Volume stehen in
+[DOCKER.md](DOCKER.md#persistenz-und-backup).
 
 ## Restore-Drill (monatlich)
 
 Der Drill kopiert das Backup in ein temporäres Home, prüft Derby mit `status`, baut
 Lucene neu und verlangt abschließend `READY`. Echte Daten werden nur gelesen; das
-temporäre Home wird per `trap` entfernt.
+temporäre Home wird per `trap` entfernt. **H2 ist derzeit nicht Teil des Drills.**
 
 ```bash
 scripts/kb-verify-restore.sh /backup/kb-2026-10-24
@@ -127,6 +144,19 @@ wird beim Beenden entfernt (für eine tiefere Diagnose mit `bash -x` starten).
 6. `java -jar target/kb.jar --kb.home=./data --kb.mode=doctor` → `READY`.
 7. `serve` starten und `/actuator/health` prüfen.
 
+## Laufzeit-Ingestion
+
+Neue Inhalte im laufenden `serve`-Prozess kommen über das MCP-Tool `kb_ingest` hinzu.
+Voraussetzungen: `kb.admin.enabled=true` (Docker-Compose setzt das), ein MCP-Client gegen
+`http://127.0.0.1:8080/mcp` und bei gesetztem `KB_MCP_TOKEN` der Bearer-Token.
+
+- Der Job läuft im selben JVM, asynchron und serialisiert; Start/Ende/Fehler stehen im
+  Audit-Log unter `$KB_HOME/logs/`.
+- Ein paralleler Aufruf und unbekannte Quellen werden abgelehnt.
+- Kein separater `batch`-Prozess gegen denselben Lucene-Index, auch nicht mit H2.
+- `source` weglassen, um alle aktivierten Quellen zu verarbeiten; `full_rescan` erzwingt
+  einen vollständigen Lauf.
+
 ## Index neu bauen
 
 Nötig nach Restore, Dimensionswechsel des Embedding-Modells, Lucene-Fehler oder
@@ -136,9 +166,9 @@ Drift (`index_lag`). Vorher Daemon stoppen.
 java -jar target/kb.jar --kb.home=./data --kb.mode=rebuild-index
 ```
 
-Der Rebuild liest Chunks und gecachte Embeddings aus Derby und tauscht das
-Lucene-Verzeichnis atomar. Ohne verfügbares Modell wird ohne Vektoren indiziert;
-Keyword-Suche bleibt vollständig, Hybrid fällt auf Keyword zurück.
+Der Rebuild liest Chunks und gecachte Embeddings aus der Datenbank (Derby oder H2) und
+tauscht das Lucene-Verzeichnis atomar. Ohne verfügbares Modell wird ohne Vektoren
+indiziert; Keyword-Suche bleibt vollständig, Hybrid fällt auf Keyword zurück.
 
 ## Schema-Upgrade
 
@@ -162,8 +192,10 @@ Version neuer als das Binary ist.
 | Symptom | Ursache | Maßnahme |
 |---|---|---|
 | `XSDB6` / Boot-Fehler „another instance is running“ | zweiter Prozess auf demselben `KB_HOME` | anderen Prozess beenden; `instance.json` und `.kb.lock` nicht manuell löschen, solange der Prozess lebt |
-| `DEGRADED`, `index_lag=true` | Derby und Lucene divergieren | `rebuild-index`; bei `PENDING`-Dokumenten vorher `batch` |
+| `DEGRADED`, `index_lag=true` | DB und Lucene divergieren | `rebuild-index`; bei `PENDING`-Dokumenten vorher `batch` |
 | `DOWN`, `derby: unreachable` | falscher Pfad, kaputte DB, Lock | `kb.db.url`/`KB_HOME` prüfen, `logs/derby.log`, Einzelinstanz |
+| H2-Datei gesperrt / `Database may be already in use` | zweiter Prozess auf demselben Home | anderen `serve`/`batch` stoppen; `AUTO_SERVER` ersetzt keinen Lucene-Writer |
+| H2 leer nach Umstellung | `KB_DB_URL` zeigt auf neues Home | H2 frisch ingestieren; es gibt keine Derby→H2-Migration |
 | `DOWN`, `lucene: unreachable` | Indexpfad/Platte | `logs/kb.log`, `rebuild-index` |
 | Suche liefert weniger als erwartet | Hybrid ohne Modell | `kb_stats`/Log auf `embedding_available`, ggf. Modell installieren und `rebuild-index` |
 | Backup verweigert | Daemon läuft noch | Prozess stoppen, Backup erneut starten |
@@ -179,4 +211,5 @@ monatlich           Restore-Drill + IBM-Offline-Import manuell
 ```
 
 Ein laufender Daemon und ein Batch-Lauf schließen sich aus. Für Ingestion bei laufendem
-Daemon gibt es derzeit kein Admin-Tool; der Daemon wird kurz gestoppt.
+Daemon `kb_ingest` im selben JVM verwenden; der Daemon muss dafür nicht gestoppt werden.
+Ein separater `batch`-Prozess bleibt ausgeschlossen.

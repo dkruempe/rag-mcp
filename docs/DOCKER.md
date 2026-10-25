@@ -6,7 +6,9 @@ dieses Dokument beschreibt nur die Verpackung.
 
 ## Voraussetzungen
 
-- Docker 24+ mit Compose-Plugin (getestet mit Docker 26 / Compose 2.26).
+- Docker 24+ mit Compose-Plugin. Compose-Konfiguration und Entrypoint-Syntax wurden
+  validiert; der lokale Build konnte in dieser Umgebung mangels `docker.sock`-Berechtigung
+  nicht ausgeführt werden.
 - Mindestens 4 GB freier Speicher für Image, Lucene und Modelle.
 - `JAVA_OPTS`-Default im Image: `-Xms512m -Xmx3g -XX:+UseG1GC`.
 - Das Image enthält **kein** ONNX-Modell. Ohne Modell startet `serve` weiterhin,
@@ -130,10 +132,11 @@ KB_MCP_TOKEN="$(openssl rand -hex 32)" docker compose up -d
 KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
 ```
 
-- Eine Datei unter dem Volume, `AUTO_SERVER=TRUE` erlaubt externe Diagnose-Tools.
-- Benötigt die optionale H2-Unterstützung im Build (Treiber, Schema,
-  `DatabaseBootstrap`-Erkennung). Ist sie in der verwendeten Version noch nicht
-  enthalten, startet der Container nicht mit einem H2-/Treiberfehler.
+- Eine Datei unter dem Volume, `AUTO_SERVER=TRUE` erlaubt externen DB-Zugriff.
+- Die H2-Unterstützung ist im Build enthalten (H2 2.3.232, Treiber, geteiltes Schema,
+  `DatabaseBootstrap`-Erkennung, `BACKUP TO`). Derby bleibt Fallback.
+- H2 braucht ein leeres/frisches `/data`; es gibt keine Derby→H2-Datenmigration, und
+  Benutzer/Passwort sind derzeit leer.
 
 **Derby (Fallback, funktioniert mit jedem Stand):**
 
@@ -164,8 +167,9 @@ Alles Relevante liegt unter `/data`:
 └── backup/
 ```
 
-**Konsistentes App-Backup (Derby):** Container stoppen, dann der Backup-Modus. Ein
-laufender `serve` und ein Backup auf demselben Home schließen sich aus.
+**Konsistentes App-Backup (Derby/H2):** Container stoppen, dann der Backup-Modus. Ein
+laufender `serve` und ein Backup auf demselben Home schließen sich aus. Derby schreibt ein
+Verzeichnis-Backup, H2 ein `kb.zip` (`BACKUP TO`); ein H2-Restore-Drill ist noch offen.
 
 ```bash
 docker compose stop kb
@@ -307,7 +311,7 @@ auf (Intervall 30 s, Startphase 90 s, 5 Fehlversuche). `DEGRADED` heißt Index-D
 
 | Symptom | Ursache | Maßnahme |
 |---|---|---|
-| `unable to open database` / H2-Treiberfehler | H2-Code im Build fehlt oder `KB_DB_URL` falsch | `KB_DB_URL` entfernen (Derby) oder H2-fähigen Build verwenden |
+| `unable to open database` / H2-Fehler | `KB_DB_URL` falsch, Volume alt/gesperrt oder Derby-Daten unter H2-URL | H2-frisches `/data` verwenden, Derby-URL setzen oder Volume prüfen |
 | `XSDB6` / „another instance“ | zweiter Prozess auf demselben Volume | zweiten Container stoppen; nur ein `serve` |
 | Healthcheck `unhealthy` nach dem Start | Modell-Warmup, langsame Platte, Port belegt | `logs/kb.log`, Startphase abwarten, Port prüfen |
 | `DOWN`, `derby: unreachable` | falsches Home, Lock, Rechte | `/data`-Owner `10001:10001`, `logs/derby.log` |
@@ -330,11 +334,13 @@ Exit-Codes: `0` READY, `1` DEGRADED, `2` DOWN/Fehler.
 ## Grenzen
 
 - Kein Modell-Download im Image (Lizenzgröße, Build-Zeit, Offline-Reproduzierbarkeit).
-- H2 ist optional. Ohne die H2-Implementierung im Build bleibt Derby der funktionierende
-  Default; Compose muss dann ohne `KB_DB_URL` laufen.
+- H2 ist optional implementiert. Ohne `KB_DB_URL` bleibt Derby der funktionierende Default;
+  beide Backends brauchen ein jeweils frisches Volume, keine Migration.
+- Der lokale Docker-Build konnte mangels `docker.sock`-Berechtigung nicht ausgeführt
+  werden; `docker compose config` und Entrypoint-Syntax sind validiert.
 - `KB_ADMIN_ENABLED=true` ist bequem, aber mächtig. Ohne `KB_MCP_TOKEN` darf jeder
   lokale Prozess `kb_ingest` auslösen; Port nicht öffentlich exponieren.
-- Keine automatische Migration Derby ↔ H2.
+- Keine automatische Migration Derby ↔ H2; H2-Backup ist `kb.zip`, der Restore-Drill fehlt.
 - Kein Scheduler im Container. Ingestion entweder über `kb_ingest` oder mit
   gestopptem Dienst über einen einmaligen `run`.
 - Kein Multi-Node-Betrieb: ein Volume, ein Schreiber, ein Index.

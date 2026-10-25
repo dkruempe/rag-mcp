@@ -163,20 +163,39 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
 
 ### Aktuelle Messwerte (2026-10-25, e5-base + Produktanker + Multi-Heading-Split)
 
+Nach der Gold-Hygiene (IBM 160, Hybrid, Top-10):
+
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160 | 160 | **0,881** | **0,745** | 132 ms |
-| IBM 160, strict Substring | 160 | 0,856 | 0,728 | 132 ms |
+| IBM 160, gold-bereinigt | 160 | **0,913** | **0,802** | 137 ms |
+| IBM 160, strict Substring | 160 | 0,888 | 0,786 | 137 ms |
 | Chunking-Set | 29 | **0,966** | **0,925** | 184 ms |
 | Spring 30 | 30 | **1,000** | **0,903** | 132 ms |
 
-Kategorien IBM (Recall/MRR): identifier 0,958/0,850, en-natural 0,854/0,688,
-de-paraphrase 0,833/0,735. Produkte: db2 0,887/0,804, cics 0,953/0,764,
-cobol 0,781/0,557, zos 0,875/0,812. Citation resolvable 100 % (141/141).
+Kategorien IBM nach Gold-Hygiene (Recall/MRR): identifier 0,958/0,934,
+en-natural 0,902/0,728, de-paraphrase 0,867/0,795. Die Gold-Hygiene korrigierte
+**19 Labels**, entfernte **keine** Frage, änderte keinen Fragetext, keine Gewichte, keinen
+Index und keine Chunk-Größe; die Latenz ist Messrauschen. Zitationen werden weiterhin über
+`doc_id` und Zeilenbereich aufgelöst.
+
+**Vorher-Stände getrennt ausweisen:**
+
+| Stand | Korpus | Recall@10 | MRR@10 |
+|---|---|---|---|
+| Layout/Multi-Heading (vor Gold) | IBM 160 | 0,881 | 0,745 |
+| Layout/Multi-Heading, strict | IBM 160 | 0,856 | 0,728 |
+| Gold-bereinigt | IBM 160 | **0,913** | **0,802** |
+| Gold-bereinigt, strict | IBM 160 | 0,888 | 0,786 |
 
 Die frühere Phase-1-Baseline (IBM 0,825/0,704, Chunking 0,966/0,834) bleibt als
-Vorher-Stand dokumentiert; den Gewinn brachte der Multi-Heading-Split
-([PDF-QUALITY.md](PDF-QUALITY.md)).
+Vorher-Stand dokumentiert; den Layout-Gewinn brachte der Multi-Heading-Split
+([PDF-QUALITY.md](PDF-QUALITY.md)), den restlichen Sprung die Gold-Hygiene
+([QUALITY-REPORT.md](QUALITY-REPORT.md)).
+
+**Korpus-Duplikate:** 0 Dokumente mit identischem `content_hash`, 0
+dokumentübergreifende `chunk_hash`-Gruppen. Drei Intra-Dokument-Paare liegen in Dokument
+101 (`SNAPDB`) und sind wiederholte Tabellenzeilen, keine Korpus-Duplikate.
+Near-Duplicates über Handbücher sind legitim und bleiben erhalten.
 
 **Spring-Tradeoff:** Mit e5-small lag der Spring-MRR bei 0,933. Der Rückgang auf 0,903 ist
 ein bewusster Tradeoff des e5-base-Upgrades; Recall bleibt 1,000. Rollback: siehe
@@ -247,9 +266,10 @@ zeigt `S. 1764-1764`; der LOCK-TABLE-Treffer in Dokument 108 ist das Beispiel.
 **WP2 aktiv.** Der Multi-Heading-Split füllt die zuvor leeren Leaf-Abschnitte. Analyse vor
 dem Fix: 27 von 28 IBM-Misses hatten das Gold-Dokument in den Top-10, aber 0 den
 Gold-Abschnitt; 13 der 28 hatten den Gold-Abschnitt ohne Chunks, weil die Seite komplett dem
-tiefsten Outline-Abschnitt zugeordnet wurde. Ergebnis: IBM 160 **0,825/0,704 → 0,881/0,745**,
-Chunking-Set MRR **0,834 → 0,925**, Spring unverändert 1,000/0,903. Das Flag ist Default
-`true`; der alte Single-Heading-Split bleibt als verworfen dokumentiert.
+tiefsten Outline-Abschnitt zugeordnet wurde. Ergebnis der Layout-Runde: IBM 160
+**0,825/0,704 → 0,881/0,745**, Chunking-Set MRR **0,834 → 0,925**, Spring unverändert
+1,000/0,903. Nach der Gold-Hygiene steht IBM bei **0,913/0,802** (strict 0,888/0,786).
+Das Flag ist Default `true`; der alte Single-Heading-Split bleibt als verworfen dokumentiert.
 
 **WP3 ohne Gewinn.** Budget 500 gegen 350: **0,911 → 0,911** (Db2, keyword). Kein Gewinn,
 Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwerten oben.
@@ -263,10 +283,10 @@ Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwert
 | `syntax` | 6 | 1,000 | 1,000 |
 | `heading` | 1 | 1,000 | 0,500 |
 
-IBM-Kategorien (Recall/MRR): identifier 0,958/0,850, en-natural 0,854/0,688,
-de-paraphrase 0,833/0,735. Produkte: db2 0,887/0,804, cics 0,953/0,764, cobol 0,781/0,557,
-zos 0,875/0,812. `mvn test`: **329 Tests, 0 Fehler**. Nächster Hebel bleibt ein anderes
-Embedding/Chunking; der Single-Heading-Split wird nicht erneut verfolgt.
+IBM-Kategorien nach Gold-Hygiene (Recall/MRR): identifier 0,958/0,934,
+en-natural 0,902/0,728, de-paraphrase 0,867/0,795. `mvn test`: **334 Tests, 0 Fehler**.
+Nächster Hebel bleibt ein anderes Embedding/Chunking; der Single-Heading-Split wird nicht
+erneut verfolgt. bge-m3 bleibt zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 
 ## Tuning
 
@@ -304,22 +324,26 @@ solange kein Modell das Budget hält.
 - Die Heading-Vektor-Rettung wirkt nur innerhalb eines Dokuments; COBOL-Fehler zwischen
   Language Reference und Programming Guide bleiben.
 - Semantische Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`) bleiben schwer.
-- `de-paraphrase` ist mit 0,833/0,735 gut, aber nicht auf dem Niveau von `identifier`.
-- COBOL bleibt schwach (0,781/0,557), weil Gold und Top-1 oft in verschiedenen Handbüchern
-  liegen (Language Reference vs. Programming Guide).
+- `de-paraphrase` ist mit 0,867/0,795 deutlich besser als vor der Gold-Hygiene
+  (0,833/0,735), aber nicht auf dem Niveau von `identifier`.
+- COBOL bleibt schwach, weil Gold und Top-1 oft in verschiedenen Handbüchern liegen
+  (Language Reference vs. Programming Guide); die Gold-Hygiene akzeptiert beide
+  autoritativen Stellen.
 - Ein Modellwechsel auf 1024 dim erfordert neuen Lucene-Index und Neu-Embedding.
 
 ## Nächste Hebel
 
 1. **G** Chunking/Parser – Phase 1 umgesetzt: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter,
    Layout-Extraktor. Phase 2: Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split
-   aktiv** (IBM 0,881/0,745, Chunking MRR 0,925); Single-Heading-Split und Budget 500 ohne
-   Gewinn. Nächster Hebel ist ein anderes Embedding/Chunking, kein weiterer Layout-Split an
-   diesem Parser.
-2. **F** Gold-Ambiguitäten bereinigen – Bewertungs-Hygiene, max. +0,01.
+   aktiv** (Layout 0,881/0,745, nach Gold 0,913/0,802; Chunking MRR 0,925);
+   Single-Heading-Split und Budget 500 ohne Gewinn. Nächster Hebel ist ein anderes
+   Embedding/Chunking, kein weiterer Layout-Split an diesem Parser.
+2. **F** Gold-Ambiguitäten bereinigen – **umgesetzt** (19 Labels, 0,881/0,745 →
+   0,913/0,802, keine Frage entfernt). Weitere Gold-Arbeit nur mit belegter Mehrdeutigkeit.
 3. **COBOL-Dokumentfehler** adressieren (Language Reference vs. Programming Guide), z. B.
    über ein dokumentübergreifendes Signal; der Heading-Rerank wirkt nur innerhalb eines
    Dokuments.
-4. Stärkeres Embedding (bge-m3) – optional, teuer.
+4. Stärkeres Embedding (bge-m3) – optional, zurückgestellt (2,5–4× langsamer,
+   p95-Risiko > 150 ms).
 5. Spring-MRR zurück auf 0,933: eigenes Embedding oder Dual-Vektor-Index; derzeit bewusst
    offen.

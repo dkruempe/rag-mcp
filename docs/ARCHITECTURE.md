@@ -21,25 +21,26 @@ HTML-Verzeichnis┘          │ chunk           │      │ /mcp             �
                                     │               └────────┬─────────┘
                                     ▼                        ▼
                            ┌─────────────────┐      ┌──────────────────┐
-                           │ Derby (SoT)     │      │ Lucene-Index     │
-                           │ data/derby      │      │ data/lucene      │
+                           │ Derby/H2 (SoT)  │      │ Lucene-Index     │
+                           │ data/derby|h2   │      │ data/lucene      │
                            └─────────────────┘      └──────────────────┘
                                     │
                                     ▼
                            data/raw (content-addressed Blobs)
 ```
 
-Ein Prozess, zwei Stores: **Derby ist das System of Record**, **Lucene ist ein jederzeit
-neu baubarer Suchindex**. Es gibt keine externe Vektor-DB, keinen zweiten Dienst und keine
-Cloud-Abhängigkeit.
+Ein Prozess, zwei Stores: **Derby ist das Default-System of Record**, **H2 2.3.232 ist
+optional** (`KB_DB_URL`/`--kb.db.url`), **Lucene ist ein jederzeit neu baubarer Suchindex**.
+Es gibt keine externe Vektor-DB, keinen zweiten Dienst und keine Cloud-Abhängigkeit. Der
+DB-Wechsel migriert keine Daten; H2 braucht ein frisches `KB_HOME`.
 
 ## 2. Komponenten
 
 | Paket | Aufgabe |
 |---|---|
-| `config` | Properties, Runtime-Bootstrap, Derby-Systemproperties, Schema-Bootstrap, Modus-Dispatch, Health, Instanz-Lock |
+| `config` | Properties, Runtime-Bootstrap, Derby-Systemproperties (nur bei Derby-URL), H2-Erkennung/Schema-Bootstrap, Modus-Dispatch, Health, Instanz-Lock |
 | `domain` | Records/Enums für Dokumente, Chunks, Abschnitte, Treffer und das normalisierte Zwischenformat |
-| `store` | Repository-Ports und JDBC-Adapter (`JdbcClient`) für Derby |
+| `store` | Repository-Ports und JDBC-Adapter (`JdbcClient`) für Derby/H2 |
 | `index` | Lucene-Adapter, Query-Factory, RRF, MMR, Snippets, Heading-Rerank, Index-Catch-up |
 | `embed` | ONNX-Modell, Tokenizer, Embedding-Cache, Vektor-Codec |
 | `rerank` | optionaler Cross-Encoder (standardmäßig deaktiviert) |
@@ -48,7 +49,7 @@ Cloud-Abhängigkeit.
 | `eval` | Golden-Set-Loader, Treffer-Matching, Metriken, Report |
 | `mcp` | Tool-Katalog, HTTP-/stdio-Transport, Token-Filter, guarded Admin-Ingest |
 | `web` | read-only Website: gemeinsame Shell (`PageChrome`), Dashboard, Status, Suche, Dokument; lokale Assets |
-| `ops` | Backup, Metriken, Log-Rotation |
+| `ops` | Backup (Derby `SYSCS_BACKUP_DATABASE`, H2 `BACKUP TO`), Metriken, Log-Rotation |
 
 ## 3. Ingestion
 
@@ -91,14 +92,19 @@ Details: [SOURCES.md](SOURCES.md), [PLAN.md §6](../PLAN.md#6-ingestion-spring-b
 
 ## 4. Derby ↔ Lucene
 
-Es gibt **kein XA** zwischen beiden Stores. Die Regel ist bewusst einfach:
+Die Kopplung gilt für beide DB-Backends. Es gibt **kein XA** zwischen Datenbank und
+Suchindex. Die Regel ist bewusst einfach:
 
-1. Derby committet zuerst (inklusive `document.rev` aus `document_rev_seq`).
+1. Die DB committet zuerst (inklusive `document.rev` aus `document_rev_seq`).
 2. Lucene wird danach per Upsert/Delete nachgezogen; Commit im Batch-Intervall.
 3. Beim Start replayt `IndexCatchUpRunner` alle `PENDING`-Dokumente.
 4. `index_state` hält `derby_rev`, `lucene_gen` und `chunk_count`.
 5. Ein Voll-Rebuild (`--kb.mode=rebuild-index`) schreibt in ein neues Verzeichnis und
    tauscht es per Rename aus.
+
+`DatabaseBootstrap` erkennt das Produkt: Das Anwendungsschema ist geteilt, für Spring Batch
+wählt es `schema-derby.sql` oder `schema-h2.sql`. `KbRuntime` setzt Derby-Systemproperties
+nur bei Derby-URLs. `BackupService` nutzt `SYSCS_BACKUP_DATABASE` bzw. H2 `BACKUP TO`.
 
 Der Watermark ist **nicht lückenlos**; die Wahrheit für den Replay ist `status='PENDING'`,
 nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby--lucene).
@@ -160,22 +166,32 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
 
 | Modus | Start | Voraussetzung |
 |---|---|---|
-| `serve` | `java -jar kb.jar` | kein anderer Prozess auf dem Derby-Verzeichnis |
-| `batch`, `rebuild-index`, `backup`, `eval` | eigener Prozess | Daemon gestoppt (Embedded Derby) |
+| `serve` | `java -jar kb.jar` | kein anderer Prozess auf DB und Lucene im selben Home |
+| `batch`, `rebuild-index`, `backup`, `eval` | eigener Prozess | Daemon gestoppt |
 | `stdio` | eigener Prozess | `--kb.mcp.transport=stdio` |
 | `status`, `doctor` | eigener Prozess | Daemon gestoppt |
 | `preflight`, `preview` | eigener Prozess | Daemon gestoppt, read-only |
-| `init`, `connect`, `probe` | vor Spring | kein Derby/Lock; `probe` geht auch bei laufendem `serve` |
+| `init`, `connect`, `probe` | vor Spring | kein DB/Lock; `probe` geht auch bei laufendem `serve` |
 
 Embedded Derby verträgt nur einen Prozess (`db.lck`, `XSDB6`). Die Ein-JVM-Regel ist kein
-Bug, sondern die Folge der Derby-Entscheidung. Details: [PLAN.md ADR-2](../PLAN.md#adr-2-ein-jvm-prozess-embedded-derby-verträgt-nur-einen).
+Bug, sondern die Folge der Derby-Entscheidung. Mit H2 und `AUTO_SERVER=TRUE` sind mehrere
+**DB**-Prozesse möglich; **Lucene hat aber weiterhin genau einen `IndexWriter`**, und der
+Instanz-Lock schützt das Home. Für den laufenden Betrieb bleibt es deshalb bei einem
+`serve`-Prozess pro `KB_HOME`. Details:
+[PLAN.md ADR-2](../PLAN.md#adr-2-ein-jvm-prozess-embedded-derby-verträgt-nur-einen),
+[H2-SPIKE.md](H2-SPIKE.md).
+
+**Docker:** ein Container (`kb`) mit einem `/data`-Volume für DB, Lucene, Modelle, Logs und
+Backups. Der Host-Port bleibt Loopback; `KB_ADMIN_ENABLED=true` erlaubt Laufzeit-Ingestion
+über `kb_ingest` im selben JVM. Kein separater `batch`-Container und kein `--scale` auf
+demselben Volume. Details: [DOCKER.md](DOCKER.md).
 
 ## 9. Architekturentscheidungen (Kurzfassung)
 
 | ADR | Entscheidung | Konsequenz |
 |---|---|---|
-| 1 | Derby = System of Record, Lucene = abgeleiteter Index | Lucene jederzeit aus Derby neu baubar |
-| 2 | Ein JVM-Prozess für Embedded Derby | Serve und Batch nicht parallel; Modi sauber getrennt |
+| 1 | Derby = Default-System of Record, H2 optional, Lucene = abgeleiteter Index | Lucene jederzeit aus der DB neu baubar; kein Derby→H2-Datenimport |
+| 2 | Ein JVM-Prozess pro Home | Serve und Batch nicht parallel; H2 `AUTO_SERVER` löst nur DB-Zugriff, nicht den Lucene-Writer |
 | 3 | Offizielles MCP Java SDK statt Spring AI | Unabhängig von Spring-AI-/Boot-4-Kopplung |
 | 4 | Hybride Suche mit RRF | BM25-Baseline + additive Vektorsuche |
 | 5 | Mehrsprachige Embeddings, e5-base 768 dim | Cross-linguale Fragen; Rollback auf e5-small möglich |
