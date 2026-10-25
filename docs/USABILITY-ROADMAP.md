@@ -2,7 +2,7 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [PLAN.md](../PLAN.md), [README.md](../README.md)
-**Status:** umgesetzt bis P1/P2-Kern und read-only Suche/Dokumentansicht (Q3.1); P3/P4/P5-Rest offen
+**Status:** P0–P3 und read-only UI (Q3.1/Q3.2) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Admin/jpackage offen
 
 ## Leitprinzip
 
@@ -169,10 +169,10 @@ Die UI ist eine dünne Schicht über denselben Services wie CLI und MCP.
 
 ### Woche 1 – Wahrheit
 
-- [ ] `RuntimeStatus`-Service + `kb status` / `kb doctor` + MCP `kb_health`.
-- [ ] Silent-Success-Fixes: Modus-Exit, 0-Kandidaten-Warnung, `FAILED`, Skip-Report.
-- [ ] Single-Instance-Lock + Port-/Endpoint-Datei.
-- [ ] Quellen-Autorität + `schema_version`.
+- [x] `RuntimeStatus`-Service + `kb status` / `kb doctor` + MCP `kb_health`.
+- [x] Silent-Success-Fixes: Modus-Exit, 0-Kandidaten-Warnung, `FAILED`, Skip-Report.
+- [x] Single-Instance-Lock + Port-/Endpoint-Datei.
+- [x] Quellen-Autorität + `schema_version`.
 
 ### Woche 2 – Einstieg und Suche
 

@@ -4,6 +4,12 @@ Kurz-Runbook für die lokale Wissensbibliothek. Maßgeblich sind `application.ym
 Code; das Zielbild steht in [PLAN.md](../PLAN.md) §11. Alle Pfade beziehen sich auf
 `KB_HOME` (Default `./data`).
 
+## Siehe auch
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) – Komponenten und Derby/Lucene-Konsistenz
+- [USAGE.md](USAGE.md) – Modi und Troubleshooting
+- [SEARCH.md](SEARCH.md) – Evaluation und Tuning
+
 ## Grundregeln
 
 - **Ein Prozess pro `KB_HOME`.** Embedded Derby und Lucene vertragen keinen zweiten

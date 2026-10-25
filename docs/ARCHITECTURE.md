@@ -1,0 +1,167 @@
+# Architektur
+
+**Bezug:** [PLAN.md](../PLAN.md) · [README.md](../README.md) · [Dokumentations-Hub](README.md)
+
+## 1. Systembild
+
+```
+Quellen                    kb-daemon (ein JVM, JDK 21)
+────────                   ──────────────────────────────────────────────
+Spring Docs   ─┐           ┌─────────────────┐      ┌──────────────────┐
+IBM Docs      ─┤           │ Spring Batch    │      │ MCP-Server       │
+Confluence    ─┼──────────▶│ discover        │      │ Streamable HTTP  │
+PDF-Verzeichnis┤           │ fetch/parse     │      │ 127.0.0.1:8080   │
+HTML-Verzeichnis┘          │ chunk           │      │ /mcp             │
+                           │ embed/index     │      └────────┬─────────┘
+                           └────────┬────────┘               │
+                                    │                        ▼
+                           ┌────────▼────────┐      ┌──────────────────┐
+                           │ JDBC Writer     │      │ SearchService    │
+                           └────────┬────────┘      │ BM25 + HNSW + RRF│
+                                    │               └────────┬─────────┘
+                                    ▼                        ▼
+                           ┌─────────────────┐      ┌──────────────────┐
+                           │ Derby (SoT)     │      │ Lucene-Index     │
+                           │ data/derby      │      │ data/lucene      │
+                           └─────────────────┘      └──────────────────┘
+                                    │
+                                    ▼
+                           data/raw (content-addressed Blobs)
+```
+
+Ein Prozess, zwei Stores: **Derby ist das System of Record**, **Lucene ist ein jederzeit
+neu baubarer Suchindex**. Es gibt keine externe Vektor-DB, keinen zweiten Dienst und keine
+Cloud-Abhängigkeit.
+
+## 2. Komponenten
+
+| Paket | Aufgabe |
+|---|---|
+| `config` | Properties, Runtime-Bootstrap, Derby-Systemproperties, Schema-Bootstrap, Modus-Dispatch, Health, Instanz-Lock |
+| `domain` | Records/Enums für Dokumente, Chunks, Abschnitte, Treffer und das normalisierte Zwischenformat |
+| `store` | Repository-Ports und JDBC-Adapter (`JdbcClient`) für Derby |
+| `index` | Lucene-Adapter, Query-Factory, RRF, MMR, Snippets, Heading-Rerank, Index-Catch-up |
+| `embed` | ONNX-Modell, Tokenizer, Embedding-Cache, Vektor-Codec |
+| `rerank` | optionaler Cross-Encoder (standardmäßig deaktiviert) |
+| `ingest` | Connectoren, BlobStore, Parser, Chunker, Batch-Steps, Preflight/Preview, Digest |
+| `search` | `SearchService`, `QueryExpander`, `DocumentService`, `StatsService` |
+| `eval` | Golden-Set-Loader, Treffer-Matching, Metriken, Report |
+| `mcp` | Tool-Katalog, HTTP-/stdio-Transport, Token-Filter, guarded Admin-Ingest |
+| `web` | read-only Status-, Dashboard-, Such- und Dokumentseiten |
+| `ops` | Backup, Metriken, Log-Rotation |
+
+## 3. Ingestion
+
+```
+discoverStep → ingestStep (fetch → hash → parse → chunk → persist) → indexStep
+```
+
+- **discover** enumeriert Kandidaten der Quelle, legt/aktualisiert `document`-Zeilen und
+  markiert aktive Dokumente als `PENDING`. Ein vollständiger ID-Sweep erkennt Löschungen
+  und setzt sie auf `DELETED`.
+- **ingest** holt das Dokument (HTTP mit `If-None-Match`/`If-Modified-Since`, Dateien über
+  den Content-Hash), parst, chunkt und schreibt Dokument, Abschnitte und Chunks in einer
+  Transaktion. Unverändert ⇒ kein `rev`-Bump.
+- **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
+  Watermark.
+
+Fehler werden skip-tolerant behandelt: `FAILED` + `skipped_item`, `retry-failed` setzt sie
+zurück. Am Ende druckt `--kb.mode=batch` eine `ingest-digest`-Zeile mit Kandidaten,
+geänderten/unveränderten/gelöschten Dokumenten, Skips und Statuszahlen.
+
+Details: [SOURCES.md](SOURCES.md), [PLAN.md §6](../PLAN.md#6-ingestion-spring-batch).
+
+## 4. Derby ↔ Lucene
+
+Es gibt **kein XA** zwischen beiden Stores. Die Regel ist bewusst einfach:
+
+1. Derby committet zuerst (inklusive `document.rev` aus `document_rev_seq`).
+2. Lucene wird danach per Upsert/Delete nachgezogen; Commit im Batch-Intervall.
+3. Beim Start replayt `IndexCatchUpRunner` alle `PENDING`-Dokumente.
+4. `index_state` hält `derby_rev`, `lucene_gen` und `chunk_count`.
+5. Ein Voll-Rebuild (`--kb.mode=rebuild-index`) schreibt in ein neues Verzeichnis und
+   tauscht es per Rename aus.
+
+Der Watermark ist **nicht lückenlos**; die Wahrheit für den Replay ist `status='PENDING'`,
+nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby--lucene).
+
+## 5. Datenmodell
+
+| Tabelle | Zweck |
+|---|---|
+| `source` | Quelle (Git, Confluence, PDF/HTML-Verzeichnis, IBM Docs), Lizenz, Konfiguration |
+| `document` | Eine logische Seite/ein Handbuch, Content-Hash, `rev`, Status |
+| `section` | Heading-Hierarchie, `heading_path`, Seitenbereich |
+| `chunk` | Sucheinheit mit Text, Zeilenbereich, Typ und Hash |
+| `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
+| `index_state` | Kopplung Derby ↔ Lucene |
+| `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz |
+| `term_alias` | Glossar Deutsch → Englisch |
+| `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
+| `schema_version` | Schema-Version und Fail-fast bei Mismatch |
+
+Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
+
+## 6. Suche
+
+```
+Query
+  → Normalisierung + Glossar
+  → BM25 (Top 50) ─┐
+  → Body-KNN (Top 50) ─┼→ RRF → Heading-Token-Rerank → Heading-Vektor-Rerank (IBM)
+  └───────────────────┘        → MMR → Snippets → Zitation
+```
+
+- **BM25** ist die immer verfügbare Baseline, mit Identifier-Boost und produktspezifischen
+  Phrase-Ankern.
+- **HNSW/Body-KNN** ist additiv; ohne Modell fällt `hybrid` auf `keyword` zurück.
+- **RRF** fusioniert Ranglisten, ohne Scores vergleichbar zu machen.
+- **Heading-Vektor-Rerank** vergleicht die Query mit dem gespeicherten Heading-Vektor,
+  normalisiert pro Dokument und wirkt nur für IBM-Produkte.
+- **MMR** reduziert Near-Duplicates; der Doc-Cap begrenzt Chunks pro Dokument.
+
+Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md#7-suche-und-index).
+
+## 7. MCP und UI
+
+- **MCP** (Streamable HTTP oder stdio) liefert fünf Lese-Tools: `kb_search`,
+  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` ist optional
+  und nur mit `kb.admin.enabled=true` im `serve`-Modus registriert.
+- Jeder Treffer enthält `doc_id`, Zeilenbereich, `heading_path` und `citation`.
+- **UI** ist read-only und ohne JavaScript/CDN: `/`, `/status`, `/dashboard`, `/search`,
+  `/document/{docId}`. Sie nutzt dieselben Services wie CLI und MCP.
+
+## 8. Betriebstopologie
+
+| Modus | Start | Voraussetzung |
+|---|---|---|
+| `serve` | `java -jar kb.jar` | kein anderer Prozess auf dem Derby-Verzeichnis |
+| `batch`, `rebuild-index`, `backup`, `eval` | eigener Prozess | Daemon gestoppt (Embedded Derby) |
+| `stdio` | eigener Prozess | `--kb.mcp.transport=stdio` |
+| `status`, `doctor` | eigener Prozess | Daemon gestoppt |
+| `preflight`, `preview` | eigener Prozess | Daemon gestoppt, read-only |
+| `init`, `connect`, `probe` | vor Spring | kein Derby/Lock; `probe` geht auch bei laufendem `serve` |
+
+Embedded Derby verträgt nur einen Prozess (`db.lck`, `XSDB6`). Die Ein-JVM-Regel ist kein
+Bug, sondern die Folge der Derby-Entscheidung. Details: [PLAN.md ADR-2](../PLAN.md#adr-2-ein-jvm-prozess-embedded-derby-verträgt-nur-einen).
+
+## 9. Architekturentscheidungen (Kurzfassung)
+
+| ADR | Entscheidung | Konsequenz |
+|---|---|---|
+| 1 | Derby = System of Record, Lucene = abgeleiteter Index | Lucene jederzeit aus Derby neu baubar |
+| 2 | Ein JVM-Prozess für Embedded Derby | Serve und Batch nicht parallel; Modi sauber getrennt |
+| 3 | Offizielles MCP Java SDK statt Spring AI | Unabhängig von Spring-AI-/Boot-4-Kopplung |
+| 4 | Hybride Suche mit RRF | BM25-Baseline + additive Vektorsuche |
+| 5 | Mehrsprachige Embeddings, e5-base 768 dim | Cross-linguale Fragen; Rollback auf e5-small möglich |
+| 6 | Lucene ist eine Library, kein Dienst | Kein Port, kein Daemon, keine Zusatzadministration |
+| 7 | BM25 ist Baseline, Vektoren additiv | Betrieb auch ohne Modell möglich |
+
+Vollständige ADRs: [PLAN.md §2](../PLAN.md#2-zentrale-architekturentscheidungen).
+
+## 10. Nicht-Ziele
+
+- Kein Multi-Tenant, keine Benutzerverwaltung, keine Cloud-Abhängigkeit.
+- Keine generative Antwort-Synthese im Server: Der Server liefert Belege, das LLM formuliert.
+- Keine externe Vektor-DB, kein Betrieb als verteiltes System.
+- Keine Admin-UI und kein `jpackage`-Paket in diesem Stand.

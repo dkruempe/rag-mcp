@@ -1,0 +1,276 @@
+# Verwendung
+
+**Bezug:** [README.md](../README.md) · [Dokumentations-Hub](README.md) · [SOURCES.md](SOURCES.md) · [SEARCH.md](SEARCH.md)
+
+## Wofür?
+
+`kb` beantwortet Fragen zu technischer Dokumentation **mit prüfbaren Belegen**. Ein
+LLM-Client wie OpenCode oder Claude Desktop fragt den MCP-Server, der Server liefert
+Abschnitte mit `doc_id` und Zeilenbereich; die Antwort bleibt beim Client.
+
+Typische Fälle:
+
+- „Wie sperre ich in Db2 eine Tabelle explizit?“ → SQL Reference, Abschnitt `LOCK TABLE`.
+- „Wie funktioniert `EXEC CICS LINK`?“ → CICS Developing Applications/Intercommunication.
+- „Was bedeutet SQLCODE -803?“ → Db2 SQL Reference.
+- „Wie initialisiere ich eine COBOL-Struktur?“ → Language Reference, `INITIALIZE statement`.
+- Interne Confluence-Seiten, PDF-Handbücher und HTML-Dokumentation durchsuchen.
+- Im Client nachvollziehen, **wo** eine Aussage steht, statt nur eine Antwort zu erhalten.
+
+**Nicht** gedacht als: Cloud-Suche, Multi-Tenant-Dienst, Chatbot mit eigener
+Antwortsynthese, Ersatz für ein vollständiges CMS oder für OCR-Scans ohne Textlayer.
+
+## Voraussetzungen
+
+- JDK 21
+- Maven 3.9+
+- Optional: ~266 MB ONNX-Modell für die Vektorsuche (`scripts/download-model.sh`)
+- Ein lokaler Rechner; keine externen Dienste im Betrieb
+
+## Schnellstart in fünf Minuten
+
+```bash
+mvn package
+
+# 1) Layout, kommentierte YAML und Demo-Korpus anlegen
+java -jar target/kb.jar --kb.mode=init --kb.home=/tmp/kb-demo
+
+# 2) Demo-Korpus einlesen (der init-Befehl nennt den exakten Aufruf)
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:/tmp/kb-demo/application.yml \
+  --kb.home=/tmp/kb-demo --kb.mode=batch
+
+# 3) Server starten (terminal 1)
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:/tmp/kb-demo/application.yml \
+  --kb.home=/tmp/kb-demo
+
+# 4) Client-Snippets und Health prüfen (terminal 2)
+java -jar target/kb.jar --kb.mode=connect --kb.home=/tmp/kb-demo
+java -jar target/kb.jar --kb.mode=probe
+```
+
+Danach:
+
+- UI: <http://127.0.0.1:8080/> (Status), `/dashboard`, `/search`, `/document/{docId}`
+- MCP: `http://127.0.0.1:8080/mcp`
+- Erste Suche im Client: „How do I configure a Spring Boot application?“
+
+`init` ist idempotent und überschreibt keine vorhandene Datei. Es legt `derby/`, `lucene/`,
+`raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
+`application.yml` an.
+
+## Quellen anbinden
+
+Quellen werden deklarativ unter `kb.sources[]` registriert. Die vollständige Referenz steht
+in [SOURCES.md](SOURCES.md). Kurz:
+
+```yaml
+kb:
+  sources:
+    - kind: HTML_DIR
+      name: interne-handbuecher
+      baseUri: /srv/handbuecher
+      licenseTag: COMPANY_INTERNAL
+      configJson: '{"product":"internal","lang":"de","recursive":true}'
+```
+
+```bash
+# Ingestion; der Daemon muss gestoppt sein
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:/tmp/kb-local.yml \
+  --kb.mode=batch --kb.source=interne-handbuecher
+```
+
+Unterstützte Quellen:
+
+| Quelle | `kind` | Details |
+|---|---|---|
+| Git-Repository | `GIT_REPO` | öffentliche HTTPS-Repos, AsciiDoc/Markdown/HTML/PDF |
+| HTML-/PDF-Verzeichnis | `HTML_DIR`, `PDF_DIR` | lokale Handbücher, optional Sidecar-Metadaten |
+| Confluence Data Center/Server | `CONFLUENCE` | REST v1, PAT/Basic, inkrementell |
+| IBM Docs | `IBM_DOCS` | Sitemap-basiert, HTML |
+| IBM-PDF-Handbücher | `PDF_DIR` | empfohlener stabiler IBM-Weg |
+
+Vor dem Schreiben testen:
+
+```bash
+java -jar target/kb.jar --kb.mode=preflight --kb.source=ibm-db2 --kb.limit=5
+java -jar target/kb.jar --kb.mode=preview --kb.source=ibm-db2 --kb.limit=2 --kb.preview-chunks=3
+```
+
+`preflight` und `preview` lesen, parsen und chunken nur; sie schreiben weder Derby noch
+Blobs noch Lucene. Sie brauchen Derby und damit einen **gestoppten** `serve`-Daemon.
+
+## Ingestion und Digest
+
+```bash
+# Normale Ingestion
+java -jar target/kb.jar --kb.mode=batch --kb.source=meine-quelle
+
+# Parser-/Chunker-Änderung erzwingen
+java -jar target/kb.jar --kb.mode=batch --kb.source=meine-quelle --kb.full-rescan=true
+```
+
+Am Ende steht eine Zeile wie:
+
+```
+ingest-digest: candidates=42 deleted=1 changed=6 unchanged=35 failed=0 skipped=0 active=112 failed_docs=0 pending=0 deleted_docs=1
+```
+
+Bedeutung: `candidates` = gefundene Dokumente, `changed`/`unchanged` = in diesem Lauf
+geschrieben bzw. übersprungen, `deleted`/`deleted_docs` = upstream verschwunden,
+`failed`/`skipped` = Fehler in diesem Lauf bzw. offene `skipped_item`-Zeilen.
+
+Fehlgeschlagene Dokumente erneut versuchen:
+
+```bash
+java -jar target/kb.jar --kb.mode=retry-failed
+java -jar target/kb.jar --kb.mode=retry-failed --kb.source=meine-quelle
+```
+
+## Server und Oberfläche
+
+```bash
+java -jar target/kb.jar
+```
+
+- MCP: `http://127.0.0.1:8080/mcp` (Streamable HTTP)
+- Health: `http://127.0.0.1:8080/actuator/health`
+- Status: `/` und `/status`
+- Dashboard: `/dashboard`
+- Suche: `/search?q=lock%20table&product=db2`
+- Dokument: `/document/108#L3583-L3583`
+
+Die UI ist read-only, ohne JavaScript und ohne externe Assets. Jeder Suchtreffer verlinkt
+auf die exakte Zeilenstelle; `?lines=Lx-Ly` löst auch Abschnitte jenseits des Token-Budgets
+auf.
+
+## Clients verbinden
+
+**OpenCode** (`opencode.json`):
+
+```jsonc
+{
+  "mcp": {
+    "kb": { "type": "remote", "url": "http://127.0.0.1:8080/mcp" }
+  }
+}
+```
+
+**Claude Desktop** (stdio-Fallback):
+
+```jsonc
+{
+  "mcpServers": {
+    "kb": {
+      "command": "/usr/bin/java",
+      "args": [
+        "-jar", "/opt/kb/kb.jar",
+        "--kb.mode=stdio",
+        "--kb.mcp.transport=stdio",
+        "--kb.home=/var/lib/kb"
+      ]
+    }
+  }
+}
+```
+
+`--kb.mode=connect` druckt beide Snippets mit aufgelöstem Host/Port/Token; es schreibt
+keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RPC.
+
+## MCP-Tools
+
+| Tool | Zweck |
+|---|---|
+| `kb_search` | Suche mit `query`, `top_k`, `mode`, `product`, `lang`, `license_tag` |
+| `kb_get_document` | Dokument/Abschnitt vertiefen, Zitat auflösen |
+| `kb_list_sources` | Quellen und Produkte entdecken |
+| `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
+| `kb_health` | READY/DEGRADED/DOWN mit Gründen und nächstem Schritt |
+| `kb_ingest` | Admin-Ingestion, nur bei `kb.admin.enabled=true` im `serve`-Modus |
+
+Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]`. Der Client soll jede Behauptung damit
+belegen. Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
+
+## Modi
+
+| Modus | Aufruf | Verhalten |
+|---|---|---|
+| `serve` | `java -jar kb.jar` | MCP + HTTP; kein Scheduler; Admin standardmäßig aus |
+| `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Digest am Ende |
+| `rebuild-index` | `--kb.mode=rebuild-index` | Lucene aus Derby neu bauen, atomarer Swap |
+| `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | Derby-Backup; Daemon gestoppt |
+| `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen Live-Index messen |
+| `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
+| `status` | `--kb.mode=status` | Status/Details; Exit 0/1/2 |
+| `doctor` | `--kb.mode=doctor` | Status plus Diagnosehinweise |
+| `retry-failed` | `--kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING` |
+| `preflight` | `--kb.mode=preflight --kb.source=<name> [--kb.limit=5]` | read-only Discovery/Fetch/Parse/Chunk |
+| `preview` | `--kb.mode=preview --kb.source=<name> [--kb.preview-chunks=3]` | Preflight plus Chunk-Vorschau |
+| `init` | `--kb.mode=init [--kb.home=<dir>]` | Layout, YAML, Demo-Korpus |
+| `connect` | `--kb.mode=connect` | Client-Snippets drucken |
+| `probe` | `--kb.mode=probe` | Health per HTTP prüfen |
+
+**Ein-JVM-Regel:** `serve` und die meisten Nicht-Web-Modi dürfen nicht gleichzeitig auf
+dasselbe Derby-Verzeichnis zugreifen. Ein zweiter Prozess scheitert mit `XSDB6`.
+Ausnahmen: `init`, `connect` und `probe` laufen vor Spring; `probe` funktioniert auch bei
+laufendem `serve`.
+
+## Konfiguration
+
+Maßgeblich ist [`src/main/resources/application.yml`](../src/main/resources/application.yml).
+Die wichtigsten Werte:
+
+| Eigenschaft | Default | Bedeutung |
+|---|---|---|
+| `kb.home` | `./data` | Datenverzeichnis |
+| `kb.mcp.host` / `port` | `127.0.0.1` / `8080` | MCP/HTTP-Bindung |
+| `kb.mcp.token` | leer | optionaler Bearer-Token |
+| `kb.embedding.enabled` | `true` | Vektorsuche; ohne Modelldateien automatisch aus |
+| `kb.embedding.model` | `multilingual-e5-base` | Cache-Key und Modellname |
+| `kb.embedding.dim` | `768` | muss zur ONNX-Ausgabe passen |
+| `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
+| `kb.search.heading-vector-boost` | `3.0` | IBM-only Heading-Rerank; `0` = aus |
+| `kb.rerank.enabled` | `false` | optionaler Cross-Encoder (gemessen negativ) |
+| `kb.preflight.limit` | `5` | Kandidaten pro Quelle in `preflight`/`preview` |
+| `kb.eval.mode` | `keyword` | Eval-Modus (`keyword`, `hybrid`, `vector`) |
+
+Vollständige Referenz: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md).
+
+## Troubleshooting
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| `XSDB6: Another instance of Derby ...` | Ein `serve`-Prozess läuft. Daemon stoppen oder anderen `kb.home` verwenden. |
+| **0 Treffer, Index leer** | `kb status`/`kb_health` prüfen; Quellen ingestieren; `--kb.mode=batch`. |
+| **Hybrid liefert nur Keyword** | Embedding-Modell fehlt/deaktiviert; `scripts/download-model.sh`, `--kb.mode=rebuild-index`, `kb_stats.embedding_available` prüfen. |
+| **DEGRADED / `index_lag`** | `--kb.mode=rebuild-index`; danach `status`. |
+| **stdio-Client hängt** | Beide Flags nötig: `--kb.mode=stdio --kb.mcp.transport=stdio`; stdout muss JSON-RPC-rein sein. |
+| **Port belegt** | `--kb.mcp.port=<frei>` oder Prozess auf 8080 beenden. |
+| **Spring-MRR niedriger als früher** | Bewusster e5-base-Tradeoff (0,903 statt 0,933); Rollback auf e5-small in [PLAN.md Anhang F](../PLAN.md). |
+| **Quelle unbekannt** | `--kb.mode=preflight --kb.source=<name>` prüfen; Name muss in `kb.sources[]` oder Derby existieren. |
+
+Weitere Betriebsdiagnose: [OPERATIONS.md](OPERATIONS.md).
+
+## FAQ
+
+**Brauche ich das Embedding-Modell?**
+Nein. Ohne Modell läuft `keyword` (BM25) stabil. `hybrid` und `vector` fallen sichtbar auf
+`keyword` zurück.
+
+**Kann ich mehrere Quellen gleichzeitig ingestieren?**
+Ja, ohne `--kb.source` werden alle aktivierten Quellen verarbeitet. Der Digest summiert die
+Zahlen.
+
+**Woher kommen die Zitate?**
+Aus `doc_id` und Zeilenbereich des Chunks. `kb_get_document` und
+`/document/{docId}#Lx-Ly` lösen sie auf. Bei PDFs sind zusätzlich `page_from`/`page_to`
+gepflegt.
+
+**Kann ich die Suche ohne Server testen?**
+Ja: `--kb.mode=eval` gegen ein Golden-Set, `--kb.mode=preflight`/`preview` für Quellen.
+
+**Warum ist der Cross-Encoder aus?**
+Er wurde auf dem IBM-160er-Set gemessen und blieb unter 0,705 MRR bzw. über dem
+p95-Budget. Details: [SEARCH.md](SEARCH.md#cross-encoder-option-b).

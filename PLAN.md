@@ -1,8 +1,8 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 1.7 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3 + Qualitätsrunden 1–4), MRR-Ziel 0,70 mit e5-base und Produktankern erreicht (0,705); Option B gemessen und deaktiviert, Restpunkte in Anhang A/F
+**Version:** 1.8 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1/Q3.2); MRR-Ziel 0,70 mit e5-base und Produktankern erreicht (0,705); Option B gemessen und deaktiviert; Restpunkte in Anhang A/F/G
 **Arbeitstitel:** `kb` (Knowledge Base)
-**Bezug:** [README.md](README.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md)
+**Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md)
 
 > **Lesart.** Der Plan beschreibt das Zielbild. Wo der aktuelle Code davon abweicht, steht
 > das ausdrücklich als **Ist-Stand** oder **offen** daneben. Anhang A listet alle bekannten
@@ -56,9 +56,10 @@ nicht im Schema). Ein Zitat gilt als prüfbar, wenn `doc_id`, `line_start` und `
 stehen und `kb_get_document` den Bereich auflöst. Die 10 manuellen Sessions dienen der
 Qualitätsabnahme, nicht als statistischer Nachweis.
 
-### Nicht-Ziele (Version 1.3)
+### Nicht-Ziele
 
-- Kein Multi-Tenant, keine Benutzerverwaltung, keine Web-Oberfläche in Version 1.1 (UI ist Roadmap, §16).
+- Kein Multi-Tenant, keine Benutzerverwaltung, keine schreibende Web-/Admin-Oberfläche
+  (die read-only UI ist umgesetzt, §16).
 - Kein Betrieb als verteiltes System, keine Cloud-Abhängigkeit (keine externe Vektor-DB).
 - Keine generative Antwort-Synthese im Server. Der MCP-Server liefert **Belege**, das LLM formuliert.
 
@@ -99,7 +100,8 @@ Scheduler oder Admin-Tool), nicht als separater Prozess.
 
 **Ist-Stand.** Der Code trennt bereits sauber zwischen Web-Modus und Nicht-Web-Modi:
 `serve` startet den Daemon, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`,
-`doctor` und `retry-failed` laufen als eigener, nicht-web Prozess (`ModeRunner`). Diese Modi
+`doctor`, `retry-failed`, `preflight` und `preview` laufen als eigener, nicht-web Prozess
+(`ModeRunner`). Diese Modi
 setzen voraus, dass der Daemon **gestoppt** ist; andernfalls scheitert Derby mit `XSDB6`. Ein
 In-Process-Scheduler ist noch nicht implementiert. Ausnahme: `init`, `connect` und `probe`
 werden in `KbApplication` **vor** Spring und ohne Instanz-Lock ausgeführt; `probe` ist damit
@@ -134,7 +136,7 @@ auch bei laufendem `serve` nutzbar, und `init`/`connect` berühren Derby nicht.
 Spring AI 2.0 koppelt an Spring Boot 4.1, wo Derby bereits als deprecated markiert ist. Das
 offizielle `io.modelcontextprotocol.sdk:mcp:2.1.0` ist unabhängig, MIT-lizenziert und reicht für
 die fünf Lese-Tools (`kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`).
-Ein fünftes Admin-Tool (`kb_ingest`) ist implementiert, aber standardmäßig deaktiviert
+Ein zusätzliches Admin-Tool (`kb_ingest`) ist implementiert, aber standardmäßig deaktiviert
 (`kb.admin.enabled=false`) und nur im `serve`-Modus registriert. Wir bleiben auf
 **Spring Boot 3.5.x + Spring Batch 5.2.x** (Derby-Integration dort noch vollständig, inklusive
 `schema-derby.sql`).
@@ -459,8 +461,8 @@ Replay ist deshalb `status='PENDING'` die Wahrheit, nicht `rev > watermark`. `lu
 Generationenzähler, keine Revision.
 
 **Warum Embeddings in Derby?** Lucene bleibt ein reiner Derived Index. Ein Rebuild kostet dann
-keine erneute Inferenz (bei 500 k Chunks wären das ~1,5 h CPU). Speicherkosten: 384 × 4 B =
-1,5 KB/Chunk → 1 M Chunks ≈ 1,5 GB. Derby-BLOBs dieser Größe sind unkritisch, solange sie
+keine erneute Inferenz (bei 500 k Chunks wären das ~1,5 h CPU). Speicherkosten: 768 × 4 B =
+3 KB/Chunk → 1 M Chunks ≈ 3 GB (e5-base); e5-small wäre 1,5 KB/Chunk. Derby-BLOBs dieser Größe sind unkritisch, solange sie
 **nicht** gescannt werden (Zugriff nur per PK beim Index-Aufbau).
 
 ---
@@ -723,7 +725,7 @@ weiterhin den `Page N`-Fallback ab.
 | `body` | `TextField` (stored) | Boost 1.0, `StandardTokenizer` + LowerCase + ASCIIFolding (kein StopFilter, kein Stemming) |
 | `body_stemmed` | `TextField` | `EnglishAnalyzer`, Recall-Reserve, Boost 1.5 |
 | `identifiers` | `StringField` (mehrfach, lowercase) | exakte Treffer für `SQLCODE`, `DFH*`, `EXEC CICS` |
-| `vec` | `KnnFloatVectorField(dim=384, COSINE)` | Body-Vektorsuche, nur wenn Embedding vorhanden |
+| `vec` | `KnnFloatVectorField(dim=768, COSINE)` | Body-Vektorsuche, nur wenn Embedding vorhanden |
 | `heading_vec` | `StoredField` (binär, float32) | Heading-Vektor für den IBM-Rerank; **nicht** als KNN-Feld, damit jeder Kandidat exakt bewertet werden kann (§7.5) |
 | `ord`, `line_start`, `line_end` | `StoredField` | Sortierung/Zitat, nicht indexiert |
 | ~~`rev`~~ | – | **nicht im Lucene-Index**; Konsistenz läuft über `index_state` und `status` |
@@ -1261,6 +1263,9 @@ kb:
     max-parallel-fetches: 6
     write-pause-ms: 0
     user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
+  preflight:
+    limit: 5                   # Kandidaten pro Quelle in preflight/preview (1..100)
+    preview-chunks: 3          # Chunk-Vorschauen in preview (0..20)
   mcp:
     transport: ${KB_MCP_TRANSPORT:streamable-http}
     host: ${KB_MCP_HOST:127.0.0.1}
@@ -1349,10 +1354,12 @@ kb/
 │   │   ├── fetch/                      # BlobStore, FileBlobStore
 │   │   ├── parse/                      # Pdf, Html, AsciiDoc, Markdown, ConfluenceStorage
 │   │   ├── chunk/                      # StructureAwareChunker, HeadingPaths, TokenCounter
-│   │   └── batch/                      # Job/Step-Definitionen, Reader/Processor/Writer
+│   │   ├── preflight/                  # read-only Preflight/Preview
+│   │   └── batch/                      # Job/Step-Definitionen, Reader/Processor/Writer, Digest
 │   ├── mcp/                            # KbToolCatalog, HTTP-/stdio-Transport, TokenFilter
 │   ├── ops/                            # BackupService
 │   └── util/                           # Hashes
+├── docs/                              # Architektur, Usage, Sources, Search, Development, Operations
 ├── src/main/resources/
 │   ├── application.yml
 │   ├── logback-spring.xml
@@ -1364,6 +1371,21 @@ kb/
 **Nicht im Baum, obwohl im Zielbild:** `ingest/discover/`, `HttpFetcher`,
 `HybridSearcher` als eigene Klasse, `ops/Rebuild`, `ops/Metrics`, Caffeine-Cache. Diese
 existieren nur als Konzept oder sind in andere Klassen eingebettet.
+
+### Dokumentationsstruktur
+
+| Datei | Inhalt |
+|---|---|
+| `README.md` | Einstieg, Wofür/Wie/Architektur in Kurzform, Verzweigung in die docs |
+| `docs/README.md` | Doku-Hub, Lesepfade, Begriffe |
+| `docs/USAGE.md` | Wofür, Schnellstart, Quellen, Modi, UI, MCP, Troubleshooting |
+| `docs/ARCHITECTURE.md` | Systembild, Komponenten, Datenfluss, Datenmodell, ADRs |
+| `docs/SOURCES.md` | Connectoren, Konfiguration, Änderungserkennung, Lizenzen |
+| `docs/SEARCH.md` | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning |
+| `docs/DEVELOPMENT.md` | Build, Tests, Projektstruktur, Erweiterung, Debugging |
+| `docs/OPERATIONS.md` | Backup/Restore, Rebuild, Logs, Health |
+| `docs/USABILITY-ROADMAP.md` | Umgesetzte/offene Usability-Arbeit |
+| `PLAN.md` | Zielbild, ADRs, Datenmodell, Qualitätsrunden, Risiken |
 
 ### Datenverzeichnis
 
@@ -1462,6 +1484,9 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 | Eval-Guard | `EvalSetLoaderTest` lädt `questions.yaml` (30 Fragen, alle Kategorien); `RetrievalMetricsTest` sichert Recall@10 ≥ 0,85 und MRR@10 ≥ 0,70 an repräsentativen Rängen. `questions-ibm.yaml` enthält 160 section-level Fragen (10 Seed + 150 aus der Qualitätsrunde); ein Lauf mit 0 ungültigen Fragen ist Pflicht. `--kb.eval.diagnostics=true` schreibt die Top-K-Treffer je Frage für die Miss-Analyse. |
 | PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5); `PdfOutlineParserTest` erzeugt die PDFs zur Laufzeit. |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
+| UI | MockMvc für Status/Dashboard/Suche/Dokument, HTML-Escaping, Deep-Links, 404 |
+| Preflight | `PreflightServiceTest`, `PreflightPrinterTest`: Zähler, Limit, Fehlerisolation, keine Schreibzugriffe |
+| Digest | `IngestDigestListenerTest`, Integrationstests: changed/unchanged/deleted/skipped, Fehlerpfad |
 | Batch | **Ist:** `KbIntegrationTest` startet den Job über `JobLauncher`; **Ziel:** `JobLauncherTestUtils` mit 10-Fixture-Korpus, zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test). |
 | Index | Golden-Dokumente mit bekannten Antworten; Recall@10 ≥ 0,85, MRR ≥ 0,70. **Nicht** 20 Seiten, sondern das Evaluationsset unten. |
 | MCP | **Ist:** `KbIntegrationTest` ruft die Tool-Handler direkt auf. **Ziel:** SDK-Testclient mit `tools/list`, `tools/call`, ungültigen Argumenten ⇒ `isError:true` (kein JSON-RPC-Fehler), `doc_id` aus jedem Hit via `kb_get_document` auflösbar. |
@@ -1516,7 +1541,7 @@ Das ist bewusst NICHT IBM: an Spring lässt sich die Pipeline in Tagen validiere
 403-Blocker, PDF-Layouts und 13 000 Topics gleichzeitig zu kämpfen. Erst wenn der Pfad steht,
 kommen die harten Quellen.
 
-| Phase | Inhalt | Ergebnis / DoD | Aufwand | Stand 2026-10-24 |
+| Phase | Inhalt | Ergebnis / DoD | Aufwand | Stand 2026-10-25 |
 |---|---|---|---|---|
 | **P0 – Spike** | Derby 10.17 + Batch 5.2 JobRepository + Lucene 10 + MCP-SDK 2.1 in einem JVM; 20 Seiten End-to-End | Alle vier Technologien nachweislich kompatibel; Startzeit und p95 gemessen | 2–3 T | **erledigt** |
 | **P1 – Fundament** | Schema, Repositories, BlobStore, Modus-Switch, Health | `kb_stats` liefert Zahlen, Derby-Restore getestet | 3–4 T | **weitgehend erledigt**; Restore-Test offen |
@@ -1524,7 +1549,7 @@ kommen die harten Quellen.
 | **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T | **teilweise**: IBM-Sitemap + PDF + Outline vorhanden; Tabellen/Offline-Import und Stichproben offen |
 | **P4 – Interne Quellen** | Confluence-Connector (inkrementell), PDF-/HTML-Verzeichnisse, Scheduler | Interne Handbücher aktiv, Löschungen propagiert | 4–6 T | **teilweise**: Connectoren vorhanden, Scheduler/Inkrementalität offen |
 | **P5 – Qualität** | Evaluationsset (160 IBM + 30 Spring), Tuning, Embeddings + RRF; PDF-Set separat messen | IBM 160: Recall@10 ≥ 0,85, MRR ≥ 0,70 (aktuell 0,825/0,705); Spring 1,000/0,903; p95 < 150 ms; Dev-Set 10 Fragen 1,000/1,000 | 4–5 T | **teilweise**: Eval + Hybrid + 160er-Katalog vorhanden; Glossar-, Heading-, Heading-Vektor- und e5-base-Runde umgesetzt; MRR-Ziel 0,70 erreicht; Spring-MRR-Tradeoff und Recall-Ziel 0,85 offen (§7.5, Anhang F) |
-| **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook, Admin-Tool | Ein-Tages-Restore-Probe erfolgreich | 3–4 T | **offen** |
+| **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook, Admin-Tool | Ein-Tages-Restore-Probe erfolgreich | 3–4 T | **teilweise**: Backup/Restore-Skripte, Rebuild, Metriken, Runbook und guarded `kb_ingest` vorhanden; monatlicher Restore-Drill und Admin-UI offen |
 
 **Gesamt:** ca. 5–7 Wochen für eine Person. Nutzbar ab Ende P2 (~2 Wochen). Der verbleibende
 Aufwand liegt vor allem in P3 (PDF-Outline, Tabellen, Offline-Import), P4 (Scheduler,
@@ -1536,7 +1561,7 @@ PDF-Parser zweimal bauen.
 
 ---
 
-## 15. Offene Punkte (Stand 2026-10-24)
+## 15. Offene Punkte (Stand 2026-10-25)
 
 1. **Embedding-Modell:** e5-base (768 dim, ~266 MB) ist aktiv und erreicht MRR 0,705 auf dem
    IBM-160er-Set. e5-small (384 dim) bleibt als Rollback verfügbar (Cache vorhanden);
@@ -1608,6 +1633,14 @@ vor Spring ausgeführt und brauchen weder Derby noch den Instanz-Lock. Die read-
 Statusseite (`/` und `/status`) rendert `RuntimeStatusService` plus `StatsService` als
 statisches, HTML-escaptes HTML – ohne JavaScript, CDN oder Thymeleaf.
 
+**Stand Wave 3 (Hardening):** `kb_ingest` serialisiert Läufe: ist bereits eine
+`ingestJob`-Execution aktiv, wird der Start mit „An ingest job is already running“ abgelehnt;
+ein angegebener Quellenname muss über `SourceRepository.findByName` existieren, sonst kommt
+„Unknown source“. Deaktiviert bleibt das Tool standardmäßig (`kb.admin.enabled=false`). Der
+Status zählt zusätzlich `failed_documents` und `unresolved_skipped_items`; Werte > 0 erzeugen
+einen Degraded-Grund mit `--kb.mode=retry-failed` als nächstem Schritt, bei gleichzeitigem
+Index-Lag nennt `next_step` Rebuild und Retry.
+
 **Stand Q3.1 (Dashboard, Suche und Dokumentansicht):** Das read-only-Dashboard unter
 `/dashboard` bündelt Health, Kennzahlen (Dokumente/Chunks/Index-Lag/Embeddings), Quellen
 und die letzten `ingestJob`-Ausführungen aus den Spring-Batch-Metadaten; fehlt der
@@ -1621,13 +1654,12 @@ auch dann auf, wenn der Abschnitt jenseits des Token-Budgets liegt. Prev/next ve
 benachbarte Abschnitte. Alle Seiten sind ohne JavaScript/CDN und HTML-escaped; es gibt
 keine schreibenden Endpunkte. Admin-UI und `jpackage` bleiben offen.
 
-**Stand Wave 3 (Hardening):** `kb_ingest` serialisiert Läufe: ist bereits eine
-`ingestJob`-Execution aktiv, wird der Start mit „An ingest job is already running“ abgelehnt;
-ein angegebener Quellenname muss über `SourceRepository.findByName` existieren, sonst kommt
-„Unknown source“. Deaktiviert bleibt das Tool standardmäßig (`kb.admin.enabled=false`). Der
-Status zählt zusätzlich `failed_documents` und `unresolved_skipped_items`; Werte > 0 erzeugen
-einen Degraded-Grund mit `--kb.mode=retry-failed` als nächstem Schritt, bei gleichzeitigem
-Index-Lag nennt `next_step` Rebuild und Retry.
+**Stand Q3.2 (Preflight, Preview, Digest):** `--kb.mode=preflight` testet eine Quelle
+read-only (Discovery, Fetch, Parse, Chunk) mit Zählern und Fehlern je Dokument;
+`--kb.mode=preview` ergänzt Heading, Zeilenbereich und Textanfang der ersten Chunks.
+`batch` druckt am Ende `ingest-digest` mit Kandidaten, geändert/unverändert/gelöscht,
+Skips und finalen Statuszahlen, auch bei Fehlern. `retry-failed` bleibt der Weg für
+fehlgeschlagene Dokumente.
 
 **Priorisierte Reihenfolge:**
 
@@ -1635,15 +1667,17 @@ Index-Lag nennt `next_step` Rebuild und Retry.
 |---|---|
 | P0 | Statusmodell (`kb status`/`doctor`, MCP `kb_health`), Silent-Success-Fixes, Quellen-Autorität, Schema-Versionierung, Single-Instance-Schutz; Wave 3: `failed_documents`/`unresolved_skipped_items` im Status, serialisierter Admin-Ingest |
 | P1 | **umgesetzt (Q2.4):** `kb init` + Demo-Korpus, `kb connect` + `kb probe` für OpenCode/Claude |
-| P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
+| P2 | **umgesetzt (Q3.1):** Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
 | P3 | **Umgesetzt (Q3.2):** Preflight/Preview read-only mit Zählern und Chunk-Vorschau; Ingest-Digest (`ingest-digest` nach `batch`, auch bei Fehlern); `retry-failed` für fehlgeschlagene Dokumente |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
 | P5 | **Q2.4/Q3.1:** read-only Statusseite (`/`, `/status`), Dashboard (`/dashboard`), Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links umgesetzt; Admin-UI und `jpackage` offen |
+| P4 | **teilweise:** Backup/Restore-Prüfung, Log-Rotation und Metriken umgesetzt; Modell-Manager und Ressourcen-Leitplanken offen |
 
 **Nächster Schnitt:** Woche 1 (Status/Doctor, Silent-Success, Single-Instance,
 Quellen-Autorität, `schema_version`) und Woche 2 (Init/Demo, Connect/Probe,
-Query-Transparenz, Zero-Hit, Read-only-Statusseite) sind umgesetzt; Q3.1 ergänzt Suche und
-Dokumentansicht. Offen sind Source-Preflight/Preview/Ingest-Digest, Admin-UI und `jpackage`.
+Query-Transparenz, Zero-Hit, Read-only-Statusseite) sind umgesetzt; Q3.1 ergänzt Dashboard,
+Suche und Dokumentansicht, Q3.2 Preflight/Preview/Ingest-Digest. Offen sind Modell-Manager
+und Ressourcen-Leitplanken (P4), Admin-UI und `jpackage` (P5).
 
 ---
 
@@ -1670,7 +1704,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | Warm p95: IBM 160-Fragen 130 ms, Spring 133 ms; Startup mit Modell ~10 s, dafür erster Call ohne Modelllast. |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
-| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe`, `preflight`, `preview` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); `preflight`/`preview` sind read-only; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |
+| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe`, `preflight`, `preview` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); `preflight`/`preview` sind read-only; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; read-only UI: `/`, `/status`, `/dashboard`, `/search`, `/document/{id}` |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
 | A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |
 
@@ -1885,3 +1919,44 @@ höher gewichten will, kann auf e5-small zurückwechseln.
 4. Rerank ist bereits aus (`kb.rerank.enabled=false`); keine weitere Aktion.
 
 **Commit:** `6fb13c6` (Code); Doku-Abschluss in diesem Commit.
+
+## Anhang G: Usability Q3.1/Q3.2 und Dokumentationsstruktur (2026-10-25)
+
+**Ziel.** Den Zustand der App sichtbar und bedienbar machen, ohne eine schreibende UI
+einzuführen: erst lesen und verstehen, dann Ingestion testen, dann erst Admin-Funktionen.
+
+**Umgesetzt.**
+
+| Bereich | Lieferung | Ort |
+|---|---|---|
+| Dashboard | Health, Dokumente/Chunks, Index-Lag, Embeddings, Quellen, letzte `ingestJob`-Läufe | `GET /dashboard` |
+| Suche | Query-Transparenz, Treffer je Dokument gruppiert, Zitat + Deep-Link | `GET /search` |
+| Dokument | Metadaten, Outline, Abschnitte, Anker `#Lx-Ly`, Prev/Next, `?section=`, `?lines=` | `GET /document/{id}` |
+| Preflight | read-only Discovery/Fetch/Parse/Chunk, Zähler + Fehler je Dokument | `--kb.mode=preflight` |
+| Preview | Preflight plus Heading, Zeilenbereich und Textanfang der ersten Chunks | `--kb.mode=preview` |
+| Digest | `ingest-digest` nach `batch`, auch bei Fehlern | `IngestDigestListener` |
+| Doku | Hub, Architektur, Usage, Sources, Search, Development; README verzweigt | `docs/` |
+
+**Sicherheit und Grenzen.**
+
+- Alle UI-Seiten sind read-only, ohne JavaScript/CDN, HTML-escaped; keine POST-Endpunkte.
+- `preflight`/`preview` schreiben weder Derby noch Blobs noch Lucene.
+- Der Digest wird nur im CLI-Batch-Modus gedruckt; `serve`/`stdio` bleiben stdout-sauber.
+- Deep-Links lösen auch Abschnitte jenseits des Token-Budgets auf (`?lines=Lx-Ly`).
+
+**Verifikation.**
+
+- `mvn test`: **284 Tests, 0 Fehler** (UI-MockMvc, Preflight, Digest, Ranking, Eval).
+- Manuelle Smokes: `/dashboard` READY mit Quellen und fünf Job-Zeilen; `/search` liefert
+  gruppierte Treffer und `open exact lines`; `/document/{id}?lines=` zeigt den Ziel-Chunk;
+  `preflight`/`preview` gegen `ibm-db2` read-only; `batch` druckt
+  `ingest-digest: candidates=9 ... unchanged=9 ...`.
+- Doku-Links und `git diff --check` geprüft.
+
+**Commits:** `5779abc` (Suche/Dokument-UI), `7ba2dd7` (Dashboard), `9f33cee`
+(Preflight/Preview), `dee0028` (Digest), `6fb13c6` (e5-base/Produktanker) plus jeweilige
+Docs-Commits. Doku-Struktur in diesem Commit.
+
+**Offen (bewusst):** Modell-Manager/Checksummen und Ressourcen-Leitplanken (P4), Admin-UI,
+`jpackage`, Spring-MRR-Rückweg (Dual-Embedding oder stärkeres Modell), Parser/Chunking für
+PDF-Tabellen.
