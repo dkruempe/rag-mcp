@@ -1,9 +1,16 @@
 # Qualitätsbericht: Gold-Hygiene und Korpus-Duplikate
 
+> **Historischer Stand – vor Parser-Fix/Re-Ingest.** Alle Zahlen in diesem Bericht
+> beziehen sich auf den **alten Index mit 27 617 Chunks** (146/160, 0,913/0,802).
+> Sie bleiben als Vorher-Stand gültig, sind aber **nicht** die aktuelle Baseline und
+> dürfen nicht direkt mit späteren Läufen verglichen werden.
+> **Aktuelle Baseline:** [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
+> (27 393 Chunks, 148/160, 0,925/0,817).
+
 **Stand:** 2026-10-25
 **Bezug:** [PLATFORM-PLAN.md](PLATFORM-PLAN.md) · [PDF-QUALITY.md](PDF-QUALITY.md) · [SEARCH.md](SEARCH.md)
 **Status:** umgesetzt (Commit `6986619`); nur Gold-Labels, keine Frage, kein Index und keine Gewichte geändert
-**Basis:** IBM 160, Hybrid, Top-10, aktuelle Derby-DB (27 617 Chunks)
+**Basis:** IBM 160, Hybrid, Top-10, damalige Derby-DB (27 617 Chunks, Stand vor Parser-Fix/Re-Ingest)
 
 ## 1. Ergebnis
 
@@ -71,7 +78,7 @@ Frage-IDs und Fragetexte bleiben unverändert. `ext` = `external_id`, `re` = `ti
 
 ## 3. Verbleibende Misses nach der Bereinigung
 
-Nachher: **146/160 Treffer**, 14 Misses. Alle haben einen existierenden, inhaltlich passenden Abschnitt; es wurde keine Frage entfernt.
+Nachher (alter Index, Stand vor Parser-Fix): **146/160 Treffer**, 14 Misses. Alle haben einen existierenden, inhaltlich passenden Abschnitt; es wurde keine Frage entfernt.
 
 | Frage | Ursache | Evidenz in der DB |
 |---|---|---|

@@ -4,11 +4,19 @@
 **Bezug:** [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
 **Status:** WP1 und WP2 umgesetzt/aktiv; WP3 getestet, nicht übernommen
 
+> **Historischer Snapshot (Stand vor Parser-Fix/Re-Ingest).** Die Ergebnisse unten
+> (IBM 160 0,881/0,745, Chunking-MRR 0,925, 329 Tests) sind der Stand **nach** dem
+> Multi-Heading-Split, aber **vor** Gold-Hygiene und Parser-Fix. Sie sind kein aktueller
+> Vergleichsmaßstab. **Aktuelle Baseline:**
+> [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
+> (IBM 0,925/0,817; Chunking 0,966/0,888; 350 Tests, lokal verifiziert).
+> Die historischen Tabellen bleiben unverändert.
+
 ## Ergebnis auf einen Blick
 
 | Paket | Status | Ergebnis |
 |---|---|---|
-| WP1 Chunk-Seitenbereiche | **umgesetzt/aktiv** (`d39c3bc`) | Schema v2, aktuell 27 617 Chunks, davon 26 785 mit Seiten, kein Re-Embedding |
+| WP1 Chunk-Seitenbereiche | **umgesetzt/aktiv** (`d39c3bc`) | Schema v2, damals 27 617 Chunks, davon 26 785 mit Seiten, kein Re-Embedding |
 | WP2 Layout-Split | **umgesetzt/aktiv** (`5a0169a`) | Multi-Heading-Split; IBM 160 0,825/0,704 → **0,881/0,745**, Chunking MRR 0,834 → **0,925** |
 | WP3 Budget 500 | getestet, **nicht übernommen** | Db2-Keyword 0,911 → 0,911, kein Gewinn; Default 350 |
 | WP4 Hybrid | **gelaufen** | IBM 0,881/0,745, Spring 1,000/0,903, p95 132 ms |

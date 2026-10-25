@@ -35,8 +35,8 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore (Derby/H2), Docker-Volume, Rebuild, Logs, Health, Laufzeit-Ingestion |
 | [docs/DOCKER.md](docs/DOCKER.md) | Image, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen |
 | [docs/H2-SPIKE.md](docs/H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, offene Migrationspunkte |
-| [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) | Arbeitsplan und Status für Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion |
-| [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) | Gold-Hygiene, IBM-160-Messung, Korpus-Duplikate, verbleibende Misses |
+| [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) | Arbeitsplan und Status-Snapshot für Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion (historisch) |
+| [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) | Gold-Hygiene und IBM-160-Messung auf dem alten Index (historischer Stand vor Parser-Fix), Korpus-Duplikate |
 | [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) | Read-only UI, Preflight/Digest, offene Punkte |
 | [PLAN.md](PLAN.md) | Zielbild, ADRs, Datenmodell, Qualitätsrunden, Plattformrunde, Risiken |
 
@@ -63,8 +63,8 @@ Der vertikale Pfad steht und ist gemessen:
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
   Preflight/Preview; **Docker** (non-root, `/data`-Volume, Healthcheck) und
   **Gitea-Actions** für Build/Registry-Push ([docs/DOCKER.md](docs/DOCKER.md)).
-- **Qualität:** IBM 160 nach Gold-Hygiene und Parser-Fix Recall@10 **0,919** /
-  MRR@10 **0,811** (strict 0,894/0,795); Spring 30 1,000/0,903;
+- **Qualität:** IBM 160 nach Gold-Hygiene, Parser-Fix und CICS-Alias Recall@10 **0,925** /
+  MRR@10 **0,817** (strict 0,900/0,801); Spring 30 1,000/0,903;
   Chunking-Regressionsset (29 Fragen) 0,966/**0,888**. Die frühere
   Layout-Messung bleibt 0,881/0,745
   ([docs/PDF-QUALITY.md](docs/PDF-QUALITY.md)).
@@ -74,7 +74,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
   Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
   Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
-- **Tests:** 346, 0 Fehler.
+- **Tests:** 350, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -189,12 +189,12 @@ bei PDFs zusätzlich `pages` mit `from`/`to`, in der UI als `S. 1764-1764`.
 `product` setzen (`db2`, `cics`, `cobol`, `zos`, `spring-boot`), damit Filter,
 Produktanker und Doc-Cap greifen.
 
-Aktuelle Messung (IBM 160, Hybrid, Top-10, nach Gold-Hygiene und Parser-Fix):
-**Recall 0,919 / MRR 0,811**, strict 0,894/0,795, p95 135 ms; Spring 30:
-1,000/0,903. Kategorien: identifier 0,958/0,907, en-natural 0,915/0,759,
+Aktuelle Messung (IBM 160, Hybrid, Top-10, nach Gold-Hygiene, Parser-Fix und CICS-Alias):
+**Recall 0,925 / MRR 0,817**, strict 0,900/0,801, p95 140 ms; Spring 30:
+1,000/0,903. Kategorien: identifier 0,958/0,907, en-natural 0,927/0,771,
 de-paraphrase 0,867/0,799. Das Chunking-Regressionsset (29 Fragen zu
 Tabellen, Code, Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings)
-liegt bei **0,966/0,888**, p95 167 ms. Der Spring-Rückgang gegenüber e5-small
+liegt bei **0,966/0,888**, p95 180 ms. Der Spring-Rückgang gegenüber e5-small
 (0,933) ist ein dokumentierter Tradeoff.
 
 Die **reine Layout-Messung** vor der Gold-Hygiene bleibt **0,881/0,745** (strict
@@ -277,7 +277,7 @@ kb:
   ingest:
     chunk-tokens: 350
     drop-boilerplate: true      # IBM-TOC/Notices/Index/Preface auslassen
-    pdf-layout: true            # Multi-Heading-Split; Default, IBM 0,919/0,811
+    pdf-layout: true            # Multi-Heading-Split; Default, IBM 0,925/0,817
   rerank:
     enabled: false              # Cross-Encoder, gemessen negativ
   preflight:
@@ -318,7 +318,7 @@ mvn test
 mvn package
 ```
 
-334 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+350 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -332,7 +332,7 @@ Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 - Spring-MRR 0,903 statt 0,933 mit e5-small (bewusster Tradeoff).
 - PDF-Layout ist Default (`kb.ingest.pdf-layout=true`); der Multi-Heading-Split füllt
   zuvor leere Abschnitte und hob IBM 160 auf 0,881/0,745 (nach Gold-Hygiene und
-  Parser-Fix **0,919/0,811**). Der frühere Single-Heading-Split war flach (0,911 → 0,910);
+  Parser-Fix **0,925/0,817**). Der frühere Single-Heading-Split war flach (0,911 → 0,910);
   Budget 500 ebenfalls ohne Gewinn (0,911 → 0,911), Default bleibt 350. Analyse:
   [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md).
 - Kein Scheduler im Prozess; Ingestion über `batch` oder guarded `kb_ingest` im

@@ -45,7 +45,7 @@ Derby-spezifischen Typen im Kern (`GENERATED ALWAYS AS IDENTITY`, `CLOB`, `BOOLE
 | `DatabaseBootstrap` | Batch-Schema fest auf `schema-derby.sql` | **umgesetzt:** Produktname erkennen, `schema-h2.sql` wählen; `schema.sql` geteilt |
 | `BackupService` | `SYSCS_UTIL.SYSCS_BACKUP_DATABASE` | **umgesetzt:** H2 `BACKUP TO '<dir>'`, Archiv `kb.zip` |
 | `KbRuntime` | setzt Derby-Systemproperties und `derby/`-Verzeichnis | **umgesetzt:** nur bei Derby-URL setzen |
-| Tests | `KbIntegrationTest` nutzt Derby-Memory | **umgesetzt:** H2-Schema-/Bootstrap-/Store-/Batch-Smoke; Gesamtlauf 334 Tests |
+| Tests | `KbIntegrationTest` nutzt Derby-Memory | **umgesetzt:** H2-Schema-/Bootstrap-/Store-/Batch-Smoke; Gesamtlauf 334 Tests (Stand des Spikes) |
 | `KbInstanceLock` | schützt `KB_HOME`, nicht die DB | **bleibt nötig** (Lucene `write.lock`) |
 | Seeds | `SYSIBM.SYSDUMMY1` ist Derby-spezifisch | **umgesetzt:** portables `VALUES (0)` |
 | Health/Texte | „Derby“ in Meldungen | nicht separat geprüft |

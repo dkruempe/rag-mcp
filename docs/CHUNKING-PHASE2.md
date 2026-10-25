@@ -4,6 +4,14 @@
 **Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
 **Status:** WP1 und WP2 aktiv; WP3 negativ und nicht übernommen
 
+> **Historischer Snapshot (Stand vor Parser-Fix/Re-Ingest).** Die Messwerte in diesem
+> Dokument (IBM 160 0,881/0,745, Chunking-MRR 0,925) und der Teststand (329 Tests) sind
+> der Stand **nach** dem Multi-Heading-Split, aber **vor** Gold-Hygiene und Parser-Fix.
+> Sie sind kein aktueller Vergleichsmaßstab. **Aktuelle Baseline:**
+> [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
+> (IBM 0,925/0,817; Chunking 0,966/0,888; 350 Tests, lokal verifiziert).
+> Die historischen Tabellen bleiben unverändert.
+
 ## 1. Ausgangslage
 
 Phase 1 hat drei Dinge gebracht:

@@ -6,7 +6,7 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 346 Tests)
+mvn test                    # kompletter Testlauf (derzeit 350 Tests)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 
@@ -166,7 +166,7 @@ KB_HOME=./data java -jar target/kb.jar \
 
 Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
 0,966 Recall / 0,834 MRR, p95 169 ms. Aktuell nach Parser-Fix:
-**0,966/0,888**, p95 167 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
+**0,966/0,888**, p95 180 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
 ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorien,
 Boilerplate-Filter, Layout-Extraktor und die PDF-Analyse:
 [SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),
@@ -242,11 +242,16 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
 - Runde 4: e5-base + Produktanker (0,705), Cross-Encoder negativ.
 - Phase 1 Chunking/Parser: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter, Layout-Extraktor
   (später Default); Details in [PLAN.md Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
-- Phase 2 Chunking/Parser: WP1 Chunk-Seitenbereiche aktiv (Schema v2, 26 785/27 617 Chunks);
-  WP2 **Multi-Heading-Split aktiv** (IBM 0,881/0,745, Chunking MRR 0,925); der frühere
-  Single-Heading-Split war flach (0,911 → 0,910), WP3 Budget 500 ohne Gewinn. Details in
+- Phase 2 Chunking/Parser: WP1 Chunk-Seitenbereiche aktiv (Schema v2, damals 26 785/27 617
+  Chunks; aktuell nach Parser-Fix 26 561/27 393); WP2 **Multi-Heading-Split aktiv**
+  (IBM 0,881/0,745, Chunking MRR 0,925); der frühere Single-Heading-Split war flach
+  (0,911 → 0,910), WP3 Budget 500 ohne Gewinn. Details in
   [PLAN.md Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25) und
   [PDF-QUALITY.md](PDF-QUALITY.md).
+- Parser-Fix- und Alias-Runde: Kopf-/Fußzeilen im Layout-Pfad und absolute Seitennummern;
+  Re-Ingest 27 393 Chunks, CICS-Alias `concurrent tasks → MXT`, IBM 160
+  **0,925/0,817**, Chunking 0,966/0,888. Details in
+  [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
 - Plattform-/Qualitätsrunde: Gold-Hygiene (19 Labels, IBM 0,881/0,745 → **0,913/0,802**,
   0 Fragen entfernt), Duplikat-Report (0 exakte Korpus-Duplikate), optionale H2-Implementierung,
   Docker/Gitea. Details in [PLAN.md Anhang J](../PLAN.md#anhang-j-plattform--und-qualitätsrunde-2026-10-25),

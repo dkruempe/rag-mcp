@@ -27,8 +27,8 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [OPERATIONS.md](OPERATIONS.md) | Backup/Restore (Derby/H2), Docker-Volume, Rebuild, Logs, Health, Laufzeit-Ingestion, Restore-Drill | Betrieb |
 | [DOCKER.md](DOCKER.md) | Image bauen, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen | Betrieb, Entwicklung |
 | [H2-SPIKE.md](H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, Entscheidung und offene Punkte | Architektur, Betrieb |
-| [PLATFORM-PLAN.md](PLATFORM-PLAN.md) | Status der Plattform- und Qualitätsrunde: Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion | Entwicklung |
-| [QUALITY-REPORT.md](QUALITY-REPORT.md) | Gold-Hygiene, IBM-160-Metriken, Korpus-Duplikate, verbleibende Misses | Entwicklung, Qualität |
+| [PLATFORM-PLAN.md](PLATFORM-PLAN.md) | Status-Snapshot der Plattform- und Qualitätsrunde (historisch, vor Parser-Fix): Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion | Entwicklung |
+| [QUALITY-REPORT.md](QUALITY-REPORT.md) | Gold-Hygiene und IBM-160-Metriken auf dem alten Index (historisch, vor Parser-Fix), Korpus-Duplikate | Entwicklung, Qualität |
 | [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit | Produkt, Entwicklung |
 | [../PLAN.md](../PLAN.md) | Zielbild, Architekturentscheidungen, Datenmodell, Qualitätsrunden, Risiken | Architektur, Entwicklung |
 
@@ -77,8 +77,8 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
 - Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit H2-Default,
   Gitea-Actions für Test/Build/Registry-Push.
-- Qualität: IBM 160 nach Gold-Hygiene und Parser-Fix Recall@10 **0,919** /
-  MRR@10 **0,811** (strict 0,894/0,795); Spring 30 1,000/0,903;
+- Qualität: IBM 160 nach Gold-Hygiene, Parser-Fix und CICS-Alias Recall@10 **0,925** /
+  MRR@10 **0,817** (strict 0,900/0,801); Spring 30 1,000/0,903;
   Chunking-Regressionsset (29 Fragen) 0,966/**0,888**. Frühere Layout-Messung:
   0,881/0,745.
 - Chunking: IBM-Boilerplate-Filter aktiv; Chunk-Seitenbereiche aktiv (Schema v2, `pages`
@@ -86,6 +86,6 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
   ohne Gewinn und aus ([Details](PDF-QUALITY.md), [Phase 2](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
 - Korpus: 0 exakte Dokument-Duplikate, 0 dokumentübergreifende Chunk-Duplikate; drei
   Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitim.
-- Tests: **334**, 0 Fehler.
+- Tests: **350**, 0 Fehler.
 
 Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).

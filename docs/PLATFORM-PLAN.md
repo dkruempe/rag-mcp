@@ -5,17 +5,25 @@
 **Status:** A, B, C, E umgesetzt; D als Workflow umgesetzt, Registry-Push ungetestet;
 bge-m3 zurückgestellt.
 
+> **Historischer Snapshot der Plattform-/Qualitätsrunde (Stand vor Parser-Fix/Re-Ingest).**
+> Die Qualitätswerte (IBM 160 0,913/0,802) und der Teststand (334 Tests) gelten für den
+> damaligen Stand, nicht für die aktuelle Baseline. **Aktuelle Baseline:**
+> [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
+> (27 393 Chunks, IBM 0,925/0,817; Chunking 0,966/0,888; 350 Tests, lokal verifiziert).
+> Der Gold-Hygiene-Bericht bleibt als Vorher-Stand erhalten:
+> [QUALITY-REPORT.md](QUALITY-REPORT.md).
+
 ## Ergebnis auf einen Blick
 
 | Punkt | Status | Ergebnis |
 |---|---|---|
-| A1 Gold-Hygiene | **umgesetzt** (`6986619`) | 19 Labels, 0 Fragen entfernt, IBM 160 **0,913/0,802** (strict 0,888/0,786) |
+| A1 Gold-Hygiene | **umgesetzt** (`6986619`) | 19 Labels, 0 Fragen entfernt, IBM 160 **0,913/0,802** (strict 0,888/0,786) – Stand vor Parser-Fix |
 | A2 Korpus-Bereinigung | **umgesetzt** | 0 exakte Dokument-/Cross-Dokument-Chunk-Duplikate; 3 Intra-Dokument-Paare in Doc 101 (`SNAPDB`) |
 | B H2 optional | **umgesetzt** (`699f0f1`) | H2 2.3.232; `KB_DB_URL`; Derby bleibt Default; keine Datenmigration |
 | C Docker | **umgesetzt** (`20eef55`) | Multi-Stage, UID 10001, `/data`, Port 8080, Healthcheck, Compose mit H2 |
 | D Gitea Registry | **Workflow umgesetzt** | Test/Build immer, Login/Push nur mit `vars.REGISTRY` + Secrets; lokal nicht gebaut |
 | E Laufzeit-Ingestion | **umgesetzt** | `kb_ingest` im `serve`-JVM, serialisiert, Audit-Log; Docker aktiviert |
-| Tests | **grün** | 334 Tests, 0 Fehler |
+| Tests | **grün** | 334 Tests, 0 Fehler (damaliger Stand) |
 
 ## Ziel
 
@@ -34,7 +42,7 @@ bge-m3 bleibt zurückgestellt: 2,5–4× langsamer, p95-Risiko > 150 ms.
 
 **Status: umgesetzt** (Commit `6986619`). Ergebnis: 19 Labels korrigiert, 0 Fragen entfernt,
 Fragetexte unverändert. IBM 160 **0,881/0,745 → 0,913/0,802** (strict 0,856/0,728 →
-0,888/0,786). Kategorien: identifier 0,958/0,934, en-natural 0,902/0,728,
+0,888/0,786); Stand vor Parser-Fix/Re-Ingest. Kategorien: identifier 0,958/0,934, en-natural 0,902/0,728,
 de-paraphrase 0,867/0,795. Details: [QUALITY-REPORT.md](QUALITY-REPORT.md).
 
 - Mehrdeutige Gold-Abschnitte akzeptieren beide autoritativen Handbücher

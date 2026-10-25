@@ -2,7 +2,16 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
-**Status:** Multi-Heading-Split aktiv; Parser-Folgefixes und Re-Ingest am 2026-10-25 abgeschlossen (IBM 0,919/0,811; Chunking 0,966/0,888)
+**Status:** Multi-Heading-Split aktiv; Parser-Folgefixes, Re-Ingest und CICS-Alias am 2026-10-25 abgeschlossen (IBM 0,925/0,817; Chunking 0,966/0,888)
+
+> **Aktuelle Baseline: §10.4** – nach Parser-Fix, Re-Ingest und CICS-Alias (27 393 Chunks):
+> IBM 160 **0,925/0,817** (strict 0,900/0,801), Chunking 29 **0,966/0,888**
+> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 350 Tests, 0 Fehler
+> (lokal verifiziert). Die Abschnitte §2–§8 und §10.1–§10.3 sind historische
+> Zwischenstände (vor Gold-Hygiene bzw. vor Parser-Fix) und bleiben als Vorher-Stand
+> erhalten; sie sind kein aktueller Vergleichsmaßstab. Der Gold-Hygiene-Bericht
+> beschreibt den noch älteren Index: [QUALITY-REPORT.md](QUALITY-REPORT.md)
+> (historisch, 27 617 Chunks).
 
 ## 1. Frage
 
@@ -80,6 +89,9 @@ Dokument-Recall-Fehler.
 
 ## 5. Ergebnis (2026-10-25, Hybrid, Top-10)
 
+**Historischer Zwischenstand:** nach Multi-Heading-Split, **vor Gold-Hygiene und
+Parser-Fix**. Aktuelle Baseline: [§10.4](#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
+
 ### IBM 160
 
 | Metrik | Wert |
@@ -140,7 +152,7 @@ Spring bleibt unverändert. Der Korpus ist strukturell sauber; der Fix wirkt dor
 | Chunking 29 | 0,966 / 0,834 | 0,966 / **0,925** |
 | Spring 30 | 1,000 / 0,903 | 1,000 / 0,903 |
 
-`mvn test`: **329 Tests, 0 Fehler**. Die Rohberichte liegen unter
+Damaliger Teststand: `mvn test` **329 Tests, 0 Fehler**. Die Rohberichte liegen unter
 `data/eval/layout-all-ibm`, `data/eval/layout-all-chunking` und `data/eval/layout-all-spring`.
 
 ## 6. Verworfene Varianten
@@ -172,6 +184,11 @@ Der **Multi-Heading-Split** ist die erfolgreiche Variante.
   Seitensplitting.
 
 ## 8. Reproduktion
+
+**Historischer Layout-Lauf (vor Parser-Fix).** Die Befehle unten erzeugen die
+`layout-all-*`-Berichte. Die aktuelle Baseline (§10.4) nutzt dieselben Schritte mit
+korrigiertem Parser und den Ausgabeverzeichnissen `data/eval/parser-fix-ibm`,
+`parser-fix-chunking` und `parser-fix-spring`.
 
 ```bash
 # 1) Alle IBM-Quellen mit Layout-Parser neu ingestieren (Default ist bereits true)
@@ -217,7 +234,10 @@ gestoppt sein. Rollback: `--kb.ingest.pdf-layout=false`, Neu-Ingest mit
 | `e3c3688` | Chunking-Set und Boilerplate-Filter |
 | `1e00af3` | Doku zum Heading-Kontext-Embedding (negativ) |
 
-## 10. Folgeanalyse 2026-10-25 (vor Re-Ingest)
+## 10. Folgeanalyse 2026-10-25 (Parser-Fix und Re-Ingest)
+
+**§10.1–§10.3** beschreiben den Befund **vor** dem Re-Ingest und bleiben als
+Vorher-Stand erhalten. **§10.4 ist die aktuelle Baseline.**
 
 ### 10.1 Kopf- und Fußzeilen im aktiven Layout-Pfad
 
@@ -278,35 +298,50 @@ Basis: `data/eval/gold-clean-final` (IBM 160) und
   nicht in den Top-10.
 - Kopf-/Fußzeilen waren im alten Index noch enthalten.
 
-### 10.4 Ergebnis nach Re-Ingest (2026-10-25)
+### 10.4 Ergebnis nach Re-Ingest (2026-10-25): aktuelle Baseline
+
+**Dies ist der aktuelle Vergleichsmaßstab.** Alle früheren Zahlen (u. a.
+[QUALITY-REPORT.md](QUALITY-REPORT.md) mit 27 617 Chunks) sind historische
+Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (350 Tests, 0 Fehler)
+verifiziert; eine unabhängige CI-Verifikation wird nicht behauptet.
 
 Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:
 
-- **27.393 Chunks** (vorher 27.617).
+- **27.393 Chunks** (vorher 27.617, alter Index).
 - `db2_commands_115.pdf`: **0 Chunks** mit der alten Footer-Zeile
   `IBM Db2 V11.5: Command Reference` (vorher 571 von 1.888).
 - `applheapsz - Application heap size`: **2 Chunks** (vorher 0).
 - `db2_config_param_115.pdf`: **544 Chunks** (vorher 506), weil die
   Seitenzuordnung wieder stimmt.
 
-| Korpus | vorher | nachher |
+| Korpus | vorher (alter Index) | nachher (aktuelle Baseline) |
 |---|---|---|
-| IBM 160 | 0,913 / 0,802 | **0,919 / 0,811** |
-| IBM 160 strict | 0,888 / 0,786 | **0,894 / 0,795** |
+| IBM 160 | 0,913 / 0,802 | **0,925 / 0,817** |
+| IBM 160 strict | 0,888 / 0,786 | **0,900 / 0,801** |
 | Chunking 29 | 0,966 / 0,925 | 0,966 / **0,888** |
 | Chunking 29 strict | 0,966 / 0,885 | 0,966 / **0,848** |
 
-IBM: 147/160 Treffer. Zwei Fragen neu getroffen
-(`db2-cfg-applheapsz`, `db2-sec-rcac-rules`), eine neu verloren
-(`cics-mxt`, Platz 9 → Miss). Alle **13 verbleibenden** IBM-Misses haben
-Chunks in der erwarteten Sektion. Es sind damit Retrieval-/Ranking-Fälle, keine
-leeren oder falsch zugeordneten Abschnitte.
+Rohberichte: `data/eval/parser-fix-cics-alias-ibm/`,
+`parser-fix-cics-alias-chunking/`, `parser-fix-spring/`. Spring 30 bleibt
+unverändert bei 1,000/0,903 (p95 132 ms); IBM p95 140 ms, Chunking p95 180 ms.
 
-Chunking: Recall unverändert, MRR sinkt um 0,037 durch reine Rangwechsel
+IBM: 148/160 Treffer. Gegenüber dem alten Index drei Fragen neu getroffen
+(`db2-cfg-applheapsz`, `db2-sec-rcac-rules`, `cics-mxt`), keine verloren.
+`cics-mxt` war nach dem Re-Ingest zunächst verloren (`Platz 9 → Miss`); die
+produktbezogene Alias-Ergänzung `concurrent tasks → MXT` brachte den Abschnitt
+zurück auf Rang 1, ohne andere Fragen zu verändern. Alle **12 verbleibenden**
+IBM-Misses haben Chunks in der erwarteten Sektion. Es sind damit
+Retrieval-/Ranking-Fälle, keine leeren oder falsch zugeordneten Abschnitte.
+
+Chunking: Recall unverändert, MRR sinkt um 0,037 durch drei Rangwechsel
 (`chunk-db2-lock-modes` 1 → 2, `chunk-db2-explain-tables` 1 → 2,
-`chunk-cobol-file-status` 3 → 4). Kein Inhalt ging verloren; die Ursache ist
+`chunk-cobol-file-status` 3 → 4). Bei den ersten beiden rückt eine weniger
+passende Nachbarsektion vor; der richtige Abschnitt bleibt jeweils in den
+Top-10. `chunk-cobol-file-status` ist ein harmloser Sibling-Shift ohne
+Score-Änderung der Gold-Chunks. Kein Inhalt ging verloren; die Ursache ist
 Ranking, nicht Chunking. Der Footer-Fix wird deshalb beibehalten.
 
-Nächste Hebel: `cics-mxt` (MXT/MAXTASK-Synonym), die verbleibenden
-Retrieval-Misses mit vorhandenen Chunks und die drei Chunking-Rangwechsel.
+Nächste Hebel: die verbleibenden Retrieval-Misses mit vorhandenen Chunks und
+die drei Chunking-Rangwechsel. Der `cics-mxt`-Fall ist durch die
+produktbezogene CICS-Alias-Ergänzung gelöst.
 Chunk-Größe und Ranking-Parameter bleiben unverändert.

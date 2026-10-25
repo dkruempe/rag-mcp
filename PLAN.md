@@ -1,6 +1,6 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 2.2 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2, Plattform-/Qualitätsrunde); MRR-Ziel 0,70 mit e5-base und Produktankern übertroffen (**0,802** nach Gold-Hygiene, 0,745 nach Layout); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split aktiv**; **H2 2.3.232 optional** (Derby Default), **Docker/Gitea** und Laufzeit-Ingestion über `kb_ingest`; 334 Tests, 0 Fehler; Restpunkte in Anhang A/F/G/H/I/J
+**Version:** 2.2 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2, Plattform-/Qualitätsrunde, Parser-Folgefix); MRR-Ziel 0,70 mit e5-base und Produktankern übertroffen (**0,817** nach Gold-Hygiene, Parser-Fix und CICS-Alias, 0,745 nach Layout); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split aktiv**; **H2 2.3.232 optional** (Derby Default), **Docker/Gitea** und Laufzeit-Ingestion über `kb_ingest`; 350 Tests, 0 Fehler; Restpunkte in Anhang A/F/G/H/I/J
 **Arbeitstitel:** `kb` (Knowledge Base)
 **Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/DOCKER.md](docs/DOCKER.md) · [docs/H2-SPIKE.md](docs/H2-SPIKE.md) · [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) · [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25) · [Anhang I](#anhang-i-chunkingparser-phase-2-2026-10-25) · [Anhang J](#anhang-j-plattform--und-qualitätsrunde-2026-10-25)
 
@@ -8,6 +8,13 @@
 > das ausdrücklich als **Ist-Stand** oder **offen** daneben. Anhang A listet alle bekannten
 > Abweichungen zwischen Plan und Implementierung. Der Plan ist kein Fortschrittsbericht:
 > Ein erfülltes Akzeptanzkriterium wird hier nicht automatisch als „fertig“ markiert.
+
+> **Aktuelle Baseline (Stand 2026-10-25 nach Parser-Fix/Re-Ingest):**
+> 27 393 Chunks, IBM 160 **0,925/0,817** (strict 0,900/0,801), Chunking 29
+> **0,966/0,888**, Spring 30 **1,000/0,903**, 350 Tests.
+> Frühere Zahlen in diesem Plan (27 617 Chunks, 0,913/0,802, 0,881/0,745,
+> 334/329 Tests) sind historische Zwischenstände. Maßgeblich ist
+> [docs/PDF-QUALITY.md §10.4](docs/PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
 
 ---
 
@@ -1179,8 +1186,9 @@ Single-Heading-Split gebaut; er blieb flach. Erst der **Multi-Heading-Split** f�
 leeren Abschnitte und brachte den Gewinn.
 
 **Phase 2 (2026-10-25, Ergebnis).** WP1 ist aktiv: Schema v2 mit
-`chunk.page_from/page_to`; aktuell **26 785 von 27 617** Chunks mit Seitenbereich,
-`pages` in `kb_search` und UI (`S. 1764-1764`), ohne Re-Embedding. **WP2 ist aktiv:**
+`chunk.page_from/page_to`; Stand vor Parser-Fix **26 785 von 27 617** Chunks mit
+Seitenbereich, nach Parser-Fix **26 561 von 27 393**, `pages` in `kb_search` und UI
+(`S. 1764-1764`), ohne Re-Embedding. **WP2 ist aktiv:**
 Der Multi-Heading-Split teilt eine Seite an jedem Outline-Heading; IBM 160 stieg von
 0,825/0,704 auf **0,881/0,745**, das Chunking-Set von MRR 0,834 auf **0,925**, Spring
 blieb 1,000/0,903. Der frühere Single-Heading-Split (**0,911 → 0,910**) war flach und ist
@@ -1682,9 +1690,10 @@ gestoppt. Docker aktiviert `kb_ingest` über `KB_ADMIN_ENABLED=true`.
 code 6, error 4, multi-page 5, syntax 6, heading 1) als Regressionsset für Chunker und
 Parser. Jede Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl. Ein Lauf mit
 ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird separat ausgewiesen.
-Aktueller Gold-Stand (Hybrid, Top-10, nach Gold-Hygiene): IBM 160 **0,913/0,802**
-(strict 0,888/0,786), Chunking 29 0,966/0,925, Spring 30 1,000/0,903.
-Der aktuelle Testlauf umfasst **334 Tests, 0 Fehler**; darunter Derby- und H2-Schema-/
+Aktueller Gold-Stand (Hybrid, Top-10, nach Gold-Hygiene, Parser-Fix und CICS-Alias): IBM 160
+**0,925/0,817** (strict 0,900/0,801), Chunking 29 0,966/0,888, Spring 30
+1,000/0,903. Historischer Stand vor dem Parser-Fix: 0,913/0,802 bzw. 0,966/0,925.
+Der aktuelle Testlauf umfasst **350 Tests, 0 Fehler**; darunter Derby- und H2-Schema-/
 Store-Tests.
 
 ---
@@ -1877,9 +1886,10 @@ Phase-1-Baseline 0,966 Recall / 0,834 MRR bei p95 169 ms. IBM-Boilerplate-Filter
 standardmäßig aktiv (30 382 → 28 613 Chunks, IBM 160 damals neutral bei 0,825/0,704).
 Linien-Heuristiken wurden verworfen (Db2-Subset 0,835 → 0,810).
 
-Phase 2 hat **WP1 aktiviert**: Schema v2 mit `chunk.page_from/page_to`, aktuell
-**26 785 von 27 617** Chunks mit Seiten, `pages` in `kb_search` und `S. 1764-1764` in der
-UI; kein Re-Embedding, nur Index-Rebuild. **WP2 ist aktiv:** Der Multi-Heading-Split teilt
+Phase 2 hat **WP1 aktiviert**: Schema v2 mit `chunk.page_from/page_to`, Stand vor
+Parser-Fix **26 785 von 27 617** Chunks mit Seiten (aktuell 26 561/27 393), `pages` in
+`kb_search` und `S. 1764-1764` in der UI; kein Re-Embedding, nur Index-Rebuild.
+**WP2 ist aktiv:** Der Multi-Heading-Split teilt
 eine Seite an jedem Outline-Heading und füllt die zuvor leeren Abschnitte. IBM 160
 **0,825/0,704 → 0,881/0,745**, Chunking MRR **0,834 → 0,925**, Spring unverändert
 1,000/0,903; p95 132 ms, **329 Tests, 0 Fehler**. Der frühere Single-Heading-Split war
@@ -2271,7 +2281,7 @@ vollständigen IBM-Korpus und dem Chunking-Set.
 
 | Paket | Status | Ergebnis |
 |---|---|---|
-| WP1 Chunk-Seitenbereiche | **umgesetzt/aktiv** (`d39c3bc`) | Schema v2, aktuell 26 785/27 617 Chunks mit Seiten, `pages` in MCP/UI |
+| WP1 Chunk-Seitenbereiche | **umgesetzt/aktiv** (`d39c3bc`) | Schema v2, Stand vor Parser-Fix 26 785/27 617 Chunks mit Seiten; aktuell 26 561/27 393, `pages` in MCP/UI |
 | WP2 Layout-Split | **umgesetzt/aktiv** (`5a0169a`) | Multi-Heading-Split; IBM 160 0,825/0,704 → **0,881/0,745**, Chunking MRR 0,834 → **0,925** |
 | WP3 Budget 500 | getestet, **nicht übernommen** | Db2-Keyword 0,911 → 0,911, kein Gewinn |
 | WP4 Hybrid | **gelaufen** | IBM 0,881/0,745, Spring 1,000/0,903, p95 132 ms |
@@ -2285,7 +2295,8 @@ vollständigen IBM-Korpus und dem Chunking-Set.
   neueren Version als das Binary.
 - **Bestand zum Migrationszeitpunkt:** **27 781 von 28 613** Chunks mit Seiten; der Rest
   blieb `null` (u. a. HTML-Quellen ohne Seitenmetadaten). Nach dem vollständigen
-  Layout-Re-Ingest: **27 617 Chunks, davon 26 785 mit Seiten**.
+  Layout-Re-Ingest (historisch): **27 617 Chunks, davon 26 785 mit Seiten**; nach dem
+  Parser-Fix-Re-Ingest aktuell **27 393 Chunks, davon 26 561 mit Seiten**.
 - **Kein Chunk-Hash-Change, kein Re-Embedding.** Der Lucene-Index muss neu gebaut werden
   (`--kb.mode=rebuild-index`), damit die StoredFields sichtbar sind.
 - **Sichtbarkeit:** `SearchHit`, Lucene-StoredFields, MCP `kb_search`
@@ -2352,7 +2363,9 @@ Embedding/Chunking (COBOL-Dokumentfehler, semantische Fragen), nicht dieser Pars
 **Nachtrag (Gold-Hygiene, 2026-10-25):** Die Anhang-I-Zahlen bleiben der Layout-Stand
 (0,881/0,745). Nach der Label-Bereinigung (Anhang J) steht IBM 160 bei **0,913/0,802**
 (strict 0,888/0,786); Chunking 0,966/0,925 und Spring 1,000/0,903 bleiben. Der Testlauf
-umfasst inzwischen **334 Tests**.
+umfasste damals **334 Tests**. Nach dem Parser-Fix/Re-Ingest liegt die aktuelle Baseline
+bei **0,925/0,817** (Chunking 0,966/0,888) und **350 Tests**; maßgeblich ist
+[PDF-QUALITY.md §10.4](docs/PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
 
 ## Anhang J: Plattform- und Qualitätsrunde (2026-10-25)
 
@@ -2379,9 +2392,10 @@ Der vorherige Doku-Stand ist `3bda58b`.
 - Änderungen sind **label-only**: beide autoritativen COBOL-Handbücher akzeptiert, falsche
   Headings korrigiert, zFS-Nummern-Duplikat (8.26/8.27) akzeptiert. Keine Gewichte, kein
   Index, keine Chunk-Größe geändert.
-- **Duplikate:** 112 Dokumente, 0 identische `document.content_hash`; 27 617 Chunks, 0
-  dokumentübergreifende `chunk_hash`-Gruppen; 3 Intra-Dokument-Paare in Dokument 101
-  (`SNAPDB`), wiederholte Tabellenzeilen. Near-Duplicates über Handbücher sind legitim und
+- **Duplikate:** 112 Dokumente, 0 identische `document.content_hash`; aktuell 27 393
+  Chunks (vor Parser-Fix 27 617), 0 dokumentübergreifende `chunk_hash`-Gruppen; 3
+  Intra-Dokument-Paare in Dokument 101 (`SNAPDB`), wiederholte Tabellenzeilen.
+  Near-Duplicates über Handbücher sind legitim und
   wurden nicht gelöscht.
 - 14 verbleibende Misses haben einen existierenden Abschnitt in der DB; zwei betreffen
   leere Spezialabschnitte (`cics-return-immediate`, `db2-cfg-applheapsz`) und sind
