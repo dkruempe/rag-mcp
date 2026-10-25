@@ -386,7 +386,11 @@ public class KbToolCatalog {
         int index = 1;
         for (SearchHit hit : result.hits()) {
             text.append("\n").append(index++).append(". ").append(hit.title())
-                    .append(" ").append(hit.citation()).append("\n");
+                    .append(" ").append(hit.citation());
+            if (hit.hasPages()) {
+                text.append(" S. ").append(hit.pageRange());
+            }
+            text.append("\n");
             if (hit.headingPath() != null && !hit.headingPath().isBlank()) {
                 text.append("   ").append(hit.headingPath()).append("\n");
             }
@@ -436,9 +440,24 @@ public class KbToolCatalog {
         map.put("snippet", hit.snippet());
         map.put("heading_path", hit.headingPath());
         map.put("lines", Map.of("start", hit.lineStart(), "end", hit.lineEnd()));
+        map.put("pages", pageRange(hit));
         map.put("citation", hit.citation());
         map.put("highlight_spans", highlightSpans(hit.snippet(), query));
         return map;
+    }
+
+    /**
+     * Structured page range of a hit. Null when the source is not paginated, so
+     * clients can distinguish "unknown" from a real page number.
+     */
+    private static Map<String, Object> pageRange(SearchHit hit) {
+        if (!hit.hasPages()) {
+            return null;
+        }
+        Map<String, Object> pages = new LinkedHashMap<>();
+        pages.put("from", hit.pageFrom());
+        pages.put("to", hit.pageTo());
+        return pages;
     }
 
     /**

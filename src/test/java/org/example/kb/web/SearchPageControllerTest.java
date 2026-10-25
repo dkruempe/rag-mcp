@@ -39,7 +39,7 @@ class SearchPageControllerTest {
     void rendersSharedShellAndPreservesEveryFilter() throws Exception {
         SearchHit hit = new SearchHit(10, 1, "CICS Guide", "https://example.test/cics",
                 "cics", "6.1", "PUBLIC_WEB", "IBM_INTERNAL", "en", "Setup", 0.91,
-                "A CICS startup passage.", 10, 12);
+                "A CICS startup passage.", 10, 12, 412, 415);
         when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
                 "cics start", "cics start transaction", List.of(hit), 12, 1, true, "hybrid",
                 Instant.parse("2026-10-25T10:00:00Z")));
@@ -91,6 +91,7 @@ class SearchPageControllerTest {
         assertThat(html).contains("<dt>Retrieval time</dt>");
         assertThat(html).contains("2026-10-25T10:00:00Z");
         assertThat(html).contains("More matches exist than were returned.");
+        assertThat(html).contains("lines 10-12 &middot; S. 412-415");
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(searchService).search(captor.capture());
@@ -144,6 +145,8 @@ class SearchPageControllerTest {
         assertThat(html).contains("title=\"Rank 3\">#3</span>");
         assertThat(html).contains("score 0.91");
         assertThat(html).contains("lines 10-12");
+        // Page ranges are optional: hits without page metadata show no "S." badge.
+        assertThat(html).doesNotContain("S. ");
 
         assertThat(html).contains("[1:L10-L12]");
         assertThat(html).contains("[1:L20-L22]");

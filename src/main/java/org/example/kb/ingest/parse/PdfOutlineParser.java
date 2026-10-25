@@ -295,11 +295,58 @@ final class PdfOutlineParser {
                 continue;
             }
             Draft draft = drafts.get(owner - 1);
-            List<NormBlock> merged = new ArrayList<>(draft.blocks.size() + blocks.size());
-            merged.addAll(draft.blocks);
-            merged.addAll(blocks);
-            draft.blocks = List.copyOf(merged);
+            int headingBlock = draft.pageFrom == page
+                    ? findHeadingBlock(blocks, draft.heading)
+                    : -1;
+            if (headingBlock > 0 && page > 1) {
+                int previousOwner = ownerByPage[page - 1];
+                if (previousOwner > 0) {
+                    appendBlocks(drafts.get(previousOwner - 1), blocks.subList(0, headingBlock));
+                }
+                appendBlocks(draft, blocks.subList(headingBlock, blocks.size()));
+                continue;
+            }
+            appendBlocks(draft, blocks);
         }
+    }
+
+    /**
+     * A section that starts in the middle of a page owns only the text from its
+     * heading onward. The layout parser marks headings explicitly; without the
+     * split the previous section's tail (often a code example) pollutes the new
+     * section and its chunks.
+     */
+    private static int findHeadingBlock(List<NormBlock> blocks, String heading) {
+        if (blocks == null || blocks.isEmpty() || heading == null || heading.isBlank()) {
+            return -1;
+        }
+        String expected = TextNormalizer.normalizeProse(heading).toLowerCase(Locale.ROOT);
+        if (expected.isEmpty()) {
+            return -1;
+        }
+        for (int i = 0; i < blocks.size(); i++) {
+            NormBlock block = blocks.get(i);
+            if (!(block instanceof NormBlock.Heading headingBlock)) {
+                continue;
+            }
+            String actual = TextNormalizer.normalizeProse(headingBlock.text()).toLowerCase(Locale.ROOT);
+            if (actual.isEmpty()) {
+                continue;
+            }
+            if (actual.equals(expected) || actual.startsWith(expected + " ")
+                    || actual.startsWith(expected + ":")
+                    || expected.startsWith(actual + " ")) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static void appendBlocks(Draft draft, List<NormBlock> blocks) {
+        List<NormBlock> merged = new ArrayList<>(draft.blocks.size() + blocks.size());
+        merged.addAll(draft.blocks);
+        merged.addAll(blocks);
+        draft.blocks = List.copyOf(merged);
     }
 
     /**

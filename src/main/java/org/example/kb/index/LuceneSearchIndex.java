@@ -486,7 +486,16 @@ public class LuceneSearchIndex implements SearchIndex {
                 score,
                 snippet,
                 intField(doc, LuceneFields.LINE_START),
-                intField(doc, LuceneFields.LINE_END));
+                intField(doc, LuceneFields.LINE_END),
+                intOrNull(doc, LuceneFields.PAGE_FROM),
+                intOrNull(doc, LuceneFields.PAGE_TO));
+    }
+
+    private static Integer intOrNull(Document doc, String field) {
+        var number = doc.getField(field);
+        return number == null || number.numericValue() == null
+                ? null
+                : number.numericValue().intValue();
     }
 
     private int candidatePool(SearchRequest request) {

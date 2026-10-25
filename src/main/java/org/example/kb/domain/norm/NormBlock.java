@@ -14,6 +14,15 @@ public sealed interface NormBlock {
     record Prose(String text) implements NormBlock {
     }
 
+    /**
+     * A heading line recognised by the layout parser. It is kept in the block
+     * stream so section assignment can split a page at the heading; the chunker
+     * does not emit it as body text because the section already carries it in
+     * {@code heading_path}.
+     */
+    record Heading(String text) implements NormBlock {
+    }
+
     record Code(String text, String language) implements NormBlock {
     }
 

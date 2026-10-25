@@ -63,6 +63,8 @@ CREATE TABLE chunk (
   kind          VARCHAR(16) NOT NULL,
   line_start    INT NOT NULL,
   line_end      INT NOT NULL,
+  page_from     INT,
+  page_to       INT,
   CONSTRAINT uq_chunk UNIQUE (doc_id, ordinal)
 );
 CREATE INDEX ix_chunk_hash ON chunk (chunk_hash);
@@ -113,7 +115,7 @@ CREATE TABLE skipped_item (
   resolved      BOOLEAN NOT NULL DEFAULT FALSE
 );
 
--- Applied schema version. DatabaseBootstrap fails fast on a version mismatch.
+-- Applied schema version. DatabaseBootstrap migrates older databases and fails fast on newer ones.
 CREATE TABLE schema_version (
   version       INT NOT NULL PRIMARY KEY,
   applied_at    TIMESTAMP NOT NULL,

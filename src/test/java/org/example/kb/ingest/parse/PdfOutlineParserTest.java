@@ -354,4 +354,39 @@ class PdfOutlineParserTest {
                 .map(NormBlock::text)
                 .reduce("", (left, right) -> left.isEmpty() ? right : left + "\n" + right);
     }
+
+    @Test
+    void splitsAPageAtTheLayoutHeading() {
+        List<PdfOutlineParser.OutlineEntry> entries = List.of(
+                new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),
+                new PdfOutlineParser.OutlineEntry(1, "Chapter B", 2));
+        List<List<NormBlock>> pages = List.of(
+                List.of(new NormBlock.Prose("alpha")),
+                List.of(new NormBlock.Prose("tail of A"),
+                        new NormBlock.Heading("Chapter B"),
+                        new NormBlock.Prose("beta")));
+
+        List<NormSection> sections = PdfOutlineParser.toSections(entries, "Manual", 2, pages);
+
+        assertThat(sections).hasSize(2);
+        assertThat(sections.get(0).blocks()).extracting(NormBlock::text)
+                .containsExactly("alpha", "tail of A");
+        assertThat(sections.get(1).blocks()).extracting(NormBlock::text)
+                .containsExactly("Chapter B", "beta");
+    }
+
+    @Test
+    void fallsBackToWholePageWhenNoLayoutHeadingMatches() {
+        List<PdfOutlineParser.OutlineEntry> entries = List.of(
+                new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),
+                new PdfOutlineParser.OutlineEntry(1, "Chapter B", 2));
+        List<List<NormBlock>> pages = List.of(
+                List.of(new NormBlock.Prose("alpha")),
+                List.of(new NormBlock.Prose("beta")));
+
+        List<NormSection> sections = PdfOutlineParser.toSections(entries, "Manual", 2, pages);
+
+        assertThat(sections.get(1).blocks()).extracting(NormBlock::text)
+                .containsExactly("beta");
+    }
 }

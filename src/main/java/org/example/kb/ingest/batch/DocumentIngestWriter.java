@@ -113,7 +113,9 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
                     chunkHash,
                     draft.kind(),
                     draft.lineStart(),
-                    draft.lineEnd()));
+                    draft.lineEnd(),
+                    draft.pageFrom(),
+                    draft.pageTo()));
         }
     }
 

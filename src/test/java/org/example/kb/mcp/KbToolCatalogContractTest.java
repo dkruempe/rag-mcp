@@ -113,11 +113,16 @@ class KbToolCatalogContractTest {
 
         Map<String, Object> first = asMap(hits.get(0));
         assertThat(first).containsKeys("id", "doc_id", "title", "uri", "score", "snippet",
-                "heading_path", "lines", "citation", "highlight_spans");
+                "heading_path", "lines", "pages", "citation", "highlight_spans");
         assertThat(first.get("doc_id")).isEqualTo(42L);
         assertThat(asMap(first.get("lines"))).containsEntry("start", 42).containsEntry("end", 58);
+        assertThat(asMap(first.get("pages")))
+                .containsEntry("from", 412)
+                .containsEntry("to", 415);
         assertThat(first.get("citation")).isEqualTo("[42:L42-L58]");
         assertThat((String) first.get("citation")).matches("\\[\\d+:L\\d+-L\\d+\\]");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("S. 412-415");
 
         List<?> spans = (List<?>) first.get("highlight_spans");
         assertThat(spans).isNotEmpty();
@@ -136,6 +141,8 @@ class KbToolCatalogContractTest {
                 .contains("LOCK", "TABLE");
 
         Map<String, Object> second = asMap(hits.get(1));
+        assertThat(second).containsKey("pages");
+        assertThat(second.get("pages")).isNull();
         assertThat((List<?>) second.get("highlight_spans")).isEmpty();
     }
 
@@ -341,9 +348,11 @@ class KbToolCatalogContractTest {
 
     private static SearchHit hit(long chunkId, long docId, int lineStart, int lineEnd,
             String snippet) {
+        Integer pageFrom = docId == 42L ? 412 : null;
+        Integer pageTo = docId == 42L ? 415 : null;
         return new SearchHit(chunkId, docId, "LOCK TABLE", "https://example.test/lock",
                 "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL",
-                0.5, snippet, lineStart, lineEnd);
+                0.5, snippet, lineStart, lineEnd, pageFrom, pageTo);
     }
 
     private static DocumentService.DocumentDetail documentDetail() {

@@ -29,7 +29,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 1;
+    public static final int CURRENT_SCHEMA_VERSION = 2;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA = "org/springframework/batch/core/schema-derby.sql";
@@ -76,12 +76,6 @@ public class DatabaseBootstrap implements InitializingBean {
         boolean hasVersionTable = tableExists(connection, "SCHEMA_VERSION");
         Integer recorded = hasVersionTable ? readSchemaVersion(connection) : null;
 
-        if (recorded != null && recorded < CURRENT_SCHEMA_VERSION) {
-            throw new IllegalStateException("Database schema version " + recorded
-                    + " is older than this binary (requires " + CURRENT_SCHEMA_VERSION + "). "
-                    + "Automatic migrations are not implemented yet: restore a backup or migrate "
-                    + "the database manually before starting.");
-        }
         if (recorded != null && recorded > CURRENT_SCHEMA_VERSION) {
             throw new IllegalStateException("Database schema version " + recorded
                     + " is newer than this binary (" + CURRENT_SCHEMA_VERSION + "). "
@@ -103,15 +97,78 @@ public class DatabaseBootstrap implements InitializingBean {
         ensureSkippedItemTable(connection);
 
         if (recorded == null) {
-            try (var insert = connection.prepareStatement(
-                    "INSERT INTO schema_version (version, applied_at, description) VALUES (?, ?, ?)")) {
-                insert.setInt(1, CURRENT_SCHEMA_VERSION);
-                insert.setTimestamp(2, java.sql.Timestamp.from(Instant.now()));
-                insert.setString(3, "initial schema");
-                insert.executeUpdate();
-            }
+            // Pre-versioning databases still need the additive v2 columns.
+            migrateToV2(connection);
+            insertSchemaVersion(connection, "initial schema");
             log.info("Schema version {} recorded", CURRENT_SCHEMA_VERSION);
+            return;
         }
+
+        if (recorded < CURRENT_SCHEMA_VERSION) {
+            migrateToV2(connection);
+            insertSchemaVersion(connection, "chunk page ranges");
+            log.info("Schema migrated from version {} to {}", recorded, CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    private void insertSchemaVersion(Connection connection, String description) throws SQLException {
+        try (var insert = connection.prepareStatement(
+                "INSERT INTO schema_version (version, applied_at, description) VALUES (?, ?, ?)")) {
+            insert.setInt(1, CURRENT_SCHEMA_VERSION);
+            insert.setTimestamp(2, java.sql.Timestamp.from(Instant.now()));
+            insert.setString(3, description);
+            insert.executeUpdate();
+        }
+    }
+
+    /**
+     * Additive v2 migration: per-chunk page ranges. Backfills from the section
+     * range because that is the only page information v1 stored. Idempotent:
+     * missing columns are added once, and the backfill only touches chunks whose
+     * page range is still unknown.
+     */
+    private void migrateToV2(Connection connection) throws SQLException {
+        if (!tableExists(connection, "CHUNK")) {
+            return;
+        }
+        addColumnIfMissing(connection, "CHUNK", "PAGE_FROM", "INT");
+        addColumnIfMissing(connection, "CHUNK", "PAGE_TO", "INT");
+
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    UPDATE chunk
+                       SET page_from = (SELECT s.page_from FROM section s WHERE s.id = chunk.section_id),
+                           page_to   = (SELECT s.page_to   FROM section s WHERE s.id = chunk.section_id)
+                     WHERE section_id IS NOT NULL
+                       AND page_from IS NULL
+                       AND page_to IS NULL
+                    """);
+        }
+    }
+
+    private void addColumnIfMissing(Connection connection, String tableName, String columnName,
+            String type) throws SQLException {
+        if (columnExists(connection, tableName, columnName)) {
+            return;
+        }
+        log.info("Adding column {}.{}", tableName, columnName);
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE " + tableName + " ADD COLUMN "
+                    + columnName + " " + type);
+        }
+    }
+
+    private boolean columnExists(Connection connection, String tableName, String columnName)
+            throws SQLException {
+        DatabaseMetaData metaData = connection.getMetaData();
+        for (String schema : new String[] {null, "APP"}) {
+            try (ResultSet columns = metaData.getColumns(null, schema, tableName, columnName)) {
+                if (columns.next()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private Integer readSchemaVersion(Connection connection) throws SQLException {

@@ -285,6 +285,19 @@ class StructureAwareChunkerTest {
     }
 
     @Test
+    void doesNotEmitLayoutHeadingBlocksAsBodyText() {
+        NormDoc doc = doc("db2", "Db2 Manual",
+                section(1, "LOCK TABLE",
+                        new NormBlock.Heading("LOCK TABLE"),
+                        prose("LOCK TABLE table-name IN EXCLUSIVE MODE acquires a lock.")));
+
+        assertThat(chunker(350).chunk(doc))
+                .extracting(ChunkDraft::text)
+                .allMatch(text -> !text.startsWith("LOCK TABLE LOCK TABLE"))
+                .anyMatch(text -> text.contains("acquires a lock"));
+    }
+
+    @Test
     void dropsIbmNavigationAndLegalSections() {
         NormDoc doc = doc("db2", "Db2 SQL Reference",
                 section(1, "Contents", prose("LOCK TABLE ........ 42")),
@@ -320,5 +333,23 @@ class StructureAwareChunkerTest {
                         """)));
 
         assertThat(chunker(350).chunk(doc)).isEmpty();
+    }
+
+    @Test
+    void propagatesSectionPageRangesToEveryChunk() {
+        NormSection withPages = new NormSection(1, "Locking", "anchor-locking", 412, 415,
+                List.of(prose("First paragraph about locking tables. ".repeat(30)),
+                        prose("Second paragraph about lock modes. ".repeat(30))));
+        NormDoc doc = doc("db2", "Manual", withPages,
+                new NormSection(2, "Detached", "anchor-detached", null, null,
+                        List.of(prose("A section without page metadata."))));
+
+        List<ChunkDraft> chunks = new StructureAwareChunker(properties(120)).chunk(doc);
+
+        assertThat(chunks).isNotEmpty();
+        assertThat(chunks).filteredOn(chunk -> chunk.sectionOrdinal() == 0)
+                .allMatch(chunk -> chunk.pageFrom() == 412 && chunk.pageTo() == 415);
+        assertThat(chunks).filteredOn(chunk -> chunk.sectionOrdinal() == 1)
+                .allMatch(chunk -> chunk.pageFrom() == null && chunk.pageTo() == null);
     }
 }

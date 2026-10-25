@@ -34,6 +34,12 @@ final class LuceneDocumentFactory {
         doc.add(new StoredField(LuceneFields.ORDINAL, chunk.ordinal()));
         doc.add(new StoredField(LuceneFields.LINE_START, chunk.lineStart()));
         doc.add(new StoredField(LuceneFields.LINE_END, chunk.lineEnd()));
+        if (chunk.pageFrom() != null) {
+            doc.add(new StoredField(LuceneFields.PAGE_FROM, chunk.pageFrom()));
+        }
+        if (chunk.pageTo() != null) {
+            doc.add(new StoredField(LuceneFields.PAGE_TO, chunk.pageTo()));
+        }
 
         Set<String> identifiers = IdentifierExtractor.extract(
                 safe(chunk.title()) + " " + safe(chunk.headingPath()) + " " + safe(chunk.body()));

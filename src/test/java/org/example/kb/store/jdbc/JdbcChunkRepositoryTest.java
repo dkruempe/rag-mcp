@@ -1,0 +1,89 @@
+package org.example.kb.store.jdbc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.List;
+
+import javax.sql.DataSource;
+
+import org.example.kb.config.DatabaseBootstrap;
+import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.IndexedChunk;
+import org.example.kb.domain.SectionRecord;
+import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+class JdbcChunkRepositoryTest {
+
+    private JdbcChunkRepository chunks;
+    private long docId;
+    private long sectionId;
+
+    @BeforeEach
+    void setUp() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        chunks = new JdbcChunkRepository(jdbc);
+
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.IBM_DOCS, "ibm-db2", "https://www.ibm.com/docs/en/db2",
+                "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+        docId = new JdbcDocumentRepository(jdbc).createPending(new DocumentRecord(0L, sourceId,
+                "/docs/topic", "https://www.ibm.com/docs/topic", "Topic", "db2", "11.5", "en",
+                "text/html", "IBM_COPYRIGHT", "paper-hash", null, null, null, 1L,
+                DocumentStatus.PENDING, now, now));
+        new JdbcDocumentRepository(jdbc).replaceContent(docId, "Topic", "db2", "11.5", "en",
+                "text/html", "paper-hash", null, null, null, 2L, now);
+        sectionId = new JdbcSectionRepository(jdbc).insert(new SectionRecord(0L, docId, null, 0, 1,
+                "Db2 > SQL > LOCK TABLE", null, 412, 415));
+    }
+
+    @Test
+    void persistsAndReadsChunkPageRanges() {
+        chunks.insert(chunk(1, 412, 415));
+        chunks.insert(chunk(2, null, null));
+
+        List<ChunkRecord> stored = chunks.findByDocId(docId);
+        assertThat(stored).hasSize(2);
+        assertThat(stored.get(0).pageFrom()).isEqualTo(412);
+        assertThat(stored.get(0).pageTo()).isEqualTo(415);
+        assertThat(stored.get(1).pageFrom()).isNull();
+        assertThat(stored.get(1).pageTo()).isNull();
+
+        ChunkRecord reloaded = chunks.findById(stored.get(0).id()).orElseThrow();
+        assertThat(reloaded.pageFrom()).isEqualTo(412);
+        assertThat(reloaded.pageTo()).isEqualTo(415);
+    }
+
+    @Test
+    void indexableChunksCarryPageRanges() {
+        chunks.insert(chunk(1, 412, 415));
+
+        List<IndexedChunk> indexable = chunks.findIndexableByDocId(docId);
+        assertThat(indexable).hasSize(1);
+        assertThat(indexable.get(0).pageFrom()).isEqualTo(412);
+        assertThat(indexable.get(0).pageTo()).isEqualTo(415);
+    }
+
+    private ChunkRecord chunk(int ordinal, Integer pageFrom, Integer pageTo) {
+        return new ChunkRecord(0L, docId, sectionId, ordinal, "LOCK TABLE text " + ordinal, 3,
+                "hash-" + ordinal, ChunkKind.PROSE, 10, 12, pageFrom, pageTo);
+    }
+
+    private static DataSource memoryDatabase() {
+        DriverManagerDataSource dataSource = new DriverManagerDataSource();
+        dataSource.setDriverClassName("org.apache.derby.jdbc.EmbeddedDriver");
+        dataSource.setUrl("jdbc:derby:memory:kb-chunk-" + System.nanoTime() + ";create=true");
+        return dataSource;
+    }
+}

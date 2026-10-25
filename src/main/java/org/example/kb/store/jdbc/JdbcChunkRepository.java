@@ -25,12 +25,14 @@ public class JdbcChunkRepository implements ChunkRepository {
             rs.getString("chunk_hash"),
             ChunkKind.valueOf(rs.getString("kind")),
             rs.getInt("line_start"),
-            rs.getInt("line_end"));
+            rs.getInt("line_end"),
+            (Integer) rs.getObject("page_from", Integer.class),
+            (Integer) rs.getObject("page_to", Integer.class));
 
     private static final String INDEXABLE_SELECT = """
             SELECT c.id AS chunk_id, c.chunk_hash, c.doc_id, d.uri, d.title, s.heading_path, c.text AS body,
                    d.product, d.product_ver, src.kind AS source_kind, d.license_tag, d.lang,
-                   c.ordinal, c.line_start, c.line_end
+                   c.ordinal, c.line_start, c.line_end, c.page_from, c.page_to
             FROM chunk c
             JOIN document d ON d.id = c.doc_id
             JOIN source src ON src.id = d.source_id
@@ -53,7 +55,10 @@ public class JdbcChunkRepository implements ChunkRepository {
             rs.getInt("ordinal"),
             rs.getInt("line_start"),
             rs.getInt("line_end"),
-            null);
+            null,
+            null,
+            (Integer) rs.getObject("page_from", Integer.class),
+            (Integer) rs.getObject("page_to", Integer.class));
 
     private final JdbcClient jdbc;
 
@@ -65,9 +70,9 @@ public class JdbcChunkRepository implements ChunkRepository {
     public long insert(ChunkRecord chunk) {
         jdbc.sql("""
                 INSERT INTO chunk (doc_id, section_id, ordinal, text, token_count, chunk_hash, kind,
-                                   line_start, line_end)
+                                   line_start, line_end, page_from, page_to)
                 VALUES (:docId, :sectionId, :ordinal, :text, :tokenCount, :chunkHash, :kind,
-                        :lineStart, :lineEnd)
+                        :lineStart, :lineEnd, :pageFrom, :pageTo)
                 """)
                 .param("docId", chunk.docId())
                 .param("sectionId", chunk.sectionId(), Types.BIGINT)
@@ -78,6 +83,8 @@ public class JdbcChunkRepository implements ChunkRepository {
                 .param("kind", chunk.kind().name())
                 .param("lineStart", chunk.lineStart())
                 .param("lineEnd", chunk.lineEnd())
+                .param("pageFrom", chunk.pageFrom(), Types.INTEGER)
+                .param("pageTo", chunk.pageTo(), Types.INTEGER)
                 .update();
         return jdbc.sql("SELECT id FROM chunk WHERE doc_id = :docId AND ordinal = :ordinal")
                 .param("docId", chunk.docId())

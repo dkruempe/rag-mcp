@@ -94,7 +94,9 @@ public class PdfDocumentParser implements DocumentParser {
                 pageLines = removeRepeatedHeaderFooterLines(pageLines, runningLines);
             }
 
-            List<List<NormBlock>> pageBlocks = pageBlocks(pageLines);
+            List<List<NormBlock>> pageBlocks = pdfLayout
+                    ? layoutPageBlocks(pdf)
+                    : pageBlocks(pageLines);
             List<NormSection> sections = buildSections(pdf, title, pageBlocks);
 
             if (sections.stream().noneMatch(section -> !section.blocks().isEmpty())) {
@@ -134,6 +136,42 @@ public class PdfDocumentParser implements DocumentParser {
      * Splits every page into paragraph blocks. Scanned pages keep an empty
      * block list so that the page numbering stays intact.
      */
+    private List<List<NormBlock>> layoutPageBlocks(PDDocument pdf) throws IOException {
+        PdfLayoutExtractor extractor = new PdfLayoutExtractor();
+        List<PdfBlock> blocks = extractor.extractBlocks(pdf);
+        List<List<NormBlock>> pages = new ArrayList<>(pdf.getNumberOfPages());
+        for (int page = 1; page <= pdf.getNumberOfPages(); page++) {
+            pages.add(List.of());
+        }
+        for (PdfBlock block : blocks) {
+            int page = Math.max(1, Math.min(pages.size(), block.pageFrom()));
+            List<NormBlock> pageBlocks = new ArrayList<>(pages.get(page - 1));
+            NormBlock norm = toNormBlock(block);
+            if (norm != null) {
+                pageBlocks.add(norm);
+            }
+            pages.set(page - 1, List.copyOf(pageBlocks));
+        }
+        return pages;
+    }
+
+    private static NormBlock toNormBlock(PdfBlock block) {
+        String text = block.text() == null ? "" : block.text();
+        if (text.isBlank()) {
+            return null;
+        }
+        return switch (block.kind()) {
+            case CODE -> new NormBlock.Code(text, "text");
+            case TABLE -> new NormBlock.Table(text);
+            case LIST -> new NormBlock.ListItems(text.lines()
+                    .map(line -> line.replaceFirst("^\\s*-\\s*", ""))
+                    .filter(line -> !line.isBlank())
+                    .toList());
+            case HEADING -> new NormBlock.Heading(TextNormalizer.normalizeProse(text));
+            case CAPTION, PROSE -> new NormBlock.Prose(TextNormalizer.normalizeProse(text));
+        };
+    }
+
     private List<List<NormBlock>> pageBlocks(List<List<String>> pageLines) {
         List<List<NormBlock>> pageBlocks = new ArrayList<>(pageLines.size());
         for (List<String> lines : pageLines) {

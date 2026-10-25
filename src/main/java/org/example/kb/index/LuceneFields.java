@@ -21,6 +21,8 @@ final class LuceneFields {
     static final String ORDINAL = "ord";
     static final String LINE_START = "line_start";
     static final String LINE_END = "line_end";
+    static final String PAGE_FROM = "page_from";
+    static final String PAGE_TO = "page_to";
 
     private LuceneFields() {
     }

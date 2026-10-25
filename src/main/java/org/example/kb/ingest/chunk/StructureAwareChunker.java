@@ -91,7 +91,7 @@ public class StructureAwareChunker {
 
             List<Segment> segments = new ArrayList<>();
             for (NormBlock block : section.blocks()) {
-                if (block == null) {
+                if (block == null || block instanceof NormBlock.Heading) {
                     continue;
                 }
                 String raw = block.text();
@@ -112,7 +112,8 @@ public class StructureAwareChunker {
             if (dropBoilerplate && isBoilerplate(doc.product(), section, headingPath)) {
                 continue;
             }
-            ordinal = emitSection(segments, sectionIndex, headingPath, chunks, ordinal);
+            ordinal = emitSection(segments, sectionIndex, headingPath, section.pageFrom(),
+                    section.pageTo(), chunks, ordinal);
         }
 
         return List.copyOf(chunks);
@@ -149,7 +150,7 @@ public class StructureAwareChunker {
         int lines = 0;
         int tocLines = 0;
         for (NormBlock block : section.blocks()) {
-            if (block == null || block.text() == null) {
+            if (block == null || block instanceof NormBlock.Heading || block.text() == null) {
                 continue;
             }
             for (String line : block.text().split("\\R")) {
@@ -173,6 +174,8 @@ public class StructureAwareChunker {
             List<Segment> segments,
             int sectionOrdinal,
             String headingPath,
+            Integer pageFrom,
+            Integer pageTo,
             List<ChunkDraft> out,
             int ordinal) {
 
@@ -190,15 +193,18 @@ public class StructureAwareChunker {
                 if (tokens > maxTokens) {
                     // Atomic block (or one long prose word): flush and emit alone.
                     if (current != null) {
-                        out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath));
+                        out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath,
+                                pageFrom, pageTo));
                         current = null;
                     }
-                    out.add(toDraft(new Accumulator(part), nextOrdinal++, sectionOrdinal, headingPath));
+                    out.add(toDraft(new Accumulator(part), nextOrdinal++, sectionOrdinal,
+                            headingPath, pageFrom, pageTo));
                     continue;
                 }
 
                 if (current != null && current.tokens() + tokens > maxTokens) {
-                    out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath));
+                    out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath,
+                            pageFrom, pageTo));
                     current = null;
                 }
                 if (current == null) {
@@ -209,7 +215,7 @@ public class StructureAwareChunker {
         }
 
         if (current != null) {
-            out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath));
+            out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath, pageFrom, pageTo));
         }
         return nextOrdinal;
     }
@@ -218,7 +224,9 @@ public class StructureAwareChunker {
             Accumulator accumulator,
             int ordinal,
             int sectionOrdinal,
-            String headingPath) {
+            String headingPath,
+            Integer pageFrom,
+            Integer pageTo) {
         String text = accumulator.text();
         return new ChunkDraft(
                 ordinal,
@@ -228,7 +236,9 @@ public class StructureAwareChunker {
                 accumulator.kind(),
                 headingPath,
                 accumulator.lineStart(),
-                accumulator.lineEnd());
+                accumulator.lineEnd(),
+                pageFrom,
+                pageTo);
     }
 
     /**

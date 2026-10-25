@@ -381,6 +381,38 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void exposesPageRangesAndOmitsThemWhenUnknown() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    new IndexedChunk(10L, "hash-10", 1L, "https://example.test/1", "LOCK TABLE",
+                            "Db2 > SQL > LOCK TABLE",
+                            "LOCK TABLE table-name IN EXCLUSIVE MODE acquires a table lock.",
+                            "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", 0, 42, 58, null,
+                            null, 412, 415),
+                    new IndexedChunk(11L, "hash-11", 2L, "https://example.test/2", "JdbcTemplate",
+                            "Spring Boot > Data > JdbcTemplate",
+                            "JdbcTemplate simplifies JDBC access and exception translation.",
+                            "spring-boot", "3.5", "PUBLIC_WEB", "APACHE2", "en", 0, 7, 20, null,
+                            null, null, null)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2", null, null, 200));
+
+            assertThat(result.hits()).hasSize(1);
+            assertThat(result.hits().get(0).pageFrom()).isEqualTo(412);
+            assertThat(result.hits().get(0).pageTo()).isEqualTo(415);
+            assertThat(result.hits().get(0).pageRange()).isEqualTo("412-415");
+
+            var spring = index.search(new SearchRequest(
+                    "jdbc", 5, "keyword", "spring-boot", null, null, 200));
+            assertThat(spring.hits()).hasSize(1);
+            assertThat(spring.hits().get(0).hasPages()).isFalse();
+            assertThat(spring.hits().get(0).pageRange()).isNull();
+        }
+    }
+
+    @Test
     void deletesByDocument() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(

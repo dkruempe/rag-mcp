@@ -297,7 +297,11 @@ public final class SearchPageRenderer {
                 .append("<p class=\"meta\">score ")
                 .append(String.format(Locale.ROOT, "%.2f", hit.score()))
                 .append(" &middot; lines ").append(hit.lineStart()).append("-")
-                .append(hit.lineEnd()).append("</p>\n")
+                .append(hit.lineEnd());
+        if (hit.hasPages()) {
+            html.append(" &middot; S. ").append(PageChrome.escape(hit.pageRange()));
+        }
+        html.append("</p>\n")
                 .append("</div>\n</div>\n")
                 .append("<p class=\"snippet\">").append(PageChrome.escape(snippet)).append("</p>\n")
                 .append("<div class=\"hit-footer\">\n")
