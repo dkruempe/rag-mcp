@@ -8,6 +8,7 @@ import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
 import org.example.kb.index.IndexMaintenanceService;
+import org.example.kb.ingest.batch.IngestDigestListener;
 import org.example.kb.ingest.preflight.PreflightPrinter;
 import org.example.kb.ingest.preflight.PreflightReport;
 import org.example.kb.ingest.preflight.PreflightService;
@@ -186,7 +187,15 @@ public class ModeRunner {
         JobExecution execution = jobLauncher.run(ingestJob, parameters.toJobParameters());
         log.info("Job '{}' finished with status {} (exit={})",
                 ingestJob.getName(), execution.getStatus(), execution.getExitStatus().getExitCode());
+        printDigest(execution);
         return execution.getStatus().isUnsuccessful() ? 1 : 0;
+    }
+
+    private static void printDigest(JobExecution execution) {
+        Object digest = execution.getExecutionContext().get(IngestDigestListener.DIGEST_KEY);
+        if (digest instanceof String line && !line.isBlank()) {
+            System.out.println(line);
+        }
     }
 
     /**

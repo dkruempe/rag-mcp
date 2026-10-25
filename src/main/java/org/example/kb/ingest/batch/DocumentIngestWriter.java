@@ -20,18 +20,24 @@ import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
 import org.example.kb.util.Hashes;
+import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.StepExecutionListener;
 import org.springframework.batch.item.ItemWriter;
 
 /**
  * Single transactional write per document: update the document row, replace its
  * sections and chunks. Derby commits first; the index step catches up later.
+ *
+ * <p>Counts the changed/unchanged outcomes into the step execution context so
+ * the post-job digest reports what this run really wrote.
  */
-public class DocumentIngestWriter implements ItemWriter<IngestOutcome> {
+public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExecutionListener {
 
     private final DocumentRepository documents;
     private final SectionRepository sections;
     private final ChunkRepository chunks;
     private final long writePauseMs;
+    private StepExecution stepExecution;
 
     public DocumentIngestWriter(DocumentRepository documents, SectionRepository sections,
             ChunkRepository chunks, long writePauseMs) {
@@ -42,15 +48,32 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome> {
     }
 
     @Override
+    public void beforeStep(StepExecution stepExecution) {
+        this.stepExecution = stepExecution;
+    }
+
+    @Override
     public void write(org.springframework.batch.item.Chunk<? extends IngestOutcome> items) throws Exception {
         for (IngestOutcome item : items) {
             if (item instanceof UnchangedDocument unchanged) {
                 documents.markUnchanged(unchanged.document().id(), Instant.now());
+                increment(IngestDigest.UNCHANGED_KEY);
             } else if (item instanceof ChangedDocument changed) {
                 writeChanged(changed);
+                increment(IngestDigest.CHANGED_KEY);
                 pause();
             }
         }
+    }
+
+    private void increment(String key) {
+        if (stepExecution == null) {
+            return;
+        }
+        var context = stepExecution.getExecutionContext();
+        Object value = context.get(key);
+        int current = value instanceof Number number ? number.intValue() : 0;
+        context.putInt(key, current + 1);
     }
 
     private void writeChanged(ChangedDocument changed) throws InterruptedException {

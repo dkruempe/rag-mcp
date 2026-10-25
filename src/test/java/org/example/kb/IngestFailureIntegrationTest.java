@@ -11,6 +11,7 @@ import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.ingest.batch.IngestDigestListener;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
 import org.example.kb.store.SourceRepository;
@@ -84,6 +85,12 @@ class IngestFailureIntegrationTest {
 
         // The skip is tolerated (skipLimit 50), but it must be visible.
         assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        Object digest = execution.getExecutionContext().get(IngestDigestListener.DIGEST_KEY);
+        assertThat(digest).isInstanceOf(String.class);
+        assertThat((String) digest)
+                .contains("candidates=1", "deleted=0", "changed=0", "unchanged=0",
+                        "failed=1", "skipped=1", "active=0", "failed_docs=1",
+                        "pending=0", "deleted_docs=0");
         DocumentRecord document = documents.findBySourceAndExternalId(sourceId, "empty.html").orElseThrow();
         assertThat(document.status()).isEqualTo(DocumentStatus.FAILED);
         assertThat(skippedItems.findUnresolved(sourceId)).singleElement()

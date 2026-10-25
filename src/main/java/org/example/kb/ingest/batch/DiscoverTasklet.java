@@ -63,9 +63,13 @@ public class DiscoverTasklet implements Tasklet {
                     + filterDescription() + "). Add or enable a source in kb.sources before ingesting.");
         }
         int candidates = 0;
+        int deleted = 0;
         for (SourceRecord source : selected) {
-            candidates += discoverSource(source);
+            SourceDiscovery result = discoverSource(source);
+            candidates += result.candidates();
+            deleted += result.deleted();
         }
+        recordCounts(chunkContext, candidates, deleted);
         if (candidates == 0) {
             if (documents.count() == 0) {
                 log.warn("No candidates found in {} selected source(s) (source filter: {})",
@@ -85,6 +89,15 @@ public class DiscoverTasklet implements Tasklet {
         return sourceName == null || sourceName.isBlank() ? "<all enabled sources>" : sourceName;
     }
 
+    private void recordCounts(ChunkContext chunkContext, int candidates, int deleted) {
+        if (chunkContext == null) {
+            return;
+        }
+        var context = chunkContext.getStepContext().getStepExecution().getExecutionContext();
+        context.putInt(IngestDigest.CANDIDATES_KEY, candidates);
+        context.putInt(IngestDigest.DELETED_KEY, deleted);
+    }
+
     private List<SourceRecord> selectSources() {
         if (sourceName == null || sourceName.isBlank()) {
             return sources.findEnabled();
@@ -96,7 +109,7 @@ public class DiscoverTasklet implements Tasklet {
         return List.of(source.get());
     }
 
-    private int discoverSource(SourceRecord source) {
+    private SourceDiscovery discoverSource(SourceRecord source) {
         SourceConnector connector = connectors.connectorFor(source.kind());
         Discovery discovery = connector.discover(source);
         List<IngestCandidate> candidates = discovery.candidates();
@@ -146,8 +159,9 @@ public class DiscoverTasklet implements Tasklet {
             log.warn("Source '{}': partial discovery without id sweep; deletions are not propagated",
                     source.name());
             sources.touchSync(source.id(), now);
-            return candidates.size();
+            return new SourceDiscovery(candidates.size(), 0);
         }
+        int deleted = 0;
         for (String externalId : documents.findExternalIdsBySource(source.id())) {
             if (upstream.contains(externalId)) {
                 continue;
@@ -160,10 +174,14 @@ public class DiscoverTasklet implements Tasklet {
             documents.markDeleted(docId, documents.nextRev(), now);
             chunks.deleteByDocId(docId);
             sections.deleteByDocId(docId);
+            deleted++;
             log.info("Source '{}': document {} ({}) disappeared, marked DELETED",
                     source.name(), docId, externalId);
         }
         sources.touchSync(source.id(), now);
-        return candidates.size();
+        return new SourceDiscovery(candidates.size(), deleted);
+    }
+
+    private record SourceDiscovery(int candidates, int deleted) {
     }
 }

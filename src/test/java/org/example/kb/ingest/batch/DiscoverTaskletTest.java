@@ -29,6 +29,10 @@ import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.scope.context.ChunkContext;
+import org.springframework.batch.core.scope.context.StepContext;
 import org.springframework.batch.repeat.RepeatStatus;
 
 class DiscoverTaskletTest {
@@ -39,6 +43,8 @@ class DiscoverTaskletTest {
     private final ChunkRepository chunks = mock(ChunkRepository.class);
     private final SectionRepository sections = mock(SectionRepository.class);
     private final SourceConnector connector = mock(SourceConnector.class);
+    private final StepExecution stepExecution = new StepExecution("discoverStep", new JobExecution(1L));
+    private final ChunkContext chunkContext = chunkContext(stepExecution);
 
     private final SourceRecord source = new SourceRecord(1L, SourceKind.CONFLUENCE, "confluence",
             "https://confluence.test", "COMPANY_INTERNAL", "{}", true, null);
@@ -60,7 +66,7 @@ class DiscoverTaskletTest {
         when(documents.nextRev()).thenReturn(42L);
 
         new DiscoverTasklet(sources, connectors, documents, chunks, sections, "confluence")
-                .execute(null, null);
+                .execute(null, chunkContext);
 
         verify(documents, never()).markPendingForSource(anyLong());
         verify(documents).markPending(10L);
@@ -68,6 +74,10 @@ class DiscoverTaskletTest {
         verify(documents).markDeleted(eq(12L), eq(42L), any());
         verify(chunks).deleteByDocId(12L);
         verify(sections).deleteByDocId(12L);
+        assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.CANDIDATES_KEY))
+                .isEqualTo(1);
+        assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.DELETED_KEY))
+                .isEqualTo(1);
     }
 
     @Test
@@ -81,10 +91,14 @@ class DiscoverTaskletTest {
         when(documents.nextRev()).thenReturn(7L);
 
         new DiscoverTasklet(sources, connectors, documents, chunks, sections, "confluence")
-                .execute(null, null);
+                .execute(null, chunkContext);
 
         verify(documents).markPendingForSource(1L);
         verify(documents).createPending(any());
+        assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.CANDIDATES_KEY))
+                .isEqualTo(1);
+        assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.DELETED_KEY))
+                .isZero();
     }
 
     @Test
@@ -93,7 +107,7 @@ class DiscoverTaskletTest {
 
         DiscoverTasklet tasklet = new DiscoverTasklet(sources, connectors, documents, chunks, sections, null);
 
-        assertThatThrownBy(() -> tasklet.execute(null, null))
+        assertThatThrownBy(() -> tasklet.execute(null, chunkContext))
                 .isInstanceOf(NoWorkException.class)
                 .hasMessageContaining("No enabled sources");
     }
@@ -109,9 +123,11 @@ class DiscoverTaskletTest {
         DiscoverTasklet tasklet = new DiscoverTasklet(
                 sources, connectors, documents, chunks, sections, "confluence");
 
-        assertThatThrownBy(() -> tasklet.execute(null, null))
+        assertThatThrownBy(() -> tasklet.execute(null, chunkContext))
                 .isInstanceOf(NoWorkException.class)
                 .hasMessageContaining("0 candidates");
+        assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.CANDIDATES_KEY))
+                .isZero();
     }
 
     @Test
@@ -125,7 +141,19 @@ class DiscoverTaskletTest {
         DiscoverTasklet tasklet = new DiscoverTasklet(
                 sources, connectors, documents, chunks, sections, "confluence");
 
-        assertThat(tasklet.execute(null, null)).isEqualTo(RepeatStatus.FINISHED);
+        assertThat(tasklet.execute(null, chunkContext)).isEqualTo(RepeatStatus.FINISHED);
+        assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.CANDIDATES_KEY))
+                .isZero();
+        assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.DELETED_KEY))
+                .isZero();
+    }
+
+    private static ChunkContext chunkContext(StepExecution stepExecution) {
+        ChunkContext chunkContext = mock(ChunkContext.class);
+        StepContext stepContext = mock(StepContext.class);
+        when(chunkContext.getStepContext()).thenReturn(stepContext);
+        when(stepContext.getStepExecution()).thenReturn(stepExecution);
+        return chunkContext;
     }
 
     private static IngestCandidate candidate(String id) {

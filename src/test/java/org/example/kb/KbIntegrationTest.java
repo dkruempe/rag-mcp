@@ -13,6 +13,7 @@ import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.ingest.batch.IngestDigestListener;
 import org.example.kb.mcp.KbToolCatalog;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
@@ -129,6 +130,9 @@ class KbIntegrationTest {
 
         JobExecution first = runIngest();
         assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(digest(first)).isEqualTo(
+                "ingest-digest: candidates=2 deleted=0 changed=2 unchanged=0 failed=0"
+                        + " skipped=0 active=2 failed_docs=0 pending=0 deleted_docs=0");
         assertThat(documents.count()).isEqualTo(2);
         long chunksAfterFirst = chunks.count();
         assertThat(chunksAfterFirst).isGreaterThanOrEqualTo(3);
@@ -181,6 +185,9 @@ class KbIntegrationTest {
         // Second run: content unchanged -> no revision bump, no chunk rewrite.
         JobExecution second = runIngest();
         assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(digest(second)).isEqualTo(
+                "ingest-digest: candidates=2 deleted=0 changed=0 unchanged=2 failed=0"
+                        + " skipped=0 active=2 failed_docs=0 pending=0 deleted_docs=0");
         assertThat(documents.maxRev()).isEqualTo(revAfterFirst);
         assertThat(chunks.count()).isEqualTo(chunksAfterFirst);
 
@@ -189,6 +196,9 @@ class KbIntegrationTest {
                 "which means a duplicate key", "which means a duplicate key (SQLSTATE 23505)"));
         JobExecution third = runIngest();
         assertThat(third.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(digest(third)).isEqualTo(
+                "ingest-digest: candidates=2 deleted=0 changed=1 unchanged=1 failed=0"
+                        + " skipped=0 active=2 failed_docs=0 pending=0 deleted_docs=0");
         assertThat(documents.maxRev()).isGreaterThan(revAfterFirst);
         SearchResult changed = searchService.search(
                 new SearchRequest("SQLSTATE 23505", 5, "keyword", null, null, null, 300));
@@ -199,6 +209,9 @@ class KbIntegrationTest {
         Files.delete(DOCS.resolve("index.html"));
         JobExecution fourth = runIngest();
         assertThat(fourth.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(digest(fourth)).isEqualTo(
+                "ingest-digest: candidates=1 deleted=1 changed=0 unchanged=1 failed=0"
+                        + " skipped=0 active=1 failed_docs=0 pending=0 deleted_docs=1");
         assertThat(documents.findById(hit.docId()).orElseThrow().status())
                 .isEqualTo(DocumentStatus.DELETED);
         SearchResult deleted = searchService.search(
@@ -211,6 +224,11 @@ class KbIntegrationTest {
                 .addLong("run.id", System.nanoTime())
                 .addString("fullRescan", "false")
                 .toJobParameters());
+    }
+
+    private static String digest(JobExecution execution) {
+        Object value = execution.getExecutionContext().get(IngestDigestListener.DIGEST_KEY);
+        return value instanceof String line ? line : null;
     }
 
     private io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification toolSpec(String name) {

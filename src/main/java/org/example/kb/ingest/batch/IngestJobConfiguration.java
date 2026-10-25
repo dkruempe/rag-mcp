@@ -42,10 +42,11 @@ public class IngestJobConfiguration {
             @Qualifier("discoverStep") Step discoverStep,
             @Qualifier("ingestStep") Step ingestStep,
             @Qualifier("indexStep") Step indexStep,
-            KbMetrics metrics) {
+            KbMetrics metrics, DocumentRepository documents, SkippedItemRepository skippedItems) {
         return new JobBuilder("ingestJob", jobRepository)
                 .incrementer(new RunIdIncrementer())
                 .listener(new IngestMetricsListener(metrics))
+                .listener(new IngestDigestListener(documents, skippedItems))
                 .start(discoverStep)
                 .next(ingestStep)
                 .next(indexStep)
@@ -120,6 +121,7 @@ public class IngestJobConfiguration {
                 .retry(java.io.IOException.class)
                 .backOffPolicy(exponentialBackOff())
                 .listener(ingestSkipListener)
+                .listener(documentIngestWriter)
                 .build();
     }
 
