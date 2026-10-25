@@ -1,0 +1,340 @@
+# Docker-Betrieb
+
+Container-Image für `kb` inklusive Compose-Setup und Gitea-Registry-Deployment.
+Maßgeblich bleiben [application.yml](../src/main/resources/application.yml) und der Code;
+dieses Dokument beschreibt nur die Verpackung.
+
+## Voraussetzungen
+
+- Docker 24+ mit Compose-Plugin (getestet mit Docker 26 / Compose 2.26).
+- Mindestens 4 GB freier Speicher für Image, Lucene und Modelle.
+- `JAVA_OPTS`-Default im Image: `-Xms512m -Xmx3g -XX:+UseG1GC`.
+- Das Image enthält **kein** ONNX-Modell. Ohne Modell startet `serve` weiterhin,
+  Keyword-Suche funktioniert, Hybrid/Vector fällt auf Keyword zurück.
+
+## Image bauen
+
+```bash
+docker build -t kb:local .
+docker image inspect kb:local --format '{{.Size}}'
+```
+
+Der Build läuft zweistufig: `maven:3.9-eclipse-temurin-21` baut `target/kb.jar`,
+`eclipse-temurin:21-jre` liefert die Laufzeit. Tests laufen im Docker-Build **nicht**
+mit (`-DskipTests`); `mvn test` gehört in CI oder vor den Build. Die Runtime läuft als
+Benutzer `kb` (UID/GID `10001`), nicht als root.
+
+## Einzelnen Container starten
+
+Named Volume (empfohlen, keine Rechteprobleme auf dem Host):
+
+```bash
+docker volume create kb-data
+docker run -d --name kb \
+  --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -e KB_HOME=/data \
+  -e KB_MODE=serve \
+  -e KB_MCP_HOST=0.0.0.0 \
+  -e KB_ADMIN_ENABLED=true \
+  -v kb-data:/data \
+  kb:local
+```
+
+Der Port bleibt auf Loopback. Für einen Zugriff aus dem LAN bewusst
+`-p 8080:8080` verwenden und mindestens `KB_MCP_TOKEN` setzen.
+
+Bind-Mount stattdessen:
+
+```bash
+mkdir -p ./kb-data
+sudo chown -R 10001:10001 ./kb-data
+docker run -d --name kb -p 127.0.0.1:8080:8080 \
+  -e KB_HOME=/data -e KB_MCP_HOST=0.0.0.0 \
+  -v "$PWD/kb-data:/data" kb:local
+```
+
+Bei Bind-Mounts muss das Host-Verzeichnis dem Container-UID `10001` gehören; sonst
+scheitert der Entrypoint beim Anlegen von `logs/`, `lucene/` usw.
+
+Der Entrypoint legt `derby/`, `h2/`, `lucene/`, `raw/`, `logs/`, `backup/` und `models/`
+unter `KB_HOME` an, setzt `KB_MODE` auf `serve`, gibt einmal die effektive DB-URL auf
+`stderr` aus und ersetzt sich per `exec` durch Java. `KB_LOG_DB_URL=false` unterdrückt
+die Zeile. Argumente werden durchgereicht, z. B.
+`docker run --rm -v kb-data:/data kb:local --kb.mode=status`.
+
+### Modell nachinstallieren
+
+Das Modell gehört auf das Volume, nicht ins Image:
+
+```bash
+docker compose up -d
+docker compose cp scripts/download-model.sh kb:/tmp/download-model.sh
+docker compose exec -e KB_HOME=/data kb bash /tmp/download-model.sh
+```
+
+Danach den Index neu bauen, damit die Vektoren entstehen:
+
+```bash
+docker compose stop kb
+docker compose run --rm kb --kb.mode=rebuild-index
+docker compose start kb
+```
+
+Alternativ auf dem Host mit Bind-Mount:
+
+```bash
+KB_HOME=./kb-data scripts/download-model.sh
+sudo chown -R 10001:10001 ./kb-data/models
+```
+
+## Compose
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f kb
+docker compose down          # Volume kb-data bleibt erhalten
+docker compose down -v       # löscht auch alle Daten, bewusst!
+```
+
+`docker-compose.yml` verwendet standardmäßig:
+
+| Einstellung | Wert |
+|---|---|
+| Image | `${KB_IMAGE:-kb:local}` |
+| Port | `127.0.0.1:8080:8080` |
+| Volume | `kb-data:/data` |
+| `KB_HOME` | `/data` |
+| `KB_MODE` | `serve` |
+| `KB_MCP_HOST` | `0.0.0.0` (nur im Container; Host-Port bleibt Loopback) |
+| `KB_ADMIN_ENABLED` | `true` (nötig für `kb_ingest`) |
+| `KB_DB_URL` | H2-Datei unter `/data/h2/kb` |
+| `KB_MCP_TOKEN` | leer = keine Token-Prüfung |
+
+Überschreiben ohne Dateiänderung:
+
+```bash
+KB_IMAGE=registry.example.org/team/kb:1.2.3 docker compose up -d
+KB_MCP_TOKEN="$(openssl rand -hex 32)" docker compose up -d
+```
+
+## H2 oder Derby
+
+`KB_DB_URL` wählt das Backend. Die Anwendung mappt die Umgebungsvariable auf
+`kb.db.url`; ohne gesetzte Variable gilt der Default aus `application.yml` (Derby).
+
+**H2 (Compose-Default):**
+
+```bash
+KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
+```
+
+- Eine Datei unter dem Volume, `AUTO_SERVER=TRUE` erlaubt externe Diagnose-Tools.
+- Benötigt die optionale H2-Unterstützung im Build (Treiber, Schema,
+  `DatabaseBootstrap`-Erkennung). Ist sie in der verwendeten Version noch nicht
+  enthalten, startet der Container nicht mit einem H2-/Treiberfehler.
+
+**Derby (Fallback, funktioniert mit jedem Stand):**
+
+In `docker-compose.yml` die Zeile `KB_DB_URL` auskommentieren oder entfernen. Dann greift:
+
+```
+jdbc:derby:/data/derby/kb;create=true
+```
+
+Alternativ beim Einzelcontainer die Variable einfach weglassen. Ein nachträgliches
+Setzen von `KB_DB_URL=` (leer) ist **kein** gültiger Fallback, weil die leere
+Property den Default überschreibt.
+
+Ein Wechsel Derby ↔ H2 ist keine automatische Migration. Bestehende Daten müssen
+neu ingestiert oder separat migriert werden.
+
+## Persistenz und Backup
+
+Alles Relevante liegt unter `/data`:
+
+```
+/data/
+├── derby/ oder h2/   System of Record
+├── lucene/           ableitbarer Index (per rebuild-index neu erzeugbar)
+├── raw/              optionale Originaldateien
+├── models/           ONNX-Modell und Tokenizer
+├── logs/             kb.log, derby.log
+└── backup/
+```
+
+**Konsistentes App-Backup (Derby):** Container stoppen, dann der Backup-Modus. Ein
+laufender `serve` und ein Backup auf demselben Home schließen sich aus.
+
+```bash
+docker compose stop kb
+docker compose run --rm kb \
+  --kb.mode=backup --kb.backup-dir=/data/backup/manual-$(date -u +%Y%m%dT%H%M%SZ)
+docker compose start kb
+```
+
+**Volume-Snapshot (backend-unabhängig):** nur bei gestopptem Container.
+
+```bash
+docker compose stop kb
+mkdir -p backups
+docker run --rm --user 0:0 \
+  -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+  -v kb-data:/data -v "$PWD/backups:/backup" alpine \
+  sh -c 'tar -C /data -czf /backup/kb-$(date -u +%Y%m%dT%H%M%SZ).tgz . \
+         && chown "$HOST_UID:$HOST_GID" /backup/*.tgz'
+docker compose start kb
+```
+
+Restore in ein **leeres** Volume:
+
+```bash
+docker compose down
+docker volume create kb-data
+docker run --rm --user 0:0 \
+  -v kb-data:/data -v "$PWD/backups:/backup" alpine \
+  sh -c 'tar -C /data -xzf /backup/kb-<zeitstempel>.tgz && chown -R 10001:10001 /data'
+docker compose up -d
+```
+
+Nach einem Restore oder Image-Upgrade `rebuild-index` laufen lassen und
+`/actuator/health` auf `UP`/`READY` prüfen. Lucene muss nicht gesichert werden, ist
+aber im Volume-Snapshot enthalten.
+
+## Laufzeit-Ingestion über MCP
+
+Neue Inhalte kommen im laufenden `serve`-Prozess über das MCP-Tool `kb_ingest` hinzu.
+Das ist der einzige sichere Weg: der Job läuft im selben JVM, asynchron und
+serialisiert; ein zweiter `batch`-Container auf demselben Lucene-Index ist verboten.
+
+Voraussetzungen:
+
+- `KB_ADMIN_ENABLED=true` (Compose setzt das).
+- MCP-Client gegen `http://127.0.0.1:8080/mcp`.
+- Bei gesetztem `KB_MCP_TOKEN`: `Authorization: Bearer <token>`.
+
+Aufruf aus einem MCP-Client:
+
+```json
+{
+  "name": "kb_ingest",
+  "arguments": {
+    "source": "ibm-db2",
+    "full_rescan": false
+  }
+}
+```
+
+`source` weglassen, um alle aktivierten Quellen zu ingestieren. Die Antwort enthält
+eine Spring-Batch-Execution-ID; Fehler und Start/Ende stehen im Audit-Log unter
+`/data/logs/`. Ein paralleler Aufruf wird abgelehnt. Das Tool ist nur im
+`serve`-Modus und nur bei aktiviertem Admin vorhanden.
+
+Die Quellen selbst (`kb.sources`) müssen im Image bzw. per zusätzlicher
+Spring-Konfiguration vorhanden sein. `examples/` ist bewusst nicht im Image; für
+eigene Quellen eine YAML-Datei ins Volume legen und mit
+`--spring.config.additional-location=file:/data/config/sources.yml` starten
+(Compose: `command:` ergänzen).
+
+## Ein Container pro Lucene-Index
+
+Lucene hat genau einen Schreiber. Deshalb gilt:
+
+- **Ein** `kb`-Container pro `kb-data`-Volume und damit pro Index.
+- Kein separater `batch`-/`rebuild-index`-Container, während `serve` läuft.
+- Für Offline-Arbeit den Dienst stoppen und `docker compose run --rm kb …` verwenden.
+- Kein horizontales Skalieren mit `--scale kb=2` auf demselben Volume.
+- `restart: unless-stopped` ist unkritisch, weil immer nur eine Instanz läuft.
+
+Der `.kb.lock` im Home verhindert einen zweiten Prozess; Derby meldet zusätzlich
+`XSDB6`.
+
+## Registry-Deployment mit Gitea Actions
+
+Workflow: [`.gitea/workflows/build-and-push.yml`](../.gitea/workflows/build-and-push.yml).
+
+Repository- oder Organisations-**Variablen** in Gitea:
+
+| Variable | Pflicht | Beispiel | Bedeutung |
+|---|---|---|---|
+| `REGISTRY` | für Push | `registry.example.org` | Host ohne `https://` und ohne Slash |
+| `IMAGE_NAME` | nein | `team/kb` | Default `kb` |
+
+**Secrets** (nur für Login/Push):
+
+| Secret | Bedeutung |
+|---|---|
+| `REGISTRY_USERNAME` | Registry-Benutzer |
+| `REGISTRY_PASSWORD` | Token/Passwort |
+
+Ablauf:
+
+1. Push auf `main` oder ein Tag: `mvn test` → `mvn package -DskipTests` →
+   Docker-Build → Login → Push.
+2. Pull Request: nur Test, Package und Docker-Build, **kein** Login/Push.
+3. Tags im Registry: `latest`, `sha-<7 Zeichen>` und – bei einem Git-Tag – der
+   Tag-Name selbst.
+4. Ist `REGISTRY` leer, baut der Workflow das Image weiterhin, überspringt aber Login
+   und Push mit einer Warnung. Es sind keine Registry- oder Secret-Werte im Repo
+   hinterlegt.
+
+Beispiel-Pull:
+
+```bash
+docker pull registry.example.org/team/kb:latest
+docker tag registry.example.org/team/kb:latest kb:local
+```
+
+Der Runner braucht Docker, Buildx und Netzwerkzugriff auf Maven Central sowie die
+Registry. Der Workflow nutzt die GitHub-kompatible Syntax
+(`actions/checkout@v4`, `actions/setup-java@v4`, `docker/login-action@v3`,
+`docker/build-push-action@v6`); Maven-Cache kommt über `setup-java`. Auf Runnern ohne
+Buildx muss der letzte Schritt durch `docker build`/`docker push` ersetzt werden.
+
+## Healthcheck und Diagnose
+
+```bash
+curl -fsS http://127.0.0.1:8080/actuator/health
+docker inspect --format '{{.State.Health.Status}}' kb
+docker compose logs --tail=100 kb
+docker compose exec kb sh -c 'ls -la /data /data/logs'
+```
+
+Der Healthcheck ruft im Container `curl -fsS http://127.0.0.1:8080/actuator/health`
+auf (Intervall 30 s, Startphase 90 s, 5 Fehlversuche). `DEGRADED` heißt Index-Drift,
+`DOWN` heißt Derby/H2 oder Lucene nicht erreichbar.
+
+| Symptom | Ursache | Maßnahme |
+|---|---|---|
+| `unable to open database` / H2-Treiberfehler | H2-Code im Build fehlt oder `KB_DB_URL` falsch | `KB_DB_URL` entfernen (Derby) oder H2-fähigen Build verwenden |
+| `XSDB6` / „another instance“ | zweiter Prozess auf demselben Volume | zweiten Container stoppen; nur ein `serve` |
+| Healthcheck `unhealthy` nach dem Start | Modell-Warmup, langsame Platte, Port belegt | `logs/kb.log`, Startphase abwarten, Port prüfen |
+| `DOWN`, `derby: unreachable` | falsches Home, Lock, Rechte | `/data`-Owner `10001:10001`, `logs/derby.log` |
+| `401 unauthorized` am MCP-Endpunkt | `KB_MCP_TOKEN` gesetzt | Bearer-Token im Client setzen |
+| `DEGRADED` / `index_lag=true` | Derby/H2 und Lucene divergieren | Container stoppen, `--kb.mode=rebuild-index`, neu starten |
+| kein Hybrid-Treffer | Modell fehlt | Modell ins Volume laden, `rebuild-index` |
+| Permission denied unter `/data` | Bind-Mount gehört root | `chown -R 10001:10001 <host-dir>` |
+
+Offline-Status (Container vorher stoppen):
+
+```bash
+docker compose stop kb
+docker compose run --rm kb --kb.mode=status
+docker compose run --rm kb --kb.mode=doctor
+docker compose start kb
+```
+
+Exit-Codes: `0` READY, `1` DEGRADED, `2` DOWN/Fehler.
+
+## Grenzen
+
+- Kein Modell-Download im Image (Lizenzgröße, Build-Zeit, Offline-Reproduzierbarkeit).
+- H2 ist optional. Ohne die H2-Implementierung im Build bleibt Derby der funktionierende
+  Default; Compose muss dann ohne `KB_DB_URL` laufen.
+- `KB_ADMIN_ENABLED=true` ist bequem, aber mächtig. Ohne `KB_MCP_TOKEN` darf jeder
+  lokale Prozess `kb_ingest` auslösen; Port nicht öffentlich exponieren.
+- Keine automatische Migration Derby ↔ H2.
+- Kein Scheduler im Container. Ingestion entweder über `kb_ingest` oder mit
+  gestopptem Dienst über einen einmaligen `run`.
+- Kein Multi-Node-Betrieb: ein Volume, ein Schreiber, ein Index.

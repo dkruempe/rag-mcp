@@ -1,0 +1,27 @@
+# Build artifacts and local runtime data
+target/
+data/
+*.log
+hs_err_pid*
+derby.log
+
+# VCS and editor metadata
+.git/
+.gitignore
+.gitea/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Local tooling, docs and evaluation material are not needed in the image
+docs/
+examples/
+scripts/
+PLAN.md
+README.md
+
+# Backups, model downloads and local logs belong on the /data volume
+backup/
+models/
+logs/

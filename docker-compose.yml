@@ -1,0 +1,41 @@
+# Local/single-host deployment for the kb container.
+#
+# IMPORTANT: only one application container may use a given Lucene index.
+# Ingestion at runtime goes through the MCP tool kb_ingest inside this JVM;
+# do not start a second `batch` container against the same kb-data volume.
+services:
+  kb:
+    image: ${KB_IMAGE:-kb:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      # Loopback only. Change to "8080:8080" only behind a trusted proxy.
+      - "127.0.0.1:8080:8080"
+    environment:
+      KB_HOME: /data
+      KB_MODE: serve
+      # Optional H2 backend. If the H2 support is not present in your build,
+      # comment this line out to use the Derby default from application.yml.
+      KB_DB_URL: "${KB_DB_URL:-jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE}"
+      # Enables the guarded MCP tool kb_ingest (runtime ingestion in this JVM).
+      KB_ADMIN_ENABLED: "true"
+      # Bind inside the container; the published port stays on loopback.
+      KB_MCP_HOST: "0.0.0.0"
+      # Empty means no bearer-token check. Set a long random value if the port
+      # is reachable by anything other than localhost.
+      KB_MCP_TOKEN: "${KB_MCP_TOKEN:-}"
+      JAVA_OPTS: "${JAVA_OPTS:--Xms512m -Xmx3g -XX:+UseG1GC}"
+    volumes:
+      - kb-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 5
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+volumes:
+  kb-data:
