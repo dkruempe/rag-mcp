@@ -376,6 +376,56 @@ class PdfOutlineParserTest {
     }
 
     @Test
+    void splitsOnePageAcrossMultipleOutlineHeadings() {
+        List<PdfOutlineParser.OutlineEntry> entries = List.of(
+                new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),
+                new PdfOutlineParser.OutlineEntry(2, "Section B", 1),
+                new PdfOutlineParser.OutlineEntry(2, "Section C", 1));
+        List<List<NormBlock>> pages = List.of(List.of(
+                new NormBlock.Prose("intro"),
+                new NormBlock.Heading("Chapter A"),
+                new NormBlock.Prose("alpha"),
+                new NormBlock.Heading("Section B"),
+                new NormBlock.Prose("beta"),
+                new NormBlock.Heading("Section C"),
+                new NormBlock.Prose("gamma")));
+
+        List<NormSection> sections = PdfOutlineParser.toSections(entries, "Manual", 1, pages);
+
+        assertThat(sections).hasSize(3);
+        assertThat(sections.get(0).blocks()).extracting(NormBlock::text)
+                .containsExactly("Chapter A", "alpha");
+        assertThat(sections.get(1).blocks()).extracting(NormBlock::text)
+                .containsExactly("Section B", "beta");
+        assertThat(sections.get(2).blocks()).extracting(NormBlock::text)
+                .containsExactly("Section C", "gamma");
+    }
+
+    @Test
+    void keepsTextBeforeTheFirstHeadingWithThePreviousSection() {
+        List<PdfOutlineParser.OutlineEntry> entries = List.of(
+                new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),
+                new PdfOutlineParser.OutlineEntry(2, "Section B", 2),
+                new PdfOutlineParser.OutlineEntry(2, "Section C", 2));
+        List<List<NormBlock>> pages = List.of(
+                List.of(new NormBlock.Prose("alpha")),
+                List.of(new NormBlock.Prose("tail of A"),
+                        new NormBlock.Heading("Section B"),
+                        new NormBlock.Prose("beta"),
+                        new NormBlock.Heading("Section C"),
+                        new NormBlock.Prose("gamma")));
+
+        List<NormSection> sections = PdfOutlineParser.toSections(entries, "Manual", 2, pages);
+
+        assertThat(sections.get(0).blocks()).extracting(NormBlock::text)
+                .containsExactly("alpha", "tail of A");
+        assertThat(sections.get(1).blocks()).extracting(NormBlock::text)
+                .containsExactly("Section B", "beta");
+        assertThat(sections.get(2).blocks()).extracting(NormBlock::text)
+                .containsExactly("Section C", "gamma");
+    }
+
+    @Test
     void fallsBackToWholePageWhenNoLayoutHeadingMatches() {
         List<PdfOutlineParser.OutlineEntry> entries = List.of(
                 new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),

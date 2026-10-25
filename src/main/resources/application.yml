@@ -91,7 +91,7 @@ kb:
     # They carry many query terms but no answers; the filter is product-scoped.
     drop-boilerplate: ${KB_INGEST_DROP_BOILERPLATE:true}
     # Experimental: font/x-position PDF block extraction (headings/tables/code/lists).
-    pdf-layout: ${KB_INGEST_PDF_LAYOUT:false}
+    pdf-layout: ${KB_INGEST_PDF_LAYOUT:true}
     user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
   preflight:
     # Candidate documents fetched and parsed per source (clamped to 1..100).

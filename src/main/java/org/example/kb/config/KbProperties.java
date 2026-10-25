@@ -500,7 +500,7 @@ public class KbProperties {
         private long writePauseMs = 0;
         private int maxParallelFetches = 6;
         private boolean dropBoilerplate = true;
-        private boolean pdfLayout = false;
+        private boolean pdfLayout = true;
         private String userAgent = "kb-ingest/0.1 (local knowledge base)";
 
         public int getChunkTokens() {

@@ -19,7 +19,10 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -284,6 +287,12 @@ final class PdfOutlineParser {
             int pageCount,
             List<List<NormBlock>> pageBlocks) {
 
+        Map<Integer, List<Integer>> startsByPage = new HashMap<>();
+        for (int i = 0; i < drafts.size(); i++) {
+            startsByPage.computeIfAbsent(drafts.get(i).pageFrom, ignored -> new ArrayList<>())
+                    .add(i);
+        }
+
         int limit = Math.min(pageCount, pageBlocks == null ? 0 : pageBlocks.size());
         for (int page = 1; page <= limit; page++) {
             int owner = ownerByPage[page];
@@ -294,20 +303,38 @@ final class PdfOutlineParser {
             if (blocks == null || blocks.isEmpty()) {
                 continue;
             }
-            Draft draft = drafts.get(owner - 1);
-            int headingBlock = draft.pageFrom == page
-                    ? findHeadingBlock(blocks, draft.heading)
-                    : -1;
-            if (headingBlock > 0 && page > 1) {
-                int previousOwner = ownerByPage[page - 1];
-                if (previousOwner > 0) {
-                    appendBlocks(drafts.get(previousOwner - 1), blocks.subList(0, headingBlock));
+            List<Integer> starts = startsByPage.getOrDefault(page, List.of());
+            List<HeadingMatch> matches = new ArrayList<>();
+            java.util.Set<Integer> usedBlocks = new java.util.HashSet<>();
+            for (Integer draftIndex : starts) {
+                Draft draft = drafts.get(draftIndex);
+                int block = findHeadingBlock(blocks, draft.heading, usedBlocks);
+                if (block >= 0) {
+                    usedBlocks.add(block);
+                    matches.add(new HeadingMatch(draftIndex, block));
                 }
-                appendBlocks(draft, blocks.subList(headingBlock, blocks.size()));
+            }
+            if (matches.isEmpty()) {
+                appendBlocks(drafts.get(owner - 1), blocks);
                 continue;
             }
-            appendBlocks(draft, blocks);
+            matches.sort(java.util.Comparator.comparingInt(HeadingMatch::block));
+            int firstBlock = matches.get(0).block;
+            if (firstBlock > 0 && page > 1) {
+                int previousOwner = ownerByPage[page - 1];
+                if (previousOwner > 0) {
+                    appendBlocks(drafts.get(previousOwner - 1), blocks.subList(0, firstBlock));
+                }
+            }
+            for (int i = 0; i < matches.size(); i++) {
+                HeadingMatch match = matches.get(i);
+                int end = i + 1 < matches.size() ? matches.get(i + 1).block : blocks.size();
+                appendBlocks(drafts.get(match.draft()), blocks.subList(match.block, end));
+            }
         }
+    }
+
+    private record HeadingMatch(int draft, int block) {
     }
 
     /**
@@ -316,7 +343,8 @@ final class PdfOutlineParser {
      * split the previous section's tail (often a code example) pollutes the new
      * section and its chunks.
      */
-    private static int findHeadingBlock(List<NormBlock> blocks, String heading) {
+    private static int findHeadingBlock(List<NormBlock> blocks, String heading,
+            java.util.Set<Integer> usedBlocks) {
         if (blocks == null || blocks.isEmpty() || heading == null || heading.isBlank()) {
             return -1;
         }
@@ -325,6 +353,9 @@ final class PdfOutlineParser {
             return -1;
         }
         for (int i = 0; i < blocks.size(); i++) {
+            if (usedBlocks.contains(i)) {
+                continue;
+            }
             NormBlock block = blocks.get(i);
             if (!(block instanceof NormBlock.Heading headingBlock)) {
                 continue;
