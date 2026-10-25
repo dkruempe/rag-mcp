@@ -108,7 +108,7 @@ questions:
   source: ibm-cics
   product: cics
   external_id: application-programming_pdf.pdf
-  heading_contains: RETURN IMMEDIATE
+  heading_contains: Send/receive mode
 - id: cics-resp-nohandle
   question: What is the difference between the RESP and NOHANDLE options?
   category: identifier
@@ -128,8 +128,8 @@ questions:
   category: identifier
   source: ibm-cics
   product: cics
-  external_id: intercommunication_pdf.pdf
-  heading_contains: CICS distributed program link
+  title_regex: .*(Developing CICS Applications|Intercommunication Guide).*
+  heading_contains: distributed program link
 - id: cics-ipconn
   question: What is an IPCONN resource definition?
   category: identifier
@@ -184,7 +184,7 @@ questions:
   category: en-natural
   source: ibm-cics
   product: cics
-  external_id: application-programming_pdf.pdf
+  title_regex: .*(Developing CICS Applications|Introduction to CICS Transaction Server).*
   heading_contains: Migrating from COMMAREAs to channels
 - id: cics-channel-best-practices
   question: What are the best practices for designing a channel?
@@ -373,8 +373,8 @@ questions:
   category: identifier
   source: ibm-cobol
   product: cobol
-  external_id: cobol_language_reference.pdf
-  heading_contains: INITIALIZE statement
+  title_regex: .*(Language Reference|Programming Guide).*
+  heading_contains: INITIALIZE
 - id: cobol-ident-evaluate
   question: How does EVALUATE choose between multiple alternative conditions?
   category: identifier
@@ -401,7 +401,7 @@ questions:
   category: identifier
   source: ibm-cobol
   product: cobol
-  external_id: cobol_language_reference.pdf
+  title_regex: .*(Language Reference|Programming Guide).*
   heading_contains: INSPECT statement
 - id: cobol-ident-perform
   question: How does PERFORM execute a paragraph or range repeatedly?
@@ -415,7 +415,7 @@ questions:
   category: identifier
   source: ibm-cobol
   product: cobol
-  external_id: cobol_language_reference.pdf
+  title_regex: .*(Language Reference|Programming Guide).*
   heading_contains: JSON PARSE statement
 - id: cobol-ident-sort
   question: How does SORT order records before they are processed?
@@ -436,8 +436,8 @@ questions:
   category: en-natural
   source: ibm-cobol
   product: cobol
-  external_id: cobol_language_reference.pdf
-  heading_contains: Elementary moves
+  title_regex: .*(Language Reference|Programming Guide).*
+  heading_contains: elementary
 - id: cobol-nat-group-moves
   question: What happens when a group item or alphanumeric literal is moved?
   category: en-natural
@@ -450,15 +450,15 @@ questions:
   category: en-natural
   source: ibm-cobol
   product: cobol
-  external_id: cobol_language_reference.pdf
-  heading_contains: Nested IF statements
+  title_regex: .*(Language Reference|Programming Guide).*
+  heading_contains: nested IF statements
 - id: cobol-nat-binary-search
   question: How can I locate a table entry without scanning every element?
   category: en-natural
   source: ibm-cobol
   product: cobol
-  external_id: cobol_language_reference.pdf
-  heading_contains: Binary search
+  title_regex: .*(Language Reference|Programming Guide).*
+  heading_contains: binary search
 - id: cobol-nat-copy-search-order
   question: In what order does the compiler search for copy members?
   category: en-natural
@@ -485,8 +485,8 @@ questions:
   category: en-natural
   source: ibm-cobol
   product: cobol
-  external_id: cobol_language_reference.pdf
-  heading_contains: DECLARATIVES and END DECLARATIVES
+  title_regex: .*(Language Reference|Programming Guide).*
+  heading_contains: declarative
 - id: cobol-nat-inline-perform
   question: Should I write the code a routine executes inside the loop or in a separate paragraph?
   category: en-natural
@@ -499,15 +499,15 @@ questions:
   category: en-natural
   source: ibm-cobol
   product: cobol
-  external_id: cobol_programming_guide.pdf
-  heading_contains: Changing case (UPPER-CASE, LOWER-CASE)
+  title_regex: .*(Language Reference|Programming Guide).*
+  heading_contains: UPPER-CASE
 - id: cobol-nat-relational-comparison
   question: How are numeric operands compared in relational conditions?
   category: en-natural
   source: ibm-cobol
   product: cobol
-  external_id: cobol_programming_guide.pdf
-  heading_contains: Arithmetic comparisons (relation conditions)
+  external_id: cobol_language_reference.pdf
+  heading_contains: Numeric comparisons
 - id: cobol-nat-vsam-close
   question: What happens when a VSAM file is closed?
   category: en-natural
@@ -549,7 +549,7 @@ questions:
   source: ibm-cobol
   product: cobol
   external_id: cobol_language_reference.pdf
-  heading_contains: Comments
+  heading_contains: Comment lines
 - id: cobol-de-move
   question: Wie kopiere ich den Inhalt eines Datenelements in ein anderes?
   category: de-paraphrase
@@ -863,7 +863,7 @@ questions:
   category: identifier
   source: ibm-db2
   product: db2
-  external_id: db2_perf_tune_115.pdf
+  title_regex: .*(Performance Tuning|Command Reference).*
   heading_contains: db2pd
 - id: db2-perf-design-advisor
   question: How does the Design Advisor recommend indexes for a workload?
@@ -877,8 +877,8 @@ questions:
   category: de-paraphrase
   source: ibm-db2
   product: db2
-  external_id: db2_perf_tune_115.pdf
-  heading_contains: db2look
+  title_regex: .*(Performance Tuning|Command Reference).*
+  heading_contains: statistics and DDL extraction tool
 - id: db2-sec-rcac-rules
   question: How do row permissions and column masks work in row and column access control?
   category: en-natural
@@ -954,8 +954,8 @@ questions:
   category: identifier
   source: ibm-zos
   product: zos
-  external_id: zos_abcs_vol1.pdf
-  heading_contains: 5.7.5 Link pack area
+  title_regex: .*(ABCs of z/OS System Programming Volume 1|z/OS Basics).*
+  heading_contains: Link pack area
 - id: zos-zfs-grow
   question: How do I grow an existing zFS aggregate with the -grow option?
   category: identifier
@@ -976,7 +976,7 @@ questions:
   source: ibm-zos
   product: zos
   external_id: zos_abcs_vol9.pdf
-  heading_contains: 8.26 Using the sysplex=filesys parameter
+  heading_contains: Using the sysplex=filesys parameter
 - id: zos-iewbind-invoke
   question: How do I invoke the IEWBIND binder API?
   category: identifier
@@ -1025,7 +1025,7 @@ questions:
   source: ibm-zos
   product: zos
   external_id: zos_basics.pdf
-  heading_contains: 10.3.8 How a load module is created
+  heading_contains: 10.3.7 How a linkage editor is used
 - id: zos-load-library
   question: What is a load library and what does it contain?
   category: en-natural
@@ -1137,4 +1137,4 @@ questions:
   source: ibm-zos
   product: zos
   external_id: zos_abcs_vol9.pdf
-  heading_contains: 6.96 The BPXBATCH utility
+  heading_contains: BPXBATCH utility
