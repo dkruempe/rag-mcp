@@ -1057,7 +1057,7 @@ Gemessener Stand statt Schätzkorridor: IBM MRR **0,705**, Recall **0,825**; str
       Bewusster Tradeoff des e5-base-Upgrades; der Rückweg auf e5-small ist dokumentiert,
       die Verschlechterung wird nicht versteckt.
 - [x] p95 warm < 150 ms – **130 ms** IBM, **133 ms** Spring
-- [x] `mvn test` grün (**260 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
+- [x] `mvn test` grün (**266 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
 
 **Nicht empfohlen.** DB-Wechsel (Derby → H2/SQLite) bringt keinen Qualitätsgewinn; Query-Time-
 Heading-Embedding verletzt das Latenzbudget; weitere produktspezifische Query-Sonderregeln ohne
@@ -1602,7 +1602,10 @@ vor Spring ausgeführt und brauchen weder Derby noch den Instanz-Lock. Die read-
 Statusseite (`/` und `/status`) rendert `RuntimeStatusService` plus `StatsService` als
 statisches, HTML-escaptes HTML – ohne JavaScript, CDN oder Thymeleaf.
 
-**Stand Q3.1 (Such- und Dokumentansicht):** Die read-only-Suche unter `/search` nutzt
+**Stand Q3.1 (Dashboard, Suche und Dokumentansicht):** Das read-only-Dashboard unter
+`/dashboard` bündelt Health, Kennzahlen (Dokumente/Chunks/Index-Lag/Embeddings), Quellen
+und die letzten `ingestJob`-Ausführungen aus den Spring-Batch-Metadaten; fehlt der
+`JobExplorer`, bleibt die Seite nutzbar und zeigt einen Hinweis. Die read-only-Suche unter `/search` nutzt
 denselben `SearchService` und dieselben Defaults wie `kb_search` (Hybrid, Top-K 8,
 Snippet 300). Sie zeigt Query-Transparenz (original/expanded/mode/total/truncated),
 gruppiert Treffer je Dokument und verlinkt jeden Treffer auf die exakte Zeilenstelle.
@@ -1610,7 +1613,7 @@ gruppiert Treffer je Dokument und verlinkt jeden Treffer auf die exakte Zeilenst
 Anker `#Lx-Ly`; `?section=` fokussiert einen Abschnitt, `?lines=Lx-Ly` löst Deep-Links
 auch dann auf, wenn der Abschnitt jenseits des Token-Budgets liegt. Prev/next verbindet
 benachbarte Abschnitte. Alle Seiten sind ohne JavaScript/CDN und HTML-escaped; es gibt
-keine schreibenden Endpunkte. Dashboard, Admin-UI und `jpackage` bleiben offen.
+keine schreibenden Endpunkte. Admin-UI und `jpackage` bleiben offen.
 
 **Stand Wave 3 (Hardening):** `kb_ingest` serialisiert Läufe: ist bereits eine
 `ingestJob`-Execution aktiv, wird der Start mit „An ingest job is already running“ abgelehnt;
@@ -1629,13 +1632,12 @@ Index-Lag nennt `next_step` Rebuild und Retry.
 | P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
 | P3 | Source-Preflight/Preview, Ingest-Digest, Retry nur fehlgeschlagene Dokumente |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
-| P5 | **Q2.4/Q3.1:** read-only Statusseite (`/`, `/status`) sowie Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links umgesetzt; Dashboard, Admin-UI und `jpackage` offen |
+| P5 | **Q2.4/Q3.1:** read-only Statusseite (`/`, `/status`), Dashboard (`/dashboard`), Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links umgesetzt; Admin-UI und `jpackage` offen |
 
 **Nächster Schnitt:** Woche 1 (Status/Doctor, Silent-Success, Single-Instance,
 Quellen-Autorität, `schema_version`) und Woche 2 (Init/Demo, Connect/Probe,
 Query-Transparenz, Zero-Hit, Read-only-Statusseite) sind umgesetzt; Q3.1 ergänzt Suche und
-Dokumentansicht. Offen sind Dashboard, Source-Preflight/Preview/Ingest-Digest, Admin-UI
-und `jpackage`.
+Dokumentansicht. Offen sind Source-Preflight/Preview/Ingest-Digest, Admin-UI und `jpackage`.
 
 ---
 
@@ -1837,7 +1839,7 @@ umgesetzt, B (Cross-Encoder) und C (stärkeres Embedding) standen offen.
 
 Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
 de-paraphrase 0,733/0,637. Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
-`mvn test`: **260 Tests, 0 Fehler**.
+`mvn test`: **266 Tests, 0 Fehler**.
 
 **Was versucht wurde.**
 

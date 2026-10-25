@@ -179,7 +179,7 @@ Die UI ist eine dünne Schicht über denselben Services wie CLI und MCP.
 - [x] `kb init` + Demo-Korpus.
 - [x] `kb connect` + `kb probe`.
 - [x] Query-Interpretation, Match-Gründe, Zero-Hit-Diagnose.
-- [ ] Read-only-UI: Dashboard; Suche und Dokumentansicht sind umgesetzt (Q3.1).
+- [x] Read-only-UI: Dashboard, Suche und Dokumentansicht (Q3.1).
 
 ### Definition of Done
 

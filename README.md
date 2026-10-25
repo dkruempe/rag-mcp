@@ -66,10 +66,13 @@ OpenCode- und Claude-Desktop-Snippets; es schreibt keine Client-Konfiguration.
 `probe` ruft `GET /actuator/health` ab, braucht keinen MCP-Handshake und funktioniert
 auch, während `serve` läuft.
 
-Die Statusseite ist unter `http://127.0.0.1:8080/` und `/status` erreichbar:
-read-only, ohne JavaScript und ohne externe Assets. Sie zeigt denselben
-`RuntimeStatusService`-Zustand wie `status`/`doctor`/`kb_health` plus die Zähler aus
-`StatsService`.
+Die read-only Oberfläche liegt unter `http://127.0.0.1:8080/`: `/status` (auch `/`)
+zeigt denselben `RuntimeStatusService`-Zustand wie `status`/`doctor`/`kb_health` plus die
+Zähler aus `StatsService`; `/dashboard` ergänzt Quellen und die letzten
+`ingestJob`-Ausführungen; `/search` nutzt denselben `SearchService` wie `kb_search` und
+gruppiert Treffer je Dokument; `/document/{docId}` zeigt Outline, Abschnitte und stabile
+Zeilenanker `#Lx-Ly`, inklusive Deep-Links aus der Suche. Alles ohne JavaScript, ohne
+externe Assets und ohne schreibende Endpunkte.
 
 ## Schnellstart
 
@@ -558,7 +561,7 @@ Enthalten sind Unit-Tests für Chunker, HTML-/PDF-Parser, Lucene-Suche sowie ein
 Spring-Boot-Integrationstest mit In-Memory-Derby: Ingestion, Suche, Zitation,
 MCP-Tool-Aufruf, Idempotenz beim zweiten Lauf, Änderungs- und Löschungspfad.
 Dazu kommen Tests für den Eval-Loader, die Treffer-/Metriklogik und ein
-End-to-End-Eval-Lauf gegen Derby + Lucene. Aktueller Stand: **260 Tests, 0 Fehler**.
+End-to-End-Eval-Lauf gegen Derby + Lucene. Aktueller Stand: **266 Tests, 0 Fehler**.
 
 ## Evaluation
 
