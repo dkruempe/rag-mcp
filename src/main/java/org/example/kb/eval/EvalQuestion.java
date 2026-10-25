@@ -27,7 +27,13 @@ public record EvalQuestion(
     public enum Category {
         IDENTIFIER("identifier"),
         NATURAL_EN("en-natural"),
-        PARAPHRASE_DE("de-paraphrase");
+        PARAPHRASE_DE("de-paraphrase"),
+        TABLE("table"),
+        CODE("code"),
+        ERROR("error"),
+        MULTI_PAGE("multi-page"),
+        SYNTAX("syntax"),
+        HEADING("heading");
 
         private final String slug;
 
@@ -52,7 +58,8 @@ public record EvalQuestion(
                 }
             }
             throw new IllegalArgumentException("Unknown category '" + value
-                    + "' (expected identifier, en-natural or de-paraphrase)");
+                    + "' (expected identifier, en-natural, de-paraphrase, table, code, "
+                    + "error, multi-page, syntax or heading)");
         }
     }
 

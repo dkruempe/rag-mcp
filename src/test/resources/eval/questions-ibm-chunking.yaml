@@ -1,0 +1,237 @@
+# Chunking/parser regression set for IBM PDFs (2026-10-25).
+# Focus: tables, code examples, error codes, multi-page sections.
+# Run with: --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml
+version: 1
+questions:
+- id: chunk-db2-lock-table-syntax
+  question: What is the syntax of the Db2 LOCK TABLE statement?
+  category: syntax
+  source: ibm-db2
+  product: db2
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: LOCK TABLE
+  must_contain_terms: [LOCK TABLE]
+- id: chunk-db2-lock-modes
+  question: Which lock modes can LOCK TABLE request and what do they mean?
+  category: table
+  source: ibm-db2
+  product: db2
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: LOCK TABLE
+  must_contain_terms: [EXCLUSIVE]
+- id: chunk-db2-merge-syntax
+  question: How do I merge rows into a Db2 table with the MERGE statement?
+  category: syntax
+  source: ibm-db2
+  product: db2
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: MERGE
+  must_contain_terms: [MERGE]
+- id: chunk-db2-rename-table
+  question: How do I rename a Db2 table with the RENAME statement?
+  category: syntax
+  source: ibm-db2
+  product: db2
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: RENAME
+  must_contain_terms: [RENAME]
+- id: chunk-db2-explain-operator
+  question: Which columns are in the EXPLAIN_OPERATOR table?
+  category: table
+  source: ibm-db2
+  product: db2
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: EXPLAIN_OPERATOR
+  must_contain_terms: [EXPLAIN_OPERATOR]
+- id: chunk-db2-explain-tables
+  question: Which EXPLAIN tables does Db2 provide for access-plan analysis?
+  category: table
+  source: ibm-db2
+  product: db2
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: Explain tables
+  must_contain_terms: [EXPLAIN_]
+- id: chunk-db2-truncate
+  question: How do I delete all rows from a table with TRUNCATE?
+  category: syntax
+  source: ibm-db2
+  product: db2
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: TRUNCATE
+  must_contain_terms: [TRUNCATE]
+- id: chunk-db2-restore-syntax
+  question: What is the syntax and required options of RESTORE DATABASE?
+  category: multi-page
+  source: ibm-db2
+  product: db2
+  external_id: db2_commands_115.pdf
+  heading_contains: RESTORE DATABASE
+  must_contain_terms: [RESTORE DATABASE]
+- id: chunk-db2-rollforward-syntax
+  question: How do I roll forward transaction logs after a restore?
+  category: multi-page
+  source: ibm-db2
+  product: db2
+  external_id: db2_commands_115.pdf
+  heading_contains: ROLLFORWARD DATABASE
+  must_contain_terms: [ROLLFORWARD DATABASE]
+- id: chunk-db2-reorg-syntax
+  question: How do I reorganize a table and reclaim space with REORG TABLE?
+  category: multi-page
+  source: ibm-db2
+  product: db2
+  external_id: db2_commands_115.pdf
+  heading_contains: REORG TABLE
+  must_contain_terms: [REORG TABLE]
+- id: chunk-cics-file-attributes
+  question: Which attributes does a CICS FILE resource definition support?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: FILE attributes
+  must_contain_terms: [DATABUFFERS]
+- id: chunk-cics-tdqueue-attributes
+  question: Which attributes does a CICS TDQUEUE resource definition support?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: TDQUEUE attributes
+  must_contain_terms: [TDQUEUE]
+- id: chunk-cics-link-commarea
+  question: How do I pass a COMMAREA with EXEC CICS LINK?
+  category: code
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Using LINK to pass data
+  must_contain_terms: [LINK, COMMAREA]
+- id: chunk-cics-return-commarea
+  question: How do I return control with a COMMAREA using EXEC CICS RETURN?
+  category: code
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Using RETURN to pass data
+  must_contain_terms: [RETURN, COMMAREA]
+- id: chunk-cics-handle-abend
+  question: How do I handle an abend and program-level abend exits in CICS?
+  category: code
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Handling abends
+  must_contain_terms: [ABEND]
+- id: chunk-cics-dpl
+  question: How does distributed program link (DPL) work in CICS?
+  category: multi-page
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Distributed program link
+  must_contain_terms: [DPL]
+- id: chunk-cics-commarea-to-channels
+  question: How do I migrate LINK commands that pass COMMAREAs to channels?
+  category: code
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Migrating LINK commands that pass COMMAREAs
+  must_contain_terms: [COMMAREA, channel]
+- id: chunk-cobol-initialize
+  question: What is the syntax of the COBOL INITIALIZE statement?
+  category: syntax
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: INITIALIZE statement
+  must_contain_terms: [INITIALIZE]
+- id: chunk-cobol-evaluate
+  question: How does the COBOL EVALUATE statement choose among conditions?
+  category: syntax
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: EVALUATE statement
+  must_contain_terms: [EVALUATE]
+- id: chunk-cobol-picture
+  question: Which PICTURE symbols can I use for numeric editing in COBOL?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: PICTURE clause
+  must_contain_terms: [PICTURE]
+- id: chunk-cobol-move
+  question: Which rules apply to elementary MOVE statements in COBOL?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: MOVE statement
+  must_contain_terms: [MOVE]
+- id: chunk-cobol-json-parse
+  question: How does the COBOL JSON PARSE statement work?
+  category: code
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: JSON PARSE statement
+  must_contain_terms: [JSON PARSE]
+- id: chunk-zos-lpa
+  question: What is the link pack area (LPA) used for in z/OS?
+  category: heading
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: Link pack area
+  must_contain_terms: [LPA]
+- id: chunk-zos-acl
+  question: How do I create an access ACL for a file in z/OS UNIX?
+  category: code
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: Create an access ACL
+  must_contain_terms: [ACL]
+- id: chunk-zos-encryption
+  question: How does z/OS data set encryption protect data at rest?
+  category: multi-page
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: z/OS Data Set Encryption
+  must_contain_terms: [encryption]
+- id: chunk-cics-srt-abend-codes
+  question: Which CICS abend codes does the SRT system recovery table define?
+  category: error
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: Abend codes
+  must_contain_terms: [DFHSRT]
+- id: chunk-cics-abend-processing
+  question: How does CICS abend processing and dump creation work?
+  category: error
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: Abend processing
+  must_contain_terms: [abend]
+- id: chunk-cobol-file-status
+  question: What do COBOL file status codes mean and where are they documented?
+  category: error
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: file status
+  must_contain_terms: [status]
+- id: chunk-zos-completion-codes
+  question: Where are z/OS system and product completion codes explained?
+  category: error
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: system and product messages
+  must_contain_terms: [messages]

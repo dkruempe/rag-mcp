@@ -25,11 +25,15 @@ class StructureAwareChunkerTest {
     }
 
     private static NormDoc doc(String title, NormSection... sections) {
+        return doc("Widget", title, sections);
+    }
+
+    private static NormDoc doc(String product, String title, NormSection... sections) {
         return new NormDoc(
                 "doc-1",
                 "https://example.test/doc",
                 title,
-                "Widget",
+                product,
                 "1.0",
                 "en",
                 "TEST",
@@ -278,5 +282,43 @@ class StructureAwareChunkerTest {
             }
             previous = chunk;
         }
+    }
+
+    @Test
+    void dropsIbmNavigationAndLegalSections() {
+        NormDoc doc = doc("db2", "Db2 SQL Reference",
+                section(1, "Contents", prose("LOCK TABLE ........ 42")),
+                section(1, "Notices", prose("Legal notice text that is not an answer.")),
+                section(1, "Index", prose("LOCK TABLE ........ 42")),
+                section(1, "Statements", prose("LOCK TABLE table-name IN EXCLUSIVE MODE acquires a lock.")));
+
+        assertThat(chunker(350).chunk(doc))
+                .extracting(ChunkDraft::headingPath)
+                .noneMatch(path -> path.contains("Contents"))
+                .noneMatch(path -> path.contains("Notices"))
+                .noneMatch(path -> path.contains("Index"))
+                .anyMatch(path -> path.contains("Statements"));
+    }
+
+    @Test
+    void keepsBoilerplateForNonIbmProducts() {
+        NormDoc doc = doc("spring-boot", "Spring Reference",
+                section(1, "Index", prose("An index page that may contain useful links.")));
+
+        assertThat(chunker(350).chunk(doc)).isNotEmpty();
+    }
+
+    @Test
+    void dropsTableOfContentsWithoutAHeading() {
+        NormDoc doc = doc("db2", "Db2 Manual",
+                section(1, "Page 2", prose("""
+                        LOCK TABLE ........ 42
+                        MERGE ........ 57
+                        SELECT ........ 61
+                        TRUNCATE ........ 70
+                        INSERT ........ 88
+                        """)));
+
+        assertThat(chunker(350).chunk(doc)).isEmpty();
     }
 }

@@ -499,6 +499,7 @@ public class KbProperties {
         private int commitInterval = 5;
         private long writePauseMs = 0;
         private int maxParallelFetches = 6;
+        private boolean dropBoilerplate = true;
         private String userAgent = "kb-ingest/0.1 (local knowledge base)";
 
         public int getChunkTokens() {
@@ -523,6 +524,14 @@ public class KbProperties {
 
         public void setWritePauseMs(long writePauseMs) {
             this.writePauseMs = writePauseMs;
+        }
+
+        public boolean isDropBoilerplate() {
+            return dropBoilerplate;
+        }
+
+        public void setDropBoilerplate(boolean dropBoilerplate) {
+            this.dropBoilerplate = dropBoilerplate;
         }
 
         public int getMaxParallelFetches() {

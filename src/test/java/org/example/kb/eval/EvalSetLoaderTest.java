@@ -24,7 +24,9 @@ class EvalSetLoaderTest {
         assertThat(set.questions()).hasSize(30);
         assertThat(set.questions()).extracting(EvalQuestion::id).doesNotHaveDuplicates();
         assertThat(set.questions()).extracting(EvalQuestion::category)
-                .containsOnly(EvalQuestion.Category.values());
+                .containsOnly(EvalQuestion.Category.IDENTIFIER,
+                        EvalQuestion.Category.NATURAL_EN,
+                        EvalQuestion.Category.PARAPHRASE_DE);
         assertThat(set.questions()).allSatisfy(question -> {
             assertThat(question.source()).isEqualTo("spring-boot-docs");
             assertThat(question.externalId()).isNotBlank();

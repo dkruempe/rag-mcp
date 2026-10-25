@@ -3,6 +3,7 @@ package org.example.kb.ingest.chunk;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,13 +50,21 @@ public class StructureAwareChunker {
     private static final Pattern SENTENCE_SEPARATOR = Pattern.compile("(?<=[.!?])\\s+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
+    private static final Set<String> IBM_PRODUCTS = Set.of("db2", "cics", "cobol", "zos");
+    private static final Set<String> BOILERPLATE_HEADINGS = Set.of(
+            "contents", "notices", "trademarks", "index", "preface",
+            "about this book", "bibliography");
+
     private final int maxTokens;
+    private final boolean dropBoilerplate;
 
     public StructureAwareChunker(KbProperties properties) {
         int configured = properties == null || properties.getIngest() == null
                 ? DEFAULT_CHUNK_TOKENS
                 : properties.getIngest().getChunkTokens();
         this.maxTokens = clamp(configured, MIN_CHUNK_TOKENS, MAX_CHUNK_TOKENS);
+        this.dropBoilerplate = properties == null || properties.getIngest() == null
+                || properties.getIngest().isDropBoilerplate();
     }
 
     /** Visible for tests; the effective, clamped budget. */
@@ -100,10 +109,64 @@ public class StructureAwareChunker {
             }
 
             String headingPath = sectionIndex < headingPaths.size() ? headingPaths.get(sectionIndex) : "";
+            if (dropBoilerplate && isBoilerplate(doc.product(), section, headingPath)) {
+                continue;
+            }
             ordinal = emitSection(segments, sectionIndex, headingPath, chunks, ordinal);
         }
 
         return List.copyOf(chunks);
+    }
+
+    /**
+     * IBM manuals repeat navigation and legal matter in every PDF: Contents,
+     * Notices, Trademarks, Index, Preface, About this book, Bibliography. These
+     * chunks match many query terms but never contain the answer; dropping them
+     * improves precision without touching the remaining chunk text (and thus
+     * without invalidating the embedding cache).
+     */
+    private boolean isBoilerplate(String product, NormSection section, String headingPath) {
+        if (product == null || !IBM_PRODUCTS.contains(product.strip().toLowerCase(java.util.Locale.ROOT))) {
+            return false;
+        }
+        if (section.heading() != null && BOILERPLATE_HEADINGS.contains(normalize(section.heading()))) {
+            return true;
+        }
+        if (headingPath != null) {
+            for (String segment : headingPath.split(" > ")) {
+                if (BOILERPLATE_HEADINGS.contains(normalize(segment))) {
+                    return true;
+                }
+            }
+        }
+        return tocLike(section);
+    }
+
+    private static boolean tocLike(NormSection section) {
+        if (section.blocks() == null) {
+            return false;
+        }
+        int lines = 0;
+        int tocLines = 0;
+        for (NormBlock block : section.blocks()) {
+            if (block == null || block.text() == null) {
+                continue;
+            }
+            for (String line : block.text().split("\\R")) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                lines++;
+                if (line.matches(".*\\.{5,}\\s*\\d+.*")) {
+                    tocLines++;
+                }
+            }
+        }
+        return lines >= 4 && tocLines >= 3 && tocLines * 4 >= lines;
+    }
+
+    private static String normalize(String text) {
+        return text == null ? "" : text.strip().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
     }
 
     private int emitSection(
