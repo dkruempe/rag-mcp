@@ -26,7 +26,7 @@ Der durchgängige vertikale Pfad steht:
 - **Evaluation:** Golden-Fragenset (`src/test/resources/eval/questions.yaml`), Eval-Modus mit
   `Recall@K`, `MRR@K`, Latenz und Zitations-Auflösbarkeit, Markdown-/JSON-Report.
 - **Betrieb:** Modi `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`,
-  `doctor`, `retry-failed`, `init`, `connect`, `probe`; Health-Endpoint mit ehrlichem
+  `doctor`, `retry-failed`, `init`, `connect`, `probe`, `preflight`, `preview`; Health-Endpoint mit ehrlichem
   `DEGRADED` bei Index-Drift; read-only Statusseite unter `/` und `/status`;
   Lucene-Rebuild aus Derby mit atomarem Verzeichnis-Swap.
 
@@ -482,6 +482,8 @@ Im stdio-Modus bleibt **stdout ausschließlich JSON-RPC**; Logs gehen nach stder
 | `status` | `--kb.mode=status` | Status, Gründe, nächster Schritt; Exit 0/1/2 = READY/DEGRADED/DOWN |
 | `doctor` | `--kb.mode=doctor` | wie `status`, plus konkrete Diagnose-Hinweise |
 | `retry-failed` | `--kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING` und zugehörige `skipped_item` als erledigt markieren; Exit 0 auch bei 0 Treffern |
+| `preflight` | `--kb.mode=preflight --kb.source=<name> [--kb.limit=5]` | Quelle lesen, parsen und chunken, ohne DB/Blob/Lucene zu schreiben; Zähler und Fehler je Dokument |
+| `preview` | `--kb.mode=preview --kb.source=<name> [--kb.limit=5] [--kb.preview-chunks=3]` | wie `preflight`, plus Heading, Zeilenbereich und Textanfang der ersten Chunks |
 | `init` | `--kb.mode=init [--kb.home=<dir>]` | Layout, kommentierte `application.yml` und Demo-Korpus anlegen; idempotent, überschreibt nichts |
 | `connect` | `--kb.mode=connect [--kb.home=<dir>]` | OpenCode- und Claude-Desktop-Snippets drucken (`host`/`port`/`token` aus Flags, Env, Defaults); schreibt keine Client-Config |
 | `probe` | `--kb.mode=probe [--kb.mcp.host=<host>] [--kb.mcp.port=<port>]` | `GET /actuator/health`, Exit 0 = erreichbar/gesund, 1 = nicht erreichbar oder ungesund; kein MCP-Handshake |
@@ -561,7 +563,7 @@ Enthalten sind Unit-Tests für Chunker, HTML-/PDF-Parser, Lucene-Suche sowie ein
 Spring-Boot-Integrationstest mit In-Memory-Derby: Ingestion, Suche, Zitation,
 MCP-Tool-Aufruf, Idempotenz beim zweiten Lauf, Änderungs- und Löschungspfad.
 Dazu kommen Tests für den Eval-Loader, die Treffer-/Metriklogik und ein
-End-to-End-Eval-Lauf gegen Derby + Lucene. Aktueller Stand: **266 Tests, 0 Fehler**.
+End-to-End-Eval-Lauf gegen Derby + Lucene. Aktueller Stand: **279 Tests, 0 Fehler**.
 
 ## Evaluation
 

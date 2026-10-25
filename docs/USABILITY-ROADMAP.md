@@ -85,7 +85,7 @@ aktiv täuscht.
 | **P2** | **Query-Transparenz**: Original vs. expandiert, Glossar-Begriffe, Identifier, Filter, `mode_used` vs. `requested_mode`, Match-Felder | Modell und Nutzer verstehen den Treffer | S |
 | **P2** | **Zero-Hit-Recovery**: Diagnose `empty_index`/`filter_mismatch`/`query_too_specific`, verworfene Terme, Vorschläge, `relaxed`-Flag | Kein ratloses Umformulieren | M |
 | **P2** | **Dokumentgruppierung + Outline + Zitat-Deep-Link**: Treffer je Dokument, TOC, `#Lx-Ly`, `prev/next` | Verifizieren wird schnell statt Suchen im Text | M |
-| **P3** | **Source-Preflight + Preview + Ingest-Digest**: Test ohne Schreiben, Chunk-Vorschau, „neu/geändert/unverändert/gelöscht/übersprungen“, nur Fehlgeschlagene erneut | Quellen onboarden ohne Blindflug | M–L |
+| **P3** | **Source-Preflight + Preview + Ingest-Digest**: Test ohne Schreiben, Chunk-Vorschau, „neu/geändert/unverändert/gelöscht/übersprungen“, nur Fehlgeschlagene erneut | Preflight/Preview umgesetzt (Q3.2); Ingest-Digest offen | M–L |
 
 ### Ergänzend, aber später
 

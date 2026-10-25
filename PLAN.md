@@ -276,6 +276,8 @@ nachpflegen. Für einen Daemon mit Stdio-Clients unbrauchbar.
 | `status` | `java -jar kb.jar --kb.mode=status` | Status, Gründe und nächster Schritt auf stdout; Exit 0 = READY, 1 = DEGRADED, 2 = DOWN/Fehler |
 | `doctor` | `java -jar kb.jar --kb.mode=doctor` | wie `status`, zusätzlich konkrete Hinweise zu Logs, Derby und Rebuild |
 | `retry-failed` | `java -jar kb.jar --kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING`, zugehörige `skipped_item` werden resolved; Exit 0 auch bei 0 Treffern |
+| `preflight` | `java -jar kb.jar --kb.mode=preflight --kb.source=<name> [--kb.limit=5]` | Read-only Discovery + Fetch + Parse + Chunk ohne DB-/Blob-/Lucene-Schreibzugriff; Zähler und Fehler je Dokument; Exit 2 bei unbekannter Quelle |
+| `preview` | `java -jar kb.jar --kb.mode=preview --kb.source=<name> [--kb.limit=5] [--kb.preview-chunks=3]` | wie `preflight`, zusätzlich Heading, Zeilenbereich und Textanfang der ersten Chunks |
 | `init` | `java -jar kb.jar --kb.mode=init --kb.home=<dir>` | Layout, kommentierte `application.yml` und Demo-Korpus; idempotent, überschreibt nichts; kein Derby/Lock |
 | `connect` | `java -jar kb.jar --kb.mode=connect --kb.home=<dir>` | druckt OpenCode-/Claude-Snippets mit aufgelöstem Host/Port/Token; schreibt keine Client-Config |
 | `probe` | `java -jar kb.jar --kb.mode=probe --kb.mcp.port=8080` | `GET /actuator/health`; Exit 0 = gesund, 1 = nicht erreichbar/ungesund; kein MCP-Handshake, kein Derby |
@@ -1057,7 +1059,7 @@ Gemessener Stand statt Schätzkorridor: IBM MRR **0,705**, Recall **0,825**; str
       Bewusster Tradeoff des e5-base-Upgrades; der Rückweg auf e5-small ist dokumentiert,
       die Verschlechterung wird nicht versteckt.
 - [x] p95 warm < 150 ms – **130 ms** IBM, **133 ms** Spring
-- [x] `mvn test` grün (**266 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
+- [x] `mvn test` grün (**279 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
 
 **Nicht empfohlen.** DB-Wechsel (Derby → H2/SQLite) bringt keinen Qualitätsgewinn; Query-Time-
 Heading-Embedding verletzt das Latenzbudget; weitere produktspezifische Query-Sonderregeln ohne
@@ -1194,7 +1196,7 @@ enthalten Originaltexte bzw. Suchanfragen; Aufbewahrung und Löschung sind zu re
 ```yaml
 kb:
   home: ${KB_HOME:./data}
-  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio | status | doctor | retry-failed | init | connect | probe
+  mode: ${KB_MODE:serve}       # serve | batch | rebuild-index | backup | eval | stdio | status | doctor | retry-failed | init | connect | probe | preflight | preview
   db:
     url: jdbc:derby:${kb.home}/derby/kb;create=true
     network-server:
@@ -1399,6 +1401,10 @@ java -jar kb.jar --kb.mode=backup --kb.backup-dir=/backup/kb-2026-10-23
 
 # Evaluation
 java -jar kb.jar --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm.yaml
+
+# Quelle testen, ohne zu schreiben (Daemon gestoppt)
+java -jar kb.jar --kb.mode=preflight --kb.source=ibm-db2 --kb.limit=5
+java -jar kb.jar --kb.mode=preview --kb.source=ibm-db2 --kb.limit=2 --kb.preview-chunks=3
 ```
 
 `--kb.job` wird nicht ausgewertet; der Job heißt fest `ingestJob`. `--kb.source` und
@@ -1630,7 +1636,7 @@ Index-Lag nennt `next_step` Rebuild und Retry.
 | P0 | Statusmodell (`kb status`/`doctor`, MCP `kb_health`), Silent-Success-Fixes, Quellen-Autorität, Schema-Versionierung, Single-Instance-Schutz; Wave 3: `failed_documents`/`unresolved_skipped_items` im Status, serialisierter Admin-Ingest |
 | P1 | **umgesetzt (Q2.4):** `kb init` + Demo-Korpus, `kb connect` + `kb probe` für OpenCode/Claude |
 | P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
-| P3 | Source-Preflight/Preview, Ingest-Digest, Retry nur fehlgeschlagene Dokumente |
+| P3 | **Preflight/Preview umgesetzt (Q3.2):** read-only Discovery/Fetch/Parse/Chunk mit Zählern und Chunk-Vorschau; Ingest-Digest und Retry nur fehlgeschlagene Dokumente offen |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
 | P5 | **Q2.4/Q3.1:** read-only Statusseite (`/`, `/status`), Dashboard (`/dashboard`), Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links umgesetzt; Admin-UI und `jpackage` offen |
 
@@ -1664,7 +1670,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | Warm p95: IBM 160-Fragen 130 ms, Spring 133 ms; Startup mit Modell ~10 s, dafür erster Call ohne Modelllast. |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
-| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |
+| A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe`, `preflight`, `preview` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); `preflight`/`preview` sind read-only; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
 | A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |
 
@@ -1839,7 +1845,7 @@ umgesetzt, B (Cross-Encoder) und C (stärkeres Embedding) standen offen.
 
 Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
 de-paraphrase 0,733/0,637. Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
-`mvn test`: **266 Tests, 0 Fehler**.
+`mvn test`: **279 Tests, 0 Fehler**.
 
 **Was versucht wurde.**
 
