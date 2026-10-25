@@ -17,9 +17,10 @@ import java.util.Optional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Runtime bootstrap that has to happen before Spring (and therefore Derby) starts:
- * directory layout, single-instance lock and Derby system properties. Derby page
- * size is persistent per conglomerate and must be set before the first CREATE TABLE.
+ * Runtime bootstrap that has to happen before Spring (and therefore the database)
+ * starts: directory layout, single-instance lock and, for Derby URLs, the Derby
+ * system properties. Derby page size is persistent per conglomerate and must be
+ * set before the first CREATE TABLE. H2 URLs skip these properties entirely.
  */
 public final class KbRuntime {
 
@@ -48,10 +49,14 @@ public final class KbRuntime {
         writeInstanceFile(homePath, resolveMode(args), resolveMcpPort(args));
 
         System.setProperty("KB_LOG_FILE", homePath.resolve("logs/kb.log").toString());
-        System.setProperty("derby.stream.error.file", homePath.resolve("logs/derby.log").toString());
-        System.setProperty("derby.storage.pageSize", property("KB_DERBY_PAGE_SIZE", "16384"));
-        System.setProperty("derby.storage.pageCacheSize", property("KB_DERBY_PAGE_CACHE_SIZE", "32768"));
-        System.setProperty("derby.language.statementCacheSize", property("KB_DERBY_STATEMENT_CACHE", "500"));
+        if (isDerbyUrl(resolveDbUrl(args))) {
+            // Derby-only knobs. They are harmless for other drivers but would
+            // create a misleading derby.log for an H2 database.
+            System.setProperty("derby.stream.error.file", homePath.resolve("logs/derby.log").toString());
+            System.setProperty("derby.storage.pageSize", property("KB_DERBY_PAGE_SIZE", "16384"));
+            System.setProperty("derby.storage.pageCacheSize", property("KB_DERBY_PAGE_CACHE_SIZE", "32768"));
+            System.setProperty("derby.language.statementCacheSize", property("KB_DERBY_STATEMENT_CACHE", "500"));
+        }
 
         if ("stdio".equals(resolveMode(args))) {
             // stdout is the JSON-RPC channel. Any accidental println from a
@@ -72,6 +77,22 @@ public final class KbRuntime {
                 .map(a -> a.substring("--kb.home=".length()))
                 .findFirst()
                 .orElseGet(() -> property("KB_HOME", "./data"));
+    }
+
+    /**
+     * Configured database URL, mirroring Spring's {@code kb.db.url} binding.
+     * Derby stays the default; a blank value is treated as "not configured".
+     */
+    public static String resolveDbUrl(String[] args) {
+        return flag(args, "--kb.db.url=")
+                .filter(url -> !url.isBlank())
+                .orElseGet(() -> property("KB_DB_URL", "jdbc:derby:./data/derby/kb;create=true"));
+    }
+
+    /** True for Derby embedded and network URLs, including the implicit default. */
+    public static boolean isDerbyUrl(String url) {
+        return url == null || url.isBlank()
+                || url.trim().toLowerCase(java.util.Locale.ROOT).startsWith("jdbc:derby:");
     }
 
     public static String resolveMode(String[] args) {

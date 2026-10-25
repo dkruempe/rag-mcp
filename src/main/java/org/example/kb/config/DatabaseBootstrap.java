@@ -20,8 +20,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Idempotent schema bootstrap. Spring Boot's script initializers cannot be used
- * here because Derby DDL is not idempotent and both schemas (kb + Spring Batch)
- * would fail on the second start.
+ * here because the DDL is not idempotent and both schemas (kb + Spring Batch)
+ * would fail on the second start. Derby is the default; an H2 URL selects the
+ * Spring Batch H2 schema automatically.
  */
 @Component
 public class DatabaseBootstrap implements InitializingBean {
@@ -32,7 +33,8 @@ public class DatabaseBootstrap implements InitializingBean {
     public static final int CURRENT_SCHEMA_VERSION = 2;
 
     private static final String KB_SCHEMA = "db/schema.sql";
-    private static final String BATCH_SCHEMA = "org/springframework/batch/core/schema-derby.sql";
+    private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
+    private static final String BATCH_SCHEMA_H2 = "org/springframework/batch/core/schema-h2.sql";
     private static final String TERM_ALIAS_SEED = "db/seed-term-alias.sql";
 
     private final DataSource dataSource;
@@ -44,20 +46,27 @@ public class DatabaseBootstrap implements InitializingBean {
     @Override
     public void afterPropertiesSet() {
         try (Connection connection = dataSource.getConnection()) {
+            String product = DatabaseProduct.name(connection);
+            log.info("Bootstrapping {} schema", product);
             if (!tableExists(connection, "SOURCE")) {
                 log.info("Creating kb schema");
                 ScriptUtils.executeSqlScript(connection, new ClassPathResource(KB_SCHEMA));
             }
             if (!tableExists(connection, "BATCH_JOB_INSTANCE")) {
                 log.info("Creating Spring Batch schema");
-                ScriptUtils.executeSqlScript(connection, new ClassPathResource(BATCH_SCHEMA));
+                ScriptUtils.executeSqlScript(connection,
+                        new ClassPathResource(batchSchema(DatabaseProduct.isH2(product))));
             }
             verifySchemaVersion(connection);
             seedIndexState(connection);
             seedTermAliases(connection);
         } catch (SQLException e) {
-            throw new IllegalStateException("Cannot bootstrap Derby schema: " + e.getMessage(), e);
+            throw new IllegalStateException("Cannot bootstrap database schema: " + e.getMessage(), e);
         }
+    }
+
+    private static String batchSchema(boolean h2) {
+        return h2 ? BATCH_SCHEMA_H2 : BATCH_SCHEMA_DERBY;
     }
 
     private boolean tableExists(Connection connection, String tableName) throws SQLException {

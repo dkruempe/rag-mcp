@@ -21,6 +21,7 @@
         <java.version>21</java.version>
         <lucene.version>10.5.2</lucene.version>
         <derby.version>10.17.1.0</derby.version>
+        <h2.version>2.3.232</h2.version>
         <mcp.version>2.1.0</mcp.version>
         <pdfbox.version>3.0.8</pdfbox.version>
         <jsoup.version>1.23.2</jsoup.version>
@@ -64,6 +65,13 @@
             <groupId>org.apache.derby</groupId>
             <artifactId>derbytools</artifactId>
             <version>${derby.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Optional system of record: set KB_DB_URL to jdbc:h2:file:... . -->
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- Derived search index -->

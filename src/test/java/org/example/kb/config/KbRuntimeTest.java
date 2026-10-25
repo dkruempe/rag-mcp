@@ -45,6 +45,23 @@ class KbRuntimeTest {
     }
 
     @Test
+    void recognisesDerbyUrlsIncludingTheImplicitDefault() {
+        assertThat(KbRuntime.isDerbyUrl(null)).isTrue();
+        assertThat(KbRuntime.isDerbyUrl(" ")).isTrue();
+        assertThat(KbRuntime.isDerbyUrl("jdbc:derby:./data/derby/kb;create=true")).isTrue();
+        assertThat(KbRuntime.isDerbyUrl("jdbc:derby://localhost:1527/kb")).isTrue();
+        assertThat(KbRuntime.isDerbyUrl("jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE")).isFalse();
+    }
+
+    @Test
+    void dbUrlFlagWinsAndSelectsTheBackend() {
+        String h2 = KbRuntime.resolveDbUrl(
+                new String[] {"--kb.db.url=jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE"});
+        assertThat(h2).isEqualTo("jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE");
+        assertThat(KbRuntime.isDerbyUrl(h2)).isFalse();
+    }
+
+    @Test
     void onlyServeStartsAWebServer() {
         assertThat(KbRuntime.isWebMode("serve")).isTrue();
         for (String mode : KbRuntime.knownModes()) {

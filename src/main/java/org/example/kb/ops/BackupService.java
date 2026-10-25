@@ -6,7 +6,9 @@ import java.nio.file.Path;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
+import org.example.kb.config.DatabaseProduct;
 import org.example.kb.config.KbProperties;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +35,24 @@ public class BackupService {
             target = Path.of(requestedDirectory).toAbsolutePath().normalize();
         }
         Files.createDirectories(target);
-        jdbc.update("CALL SYSCS_UTIL.SYSCS_BACKUP_DATABASE(?)", target.toString());
+        if (isH2()) {
+            // H2 writes a ZIP archive to exactly this file. The target directory
+            // itself is returned for parity with the Derby backup layout.
+            Path archive = target.resolve("kb.zip").toAbsolutePath().normalize();
+            jdbc.execute("BACKUP TO '" + escapeLiteral(archive.toString()) + "'");
+        } else {
+            jdbc.update("CALL SYSCS_UTIL.SYSCS_BACKUP_DATABASE(?)", target.toString());
+        }
         return target.toString();
+    }
+
+    private boolean isH2() {
+        Boolean h2 = jdbc.execute((ConnectionCallback<Boolean>) DatabaseProduct::isH2);
+        return Boolean.TRUE.equals(h2);
+    }
+
+    /** SQL string literals escape single quotes by doubling them. */
+    private static String escapeLiteral(String value) {
+        return value.replace("'", "''");
     }
 }

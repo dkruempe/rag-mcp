@@ -1,4 +1,4 @@
--- Derby schema for the local knowledge base. Executed once by DatabaseBootstrap.
+-- Shared Derby/H2 schema for the local knowledge base. Executed once by DatabaseBootstrap.
 -- Conventions: identity keys, CLOB for text, SHA-256 hex in CHAR(64), UTC timestamps.
 
 CREATE TABLE source (

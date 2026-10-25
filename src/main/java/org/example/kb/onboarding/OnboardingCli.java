@@ -233,8 +233,10 @@ public final class OnboardingCli {
                   mode: ${KB_MODE:serve}
 
                   db:
-                    # Derby is the system of record. Changing this URL does not migrate data.
-                    url: jdbc:derby:${kb.home}/derby/kb;create=true
+                    # Derby is the default system of record. KB_DB_URL can point at H2
+                    # (jdbc:h2:file:${kb.home}/h2/kb;AUTO_SERVER=TRUE); changing it does
+                    # not migrate data.
+                    url: ${KB_DB_URL:jdbc:derby:${kb.home}/derby/kb;create=true}
 
                   index:
                     path: ${kb.home}/lucene

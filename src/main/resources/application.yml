@@ -2,7 +2,12 @@ kb:
   home: ${KB_HOME:./data}
   mode: ${KB_MODE:serve}
   db:
-    url: jdbc:derby:${kb.home}/derby/kb;create=true
+    # Derby remains the default. Override with KB_DB_URL (or --kb.db.url=...) to
+    # use the optional H2 backend, e.g.
+    #   KB_DB_URL='jdbc:h2:file:${kb.home}/h2/kb;AUTO_SERVER=TRUE'
+    # An absolute path is recommended when the value comes from the environment.
+    # Switching the URL never migrates data; create/seed H2 with a fresh KB_HOME.
+    url: ${KB_DB_URL:jdbc:derby:${kb.home}/derby/kb;create=true}
     network-server:
       enabled: false
       port: 1527
@@ -125,7 +130,8 @@ spring:
     banner-mode: "off"
   datasource:
     url: ${kb.db.url}
-    driver-class-name: org.apache.derby.jdbc.EmbeddedDriver
+    # The driver is derived from the URL (Derby by default, H2 for jdbc:h2:),
+    # so KB_DB_URL alone is enough to switch backends.
     hikari:
       maximum-pool-size: 8
       minimum-idle: 1

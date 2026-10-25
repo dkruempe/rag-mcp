@@ -232,7 +232,7 @@ public class ModeRunner {
 
     private int runBackup() throws Exception {
         String target = backupService.backup(properties.getBackupDir());
-        log.info("Derby backup written to {}", target);
+        log.info("Database backup written to {}", target);
         return 0;
     }
 
