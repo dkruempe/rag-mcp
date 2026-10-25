@@ -27,18 +27,39 @@ class StatusPageRendererTest {
 
         assertThat(html).startsWith("<!doctype html>");
         assertThat(html).contains("<title>kb status</title>");
-        assertThat(html).contains("DEGRADED");
-        assertThat(html).contains("Chunk counts differ: Derby=34, Lucene=30");
+        assertThat(html).contains("<link rel=\"stylesheet\" href=\"/assets/app.css\">");
+        assertThat(html).contains("<script defer src=\"/assets/app.js\"></script>");
+        assertThat(html).doesNotContain("<style>");
+        assertThat(html).contains("<header class=\"site-header\">");
+        assertThat(html).contains(
+                "<a class=\"nav-link is-active\" href=\"/status\" aria-current=\"page\">Status</a>");
+        assertThat(html).contains("<h1>Knowledge base is degraded</h1>");
+        assertThat(html).contains("<div class=\"hero-status\" role=\"status\">");
+        assertThat(html).contains("<span class=\"badge badge-warning\">DEGRADED</span>");
+        assertThat(html).contains("Checked at <span class=\"checked-at\">2026-10-24T10:00:00Z</span>");
+        assertThat(html).contains("<h2 id=\"next-step-title\">Next step</h2>");
         assertThat(html).contains("Run --kb.mode=rebuild-index");
-        assertThat(html).contains("<dt>Documents</dt><dd>12</dd>");
-        assertThat(html).contains("<dt>Chunks (Derby)</dt><dd>34</dd>");
-        assertThat(html).contains("<dt>Chunks (Lucene)</dt><dd>30</dd>");
-        assertThat(html).contains("<dt>Sources</dt><dd>0</dd>");
-        assertThat(html).contains("available (multilingual-e5-small)");
-        assertThat(html).contains("lucene_segments");
-        assertThat(html).contains("<th>failed_documents</th><td>2</td>");
-        assertThat(html).contains("<th>unresolved_skipped_items</th><td>3</td>");
-        assertThat(html).doesNotContain("<script");
+        assertThat(html).contains("<li>Chunk counts differ: Derby=34, Lucene=30</li>");
+        assertThat(html).contains(
+                "<p class=\"metric-label\">Documents</p>\n<p class=\"metric-value\">12</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Chunks (Derby)</p>\n"
+                + "<p class=\"metric-value\">34</p>\n"
+                + "<p class=\"metric-hint\">derby_rev=8</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Indexed chunks (Lucene)</p>\n"
+                + "<p class=\"metric-value\">30</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Sources</p>\n"
+                + "<p class=\"metric-value\">0</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Embeddings</p>\n"
+                + "<p class=\"metric-value\">Available</p>");
+        assertThat(html).contains("Model multilingual-e5-small");
+        assertThat(html).contains("<dt>lucene_segments</dt><dd>2</dd>");
+        assertThat(html).contains("<dt>failed_documents</dt><dd>2</dd>");
+        assertThat(html).contains("<dt>unresolved_skipped_items</dt><dd>3</dd>");
+        assertThat(html).contains("kb &middot; local knowledge base");
+        assertThat(html).contains("href=\"/dashboard\"");
+        assertThat(html).contains("href=\"/search\"");
+        assertThat(html).doesNotContain("<script>alert");
+        assertThat(html).doesNotContain("onclick=");
     }
 
     @Test
@@ -51,14 +72,15 @@ class StatusPageRendererTest {
 
         String html = StatusPageRenderer.render(status, null, statsError);
 
-        assertThat(html).contains("DOWN");
+        assertThat(html).contains("<span class=\"badge badge-danger\">DOWN</span>");
         assertThat(html).contains("&lt;script&gt;alert(&#39;reason&#39;)&lt;/script&gt;");
         assertThat(html).doesNotContain("<script>alert");
         assertThat(html).contains("&lt;img src=x onerror=alert(&#39;next&#39;)&gt;");
         assertThat(html).doesNotContain("<img src=x");
-        assertThat(html).contains("&lt;key&gt;");
-        assertThat(html).contains("&lt;value&gt;");
-        assertThat(html).contains("Stats unavailable: &lt;b&gt;stats failed&lt;/b&gt;");
+        assertThat(html).contains("<dt>&lt;key&gt;</dt><dd>&lt;value&gt;</dd>");
+        assertThat(html).contains("Stats unavailable: &lt;b&gt;stats failed&lt;/b&gt;.");
+        assertThat(html).contains("callout-danger");
+        assertThat(html).doesNotContain("onclick=");
     }
 
     @Test
@@ -68,8 +90,13 @@ class StatusPageRendererTest {
 
         String html = StatusPageRenderer.render(status, null, "boom");
 
-        assertThat(html).contains("READY");
-        assertThat(html).contains("Reasons</h2>\n<p>None.</p>");
-        assertThat(html).contains("No action required");
+        assertThat(html).contains("<h1>Knowledge base is ready</h1>");
+        assertThat(html).contains("<span class=\"badge badge-success\">READY</span>");
+        assertThat(html).contains("callout-success");
+        assertThat(html).contains("<p class=\"empty-state empty-state-success\">"
+                + "No issues reported. Derby and Lucene agree.</p>");
+        assertThat(html).contains("No action required; Derby and Lucene are consistent.");
+        assertThat(html).contains("Stats unavailable: boom.");
+        assertThat(html).contains("<dt>derby</dt><dd>up</dd>");
     }
 }

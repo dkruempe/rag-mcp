@@ -50,7 +50,8 @@ class DocumentPageControllerTest {
                 "Setup <script>alert('heading')</script>", "setup", 1, 2);
         SectionRecord second = new SectionRecord(11, 1, 10L, 2, 2, "Advanced", "advanced", 3, 4);
         ChunkRecord firstChunk = new ChunkRecord(100, 1, 10L, 1,
-                "FIRST_BODY_TEXT <script>alert('body')</script>", 12, "h1", ChunkKind.PROSE, 10, 12);
+                "FIRST_BODY_TEXT <script>alert('body')</script>\nsecond line", 12, "h1",
+                ChunkKind.PROSE, 10, 12);
         ChunkRecord secondChunk = new ChunkRecord(101, 1, 11L, 2, "SECOND_BODY_TEXT", 8, "h2",
                 ChunkKind.CODE, 20, 22);
         firstSection = new SectionDetail(first, List.of(firstChunk));
@@ -73,10 +74,11 @@ class DocumentPageControllerTest {
         assertThat(html).contains("SECOND_BODY_TEXT");
         assertThat(html).contains("id=\"L20-L22\"");
         assertThat(html).doesNotContain("FIRST_BODY_TEXT");
+        assertThat(html).contains("href=\"#L10-L12\"");
     }
 
     @Test
-    void rendersMetadataOutlineAnchorsCitationsAndPrevNext() throws Exception {
+    void rendersReaderShellHeaderOutlineSectionsAndCitations() throws Exception {
         DocumentDetail detail = new DocumentDetail(document, List.of(firstSection, secondSection));
         when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(detail));
 
@@ -85,28 +87,66 @@ class DocumentPageControllerTest {
                 .andReturn();
         String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(html).contains("<title>kb document</title>");
-        assertThat(html).contains("CICS &lt;script&gt;alert(&#39;title&#39;)&lt;/script&gt; Guide");
-        assertThat(html).contains("<dt>Product</dt><dd>cics</dd>");
-        assertThat(html).contains("<dt>Product version</dt><dd>6.1</dd>");
-        assertThat(html).contains("<dt>Language</dt><dd>en</dd>");
-        assertThat(html).contains("<dt>License</dt><dd>IBM_INTERNAL</dd>");
-        assertThat(html).contains("<dt>Status</dt><dd>ACTIVE</dd>");
-        assertThat(html).contains("<dt>URI</dt><dd>https://example.test/doc/1</dd>");
-        assertThat(html).contains("Setup &lt;script&gt;alert(&#39;heading&#39;)&lt;/script&gt;");
-        assertThat(html).doesNotContain("<script>alert");
+        assertThat(html).startsWith("<!doctype html>");
+        assertThat(html).contains(
+                "<title>CICS &lt;script&gt;alert(&#39;title&#39;)&lt;/script&gt; Guide &middot; kb</title>");
+        assertThat(html).contains("<link rel=\"stylesheet\" href=\"/assets/app.css\">");
+        assertThat(html).contains("<script defer src=\"/assets/app.js\"></script>");
+        assertThat(html).doesNotContain("<style>");
+        assertThat(html).contains("<header class=\"site-header\">");
+        assertThat(html).doesNotContain("aria-current=\"page\"");
+        assertThat(html).contains("<footer class=\"site-footer\">");
+
+        assertThat(html).contains("<header class=\"card doc-header\">");
+        assertThat(html).contains("<p class=\"eyebrow\">Document <code>1</code></p>");
+        assertThat(html).contains("<h1>CICS &lt;script&gt;alert(&#39;title&#39;)&lt;/script&gt; Guide</h1>");
+        assertThat(html).contains("<p class=\"doc-byline\">cics 6.1</p>");
+        assertThat(html).contains("<span class=\"meta-label\">Language</span>en</span>");
+        assertThat(html).contains(
+                "<span class=\"meta-label\">License</span><code>IBM_INTERNAL</code></span>");
+        assertThat(html).contains("<span class=\"meta-label\">Status</span>"
+                + "<span class=\"badge badge-neutral\">ACTIVE</span>");
+        assertThat(html).contains("<p class=\"doc-uri\"><span class=\"meta-label\">URI</span>"
+                + "<code>https://example.test/doc/1</code></p>");
+        assertThat(html).contains("data-copy=\"/document/1\"");
+        assertThat(html).contains("Copy document link");
+        assertThat(html).contains("href=\"/search\">Back to search</a>");
+
+        assertThat(html).contains("<aside class=\"doc-outline\"");
+        assertThat(html).contains("<nav class=\"outline-card\" aria-label=\"Document outline\">");
+        assertThat(html).contains("<h2 id=\"outline-title\">Outline</h2>");
         assertThat(html).contains("href=\"#L10-L12\"");
         assertThat(html).contains("href=\"#L20-L22\"");
-        assertThat(html).contains("section 1 &middot; level 1 &middot; pages 1-2");
-        assertThat(html).contains("section 2 &middot; level 2 &middot; pages 3-4");
-        assertThat(html).contains("<a id=\"L10-L12\"></a>");
-        assertThat(html).contains("<a id=\"L20-L22\"></a>");
+        assertThat(html).contains("pages 1-2 &middot; lines 10-12");
+        assertThat(html).contains("pages 3-4 &middot; lines 20-22");
+        assertThat(html).contains("Setup &lt;script&gt;alert(&#39;heading&#39;)&lt;/script&gt;");
+        assertThat(html).doesNotContain("<script>alert");
+
+        assertThat(html).contains("<div class=\"doc-layout\">");
+        assertThat(html).contains("<article class=\"card section-card\" aria-labelledby=\"section-1\">");
+        assertThat(html).contains("<h2 id=\"section-1\">"
+                + "Setup &lt;script&gt;alert(&#39;heading&#39;)&lt;/script&gt;</h2>");
+        assertThat(html).contains("<span class=\"badge badge-neutral\">pages 1-2</span>");
+        assertThat(html).contains("level 1 &middot; lines 10-12 &middot; anchor setup");
+        assertThat(html).contains("level 2 &middot; lines 20-22 &middot; anchor advanced");
+
+        assertThat(html).contains("<div class=\"chunk\" id=\"L10-L12\">");
+        assertThat(html).contains("<div class=\"chunk\" id=\"L20-L22\">");
+        assertThat(html).contains("<code>L10-L12</code>");
         assertThat(html).contains("[1:L10-L12]");
         assertThat(html).contains("[1:L20-L22]");
-        assertThat(html).contains("FIRST_BODY_TEXT &lt;script&gt;");
-        assertThat(html).contains("SECOND_BODY_TEXT");
+        assertThat(html).contains("data-copy=\"[1:L10-L12]\"");
+        assertThat(html).contains("data-copy=\"[1:L20-L22]\"");
+        assertThat(html).contains("<p class=\"prose\">FIRST_BODY_TEXT "
+                + "&lt;script&gt;alert(&#39;body&#39;)&lt;/script&gt;\nsecond line</p>");
+        assertThat(html).contains("<p class=\"prose\">SECOND_BODY_TEXT</p>");
+        assertThat(html).contains("<span class=\"chunk-kind\">code</span>");
+
         assertThat(html).contains("?section=2&amp;max_tokens=2000#L20-L22");
         assertThat(html).contains("?section=1&amp;max_tokens=2000#L10-L12");
+        assertThat(html).contains("&larr; Previous section");
+        assertThat(html).contains("Next section &rarr;");
+        assertThat(html).contains("<nav class=\"doc-footer-nav\" aria-label=\"Document navigation\">");
     }
 
     @Test
@@ -125,14 +165,32 @@ class DocumentPageControllerTest {
 
         assertThat(html).contains("SECOND_BODY_TEXT");
         assertThat(html).doesNotContain("FIRST_BODY_TEXT");
-        assertThat(html).contains("<a id=\"L20-L22\"></a>");
+        assertThat(html).contains("id=\"L20-L22\"");
         assertThat(html).contains("?section=1&amp;max_tokens=100#L10-L12");
-        assertThat(html).contains("max_tokens=&lt;n&gt;");
+        assertThat(html).contains("href=\"#L10-L12\"");
+        assertThat(html).contains("aria-labelledby=\"section-2\"");
+    }
+
+    @Test
+    void missingSelectedSectionKeepsTheOutlineAndOffersFullDocument() throws Exception {
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, secondSection));
+        when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(outline));
+        when(documentService.get(eq(1L), eq(9), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of())));
+
+        MvcResult response = mockMvc.perform(get("/document/1").param("section", "9"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("Section not found");
+        assertThat(html).contains("Section 9 was not found in this document.");
+        assertThat(html).contains("href=\"/document/1?max_tokens=2000\"");
         assertThat(html).contains("href=\"#L10-L12\"");
     }
 
     @Test
-    void returnsPlain404WhenDocumentDoesNotExist() throws Exception {
+    void returnsTheSharedNotFoundPage() throws Exception {
         when(documentService.get(eq(99L), isNull(), eq(2000))).thenReturn(Optional.empty());
 
         MvcResult response = mockMvc.perform(get("/document/99"))
@@ -140,15 +198,23 @@ class DocumentPageControllerTest {
                 .andReturn();
         String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
+        assertThat(html).startsWith("<!doctype html>");
         assertThat(html).contains("<title>kb document not found</title>");
+        assertThat(html).contains("<link rel=\"stylesheet\" href=\"/assets/app.css\">");
+        assertThat(html).contains("<script defer src=\"/assets/app.js\"></script>");
+        assertThat(html).doesNotContain("<style>");
+        assertThat(html).contains("<header class=\"site-header\">");
+        assertThat(html).doesNotContain("aria-current=\"page\"");
         assertThat(html).contains("Document not found");
         assertThat(html).contains("No document with id <code>99</code>");
         assertThat(html).contains("href=\"/search\"");
+        assertThat(html).contains("href=\"/\"");
 
         MvcResult invalid = mockMvc.perform(get("/document/not-a-number"))
                 .andExpect(status().isNotFound())
                 .andReturn();
-        assertThat(invalid.getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .contains("No document with id <code>not-a-number</code>");
+        String invalidHtml = invalid.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(invalidHtml).contains("No document with id <code>not-a-number</code>");
+        assertThat(invalidHtml).contains("href=\"/search\"");
     }
 }

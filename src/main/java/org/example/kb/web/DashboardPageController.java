@@ -41,7 +41,7 @@ public class DashboardPageController {
         this.jobExplorer = jobExplorer;
     }
 
-    @GetMapping(value = "/dashboard", produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = {"/", "/dashboard"}, produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public String dashboard() {
         RuntimeStatus status;

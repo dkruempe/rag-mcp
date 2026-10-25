@@ -3,14 +3,19 @@ package org.example.kb.web;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchResult;
 
 /**
- * Dependency-free HTML for the read-only search page. The form uses a plain GET
- * request; there is no JavaScript and every value from the search result is escaped.
+ * Server-rendered HTML for the read-only search page.
+ *
+ * <p>The page uses the shared layout from {@link PageChrome}: the search form is a
+ * plain GET request, the results are grouped by document in rank order and every
+ * dynamic value is HTML-escaped. The page keeps working without JavaScript; the
+ * shared script only adds the copy-citation buttons.</p>
  */
 public final class SearchPageRenderer {
 
@@ -18,226 +23,305 @@ public final class SearchPageRenderer {
     }
 
     /**
-     * @param result nullable; when null the page only shows the form (blank query)
-     *               or the escaped error message
+     * @param result nullable; when null the page shows the start state (blank
+     *               query) or the escaped error message
      * @param error  nullable; a search failure that should still keep the form usable
      */
     public static String render(String query, String requestedMode, String product, String lang,
             String licenseTag, int topK, SearchResult result, String error) {
         String q = query == null ? "" : query;
         String mode = requestedMode == null || requestedMode.isBlank() ? "hybrid" : requestedMode;
-        StringBuilder html = new StringBuilder(8192);
-        html.append("""
-                <!doctype html>
-                <html lang="en">
-                <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <meta name="robots" content="noindex">
-                <title>kb search</title>
-                <style>
-                :root { color-scheme: light dark; }
-                * { box-sizing: border-box; }
-                body { margin: 0; background: #f5f6f8; color: #1b1f24;
-                  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55; }
-                main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-                h1 { margin: 0 0 .25rem; font-size: 1.55rem; }
-                h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
-                h3 { margin: 0 0 .35rem; font-size: 1rem; }
-                p { margin: .4rem 0; }
-                .muted { color: #5c6672; font-size: .9rem; }
-                .card { background: #ffffff; border: 1px solid #dfe3e8; border-radius: .65rem;
-                  padding: 1.1rem 1.2rem; margin-top: 1rem; }
-                form .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-                  gap: .75rem 1rem; }
-                label { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem;
-                  color: #3c4650; }
-                input, select, button { font: inherit; }
-                input, select { padding: .4rem .5rem; border: 1px solid #c7ced6; border-radius: .35rem;
-                  background: #ffffff; color: inherit; }
-                button { margin-top: .9rem; padding: .45rem .9rem; border: 0; border-radius: .35rem;
-                  background: #245b9c; color: #ffffff; cursor: pointer; }
-                dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
-                dt { color: #3c4650; }
-                dd { margin: 0; word-break: break-word; }
-                code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-                  font-size: .9em; background: #f0f2f5; padding: .05rem .25rem; border-radius: .25rem; }
-                .doc { border-top: 1px solid #dfe3e8; margin-top: 1.1rem; padding-top: 1rem; }
-                .doc:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
-                .hit { margin-top: .9rem; }
-                .hit:first-of-type { margin-top: 0; }
-                .meta { color: #5c6672; font-size: .88rem; }
-                .heading { font-weight: 600; }
-                .snippet { white-space: pre-wrap; }
-                .citation { font-size: .9rem; }
-                .warn { color: #8a4b00; }
-                footer { margin-top: 1.5rem; }
-                </style>
-                <style>
-                """);
-        html.append(PageChrome.NAV_CSS);
-        html.append("""
-                </style>
-                </head>
-                <body>
-                <main>
-                """);
-        html.append(PageChrome.nav());
-        html.append("""
-                <h1>kb <span class="muted">/ search</span></h1>
-                <p class="muted">Read-only search over the local Derby/Lucene knowledge base. The same
-                ranking and filters as the MCP tool <code>kb_search</code>.</p>
-                """);
+        StringBuilder html = new StringBuilder(12288);
+        html.append(PageChrome.head("kb search"));
+        html.append(PageChrome.header("search"));
+        html.append("<main id=\"main\" class=\"site-main\">\n");
 
-        appendForm(html, q, mode, product, lang, licenseTag, topK);
+        appendHero(html, q, mode, product, lang, licenseTag, topK);
 
         if (error != null && !error.isBlank()) {
-            html.append("<section class=\"card\">\n<h2>Search failed</h2>\n<p class=\"warn\">")
-                    .append(PageChrome.escape(error)).append("</p>\n</section>\n");
+            appendError(html, error);
         } else if (result == null) {
             if (q.isBlank()) {
-                html.append("""
-                        <section class="card">
-                        <p>Enter a query to search the knowledge base.</p>
-                        </section>
-                        """);
+                appendStart(html);
             }
         } else {
             appendTransparency(html, result);
             if (result.hits().isEmpty()) {
-                appendZeroHits(html);
+                appendZeroHits(html, q);
             } else {
-                appendHits(html, result);
+                appendResults(html, result);
             }
         }
 
-        html.append("""
-                <footer class="muted">
-                <p>Hits link to a read-only document view with stable line anchors and citations.</p>
-                </footer>
-                </main>
-                </body>
-                </html>
-                """);
+        html.append("</main>\n");
+        html.append(PageChrome.footer());
+        html.append("</body>\n</html>\n");
         return html.toString();
     }
 
-    private static void appendForm(StringBuilder html, String query, String mode, String product,
+    private static void appendHero(StringBuilder html, String query, String mode, String product,
             String lang, String licenseTag, int topK) {
-        html.append("<section class=\"card\">\n<form method=\"get\" action=\"/search\">\n")
-                .append("<div class=\"grid\">\n");
-        html.append("<label>Query\n<input type=\"search\" name=\"q\" value=\"")
-                .append(PageChrome.escape(query)).append("\" required></label>\n");
-        html.append("<label>Mode\n<select name=\"mode\">\n");
-        modeOption(html, "hybrid", mode);
-        modeOption(html, "keyword", mode);
-        modeOption(html, "vector", mode);
-        html.append("</select></label>\n");
-        textInput(html, "product", "Product", product);
-        textInput(html, "lang", "Language", lang);
-        textInput(html, "license_tag", "License tag", licenseTag);
-        html.append("<label>Top K\n<input type=\"number\" name=\"top_k\" min=\"1\" max=\"20\" value=\"")
-                .append(topK).append("\"></label>\n");
-        html.append("</div>\n<button type=\"submit\">Search</button>\n</form>\n</section>\n");
+        html.append("<section class=\"hero hero-search\" aria-labelledby=\"search-title\">\n")
+                .append("<div class=\"hero-copy\">\n")
+                .append("<p class=\"eyebrow\">Search</p>\n")
+                .append("<h1 id=\"search-title\">Search the knowledge base</h1>\n")
+                .append("<p class=\"lead\">Find cited passages across every indexed document, ")
+                .append("with the same ranking and filters as the <code>kb_search</code> tool.</p>\n")
+                .append("</div>\n")
+                .append("<form class=\"search-form\" method=\"get\" action=\"/search\" role=\"search\">\n")
+                .append("<div class=\"search-bar\">\n")
+                .append("<label class=\"visually-hidden\" for=\"search-q\">Query</label>\n")
+                .append("<input id=\"search-q\" class=\"search-input\" type=\"search\" name=\"q\" value=\"")
+                .append(PageChrome.escape(query))
+                .append("\" placeholder=\"Search titles, headings and passage text\" required>\n")
+                .append("<button class=\"btn btn-primary search-submit\" type=\"submit\">Search</button>\n")
+                .append("</div>\n")
+                .append("<div class=\"filter-toolbar\" role=\"group\" aria-label=\"Search filters\">\n");
+
+        filterTextInput(html, "product", "Product", product, "Any product");
+        filterTextInput(html, "lang", "Language", lang, "Any language");
+        filterTextInput(html, "license_tag", "License tag", licenseTag, "Any license");
+
+        html.append("<label class=\"field field-compact\" for=\"filter-mode\">Mode\n")
+                .append("<select id=\"filter-mode\" name=\"mode\">\n");
+        modeOption(html, "hybrid", "Hybrid", mode);
+        modeOption(html, "keyword", "Keyword", mode);
+        modeOption(html, "vector", "Vector", mode);
+        html.append("</select>\n</label>\n")
+                .append("<label class=\"field field-compact\" for=\"filter-top-k\">Results\n")
+                .append("<input id=\"filter-top-k\" type=\"number\" name=\"top_k\" min=\"1\" max=\"20\" value=\"")
+                .append(topK).append("\">\n</label>\n")
+                .append("<a class=\"filter-reset\" href=\"/search\">Reset filters</a>\n")
+                .append("</div>\n")
+                .append("</form>\n")
+                .append("</section>\n");
     }
 
-    private static void modeOption(StringBuilder html, String value, String selected) {
+    private static void filterTextInput(StringBuilder html, String name, String label, String value,
+            String placeholder) {
+        html.append("<label class=\"field field-compact\" for=\"filter-").append(name).append("\">")
+                .append(label).append("\n<input id=\"filter-").append(name)
+                .append("\" type=\"text\" name=\"").append(name).append("\" value=\"")
+                .append(PageChrome.escape(value)).append("\" placeholder=\"")
+                .append(PageChrome.escape(placeholder)).append("\" autocomplete=\"off\">\n</label>\n");
+    }
+
+    private static void modeOption(StringBuilder html, String value, String label, String selected) {
         html.append("<option value=\"").append(value).append("\"");
         if (value.equalsIgnoreCase(selected)) {
             html.append(" selected");
         }
-        html.append(">").append(value).append("</option>\n");
+        html.append('>').append(label).append("</option>\n");
     }
 
-    private static void textInput(StringBuilder html, String name, String label, String value) {
-        html.append("<label>").append(label).append("\n<input type=\"text\" name=\"")
-                .append(name).append("\" value=\"").append(PageChrome.escape(value))
-                .append("\"></label>\n");
+    private static void appendStart(StringBuilder html) {
+        html.append("<section class=\"card\" aria-labelledby=\"search-start-title\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<p class=\"eyebrow\">Getting started</p>\n")
+                .append("<h2 id=\"search-start-title\">Search the index</h2>\n")
+                .append("<p class=\"card-subtitle\">One query, read-only, no index changes.</p>\n")
+                .append("</div>\n</div>\n")
+                .append("<p>Enter a query to search the knowledge base. Results are grouped by ")
+                .append("document and cite exact line ranges, so every passage can be opened and ")
+                .append("checked in the source context.</p>\n")
+                .append("<ul class=\"hint-list\">\n")
+                .append("<li>Narrow with <strong>product</strong>, <strong>language</strong> or ")
+                .append("<strong>license tag</strong> when you know the source.</li>\n")
+                .append("<li>Use <code>mode=keyword</code> for pure BM25 or <code>mode=vector</code> ")
+                .append("for embedding-only retrieval.</li>\n")
+                .append("<li>Copy a citation such as <code>[12:L40-L52]</code> to quote a hit ")
+                .append("outside this page.</li>\n")
+                .append("</ul>\n")
+                .append("</section>\n");
+    }
+
+    private static void appendError(StringBuilder html, String error) {
+        html.append("<section class=\"callout callout-danger\" role=\"alert\" ")
+                .append("aria-labelledby=\"search-error-title\">\n")
+                .append("<span class=\"callout-icon\" aria-hidden=\"true\">&times;</span>\n")
+                .append("<div class=\"callout-body\">\n")
+                .append("<h2 id=\"search-error-title\">Search failed</h2>\n")
+                .append("<p>").append(PageChrome.escape(error)).append("</p>\n")
+                .append("<p class=\"meta\">The form above is still usable. Adjust the query or ")
+                .append("filters and submit again; <code>mode=keyword</code> works without the ")
+                .append("vector index.</p>\n")
+                .append("</div>\n</section>\n");
     }
 
     private static void appendTransparency(StringBuilder html, SearchResult result) {
-        html.append("<section class=\"card\">\n<h2>Query</h2>\n<dl>\n");
-        definition(html, "original_query", result.query());
-        definition(html, "expanded_query", result.expandedQuery());
-        definition(html, "mode_used", result.mode());
-        definition(html, "total_matches", Long.toString(result.totalMatches()));
-        definition(html, "returned", Integer.toString(result.returned()));
-        definition(html, "truncated", Boolean.toString(result.truncated()));
-        if (result.retrievedAt() != null) {
-            definition(html, "retrieved_at", result.retrievedAt().toString());
-        }
-        html.append("</dl>\n</section>\n");
-    }
-
-    private static void definition(StringBuilder html, String name, String value) {
-        html.append("<dt>").append(PageChrome.escape(name)).append("</dt><dd><code>")
-                .append(PageChrome.escape(value)).append("</code></dd>\n");
-    }
-
-    private static void appendZeroHits(StringBuilder html) {
-        html.append("""
-                <section class="card">
-                <h2>No hits</h2>
-                <p><code>total_matches=0</code>. Try a different product or filter, or set
-                <code>mode=keyword</code> to search BM25 without the vector branch.</p>
-                </section>
-                """);
-    }
-
-    private static void appendHits(StringBuilder html, SearchResult result) {
-        Map<Long, List<SearchHit>> byDocument = new LinkedHashMap<>();
-        for (SearchHit hit : result.hits()) {
-            byDocument.computeIfAbsent(hit.docId(), ignored -> new ArrayList<>()).add(hit);
-        }
-
-        html.append("<section class=\"card\">\n<h2>Results</h2>\n");
-        for (Map.Entry<Long, List<SearchHit>> group : byDocument.entrySet()) {
-            List<SearchHit> hits = group.getValue();
-            SearchHit first = hits.get(0);
-            String title = first.title() == null || first.title().isBlank() ? "(untitled)" : first.title();
-            html.append("<section class=\"doc\">\n<h3><a href=\"/document/")
-                    .append(first.docId()).append("\">").append(PageChrome.escape(Long.toString(first.docId())))
-                    .append(" &middot; ").append(PageChrome.escape(title))
-                    .append("</a></h3>\n");
-            for (SearchHit hit : hits) {
-                appendHit(html, hit);
-            }
-            html.append("</section>\n");
+        String retrieved = result.retrievedAt() == null ? null : result.retrievedAt().toString();
+        html.append("<section class=\"card query-card\" aria-labelledby=\"query-title\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<h2 id=\"query-title\">Query transparency</h2>\n")
+                .append("<p class=\"card-subtitle\">What the search engine actually ran.</p>\n")
+                .append("</div>\n")
+                .append("<span class=\"badge badge-info\">")
+                .append(PageChrome.escape(result.mode())).append(" mode</span>\n")
+                .append("</div>\n")
+                .append("<dl class=\"query-grid\">\n");
+        queryFact(html, "Original query", result.query(), true, true);
+        queryFact(html, "Expanded query", result.expandedQuery(), true, true);
+        queryFact(html, "Mode used", result.mode(), false, false);
+        queryFact(html, "Total matches", Long.toString(result.totalMatches()), false, false);
+        queryFact(html, "Returned", Integer.toString(result.returned()), false, false);
+        queryFact(html, "Truncated", result.truncated() ? "yes" : "no", false, false);
+        queryFact(html, "Retrieval time", retrieved, false, false);
+        html.append("</dl>\n");
+        if (result.truncated()) {
+            html.append("<p class=\"empty-state empty-state-warning\">More matches exist than ")
+                    .append("were returned. Raise <code>top_k</code> or narrow the query to see ")
+                    .append("the rest.</p>\n");
         }
         html.append("</section>\n");
     }
 
-    private static void appendHit(StringBuilder html, SearchHit hit) {
-        html.append("<article class=\"hit\">\n");
-        String product = joined(hit.product(), hit.productVersion());
+    private static void queryFact(StringBuilder html, String label, String value, boolean code,
+            boolean wide) {
+        html.append("<div class=\"query-fact");
+        if (wide) {
+            html.append(" query-fact-wide");
+        }
+        html.append("\">\n<dt>").append(PageChrome.escape(label)).append("</dt>\n<dd>");
+        String shown = value == null || value.isBlank() ? "unknown" : value;
+        if (code) {
+            html.append("<code>").append(PageChrome.escape(shown)).append("</code>");
+        } else {
+            html.append(PageChrome.escape(shown));
+        }
+        html.append("</dd>\n</div>\n");
+    }
+
+    private static void appendZeroHits(StringBuilder html, String query) {
+        html.append("<section class=\"card no-results\" aria-labelledby=\"no-hits-title\">\n")
+                .append("<p class=\"eyebrow\">No hits</p>\n")
+                .append("<h2 id=\"no-hits-title\">No matches for <span class=\"query-echo\">&ldquo;")
+                .append(PageChrome.escape(query)).append("&rdquo;</span></h2>\n")
+                .append("<p><code>total_matches=0</code>. The query reached the index, but no ")
+                .append("passage matched with the current filters.</p>\n")
+                .append("<ul class=\"hint-list\">\n")
+                .append("<li>Change the <strong>product</strong> or clear the ")
+                .append("<strong>language</strong> and <strong>license tag</strong> filters.</li>\n")
+                .append("<li>Try <code>mode=keyword</code> to run BM25 without the vector branch.</li>\n")
+                .append("<li>Broaden the query with fewer or more general terms.</li>\n")
+                .append("</ul>\n")
+                .append("<div class=\"empty-actions\">\n")
+                .append("<a class=\"btn\" href=\"/search\">Start a new search</a>\n")
+                .append("</div>\n")
+                .append("</section>\n");
+    }
+
+    private static void appendResults(StringBuilder html, SearchResult result) {
+        Map<Long, List<RankedHit>> byDocument = new LinkedHashMap<>();
+        int rank = 0;
+        for (SearchHit hit : result.hits()) {
+            rank++;
+            byDocument.computeIfAbsent(hit.docId(), ignored -> new ArrayList<>())
+                    .add(new RankedHit(hit, rank));
+        }
+
+        html.append("<section class=\"results\" aria-labelledby=\"results-title\">\n")
+                .append("<div class=\"results-heading\">\n<div>\n")
+                .append("<p class=\"eyebrow\">Results</p>\n")
+                .append("<h2 id=\"results-title\">Grouped by document</h2>\n")
+                .append("<p class=\"card-subtitle\">Best rank first; each hit links to its exact ")
+                .append("lines in the read-only document view.</p>\n")
+                .append("</div>\n")
+                .append("<span class=\"badge badge-neutral\">")
+                .append(hitCount(result.returned())).append(" &middot; ")
+                .append(documentCount(byDocument.size())).append("</span>\n")
+                .append("</div>\n");
+
+        for (Map.Entry<Long, List<RankedHit>> group : byDocument.entrySet()) {
+            appendDocumentGroup(html, group.getKey(), group.getValue());
+        }
+        html.append("</section>\n");
+    }
+
+    private static void appendDocumentGroup(StringBuilder html, long docId,
+            List<RankedHit> rankedHits) {
+        SearchHit first = rankedHits.get(0).hit();
+        String title = blankTo(first.title(), "(untitled document)");
+        String product = joined(first.product(), first.productVersion());
+        String documentPath = "/document/" + docId;
+
+        html.append("<article class=\"result-doc card\" aria-labelledby=\"doc-").append(docId)
+                .append("-title\">\n")
+                .append("<header class=\"result-doc-header\">\n")
+                .append("<div class=\"result-doc-heading\">\n")
+                .append("<h3 id=\"doc-").append(docId).append("-title\"><a href=\"")
+                .append(documentPath).append("\">").append(PageChrome.escape(title))
+                .append("</a></h3>\n")
+                .append("<p class=\"result-doc-sub\"><span class=\"doc-id\">Document <code>")
+                .append(docId).append("</code></span>");
+        List<String> details = new ArrayList<>();
         if (!product.isBlank()) {
-            html.append("<p class=\"meta\">").append(PageChrome.escape(product));
-            List<String> extras = new ArrayList<>();
-            if (hit.sourceKind() != null && !hit.sourceKind().isBlank()) {
-                extras.add(hit.sourceKind());
-            }
-            if (hit.lang() != null && !hit.lang().isBlank()) {
-                extras.add(hit.lang());
-            }
-            if (hit.licenseTag() != null && !hit.licenseTag().isBlank()) {
-                extras.add(hit.licenseTag());
-            }
-            if (!extras.isEmpty()) {
-                html.append(" &middot; ").append(PageChrome.escape(String.join(" · ", extras)));
-            }
-            html.append("</p>\n");
+            details.add(product);
         }
-        if (hit.headingPath() != null && !hit.headingPath().isBlank()) {
-            html.append("<p class=\"heading\">").append(PageChrome.escape(hit.headingPath()))
-                    .append("</p>\n");
+        addDetail(details, first.lang());
+        addDetail(details, first.licenseTag());
+        addDetail(details, first.sourceKind());
+        if (!details.isEmpty()) {
+            html.append(" &middot; ");
+            for (int i = 0; i < details.size(); i++) {
+                if (i > 0) {
+                    html.append(" &middot; ");
+                }
+                html.append(PageChrome.escape(details.get(i)));
+            }
         }
-        html.append("<p class=\"snippet\">").append(PageChrome.escape(hit.snippet()))
-                .append("</p>\n<p class=\"citation\"><code>")
-                .append(PageChrome.escape(hit.citation())).append("</code>");
-        html.append(" &middot; <a href=\"/document/").append(hit.docId())
-                .append("?lines=L").append(hit.lineStart()).append("-L").append(hit.lineEnd())
-                .append("#L").append(hit.lineStart()).append("-L").append(hit.lineEnd())
-                .append("\">open exact lines</a></p>\n</article>\n");
+        html.append("</p>\n</div>\n")
+                .append("<span class=\"badge badge-neutral result-count\">")
+                .append(hitCount(rankedHits.size())).append("</span>\n")
+                .append("</header>\n")
+                .append("<ol class=\"hit-list\">\n");
+        for (RankedHit ranked : rankedHits) {
+            appendHit(html, ranked);
+        }
+        html.append("</ol>\n</article>\n");
+    }
+
+    private static void appendHit(StringBuilder html, RankedHit ranked) {
+        SearchHit hit = ranked.hit();
+        String citation = hit.citation();
+        String deepLink = "/document/" + hit.docId() + "?lines=L" + hit.lineStart()
+                + "-L" + hit.lineEnd() + "#L" + hit.lineStart() + "-L" + hit.lineEnd();
+        String heading = blankTo(hit.headingPath(), "Document excerpt");
+        String snippet = blankTo(hit.snippet(), "(no snippet available)");
+
+        html.append("<li class=\"result-hit\">\n")
+                .append("<div class=\"hit-head\">\n")
+                .append("<span class=\"rank-chip\" title=\"Rank ").append(ranked.rank()).append("\">#")
+                .append(ranked.rank()).append("</span>\n")
+                .append("<div class=\"hit-heading\">\n")
+                .append("<p class=\"heading\">").append(PageChrome.escape(heading)).append("</p>\n")
+                .append("<p class=\"meta\">score ")
+                .append(String.format(Locale.ROOT, "%.2f", hit.score()))
+                .append(" &middot; lines ").append(hit.lineStart()).append("-")
+                .append(hit.lineEnd()).append("</p>\n")
+                .append("</div>\n</div>\n")
+                .append("<p class=\"snippet\">").append(PageChrome.escape(snippet)).append("</p>\n")
+                .append("<div class=\"hit-footer\">\n")
+                .append("<span class=\"citation\"><code>").append(PageChrome.escape(citation))
+                .append("</code> <button class=\"copy-button\" type=\"button\" data-copy=\"")
+                .append(PageChrome.escape(citation))
+                .append("\" title=\"Copy citation\">Copy citation</button></span>\n")
+                .append("<a class=\"hit-open\" href=\"").append(deepLink)
+                .append("\">Open exact lines <span aria-hidden=\"true\">&rarr;</span></a>\n")
+                .append("</div>\n</li>\n");
+    }
+
+    private static String hitCount(int count) {
+        return count == 1 ? "1 hit" : count + " hits";
+    }
+
+    private static String documentCount(int count) {
+        return count == 1 ? "1 document" : count + " documents";
+    }
+
+    private static void addDetail(List<String> details, String value) {
+        if (value != null && !value.isBlank()) {
+            details.add(value.strip());
+        }
     }
 
     private static String joined(String first, String second) {
@@ -250,5 +334,12 @@ public final class SearchPageRenderer {
             return left;
         }
         return left + " " + right;
+    }
+
+    private static String blankTo(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private record RankedHit(SearchHit hit, int rank) {
     }
 }

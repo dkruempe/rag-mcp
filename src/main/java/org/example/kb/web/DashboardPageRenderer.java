@@ -8,9 +8,10 @@ import org.example.kb.domain.SourceSummary;
 import org.example.kb.search.StatsService.KbStats;
 
 /**
- * Minimal, dependency-free HTML for the read-only dashboard. No JavaScript, no
- * external assets and no template engine; every dynamic value is HTML-escaped.
- * The page only reads status, stats and batch job history.
+ * Read-only HTML for the dashboard. The page uses the shared layout from
+ * {@link PageChrome} and static assets from {@code /assets/}; every dynamic value
+ * is HTML-escaped and there are no mutating controls. It only reads runtime
+ * status, stats and Batch job history.
  */
 public final class DashboardPageRenderer {
 
@@ -26,98 +27,83 @@ public final class DashboardPageRenderer {
     public static String render(RuntimeStatus status, KbStats stats, String statsError,
             List<JobRun> jobs, String jobsError) {
         List<JobRun> runs = jobs == null ? List.of() : jobs;
-        String state = status.status().name();
-        String css = state.toLowerCase(java.util.Locale.ROOT);
-        StringBuilder html = new StringBuilder(8192);
-        html.append("""
-                <!doctype html>
-                <html lang="en">
-                <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <meta name="robots" content="noindex">
-                <title>kb dashboard</title>
-                <style>
-                :root { color-scheme: light dark; }
-                * { box-sizing: border-box; }
-                body { margin: 0; background: #f5f6f8; color: #1b1f24;
-                  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55; }
-                main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-                h1 { margin: 0 0 .25rem; font-size: 1.55rem; }
-                h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
-                p { margin: .4rem 0; }
-                .muted { color: #5c6672; font-size: .9rem; }
-                .card { background: #ffffff; border: 1px solid #dfe3e8; border-radius: .65rem;
-                  padding: 1.1rem 1.2rem; margin-top: 1rem; }
-                .badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px;
-                  font-weight: 700; letter-spacing: .02em; }
-                .ready { background: #e6f4ea; color: #1e6b34; }
-                .degraded { background: #fff4e5; color: #8a4b00; }
-                .down { background: #fde8e8; color: #9b1c1c; }
-                ul { margin: .3rem 0 .3rem 1.2rem; padding: 0; }
-                table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-                th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eceff2;
-                  vertical-align: top; word-break: break-word; }
-                thead th { color: #3c4650; font-weight: 600; }
-                dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
-                dt { color: #3c4650; }
-                dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
-                code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-                  font-size: .9em; background: #f0f2f5; padding: .05rem .25rem; border-radius: .25rem; }
-                .warn { color: #8a4b00; }
-                footer { margin-top: 1.5rem; }
-                </style>
-                <style>
-                """);
-        html.append(PageChrome.NAV_CSS);
-        html.append("""
-                </style>
-                </head>
-                <body>
-                <main>
-                """);
-        html.append(PageChrome.nav());
-        html.append("""
-                <h1>kb <span class="muted">/ dashboard</span></h1>
-                <p class="muted">Read-only overview of the knowledge base, the Lucene index and recent
-                ingest runs. No actions are available here.</p>
-                """);
+        StringBuilder html = new StringBuilder(10240);
+        html.append(PageChrome.head("kb dashboard"));
+        html.append(PageChrome.header("dashboard"));
+        html.append("<main id=\"main\" class=\"site-main\">\n");
 
-        appendStatus(html, status, css);
+        appendHero(html, status);
+        appendHealth(html, status);
         appendMetrics(html, status, stats, statsError);
         appendSources(html, stats, statsError);
         appendJobs(html, runs, jobsError);
-        appendLinks(html);
+        appendActions(html);
 
-        html.append("""
-                <footer class="muted">
-                <p>Refresh the page to re-check runtime state. Health endpoint:
-                <code>/actuator/health</code>. Job history comes from the Spring Batch metadata tables.</p>
-                </footer>
-                </main>
-                </body>
-                </html>
-                """);
+        html.append("</main>\n");
+        html.append(PageChrome.footer());
+        html.append("</body>\n</html>\n");
         return html.toString();
     }
 
-    private static void appendStatus(StringBuilder html, RuntimeStatus status, String css) {
-        html.append("<section class=\"card\">\n<h2>Status: <span class=\"badge ")
-                .append(css).append("\">").append(escape(status.status().name()))
-                .append("</span></h2>\n");
-        Object checkedAt = status.details().get("checked_at");
-        if (checkedAt != null) {
-            html.append("<p class=\"muted\">Checked at ").append(escape(String.valueOf(checkedAt)))
-                    .append("</p>\n");
+    private static void appendHero(StringBuilder html, RuntimeStatus status) {
+        html.append("<section class=\"hero hero-dashboard\">\n")
+                .append("<div class=\"hero-copy\">\n")
+                .append("<p class=\"eyebrow\">Dashboard</p>\n")
+                .append("<h1>Knowledge base overview</h1>\n")
+                .append("<p class=\"lead\">Read-only overview of the knowledge base, the Lucene index ")
+                .append("and recent ingest runs. No actions are available here.</p>\n")
+                .append("</div>\n")
+                .append("<div class=\"hero-status\" role=\"status\">\n")
+                .append("<span class=\"hero-status-label\">Runtime</span>\n")
+                .append(PageChrome.badge(status.status().name())).append('\n')
+                .append(checkedAt(status))
+                .append("</div>\n")
+                .append("</section>\n");
+    }
+
+    private static void appendHealth(StringBuilder html, RuntimeStatus status) {
+        String tone = switch (status.status()) {
+            case READY -> "callout-success";
+            case DEGRADED -> "callout-warning";
+            case DOWN -> "callout-danger";
+        };
+        String icon = switch (status.status()) {
+            case READY -> "&#10003;";
+            case DEGRADED -> "!";
+            case DOWN -> "&times;";
+        };
+        String nextStep = status.nextStep() == null || status.nextStep().isBlank()
+                ? "No action required." : status.nextStep();
+        html.append("<section class=\"callout ").append(tone)
+                .append("\" aria-labelledby=\"next-step-title\">\n")
+                .append("<span class=\"callout-icon\" aria-hidden=\"true\">").append(icon)
+                .append("</span>\n")
+                .append("<div class=\"callout-body\">\n")
+                .append("<h2 id=\"next-step-title\">Next step</h2>\n")
+                .append("<p>").append(PageChrome.escape(nextStep)).append("</p>\n")
+                .append("</div>\n</section>\n");
+
+        html.append("<section class=\"card\" aria-labelledby=\"reasons-title\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<h2 id=\"reasons-title\">Reasons</h2>\n")
+                .append("<p class=\"card-subtitle\">What the runtime check reported.</p>\n")
+                .append("</div>\n");
+        if (!status.reasons().isEmpty()) {
+            html.append("<span class=\"badge badge-neutral\">")
+                    .append(status.reasons().size()).append("</span>\n");
         }
-        html.append("<h2 style=\"margin-top:1rem\">Next step</h2>\n<p>")
-                .append(escape(status.nextStep())).append("</p>\n");
+        html.append("</div>\n");
         if (status.reasons().isEmpty()) {
-            html.append("<p class=\"muted\" style=\"margin-top:1rem\">Reasons: none.</p>\n");
+            if (status.status() == RuntimeStatus.Status.READY) {
+                html.append("<p class=\"empty-state empty-state-success\">")
+                        .append("No issues reported. Derby and Lucene agree.</p>\n");
+            } else {
+                html.append("<p class=\"empty-state\">No reasons reported.</p>\n");
+            }
         } else {
-            html.append("<h2 style=\"margin-top:1rem\">Reasons</h2>\n<ul>\n");
+            html.append("<ul class=\"reason-list\">\n");
             for (String reason : status.reasons()) {
-                html.append("<li>").append(escape(reason)).append("</li>\n");
+                html.append("<li>").append(PageChrome.escape(reason)).append("</li>\n");
             }
             html.append("</ul>\n");
         }
@@ -127,120 +113,217 @@ public final class DashboardPageRenderer {
     private static void appendMetrics(StringBuilder html, RuntimeStatus status, KbStats stats,
             String statsError) {
         Map<String, Object> details = status.details();
-        html.append("<section class=\"card\">\n<h2>Metrics</h2>\n<dl>\n");
-        metric(html, "Documents", text(stats == null ? null : stats.documents(),
-                number(details.get("documents"))));
-        metric(html, "Chunks (Derby)", text(stats == null ? null : stats.chunks(),
-                number(details.get("chunks"))));
-        metric(html, "Chunks (Lucene)", text(stats == null ? null : stats.indexedChunks(),
-                number(details.get("indexed_chunks"))));
-        metric(html, "Index lag", indexLag(status, stats));
-        metric(html, "Embedded chunks", text(stats == null ? null : stats.embeddedChunks(), null));
-        metric(html, "Embedding model", embeddings(stats));
-        metric(html, "Queries logged", text(stats == null ? null : stats.queryCount(), null));
-        html.append("</dl>\n");
+        Long indexedChunks = stats == null ? null : stats.indexedChunks();
+        if (indexedChunks != null && indexedChunks < 0) {
+            indexedChunks = null;
+        }
+
+        html.append("<section class=\"card\" aria-labelledby=\"metrics-title\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<h2 id=\"metrics-title\">Index and embeddings</h2>\n")
+                .append("<p class=\"card-subtitle\">Counts from Derby, the derived Lucene index ")
+                .append("and the embedding cache.</p>\n")
+                .append("</div>\n</div>\n")
+                .append("<div class=\"metric-grid\">\n")
+                .append(PageChrome.metricCard("Documents",
+                        text(stats == null ? null : stats.documents(),
+                                number(details.get("documents"))),
+                        "Stored in Derby"))
+                .append(PageChrome.metricCard("Chunks (Derby)",
+                        text(stats == null ? null : stats.chunks(), number(details.get("chunks"))),
+                        stats == null ? null : "derby_rev=" + stats.derbyRev()))
+                .append(PageChrome.metricCard("Indexed chunks (Lucene)",
+                        text(indexedChunks, number(details.get("indexed_chunks"))),
+                        stats == null ? null : "lucene_gen=" + stats.luceneGen()));
+        appendIndexLag(html, status, stats);
+        html.append(PageChrome.metricCard("Embedded chunks",
+                        text(stats == null ? null : stats.embeddedChunks(), null),
+                        "Vector cache"))
+                .append(PageChrome.metricCard("Embedding model",
+                        embeddingValue(stats), embeddingHint(stats)))
+                .append(PageChrome.metricCard("Queries logged",
+                        text(stats == null ? null : stats.queryCount(), null),
+                        "All-time query log"))
+                .append("</div>\n");
         if (stats == null) {
-            html.append("<p class=\"warn\">Stats unavailable");
+            html.append("<p class=\"empty-state empty-state-warning\">Stats unavailable");
             if (statsError != null && !statsError.isBlank()) {
-                html.append(": ").append(escape(statsError));
+                html.append(": ").append(PageChrome.escape(statsError));
             }
             html.append(".</p>\n");
         }
         html.append("</section>\n");
     }
 
+    private static void appendIndexLag(StringBuilder html, RuntimeStatus status, KbStats stats) {
+        Lag lag = lag(status, stats);
+        int percent = lag.percent() == null ? 0 : lag.percent();
+        html.append("<article class=\"metric-card metric-card-wide\">\n")
+                .append("<p class=\"metric-label\">Index lag</p>\n")
+                .append("<p class=\"metric-value\"><span class=\"badge ")
+                .append(lag.badgeClass()).append("\">")
+                .append(PageChrome.escape(lag.label())).append("</span></p>\n")
+                .append("<div class=\"lag-bar\" role=\"img\" aria-label=\"")
+                .append(PageChrome.escape(lag.ariaLabel())).append("\">\n")
+                .append("<span class=\"lag-bar-fill ").append(lag.barClass())
+                .append("\" style=\"width: ").append(percent).append("%\"></span>\n")
+                .append("</div>\n")
+                .append("<div class=\"lag-bar-label\"><span>")
+                .append(lag.percent() == null ? "Coverage unknown" : "Coverage")
+                .append("</span><span>")
+                .append(lag.percent() == null ? "" : lag.percent() + "%")
+                .append("</span></div>\n")
+                .append("<p class=\"metric-hint\">")
+                .append(PageChrome.escape(lag.hint())).append("</p>\n")
+                .append("</article>\n");
+    }
+
     private static void appendSources(StringBuilder html, KbStats stats, String statsError) {
-        html.append("<section class=\"card\">\n<h2>Sources</h2>\n");
         List<SourceSummary> sources = stats == null || stats.sources() == null
                 ? List.of() : stats.sources();
+        html.append("<section class=\"card\" aria-labelledby=\"sources-title\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<h2 id=\"sources-title\">Sources</h2>\n")
+                .append("<p class=\"card-subtitle\">Registered ingest sources and their last sync.</p>\n")
+                .append("</div>\n");
+        if (!sources.isEmpty()) {
+            html.append("<span class=\"badge badge-neutral\">")
+                    .append(sources.size()).append("</span>\n");
+        }
+        html.append("</div>\n");
+
         if (sources.isEmpty()) {
             if (stats == null) {
-                html.append("<p class=\"warn\">Source list unavailable");
+                html.append("<p class=\"empty-state empty-state-warning\">Source list unavailable");
                 if (statsError != null && !statsError.isBlank()) {
-                    html.append(": ").append(escape(statsError));
+                    html.append(": ").append(PageChrome.escape(statsError));
                 }
                 html.append(".</p>\n");
             } else {
-                html.append("<p>No sources registered.</p>\n");
+                html.append("<p class=\"empty-state\">No sources registered.</p>\n");
             }
         } else {
-            html.append("""
-                    <table>
-                    <thead><tr><th>Name</th><th>Kind</th><th>License</th><th>Enabled</th>
-                    <th>Last sync</th><th>Documents</th></tr></thead>
-                    <tbody>
-                    """);
+            html.append("<div class=\"table-wrap\">\n")
+                    .append("<table class=\"data-table\">\n")
+                    .append("<thead><tr><th scope=\"col\">Name</th><th scope=\"col\">Kind</th>")
+                    .append("<th scope=\"col\">License</th><th scope=\"col\">Enabled</th>")
+                    .append("<th scope=\"col\">Last sync</th>")
+                    .append("<th scope=\"col\" class=\"numeric\">Docs</th></tr></thead>\n")
+                    .append("<tbody>\n");
             for (SourceSummary source : sources) {
-                html.append("<tr><td>").append(escape(source.name()));
+                html.append("<tr><td><span class=\"cell-title\">")
+                        .append(PageChrome.escape(source.name())).append("</span>");
                 if (source.baseUri() != null && !source.baseUri().isBlank()) {
-                    html.append("<div class=\"muted\">").append(escape(source.baseUri()))
-                            .append("</div>");
+                    html.append("<span class=\"cell-sub\">")
+                            .append(PageChrome.escape(source.baseUri())).append("</span>");
                 }
-                html.append("</td><td>").append(source.kind() == null ? "-"
-                        : escape(source.kind().name()))
-                        .append("</td><td>").append(escape(source.licenseTag()))
-                        .append("</td><td>").append(source.enabled() ? "yes" : "no")
-                        .append("</td><td>").append(source.lastSyncAt() == null ? "-"
-                                : escape(source.lastSyncAt().toString()))
-                        .append("</td><td>").append(source.documentCount())
+                html.append("</td><td>");
+                if (source.kind() == null) {
+                    html.append("-");
+                } else {
+                    html.append("<span class=\"badge badge-neutral\">")
+                            .append(PageChrome.escape(source.kind().name())).append("</span>");
+                }
+                html.append("</td><td>");
+                if (source.licenseTag() == null || source.licenseTag().isBlank()) {
+                    html.append("-");
+                } else {
+                    html.append("<code>").append(PageChrome.escape(source.licenseTag()))
+                            .append("</code>");
+                }
+                html.append("</td><td>")
+                        .append(PageChrome.badge(source.enabled() ? "Enabled" : "Disabled"))
+                        .append("</td><td>");
+                if (source.lastSyncAt() == null) {
+                    html.append("<span class=\"text-muted\">&mdash;</span>");
+                } else {
+                    html.append("<span class=\"nowrap\">")
+                            .append(PageChrome.escape(source.lastSyncAt().toString()))
+                            .append("</span>");
+                }
+                html.append("</td><td class=\"numeric\">")
+                        .append(source.documentCount())
                         .append("</td></tr>\n");
             }
-            html.append("</tbody>\n</table>\n");
+            html.append("</tbody>\n</table>\n</div>\n");
         }
         html.append("</section>\n");
     }
 
     private static void appendJobs(StringBuilder html, List<JobRun> jobs, String jobsError) {
-        html.append("<section class=\"card\">\n<h2>Recent ingest jobs</h2>\n");
-        if (jobsError != null && !jobsError.isBlank()) {
-            html.append("<p class=\"warn\">Job history unavailable: ")
-                    .append(escape(jobsError)).append(".</p>\n");
+        boolean hasError = jobsError != null && !jobsError.isBlank();
+        html.append("<section class=\"card\" aria-labelledby=\"jobs-title\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<h2 id=\"jobs-title\">Recent ingest jobs</h2>\n")
+                .append("<p class=\"card-subtitle\">Newest Spring Batch executions of ")
+                .append("<code>ingestJob</code>.</p>\n")
+                .append("</div>\n");
+        if (!hasError && !jobs.isEmpty()) {
+            html.append("<span class=\"badge badge-neutral\">")
+                    .append(jobs.size()).append("</span>\n");
+        }
+        html.append("</div>\n");
+
+        if (hasError) {
+            html.append("<p class=\"empty-state empty-state-warning\">Job history unavailable: ")
+                    .append(PageChrome.escape(jobsError)).append(".</p>\n");
         } else if (jobs.isEmpty()) {
-            html.append("<p>No <code>ingestJob</code> executions recorded yet.</p>\n");
+            html.append("<p class=\"empty-state\">No <code>ingestJob</code> executions ")
+                    .append("recorded yet.</p>\n");
         } else {
-            html.append("""
-                    <table>
-                    <thead><tr><th>Execution</th><th>Status</th><th>Started</th><th>Ended</th>
-                    <th>Exit code</th></tr></thead>
-                    <tbody>
-                    """);
+            html.append("<div class=\"table-wrap\">\n")
+                    .append("<table class=\"data-table\">\n")
+                    .append("<thead><tr><th scope=\"col\">Execution</th><th scope=\"col\">Status</th>")
+                    .append("<th scope=\"col\">Started</th><th scope=\"col\">Ended</th>")
+                    .append("<th scope=\"col\">Exit code</th></tr></thead>\n")
+                    .append("<tbody>\n");
             for (JobRun job : jobs) {
-                html.append("<tr><td>").append(job.id() == null ? "-" : job.id())
-                        .append("</td><td>").append(escape(job.status()))
+                html.append("<tr><td class=\"nowrap\">")
+                        .append(job.id() == null ? "&mdash;" : job.id())
+                        .append("</td><td>").append(PageChrome.badge(job.status()))
                         .append("</td><td>").append(blankAsDash(job.startedAt()))
                         .append("</td><td>").append(blankAsDash(job.endedAt()))
-                        .append("</td><td>").append(escape(job.exitCode()))
+                        .append("</td><td>").append(blankAsDash(job.exitCode()))
                         .append("</td></tr>\n");
             }
-            html.append("</tbody>\n</table>\n");
+            html.append("</tbody>\n</table>\n</div>\n");
         }
         html.append("</section>\n");
     }
 
-    private static void appendLinks(StringBuilder html) {
-        html.append("""
-                <section class="card">
-                <h2>Views</h2>
-                <ul>
-                <li><a href="/status">Runtime status</a> &mdash; Derby, Lucene and detailed runtime checks.</li>
-                <li><a href="/search">Search</a> &mdash; read-only search and document deep links.</li>
-                <li><a href="/">Home</a> &mdash; the same status page as <code>/status</code>.</li>
-                </ul>
-                </section>
-                """);
+    private static void appendActions(StringBuilder html) {
+        html.append("<section class=\"card\" aria-labelledby=\"actions-title\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<h2 id=\"actions-title\">Quick actions</h2>\n")
+                .append("<p class=\"card-subtitle\">Read-only destinations and how document links work.</p>\n")
+                .append("</div>\n</div>\n")
+                .append("<div class=\"action-grid\">\n")
+                .append("<a class=\"action-card\" href=\"/search\">")
+                .append("<span class=\"action-card-title\">Search</span>")
+                .append("<span class=\"action-card-desc\">Run the same hybrid search as the ")
+                .append("<code>kb_search</code> MCP tool.</span></a>\n")
+                .append("<a class=\"action-card\" href=\"/status\">")
+                .append("<span class=\"action-card-title\">Runtime status</span>")
+                .append("<span class=\"action-card-desc\">Inspect Derby, Lucene and the detailed ")
+                .append("runtime checks.</span></a>\n")
+                .append("<div class=\"action-card action-card-static\">")
+                .append("<span class=\"action-card-title\">Documents</span>")
+                .append("<span class=\"action-card-desc\">Search hits open ")
+                .append("<code>/document/{id}</code>: a read-only view with stable line anchors ")
+                .append("and citations.</span></div>\n")
+                .append("</div>\n</section>\n");
     }
 
-    private static void metric(StringBuilder html, String label, String value) {
-        html.append("<dt>").append(escape(label)).append("</dt><dd>");
-        if (value == null) {
-            html.append("<span class=\"muted\">unknown</span>");
-        } else {
-            html.append(escape(value));
+    private static String checkedAt(RuntimeStatus status) {
+        Object checkedAt = status.details().get("checked_at");
+        if (checkedAt == null || String.valueOf(checkedAt).isBlank()) {
+            return "<p class=\"meta\">Checked just now.</p>\n";
         }
-        html.append("</dd>\n");
+        return "<p class=\"meta\">Checked at <span class=\"checked-at\">"
+                + PageChrome.escape(String.valueOf(checkedAt)) + "</span></p>\n";
     }
 
-    private static String indexLag(RuntimeStatus status, KbStats stats) {
+    private static Lag lag(RuntimeStatus status, KbStats stats) {
         Map<String, Object> details = status.details();
         Long derbyRev = number(details.get("derby_rev"));
         Long maxRev = number(details.get("max_document_rev"));
@@ -251,18 +334,56 @@ public final class DashboardPageRenderer {
         if (lag == null && derbyRev != null && maxRev != null) {
             lag = derbyRev < maxRev;
         }
-        String flag = lag == null ? "unknown" : (lag ? "yes" : "no");
-        return flag + " (derby_rev=" + (derbyRev == null ? "?" : derbyRev)
-                + ", max_document_rev=" + (maxRev == null ? "?" : maxRev) + ")";
+        Integer coverage = coverage(derbyRev, maxRev, stats);
+        String revs = "derby_rev=" + (derbyRev == null ? "?" : derbyRev)
+                + ", max_document_rev=" + (maxRev == null ? "?" : maxRev);
+        String ariaLabel = coverage == null
+                ? "Index coverage unknown"
+                : "Index coverage " + coverage + " percent";
+        if (lag == null) {
+            return new Lag("Unknown", "badge-neutral", "lag-bar-fill-neutral",
+                    "Index state unknown; " + revs, coverage, ariaLabel);
+        }
+        if (lag) {
+            return new Lag("Behind", "badge-warning", "lag-bar-fill-warning",
+                    "Lucene is behind Derby. " + revs, coverage, ariaLabel);
+        }
+        return new Lag("Up to date", "badge-success", "lag-bar-fill-success",
+                "Lucene is caught up. " + revs, coverage, ariaLabel);
     }
 
-    private static String embeddings(KbStats stats) {
+    private static Integer coverage(Long derbyRev, Long maxRev, KbStats stats) {
+        if (derbyRev != null && maxRev != null && maxRev > 0) {
+            long bounded = Math.min(Math.max(derbyRev, 0L), maxRev);
+            return clamp(Math.round(bounded * 100.0 / maxRev));
+        }
+        if (stats != null && stats.chunks() > 0 && stats.indexedChunks() >= 0) {
+            long bounded = Math.min(stats.indexedChunks(), stats.chunks());
+            return clamp(Math.round(bounded * 100.0 / stats.chunks()));
+        }
+        return null;
+    }
+
+    private static int clamp(long value) {
+        return (int) Math.max(0L, Math.min(100L, value));
+    }
+
+    private static String embeddingValue(KbStats stats) {
         if (stats == null) {
             return null;
         }
-        return stats.embeddingAvailable()
-                ? "available (" + stats.embeddingModel() + ")"
-                : "unavailable; keyword search only";
+        if (!stats.embeddingAvailable()) {
+            return "Unavailable";
+        }
+        return stats.embeddingModel() == null || stats.embeddingModel().isBlank()
+                ? "Available" : stats.embeddingModel();
+    }
+
+    private static String embeddingHint(KbStats stats) {
+        if (stats == null) {
+            return null;
+        }
+        return stats.embeddingAvailable() ? "Vector search enabled" : "Keyword search only";
     }
 
     private static Long number(Object value) {
@@ -285,11 +406,11 @@ public final class DashboardPageRenderer {
     }
 
     private static String blankAsDash(String value) {
-        return value == null || value.isBlank() ? "-" : escape(value);
+        return value == null || value.isBlank() ? "&mdash;" : PageChrome.escape(value);
     }
 
-    private static String escape(String value) {
-        return PageChrome.escape(value);
+    private record Lag(String label, String badgeClass, String barClass, String hint,
+            Integer percent, String ariaLabel) {
     }
 
     /**

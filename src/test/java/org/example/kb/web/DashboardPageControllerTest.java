@@ -77,27 +77,51 @@ class DashboardPageControllerTest {
 
         assertThat(html).startsWith("<!doctype html>");
         assertThat(html).contains("<title>kb dashboard</title>");
-        assertThat(html).contains("READY");
-        assertThat(html).contains("No action required; Derby and Lucene are consistent.");
-        assertThat(html).contains("Reasons: none.");
-        assertThat(html).contains("<dt>Documents</dt><dd>12</dd>");
-        assertThat(html).contains("<dt>Chunks (Derby)</dt><dd>34</dd>");
-        assertThat(html).contains("<dt>Chunks (Lucene)</dt><dd>34</dd>");
+        assertThat(html).contains("<link rel=\"stylesheet\" href=\"/assets/app.css\">");
+        assertThat(html).contains("<script defer src=\"/assets/app.js\"></script>");
+        assertThat(html).doesNotContain("<style>");
         assertThat(html).contains(
-                "<dt>Index lag</dt><dd>no (derby_rev=8, max_document_rev=8)</dd>");
-        assertThat(html).contains("<dt>Embedded chunks</dt><dd>34</dd>");
-        assertThat(html).contains("available (multilingual-e5-small)");
-        assertThat(html).contains("<dt>Queries logged</dt><dd>41</dd>");
-        assertThat(html).contains("IBM &lt;script&gt;alert(&#39;src&#39;)&lt;/script&gt;");
-        assertThat(html).contains("https://example.test/docs");
-        assertThat(html).contains("<td>PUBLIC_WEB</td>");
-        assertThat(html).contains("<td>IBM_INTERNAL</td>");
-        assertThat(html).contains("<td>12</td>");
+                "<a class=\"nav-link is-active\" href=\"/dashboard\" aria-current=\"page\">Dashboard</a>");
+        assertThat(html).contains("<h1>Knowledge base overview</h1>");
+        assertThat(html).contains("<span class=\"badge badge-success\">READY</span>");
+        assertThat(html).contains("Checked at <span class=\"checked-at\">2026-10-25T10:00:00Z</span>");
+        assertThat(html).contains("No action required; Derby and Lucene are consistent.");
+
+        assertThat(html).contains("<p class=\"metric-label\">Documents</p>\n"
+                + "<p class=\"metric-value\">12</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Chunks (Derby)</p>\n"
+                + "<p class=\"metric-value\">34</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Indexed chunks (Lucene)</p>\n"
+                + "<p class=\"metric-value\">34</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Embedded chunks</p>\n"
+                + "<p class=\"metric-value\">34</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Embedding model</p>\n"
+                + "<p class=\"metric-value\">multilingual-e5-small</p>");
+        assertThat(html).contains("Vector search enabled");
+        assertThat(html).contains("<p class=\"metric-label\">Queries logged</p>\n"
+                + "<p class=\"metric-value\">41</p>");
+
+        assertThat(html).contains("<p class=\"metric-label\">Index lag</p>");
+        assertThat(html).contains("<span class=\"badge badge-success\">Up to date</span>");
+        assertThat(html).contains("Lucene is caught up. derby_rev=8, max_document_rev=8");
+        assertThat(html).contains("class=\"lag-bar-fill lag-bar-fill-success\" style=\"width: 100%\"");
+        assertThat(html).contains("Coverage</span><span>100%");
+
+        assertThat(html).contains("<span class=\"cell-title\">"
+                + "IBM &lt;script&gt;alert(&#39;src&#39;)&lt;/script&gt;</span>");
+        assertThat(html).contains("<span class=\"cell-sub\">https://example.test/docs</span>");
+        assertThat(html).contains("<span class=\"badge badge-neutral\">PUBLIC_WEB</span>");
+        assertThat(html).contains("<code>IBM_INTERNAL</code>");
+        assertThat(html).contains("<span class=\"badge badge-success\">Enabled</span>");
+        assertThat(html).contains("<span class=\"nowrap\">2026-10-25T09:00:00Z</span>");
+        assertThat(html).contains("<td class=\"numeric\">12</td>");
         assertThat(html).contains("No <code>ingestJob</code> executions recorded yet.");
         assertThat(html).contains("href=\"/status\"");
         assertThat(html).contains("href=\"/search\"");
-        assertThat(html).contains("href=\"/dashboard\"");
+        assertThat(html).contains("<code>/document/{id}</code>");
+        assertThat(html).contains("kb &middot; local knowledge base");
         assertThat(html).doesNotContain("<script>alert");
+        assertThat(html).doesNotContain("onclick=");
     }
 
     @Test
@@ -120,15 +144,20 @@ class DashboardPageControllerTest {
                 .andReturn();
         String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(html).contains("DEGRADED");
+        assertThat(html).contains("<span class=\"badge badge-warning\">DEGRADED</span>");
         assertThat(html).contains("Chunk counts differ: Derby=34, Lucene=30");
         assertThat(html).contains("Lucene is behind Derby: derby_rev=8, max_document_rev=9");
         assertThat(html).contains("Run --kb.mode=rebuild-index");
-        assertThat(html).contains(
-                "<dt>Index lag</dt><dd>yes (derby_rev=8, max_document_rev=9)</dd>");
-        assertThat(html).contains("<dt>Chunks (Lucene)</dt><dd>30</dd>");
-        assertThat(html).contains("unavailable; keyword search only");
+        assertThat(html).contains("<span class=\"badge badge-warning\">Behind</span>");
+        assertThat(html).contains("Lucene is behind Derby. derby_rev=8, max_document_rev=9");
+        assertThat(html).contains("class=\"lag-bar-fill lag-bar-fill-warning\" style=\"width: 89%\"");
+        assertThat(html).contains("<p class=\"metric-label\">Indexed chunks (Lucene)</p>\n"
+                + "<p class=\"metric-value\">30</p>");
+        assertThat(html).contains("<p class=\"metric-label\">Embedding model</p>\n"
+                + "<p class=\"metric-value\">Unavailable</p>");
+        assertThat(html).contains("Keyword search only");
         assertThat(html).contains("No sources registered.");
+        assertThat(html).contains("callout-warning");
     }
 
     @Test
@@ -189,7 +218,8 @@ class DashboardPageControllerTest {
                 .andReturn();
         String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(html).contains("<td>77</td><td>COMPLETED</td>"
+        assertThat(html).contains("<td class=\"nowrap\">77</td>"
+                + "<td><span class=\"badge badge-success\">COMPLETED</span></td>"
                 + "<td>2026-10-25T09:00</td><td>2026-10-25T09:04</td><td>COMPLETED</td>");
     }
 
@@ -209,11 +239,12 @@ class DashboardPageControllerTest {
                 .andReturn();
         String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(html).contains("DOWN");
+        assertThat(html).contains("<span class=\"badge badge-danger\">DOWN</span>");
         assertThat(html).contains("&lt;script&gt;alert(&#39;reason&#39;)&lt;/script&gt;");
         assertThat(html).contains("&lt;img src=x onerror=alert(&#39;next&#39;)&gt;");
         assertThat(html).contains("Stats unavailable: &lt;b&gt;stats failed&lt;/b&gt;.");
         assertThat(html).doesNotContain("<script>alert");
         assertThat(html).doesNotContain("<img src=x");
+        assertThat(html).doesNotContain("onclick=");
     }
 }

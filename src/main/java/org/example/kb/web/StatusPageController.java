@@ -27,7 +27,7 @@ public class StatusPageController {
         this.stats = stats;
     }
 
-    @GetMapping(value = {"/", "/status"}, produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = "/status", produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public String statusPage() {
         RuntimeStatus status;

@@ -3,6 +3,7 @@ package org.example.kb.web;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.example.kb.domain.ChunkRecord;
@@ -11,9 +12,13 @@ import org.example.kb.domain.SectionRecord;
 import org.example.kb.search.DocumentService.SectionDetail;
 
 /**
- * Dependency-free HTML for the read-only document view. Sections and chunks are
- * plain text; every value is escaped and each chunk gets a stable line anchor that
- * matches the deep links produced by the search page.
+ * Server-rendered HTML for the read-only document reader.
+ *
+ * <p>The page uses the shared layout from {@link PageChrome}: a document header,
+ * a sticky outline on wide screens and one section card per rendered section.
+ * Chunks keep their exact text, expose a {@code #Lstart-Lend} fragment and a
+ * verifiable citation. Search deep links such as {@code ?lines=L10-L12} are
+ * resolved by the controller; this renderer only displays the supplied bodies.</p>
  */
 public final class DocumentPageRenderer {
 
@@ -30,216 +35,233 @@ public final class DocumentPageRenderer {
             List<SectionDetail> bodySections, Integer selectedSection, int maxTokens) {
         List<SectionDetail> outline = sorted(outlineSections);
         List<SectionDetail> bodies = sorted(bodySections);
-        StringBuilder html = new StringBuilder(8192);
-        html.append("""
-                <!doctype html>
-                <html lang="en">
-                <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <meta name="robots" content="noindex">
-                <title>kb document</title>
-                <style>
-                :root { color-scheme: light dark; }
-                * { box-sizing: border-box; }
-                body { margin: 0; background: #f5f6f8; color: #1b1f24;
-                  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55; }
-                main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-                h1 { margin: 0 0 .25rem; font-size: 1.55rem; }
-                h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
-                p { margin: .4rem 0; }
-                .muted { color: #5c6672; font-size: .9rem; }
-                .card { background: #ffffff; border: 1px solid #dfe3e8; border-radius: .65rem;
-                  padding: 1.1rem 1.2rem; margin-top: 1rem; }
-                dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
-                dt { color: #3c4650; }
-                dd { margin: 0; word-break: break-word; }
-                code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-                  font-size: .9em; background: #f0f2f5; padding: .05rem .25rem; border-radius: .25rem; }
-                ul { margin: .3rem 0 .3rem 1.2rem; padding: 0; }
-                li { margin: .2rem 0; }
-                .outline small { color: #5c6672; }
-                .section { border-top: 1px solid #dfe3e8; margin-top: 1.25rem; padding-top: 1.1rem; }
-                .section:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
-                .chunk { margin-top: .9rem; }
-                .chunk:first-of-type { margin-top: .4rem; }
-                .meta { color: #5c6672; font-size: .88rem; }
-                .text { white-space: pre-wrap; }
-                .section-nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem;
-                  font-size: .9rem; }
-                .warn { color: #8a4b00; }
-                footer { margin-top: 1.5rem; }
-                </style>
-                <style>
-                """);
-        html.append(PageChrome.NAV_CSS);
-        html.append("""
-                </style>
-                </head>
-                <body>
-                <main>
-                """);
-        html.append(PageChrome.nav());
-        String title = blankTo(document.title(), "(untitled)");
-        html.append("<h1>").append(PageChrome.escape(title)).append("</h1>\n")
-                .append("<p class=\"muted\">Document ").append(document.id())
-                .append(" &middot; read-only view with stable line anchors.</p>\n");
+        String title = blankTo(document.title(), "(untitled document)");
+        StringBuilder html = new StringBuilder(12288);
+        html.append(PageChrome.head(title + " \u00b7 kb"));
+        html.append(PageChrome.header(null));
+        html.append("<main id=\"main\" class=\"site-main\">\n");
 
-        appendMetadata(html, document);
+        appendHeader(html, document, title);
+        html.append("<div class=\"doc-layout\">\n");
         appendOutline(html, document, outline);
+        html.append("<div class=\"doc-body\">\n");
         appendBodies(html, document, outline, bodies, selectedSection, maxTokens);
+        html.append("</div>\n</div>\n");
+        appendFooterNav(html);
 
-        html.append("""
-                <footer class="muted">
-                <p>Anchors use <code>#Lstart-Lend</code> from the cited search hit. Use
-                <code>?section=&lt;ordinal&gt;&amp;max_tokens=&lt;n&gt;</code> to focus one section.</p>
-                </footer>
-                </main>
-                </body>
-                </html>
-                """);
+        html.append("</main>\n");
+        html.append(PageChrome.footer());
+        html.append("</body>\n</html>\n");
         return html.toString();
     }
 
     public static String renderNotFound(String docId) {
-        StringBuilder html = new StringBuilder(2048);
-        html.append("""
-                <!doctype html>
-                <html lang="en">
-                <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <meta name="robots" content="noindex">
-                <title>kb document not found</title>
-                <style>
-                :root { color-scheme: light dark; }
-                body { margin: 0; background: #f5f6f8; color: #1b1f24;
-                  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55; }
-                main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-                h1 { margin: 0 0 .25rem; font-size: 1.55rem; }
-                .muted { color: #5c6672; font-size: .9rem; }
-                .card { background: #ffffff; border: 1px solid #dfe3e8; border-radius: .65rem;
-                  padding: 1.1rem 1.2rem; margin-top: 1rem; }
-                code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-                  font-size: .9em; background: #f0f2f5; padding: .05rem .25rem; border-radius: .25rem; }
-                </style>
-                <style>
-                """);
-        html.append(PageChrome.NAV_CSS);
-        html.append("""
-                </style>
-                </head>
-                <body>
-                <main>
-                """);
-        html.append(PageChrome.nav());
-        html.append("<h1>Document not found</h1>\n<section class=\"card\">\n")
+        StringBuilder html = new StringBuilder(3072);
+        html.append(PageChrome.head("kb document not found"));
+        html.append(PageChrome.header(null));
+        html.append("<main id=\"main\" class=\"site-main\">\n")
+                .append("<section class=\"hero hero-compact\" aria-labelledby=\"not-found-title\">\n")
+                .append("<div class=\"hero-copy\">\n")
+                .append("<p class=\"eyebrow\">Not found</p>\n")
+                .append("<h1 id=\"not-found-title\">Document not found</h1>\n")
+                .append("<p class=\"lead\">The requested document is not part of the local ")
+                .append("knowledge base.</p>\n")
+                .append("</div>\n</section>\n")
+                .append("<section class=\"card\">\n")
                 .append("<p>No document with id <code>").append(PageChrome.escape(docId))
                 .append("</code> exists in the local knowledge base.</p>\n")
-                .append("<p><a href=\"/search\">Back to search</a></p>\n</section>\n")
-                .append("</main>\n</body>\n</html>\n");
+                .append("<p class=\"meta\">Document ids are numeric and come from search ")
+                .append("citations such as <code>[12:L40-L52]</code>.</p>\n")
+                .append("<div class=\"empty-actions\">\n")
+                .append("<a class=\"btn btn-primary\" href=\"/search\">Back to search</a>\n")
+                .append("<a class=\"btn\" href=\"/\">Dashboard</a>\n")
+                .append("</div>\n</section>\n")
+                .append("</main>\n")
+                .append(PageChrome.footer())
+                .append("</body>\n</html>\n");
         return html.toString();
     }
 
-    private static void appendMetadata(StringBuilder html, DocumentRecord document) {
-        html.append("<section class=\"card\">\n<h2>Metadata</h2>\n<dl>\n");
-        definition(html, "Title", blankTo(document.title(), "(untitled)"));
-        definition(html, "Product", blankTo(document.product(), "(not recorded)"));
-        definition(html, "Product version", blankTo(document.productVersion(), "(not recorded)"));
-        definition(html, "Language", blankTo(document.lang(), "(not recorded)"));
-        definition(html, "License", blankTo(document.licenseTag(), "(not recorded)"));
-        definition(html, "Status", document.status() == null ? "(unknown)" : document.status().name());
-        if (document.uri() != null && !document.uri().isBlank()) {
-            definition(html, "URI", document.uri());
+    private static void appendHeader(StringBuilder html, DocumentRecord document, String title) {
+        String product = joined(document.product(), document.productVersion());
+        String permalink = "/document/" + document.id();
+        html.append("<header class=\"card doc-header\">\n")
+                .append("<div class=\"doc-header-main\">\n")
+                .append("<p class=\"eyebrow\">Document <code>").append(document.id())
+                .append("</code></p>\n")
+                .append("<h1>").append(PageChrome.escape(title)).append("</h1>\n")
+                .append("<p class=\"doc-byline\">")
+                .append(product.isBlank()
+                        ? "No product or version recorded"
+                        : PageChrome.escape(product))
+                .append("</p>\n")
+                .append("<div class=\"doc-meta\">\n");
+        metaItem(html, "Language", document.lang(), false);
+        metaItem(html, "License", document.licenseTag(), true);
+        html.append("<span class=\"doc-meta-item\"><span class=\"meta-label\">Status</span>")
+                .append(PageChrome.badge(document.status() == null
+                        ? null : document.status().name()))
+                .append("</span>\n")
+                .append("</div>\n")
+                .append("<p class=\"doc-uri\"><span class=\"meta-label\">URI</span>")
+                .append(document.uri() == null || document.uri().isBlank()
+                        ? "<span class=\"text-muted\">not recorded</span>"
+                        : "<code>" + PageChrome.escape(document.uri()) + "</code>")
+                .append("</p>\n")
+                .append("</div>\n")
+                .append("<div class=\"doc-header-actions\">\n")
+                .append("<button class=\"btn copy-button\" type=\"button\" data-copy=\"")
+                .append(PageChrome.escape(permalink))
+                .append("\" title=\"Copy the document permalink\">Copy document link</button>\n")
+                .append("<a class=\"btn\" href=\"/search\">Back to search</a>\n")
+                .append("</div>\n")
+                .append("</header>\n");
+    }
+
+    private static void metaItem(StringBuilder html, String label, String value, boolean code) {
+        if (value == null || value.isBlank()) {
+            return;
         }
-        html.append("</dl>\n</section>\n");
+        html.append("<span class=\"doc-meta-item\"><span class=\"meta-label\">")
+                .append(label).append("</span>");
+        if (code) {
+            html.append("<code>").append(PageChrome.escape(value)).append("</code>");
+        } else {
+            html.append(PageChrome.escape(value));
+        }
+        html.append("</span>\n");
     }
 
     private static void appendOutline(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline) {
-        html.append("<section class=\"card\">\n<h2>Outline</h2>\n");
+        html.append("<aside class=\"doc-outline\" aria-labelledby=\"outline-title\">\n")
+                .append("<nav class=\"outline-card\" aria-label=\"Document outline\">\n")
+                .append("<h2 id=\"outline-title\">Outline</h2>\n");
         if (outline.isEmpty()) {
-            html.append("<p>No sections were indexed for this document.</p>\n</section>\n");
+            html.append("<p class=\"empty-state\">No sections were indexed for this document.</p>\n")
+                    .append("</nav>\n</aside>\n");
             return;
         }
-        html.append("<ul class=\"outline\">\n");
+        html.append("<ol class=\"outline-list\">\n");
         for (SectionDetail detail : outline) {
             SectionRecord section = detail.section();
-            html.append("<li>");
-            Optional<ChunkRecord> firstChunk = firstChunk(detail);
             String heading = blankTo(section.headingPath(), "(untitled section)");
+            html.append("<li class=\"outline-item outline-level-").append(levelClass(section.level()))
+                    .append("\">\n");
+            Optional<ChunkRecord> firstChunk = firstChunk(detail);
             if (firstChunk.isPresent()) {
                 html.append("<a href=\"#").append(anchor(firstChunk.get())).append("\">")
-                        .append(PageChrome.escape(heading)).append("</a>");
+                        .append(PageChrome.escape(heading)).append("</a>\n");
             } else {
-                html.append(PageChrome.escape(heading));
+                html.append("<span class=\"outline-label\">")
+                        .append(PageChrome.escape(heading)).append("</span>\n");
             }
-            html.append(" <small>section ").append(section.ordinal())
-                    .append(" &middot; level ").append(section.level());
+            List<String> meta = new ArrayList<>();
             if (section.pageFrom() != null || section.pageTo() != null) {
-                html.append(" &middot; pages ").append(pageRange(section));
+                meta.add("pages " + pageRange(section));
             }
-            html.append("</small></li>\n");
+            String lines = lineRange(detail.chunks());
+            if (lines != null) {
+                meta.add(lines);
+            }
+            if (!meta.isEmpty()) {
+                html.append("<span class=\"outline-meta\">")
+                        .append(PageChrome.escape(String.join(" · ", meta)))
+                        .append("</span>\n");
+            }
+            html.append("</li>\n");
         }
-        html.append("</ul>\n</section>\n");
+        html.append("</ol>\n</nav>\n</aside>\n");
     }
 
     private static void appendBodies(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline, List<SectionDetail> bodies, Integer selectedSection,
             int maxTokens) {
-        html.append("<section class=\"card\">\n<h2>Sections</h2>\n");
         if (selectedSection != null && bodies.isEmpty()) {
-            html.append("<p class=\"warn\">Section ").append(selectedSection)
-                    .append(" was not found in this document. <a href=\"/document/")
-                    .append(document.id()).append("?max_tokens=").append(maxTokens)
-                    .append("\">Show the full document</a>.</p>\n");
-        } else if (bodies.isEmpty()) {
-            html.append("<p>No section bodies are available for this document.</p>\n");
-        } else {
-            for (SectionDetail detail : bodies) {
-                appendSection(html, document, outline, detail, maxTokens);
-            }
+            html.append("<section class=\"card\" role=\"alert\">\n")
+                    .append("<h2>Section not found</h2>\n")
+                    .append("<p class=\"warn\">Section ").append(selectedSection)
+                    .append(" was not found in this document.</p>\n")
+                    .append("<a class=\"btn\" href=\"/document/").append(document.id())
+                    .append("?max_tokens=").append(maxTokens)
+                    .append("\">Show the full document</a>\n")
+                    .append("</section>\n");
+            return;
         }
-        html.append("</section>\n");
+        if (bodies.isEmpty()) {
+            html.append("<section class=\"card\">\n")
+                    .append("<h2>No section bodies</h2>\n")
+                    .append("<p class=\"empty-state\">No section bodies are available for this ")
+                    .append("document.</p>\n</section>\n");
+            return;
+        }
+        for (SectionDetail detail : bodies) {
+            appendSection(html, document, outline, detail, maxTokens);
+        }
     }
 
     private static void appendSection(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline, SectionDetail detail, int maxTokens) {
         SectionRecord section = detail.section();
-        html.append("<article class=\"section\">\n<h2>")
-                .append(PageChrome.escape(blankTo(section.headingPath(), "(untitled section)")))
-                .append("</h2>\n<p class=\"meta\">section ").append(section.ordinal())
-                .append(" &middot; level ").append(section.level());
+        String heading = blankTo(section.headingPath(), "(untitled section)");
+        html.append("<article class=\"card section-card\" aria-labelledby=\"section-")
+                .append(section.ordinal()).append("\">\n")
+                .append("<header class=\"section-header\">\n<div>\n")
+                .append("<p class=\"eyebrow\">Section ").append(section.ordinal()).append("</p>\n")
+                .append("<h2 id=\"section-").append(section.ordinal()).append("\">")
+                .append(PageChrome.escape(heading)).append("</h2>\n")
+                .append("</div>\n");
         if (section.pageFrom() != null || section.pageTo() != null) {
-            html.append(" &middot; pages ").append(pageRange(section));
+            html.append("<span class=\"badge badge-neutral\">pages ")
+                    .append(PageChrome.escape(pageRange(section))).append("</span>\n");
+        }
+        html.append("</header>\n");
+
+        List<String> meta = new ArrayList<>();
+        meta.add("level " + section.level());
+        String lines = lineRange(detail.chunks());
+        if (lines != null) {
+            meta.add(lines);
         }
         if (section.anchor() != null && !section.anchor().isBlank()) {
-            html.append(" &middot; anchor ").append(PageChrome.escape(section.anchor()));
+            meta.add("anchor " + section.anchor());
         }
-        html.append("</p>\n");
+        html.append("<p class=\"section-meta\">")
+                .append(PageChrome.escape(String.join(" · ", meta))).append("</p>\n");
 
         if (detail.chunks().isEmpty()) {
-            html.append("<p class=\"muted\">No chunks are available for this section within the "
-                    + "token budget.</p>\n");
+            html.append("<p class=\"empty-state\">No chunks are available for this section ")
+                    .append("within the token budget.</p>\n");
         } else {
             List<ChunkRecord> chunks = new ArrayList<>(detail.chunks());
             chunks.sort(Comparator.comparingInt(ChunkRecord::ordinal));
             for (ChunkRecord chunk : chunks) {
-                html.append("<div class=\"chunk\">\n<a id=\"").append(anchor(chunk))
-                        .append("\"></a>\n<p class=\"meta\"><code>")
-                        .append(PageChrome.escape(citation(chunk))).append("</code> &middot; lines ")
-                        .append(chunk.lineStart()).append("-").append(chunk.lineEnd())
-                        .append(" &middot; chunk ").append(chunk.ordinal());
-                if (chunk.kind() != null) {
-                    html.append(" &middot; ").append(chunk.kind().name().toLowerCase(java.util.Locale.ROOT));
-                }
-                html.append("</p>\n<div class=\"text\">")
-                        .append(PageChrome.escape(chunk.text())).append("</div>\n</div>\n");
+                appendChunk(html, chunk);
             }
         }
 
         appendSectionNav(html, document, outline, section, maxTokens);
         html.append("</article>\n");
+    }
+
+    private static void appendChunk(StringBuilder html, ChunkRecord chunk) {
+        String anchor = anchor(chunk);
+        String citation = citation(chunk);
+        html.append("<div class=\"chunk\" id=\"").append(anchor).append("\">\n")
+                .append("<div class=\"chunk-meta\">\n")
+                .append("<span class=\"line-range\"><span class=\"meta-label\">Lines</span>")
+                .append("<code>").append(anchor).append("</code></span>\n")
+                .append("<span class=\"citation\"><code>").append(PageChrome.escape(citation))
+                .append("</code> <button class=\"copy-button\" type=\"button\" data-copy=\"")
+                .append(PageChrome.escape(citation))
+                .append("\" title=\"Copy citation\">Copy citation</button></span>\n");
+        if (chunk.kind() != null) {
+            html.append("<span class=\"chunk-kind\">")
+                    .append(escapeLower(chunk.kind().name())).append("</span>\n");
+        }
+        html.append("</div>\n")
+                .append("<p class=\"prose\">").append(PageChrome.escape(chunk.text()))
+                .append("</p>\n</div>\n");
     }
 
     private static void appendSectionNav(StringBuilder html, DocumentRecord document,
@@ -253,18 +275,24 @@ public final class DocumentPageRenderer {
         }
         html.append("<nav class=\"section-nav\" aria-label=\"Section navigation\">\n");
         if (index > 0) {
-            html.append("<span>").append(sectionLink(document, outline.get(index - 1), maxTokens,
-                    "&larr; Previous section")).append("</span>\n");
+            html.append(sectionLink(document, outline.get(index - 1), maxTokens,
+                    "&larr; Previous section"));
         } else {
-            html.append("<span></span>\n");
+            html.append("<span></span>");
         }
         if (index >= 0 && index + 1 < outline.size()) {
-            html.append("<span>").append(sectionLink(document, outline.get(index + 1), maxTokens,
-                    "Next section &rarr;")).append("</span>\n");
+            html.append(sectionLink(document, outline.get(index + 1), maxTokens,
+                    "Next section &rarr;"));
         } else {
-            html.append("<span></span>\n");
+            html.append("<span></span>");
         }
         html.append("</nav>\n");
+    }
+
+    private static void appendFooterNav(StringBuilder html) {
+        html.append("<nav class=\"doc-footer-nav\" aria-label=\"Document navigation\">\n")
+                .append("<a class=\"btn\" href=\"/search\">&larr; Back to search</a>\n")
+                .append("</nav>\n");
     }
 
     private static String sectionLink(DocumentRecord document, SectionDetail detail, int maxTokens,
@@ -297,6 +325,19 @@ public final class DocumentPageRenderer {
         return "[" + chunk.docId() + ":L" + chunk.lineStart() + "-L" + chunk.lineEnd() + "]";
     }
 
+    private static String lineRange(List<ChunkRecord> chunks) {
+        int start = Integer.MAX_VALUE;
+        int end = Integer.MIN_VALUE;
+        for (ChunkRecord chunk : chunks) {
+            start = Math.min(start, chunk.lineStart());
+            end = Math.max(end, chunk.lineEnd());
+        }
+        if (start == Integer.MAX_VALUE) {
+            return null;
+        }
+        return "lines " + start + "-" + end;
+    }
+
     private static String pageRange(SectionRecord section) {
         if (section.pageFrom() != null && section.pageTo() != null) {
             return section.pageFrom() + "-" + section.pageTo();
@@ -307,12 +348,24 @@ public final class DocumentPageRenderer {
         return "-" + section.pageTo();
     }
 
-    private static void definition(StringBuilder html, String name, String value) {
-        if (value == null || value.isBlank()) {
-            return;
+    private static int levelClass(int level) {
+        return Math.max(1, Math.min(6, level));
+    }
+
+    private static String escapeLower(String value) {
+        return PageChrome.escape(value.toLowerCase(Locale.ROOT));
+    }
+
+    private static String joined(String first, String second) {
+        String left = first == null ? "" : first.strip();
+        String right = second == null ? "" : second.strip();
+        if (left.isEmpty()) {
+            return right;
         }
-        html.append("<dt>").append(PageChrome.escape(name)).append("</dt><dd>")
-                .append(PageChrome.escape(value)).append("</dd>\n");
+        if (right.isEmpty()) {
+            return left;
+        }
+        return left + " " + right;
     }
 
     private static String blankTo(String value, String fallback) {
