@@ -322,8 +322,9 @@ Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:
 | Chunking 29 strict | 0,966 / 0,885 | 0,966 / **0,848** |
 
 Rohberichte: `data/eval/parser-fix-cics-alias-ibm/`,
-`parser-fix-cics-alias-chunking/`, `parser-fix-spring/`. Spring 30 bleibt
-unverändert bei 1,000/0,903 (p95 132 ms); IBM p95 140 ms, Chunking p95 180 ms.
+`parser-fix-cics-alias-chunking/`, `parser-fix-cics-alias-spring/`. Spring 30
+bleibt unverändert bei 1,000/0,903 (p95 149 ms); IBM p95 140 ms, Chunking
+p95 180 ms.
 
 IBM: 148/160 Treffer. Gegenüber dem alten Index drei Fragen neu getroffen
 (`db2-cfg-applheapsz`, `db2-sec-rcac-rules`, `cics-mxt`), keine verloren.

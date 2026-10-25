@@ -172,7 +172,7 @@ Nach Gold-Hygiene und Re-Ingest (IBM 160, Hybrid, Top-10):
 | IBM 160, gold-bereinigt + Parser-Fix + CICS-Alias | 160 | **0,925** | **0,817** | 140 ms |
 | IBM 160, strict Substring | 160 | 0,900 | 0,801 | 140 ms |
 | Chunking-Set | 29 | **0,966** | **0,888** | 180 ms |
-| Spring 30 | 30 | **1,000** | **0,903** | 132 ms |
+| Spring 30 | 30 | **1,000** | **0,903** | 149 ms |
 
 Kategorien IBM (Recall/MRR): identifier 0,958/0,907, en-natural 0,927/0,771,
 de-paraphrase 0,867/0,799. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
