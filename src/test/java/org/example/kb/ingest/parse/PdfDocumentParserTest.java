@@ -165,6 +165,50 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void keepsRecurringTableRowsInBottomMarginWhileRemovingFooter() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithTablesInBottomMarginAndFooter(6);
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/table-report.pdf"),
+                candidate("Memory Report"),
+                SourceConfig.defaults());
+
+        assertThat(doc.sections()).hasSize(6);
+        for (NormSection section : doc.sections()) {
+            assertThat(blocksText(section))
+                    .doesNotContain("ACME Manual")
+                    .doesNotContain("ACME Confidential");
+            assertThat(blocksText(section))
+                    .contains("Parameter")
+                    .contains("Value")
+                    .contains("Default")
+                    .contains("MaxMemory")
+                    .contains("CacheSize")
+                    .contains("PageSize")
+                    .contains("StackSize");
+            assertThat(section.blocks())
+                    .filteredOn(block -> block instanceof NormBlock.Table)
+                    .isNotEmpty();
+            assertThat(section.blocks())
+                    .filteredOn(block -> block instanceof NormBlock.Table)
+                    .anySatisfy(block -> assertThat(block.text())
+                            .containsPattern("(?m)^\\s*StackSize\\s+4096\\s+B\\s*$"));
+        }
+
+        assertThat(doc.sections()).flatExtracting(NormSection::blocks)
+                .filteredOn(block -> block instanceof NormBlock.Heading)
+                .extracting(NormBlock::text)
+                .containsExactly(
+                        "Section 1: Memory Settings",
+                        "Section 2: Memory Settings",
+                        "Section 3: Memory Settings",
+                        "Section 4: Memory Settings",
+                        "Section 5: Memory Settings",
+                        "Section 6: Memory Settings");
+    }
+
+    @Test
     void assignsTextAfterBlankPagesToTheCorrectOutlineSection() throws IOException {
         Path realPdf = Path.of("data/ibm/db2/db2_config_param_115.pdf");
         assumeTrue(Files.isRegularFile(realPdf), "IBM Db2 configuration parameters PDF not available");
@@ -300,6 +344,57 @@ class PdfDocumentParserTest {
                             ? "ACME Manual  " + printedPage
                             : "Chapter " + (i + 1) + ". Review Notes  " + printedPage;
                     drawLine(content, bodyFont, footer, 50, 40);
+                }
+            }
+            return save(document);
+        }
+    }
+
+    /**
+     * Six pages whose tables end in the bottom 15% of the page. The last three
+     * table rows share the same baselines on every page, while only the footer
+     * line itself is running text. A footer band detector that keys on y alone
+     * would drop these rows.
+     */
+    private static byte[] pdfWithTablesInBottomMarginAndFooter(int pages) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Memory Report");
+            PDType1Font bodyFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            PDType1Font headingFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            for (int i = 1; i <= pages; i++) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                document.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    drawLine(content, bodyFont, "ACME Manual", 50, 800);
+                    drawLine(content, headingFont, "Section " + i + ": Memory Settings", 50, 740, 16f);
+                    drawLine(content, bodyFont,
+                            "This paragraph introduces the memory settings of section " + i + ".",
+                            50, 710);
+                    drawLine(content, bodyFont,
+                            "It is long enough to keep the page above the minimum text threshold.",
+                            50, 692);
+
+                    drawLine(content, bodyFont, "Parameter", 50, 170);
+                    drawLine(content, bodyFont, "Value", 220, 170);
+                    drawLine(content, bodyFont, "Default", 380, 170);
+
+                    drawLine(content, bodyFont, "MaxMemory", 50, 140);
+                    drawLine(content, bodyFont, "1024", 220, 140);
+                    drawLine(content, bodyFont, "MB", 380, 140);
+
+                    drawLine(content, bodyFont, "CacheSize", 50, 120);
+                    drawLine(content, bodyFont, "512", 220, 120);
+                    drawLine(content, bodyFont, "KB", 380, 120);
+
+                    drawLine(content, bodyFont, "PageSize", 50, 100);
+                    drawLine(content, bodyFont, "2048", 220, 100);
+                    drawLine(content, bodyFont, "B", 380, 100);
+
+                    drawLine(content, bodyFont, "StackSize", 50, 80);
+                    drawLine(content, bodyFont, "4096", 220, 80);
+                    drawLine(content, bodyFont, "B", 380, 80);
+
+                    drawLine(content, bodyFont, "ACME Confidential  " + (100 + i), 50, 40);
                 }
             }
             return save(document);

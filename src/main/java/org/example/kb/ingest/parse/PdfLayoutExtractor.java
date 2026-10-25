@@ -592,8 +592,12 @@ public final class PdfLayoutExtractor {
 
     /**
      * A table row has at least three cells separated by two or more spaces.
+     *
+     * <p>Package-visible because the parser uses the same definition when it
+     * removes running footers: a line that looks like a table row is data and
+     * must not be discarded just because it recurs on the same baseline.</p>
      */
-    private static boolean isTableRow(PdfLine line) {
+    static boolean isTableRow(PdfLine line) {
         if (line == null || line.text().isBlank()) {
             return false;
         }

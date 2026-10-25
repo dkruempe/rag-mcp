@@ -316,6 +316,10 @@ public class PdfDocumentParser implements DocumentParser {
      * not need a common text. If a large share of pages ends on the same
      * baseline in the bottom margin, that baseline is treated as a footer band
      * and its last line is removed regardless of the text.</p>
+     *
+     * <p>Table rows are excluded from both steps. Tables repeat row baselines
+     * on every page just like a footer does, so a y-only band would otherwise
+     * delete the bottom rows of every table.</p>
      */
     private List<PdfPage> removeRepeatedHeaderFooterLines(List<PdfPage> pages, PDDocument pdf) {
         if (pages.isEmpty()) {
@@ -354,6 +358,10 @@ public class PdfDocumentParser implements DocumentParser {
             List<PdfLine> kept = new ArrayList<>(pages.get(pageIndex).lines().size());
             for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
                 PdfLine line = pages.get(pageIndex).lines().get(lineIndex);
+                if (PdfLayoutExtractor.isTableRow(line)) {
+                    kept.add(line);
+                    continue;
+                }
                 if (nearAnyBand(line.y(), footerBandYs)) {
                     continue;
                 }
@@ -378,7 +386,9 @@ public class PdfDocumentParser implements DocumentParser {
      * text. A single text key is not enough here: IBM manuals alternate
      * between the document title and the current chapter title in the footer.
      * All lines in the bottom zone are considered because on landscape pages
-     * a footer can sit above the last line of a table.
+     * a footer can sit above the last line of a table. Table rows are skipped:
+     * they repeat their baselines too, but they carry data rather than running
+     * text.
      */
     private List<Float> detectFooterBands(List<PdfPage> pages, PDDocument pdf) {
         int pagesWithLines = 0;
@@ -395,6 +405,9 @@ public class PdfDocumentParser implements DocumentParser {
             float height = pdf.getPage(page.page() - 1).getMediaBox().getHeight();
             for (PdfLine line : lines) {
                 if (line.y() < height * 0.85f) {
+                    continue;
+                }
+                if (PdfLayoutExtractor.isTableRow(line)) {
                     continue;
                 }
                 candidates.computeIfAbsent(Math.round(line.y() / 2f), ignored -> new ArrayList<>())
