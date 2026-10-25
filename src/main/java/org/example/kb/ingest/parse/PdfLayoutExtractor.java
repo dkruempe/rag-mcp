@@ -44,9 +44,10 @@ import java.util.stream.Collectors;
  *
  * <h2>Deliberate limits</h2>
  * <ul>
- *   <li>No cross-page block merging. Running headers/footers are not removed:
- *       they stay in the model (usually as {@link PdfBlockKind#PROSE}) so that
- *       a later step can decide what to do with them.</li>
+ *   <li>No cross-page block merging. Running headers/footers are not removed
+ *       here: they stay in the model (usually as {@link PdfBlockKind#PROSE})
+ *       so that {@code PdfDocumentParser} can detect and remove them before
+ *       classification.</li>
  *   <li>Lines are grouped purely by y. Two newspaper-style columns whose
  *       baselines coincide will therefore be joined into one line; the current
  *       parser's target manuals are single-column.</li>
@@ -200,7 +201,7 @@ public final class PdfLayoutExtractor {
             return List.of();
         }
 
-        Collector collector = new Collector(from);
+        Collector collector = new Collector();
         collector.setSortByPosition(true);
         collector.setStartPage(from);
         collector.setEndPage(to);
@@ -236,19 +237,19 @@ public final class PdfLayoutExtractor {
      */
     private static final class Collector extends PDFTextStripper {
 
-        private final int firstPage;
         private final List<PdfPage> pages = new ArrayList<>();
         private List<TextPosition> current;
         private int currentPage;
 
-        private Collector(int firstPage) throws IOException {
-            this.firstPage = firstPage;
+        private Collector() throws IOException {
         }
 
         @Override
         protected void startPage(PDPage page) throws IOException {
             super.startPage(page);
-            currentPage = firstPage + pages.size();
+            // PDFBox skips pages without text, so pages.size() would shift all
+            // following page numbers when the document contains blank pages.
+            currentPage = getCurrentPageNo();
             current = new ArrayList<>();
         }
 

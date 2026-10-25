@@ -17,10 +17,13 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class PdfDocumentParserTest {
 
@@ -106,6 +109,81 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void removesRunningHeadersAndFootersInLayoutMode() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithRunningHeaderFooterAndHeadings(List.of(
+                "Alpha Section", "Beta Section", "Gamma Section"));
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/layout-report.pdf"),
+                candidate("Report"),
+                SourceConfig.defaults());
+
+        assertThat(doc.sections()).hasSize(3);
+        for (NormSection section : doc.sections()) {
+            assertThat(blocksText(section))
+                    .doesNotContain("ACME Manual")
+                    .doesNotContain("Confidential");
+        }
+        assertThat(doc.sections()).flatExtracting(NormSection::blocks)
+                .filteredOn(block -> block instanceof NormBlock.Heading)
+                .extracting(NormBlock::text)
+                .containsExactly("Alpha Section", "Beta Section", "Gamma Section");
+        assertThat(blocksText(doc.sections().get(0)))
+                .contains("alpha body text")
+                .contains("first paragraph of the report");
+        assertThat(blocksText(doc.sections().get(1))).contains("beta body text");
+        assertThat(blocksText(doc.sections().get(2))).contains("gamma body text");
+    }
+
+    @Test
+    void removesNumberedAlternatingFootersInLayoutMode() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithNumberedAlternatingFooters(10);
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/alternating-report.pdf"),
+                candidate("Report"),
+                SourceConfig.defaults());
+
+        assertThat(doc.sections()).hasSize(10);
+        for (NormSection section : doc.sections()) {
+            assertThat(blocksText(section))
+                    .doesNotContain("ACME Manual")
+                    .doesNotContain("Chapter ");
+        }
+        assertThat(doc.sections()).flatExtracting(NormSection::blocks)
+                .filteredOn(block -> block instanceof NormBlock.Heading)
+                .extracting(NormBlock::text)
+                .containsExactly("Section 1", "Section 2", "Section 3", "Section 4",
+                        "Section 5", "Section 6", "Section 7", "Section 8",
+                        "Section 9", "Section 10");
+        assertThat(blocksText(doc.sections().get(0)))
+                .contains("Body text for section 1 stays in the section.");
+        assertThat(blocksText(doc.sections().get(9)))
+                .contains("Body text for section 10 stays in the section.");
+    }
+
+    @Test
+    void assignsTextAfterBlankPagesToTheCorrectOutlineSection() throws IOException {
+        Path realPdf = Path.of("data/ibm/db2/db2_config_param_115.pdf");
+        assumeTrue(Files.isRegularFile(realPdf), "IBM Db2 configuration parameters PDF not available");
+
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(Files.readAllBytes(realPdf), "application/pdf", realPdf.toString()),
+                null,
+                SourceConfig.defaults());
+
+        NormSection applheapsz = doc.sections().stream()
+                .filter(section -> section.heading().startsWith("applheapsz - Application heap size"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(applheapsz.blocks()).isNotEmpty();
+        assertThat(blocksText(applheapsz)).contains("The applheapsz configuration parameter");
+    }
+
+    @Test
     void rejectsPdfWithoutExtractableText() throws IOException {
         byte[] pdf = pdfWithTitle("Scanned", List.of(List.of("Too short")));
 
@@ -183,10 +261,60 @@ class PdfDocumentParserTest {
         }
     }
 
+    private static byte[] pdfWithRunningHeaderFooterAndHeadings(List<String> headings) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Report");
+            PDType1Font bodyFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            PDType1Font headingFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            for (int i = 0; i < headings.size(); i++) {
+                String keyword = headings.get(i).split(" ")[0].toLowerCase(java.util.Locale.ROOT);
+                PDPage page = new PDPage(PDRectangle.A4);
+                document.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    drawLine(content, bodyFont, "ACME Manual", 50, 800);
+                    drawLine(content, headingFont, headings.get(i), 50, 740, 16f);
+                    drawLine(content, bodyFont, keyword + " body text belongs to this section.", 50, 710);
+                    drawLine(content, bodyFont, "This is the first paragraph of the report.", 50, 692);
+                    drawLine(content, bodyFont, keyword + " second paragraph stays intact.", 50, 674);
+                    drawLine(content, bodyFont, "Confidential", 50, 40);
+                }
+            }
+            return save(document);
+        }
+    }
+
+    private static byte[] pdfWithNumberedAlternatingFooters(int pages) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Report");
+            PDType1Font bodyFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            PDType1Font headingFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            for (int i = 0; i < pages; i++) {
+                int printedPage = 480 + i;
+                PDPage page = new PDPage(PDRectangle.A4);
+                document.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    drawLine(content, headingFont, "Section " + (i + 1), 50, 740, 16f);
+                    drawLine(content, bodyFont,
+                            "Body text for section " + (i + 1) + " stays in the section.", 50, 710);
+                    String footer = i % 3 == 0
+                            ? "ACME Manual  " + printedPage
+                            : "Chapter " + (i + 1) + ". Review Notes  " + printedPage;
+                    drawLine(content, bodyFont, footer, 50, 40);
+                }
+            }
+            return save(document);
+        }
+    }
+
     private static void drawLine(PDPageContentStream content, PDType1Font font,
                                  String text, float x, float y) throws IOException {
+        drawLine(content, font, text, x, y, BODY_FONT_SIZE);
+    }
+
+    private static void drawLine(PDPageContentStream content, PDType1Font font,
+                                 String text, float x, float y, float fontSize) throws IOException {
         content.beginText();
-        content.setFont(font, BODY_FONT_SIZE);
+        content.setFont(font, fontSize);
         content.newLineAtOffset(x, y);
         content.showText(text);
         content.endText();

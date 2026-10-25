@@ -193,6 +193,33 @@ class PdfLayoutExtractorTest {
     }
 
     @Test
+    void keepsPageNumbersWhenPdfBoxSkipsBlankPages() throws IOException {
+        byte[] pdf;
+        try (PDDocument document = new PDDocument()) {
+            PDPage first = new PDPage(PDRectangle.A4);
+            document.addPage(first);
+            try (PDPageContentStream content = new PDPageContentStream(document, first)) {
+                text(content, Standard14Fonts.FontName.HELVETICA, 12, 60, 700, "First page text");
+            }
+            document.addPage(new PDPage(PDRectangle.A4));
+            PDPage third = new PDPage(PDRectangle.A4);
+            document.addPage(third);
+            try (PDPageContentStream content = new PDPageContentStream(document, third)) {
+                text(content, Standard14Fonts.FontName.HELVETICA, 12, 60, 700, "Third page text");
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            pdf = out.toByteArray();
+        }
+
+        List<PdfPage> pages = extractor.extract(pdf);
+
+        assertThat(pages).extracting(PdfPage::page).containsExactly(1, 3);
+        assertThat(pages.get(0).lines()).anyMatch(line -> line.text().contains("First page"));
+        assertThat(pages.get(1).lines()).anyMatch(line -> line.text().contains("Third page"));
+    }
+
+    @Test
     void extractsLockTablePageFromRealPdf() throws IOException {
         Path realPdf = Path.of("data/ibm/db2/db2_sql_reference_115.pdf");
         assumeTrue(Files.isRegularFile(realPdf), "IBM Db2 SQL Reference PDF not available");

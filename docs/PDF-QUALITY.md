@@ -2,7 +2,7 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
-**Status:** behoben und aktiv (Multi-Heading-Split, `kb.ingest.pdf-layout=true`)
+**Status:** Multi-Heading-Split aktiv; Folgefixes für Kopf-/Fußzeilen und Seitennummern am 2026-10-25, Re-Ingest offen
 
 ## 1. Frage
 
@@ -216,3 +216,68 @@ gestoppt sein. Rollback: `--kb.ingest.pdf-layout=false`, Neu-Ingest mit
 | `d39c3bc` | Schema v2 mit `chunk.page_from/page_to` |
 | `e3c3688` | Chunking-Set und Boilerplate-Filter |
 | `1e00af3` | Doku zum Heading-Kontext-Embedding (negativ) |
+
+## 10. Folgeanalyse 2026-10-25 (vor Re-Ingest)
+
+### 10.1 Kopf- und Fußzeilen im aktiven Layout-Pfad
+
+`PdfDocumentParser` hat die Erkennung bisher nur auf den Textpfad angewendet.
+Der Layout-Pfad rief `PdfLayoutExtractor.extractBlocks` erneut auf. Dadurch
+landeten laufende Kopf- und Fußzeilen im Index. Beispiel
+`db2_commands_115.pdf`: 571 von 1.888 Chunks enthielten die Zeichenfolge
+`IBM Db2 V11.5: Command Reference`, oft als laufende Zeile wie
+`488  IBM Db2 V11.5: Command Reference` oder
+`Chapter 5. CLP commands  483`.
+
+Behoben:
+
+- Die Erkennung läuft vor `classify` auch im Layout-Pfad.
+- Seitenzahlen am Zeilenrand werden beim Vergleich ignoriert.
+- Varianten auf derselben Grundlinie (Dokumenttitel/Kapiteltitel) werden über
+  die y-Position erkannt. Zusätzlich wird die gesamte untere Randzone
+  ausgewertet, damit auch Querformat-Seiten mit Footer über der letzten
+  Tabellenzeile erfasst werden.
+- Echte Überschriften wie `Section 1` bleiben erhalten: nur die erste und
+  letzte Zeile sind Kandidaten, und Zahlen werden nur an der jeweiligen
+  Randposition entfernt.
+
+Regressionstests: statische Kopf-/Fußzeilen im Layout-Pfad, nummerierte und
+abwechselnde Fußzeilen mit unterschiedlichen Kapiteltiteln, Erhalt echter
+Überschriften und Absätze.
+
+End-to-End-Prüfung mit dem neu geparsten `db2_commands_115.pdf`: 0 von 2.008
+Chunks enthalten noch die Footer-Zeichenfolge (der alte Index hatte sie in
+571 von 1.888 Chunks).
+
+### 10.2 Seitennummerierung bei leeren Seiten
+
+`PdfLayoutExtractor` nummerierte Seiten über `pages.size()`. PDFBox ruft für
+leere Seiten ohne Text keine `startPage`/`endPage`-Callbacks auf; dadurch waren
+alle folgenden Seiten um eins verschoben. In `db2_config_param_115.pdf` lagen
+`applheapsz`, `archretrydelay` und `authn_cache_*` auf PDF-Seite 120, wurden
+aber als Seite 119 klassifiziert. Die Outline-Abschnitte blieben leer, der
+Text landete im vorherigen Abschnitt.
+
+Behoben: Der Collector verwendet `getCurrentPageNo()` statt `pages.size()`.
+Regressionstest: ein PDF mit leerer Seite zwischen zwei Textseiten behält die
+absoluten Seitennummern. Neu geparst hat
+`applheapsz - Application heap size` in `db2_config_param_115.pdf` wieder 22
+Blöcke und 2 Chunks (vorher 0 Blöcke/0 Chunks, Inhalt im Vorgängerabschnitt).
+
+### 10.3 Evaluationsbild
+
+Basis: `data/eval/gold-clean-final` (IBM 160) und
+`data/eval/gold-clean-chunking` (29), noch mit dem alten Index.
+
+- IBM: 146/160 Treffer, 14 Misses. Nur `db2-cfg-applheapsz` hatte eine leere
+  Gold-Sektion als direkte Ursache. Die übrigen 13 Misses haben Chunks in der
+  erwarteten Sektion und sind Retrieval-/Ranking-Fälle.
+- Chunking: 28/29. Der einzige Miss (`chunk-db2-rollforward-syntax`) hat 24
+  Chunks in `... > ROLLFORWARD DATABASE` (Seiten 501–511), also keinen
+  fehlenden oder falsch zugeordneten Chunk. Die erwartete Command Reference lag
+  nicht in den Top-10.
+- Kopf-/Fußzeilen sind im bestehenden Index noch enthalten; der Fix wirkt erst
+  nach einem Re-Ingest.
+
+Nächster Schritt: Re-Ingest mit dem Parser-Fix, danach IBM-160 und Chunking-29
+erneut messen. Chunk-Größe und Ranking bleiben zunächst unverändert.

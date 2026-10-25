@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Parser for text-based PDF documents.
@@ -30,9 +31,10 @@ import java.util.Set;
  * <p>If the PDF has a usable outline, its bookmarks become hierarchical
  * sections (see {@link PdfOutlineParser}); otherwise each usable page becomes
  * one level-1 section named {@code "Page N"}. Text is extracted with
- * {@link PDFTextStripper} in positional (top-to-bottom, left-to-right) order.
- * Repeated running headers and footers are removed before the page is split
- * into paragraphs on blank lines.</p>
+ * {@link PDFTextStripper} in positional (top-to-bottom, left-to-right) order,
+ * or with {@link PdfLayoutExtractor} when {@code kb.ingest.pdf-layout} is
+ * enabled. Repeated running headers and footers are removed in both paths
+ * before blocks are built.</p>
  *
  * <p>Pages with fewer than {@value #MIN_PAGE_CHARACTERS} non-whitespace
  * characters are treated as scanned/image-only and skipped, but the original
@@ -62,11 +64,16 @@ public class PdfDocumentParser implements DocumentParser {
     /** Pages with less extractable text are considered scanned. */
     static final int MIN_PAGE_CHARACTERS = 100;
 
-    /** Share of pages on which a line must appear to count as running header/footer. */
-    private static final double REPEATED_LINE_THRESHOLD = 0.6;
-
     /** Running headers/footers are only detected in documents with at least this many pages. */
     private static final int MIN_PAGES_FOR_HEADER_DETECTION = 3;
+
+    /** A line must occur at least this often before it is treated as running text. */
+    private static final int MIN_OCCURRENCES_FOR_HEADER_DETECTION = 3;
+
+    /** Page numbers vary from page to page and must not defeat repetition detection. */
+    private static final Pattern LEADING_PAGE_NUMBER = Pattern.compile("^\\d{1,5}\\s+");
+
+    private static final Pattern TRAILING_PAGE_NUMBER = Pattern.compile("\\s+\\d{1,5}$");
 
     @Override
     public boolean supports(String mime, String uri) {
@@ -83,20 +90,22 @@ public class PdfDocumentParser implements DocumentParser {
             String title = resolveTitle(pdf, candidate);
             int pageCount = pdf.getNumberOfPages();
 
-            List<String> pageTexts = new ArrayList<>(pageCount);
-            for (int page = 1; page <= pageCount; page++) {
-                pageTexts.add(extractPage(pdf, page));
-            }
+            List<List<NormBlock>> pageBlocks;
+            if (pdfLayout) {
+                pageBlocks = layoutPageBlocks(pdf);
+            } else {
+                List<String> pageTexts = new ArrayList<>(pageCount);
+                for (int page = 1; page <= pageCount; page++) {
+                    pageTexts.add(extractPage(pdf, page));
+                }
 
-            List<List<String>> pageLines = splitIntoLines(pageTexts);
-            Set<String> runningLines = detectRepeatedHeaderFooterLines(pageLines);
-            if (!runningLines.isEmpty()) {
-                pageLines = removeRepeatedHeaderFooterLines(pageLines, runningLines);
+                List<List<String>> pageLines = splitIntoLines(pageTexts);
+                Set<String> runningLines = detectRepeatedHeaderFooterLines(pageLines);
+                if (!runningLines.isEmpty()) {
+                    pageLines = removeRepeatedHeaderFooterLines(pageLines, runningLines);
+                }
+                pageBlocks = pageBlocks(pageLines);
             }
-
-            List<List<NormBlock>> pageBlocks = pdfLayout
-                    ? layoutPageBlocks(pdf)
-                    : pageBlocks(pageLines);
             List<NormSection> sections = buildSections(pdf, title, pageBlocks);
 
             if (sections.stream().noneMatch(section -> !section.blocks().isEmpty())) {
@@ -138,7 +147,8 @@ public class PdfDocumentParser implements DocumentParser {
      */
     private List<List<NormBlock>> layoutPageBlocks(PDDocument pdf) throws IOException {
         PdfLayoutExtractor extractor = new PdfLayoutExtractor();
-        List<PdfBlock> blocks = extractor.extractBlocks(pdf);
+        List<PdfPage> extractedPages = removeRepeatedHeaderFooterLines(extractor.extract(pdf), pdf);
+        List<PdfBlock> blocks = extractor.classify(extractedPages);
         List<List<NormBlock>> pages = new ArrayList<>(pdf.getNumberOfPages());
         for (int page = 1; page <= pdf.getNumberOfPages(); page++) {
             pages.add(List.of());
@@ -237,8 +247,11 @@ public class PdfDocumentParser implements DocumentParser {
 
     /**
      * Counts how often the normalized first and last non-empty line of a page
-     * occur. Lines present on more than 60% of the pages are considered
-     * running headers/footers.
+     * occur. Page numbers are ignored when comparing, because running
+     * headers/footers commonly alternate between the document title and the
+     * chapter title, each followed or preceded by the page number. Lines
+     * present on at least half of the pages (and at least three times) are
+     * considered running headers/footers.
      */
     private Set<String> detectRepeatedHeaderFooterLines(List<List<String>> pageLines) {
         if (pageLines.size() < MIN_PAGES_FOR_HEADER_DETECTION) {
@@ -247,19 +260,23 @@ public class PdfDocumentParser implements DocumentParser {
 
         Map<String, Integer> frequencies = new HashMap<>();
         for (List<String> lines : pageLines) {
-            String first = firstNonBlankLine(lines);
-            String last = lastNonBlankLine(lines);
-            if (first != null) {
-                frequencies.merge(first, 1, Integer::sum);
+            int firstIndex = firstNonBlankIndex(lines);
+            int lastIndex = lastNonBlankIndex(lines);
+            if (firstIndex >= 0) {
+                frequencies.merge(headerLineKey(lines.get(firstIndex)), 1, Integer::sum);
             }
-            if (last != null && !last.equals(first)) {
-                frequencies.merge(last, 1, Integer::sum);
+            if (lastIndex >= 0 && lastIndex != firstIndex) {
+                frequencies.merge(footerLineKey(lines.get(lastIndex)), 1, Integer::sum);
             }
         }
 
         Set<String> repeated = new HashSet<>();
         for (Map.Entry<String, Integer> entry : frequencies.entrySet()) {
-            if (entry.getValue() > pageLines.size() * REPEATED_LINE_THRESHOLD) {
+            if (entry.getKey().isEmpty()
+                    || entry.getValue() < MIN_OCCURRENCES_FOR_HEADER_DETECTION) {
+                continue;
+            }
+            if (entry.getValue() * 2 >= pageLines.size()) {
                 repeated.add(entry.getKey());
             }
         }
@@ -273,10 +290,14 @@ public class PdfDocumentParser implements DocumentParser {
             int lastIndex = lastNonBlankIndex(lines);
             List<String> kept = new ArrayList<>(lines.size());
             for (int i = 0; i < lines.size(); i++) {
-                String normalized = TextNormalizer.normalizeProse(lines.get(i));
                 boolean candidate = i == firstIndex || i == lastIndex;
-                if (candidate && repeated.contains(normalized)) {
-                    continue;
+                if (candidate) {
+                    String key = i == firstIndex
+                            ? headerLineKey(lines.get(i))
+                            : footerLineKey(lines.get(i));
+                    if (repeated.contains(key)) {
+                        continue;
+                    }
                 }
                 kept.add(lines.get(i));
             }
@@ -285,14 +306,149 @@ public class PdfDocumentParser implements DocumentParser {
         return cleaned;
     }
 
-    private String firstNonBlankLine(List<String> lines) {
-        int index = firstNonBlankIndex(lines);
-        return index < 0 ? null : TextNormalizer.normalizeProse(lines.get(index));
+    /**
+     * Applies the same running header/footer detection to the lines produced by
+     * the layout extractor. Only the first and last non-blank line of a page
+     * are candidates, so real headings and body paragraphs further down the
+     * page are never removed.
+     *
+     * <p>Footer variants that alternate between document and chapter titles do
+     * not need a common text. If a large share of pages ends on the same
+     * baseline in the bottom margin, that baseline is treated as a footer band
+     * and its last line is removed regardless of the text.</p>
+     */
+    private List<PdfPage> removeRepeatedHeaderFooterLines(List<PdfPage> pages, PDDocument pdf) {
+        if (pages.isEmpty()) {
+            return pages;
+        }
+        List<List<String>> pageLines = new ArrayList<>(pages.size());
+        for (PdfPage page : pages) {
+            List<String> lines = new ArrayList<>(page.lines().size());
+            for (PdfLine line : page.lines()) {
+                lines.add(line.text());
+            }
+            pageLines.add(lines);
+        }
+
+        Set<String> repeated = detectRepeatedHeaderFooterLines(pageLines);
+        List<Float> footerBandYs = detectFooterBands(pages, pdf);
+        if (repeated.isEmpty() && footerBandYs.isEmpty()) {
+            return pages;
+        }
+
+        List<Float> headerBandYs = new ArrayList<>();
+        for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
+            List<String> lines = pageLines.get(pageIndex);
+            int firstIndex = firstNonBlankIndex(lines);
+            if (firstIndex >= 0
+                    && repeated.contains(headerLineKey(lines.get(firstIndex)))) {
+                headerBandYs.add(pages.get(pageIndex).lines().get(firstIndex).y());
+            }
+        }
+
+        List<PdfPage> cleaned = new ArrayList<>(pages.size());
+        for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
+            List<String> lines = pageLines.get(pageIndex);
+            int firstIndex = firstNonBlankIndex(lines);
+            int lastIndex = lastNonBlankIndex(lines);
+            List<PdfLine> kept = new ArrayList<>(pages.get(pageIndex).lines().size());
+            for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
+                PdfLine line = pages.get(pageIndex).lines().get(lineIndex);
+                if (nearAnyBand(line.y(), footerBandYs)) {
+                    continue;
+                }
+                if (lineIndex == firstIndex
+                        && (repeated.contains(headerLineKey(lines.get(lineIndex)))
+                                || nearAnyBand(line.y(), headerBandYs))) {
+                    continue;
+                }
+                if (lineIndex == lastIndex
+                        && repeated.contains(footerLineKey(lines.get(lineIndex)))) {
+                    continue;
+                }
+                kept.add(line);
+            }
+            cleaned.add(new PdfPage(pages.get(pageIndex).page(), kept));
+        }
+        return cleaned;
     }
 
-    private String lastNonBlankLine(List<String> lines) {
-        int index = lastNonBlankIndex(lines);
-        return index < 0 ? null : TextNormalizer.normalizeProse(lines.get(index));
+    /**
+     * Finds bottom-margin baselines shared by at least half of the pages with
+     * text. A single text key is not enough here: IBM manuals alternate
+     * between the document title and the current chapter title in the footer.
+     * All lines in the bottom zone are considered because on landscape pages
+     * a footer can sit above the last line of a table.
+     */
+    private List<Float> detectFooterBands(List<PdfPage> pages, PDDocument pdf) {
+        int pagesWithLines = 0;
+        Map<Integer, List<Float>> candidates = new HashMap<>();
+        for (PdfPage page : pages) {
+            List<PdfLine> lines = page.lines();
+            if (lines.isEmpty()) {
+                continue;
+            }
+            pagesWithLines++;
+            if (page.page() < 1 || page.page() > pdf.getNumberOfPages()) {
+                continue;
+            }
+            float height = pdf.getPage(page.page() - 1).getMediaBox().getHeight();
+            for (PdfLine line : lines) {
+                if (line.y() < height * 0.85f) {
+                    continue;
+                }
+                candidates.computeIfAbsent(Math.round(line.y() / 2f), ignored -> new ArrayList<>())
+                        .add(line.y());
+            }
+        }
+
+        int minimum = Math.max(MIN_OCCURRENCES_FOR_HEADER_DETECTION, (pagesWithLines + 1) / 2);
+        List<Float> bands = new ArrayList<>();
+        for (List<Float> values : candidates.values()) {
+            if (values.size() >= minimum) {
+                bands.add(values.get(0));
+            }
+        }
+        return bands;
+    }
+
+    /**
+     * Running footers often alternate between the document title and the
+     * chapter title, so a chapter-specific variant may never reach the global
+     * repetition threshold. The band check removes such variants when they sit
+     * on the same baseline as a line that was already identified as running
+     * text. Body lines have different y positions and are left untouched.
+     */
+    private static boolean nearAnyBand(float y, List<Float> bandYs) {
+        for (float bandY : bandYs) {
+            if (Math.abs(y - bandY) <= PdfLayoutExtractor.LINE_Y_TOLERANCE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Normalizes a candidate top-of-page line and strips a leading page
+     * number. A trailing number is kept because it may belong to a real
+     * heading such as {@code "Section 1"}.
+     */
+    private static String headerLineKey(String text) {
+        String key = TextNormalizer.normalizeProse(text);
+        key = LEADING_PAGE_NUMBER.matcher(key).replaceFirst("");
+        return key.strip();
+    }
+
+    /**
+     * Normalizes a candidate bottom-of-page line and strips an optional
+     * leading or trailing page number. Running footers commonly alternate
+     * between the document title and the chapter title, each with a page
+     * number at either end.
+     */
+    private static String footerLineKey(String text) {
+        String key = headerLineKey(text);
+        key = TRAILING_PAGE_NUMBER.matcher(key).replaceFirst("");
+        return key.strip();
     }
 
     private int firstNonBlankIndex(List<String> lines) {
