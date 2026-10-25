@@ -259,7 +259,7 @@ mvn test
 mvn package
 ```
 
-325 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
+326 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
 neue Connectoren/Parser, Schema-Migration und Phase-2-A/B: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Bekannte Grenzen

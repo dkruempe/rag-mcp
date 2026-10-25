@@ -6,7 +6,7 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 325 Tests)
+mvn test                    # kompletter Testlauf (derzeit 326 Tests)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 

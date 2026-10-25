@@ -130,7 +130,7 @@ resolvable, Kategorien `table/code/error/multi-page/syntax/heading`.
       Keyword-Gate verfehlt wurde.
 - [x] IBM 160: Recall ≥ 0,825, MRR ≥ 0,704 (keine Regression).
 - [x] Spring 30: Recall 1,000, MRR ≥ 0,903.
-- [x] `mvn test` grün (**325 Tests**, 0 Fehler); Rollback dokumentiert.
+- [x] `mvn test` grün (**326 Tests**, 0 Fehler); Rollback dokumentiert.
 
 ## 6. Risiken
 
@@ -187,7 +187,7 @@ abgeleitet.
 | Chunking-Set (29) | 0,966 | 0,834 | – |
 | Spring 30 | 1,000 | 0,903 | – |
 
-`mvn test`: **325 Tests, 0 Fehler**.
+`mvn test`: **326 Tests, 0 Fehler**.
 
 Der letzte IBM-Hybrid-Lauf zeigt 0,704, der vorherige 0,705 (gleicher Index, minimale
 Laufabweichung); beide werden nicht als Phase-2-Effekt gelesen.

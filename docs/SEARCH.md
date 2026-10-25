@@ -240,7 +240,7 @@ gegen 350: **0,911 → 0,911**. Wegen des verfehlten Keyword-Gates gab es keinen
 Hybrid-Lauf; Default bleibt **350**. Aus Phase 2 wird **kein Retrieval-Gewinn** abgeleitet.
 
 **Messwerte unverändert:** IBM 160 0,825/0,704 im letzten Lauf (der vorherige Lauf zeigte
-0,705), Chunking 29 0,966/0,834, Spring 30 1,000/0,903; `mvn test` 325 Tests, 0 Fehler.
+0,705), Chunking 29 0,966/0,834, Spring 30 1,000/0,903; `mvn test` 326 Tests, 0 Fehler.
 Nächster Hebel ist ein anderes Embedding/Chunking, nicht dieser Parser.
 
 ## Tuning

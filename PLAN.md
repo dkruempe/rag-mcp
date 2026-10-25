@@ -1586,7 +1586,7 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 code 6, error 4, multi-page 5, syntax 6, heading 1) als Regressionsset für Chunker und
 Parser. Jede Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl. Ein Lauf mit
 ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird separat ausgewiesen.
-Der aktuelle Testlauf umfasst **325 Tests, 0 Fehler**.
+Der aktuelle Testlauf umfasst **326 Tests, 0 Fehler**.
 
 ---
 
@@ -2201,7 +2201,7 @@ bei Gewinn Hybrid und Regression.
 | IBM 160 | Recall ≥ 0,825; MRR ≥ 0,704 | **0,825/0,704**, bestanden (vorheriger Lauf 0,705) |
 | Chunking 29 | keine Regression | **0,966/0,834**, unverändert |
 | Spring 30 | Recall 1,000; MRR ≥ 0,903 | **1,000/0,903**, bestanden |
-| Tests | `mvn test` grün | **325 Tests, 0 Fehler** |
+| Tests | `mvn test` grün | **326 Tests, 0 Fehler** |
 | Zitation | Citation resolvable 100 % | im Db2-Subset 100 % |
 
 ### Entscheidung

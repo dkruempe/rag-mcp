@@ -273,8 +273,15 @@ Bei Verfehlen: Flag aus, Baseline wiederherstellen, Ergebnis dokumentieren.
 - Kein Hybrid-Lauf, weil der Keyword-MRR nicht stieg.
 - Regressionen unverändert: IBM 160 0,825/0,704; Chunking 29 0,966/0,834;
   Spring 30 1,000/0,903.
-- `mvn test`: **325 Tests, 0 Fehler**.
+- `mvn test`: **326 Tests, 0 Fehler**.
 - Citation resolvable 100 % im Db2-Subset.
+
+## Schritt 4b — Heading-Kontext-Embedding (A/B)
+
+- Neuer opt-in Schalter `kb.embedding.heading-context=false`.
+- Passage = `heading_path + "\n" + body`, Cache-Suffix `#ctx`.
+- Db2: 10 Fragen 0,835 → 0,844; 53 Fragen 0,783 → **0,775**.
+- Gate verfehlt, Default bleibt `false`; der Code bleibt als Experiment.
 
 ## Schritt 5 — Rollout/Rollback
 
