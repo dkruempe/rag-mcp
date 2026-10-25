@@ -105,6 +105,11 @@ kb:
     # Chunk previews per inspected document in --kb.mode=preview (clamped to 0..20).
     # The short --kb.preview-chunks flag is an alias; 3 is the default.
     preview-chunks: ${kb.preview-chunks:3}
+  progress:
+    # Minimal read-only HTTP server for --kb.mode=batch|rebuild-index.
+    # 0 disables it. Example: --kb.progress-port=8081
+    port: ${KB_PROGRESS_PORT:0}
+    bind: ${KB_PROGRESS_BIND:127.0.0.1}
   mcp:
     transport: ${KB_MCP_TRANSPORT:streamable-http}
     host: ${KB_MCP_HOST:127.0.0.1}

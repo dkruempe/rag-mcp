@@ -28,6 +28,7 @@ public class KbProperties {
     private Admin admin = new Admin();
     private Eval eval = new Eval();
     private Preflight preflight = new Preflight();
+    private Progress progress = new Progress();
     private List<SourceDefinition> sources = new ArrayList<>();
 
     public String getHome() {
@@ -156,6 +157,14 @@ public class KbProperties {
 
     public void setPreflight(Preflight preflight) {
         this.preflight = preflight;
+    }
+
+    public Progress getProgress() {
+        return progress;
+    }
+
+    public void setProgress(Progress progress) {
+        this.progress = progress;
     }
 
     /**
@@ -940,6 +949,27 @@ public class KbProperties {
 
         public void setPreviewChunks(int previewChunks) {
             this.previewChunks = previewChunks;
+        }
+    }
+
+    public static class Progress {
+        private int port = 0;
+        private String bind = "127.0.0.1";
+
+        public int getPort() {
+            return port;
+        }
+
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        public String getBind() {
+            return bind;
+        }
+
+        public void setBind(String bind) {
+            this.bind = bind;
         }
     }
 

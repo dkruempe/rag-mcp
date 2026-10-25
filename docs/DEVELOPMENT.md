@@ -83,6 +83,7 @@ src/main/java/org/example/kb/
 ├── search/                 SearchService, QueryExpander, DocumentService, Stats
 ├── eval/                   Golden-Set, Matcher, Metriken, Report
 ├── mcp/                    Tool-Katalog, HTTP/stdio, Token, Admin-Ingest
+├── progress/               IngestProgressTracker, optionaler Batch-Progress-Server
 ├── web/                    PageChrome, read-only Dashboard/Status/Suche/Dokument
 ├── ops/                    Backup, Metriken, Ingest-Listener
 └── util/                   Hashes
@@ -90,7 +91,7 @@ src/main/java/org/example/kb/
 
 Die Website liegt unter `src/main/resources/static/assets/` (`app.css`, `app.js`); beides ist
 lokal, ohne CDN und ohne npm-Build. `app.js` ist progressive Enhancement (Theme, mobile
-Navigation, Copy-Buttons), die Seiten funktionieren auch ohne JavaScript.
+Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch ohne JavaScript.
 
 ## Wo ändere ich was?
 
@@ -105,6 +106,7 @@ Navigation, Copy-Buttons), die Seiten funktionieren auch ohne JavaScript.
 | Rerank | `rerank/`, `KbProperties.Rerank`, `SearchService` |
 | MCP-Tool | `mcp/KbToolCatalog`, ggf. `McpHttpConfiguration` |
 | UI-Seite | `web/`, `PageChrome`, `src/main/resources/static/assets/app.css`, `app.js` |
+| Ingest-Fortschritt/ETA | `progress/IngestProgressTracker`, `progress/BatchProgressServer`, `ops/IngestProgressListener`, `DashboardPageRenderer` |
 | Modus/CLI | `config/ModeRunner`, `config/KbRuntime`, `KbApplication` |
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
 | DB-Backend | `config/DatabaseBootstrap` (Produkt/Schema), `KbRuntime` (nur Derby-Properties), `ops/BackupService` (Derby/H2) |

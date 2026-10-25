@@ -10,6 +10,7 @@ import org.example.kb.domain.IndexState;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.ops.KbMetrics;
+import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
@@ -27,6 +28,7 @@ public class IndexMaintenanceService {
 
     private static final Logger log = LoggerFactory.getLogger(IndexMaintenanceService.class);
     private static final int REBUILD_BATCH = 1000;
+    private static final int CATCH_UP_BATCH = 64;
 
     private final DocumentRepository documents;
     private final ChunkRepository chunks;
@@ -34,16 +36,18 @@ public class IndexMaintenanceService {
     private final SearchIndex index;
     private final EmbeddingService embeddings;
     private final KbMetrics metrics;
+    private final IngestProgressTracker progress;
 
     public IndexMaintenanceService(DocumentRepository documents, ChunkRepository chunks,
             IndexStateRepository indexState, SearchIndex index, EmbeddingService embeddings,
-            KbMetrics metrics) {
+            KbMetrics metrics, IngestProgressTracker progress) {
         this.documents = documents;
         this.chunks = chunks;
         this.indexState = indexState;
         this.index = index;
         this.embeddings = embeddings;
         this.metrics = metrics;
+        this.progress = progress;
     }
 
     public synchronized int catchUp() throws IOException {
@@ -64,6 +68,17 @@ public class IndexMaintenanceService {
         long maxRev = state.derbyRev();
         int indexedChunks = 0;
 
+        if (progress != null && progress.isRunning()) {
+            long totalChunks = 0;
+            for (DocumentRecord document : changed) {
+                if (document.status() == DocumentStatus.ACTIVE) {
+                    totalChunks += chunks.countByDocId(document.id());
+                }
+            }
+            progress.phase(IngestProgressTracker.Phase.INDEX, "chunks", totalChunks,
+                    "Embedding and indexing changed documents");
+        }
+
         for (DocumentRecord document : changed) {
             maxRev = Math.max(maxRev, document.rev());
             if (document.status() == DocumentStatus.DELETED) {
@@ -74,7 +89,15 @@ public class IndexMaintenanceService {
                 // avoid orphaned chunks with stale ids.
                 index.deleteDocument(document.id());
                 List<IndexedChunk> indexed = chunks.findIndexableByDocId(document.id());
-                index.indexChunks(embeddings.prepareForIndexing(indexed));
+                for (int start = 0; start < indexed.size(); start += CATCH_UP_BATCH) {
+                    int end = Math.min(indexed.size(), start + CATCH_UP_BATCH);
+                    List<IndexedChunk> batch = indexed.subList(start, end);
+                    index.indexChunks(embeddings.prepareForIndexing(batch));
+                    if (progress != null && progress.isRunning()) {
+                        progress.message(document.title());
+                        progress.advance(batch.size());
+                    }
+                }
                 indexedChunks += indexed.size();
             }
         }
@@ -92,19 +115,37 @@ public class IndexMaintenanceService {
     public synchronized long rebuild() throws IOException {
         long maxRev = documents.maxRev();
         long chunkCount = chunks.count();
-        index.rebuild(consumer -> {
-            long after = 0;
-            while (true) {
-                List<IndexedChunk> batch = chunks.findIndexableAfter(after, REBUILD_BATCH);
-                if (batch.isEmpty()) {
-                    return;
+        if (progress != null) {
+            progress.begin(null, null, false, IngestProgressTracker.Phase.REBUILD,
+                    "chunks", chunkCount, "Rebuilding the Lucene index");
+        }
+        try {
+            index.rebuild(consumer -> {
+                long after = 0;
+                while (true) {
+                    List<IndexedChunk> batch = chunks.findIndexableAfter(after, REBUILD_BATCH);
+                    if (batch.isEmpty()) {
+                        return;
+                    }
+                    consumer.accept(embeddings.prepareForIndexing(batch));
+                    after = batch.get(batch.size() - 1).chunkId();
+                    if (progress != null) {
+                        progress.message("Rebuilding the Lucene index");
+                        progress.advance(batch.size());
+                    }
                 }
-                consumer.accept(embeddings.prepareForIndexing(batch));
-                after = batch.get(batch.size() - 1).chunkId();
+            });
+        } catch (IOException | RuntimeException e) {
+            if (progress != null) {
+                progress.fail("Index rebuild failed: " + e.getMessage());
             }
-        });
+            throw e;
+        }
         IndexState state = indexState.load();
         indexState.save(new IndexState(maxRev, state.luceneGen() + 1, chunkCount, Instant.now()));
+        if (progress != null) {
+            progress.complete("Lucene index rebuilt");
+        }
         return chunkCount;
     }
 }

@@ -18,6 +18,8 @@ public interface ChunkRepository {
 
     List<IndexedChunk> findIndexableByDocId(long docId);
 
+    long countByDocId(long docId);
+
     List<IndexedChunk> findIndexableAfter(long afterChunkId, int limit);
 
     long count();

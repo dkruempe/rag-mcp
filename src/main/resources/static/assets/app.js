@@ -269,6 +269,143 @@
   });
 
   /* ----------------------------------------------------------------------
+     Ingest progress polling
+     ---------------------------------------------------------------------- */
+
+  const progressCard = document.querySelector("[data-progress-url]");
+  if (progressCard) {
+    const progressUrl = progressCard.dataset.progressUrl;
+    const progressNumber = new Intl.NumberFormat();
+    let progressTimer = null;
+    let lastStatus = null;
+
+    const duration = (seconds) => {
+      if (seconds === null || seconds === undefined) {
+        return "-";
+      }
+      const total = Math.max(0, Math.round(seconds));
+      const hours = Math.floor(total / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      if (hours > 0) {
+        return hours + "h " + String(minutes).padStart(2, "0") + "m";
+      }
+      if (minutes > 0) {
+        return minutes + " min";
+      }
+      return "< 1 min";
+    };
+
+    const phaseLabel = (phase) => {
+      switch (phase) {
+        case "DISCOVER":
+          return "Discovering sources";
+        case "INGEST":
+          return "Parsing and chunking";
+        case "INDEX":
+          return "Embedding and indexing";
+        case "REBUILD":
+          return "Rebuilding the index";
+        default:
+          return phase || "Ingest";
+      }
+    };
+
+    const setText = (selector, value) => {
+      const element = progressCard.querySelector(selector);
+      if (element) {
+        element.textContent = value;
+      }
+    };
+
+    const renderProgress = (progress) => {
+      if (!progress || !progress.status) {
+        return;
+      }
+      if (lastStatus && progress.status !== lastStatus) {
+        window.location.reload();
+        return;
+      }
+      lastStatus = progress.status;
+      const percent = progress.total > 0
+        ? Math.min(100, Math.max(0, Math.round((progress.processed * 100) / progress.total)))
+        : 0;
+
+      setText("[data-progress-status]", progress.status);
+      setText("[data-progress-percent]",
+        progress.total > 0 ? percent + " %" : "Preparing…");
+      setText("[data-progress-counts]",
+        progressNumber.format(progress.processed || 0) + " / "
+          + progressNumber.format(progress.total || 0) + " " + (progress.unit || "items"));
+      setText("[data-progress-eta]",
+        progress.status === "RUNNING" ? "ETA " + duration(progress.etaSeconds) : "Finished");
+      setText("[data-progress-message]", progress.message || "");
+      setText("[data-progress-note]",
+        progress.status === "RUNNING" && progress.phase === "INDEX"
+          ? "Search keeps serving the previous index until the final commit." : "");
+
+      const rate = progressCard.querySelector("[data-progress-rate]");
+      if (rate) {
+        rate.textContent = progress.ratePerSecond > 0
+          ? progress.ratePerSecond.toFixed(1) + " / s"
+          : progress.status === "RUNNING" ? "calculating…" : "-";
+      }
+      const elapsed = progressCard.querySelector("[data-progress-elapsed]");
+      if (elapsed) {
+        elapsed.textContent = duration(progress.elapsedSeconds);
+      }
+      const source = progressCard.querySelector("[data-progress-source]");
+      if (source) {
+        source.textContent = progress.source || "all sources";
+      }
+      const job = progressCard.querySelector("[data-progress-job]");
+      if (job) {
+        job.textContent = progress.jobId ? "#" + progress.jobId : "-";
+      }
+      const mode = progressCard.querySelector("[data-progress-mode]");
+      if (mode) {
+        mode.textContent = progress.fullRescan ? "full rescan" : "incremental";
+      }
+
+      const fill = progressCard.querySelector("[data-progress-fill]");
+      if (fill) {
+        fill.style.width = percent + "%";
+      }
+      const bar = progressCard.querySelector("[role='progressbar']");
+      if (bar) {
+        bar.setAttribute("aria-valuenow", String(percent));
+      }
+      const subtitle = progressCard.querySelector(".card-subtitle");
+      if (subtitle) {
+        subtitle.textContent = phaseLabel(progress.phase) + " · "
+          + (progress.status === "RUNNING" ? "updates every two seconds"
+            : "last recorded run");
+      }
+
+      if (progress.status !== "RUNNING" && progressTimer) {
+        window.clearInterval(progressTimer);
+        progressTimer = null;
+      }
+    };
+
+    const loadProgress = () => {
+      fetch(progressUrl, { cache: "no-store", headers: { Accept: "application/json" } })
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+          }
+          return response.json();
+        })
+        .then(renderProgress)
+        .catch(() => {
+          setText("[data-progress-message]", "Progress unavailable; retrying…");
+        });
+    };
+
+    progressTimer = window.setInterval(loadProgress, 2000);
+    loadProgress();
+  }
+
+  /* ----------------------------------------------------------------------
      Optional table row links
      ---------------------------------------------------------------------- */
 

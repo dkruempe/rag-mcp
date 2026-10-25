@@ -13,7 +13,9 @@ import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.SourceConfigCodec;
 import org.example.kb.ops.IngestMetricsListener;
+import org.example.kb.ops.IngestProgressListener;
 import org.example.kb.ops.KbMetrics;
+import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
@@ -42,11 +44,13 @@ public class IngestJobConfiguration {
             @Qualifier("discoverStep") Step discoverStep,
             @Qualifier("ingestStep") Step ingestStep,
             @Qualifier("indexStep") Step indexStep,
-            KbMetrics metrics, DocumentRepository documents, SkippedItemRepository skippedItems) {
+            KbMetrics metrics, DocumentRepository documents, SkippedItemRepository skippedItems,
+            IngestProgressTracker progressTracker) {
         return new JobBuilder("ingestJob", jobRepository)
                 .incrementer(new RunIdIncrementer())
                 .listener(new IngestMetricsListener(metrics))
                 .listener(new IngestDigestListener(documents, skippedItems))
+                .listener(new IngestProgressListener(progressTracker))
                 .start(discoverStep)
                 .next(ingestStep)
                 .next(indexStep)
@@ -71,8 +75,9 @@ public class IngestJobConfiguration {
 
     @Bean
     @org.springframework.batch.core.configuration.annotation.StepScope
-    public PendingDocumentReader pendingDocumentReader(DocumentRepository documents) {
-        return new PendingDocumentReader(documents);
+    public PendingDocumentReader pendingDocumentReader(DocumentRepository documents,
+            IngestProgressTracker progressTracker) {
+        return new PendingDocumentReader(documents, progressTracker);
     }
 
     @Bean
@@ -89,9 +94,10 @@ public class IngestJobConfiguration {
 
     @Bean
     public DocumentIngestWriter documentIngestWriter(DocumentRepository documents,
-            SectionRepository sections, ChunkRepository chunks, KbProperties properties) {
+            SectionRepository sections, ChunkRepository chunks, KbProperties properties,
+            IngestProgressTracker progressTracker) {
         return new DocumentIngestWriter(documents, sections, chunks,
-                properties.getIngest().getWritePauseMs());
+                properties.getIngest().getWritePauseMs(), progressTracker);
     }
 
     @Bean

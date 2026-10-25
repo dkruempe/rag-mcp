@@ -8,6 +8,8 @@ import java.util.Map;
 
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
+import org.example.kb.progress.IngestProgressTracker;
+import org.example.kb.progress.IngestProgressTracker.Snapshot;
 import org.example.kb.search.StatsService;
 import org.example.kb.web.DashboardPageRenderer.JobRun;
 import org.springframework.batch.core.JobExecution;
@@ -33,12 +35,14 @@ public class DashboardPageController {
     private final RuntimeStatusService runtimeStatus;
     private final StatsService stats;
     private final ObjectProvider<JobExplorer> jobExplorer;
+    private final IngestProgressTracker progress;
 
     public DashboardPageController(RuntimeStatusService runtimeStatus, StatsService stats,
-            ObjectProvider<JobExplorer> jobExplorer) {
+            ObjectProvider<JobExplorer> jobExplorer, IngestProgressTracker progress) {
         this.runtimeStatus = runtimeStatus;
         this.stats = stats;
         this.jobExplorer = jobExplorer;
+        this.progress = progress;
     }
 
     @GetMapping(value = {"/", "/dashboard"}, produces = MediaType.TEXT_HTML_VALUE)
@@ -74,7 +78,20 @@ public class DashboardPageController {
         } catch (RuntimeException e) {
             jobsError = message(e);
         }
-        return DashboardPageRenderer.render(status, snapshot, statsError, jobs, jobsError);
+        Snapshot progressSnapshot;
+        try {
+            progressSnapshot = progress == null ? null : progress.snapshot();
+        } catch (RuntimeException e) {
+            progressSnapshot = null;
+        }
+        return DashboardPageRenderer.render(status, snapshot, statsError, jobs, jobsError,
+                progressSnapshot);
+    }
+
+    @GetMapping(value = "/api/dashboard/progress", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public Snapshot progress() {
+        return progress == null ? null : progress.snapshot();
     }
 
     private static List<JobRun> recentJobs(JobExplorer explorer) {
@@ -109,9 +126,15 @@ public class DashboardPageController {
                 : execution.getStartTime().toString();
         String endedAt = execution.getEndTime() == null ? null
                 : execution.getEndTime().toString();
+        String duration = null;
+        if (execution.getStartTime() != null && execution.getEndTime() != null) {
+            duration = IngestProgressTracker.formatDuration(
+                    java.time.Duration.between(execution.getStartTime(), execution.getEndTime())
+                            .toSeconds());
+        }
         String exitCode = execution.getExitStatus() == null ? null
                 : execution.getExitStatus().getExitCode();
-        return new JobRun(execution.getId(), status, startedAt, endedAt, exitCode);
+        return new JobRun(execution.getId(), status, startedAt, endedAt, duration, exitCode);
     }
 
     private static String message(Exception e) {

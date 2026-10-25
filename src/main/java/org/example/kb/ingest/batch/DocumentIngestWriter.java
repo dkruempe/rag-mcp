@@ -15,6 +15,7 @@ import org.example.kb.ingest.ChangedDocument;
 import org.example.kb.ingest.ChunkDraft;
 import org.example.kb.ingest.IngestOutcome;
 import org.example.kb.ingest.UnchangedDocument;
+import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.ingest.chunk.HeadingPaths;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
@@ -37,14 +38,21 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
     private final SectionRepository sections;
     private final ChunkRepository chunks;
     private final long writePauseMs;
+    private final IngestProgressTracker progress;
     private StepExecution stepExecution;
 
     public DocumentIngestWriter(DocumentRepository documents, SectionRepository sections,
             ChunkRepository chunks, long writePauseMs) {
+        this(documents, sections, chunks, writePauseMs, null);
+    }
+
+    public DocumentIngestWriter(DocumentRepository documents, SectionRepository sections,
+            ChunkRepository chunks, long writePauseMs, IngestProgressTracker progress) {
         this.documents = documents;
         this.sections = sections;
         this.chunks = chunks;
         this.writePauseMs = Math.max(0, writePauseMs);
+        this.progress = progress;
     }
 
     @Override
@@ -58,11 +66,20 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
             if (item instanceof UnchangedDocument unchanged) {
                 documents.markUnchanged(unchanged.document().id(), Instant.now());
                 increment(IngestDigest.UNCHANGED_KEY);
+                advance(unchanged.document().title());
             } else if (item instanceof ChangedDocument changed) {
                 writeChanged(changed);
                 increment(IngestDigest.CHANGED_KEY);
+                advance(changed.document().title());
                 pause();
             }
+        }
+    }
+
+    private void advance(String title) {
+        if (progress != null) {
+            progress.message(title == null ? "" : "Processed " + title);
+            progress.advance(1);
         }
     }
 

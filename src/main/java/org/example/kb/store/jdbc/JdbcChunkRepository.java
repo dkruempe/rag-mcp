@@ -123,6 +123,15 @@ public class JdbcChunkRepository implements ChunkRepository {
     }
 
     @Override
+    public long countByDocId(long docId) {
+        Long count = jdbc.sql("SELECT COUNT(*) FROM chunk WHERE doc_id = :docId")
+                .param("docId", docId)
+                .query(Long.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+
+    @Override
     public List<IndexedChunk> findIndexableAfter(long afterChunkId, int limit) {
         return jdbc.sql(INDEXABLE_SELECT
                 + " WHERE c.id > :afterId AND d.status = 'ACTIVE'"

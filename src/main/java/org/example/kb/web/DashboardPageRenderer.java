@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.domain.SourceSummary;
+import org.example.kb.progress.IngestProgressTracker;
+import org.example.kb.progress.IngestProgressTracker.Snapshot;
 import org.example.kb.search.StatsService.KbStats;
 
 /**
@@ -26,6 +28,15 @@ public final class DashboardPageRenderer {
      */
     public static String render(RuntimeStatus status, KbStats stats, String statsError,
             List<JobRun> jobs, String jobsError) {
+        return render(status, stats, statsError, jobs, jobsError, null);
+    }
+
+    /**
+     * @param progress nullable; when present, a live or last-run progress card is
+     *                 rendered above the health section
+     */
+    public static String render(RuntimeStatus status, KbStats stats, String statsError,
+            List<JobRun> jobs, String jobsError, Snapshot progress) {
         List<JobRun> runs = jobs == null ? List.of() : jobs;
         StringBuilder html = new StringBuilder(10240);
         html.append(PageChrome.head("kb dashboard"));
@@ -33,6 +44,7 @@ public final class DashboardPageRenderer {
         html.append("<main id=\"main\" class=\"site-main\">\n");
 
         appendHero(html, status);
+        appendProgress(html, progress);
         appendHealth(html, status);
         appendMetrics(html, status, stats, statsError);
         appendSources(html, stats, statsError);
@@ -59,6 +71,118 @@ public final class DashboardPageRenderer {
                 .append(checkedAt(status))
                 .append("</div>\n")
                 .append("</section>\n");
+    }
+
+    private static void appendProgress(StringBuilder html, Snapshot progress) {
+        if (progress == null || progress.status() == IngestProgressTracker.Status.IDLE) {
+            return;
+        }
+        boolean running = progress.running();
+        String phase = phaseLabel(progress.phase());
+        String title = running ? "Ingest in progress" : "Last ingest";
+        String status = progress.status().name();
+        int percent = progress.percent();
+        String barClass = switch (progress.status()) {
+            case RUNNING -> "";
+            case COMPLETED -> " lag-bar-fill-success";
+            case FAILED -> " lag-bar-fill-warning";
+            default -> " lag-bar-fill-neutral";
+        };
+        String counts = number(progress.processed()) + " / " + number(progress.total())
+                + " " + PageChrome.escape(progress.unit());
+        String eta = running
+                ? "ETA " + IngestProgressTracker.formatDuration(progress.etaSeconds())
+                : "Finished";
+        String note = running && IngestProgressTracker.Phase.INDEX.name().equals(progress.phase())
+                ? "Search keeps serving the previous index until the final commit."
+                : "";
+
+        html.append("<section id=\"ingest-progress\" class=\"card\" ")
+                .append("aria-labelledby=\"ingest-progress-title\" ")
+                .append("data-progress-url=\"/api/dashboard/progress\">\n")
+                .append("<div class=\"card-header\">\n<div>\n")
+                .append("<h2 id=\"ingest-progress-title\">").append(title).append("</h2>\n")
+                .append("<p class=\"card-subtitle\">").append(PageChrome.escape(phase))
+                .append(" · ").append(running
+                        ? "updates every two seconds"
+                        : "last recorded run")
+                .append("</p>\n</div>\n")
+                .append("<span class=\"badge ").append(badgeClass(status))
+                .append("\" data-progress-status>").append(PageChrome.escape(status))
+                .append("</span>\n</div>\n")
+                .append("<article class=\"metric-card metric-card-wide\">\n")
+                .append("<p class=\"metric-label\">Progress</p>\n")
+                .append("<p class=\"metric-value\"><span data-progress-percent>")
+                .append(progress.total() > 0 ? percent + " %" : "Preparing…")
+                .append("</span></p>\n")
+                .append("<div class=\"lag-bar\" role=\"progressbar\" aria-valuemin=\"0\" ")
+                .append("aria-valuemax=\"100\" aria-valuenow=\"").append(percent)
+                .append("\" aria-label=\"").append(PageChrome.escape(phase))
+                .append(" progress\">\n")
+                .append("<span class=\"lag-bar-fill").append(barClass)
+                .append("\" style=\"width: ").append(percent)
+                .append("%\" data-progress-fill></span>\n</div>\n")
+                .append("<div class=\"lag-bar-label\"><span data-progress-counts>")
+                .append(counts).append("</span><span data-progress-eta>")
+                .append(PageChrome.escape(eta)).append("</span></div>\n")
+                .append("<p class=\"metric-hint\" data-progress-message>")
+                .append(PageChrome.escape(progress.message())).append("</p>\n")
+                .append("<div class=\"metric-grid\">\n")
+                .append(progressMetric("Rate", progress.ratePerSecond() > 0
+                        ? rate(progress.ratePerSecond()) : "-", "rate"))
+                .append(progressMetric("Elapsed",
+                        IngestProgressTracker.formatDuration(progress.elapsedSeconds()), "elapsed"))
+                .append(progressMetric("Source",
+                        progress.source() == null ? "all sources" : progress.source(), "source"))
+                .append(progressMetric("Job",
+                        progress.jobId() == null ? "-" : "#" + progress.jobId(), "job"))
+                .append(progressMetric("Mode",
+                        progress.fullRescan() ? "full rescan" : "incremental", "mode"))
+                .append("</div>\n")
+                .append("<p class=\"metric-hint\" data-progress-note>")
+                .append(PageChrome.escape(note)).append("</p>\n")
+                .append("</article>\n</section>\n");
+    }
+
+    private static String phaseLabel(String phase) {
+        if (phase == null) {
+            return "Ingest";
+        }
+        return switch (phase) {
+            case "DISCOVER" -> "Discovering sources";
+            case "INGEST" -> "Parsing and chunking";
+            case "INDEX" -> "Embedding and indexing";
+            case "REBUILD" -> "Rebuilding the index";
+            default -> phase;
+        };
+    }
+
+    private static String rate(double rate) {
+        if (rate <= 0) {
+            return "calculating…";
+        }
+        return String.format(java.util.Locale.ROOT, "%.1f / s", rate);
+    }
+
+    private static String progressMetric(String label, String value, String key) {
+        return "<article class=\"metric-card\">\n"
+                + "<p class=\"metric-label\">" + PageChrome.escape(label) + "</p>\n"
+                + "<p class=\"metric-value\" data-progress-" + PageChrome.escape(key) + ">"
+                + PageChrome.escape(value) + "</p>\n"
+                + "</article>\n";
+    }
+
+    private static String number(long value) {
+        return String.format(java.util.Locale.ROOT, "%,d", value);
+    }
+
+    private static String badgeClass(String status) {
+        return switch (status) {
+            case "RUNNING" -> "badge-warning";
+            case "COMPLETED" -> "badge-success";
+            case "FAILED" -> "badge-danger";
+            default -> "badge-neutral";
+        };
     }
 
     private static void appendHealth(StringBuilder html, RuntimeStatus status) {
@@ -275,7 +399,8 @@ public final class DashboardPageRenderer {
                     .append("<table class=\"data-table\">\n")
                     .append("<thead><tr><th scope=\"col\">Execution</th><th scope=\"col\">Status</th>")
                     .append("<th scope=\"col\">Started</th><th scope=\"col\">Ended</th>")
-                    .append("<th scope=\"col\">Exit code</th></tr></thead>\n")
+                    .append("<th scope=\"col\">Duration</th><th scope=\"col\">Exit code</th>")
+                    .append("</tr></thead>\n")
                     .append("<tbody>\n");
             for (JobRun job : jobs) {
                 html.append("<tr><td class=\"nowrap\">")
@@ -283,6 +408,7 @@ public final class DashboardPageRenderer {
                         .append("</td><td>").append(PageChrome.badge(job.status()))
                         .append("</td><td>").append(blankAsDash(job.startedAt()))
                         .append("</td><td>").append(blankAsDash(job.endedAt()))
+                        .append("</td><td>").append(blankAsDash(job.duration()))
                         .append("</td><td>").append(blankAsDash(job.exitCode()))
                         .append("</td></tr>\n");
             }
@@ -416,6 +542,7 @@ public final class DashboardPageRenderer {
     /**
      * One Spring Batch execution shown in the recent-jobs table.
      */
-    public record JobRun(Long id, String status, String startedAt, String endedAt, String exitCode) {
+    public record JobRun(Long id, String status, String startedAt, String endedAt,
+            String duration, String exitCode) {
     }
 }

@@ -15,6 +15,7 @@ import org.example.kb.ingest.preflight.PreflightService;
 import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.BackupService;
+import org.example.kb.progress.BatchProgressServer;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
 import org.example.kb.store.SourceRepository;
@@ -47,13 +48,14 @@ public class ModeRunner {
     private final DocumentRepository documents;
     private final SkippedItemRepository skippedItems;
     private final PreflightService preflight;
+    private final BatchProgressServer progressServer;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
             EvalRunner evalRunner, RuntimeStatusService runtimeStatus, SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
-            PreflightService preflight) {
+            PreflightService preflight, BatchProgressServer progressServer) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.properties = properties;
@@ -65,6 +67,7 @@ public class ModeRunner {
         this.documents = documents;
         this.skippedItems = skippedItems;
         this.preflight = preflight;
+        this.progressServer = progressServer;
     }
 
     public int run(String mode) {
@@ -176,19 +179,24 @@ public class ModeRunner {
     }
 
     private int runBatch() throws Exception {
-        JobParametersBuilder parameters = new JobParametersBuilder()
-                .addLong("run.id", System.currentTimeMillis())
-                .addString("fullRescan", Boolean.toString(properties.isFullRescan()));
-        if (properties.getSource() != null && !properties.getSource().isBlank()) {
-            parameters.addString("source", properties.getSource());
+        progressServer.start();
+        try {
+            JobParametersBuilder parameters = new JobParametersBuilder()
+                    .addLong("run.id", System.currentTimeMillis())
+                    .addString("fullRescan", Boolean.toString(properties.isFullRescan()));
+            if (properties.getSource() != null && !properties.getSource().isBlank()) {
+                parameters.addString("source", properties.getSource());
+            }
+            log.info("Starting job '{}' (source={}, fullRescan={})",
+                    ingestJob.getName(), properties.getSource(), properties.isFullRescan());
+            JobExecution execution = jobLauncher.run(ingestJob, parameters.toJobParameters());
+            log.info("Job '{}' finished with status {} (exit={})",
+                    ingestJob.getName(), execution.getStatus(), execution.getExitStatus().getExitCode());
+            printDigest(execution);
+            return execution.getStatus().isUnsuccessful() ? 1 : 0;
+        } finally {
+            progressServer.stop();
         }
-        log.info("Starting job '{}' (source={}, fullRescan={})",
-                ingestJob.getName(), properties.getSource(), properties.isFullRescan());
-        JobExecution execution = jobLauncher.run(ingestJob, parameters.toJobParameters());
-        log.info("Job '{}' finished with status {} (exit={})",
-                ingestJob.getName(), execution.getStatus(), execution.getExitStatus().getExitCode());
-        printDigest(execution);
-        return execution.getStatus().isUnsuccessful() ? 1 : 0;
     }
 
     private static void printDigest(JobExecution execution) {
@@ -225,9 +233,14 @@ public class ModeRunner {
     }
 
     private int runRebuild() throws Exception {
-        long chunks = maintenance.rebuild();
-        log.info("Lucene index rebuilt from Derby ({} chunks)", chunks);
-        return 0;
+        progressServer.start();
+        try {
+            long chunks = maintenance.rebuild();
+            log.info("Lucene index rebuilt from Derby ({} chunks)", chunks);
+            return 0;
+        } finally {
+            progressServer.stop();
+        }
     }
 
     private int runBackup() throws Exception {

@@ -18,6 +18,7 @@ import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceSummary;
+import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.search.StatsService;
 import org.example.kb.search.StatsService.KbStats;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,7 @@ class DashboardPageControllerTest {
     private StatsService statsService;
     private ObjectProvider<JobExplorer> jobExplorerProvider;
     private JobExplorer jobExplorer;
+    private IngestProgressTracker progress;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -48,9 +50,14 @@ class DashboardPageControllerTest {
         statsService = mock(StatsService.class);
         jobExplorer = mock(JobExplorer.class);
         jobExplorerProvider = mock(ObjectProvider.class);
+        progress = mock(IngestProgressTracker.class);
+        when(progress.snapshot()).thenReturn(new IngestProgressTracker.Snapshot(
+                IngestProgressTracker.Status.IDLE, "idle", "items", 0, 0, 0, 0, null,
+                "", null, null, null, null, false));
         when(jobExplorerProvider.getIfAvailable()).thenReturn(jobExplorer);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(runtimeStatus, statsService, jobExplorerProvider)).build();
+                new DashboardPageController(runtimeStatus, statsService, jobExplorerProvider, progress))
+                .build();
     }
 
     @Test
@@ -161,6 +168,61 @@ class DashboardPageControllerTest {
     }
 
     @Test
+    void rendersRunningIngestProgress() throws Exception {
+        IngestProgressTracker.Snapshot snapshot = new IngestProgressTracker.Snapshot(
+                IngestProgressTracker.Status.RUNNING, "INDEX", "chunks",
+                12_000, 29_000, 780.0, 600, 1_320L,
+                "Embedding LOCK TABLE", Instant.parse("2026-10-25T10:00:00Z"),
+                Instant.parse("2026-10-25T10:10:00Z"), 42L, "ibm-db2", true);
+        when(progress.snapshot()).thenReturn(snapshot);
+        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
+                List.of(), "No action required.", Map.of()));
+        when(statsService.stats()).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
+                "model", true, List.of()));
+        when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
+                .thenReturn(List.of());
+
+        MvcResult response = mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("Ingest in progress");
+        assertThat(html).contains("Embedding and indexing");
+        assertThat(html).contains("41 %");
+        assertThat(html).contains("12,000 / 29,000 chunks");
+        assertThat(html).contains("ETA 22 min");
+        assertThat(html).contains("780.0 / s");
+        assertThat(html).contains("Embedding LOCK TABLE");
+        assertThat(html).contains("data-progress-url=\"/api/dashboard/progress\"");
+        assertThat(html).contains("Search keeps serving the previous index");
+        assertThat(html).contains("data-progress-rate");
+        assertThat(html).contains("data-progress-elapsed");
+        assertThat(html).contains("data-progress-source");
+        assertThat(html).contains("data-progress-job");
+        assertThat(html).contains("data-progress-mode");
+        assertThat(html).contains("full rescan");
+    }
+
+    @Test
+    void exposesProgressAsJson() throws Exception {
+        IngestProgressTracker.Snapshot snapshot = new IngestProgressTracker.Snapshot(
+                IngestProgressTracker.Status.RUNNING, "INGEST", "documents",
+                7, 23, 0.5, 14, 32L, "Parsing", Instant.parse("2026-10-25T10:00:00Z"),
+                Instant.parse("2026-10-25T10:00:14Z"), 42L, null, false);
+        when(progress.snapshot()).thenReturn(snapshot);
+
+        mockMvc.perform(get("/api/dashboard/progress"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.status").value("RUNNING"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.processed").value(7))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.total").value(23));
+    }
+
+    @Test
     void jobHistoryUnavailableWhenExplorerIsMissing() throws Exception {
         when(jobExplorerProvider.getIfAvailable()).thenReturn(null);
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
@@ -220,7 +282,8 @@ class DashboardPageControllerTest {
 
         assertThat(html).contains("<td class=\"nowrap\">77</td>"
                 + "<td><span class=\"badge badge-success\">COMPLETED</span></td>"
-                + "<td>2026-10-25T09:00</td><td>2026-10-25T09:04</td><td>COMPLETED</td>");
+                + "<td>2026-10-25T09:00</td><td>2026-10-25T09:04</td>"
+                + "<td>4 min</td><td>COMPLETED</td>");
     }
 
     @Test

@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.store.DocumentRepository;
 import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.StepExecution;
@@ -20,11 +21,17 @@ public class PendingDocumentReader implements ItemReader<DocumentRecord>, StepEx
     private static final String POSITION_KEY = "ingest.pending.position";
 
     private final DocumentRepository documents;
+    private final IngestProgressTracker progress;
     private List<Long> ids = new ArrayList<>();
     private int position;
 
     public PendingDocumentReader(DocumentRepository documents) {
+        this(documents, null);
+    }
+
+    public PendingDocumentReader(DocumentRepository documents, IngestProgressTracker progress) {
         this.documents = documents;
+        this.progress = progress;
     }
 
     @Override
@@ -36,6 +43,10 @@ public class PendingDocumentReader implements ItemReader<DocumentRecord>, StepEx
             position = 0;
         }
         stepExecution.getExecutionContext().putInt("ingest.pending.total", ids.size());
+        if (progress != null) {
+            progress.phase(IngestProgressTracker.Phase.INGEST, "documents", ids.size(),
+                    "Parsing and chunking documents");
+        }
     }
 
     @Override

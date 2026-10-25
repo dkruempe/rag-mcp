@@ -196,6 +196,33 @@ zusätzlich der Bearer-Token.
 abgelehnt. Ein separater `batch`-Prozess gegen denselben Lucene-Index bleibt verboten – auch
 mit H2.
 
+### Live-Fortschritt und ETA
+
+`batch` und `rebuild-index` starten standardmäßig **keinen HTTP-Server**. Für einen
+kleinen read-only Fortschritts-Server den Port explizit setzen:
+
+```bash
+java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.full-rescan=true \
+  --kb.progress-port=8081
+```
+
+Dann zeigt `http://127.0.0.1:8081/` Phase, Fortschritt, Rate und ungefähre Restzeit.
+Der Server liest nur den In-Memory-Tracker; er öffnet weder Derby noch Lucene. Binden
+lässt er sich über `--kb.progress-bind=127.0.0.1` (Default), deaktivieren über
+`KB_PROGRESS_PORT=0`.
+
+Im laufenden `serve`-Modus erscheint derselbe Fortschritt im Dashboard, wenn der Job
+über `kb_ingest` gestartet wurde. Die JSON-Sicht liegt unter
+`/api/dashboard/progress`. Während der Index-Phase gilt: Die Suche nutzt bis zum
+abschließenden Lucene-Commit weiterhin den alten Index; das Dashboard zeigt das
+explizit an.
+
+Embedded Derby erlaubt weiterhin **keinen** parallelen `serve`- und `batch`-Prozess
+auf demselben `KB_HOME`. Live-Fortschritt im Batch-Modus kommt deshalb aus dem
+optionalen Mini-Server, nicht aus dem normalen Dashboard.
+
 ## Suche messen (Chunking-Eval)
 
 Zusätzlich zum 160er-IBM-Set gibt es ein 29-Fragen-Regressionsset für Tabellen, Code,
@@ -345,6 +372,8 @@ Die wichtigsten Werte:
 | `kb.ingest.pdf-layout` | `true` | PDF-Blöcke aus Font-/Positionsdaten; Multi-Heading-Split füllt leere Abschnitte. `false` ist der Rollback (IBM 160 0,881/0,745 mit `true`) |
 | `kb.rerank.enabled` | `false` | optionaler Cross-Encoder (gemessen negativ) |
 | `kb.preflight.limit` | `5` | Kandidaten pro Quelle in `preflight`/`preview` |
+| `kb.progress.port` | `0` | optionaler read-only Fortschritts-Server für `batch`/`rebuild-index`; `0` = aus |
+| `kb.progress.bind` | `127.0.0.1` | Bind-Adresse des Fortschritts-Servers |
 | `kb.eval.mode` | `keyword` | Eval-Modus (`keyword`, `hybrid`, `vector`) |
 
 Vollständige Referenz: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md).

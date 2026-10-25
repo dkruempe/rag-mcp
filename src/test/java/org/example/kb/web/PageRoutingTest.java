@@ -13,6 +13,7 @@ import java.util.Map;
 
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
+import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.search.StatsService;
 import org.example.kb.search.StatsService.KbStats;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,13 +41,17 @@ class PageRoutingTest {
         StatsService statsService = mock(StatsService.class);
         ObjectProvider<JobExplorer> explorer = mock(ObjectProvider.class);
         when(explorer.getIfAvailable()).thenReturn(null);
+        IngestProgressTracker progress = mock(IngestProgressTracker.class);
+        when(progress.snapshot()).thenReturn(new IngestProgressTracker.Snapshot(
+                IngestProgressTracker.Status.IDLE, "idle", "items", 0, 0, 0, 0, null,
+                "", null, null, null, null, false));
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "No action required.", Map.of()));
         when(statsService.stats()).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
                 "model", true, List.of()));
 
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(runtimeStatus, statsService, explorer),
+                new DashboardPageController(runtimeStatus, statsService, explorer, progress),
                 new StatusPageController(runtimeStatus, statsService)).build();
     }
 
