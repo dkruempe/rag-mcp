@@ -21,7 +21,7 @@ kb:
     # "right manual, wrong section" without disturbing cross-document order.
     # 0 disables the signal. Requires --kb.mode=rebuild-index once (older
     # indexes have no stored heading vectors and fall back automatically).
-    heading-vector-boost: ${KB_SEARCH_HEADING_VECTOR_BOOST:5.0}
+    heading-vector-boost: ${KB_SEARCH_HEADING_VECTOR_BOOST:3.0}
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
       # small multilingual embedding; heading rerank and phrase boosts do the
@@ -30,7 +30,7 @@ kb:
       cics: 5.0
       cobol: 5.0
       zos: 5.0
-    mmr-lambda: ${KB_SEARCH_MMR_LAMBDA:0.7}
+    mmr-lambda: ${KB_SEARCH_MMR_LAMBDA:0.9}
     max-chunks-per-doc: 2
     # IBM PDFs: sections span many chunks, so two chunks per document can hide
     # the expected section behind sibling chunks. Only applies when the request
@@ -57,14 +57,27 @@ kb:
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
     warmup: ${KB_EMBEDDING_WARMUP:true}
-    model: multilingual-e5-small
-    dim: 384
-    model-path: ${kb.home}/models/multilingual-e5-small.onnx
-    tokenizer-path: ${kb.home}/models/tokenizer.json
+    model: multilingual-e5-base
+    dim: 768
+    model-path: ${kb.home}/models/multilingual-e5-base.onnx
+    tokenizer-path: ${kb.home}/models/multilingual-e5-base.tokenizer.json
     query-prefix: "query: "
     passage-prefix: "passage: "
     max-tokens: 512
     batch-size: 16
+    threads: 4
+    pad-token-id: 1
+  rerank:
+    # Optional cross-encoder for the final top-N of IBM hybrid results. Missing
+    # model files disable the step; retrieval order is kept. ~118 MB int8 ONNX.
+    enabled: ${KB_RERANK_ENABLED:false}
+    warmup: ${KB_RERANK_WARMUP:true}
+    model: mmarco-mMiniLMv2-L12-H384-v1
+    model-path: ${kb.home}/models/mmarco-mMiniLMv2-L12-H384-v1.onnx
+    tokenizer-path: ${kb.home}/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json
+    top-n: ${KB_RERANK_TOP_N:5}
+    max-length: 256
+    batch-size: 5
     threads: 4
     pad-token-id: 1
   ingest:

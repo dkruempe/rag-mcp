@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Downloads the multilingual-e5-small ONNX model and tokenizer used by the
-# optional vector branch. Files land in ${KB_HOME:-./data}/models.
+# Downloads the multilingual-e5-base ONNX model and tokenizer used by the
+# default vector branch. Files land in ${KB_HOME:-./data}/models.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOME_DIR="${KB_HOME:-$ROOT/data}"
 MODEL_DIR="$HOME_DIR/models"
-BASE="https://huggingface.co/Xenova/multilingual-e5-small/resolve/main"
+BASE="https://huggingface.co/Xenova/multilingual-e5-base/resolve/main"
 
 mkdir -p "$MODEL_DIR"
 
@@ -21,8 +21,8 @@ download() {
   mv "$target.part" "$target"
 }
 
-download "$BASE/onnx/model_int8.onnx" "$MODEL_DIR/multilingual-e5-small.onnx"
-download "$BASE/tokenizer.json" "$MODEL_DIR/tokenizer.json"
+download "$BASE/onnx/model_int8.onnx" "$MODEL_DIR/multilingual-e5-base.onnx"
+download "$BASE/tokenizer.json" "$MODEL_DIR/multilingual-e5-base.tokenizer.json"
 
-ls -lh "$MODEL_DIR/multilingual-e5-small.onnx" "$MODEL_DIR/tokenizer.json"
+ls -lh "$MODEL_DIR/multilingual-e5-base.onnx" "$MODEL_DIR/multilingual-e5-base.tokenizer.json"
 echo "Model ready. Run: java -jar target/kb.jar --kb.mode=rebuild-index"

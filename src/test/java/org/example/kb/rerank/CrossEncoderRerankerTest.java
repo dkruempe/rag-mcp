@@ -1,0 +1,105 @@
+package org.example.kb.rerank;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.SearchHit;
+import org.junit.jupiter.api.Test;
+
+class CrossEncoderRerankerTest {
+
+    private static final String IBM = "db2";
+
+    @Test
+    void reordersTheTopNAndKeepsTheRest() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        properties.getRerank().setTopN(3);
+        FakeModel model = new FakeModel(new double[] {0.1, 3.0, -1.0});
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L), hit(3L, 3L), hit(4L, 4L));
+        List<SearchHit> result = reranker.rerank("lock table", IBM, hits);
+
+        assertThat(result).extracting(SearchHit::chunkId).containsExactly(2L, 1L, 3L, 4L);
+        assertThat(result.get(0).score()).isGreaterThan(result.get(1).score());
+        assertThat(result.get(3).score()).isEqualTo(hits.get(3).score());
+    }
+
+    @Test
+    void leavesSpringResultsUntouched() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        FakeModel model = new FakeModel(new double[] {9.0, 1.0});
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L));
+        assertThat(reranker.rerank("profiles", "spring-boot", hits)).isSameAs(hits);
+        assertThat(model.calls).isZero();
+    }
+
+    @Test
+    void leavesResultsUntouchedWhenModelIsMissing() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        FakeModel model = new FakeModel(new double[] {1.0, 2.0});
+        model.available = false;
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L));
+        assertThat(reranker.rerank("lock table", IBM, hits)).isSameAs(hits);
+    }
+
+    @Test
+    void leavesResultsUntouchedWhenScoringFails() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        FakeModel model = new FakeModel(new double[0]);
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L));
+        assertThat(reranker.rerank("lock table", IBM, hits)).isSameAs(hits);
+    }
+
+    private static SearchHit hit(long chunkId, long docId) {
+        return new SearchHit(chunkId, docId, "LOCK TABLE", "https://example.test/lock", IBM,
+                "11.5", "IBM_DOCS", "IBM_INTERNAL", "en",
+                "IBM Db2 V11.5 > SQL Reference > LOCK TABLE", 0.05,
+                "LOCK TABLE acquires an exclusive lock", 10, 20);
+    }
+
+    private static final class FakeModel implements CrossEncoderModel {
+        private final double[] scores;
+        private boolean available = true;
+        private int calls;
+
+        private FakeModel(double[] scores) {
+            this.scores = scores;
+        }
+
+        @Override
+        public String modelId() {
+            return "fake";
+        }
+
+        @Override
+        public boolean available() {
+            return available;
+        }
+
+        @Override
+        public double[] score(String query, List<String> passages) {
+            calls++;
+            if (scores.length != passages.size()) {
+                return new double[0];
+            }
+            return scores;
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+}

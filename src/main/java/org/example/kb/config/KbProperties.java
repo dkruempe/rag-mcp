@@ -23,6 +23,7 @@ public class KbProperties {
     private Search search = new Search();
     private Ingest ingest = new Ingest();
     private Embedding embedding = new Embedding();
+    private Rerank rerank = new Rerank();
     private Mcp mcp = new Mcp();
     private Admin admin = new Admin();
     private Eval eval = new Eval();
@@ -114,6 +115,14 @@ public class KbProperties {
 
     public void setEmbedding(Embedding embedding) {
         this.embedding = embedding;
+    }
+
+    public Rerank getRerank() {
+        return rerank;
+    }
+
+    public void setRerank(Rerank rerank) {
+        this.rerank = rerank;
     }
 
     public Mcp getMcp() {
@@ -235,9 +244,9 @@ public class KbProperties {
         private int rrfK = 60;
         private double rrfBm25Weight = 1.0;
         private double rrfVectorWeight = 1.0;
-        private double headingVectorBoost = 5.0;
+        private double headingVectorBoost = 3.0;
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
-        private double mmrLambda = 0.7;
+        private double mmrLambda = 0.9;
         private int maxChunksPerDoc = 2;
         private Map<String, Integer> maxChunksPerDocByProduct = new LinkedHashMap<>();
         private int snippetTokens = 300;
@@ -506,10 +515,10 @@ public class KbProperties {
     public static class Embedding {
         private boolean enabled = true;
         private boolean warmup = true;
-        private String model = "multilingual-e5-small";
-        private int dim = 384;
-        private String modelPath = "./data/models/multilingual-e5-small.onnx";
-        private String tokenizerPath = "./data/models/tokenizer.json";
+        private String model = "multilingual-e5-base";
+        private int dim = 768;
+        private String modelPath = "./data/models/multilingual-e5-base.onnx";
+        private String tokenizerPath = "./data/models/multilingual-e5-base.tokenizer.json";
         private String queryPrefix = "query: ";
         private String passagePrefix = "passage: ";
         private int maxTokens = 512;
@@ -587,6 +596,103 @@ public class KbProperties {
 
         public void setMaxTokens(int maxTokens) {
             this.maxTokens = maxTokens;
+        }
+
+        public int getBatchSize() {
+            return batchSize;
+        }
+
+        public void setBatchSize(int batchSize) {
+            this.batchSize = batchSize;
+        }
+
+        public int getThreads() {
+            return threads;
+        }
+
+        public void setThreads(int threads) {
+            this.threads = threads;
+        }
+
+        public int getPadTokenId() {
+            return padTokenId;
+        }
+
+        public void setPadTokenId(int padTokenId) {
+            this.padTokenId = padTokenId;
+        }
+    }
+
+    /**
+     * Optional cross-encoder rerank of the final hybrid hits. Runs after MMR and
+     * only touches the top-N results; the retrieval pipeline stays unchanged.
+     */
+    public static class Rerank {
+        private boolean enabled = false;
+        private boolean warmup = true;
+        private String model = "mmarco-mMiniLMv2-L12-H384-v1";
+        private String modelPath = "./data/models/mmarco-mMiniLMv2-L12-H384-v1.onnx";
+        private String tokenizerPath = "./data/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json";
+        private int topN = 5;
+        private int maxLength = 256;
+        private int batchSize = 5;
+        private int threads = 4;
+        private int padTokenId = 1;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public boolean isWarmup() {
+            return warmup;
+        }
+
+        public void setWarmup(boolean warmup) {
+            this.warmup = warmup;
+        }
+
+        public String getModel() {
+            return model;
+        }
+
+        public void setModel(String model) {
+            this.model = model;
+        }
+
+        public String getModelPath() {
+            return modelPath;
+        }
+
+        public void setModelPath(String modelPath) {
+            this.modelPath = modelPath;
+        }
+
+        public String getTokenizerPath() {
+            return tokenizerPath;
+        }
+
+        public void setTokenizerPath(String tokenizerPath) {
+            this.tokenizerPath = tokenizerPath;
+        }
+
+        public int getTopN() {
+            return topN;
+        }
+
+        public void setTopN(int topN) {
+            this.topN = topN;
+        }
+
+        public int getMaxLength() {
+            return maxLength;
+        }
+
+        public void setMaxLength(int maxLength) {
+            this.maxLength = maxLength;
         }
 
         public int getBatchSize() {

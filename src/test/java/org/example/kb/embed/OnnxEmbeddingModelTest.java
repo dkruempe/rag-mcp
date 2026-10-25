@@ -25,6 +25,8 @@ class OnnxEmbeddingModelTest {
                 "embedding model not downloaded");
 
         KbProperties properties = new KbProperties();
+        properties.getEmbedding().setModel("multilingual-e5-small");
+        properties.getEmbedding().setDim(384);
         properties.getEmbedding().setModelPath(modelPath.toAbsolutePath().toString());
         properties.getEmbedding().setTokenizerPath(tokenizerPath.toAbsolutePath().toString());
         properties.getEmbedding().setBatchSize(2);

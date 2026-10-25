@@ -116,6 +116,15 @@ final class LuceneQueryFactory {
         if (isCics(request.product())) {
             addCicsCommandBoosts(query, request);
         }
+        if (isCobol(request.product())) {
+            addCobolStatementBoosts(query, request);
+        }
+        if (isDb2(request.product())) {
+            addDb2ReferenceBoosts(query, request);
+        }
+        if (isZos(request.product())) {
+            addZosTermBoosts(query, request);
+        }
 
         if (identifierBoost) {
             if (!identifiers.isEmpty()) {
@@ -157,6 +166,100 @@ final class LuceneQueryFactory {
 
     private static boolean isCics(String product) {
         return product != null && "cics".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isCobol(String product) {
+        return product != null && "cobol".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isZos(String product) {
+        return product != null && "zos".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * z/OS questions often name the exact facility ("automount facility",
+     * "link pack area", "access ACL"). The manual sections use the same words as
+     * their headings, so an explicit heading-phrase boost anchors the right
+     * chapter across the many z/OS volumes.
+     */
+    private void addZosTermBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        for (String phrase : Set.of("automount facility", "access acl", "link pack area",
+                "data set encryption", "sysplex=filesys", "smf record", "racf")) {
+            if (lower.contains(phrase)) {
+                addPhrase(query, LuceneFields.HEADING_PATH, phrase, 20.0f);
+                addPhrase(query, LuceneFields.BODY, phrase, 5.0f);
+            }
+        }
+    }
+
+    /**
+     * Db2 statements live in the SQL Reference, CLP commands in the Command
+     * Reference. The naming is explicit in the manuals, so a query that names a
+     * statement/command can be anchored to the right manual before ranking.
+     */
+    private void addDb2ReferenceBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        Set<String> sqlStatements = Set.of(
+                "lock table", "merge", "rename", "explain", "truncate", "savepoint",
+                "grant", "revoke", "alter table", "create table");
+        boolean statement = false;
+        for (String term : sqlStatements) {
+            if (lower.contains(term)) {
+                addPhrase(query, LuceneFields.HEADING_PATH, term, 10.0f);
+                statement = true;
+            }
+        }
+        if (statement) {
+            addPhrase(query, LuceneFields.TITLE, "sql reference", 8.0f);
+        }
+        Set<String> commands = Set.of(
+                "restore database", "rollforward", "reorg", "runstats", "export", "import");
+        boolean command = false;
+        for (String term : commands) {
+            if (lower.contains(term)) {
+                addPhrase(query, LuceneFields.HEADING_PATH, term, 10.0f);
+                command = true;
+            }
+        }
+        if (command) {
+            addPhrase(query, LuceneFields.TITLE, "command reference", 8.0f);
+        }
+    }
+
+    /**
+     * COBOL statement names (INITIALIZE, EVALUATE, UNSTRING, ...) are the
+     * section titles in the Language Reference. A question that names one must
+     * not be answered by the Programming Guide chapter that happens to discuss
+     * the same verb. The boost targets "<verb> statement" headings first.
+     */
+    private void addCobolStatementBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        Set<String> statements = Set.of(
+                "accept", "add", "alter", "call", "cancel", "close", "compute", "continue",
+                "delete", "display", "divide", "evaluate", "exit", "goback", "initialize",
+                "inspect", "invoke", "merge", "move", "multiply", "open", "perform", "read",
+                "release", "return", "rewrite", "search", "set", "sort", "start", "stop",
+                "string", "subtract", "unstring", "write", "json", "xml");
+        Set<String> mentioned = new java.util.LinkedHashSet<>();
+        for (String token : request.query().split("\\s+")) {
+            String normalized = token.replaceAll("[^A-Za-z-]", "").toLowerCase(Locale.ROOT);
+            if (statements.contains(normalized)) {
+                mentioned.add(normalized);
+            }
+        }
+        for (String statement : mentioned) {
+            addPhrase(query, LuceneFields.HEADING_PATH, statement + " statement", 10.0f);
+            addPhrase(query, LuceneFields.TITLE, statement + " statement", 4.0f);
+        }
+        if (!mentioned.isEmpty()) {
+            // Statement syntax and rules live in the Language Reference; the
+            // Programming Guide discusses the same verbs but is not the
+            // canonical section for "INITIALIZE statement".
+            addPhrase(query, LuceneFields.TITLE, "language reference", 8.0f);
+        }
     }
 
     /**

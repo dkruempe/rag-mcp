@@ -1,0 +1,266 @@
+package org.example.kb.rerank;
+
+import java.io.IOException;
+import java.nio.FloatBuffer;
+import java.nio.LongBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import ai.djl.huggingface.tokenizers.Encoding;
+import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
+import ai.onnxruntime.OnnxTensor;
+import ai.onnxruntime.OnnxValue;
+import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtSession;
+import ai.onnxruntime.TensorInfo;
+import jakarta.annotation.PreDestroy;
+import org.example.kb.config.KbProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * ONNX Runtime implementation of a multilingual cross-encoder
+ * ({@code mmarco-mMiniLMv2-L12-H384-v1}). The model takes a query/passage pair
+ * and emits one logit; only the final top-N hits are scored, so the extra
+ * inference stays inside the latency budget while the retrieval itself keeps
+ * using the cheap bi-encoder.
+ *
+ * <p>Loading is lazy and a missing model degrades to "no rerank" with a single
+ * warning instead of failing startup. Scoring is synchronized because the ONNX
+ * session and the tokenizer are shared; single-user loopback traffic does not
+ * benefit from parallel inference here.
+ */
+@Component
+public class OnnxCrossEncoderModel implements CrossEncoderModel {
+
+    private static final Logger log = LoggerFactory.getLogger(OnnxCrossEncoderModel.class);
+    private static final AtomicBoolean MISSING_LOGGED = new AtomicBoolean();
+
+    private final KbProperties.Rerank config;
+    private final Path modelPath;
+    private final Path tokenizerPath;
+
+    private volatile boolean initialized;
+    private volatile boolean failed;
+    private volatile OrtSession session;
+    private volatile HuggingFaceTokenizer tokenizer;
+    private volatile String outputName;
+
+    public OnnxCrossEncoderModel(KbProperties properties) {
+        this.config = properties.getRerank();
+        this.modelPath = Path.of(config.getModelPath()).toAbsolutePath().normalize();
+        this.tokenizerPath = Path.of(config.getTokenizerPath()).toAbsolutePath().normalize();
+    }
+
+    @Override
+    public String modelId() {
+        return config.getModel();
+    }
+
+    @Override
+    public boolean available() {
+        if (!config.isEnabled() || failed) {
+            return false;
+        }
+        if (!Files.isRegularFile(modelPath) || !Files.isRegularFile(tokenizerPath)) {
+            if (MISSING_LOGGED.compareAndSet(false, true)) {
+                log.warn("Rerank model files missing ({} / {}); hybrid search keeps its "
+                        + "retrieval order", modelPath, tokenizerPath);
+            }
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public synchronized double[] score(String query, List<String> passages) {
+        if (!available() || passages == null || passages.isEmpty()) {
+            return new double[0];
+        }
+        initialize();
+        if (session == null || tokenizer == null) {
+            return new double[0];
+        }
+        try {
+            List<Encoding> encodings = new ArrayList<>(passages.size());
+            for (String passage : passages) {
+                encodings.add(tokenizer.encode(query == null ? "" : query,
+                        passage == null ? "" : passage));
+            }
+            double[] scores = new double[passages.size()];
+            int batchSize = Math.max(1, config.getBatchSize());
+            for (int start = 0; start < encodings.size(); start += batchSize) {
+                int end = Math.min(encodings.size(), start + batchSize);
+                double[] batch = scoreBatch(encodings.subList(start, end));
+                System.arraycopy(batch, 0, scores, start, batch.length);
+            }
+            return scores;
+        } catch (RuntimeException e) {
+            log.warn("Cross-encoder scoring failed; keeping retrieval order: {}",
+                    e.getMessage());
+            return new double[0];
+        }
+    }
+
+    private double[] scoreBatch(List<Encoding> encodings) {
+        int batch = encodings.size();
+        int maxLength = 0;
+        for (Encoding encoding : encodings) {
+            maxLength = Math.max(maxLength, encoding.getIds().length);
+        }
+        int padId = Math.max(0, config.getPadTokenId());
+        long[] ids = new long[batch * maxLength];
+        long[] mask = new long[batch * maxLength];
+        long[] typeIds = new long[batch * maxLength];
+        java.util.Arrays.fill(ids, padId);
+        for (int row = 0; row < batch; row++) {
+            Encoding encoding = encodings.get(row);
+            long[] rowIds = encoding.getIds();
+            long[] rowMask = encoding.getAttentionMask();
+            long[] rowTypes = encoding.getTypeIds();
+            System.arraycopy(rowIds, 0, ids, row * maxLength, rowIds.length);
+            System.arraycopy(rowMask, 0, mask, row * maxLength, rowMask.length);
+            if (rowTypes != null && rowTypes.length == rowIds.length) {
+                System.arraycopy(rowTypes, 0, typeIds, row * maxLength, rowTypes.length);
+            }
+        }
+
+        long[] shape = new long[] {batch, maxLength};
+        Map<String, OnnxTensor> inputs = new LinkedHashMap<>();
+        try (OnnxTensor idTensor = OnnxTensor.createTensor(environment(),
+                LongBuffer.wrap(ids), shape);
+                OnnxTensor maskTensor = OnnxTensor.createTensor(environment(),
+                        LongBuffer.wrap(mask), shape)) {
+            inputs.put(inputName("input_ids"), idTensor);
+            inputs.put(inputName("attention_mask"), maskTensor);
+            String typeInput = inputNameOrNull("token_type_ids");
+            OnnxTensor typeTensor = null;
+            try {
+                if (typeInput != null) {
+                    typeTensor = OnnxTensor.createTensor(environment(),
+                            LongBuffer.wrap(typeIds), shape);
+                    inputs.put(typeInput, typeTensor);
+                }
+                try (OrtSession.Result result = session.run(inputs)) {
+                    OnnxValue value = result.get(outputName).orElseGet(() -> result.get(0));
+                    if (!(value instanceof OnnxTensor tensor)) {
+                        throw new IllegalStateException("Rerank output is not a float tensor");
+                    }
+                    return logits(tensor, batch);
+                }
+            } finally {
+                if (typeTensor != null) {
+                    typeTensor.close();
+                }
+            }
+        } catch (OrtException e) {
+            throw new IllegalStateException("Cross-encoder inference failed: " + e.getMessage(), e);
+        }
+    }
+
+    private static double[] logits(OnnxTensor tensor, int batch) {
+        TensorInfo info = (TensorInfo) tensor.getInfo();
+        long[] shape = info.getShape();
+        FloatBuffer buffer = tensor.getFloatBuffer();
+        double[] scores = new double[batch];
+        if (shape.length == 1) {
+            for (int row = 0; row < batch; row++) {
+                scores[row] = buffer.get(row);
+            }
+            return scores;
+        }
+        if (shape.length != 2 || shape[0] != batch) {
+            throw new IllegalStateException("Unexpected rerank shape: "
+                    + java.util.Arrays.toString(shape));
+        }
+        int labels = (int) shape[1];
+        for (int row = 0; row < batch; row++) {
+            // Single-label sequence classification: logits[batch, 1].
+            scores[row] = buffer.get(row * labels);
+        }
+        return scores;
+    }
+
+    private String inputName(String logical) {
+        String name = inputNameOrNull(logical);
+        if (name == null) {
+            throw new IllegalStateException("Rerank model has no input named '" + logical
+                    + "' (inputs: " + session.getInputNames() + ")");
+        }
+        return name;
+    }
+
+    private String inputNameOrNull(String logical) {
+        for (String name : session.getInputNames()) {
+            if (name.equals(logical) || name.contains(logical)) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    private synchronized void initialize() {
+        if (initialized) {
+            return;
+        }
+        try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+            options.setIntraOpNumThreads(Math.max(1, config.getThreads()));
+            options.setInterOpNumThreads(1);
+            session = environment().createSession(modelPath.toString(), options);
+            tokenizer = HuggingFaceTokenizer.builder()
+                    .optTokenizerPath(tokenizerPath)
+                    .optAddSpecialTokens(true)
+                    .optTruncation(true)
+                    .optMaxLength(Math.max(32, config.getMaxLength()))
+                    .optPadding(false)
+                    .build();
+            outputName = session.getOutputNames().stream()
+                    .filter(name -> name.contains("logits"))
+                    .findFirst()
+                    .orElseGet(() -> session.getOutputNames().iterator().next());
+            initialized = true;
+            log.info("Rerank model '{}' loaded from {} (maxLength={}, threads={})",
+                    config.getModel(), modelPath, config.getMaxLength(), config.getThreads());
+        } catch (IOException | OrtException | RuntimeException e) {
+            failed = true;
+            initialized = true;
+            close();
+            log.error("Cannot load rerank model {}: {}", modelPath, e.getMessage(), e);
+        }
+    }
+
+    private OrtEnvironment environment() {
+        return OrtEnvironment.getEnvironment();
+    }
+
+    @Override
+    @PreDestroy
+    public synchronized void close() {
+        if (tokenizer != null) {
+            tokenizer.close();
+            tokenizer = null;
+        }
+        if (session != null) {
+            try {
+                session.close();
+            } catch (OrtException e) {
+                log.debug("Cannot close rerank session: {}", e.getMessage());
+            }
+            session = null;
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "OnnxCrossEncoderModel{" + config.getModel() + ", available="
+                + (session != null) + '}';
+    }
+}

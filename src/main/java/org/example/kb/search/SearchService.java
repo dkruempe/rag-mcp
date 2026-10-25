@@ -10,6 +10,7 @@ import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.index.SearchOutcome;
 import org.example.kb.ops.KbMetrics;
+import org.example.kb.rerank.CrossEncoderReranker;
 import org.example.kb.store.QueryLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,14 +24,16 @@ public class SearchService {
     private final SearchIndex index;
     private final EmbeddingService embeddings;
     private final QueryExpander expander;
+    private final CrossEncoderReranker reranker;
     private final QueryLogRepository queryLog;
     private final KbMetrics metrics;
 
     public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
-            QueryLogRepository queryLog, KbMetrics metrics) {
+            CrossEncoderReranker reranker, QueryLogRepository queryLog, KbMetrics metrics) {
         this.index = index;
         this.embeddings = embeddings;
         this.expander = expander;
+        this.reranker = reranker;
         this.queryLog = queryLog;
         this.metrics = metrics;
     }
@@ -48,6 +51,11 @@ public class SearchService {
                     ? embeddings.queryVector(effective.query()).orElse(null)
                     : null;
             outcome = index.search(effective, queryVector);
+            if ("hybrid".equals(outcome.mode())) {
+                outcome = new SearchOutcome(
+                        reranker.rerank(effective.query(), request.product(), outcome.hits()),
+                        outcome.totalMatches(), outcome.mode());
+            }
         } catch (IOException e) {
             metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
             throw new SearchException("Search failed: " + e.getMessage(), e);

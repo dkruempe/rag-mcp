@@ -1,0 +1,43 @@
+package org.example.kb.rerank;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.example.kb.config.KbProperties;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Real-model smoke test. Skipped when the reranker has not been downloaded
+ * (see {@code scripts/download-reranker.sh}), so CI stays offline-friendly.
+ */
+class OnnxCrossEncoderModelTest {
+
+    @Test
+    void ranksTheRelevantPassageHigher() {
+        Path modelPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.onnx");
+        Path tokenizerPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json");
+        assumeTrue(Files.isRegularFile(modelPath) && Files.isRegularFile(tokenizerPath),
+                "rerank model not downloaded");
+
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        properties.getRerank().setModelPath(modelPath.toAbsolutePath().toString());
+        properties.getRerank().setTokenizerPath(tokenizerPath.toAbsolutePath().toString());
+        properties.getRerank().setBatchSize(2);
+
+        try (OnnxCrossEncoderModel model = new OnnxCrossEncoderModel(properties)) {
+            assertThat(model.available()).isTrue();
+
+            double[] scores = model.score("How do I lock a table explicitly?", List.of(
+                    "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive lock.",
+                    "Sending an email with JavaMailSender and SMTP."));
+
+            assertThat(scores).hasSize(2);
+            assertThat(scores[0]).isGreaterThan(scores[1]);
+        }
+    }
+}
