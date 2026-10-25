@@ -2,7 +2,7 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
-**Status:** WP1 umgesetzt/aktiv; WP2/WP3 gemessen, nicht aktiviert
+**Status:** WP1 und WP2 aktiv; WP3 negativ und nicht übernommen
 
 ## 1. Ausgangslage
 
@@ -25,7 +25,7 @@ Gemessene Wahrheit:
 | Spring 30 | 1,000 | 0,903 |
 
 **Kein Qualitätsgewinn durch Phase 1.** Der Boilerplate-Filter ist neutral, der
-Layout-Extraktor ist standardmäßig aus, Linien-Heuristiken wurden wegen Regression
+Layout-Extraktor war damals standardmäßig aus, Linien-Heuristiken wurden wegen Regression
 verworfen. Phase 2 soll einen **messbaren** Gewinn liefern oder ehrlich als nicht tragfähig
 enden.
 
@@ -39,7 +39,7 @@ Die IBM-Misses sind überwiegend:
 4. **Seitenbezug** fehlt am Chunk; Zitate nennen nur Zeilen, nicht die PDF-Seite.
 
 Phase 1 hat gezeigt: Ohne Font-/Positionsdaten sind Tabellen und Prosa nicht zuverlässig
-trennbar. Der Layout-Extraktor liefert diese Daten, ist aber noch nicht in die
+trennbar. Der Layout-Extraktor liefert diese Daten, war aber in Phase 1 noch nicht in die
 Abschnittszuordnung und das Chunking integriert.
 
 ## 3. Ziel
@@ -75,8 +75,9 @@ Suchgewichte oder eine UI-Änderung.
 - `PdfLayoutExtractor` in `PdfDocumentParser` hinter `kb.ingest.pdf-layout=true` nutzen.
 - Pro Seite Blöcke in `NormBlock` abbilden (`HEADING` → Prose-Marker, `TABLE`, `CODE`,
   `LIST`, `PROSE`).
-- Seite an `HEADING`-Blöcken teilen; Outline-Zuordnung nutzt den **ersten Block nach der
-  Überschrift**. Text davor bleibt beim vorherigen Abschnitt.
+- Seite an **jedem** `HEADING`-Block teilen, der einen Abschnittsstart markiert; die
+  Outline-Zuordnung nutzt den **ersten Block nach der Überschrift**. Text davor bleibt beim
+  vorherigen Abschnitt.
 - Fallback: wenn keine Überschrift gefunden wird, bisherige Seitenzuordnung.
 - `Page N`-Fallback bleibt.
 
@@ -124,13 +125,13 @@ resolvable, Kategorien `table/code/error/multi-page/syntax/heading`.
 - [x] Layout-Split teilt mindestens die LOCK-TABLE-Seite korrekt (LEAVE-Text bleibt beim
       vorherigen Abschnitt); im Test `PdfOutlineParserTest` abgesichert.
 - [x] Tabellen/Code/Listen werden nicht willkürlich zerschnitten.
-- [ ] Db2-Keyword-A/B: messbarer Gewinn – **gemessen, Gate verfehlt: 0,911 → 0,910**;
-      Flag bleibt aus.
-- [ ] Db2-Hybrid-A/B: MRR ≥ Baseline + 0,010, p95 ≤ 150 ms – **nicht gelaufen**, weil das
-      Keyword-Gate verfehlt wurde.
-- [x] IBM 160: Recall ≥ 0,825, MRR ≥ 0,704 (keine Regression).
-- [x] Spring 30: Recall 1,000, MRR ≥ 0,903.
-- [x] `mvn test` grün (**326 Tests**, 0 Fehler); Rollback dokumentiert.
+- [x] Chunking-A/B: messbarer Gewinn – **erster Versuch (Single-Heading-Split) verfehlt:
+      0,911 → 0,910**; der **Multi-Heading-Split** ist die erfolgreiche Variante
+      (Chunking-Set hybrid 0,966/0,834 → 0,966/0,925, IBM 160 0,825/0,704 → 0,881/0,745).
+- [x] Hybrid-Lauf auf dem vollständigen IBM-Korpus: **0,881/0,745**, p95 132 ms; Gate erfüllt.
+- [x] IBM 160: Recall ≥ 0,825, MRR ≥ 0,704 (keine Regression) – **0,881/0,745**.
+- [x] Spring 30: Recall 1,000, MRR ≥ 0,903 – **1,000/0,903**, unverändert.
+- [x] `mvn test` grün (**329 Tests**, 0 Fehler); Rollback dokumentiert.
 
 ## 6. Risiken
 
@@ -144,57 +145,89 @@ resolvable, Kategorien `table/code/error/multi-page/syntax/heading`.
 
 ## 7. Entscheidungsregel
 
-Phase 2 gilt nur als erfolgreich, wenn der **Db2-Hybrid-MRR** steigt und die Regressionen
-frei sind. Sonst bleibt der Layout-Pfad opt-in, die Metadaten (WP1) werden behalten und der
-nächste Hebel ist ein anderes Embedding/Chunking, nicht dieser Parser. Ergebnis: siehe §8.
+Phase 2 gilt nur als erfolgreich, wenn der **Hybrid-MRR** steigt und die Regressionen frei
+sind. Das ist mit dem **Multi-Heading-Split** erfüllt (IBM 0,825/0,704 → 0,881/0,745,
+Chunking 0,834 → 0,925, Spring unverändert); der **Single-Heading-Split** allein war flach
+(0,911 → 0,910). Ergebnis: siehe §8.
 
 ## 8. Ergebnis (2026-10-25)
 
-Phase 2 ist abgeschlossen. Nur **WP1** ist aktiv; **WP2** wurde gebaut, **WP3** getestet.
-Beide wurden gemessen und nicht aktiviert; aus ihnen wird **kein Retrieval-Gewinn**
-abgeleitet.
+Phase 2 ist abgeschlossen. **WP1 und WP2 sind aktiv**, WP3 wurde getestet und nicht
+übernommen. Der erste WP2-Versuch (Split nur am tiefsten Heading) war flach; erst der
+**Multi-Heading-Split** brachte den messbaren Gewinn.
 
 ### WP1 — Chunk-Seitenbereiche (aktiv, Commit `d39c3bc`)
 
 - Schema **v2**: `chunk.page_from`, `chunk.page_to` (nullable INT); `schema_version` = 2.
 - Migration von v1 idempotent, Backfill aus `section.page_from/page_to`.
-- Bestand: **27 781 von 28 613** Chunks haben Seiten; die übrigen bleiben `null`
-  (u. a. HTML-Quellen ohne Seitenmetadaten).
+- Zum Zeitpunkt der Migration: **27 781 von 28 613** Chunks mit Seiten; der Rest blieb
+  `null` (u. a. HTML-Quellen ohne Seitenmetadaten).
+- Nach dem vollständigen Layout-Re-Ingest (WP2) sind es **27 617 Chunks**, davon
+  **26 785 mit Seitenmetadaten**.
 - **Kein** Chunk-Hash-Change, **kein** Re-Embedding. Der Lucene-Index muss neu gebaut
   werden (`--kb.mode=rebuild-index`), damit die StoredFields sichtbar sind.
 - `SearchHit`, Lucene-StoredFields, MCP `kb_search` (`pages: {"from": N, "to": M}` oder
   `null`) und die Such-UI zeigen den Seitenbereich (`S. 1764-1764`).
-- Beispiel: der LOCK-TABLE-Treffer in Dokument 108 trägt jetzt `S. 1764-1764`.
+- Beispiel: der LOCK-TABLE-Treffer in Dokument 108 trägt `S. 1764-1764`.
 
-### WP2 — Layout-Blöcke und Abschnittssplit (implementiert, nicht aktiviert)
+### WP2 — Layout-Blöcke und Abschnittssplit (aktiv, Commit `5a0169a`)
 
-- `NormBlock.Heading` ergänzt; `PdfOutlineParser` teilt eine Seite am passenden Heading.
-  Text davor bleibt beim vorherigen Abschnitt.
-- Der Pfad hängt an `kb.ingest.pdf-layout=false`; der Default ist unverändert.
-- Db2-Keyword-A/B: **0,911 → 0,910**. Kein Gewinn; das Flag bleibt aus.
+**Erster Versuch: Single-Heading-Split (verworfen).**
+
+- `NormBlock.Heading` ergänzt; `PdfOutlineParser` teilte eine Seite nur am **tiefsten**
+  passenden Heading. Text davor blieb beim vorherigen Abschnitt.
+- Der Pfad hing an `kb.ingest.pdf-layout=false`; der Default blieb aus.
+- Db2-Keyword-A/B: **0,911 → 0,910**. Kein Gewinn; das Flag blieb aus.
+
+**Analyse der 28 IBM-Misses.** 104/160 Fragen lagen auf Rang 1, 28 waren Misses. Davon
+hatten **27 das Gold-Dokument in den Top-10**, aber **0 den Gold-Abschnitt**. **13 der 28**
+hatten den Gold-Abschnitt im Index, aber mit **null Chunks**: Die seitenweise Zuordnung gab
+die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt; Geschwister-Abschnitte auf
+derselben Seite blieben leer. Details: [PDF-QUALITY.md](PDF-QUALITY.md).
+
+**Fix: Multi-Heading-Split (aktiv).**
+
+- Der Layout-Parser ist standardmäßig an: `kb.ingest.pdf-layout=true`.
+- Eine Seite wird an **jedem** Outline-Heading geteilt, das auf ihr beginnt, nicht nur am
+  tiefsten. Text vor dem ersten Heading geht an den vorherigen Abschnitt.
+- Dadurch füllen sich die bisher leeren Leaf-Abschnitte; der Gold-Abschnitt wird ein
+  Kandidat mit Chunks.
+- Section-Seiten fließen in `chunk.page_from/page_to` (Schema v2, siehe WP1).
+- Kein neues Modell, keine Gewichtsänderung.
+
+**Ergebnis (Hybrid, Top-10).**
+
+| Korpus | Recall@10 | MRR@10 | p95 warm |
+|---|---|---|---|
+| IBM 160 | **0,881** | **0,745** | 132 ms |
+| Chunking-Set (29) | **0,966** | **0,925** | 184 ms |
+| Spring 30 | 1,000 | 0,903 | 132 ms |
+
+Vorher: IBM 0,825/0,704, Chunking 0,966/0,834. strict IBM: 0,856/0,728. Kategorien und
+Produktwerte: [PDF-QUALITY.md](PDF-QUALITY.md#5-ergebnis-2026-10-25-hybrid-top-10).
 
 ### WP3 — Strukturbewusstes Chunking (getestet, nicht übernommen)
 
 - Chunk-Budget **500** gegen **350** auf dem Db2-Subset, keyword: **0,911 → 0,911**.
   Kein Gewinn.
-- Kein Hybrid-Lauf, weil das Keyword-Gate nicht erreicht wurde. Default bleibt **350**.
+- Kein separater Hybrid-Lauf für diese Variante; Default bleibt **350**.
 
-### Messwerte (unverändert durch Phase 2)
+### WP4 — Hybrid und Regression
 
-| Korpus | Recall@10 | MRR@10 | p95 warm |
-|---|---|---|---|
-| IBM 160 | 0,825 | 0,704 | ca. 130–138 ms |
-| Chunking-Set (29) | 0,966 | 0,834 | – |
-| Spring 30 | 1,000 | 0,903 | – |
+Der Hybrid-Lauf fand nach dem Multi-Heading-Split auf dem vollständigen IBM-Korpus statt:
 
-`mvn test`: **326 Tests, 0 Fehler**.
-
-Der letzte IBM-Hybrid-Lauf zeigt 0,704, der vorherige 0,705 (gleicher Index, minimale
-Laufabweichung); beide werden nicht als Phase-2-Effekt gelesen.
+- IBM 160: 0,881/0,745 (strict 0,856/0,728), p50 63 ms, p95 132 ms, Warmup 5,75 s.
+- Kategorien: identifier 0,958/0,850; en-natural 0,854/0,688; de-paraphrase 0,833/0,735.
+- Produkte: db2 0,887/0,804; cics 0,953/0,764; cobol 0,781/0,557; zos 0,875/0,812.
+- Spring 30 unverändert 1,000/0,903, p95 132 ms.
+- `mvn test`: **329 Tests, 0 Fehler**.
 
 ### Entscheidung
 
-WP1 bleibt aktiv: Seitenbereiche sind ein belegbarer Zitationsgewinn ohne Ranking-Änderung.
-WP2 und WP3 bleiben aus; die gemessenen Werte rechtfertigen weder einen Default-Wechsel noch
-ein vollständiges IBM-Re-Embedding. Der nächste Hebel ist ein anderes Embedding/Chunking,
-nicht dieser Parser.
+WP1 und WP2 bleiben aktiv: Seitenbereiche sind ein belegbarer Zitationsgewinn, der
+Multi-Heading-Split füllt die leeren Abschnitte und hebt IBM-Recall und -MRR. WP3 bleibt
+aus. Aus dem **Single-Heading-Split** wird weiterhin **kein** Gewinn abgeleitet; die
+erfolgreiche Variante ist der Multi-Heading-Split.
+
+**Commits:** `d39c3bc` (WP1/Schema v2), `5a0169a` (Multi-Heading-Split + Layout-Default),
+`e3c3688` (Chunking-Set/Boilerplate), `1e00af3` (Heading-Kontext-Doku, negativ).

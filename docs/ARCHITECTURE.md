@@ -1,6 +1,6 @@
 # Architektur
 
-**Bezug:** [PLAN.md](../PLAN.md) · [README.md](../README.md) · [Dokumentations-Hub](README.md)
+**Bezug:** [PLAN.md](../PLAN.md) · [README.md](../README.md) · [Dokumentations-Hub](README.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
 
 ## 1. Systembild
 
@@ -43,7 +43,7 @@ Cloud-Abhängigkeit.
 | `index` | Lucene-Adapter, Query-Factory, RRF, MMR, Snippets, Heading-Rerank, Index-Catch-up |
 | `embed` | ONNX-Modell, Tokenizer, Embedding-Cache, Vektor-Codec |
 | `rerank` | optionaler Cross-Encoder (standardmäßig deaktiviert) |
-| `ingest` | Connectoren, BlobStore, Parser (inkl. experimentellem Layout-Extraktor), Chunker, Batch-Steps, Preflight/Preview, Digest |
+| `ingest` | Connectoren, BlobStore, Parser (inkl. Layout-Extraktor), Chunker, Batch-Steps, Preflight/Preview, Digest |
 | `search` | `SearchService`, `QueryExpander`, `DocumentService`, `StatsService` |
 | `eval` | Golden-Set-Loader, Treffer-Matching, Metriken, Report |
 | `mcp` | Tool-Katalog, HTTP-/stdio-Transport, Token-Filter, guarded Admin-Ingest |
@@ -66,15 +66,20 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
 - **Chunking:** `StructureAwareChunker` schneidet in 350-Token-Chunks, ohne Code-Blöcke zu
   zerteilen. Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
   Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography und TOC-artige
-  Abschnitte; Chunks sinken dadurch von 30 382 auf 28 613, ohne die IBM-160-Messung zu
-  verändern. Seit Schema v2 tragen **27 781 von 28 613** Bestands-Chunks einen Seitenbereich;
-  der Rest bleibt `NULL` (u. a. HTML ohne Seitenmetadaten).
-- **PDF-Layout (experimentell):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
+  Abschnitte; in Phase 1 sanken die Chunks dadurch von 30 382 auf 28 613, ohne die
+  IBM-160-Messung zu verändern. Nach dem vollständigen Layout-Re-Ingest sind es **27 617
+  Chunks, davon 26 785 mit Seitenbereich**; der Rest bleibt `NULL` (u. a. HTML ohne
+  Seitenmetadaten).
+- **PDF-Layout (Default an):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
   Fettdruck und X-/Y-Position Blöcke (`HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST`,
-  `CAPTION`). Er ist über `kb.ingest.pdf-layout=false` standardmäßig aus. Phase 2 ergänzte
-  `NormBlock.Heading` und den Abschnittssplit in `PdfOutlineParser` (Text vor dem Heading
-  bleibt beim vorherigen Abschnitt); der Db2-Keyword-A/B blieb mit **0,911 → 0,910** neutral,
-  das Flag bleibt aus. Der Pfad ist keine gemessene Verbesserung.
+  `CAPTION`). `kb.ingest.pdf-layout=true` ist seit `5a0169a` Default. `NormBlock.Heading`
+  und `PdfOutlineParser` teilen eine Seite an **jedem** Outline-Heading, das auf ihr
+  beginnt; Text vor dem ersten Heading bleibt beim vorherigen Abschnitt. Der frühere
+  Single-Heading-Split (nur tiefster Treffer) war flach (**0,911 → 0,910**); die
+  Multi-Heading-Variante füllt die zuvor leeren Geschwister-Abschnitte und hebt IBM 160
+  auf **0,881/0,745**. Ursache der leeren Abschnitte: Die alte seitenweise Zuordnung gab
+  die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt. Details:
+  [PDF-QUALITY.md](PDF-QUALITY.md).
 - **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
   Watermark.
 

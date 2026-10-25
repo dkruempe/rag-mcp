@@ -1,6 +1,6 @@
 # Suche und Evaluation
 
-**Bezug:** [Dokumentations-Hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md)
+**Bezug:** [Dokumentations-Hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
 
 ## Suchmodi
 
@@ -79,7 +79,7 @@ Jeder Treffer enthält:
 
 `kb_get_document` löst den Zeilenbereich auf; die UI nutzt `/document/108#L3583-L3583`.
 Bei PDFs liefert `kb_search` zusätzlich `pages` (`from`/`to` oder `null`) und die Suche
-zeigt den Seitenbereich als `S. 1764-1764`. **27 781 von 28 613** Bestands-Chunks haben
+zeigt den Seitenbereich als `S. 1764-1764`. **26 785 von 27 617** Bestands-Chunks haben
 Seiten; der Rest bleibt `null` (u. a. HTML-Quellen ohne Seitenmetadaten).
 
 ## Filter
@@ -161,22 +161,28 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-25, e5-base + Produktanker)
+### Aktuelle Messwerte (2026-10-25, e5-base + Produktanker + Multi-Heading-Split)
 
-| Korpus | Recall@10 | MRR@10 | p95 warm |
-|---|---|---|---|
-| IBM 160 | **0,825** | **0,705** | 130 ms |
-| IBM 160, strict Substring | 0,800 | 0,689 | 130 ms |
-| Spring 30 | **1,000** | **0,903** | 133 ms |
+| Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
+|---|---|---|---|---|
+| IBM 160 | 160 | **0,881** | **0,745** | 132 ms |
+| IBM 160, strict Substring | 160 | 0,856 | 0,728 | 132 ms |
+| Chunking-Set | 29 | **0,966** | **0,925** | 184 ms |
+| Spring 30 | 30 | **1,000** | **0,903** | 132 ms |
 
-Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
-de-paraphrase 0,733/0,637. Citation resolvable 100 %.
+Kategorien IBM (Recall/MRR): identifier 0,958/0,850, en-natural 0,854/0,688,
+de-paraphrase 0,833/0,735. Produkte: db2 0,887/0,804, cics 0,953/0,764,
+cobol 0,781/0,557, zos 0,875/0,812. Citation resolvable 100 % (141/141).
+
+Die frühere Phase-1-Baseline (IBM 0,825/0,704, Chunking 0,966/0,834) bleibt als
+Vorher-Stand dokumentiert; den Gewinn brachte der Multi-Heading-Split
+([PDF-QUALITY.md](PDF-QUALITY.md)).
 
 **Spring-Tradeoff:** Mit e5-small lag der Spring-MRR bei 0,933. Der Rückgang auf 0,903 ist
 ein bewusster Tradeoff des e5-base-Upgrades; Recall bleibt 1,000. Rollback: siehe
 [PLAN.md Anhang F](../PLAN.md).
 
-### Chunking und Parser (Phase 1)
+### Chunking und Parser (Phase 1/2)
 
 Das 160er-Set misst vor allem Abschnittstreffer. Für Chunker- und Parser-Änderungen gibt es
 deshalb ein separates **Regressionsset**:
@@ -184,7 +190,8 @@ deshalb ein separates **Regressionsset**:
 mit **29 Fragen** – `table` 7, `code` 6, `error` 4, `multi-page` 5, `syntax` 6,
 `heading` 1. Der Eval-Kategorie-Enum kennt diese sechs Werte.
 
-**Baseline** auf dem Default-Index (350-Token-Chunks, Boilerplate-Filter, e5-base, Hybrid):
+**Phase-1-Baseline (historisch)** auf dem Default-Index (350-Token-Chunks,
+Boilerplate-Filter, e5-base, Hybrid):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
@@ -199,16 +206,17 @@ mit **29 Fragen** – `table` 7, `code` 6, `error` 4, `multi-page` 5, `syntax` 6
 | `syntax` | 6 | 1,000 | 1,000 |
 | `heading` | 1 | 1,000 | 0,333 |
 
-Die schwächsten Stellen sind `error` (Recall), mehrseitige Abschnitte (MRR) und die einzelne
-`heading`-Frage. Das Set ist eine Regressionsbasis, kein Tuning-Set.
+Die schwächsten Stellen waren `error` (Recall), mehrseitige Abschnitte (MRR) und die
+einzelne `heading`-Frage. Die aktuellen Werte nach dem Multi-Heading-Split stehen unten.
 
 **IBM-Boilerplate-Filter.** Der Chunker verwirft für IBM-Produkte (`db2`, `cics`, `cobol`,
 `zos`) die Abschnitte Contents, Notices, Trademarks, Index, Preface, About this book,
 Bibliography sowie TOC-artige Abschnitte. Diese Kapitel enthalten viele Suchbegriffe, aber
 keine Antworten.
 
-- Chunks **30 382 → 28 613**, Index ca. 6 % kleiner.
-- IBM 160 bleibt **0,825/0,704** – neutral, keine Regression.
+- Chunks **30 382 → 28 613** in Phase 1 (Index ca. 6 % kleiner); nach dem vollständigen
+  Layout-Re-Ingest **27 617**, davon **26 785 mit Seitenmetadaten**.
+- IBM 160 blieb in Phase 1 bei **0,825/0,704** – neutral, keine Regression.
 - `kb.ingest.drop-boilerplate` (Default `true`) ist produktbezogen; andere Quellen bleiben
   unverändert. Der Filter ändert den Text der verbleibenden Chunks nicht, der
   Embedding-Cache bleibt also gültig.
@@ -218,13 +226,15 @@ nur anhand von Textzeilen wurden gemessen und zurückgenommen: Auf dem Db2-Subse
 Hybrid-MRR von **0,835 auf 0,810**. Ohne Font- und X-Positionsdaten lassen sich Tabellen und
 Fließtext nicht zuverlässig trennen.
 
-**Experimenteller Layout-Extraktor.** `PdfLayoutExtractor` rekonstruiert mit PDFBox aus
-Fontgröße, Fettdruck und X-/Y-Position Blöcke vom Typ `HEADING`, `PROSE`, `CODE`, `TABLE`,
-`LIST` und `CAPTION`. Er ist über `kb.ingest.pdf-layout` verdrahtet, Default **`false`**.
-In Phase 2 wurde daraus der Abschnittssplit gebaut: `NormBlock.Heading` und
-`PdfOutlineParser` teilen eine Seite am passenden Heading, Text davor bleibt beim
-vorherigen Abschnitt. Der Db2-Keyword-A/B blieb ohne Gewinn (**0,911 → 0,910**), deshalb
-bleibt der Pfad aus. Details: [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
+**Layout-Extraktor (aktiv).** `PdfLayoutExtractor` rekonstruiert mit PDFBox aus Fontgröße,
+Fettdruck und X-/Y-Position Blöcke vom Typ `HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST` und
+`CAPTION`. Er ist über `kb.ingest.pdf-layout` verdrahtet und seit `5a0169a` Default
+**`true`**. Der erste Abschnittssplit teilte eine Seite nur am tiefsten Heading; er blieb
+im Db2-Keyword-A/B flach (**0,911 → 0,910**). Der **Multi-Heading-Split** teilt eine Seite
+an jedem Outline-Heading, das auf ihr beginnt; Text davor bleibt beim vorherigen Abschnitt.
+Er ist aktiv und die erfolgreiche Variante. Details:
+[CHUNKING-PHASE2.md](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25),
+[PDF-QUALITY.md](PDF-QUALITY.md).
 
 #### Phase 2 (2026-10-25)
 
@@ -234,14 +244,29 @@ steht auf 2. Chunk-Hash und Embeddings ändern sich nicht, der Lucene-Index muss
 gebaut werden. `kb_search` liefert `pages: {"from": N, "to": M}` (oder `null`), die UI
 zeigt `S. 1764-1764`; der LOCK-TABLE-Treffer in Dokument 108 ist das Beispiel.
 
-**WP2/WP3 ohne Gewinn.** Layout-Blöcke und Abschnittssplit sind implementiert, aber
-`kb.ingest.pdf-layout=false` bleibt Default: Db2-Keyword **0,911 → 0,910**. Budget 500
-gegen 350: **0,911 → 0,911**. Wegen des verfehlten Keyword-Gates gab es keinen
-Hybrid-Lauf; Default bleibt **350**. Aus Phase 2 wird **kein Retrieval-Gewinn** abgeleitet.
+**WP2 aktiv.** Der Multi-Heading-Split füllt die zuvor leeren Leaf-Abschnitte. Analyse vor
+dem Fix: 27 von 28 IBM-Misses hatten das Gold-Dokument in den Top-10, aber 0 den
+Gold-Abschnitt; 13 der 28 hatten den Gold-Abschnitt ohne Chunks, weil die Seite komplett dem
+tiefsten Outline-Abschnitt zugeordnet wurde. Ergebnis: IBM 160 **0,825/0,704 → 0,881/0,745**,
+Chunking-Set MRR **0,834 → 0,925**, Spring unverändert 1,000/0,903. Das Flag ist Default
+`true`; der alte Single-Heading-Split bleibt als verworfen dokumentiert.
 
-**Messwerte unverändert:** IBM 160 0,825/0,704 im letzten Lauf (der vorherige Lauf zeigte
-0,705), Chunking 29 0,966/0,834, Spring 30 1,000/0,903; `mvn test` 326 Tests, 0 Fehler.
-Nächster Hebel ist ein anderes Embedding/Chunking, nicht dieser Parser.
+**WP3 ohne Gewinn.** Budget 500 gegen 350: **0,911 → 0,911** (Db2, keyword). Kein Gewinn,
+Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwerten oben.
+
+| Chunking-Kategorie | Fragen | Recall@10 | MRR@10 |
+|---|---|---|---|
+| `table` | 7 | 1,000 | 1,000 |
+| `code` | 6 | 1,000 | 1,000 |
+| `error` | 4 | 1,000 | 0,833 |
+| `multi-page` | 5 | 0,800 | 0,800 |
+| `syntax` | 6 | 1,000 | 1,000 |
+| `heading` | 1 | 1,000 | 0,500 |
+
+IBM-Kategorien (Recall/MRR): identifier 0,958/0,850, en-natural 0,854/0,688,
+de-paraphrase 0,833/0,735. Produkte: db2 0,887/0,804, cics 0,953/0,764, cobol 0,781/0,557,
+zos 0,875/0,812. `mvn test`: **329 Tests, 0 Fehler**. Nächster Hebel bleibt ein anderes
+Embedding/Chunking; der Single-Heading-Split wird nicht erneut verfolgt.
 
 ## Tuning
 
@@ -279,16 +304,22 @@ solange kein Modell das Budget hält.
 - Die Heading-Vektor-Rettung wirkt nur innerhalb eines Dokuments; COBOL-Fehler zwischen
   Language Reference und Programming Guide bleiben.
 - Semantische Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`) bleiben schwer.
-- `de-paraphrase` ist mit 0,733/0,637 gut, aber nicht auf dem Niveau von `identifier`.
+- `de-paraphrase` ist mit 0,833/0,735 gut, aber nicht auf dem Niveau von `identifier`.
+- COBOL bleibt schwach (0,781/0,557), weil Gold und Top-1 oft in verschiedenen Handbüchern
+  liegen (Language Reference vs. Programming Guide).
 - Ein Modellwechsel auf 1024 dim erfordert neuen Lucene-Index und Neu-Embedding.
 
 ## Nächste Hebel
 
 1. **G** Chunking/Parser – Phase 1 umgesetzt: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter,
-   Layout-Extraktor (opt-in). Phase 2: Chunk-Seitenbereiche aktiv (Schema v2), Layout-Split
-   und Budget 500 ohne Messgewinn und daher aus. Nächster Hebel ist ein anderes
-   Embedding/Chunking, kein weiterer Layout-Split an diesem Parser.
+   Layout-Extraktor. Phase 2: Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split
+   aktiv** (IBM 0,881/0,745, Chunking MRR 0,925); Single-Heading-Split und Budget 500 ohne
+   Gewinn. Nächster Hebel ist ein anderes Embedding/Chunking, kein weiterer Layout-Split an
+   diesem Parser.
 2. **F** Gold-Ambiguitäten bereinigen – Bewertungs-Hygiene, max. +0,01.
-3. Stärkeres Embedding (bge-m3) – optional, teuer.
-4. Spring-MRR zurück auf 0,933: eigenes Embedding oder Dual-Vektor-Index; derzeit bewusst
+3. **COBOL-Dokumentfehler** adressieren (Language Reference vs. Programming Guide), z. B.
+   über ein dokumentübergreifendes Signal; der Heading-Rerank wirkt nur innerhalb eines
+   Dokuments.
+4. Stärkeres Embedding (bge-m3) – optional, teuer.
+5. Spring-MRR zurück auf 0,933: eigenes Embedding oder Dual-Vektor-Index; derzeit bewusst
    offen.

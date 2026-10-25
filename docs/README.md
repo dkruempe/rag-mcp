@@ -20,7 +20,8 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene-Konsistenz, Datenmodell, Suchpipeline, ADRs | Entwickler, Architektur |
 | [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
 | [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. 29-Fragen-Chunking-Set), Tuning, aktuelle Messwerte | Anwender, Entwicklung |
-| [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Layout-Split, Budget-A/B, Ergebnis und Entscheidung | Entwicklung |
+| [PDF-QUALITY.md](PDF-QUALITY.md) | Analyse der IBM-PDF-Misses, Multi-Heading-Split, finale Metriken, verworfene Varianten | Entwicklung |
+| [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Multi-Heading-Split, Budget-A/B, Ergebnis und Entscheidung | Entwicklung |
 | [CHUNKING-PHASE2-IMPLEMENTATION.md](CHUNKING-PHASE2-IMPLEMENTATION.md) | Umsetzungsplan mit Status, Messbefehlen und Ergebnissen je Arbeitspaket | Entwicklung |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, neue Connectoren/Parser, Qualitätsrunden, Debugging | Entwicklung |
 | [OPERATIONS.md](OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health, Restore-Drill | Betrieb |
@@ -66,11 +67,11 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 - MCP: fünf Lese-Tools plus guarded `kb_ingest` (standardmäßig deaktiviert).
 - UI: read-only Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
-- Qualität: IBM 160 Recall@10 0,825 / MRR@10 0,705; Spring 30 1,000/0,903;
-  Chunking-Regressionsset (29 Fragen) 0,966/0,834.
+- Qualität: IBM 160 Recall@10 **0,881** / MRR@10 **0,745**; Spring 30 1,000/0,903;
+  Chunking-Regressionsset (29 Fragen) 0,966/**0,925**.
 - Chunking: IBM-Boilerplate-Filter aktiv; Chunk-Seitenbereiche aktiv (Schema v2, `pages`
-  in MCP/UI); Layout-Split und Budget 500 gemessen, ohne Gewinn und aus
-  ([Details](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
-- Tests: 325, 0 Fehler.
+  in MCP/UI); **Multi-Heading-Split aktiv** (`kb.ingest.pdf-layout=true`), Budget 500
+  ohne Gewinn und aus ([Details](PDF-QUALITY.md), [Phase 2](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
+- Tests: **329**, 0 Fehler.
 
 Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).

@@ -29,7 +29,8 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene, Datenmodell, ADRs |
 | [docs/SOURCES.md](docs/SOURCES.md) | Git, HTML/PDF, Confluence, IBM Docs/PDFs, Lizenzen |
 | [docs/SEARCH.md](docs/SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. Chunking-Set), Tuning |
-| [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Layout-Split, Budget-A/B, Ergebnis |
+| [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) | IBM-PDF-Analyse, Multi-Heading-Split, finale Metriken, verworfene Varianten |
+| [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Multi-Heading-Split, Budget-A/B, Ergebnis |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, neue Connectoren/Parser |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health |
 | [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) | Read-only UI, Preflight/Digest, offene Punkte |
@@ -55,11 +56,12 @@ Der vertikale Pfad steht und ist gemessen:
   Light/Dark-Theme und mobiler Navigation.
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
   Preflight/Preview.
-- **Qualität:** IBM 160 Recall@10 **0,825** / MRR@10 **0,705**; Spring 30 1,000/0,903;
-  Chunking-Regressionsset (29 Fragen) 0,966/0,834.
-- **Chunking Phase 2:** WP1 aktiv (Seitenbereiche); WP2 Layout-Split (0,911 → 0,910) und
-  WP3 Budget 500 (0,911 → 0,911) ohne Gewinn, nicht aktiviert.
-- **Tests:** 325, 0 Fehler.
+- **Qualität:** IBM 160 Recall@10 **0,881** / MRR@10 **0,745**; Spring 30 1,000/0,903;
+  Chunking-Regressionsset (29 Fragen) 0,966/**0,925**.
+- **Chunking Phase 2:** WP1 aktiv (Seitenbereiche); WP2 **Multi-Heading-Split aktiv**
+  (`kb.ingest.pdf-layout=true`, IBM 0,825/0,704 → 0,881/0,745); WP3 Budget 500 ohne
+  Gewinn, nicht aktiviert ([PDF-Qualität](docs/PDF-QUALITY.md)).
+- **Tests:** 329, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -156,19 +158,21 @@ bei PDFs zusätzlich `pages` mit `from`/`to`, in der UI als `S. 1764-1764`.
 `product` setzen (`db2`, `cics`, `cobol`, `zos`, `spring-boot`), damit Filter,
 Produktanker und Doc-Cap greifen.
 
-Aktuelle Messung (IBM 160, Hybrid, Top-10): **Recall 0,825 / MRR 0,705**, p95 130 ms;
-Spring 30: 1,000/0,903, p95 133 ms. Das Chunking-Regressionsset (29 Fragen zu Tabellen,
+Aktuelle Messung (IBM 160, Hybrid, Top-10): **Recall 0,881 / MRR 0,745**, p95 132 ms;
+Spring 30: 1,000/0,903, p95 132 ms. Das Chunking-Regressionsset (29 Fragen zu Tabellen,
 Code, Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings) liegt bei
-**0,966/0,834**, p95 169 ms. Der Spring-Rückgang gegenüber e5-small (0,933) ist ein
+**0,966/0,925**, p95 184 ms. Der Spring-Rückgang gegenüber e5-small (0,933) ist ein
 dokumentierter Tradeoff.
 
-Chunking-Phase 2: Seitenbereiche sind aktiv; Layout-Split und 500-Token-Budget blieben auf
-dem Db2-Subset keyword bei 0,911 → 0,910 bzw. 0,911 → 0,911 und sind nicht aktiviert. Aus
-Phase 2 wird kein Retrieval-Gewinn abgeleitet. Details:
+Chunking-Phase 2: Seitenbereiche sind aktiv; der **Multi-Heading-Split** ist Default
+(`kb.ingest.pdf-layout=true`) und hob IBM 160 von 0,825/0,704 auf **0,881/0,745** sowie
+den Chunking-MRR von 0,834 auf **0,925**. Der frühere Single-Heading-Split war flach
+(0,911 → 0,910); Budget 500 blieb ohne Gewinn (0,911 → 0,911). Details:
+[docs/PDF-QUALITY.md](docs/PDF-QUALITY.md),
 [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
 
 Chunking, Boilerplate-Filter, Layout-Extraktor und die Kategorie-Messwerte:
-[docs/SEARCH.md](docs/SEARCH.md#chunking-und-parser-phase-1).
+[docs/SEARCH.md](docs/SEARCH.md#chunking-und-parser-phase-12).
 
 Ranking, Filter, Tuning und Eval: [docs/SEARCH.md](docs/SEARCH.md).
 
@@ -228,7 +232,7 @@ kb:
   ingest:
     chunk-tokens: 350
     drop-boilerplate: true      # IBM-TOC/Notices/Index/Preface auslassen
-    pdf-layout: false           # Abschnittssplit; A/B 0,910, kein Gewinn
+    pdf-layout: true            # Multi-Heading-Split; Default, IBM 0,881/0,745
   rerank:
     enabled: false              # Cross-Encoder, gemessen negativ
   preflight:
@@ -259,7 +263,7 @@ mvn test
 mvn package
 ```
 
-326 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
+329 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
 neue Connectoren/Parser, Schema-Migration und Phase-2-A/B: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Bekannte Grenzen
@@ -270,10 +274,10 @@ neue Connectoren/Parser, Schema-Migration und Phase-2-A/B: [docs/DEVELOPMENT.md]
 - Confluence: REST v1, keine Anhänge/Bilder/Kommentare; exotische Makros werden entfernt.
 - AsciiDoc-Includes/Partials werden nicht aufgelöst; Git nur per HTTPS.
 - Spring-MRR 0,903 statt 0,933 mit e5-small (bewusster Tradeoff).
-- PDF-Layout-Extraktor ist experimentell und standardmäßig aus
-  (`kb.ingest.pdf-layout=false`); der Abschnittssplit aus Phase 2 blieb im Db2-Keyword-A/B
-  ohne Gewinn (0,911 → 0,910). Budget 500 ebenfalls ohne Gewinn (0,911 → 0,911); Default
-  bleibt 350.
+- PDF-Layout ist Default (`kb.ingest.pdf-layout=true`); der Multi-Heading-Split füllt
+  zuvor leere Abschnitte und hebt IBM 160 auf 0,881/0,745. Der frühere
+  Single-Heading-Split war flach (0,911 → 0,910); Budget 500 ebenfalls ohne Gewinn
+  (0,911 → 0,911), Default bleibt 350. Analyse: [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md).
 - Kein Scheduler im Prozess; Ingestion über `batch` oder guarded `kb_ingest`.
 - Keine Admin-UI, kein `jpackage`; die vorhandene Website ist read-only.
 

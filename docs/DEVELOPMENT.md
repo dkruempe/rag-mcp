@@ -6,7 +6,7 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 326 Tests)
+mvn test                    # kompletter Testlauf (derzeit 329 Tests)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 
@@ -58,7 +58,7 @@ Navigation, Copy-Buttons), die Seiten funktionieren auch ohne JavaScript.
 | Neuer Connector | `ingest/connector/`, `SourceKind`, `ConnectorRegistry` |
 | Neuer Parser | `ingest/parse/`, `ParserRegistry` |
 | Chunking/Heading-Logik | `ingest/chunk/StructureAwareChunker`, `HeadingPaths`; IBM-Boilerplate über `kb.ingest.drop-boilerplate` |
-| PDF-Layout | `ingest/parse/PdfLayoutExtractor`, `PdfBlock`, `PdfBlockKind`; opt-in über `kb.ingest.pdf-layout` |
+| PDF-Layout | `ingest/parse/PdfLayoutExtractor`, `PdfBlock`, `PdfBlockKind`; Default `kb.ingest.pdf-layout=true` |
 | Neues Suchsignal | `index/LuceneQueryFactory`, `LuceneSearchIndex`, `KbProperties.Search` |
 | Embedding/Modell | `embed/OnnxEmbeddingModel`, `EmbeddingService` |
 | Rerank | `rerank/`, `KbProperties.Rerank`, `SearchService` |
@@ -101,9 +101,10 @@ damit die Lucene-StoredFields die Seiten enthalten. Tests: `DatabaseBootstrapTes
 2. In `ParserRegistry` registrieren.
 3. `NormDoc`/`NormSection`/`NormBlock` liefern; Code-Blöcke nicht zerschneiden.
 4. Tests mit einer kleinen Fixture; bei PDFs `PdfOutlineParserTest` als Vorbild.
-5. Layout-Blöcke nur über `PdfLayoutExtractor` und `kb.ingest.pdf-layout` (Default aus)
-   einführen; der Extraktor ist experimentell, der Abschnittssplit (`NormBlock.Heading`)
-   wurde in Phase 2 gemessen und brachte keinen Gewinn.
+5. Layout-Blöcke laufen über `PdfLayoutExtractor` und `kb.ingest.pdf-layout` (Default
+   `true`); der Multi-Heading-Split (`NormBlock.Heading`) ist die erfolgreiche Phase-2-
+   Variante. Der frühere Single-Heading-Split war flach. Analyse:
+   [PDF-QUALITY.md](PDF-QUALITY.md).
 
 ## Chunking-Eval
 
@@ -119,52 +120,50 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.diagnostics=true
 ```
 
-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base): 0,966 Recall /
-0,834 MRR, p95 169 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
+Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
+0,966 Recall / 0,834 MRR, p95 169 ms. Aktuell mit Multi-Heading-Split:
+**0,966/0,925**, p95 184 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
 ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorien,
-Boilerplate-Filter und der opt-in Layout-Extraktor:
-[SEARCH.md](SEARCH.md#chunking-und-parser-phase-1), [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25).
+Boilerplate-Filter, Layout-Extraktor und die PDF-Analyse:
+[SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),
+[PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25),
+[PDF-QUALITY.md](PDF-QUALITY.md).
 
-### Phase-2-A/B (Db2-Subset)
+### Phase-2-A/B (Db2-Subset und voller IBM-Lauf)
 
 Das Db2-Subset besteht aus den 10 `product: db2`-Fragen des Chunking-Sets
-(`/tmp/opencode/q-db2-chunking.yaml`) und wird zuerst keyword gemessen. Nach jeder
+(`/tmp/opencode/q-db2-chunking.yaml`) und wurde zuerst keyword gemessen. Nach jeder
 Ingest-Änderung: neu ingestieren, `rebuild-index`, dann eval.
 
 ```bash
-# Baseline: 350 Token, Layout aus
+# Aktueller Pfad: Multi-Heading-Split (Default true)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
-  --kb.mode=eval --kb.eval.file=/tmp/opencode/q-db2-chunking.yaml \
-  --kb.eval.mode=keyword --kb.eval.top-k=10 \
-  --kb.eval.output-dir=data/eval/phase2-db2-keyword-base
-
-# WP2: Layout-Split
-KB_HOME=./data java -jar target/kb.jar \
-  --spring.config.additional-location=file:examples/ibm-manuals.yml \
-  --kb.mode=batch --kb.source=ibm-db2 --kb.full-rescan=true --kb.ingest.pdf-layout=true
+  --kb.mode=batch --kb.full-rescan=true --kb.ingest.pdf-layout=true
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
-  --kb.mode=eval --kb.eval.file=/tmp/opencode/q-db2-chunking.yaml \
-  --kb.eval.mode=keyword --kb.eval.top-k=10 \
-  --kb.eval.output-dir=data/eval/phase2-db2-keyword-layout2
+  --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml \
+  --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+  --kb.eval.output-dir=data/eval/layout-all-chunking
 
-# WP3: Budget 500
+# Rollback: Single-Heading-Split war 0,911 → 0,910 (Db2, keyword)
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.full-rescan=true --kb.ingest.pdf-layout=false
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+
+# WP3: Budget 500 (verworfen)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch --kb.source=ibm-db2 --kb.full-rescan=true --kb.ingest.chunk-tokens=500
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
-KB_HOME=./data java -jar target/kb.jar \
-  --spring.config.additional-location=file:examples/ibm-manuals.yml \
-  --kb.mode=eval --kb.eval.file=/tmp/opencode/q-db2-chunking.yaml \
-  --kb.eval.mode=keyword --kb.eval.top-k=10 \
-  --kb.eval.output-dir=data/eval/phase2-db2-500-keyword
 ```
 
-Ergebnis: Baseline 0,911; Layout-Split 0,910; Budget 500 0,911. Kein Gewinn, also kein
-Hybrid-Lauf und keine Flag-Änderung. Danach mit `pdf-layout=false` und
-`chunk-tokens=350` neu ingestieren und `rebuild-index`.
+Ergebnis: Single-Heading-Split 0,910 (Db2 keyword); **Multi-Heading-Split 0,966/0,925**
+(Chunking 29, hybrid); Budget 500 0,911 (Db2 keyword). Der Multi-Heading-Split ist Default,
+WP3 nicht. Danach mit `pdf-layout=true` und `chunk-tokens=350` neu ingestieren und
+`rebuild-index`.
 
 ## Tests
 
@@ -172,7 +171,7 @@ Hybrid-Lauf und keine Flag-Änderung. Danach mit `pdf-layout=false` und
 |---|---|
 | Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory |
 | Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v2 inkl. Backfill (`DatabaseBootstrapTest`) |
-| PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Heading-Split und Fallback |
+| PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Multi-Heading-Split (mehrere Starts pro Seite), Text vor dem ersten Heading und Fallback. |
 | Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks, Seitenfelder im Hit |
 | Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, Digest |
 | MCP | Tool-Handler, Contract-Tests (`pages` vorhanden/`null`), Citation-Auflösung |
@@ -197,10 +196,12 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
 - Runde 3: Heading-Vektor-Rerank (0,668).
 - Runde 4: e5-base + Produktanker (0,705), Cross-Encoder negativ.
 - Phase 1 Chunking/Parser: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter, Layout-Extraktor
-  (opt-in, neutral); Details in [PLAN.md Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
-- Phase 2 Chunking/Parser: WP1 Chunk-Seitenbereiche aktiv (Schema v2, 27 781/28 613 Chunks);
-  WP2 Layout-Split (0,911 → 0,910) und WP3 Budget 500 (0,911 → 0,911) ohne Gewinn, nicht
-  aktiviert; Details in [PLAN.md Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25).
+  (später Default); Details in [PLAN.md Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
+- Phase 2 Chunking/Parser: WP1 Chunk-Seitenbereiche aktiv (Schema v2, 26 785/27 617 Chunks);
+  WP2 **Multi-Heading-Split aktiv** (IBM 0,881/0,745, Chunking MRR 0,925); der frühere
+  Single-Heading-Split war flach (0,911 → 0,910), WP3 Budget 500 ohne Gewinn. Details in
+  [PLAN.md Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25) und
+  [PDF-QUALITY.md](PDF-QUALITY.md).
 
 Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.
 

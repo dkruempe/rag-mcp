@@ -1,0 +1,218 @@
+# PDF-Qualität: IBM-Handbücher und der Layout-Split
+
+**Stand:** 2026-10-25
+**Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
+**Status:** behoben und aktiv (Multi-Heading-Split, `kb.ingest.pdf-layout=true`)
+
+## 1. Frage
+
+Warum lagen 28 von 160 IBM-Fragen außerhalb der Top-10, obwohl das richtige Handbuch
+meist gefunden wurde – und warum traf dieselbe Pipeline bei Spring fast alles?
+
+## 2. Analyse vor dem Fix
+
+Basis: IBM 160, Hybrid, Top-10, Stand vor `5a0169a` (`data/eval/analysis-current`).
+
+### Rangverteilung IBM 160
+
+| Rang | Fragen |
+|---|---|
+| 1 | 104 |
+| 2 | 9 |
+| 3 | 5 |
+| 4 | 2 |
+| 5 | 5 |
+| 6 | 3 |
+| 8 | 3 |
+| 10 | 1 |
+| Miss | 28 |
+
+Das sind **104/160 Top-1**, aber **28 Misses**. Die Ränge 7 und 9 kamen nicht vor.
+Der Fehler lag nicht beim Dokument-Recall:
+
+- **27 von 28 Misses** hatten das **Gold-Dokument in den Top-10**.
+- **0 von 28 Misses** hatten den **Gold-Abschnitt in den Top-10**.
+
+### Die leeren Abschnitte
+
+- **13 von 28 Misses** hatten den Gold-Abschnitt im Index, aber mit **null Chunks**.
+- Ursache: Die seitenweise Outline-Zuordnung gab die **ganze Seite** an den **tiefsten
+  bzw. letzten** Outline-Abschnitt. Geschwister-Abschnitte, die auf derselben Seite
+  begannen, blieben leer.
+- Ohne Chunk gibt es keinen Kandidaten; kein Ranking-Signal kann den Abschnitt dann in
+  die Top-10 holen.
+
+### Warum Spring leichter ist
+
+| | Spring | IBM |
+|---|---|---|
+| Korpus | 89 kurze AsciiDoc-Seiten | 23 PDFs, hunderte Abschnitte pro Handbuch |
+| Struktur | saubere Ein-Heading-Abschnitte | seitenweise Outline-Zuordnung, viele Geschwister pro Seite |
+| Text | lexikalische Überlappung mit der Frage | lange Fließtexte, Tabellen, Code |
+| Gold | eindeutig | überlappende Handbücher (Language Reference vs. Programming Guide) |
+| Fragen | überwiegend lexikalisch | semantische Fragen ohne technischen Begriff |
+
+Die 28 IBM-Misses waren damit überwiegend **Abschnitts- und Chunking-Fehler**, keine
+Dokument-Recall-Fehler.
+
+## 3. Ursache
+
+1. Der **Layout-Parser war standardmäßig aus** (`kb.ingest.pdf-layout=false`). Ohne
+   Font-/Positionsdaten blieb nur die grobe Seitenzuordnung.
+2. Der erste Split-Versuch teilte eine Seite nur am **tiefsten** passenden Heading. Das
+   änderte die Zuordnung kaum: Die Seite ging weiterhin an einen Abschnitt, die
+   Geschwister blieben leer. Der Db2-Keyword-A/B blieb dadurch flach
+   (**0,911 → 0,910**).
+3. Leere Abschnitte sind im Retrieval unsichtbar. Das erklärt, warum das Gold-Dokument
+   in den Top-10 lag, der Gold-Abschnitt aber nie.
+
+## 4. Fix (aktiv, Commit `5a0169a`)
+
+- **Layout-Parser standardmäßig an:** `kb.ingest.pdf-layout=true`.
+- **Multi-Heading-Split:** Eine Seite wird an **jedem** Outline-Heading geteilt, das auf
+  ihr beginnt – nicht nur am tiefsten. Der Text vor dem ersten Heading geht an den
+  **vorherigen** Abschnitt. Damit füllen sich die bisher leeren Leaf-Abschnitte.
+- **Seitenbereiche:** Die Section-Seiten fließen in `chunk.page_from/page_to`
+  (Schema v2, bereits mit `d39c3bc` eingeführt). Bestand: **27 617 Chunks**, davon
+  **26 785 mit Seitenmetadaten**.
+- **Kein neues Modell, keine Gewichtsänderung.** Der Gewinn kommt aus vollständigeren
+  Abschnitten, nicht aus einem anderen Ranking.
+
+## 5. Ergebnis (2026-10-25, Hybrid, Top-10)
+
+### IBM 160
+
+| Metrik | Wert |
+|---|---|
+| Recall@10 | **0,881** |
+| MRR@10 | **0,745** |
+| Recall@10 (strict Substring) | 0,856 |
+| MRR@10 (strict Substring) | 0,728 |
+| p50 | 63 ms |
+| p95 warm | 132 ms |
+| Warmup (separat) | 5,75 s |
+| Citation resolvable | 100 % (141/141) |
+
+| Kategorie | Fragen | Recall@10 | MRR@10 |
+|---|---|---|---|
+| identifier | 48 | 0,958 | 0,850 |
+| en-natural | 82 | 0,854 | 0,688 |
+| de-paraphrase | 30 | 0,833 | 0,735 |
+
+| Produkt | Fragen | Recall@10 | MRR@10 |
+|---|---|---|---|
+| db2 | 53 | 0,887 | 0,804 |
+| cics | 43 | 0,953 | 0,764 |
+| cobol | 32 | 0,781 | 0,557 |
+| zos | 32 | 0,875 | 0,812 |
+
+### Chunking-Set (29 Fragen)
+
+| Metrik | Wert |
+|---|---|
+| Recall@10 | **0,966** |
+| MRR@10 | **0,925** |
+
+| Kategorie | Fragen | Recall@10 | MRR@10 |
+|---|---|---|---|
+| table | 7 | 1,000 | 1,000 |
+| code | 6 | 1,000 | 1,000 |
+| error | 4 | 1,000 | 0,833 |
+| multi-page | 5 | 0,800 | 0,800 |
+| syntax | 6 | 1,000 | 1,000 |
+| heading | 1 | 1,000 | 0,500 |
+
+### Spring 30
+
+| Metrik | Wert |
+|---|---|
+| Recall@10 | 1,000 |
+| MRR@10 | 0,903 |
+| p95 warm | 132 ms |
+
+Spring bleibt unverändert. Der Korpus ist strukturell sauber; der Fix wirkt dort nicht.
+
+### Vergleich
+
+| Korpus | vorher | nachher |
+|---|---|---|
+| IBM 160 | 0,825 / 0,704 | **0,881 / 0,745** |
+| Chunking 29 | 0,966 / 0,834 | 0,966 / **0,925** |
+| Spring 30 | 1,000 / 0,903 | 1,000 / 0,903 |
+
+`mvn test`: **329 Tests, 0 Fehler**. Die Rohberichte liegen unter
+`data/eval/layout-all-ibm`, `data/eval/layout-all-chunking` und `data/eval/layout-all-spring`.
+
+## 6. Verworfene Varianten
+
+Diese Varianten bleiben dokumentiert, werden aber **nicht** als Gewinn behauptet:
+
+| Variante | Messung | Entscheidung |
+|---|---|---|
+| Nur am tiefsten Heading splitten | Db2-Keyword 0,911 → 0,910; flach | verworfen, durch Multi-Heading-Split ersetzt |
+| Doc-scoped Vektor-Rerank | IBM-MRR fiel auf ca. **0,556** bei aggressiver Promotion | zurückgenommen/deaktiviert |
+| Heading-Kontext-Embeddings (`kb.embedding.heading-context`) | Db2 10 Fragen 0,835 → 0,844; 53 Fragen 0,783 → **0,775** | Gate verfehlt, Default `false` |
+| 500-Token-Chunks | Db2-Keyword 0,911 → 0,911 | kein Gewinn, Default bleibt 350 |
+| Reine Linien-Heuristiken für Tabellen/Code/Abschnitte | Db2-Hybrid 0,835 → 0,810 | verworfen |
+
+Wichtig: Der alte Satz „Layout-Split ist flach“ gilt nur für den **Single-Heading-Split**.
+Der **Multi-Heading-Split** ist die erfolgreiche Variante.
+
+## 7. Nächste Hebel
+
+- **COBOL bleibt schwach** (0,781/0,557): Gold und Top-1 liegen oft in verschiedenen
+  Handbüchern (Language Reference vs. Programming Guide). Der Heading-Rerank wirkt nur
+  innerhalb eines Dokuments.
+- **Semantische Fragen ohne Fachbegriff** (z. B. „jede Zeile löschen“ → `TRUNCATE`)
+  bleiben schwer; Glossar und Produktanker helfen nur bei bekannten Begriffen.
+- **`multi-page`** (0,800/0,800) und die einzelne `heading`-Frage (MRR 0,500) sind die
+  nächsten Struktur-Baustellen, aber klein.
+- **Kein weiterer Layout-Split an diesem Parser.** Der nächste sinnvolle Hebel ist ein
+  anderes Embedding/Chunking oder eine bessere Gold-Bereinigung, nicht noch mehr
+  Seitensplitting.
+
+## 8. Reproduktion
+
+```bash
+# 1) Alle IBM-Quellen mit Layout-Parser neu ingestieren (Default ist bereits true)
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.full-rescan=true --kb.ingest.pdf-layout=true
+
+# 2) Lucene aus Derby neu bauen (Seitenbereiche sichtbar machen)
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+
+# 3) IBM 160
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm.yaml \
+  --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+  --kb.eval.output-dir=data/eval/layout-all-ibm
+
+# 4) Chunking-Set (29)
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml \
+  --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+  --kb.eval.output-dir=data/eval/layout-all-chunking
+
+# 5) Spring 30
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+  --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions.yaml \
+  --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+  --kb.eval.output-dir=data/eval/layout-all-spring
+```
+
+Vor dem Re-Ingest ein Derby-Backup ziehen (`scripts/kb-backup.sh`); der Daemon muss
+gestoppt sein. Rollback: `--kb.ingest.pdf-layout=false`, Neu-Ingest mit
+`--kb.full-rescan=true`, `--kb.mode=rebuild-index`.
+
+## 9. Commits
+
+| Commit | Inhalt |
+|---|---|
+| `5a0169a` | Multi-Heading-Split, Layout-Parser als Default |
+| `d39c3bc` | Schema v2 mit `chunk.page_from/page_to` |
+| `e3c3688` | Chunking-Set und Boilerplate-Filter |
+| `1e00af3` | Doku zum Heading-Kontext-Embedding (negativ) |
