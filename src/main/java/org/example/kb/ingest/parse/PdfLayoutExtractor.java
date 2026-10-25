@@ -1,0 +1,1029 @@
+package org.example.kb.ingest.parse;
+
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * Layout-aware block extractor for text-based PDFs.
+ *
+ * <p>PDF text extraction normally loses the information that distinguishes a
+ * paragraph from a table cell, a heading from body text or a code sample from
+ * prose. This class keeps the geometry of every glyph long enough to rebuild
+ * visual lines and then groups those lines into coarse blocks. It is a
+ * standalone component: it does not modify {@code NormDoc}, does not use the
+ * PDF outline and has no Spring dependency.</p>
+ *
+ * <h2>Pipeline</h2>
+ * <ol>
+ *   <li>{@link #extract(byte[])} / {@link #extract(PDDocument)} collects
+ *       {@link TextPosition}s per page, groups them into lines by baseline
+ *       ({@value #LINE_Y_TOLERANCE} pt tolerance), sorts each line by x and
+ *       rebuilds its text. Wide horizontal gaps are kept as runs of spaces,
+ *       ordinary word gaps become a single space, and leading indentation is
+ *       preserved.</li>
+ *   <li>{@link #classify(List)} computes the weighted body font size and the
+ *       median line height of the document, then walks the pages in reading
+ *       order and emits {@link PdfBlock}s. Tables, headings, code and lists are
+ *       detected before prose so that prose never swallows their lines.</li>
+ * </ol>
+ *
+ * <h2>Deliberate limits</h2>
+ * <ul>
+ *   <li>No cross-page block merging. Running headers/footers are not removed:
+ *       they stay in the model (usually as {@link PdfBlockKind#PROSE}) so that
+ *       a later step can decide what to do with them.</li>
+ *   <li>Lines are grouped purely by y. Two newspaper-style columns whose
+ *       baselines coincide will therefore be joined into one line; the current
+ *       parser's target manuals are single-column.</li>
+ *   <li>Table columns are inferred from runs of two or more spaces in the
+ *       reconstructed line plus x/width consistency across consecutive rows,
+ *       because {@link PdfLine} intentionally carries only aggregate geometry.
+ *       Cells that are not separated by such a gap, or tables whose rows wrap,
+ *       are not recognised.</li>
+ *   <li>Heading hierarchy is not produced. The existing outline parser owns
+ *       levels; this class only marks a line as {@link PdfBlockKind#HEADING}.</li>
+ *   <li>Scanned pages simply have no lines. Callers decide whether that is
+ *       fatal.</li>
+ * </ul>
+ *
+ * <p>Stateless and therefore safe to reuse between threads. Passwords and
+ * encrypted PDFs are not handled specially; PDFBox's normal loading rules
+ * apply.</p>
+ */
+public final class PdfLayoutExtractor {
+
+    /** Baselines within this distance belong to the same visual line. */
+    static final float LINE_Y_TOLERANCE = 2.0f;
+
+    /** A line this much larger than the body median is a heading candidate. */
+    static final float HEADING_SIZE_DELTA = 1.5f;
+
+    /** Consecutive heading lines may differ by at most this size. */
+    private static final float HEADING_SIZE_TOLERANCE = 0.75f;
+
+    /** Wrapped headings are merged when their baseline gap stays this tight. */
+    private static final float HEADING_MERGE_GAP_FACTOR = 1.6f;
+
+    /** A paragraph break occurs when the baseline gap exceeds this multiple. */
+    static final double PARAGRAPH_GAP_FACTOR = 1.4;
+
+    /** Code lines are grouped despite slightly larger gaps than prose. */
+    private static final double CODE_GAP_FACTOR = 1.9;
+
+    /** Table rows must not be further apart than this multiple. */
+    private static final double TABLE_GAP_FACTOR = 2.2;
+
+    /** Approximate cell starts this close are treated as the same column. */
+    static final float TABLE_X_TOLERANCE = 3.0f;
+
+    /** Wider runs of spaces are treated as a cell boundary. */
+    private static final Pattern CELL_SEPARATOR = Pattern.compile("\\s{2,}");
+
+    private static final int MAX_GAP_SPACES = 24;
+
+    private static final int MAX_HEADING_LENGTH = 140;
+
+    private static final int MAX_BOLD_HEADING_LENGTH = 90;
+
+    private static final int MAX_BOLD_HEADING_WORDS = 10;
+
+    private static final Pattern HAS_LETTER = Pattern.compile("\\p{L}");
+
+    private static final Pattern HEADING_END_PUNCTUATION = Pattern.compile("[.,;:]$");
+
+    private static final Pattern FOOTER_LIKE = Pattern.compile("^\\d{1,5}\\s+\\p{L}");
+
+    private static final Pattern TOC_LIKE = Pattern.compile("(?:\\.{3,}|\\s{2,}\\d{1,5})$");
+
+    private static final Pattern BULLET = Pattern.compile(
+            "^(?:[\\u2022\\u25AA\\u25CF\\u2023\\u2043\\u00B7\\u2024\\u25E6]|[-*\\u2013\\u2014](?=\\s))");
+
+    private static final Pattern NUMBERED = Pattern.compile(
+            "^(?:\\(?\\d{1,3}[.)]|\\(?[a-zA-Z][.)])\\s+");
+
+    private static final Pattern INDENTED_CODE_SIGNAL = Pattern.compile("[(){};=]");
+
+    private static final Pattern CODE_KEYWORD = Pattern.compile(
+            "(?i)^(?:select|insert|update|delete|create|alter|drop|lock|grant|revoke"
+                    + "|begin|end|declare|if|else|elseif|for|while|repeat|return"
+                    + "|public|private|protected|class|interface|enum|record|def|function"
+                    + "|import|package|var|let|const|call|exec|execute|print|echo)\\b.*");
+
+    private static final Pattern CAPTION = Pattern.compile(
+            "(?i)^(?:figure|fig\\.|table|listing)\\s+\\d+[.:]?\\s+\\S.*");
+
+    public PdfLayoutExtractor() {
+    }
+
+    // ------------------------------------------------------------------
+    // Extraction
+    // ------------------------------------------------------------------
+
+    /**
+     * Extracts every page of a PDF held in memory.
+     *
+     * @param pdf raw PDF bytes
+     * @return pages with 1-based page numbers in document order
+     * @throws IOException if PDFBox cannot read the document
+     */
+    public List<PdfPage> extract(byte[] pdf) throws IOException {
+        Objects.requireNonNull(pdf, "pdf");
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return extract(document);
+        }
+    }
+
+    /**
+     * Extracts every page of an already loaded document. The document is not
+     * closed by this method.
+     *
+     * @param document PDFBox document
+     * @return pages with 1-based page numbers in document order
+     * @throws IOException if PDFBox cannot read the document
+     */
+    public List<PdfPage> extract(PDDocument document) throws IOException {
+        Objects.requireNonNull(document, "document");
+        return extract(document, 1, document.getNumberOfPages());
+    }
+
+    /**
+     * Extracts a page range. Page numbers in the result are the real,
+     * 1-based document page numbers, not offsets into the range.
+     *
+     * @param pdf       raw PDF bytes
+     * @param firstPage first page to extract, 1-based
+     * @param lastPage  last page to extract, inclusive
+     * @return pages in document order; empty if the range does not intersect
+     *         the document
+     * @throws IOException if PDFBox cannot read the document
+     */
+    public List<PdfPage> extract(byte[] pdf, int firstPage, int lastPage) throws IOException {
+        Objects.requireNonNull(pdf, "pdf");
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return extract(document, firstPage, lastPage);
+        }
+    }
+
+    /**
+     * Extracts a page range from an already loaded document. The document is
+     * not closed by this method.
+     *
+     * @param document  PDFBox document
+     * @param firstPage first page to extract, 1-based
+     * @param lastPage  last page to extract, inclusive
+     * @return pages in document order; empty if the range does not intersect
+     *         the document
+     * @throws IOException if PDFBox cannot read the document
+     */
+    public List<PdfPage> extract(PDDocument document, int firstPage, int lastPage)
+            throws IOException {
+        Objects.requireNonNull(document, "document");
+        int pageCount = document.getNumberOfPages();
+        int from = Math.max(1, firstPage);
+        int to = Math.min(pageCount, lastPage);
+        if (pageCount < 1 || from > to) {
+            return List.of();
+        }
+
+        Collector collector = new Collector(from);
+        collector.setSortByPosition(true);
+        collector.setStartPage(from);
+        collector.setEndPage(to);
+        collector.getText(document);
+        return collector.pages();
+    }
+
+    /**
+     * Convenience method: extract and classify in one call.
+     *
+     * @param pdf raw PDF bytes
+     * @return blocks in document order
+     * @throws IOException if PDFBox cannot read the document
+     */
+    public List<PdfBlock> extractBlocks(byte[] pdf) throws IOException {
+        return classify(extract(pdf));
+    }
+
+    /**
+     * Convenience method: extract and classify every page of a loaded
+     * document.
+     *
+     * @param document PDFBox document, not closed
+     * @return blocks in document order
+     * @throws IOException if PDFBox cannot read the document
+     */
+    public List<PdfBlock> extractBlocks(PDDocument document) throws IOException {
+        return classify(extract(document));
+    }
+
+    /**
+     * Collects glyphs per page while letting PDFBox drive page traversal.
+     */
+    private static final class Collector extends PDFTextStripper {
+
+        private final int firstPage;
+        private final List<PdfPage> pages = new ArrayList<>();
+        private List<TextPosition> current;
+        private int currentPage;
+
+        private Collector(int firstPage) throws IOException {
+            this.firstPage = firstPage;
+        }
+
+        @Override
+        protected void startPage(PDPage page) throws IOException {
+            super.startPage(page);
+            currentPage = firstPage + pages.size();
+            current = new ArrayList<>();
+        }
+
+        @Override
+        protected void endPage(PDPage page) throws IOException {
+            if (current != null) {
+                pages.add(new PdfPage(currentPage, toLines(current, currentPage)));
+            }
+            current = null;
+            super.endPage(page);
+        }
+
+        @Override
+        protected void processTextPosition(TextPosition text) {
+            if (text != null && current != null) {
+                current.add(text);
+            }
+            super.processTextPosition(text);
+        }
+
+        private List<PdfPage> pages() {
+            return List.copyOf(pages);
+        }
+    }
+
+    /**
+     * Groups glyphs by baseline and reconstructs the line text.
+     */
+    private static List<PdfLine> toLines(List<TextPosition> positions, int page) {
+        if (positions == null || positions.isEmpty()) {
+            return List.of();
+        }
+        List<TextPosition> sorted = new ArrayList<>(positions.size());
+        for (TextPosition position : positions) {
+            if (position != null && position.getUnicode() != null) {
+                sorted.add(position);
+            }
+        }
+        if (sorted.isEmpty()) {
+            return List.of();
+        }
+        sorted.sort(Comparator
+                .comparingDouble(TextPosition::getYDirAdj)
+                .thenComparingDouble(TextPosition::getXDirAdj));
+
+        List<PdfLine> lines = new ArrayList<>();
+        int start = 0;
+        double baseline = sorted.get(0).getYDirAdj();
+        for (int i = 1; i <= sorted.size(); i++) {
+            boolean boundary = i == sorted.size()
+                    || Math.abs(sorted.get(i).getYDirAdj() - baseline) > LINE_Y_TOLERANCE;
+            if (boundary) {
+                PdfLine line = toLine(sorted.subList(start, i), page);
+                if (line != null && !line.text().isBlank()) {
+                    lines.add(line);
+                }
+                if (i < sorted.size()) {
+                    start = i;
+                    baseline = sorted.get(i).getYDirAdj();
+                }
+            }
+        }
+        return List.copyOf(lines);
+    }
+
+    private static PdfLine toLine(List<TextPosition> glyphs, int page) {
+        if (glyphs.isEmpty()) {
+            return null;
+        }
+        List<TextPosition> ordered = new ArrayList<>(glyphs);
+        ordered.sort(Comparator.comparingDouble(TextPosition::getXDirAdj));
+
+        StringBuilder raw = new StringBuilder();
+        double previousEnd = Double.NEGATIVE_INFINITY;
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+
+        for (TextPosition glyph : ordered) {
+            String unicode = glyph.getUnicode();
+            if (unicode == null || unicode.isEmpty()) {
+                continue;
+            }
+            unicode = unicode.replace('\u00A0', ' ').replace('\t', ' ');
+            double startX = glyph.getXDirAdj();
+            double endX = startX + Math.max(0, glyph.getWidthDirAdj());
+
+            if (previousEnd > Double.NEGATIVE_INFINITY
+                    && !unicode.isEmpty()
+                    && !Character.isWhitespace(unicode.charAt(0))
+                    && !endsWithSpace(raw)) {
+                double gap = startX - previousEnd;
+                double fontSize = Math.max(0.5, glyph.getFontSizeInPt());
+                double spaceWidth = Math.max(0.5, fontSize * 0.5);
+                if (gap > spaceWidth * 0.6) {
+                    int spaces = (int) Math.round(gap / spaceWidth);
+                    spaces = Math.max(1, Math.min(MAX_GAP_SPACES, spaces));
+                    raw.append(" ".repeat(spaces));
+                } else if (gap > fontSize * 0.18) {
+                    raw.append(' ');
+                }
+            }
+
+            raw.append(unicode);
+            previousEnd = Math.max(previousEnd, endX);
+            minX = Math.min(minX, startX);
+            maxX = Math.max(maxX, endX);
+        }
+
+        if (raw.isEmpty() || minX == Double.POSITIVE_INFINITY) {
+            return null;
+        }
+        String text = cleanLineText(raw.toString());
+        if (text.isBlank()) {
+            return null;
+        }
+
+        return new PdfLine(
+                text,
+                (float) minX,
+                (float) ordered.get(0).getYDirAdj(),
+                (float) Math.max(0, maxX - minX),
+                dominantFontSize(ordered),
+                dominantStyle(ordered, true),
+                dominantStyle(ordered, false),
+                page);
+    }
+
+    private static boolean endsWithSpace(StringBuilder text) {
+        return text.length() > 0 && text.charAt(text.length() - 1) == ' ';
+    }
+
+    /**
+     * Keeps leading indentation and table-cell gaps, but removes trailing
+     * whitespace and control characters.
+     */
+    private static String cleanLineText(String raw) {
+        String value = raw
+                .replace('\u2028', ' ')
+                .replace('\u2029', ' ')
+                .replace('\f', ' ')
+                .replace('\u000B', ' ');
+        return value.stripTrailing();
+    }
+
+    private static float dominantFontSize(List<TextPosition> glyphs) {
+        Map<Float, Integer> weights = new HashMap<>();
+        for (TextPosition glyph : glyphs) {
+            float size = Math.round(glyph.getFontSizeInPt() * 10f) / 10f;
+            weights.merge(size, Math.max(1, glyph.getUnicode().length()), Integer::sum);
+        }
+        return heaviest(weights, 0f);
+    }
+
+    /**
+     * @param bold {@code true} to look for bold names, {@code false} for
+     *             monospaced names
+     */
+    private static boolean dominantStyle(List<TextPosition> glyphs, boolean bold) {
+        Map<Boolean, Integer> weights = new HashMap<>();
+        for (TextPosition glyph : glyphs) {
+            String name = glyph.getFont() == null ? "" : glyph.getFont().getName();
+            boolean match = bold ? isBoldFont(name) : isMonospacedFont(name);
+            weights.merge(match, Math.max(1, glyph.getUnicode().length()), Integer::sum);
+        }
+        int matching = weights.getOrDefault(Boolean.TRUE, 0);
+        int total = matching + weights.getOrDefault(Boolean.FALSE, 0);
+        return total > 0 && matching * 2 > total;
+    }
+
+    private static float heaviest(Map<Float, Integer> weights, float fallback) {
+        float best = fallback;
+        int bestWeight = -1;
+        for (Map.Entry<Float, Integer> entry : weights.entrySet()) {
+            if (entry.getValue() > bestWeight) {
+                best = entry.getKey();
+                bestWeight = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    static boolean isBoldFont(String fontName) {
+        if (fontName == null) {
+            return false;
+        }
+        String name = fontName.toLowerCase(Locale.ROOT);
+        return name.contains("bold")
+                || name.contains("black")
+                || name.contains("heavy")
+                || name.contains("semibold")
+                || name.contains("demi");
+    }
+
+    static boolean isMonospacedFont(String fontName) {
+        if (fontName == null) {
+            return false;
+        }
+        String name = fontName.toLowerCase(Locale.ROOT);
+        return name.contains("mono")
+                || name.contains("courier")
+                || name.contains("consolas")
+                || name.contains("menlo")
+                || name.contains("inconsolata")
+                || name.contains("lucida console")
+                || name.contains("lucidaconsole");
+    }
+
+    // ------------------------------------------------------------------
+    // Classification
+    // ------------------------------------------------------------------
+
+    /**
+     * Classifies extracted lines into layout blocks.
+     *
+     * <p>Deterministic and free of I/O. Input order is preserved; lines are
+     * expected to be in reading order, as produced by
+     * {@link #extract(PDDocument)}.</p>
+     *
+     * @param pages extracted pages, may be {@code null}
+     * @return blocks in document order, never {@code null}
+     */
+    public List<PdfBlock> classify(List<PdfPage> pages) {
+        if (pages == null || pages.isEmpty()) {
+            return List.of();
+        }
+        Stats stats = stats(pages);
+        List<PdfBlock> blocks = new ArrayList<>();
+
+        for (PdfPage page : pages) {
+            if (page == null || page.lines().isEmpty()) {
+                continue;
+            }
+            List<PdfLine> lines = page.lines();
+            int index = 0;
+            while (index < lines.size()) {
+                PdfLine line = lines.get(index);
+                if (TextNormalizer.normalizeProse(line.text()).isEmpty()) {
+                    index++;
+                    continue;
+                }
+
+                int tableEnd = tableEnd(lines, index, stats);
+                if (tableEnd >= index) {
+                    blocks.add(block(PdfBlockKind.TABLE, lines, index, tableEnd, true));
+                    index = tableEnd + 1;
+                    continue;
+                }
+
+                if (isHeading(line, stats)) {
+                    int headingEnd = headingEnd(lines, index, stats);
+                    blocks.add(block(PdfBlockKind.HEADING, lines, index, headingEnd, false));
+                    index = headingEnd + 1;
+                    continue;
+                }
+
+                if (isCodeLine(line)) {
+                    int codeEnd = codeEnd(lines, index, stats);
+                    blocks.add(block(PdfBlockKind.CODE, lines, index, codeEnd, true));
+                    index = codeEnd + 1;
+                    continue;
+                }
+
+                if (listItem(line) != null) {
+                    int listEnd = listEnd(lines, index, stats);
+                    blocks.add(listBlock(lines, index, listEnd));
+                    index = listEnd + 1;
+                    continue;
+                }
+
+                if (isCaption(line, stats)) {
+                    blocks.add(new PdfBlock(
+                            PdfBlockKind.CAPTION,
+                            TextNormalizer.normalizeProse(line.text()),
+                            line.page(), line.page()));
+                    index++;
+                    continue;
+                }
+
+                int proseEnd = proseEnd(lines, index, stats);
+                blocks.add(block(PdfBlockKind.PROSE, lines, index, proseEnd, false));
+                index = proseEnd + 1;
+            }
+        }
+        return List.copyOf(blocks);
+    }
+
+    private static PdfBlock block(
+            PdfBlockKind kind, List<PdfLine> lines, int from, int to, boolean keepLineBreaks) {
+        StringBuilder joined = new StringBuilder();
+        for (int i = from; i <= to; i++) {
+            if (joined.length() > 0) {
+                joined.append(keepLineBreaks ? '\n' : ' ');
+            }
+            joined.append(lines.get(i).text().stripTrailing());
+        }
+        String text = keepLineBreaks
+                ? TextNormalizer.normalizeBlock(joined.toString())
+                : TextNormalizer.normalizeProse(joined.toString());
+        return new PdfBlock(
+                kind,
+                text,
+                lines.get(from).page(),
+                lines.get(to).page());
+    }
+
+    // ------------------------------------------------------------------
+    // Table detection
+    // ------------------------------------------------------------------
+
+    /**
+     * @return index of the last row of the table starting at {@code start}, or
+     *         {@code -1} if this line does not start a usable table
+     */
+    private int tableEnd(List<PdfLine> lines, int start, Stats stats) {
+        if (!isTableRow(lines.get(start))) {
+            return -1;
+        }
+        int end = start;
+        while (end + 1 < lines.size()) {
+            PdfLine current = lines.get(end);
+            PdfLine next = lines.get(end + 1);
+            if (!isTableRow(next)) {
+                break;
+            }
+            double gap = next.y() - current.y();
+            double limit = TABLE_GAP_FACTOR * stats.medianLineHeight();
+            if (gap > Math.max(limit, TABLE_GAP_FACTOR * Math.max(current.fontSize(), next.fontSize()))) {
+                break;
+            }
+            end++;
+        }
+        if (end == start) {
+            return -1;
+        }
+        if (!columnsLookAligned(lines.subList(start, end + 1))) {
+            return -1;
+        }
+        return end;
+    }
+
+    /**
+     * A table row has at least three cells separated by two or more spaces.
+     */
+    private static boolean isTableRow(PdfLine line) {
+        if (line == null || line.text().isBlank()) {
+            return false;
+        }
+        return cells(line).size() >= 3;
+    }
+
+    /**
+     * Compares approximated cell starts across consecutive rows. If exact
+     * starts cannot be recovered (proportional fonts), an identical cell
+     * count and an identical left edge are accepted as table structure.
+     */
+    private static boolean columnsLookAligned(List<PdfLine> rows) {
+        int minCells = Integer.MAX_VALUE;
+        float minX = Float.MAX_VALUE;
+        float maxX = Float.NEGATIVE_INFINITY;
+        boolean sameCellCount = true;
+        int firstCount = -1;
+
+        for (PdfLine row : rows) {
+            List<Cell> cells = cells(row);
+            if (cells.isEmpty()) {
+                return false;
+            }
+            if (firstCount < 0) {
+                firstCount = cells.size();
+            } else if (firstCount != cells.size()) {
+                sameCellCount = false;
+            }
+            minCells = Math.min(minCells, cells.size());
+            minX = Math.min(minX, row.x());
+            maxX = Math.max(maxX, row.x());
+        }
+        if (minCells < 3) {
+            return false;
+        }
+
+        int alignedColumns = 0;
+        for (int column = 0; column < minCells; column++) {
+            float min = Float.MAX_VALUE;
+            float max = Float.NEGATIVE_INFINITY;
+            for (PdfLine row : rows) {
+                float start = cellStartX(row, cells(row).get(column));
+                min = Math.min(min, start);
+                max = Math.max(max, start);
+            }
+            if (max - min <= TABLE_X_TOLERANCE) {
+                alignedColumns++;
+            }
+        }
+        if (alignedColumns >= 3) {
+            return true;
+        }
+        return sameCellCount && maxX - minX <= TABLE_X_TOLERANCE;
+    }
+
+    /**
+     * Approximates a cell's x position from its character offset. The
+     * reconstructed text preserves wide gaps, so this is good enough to
+     * distinguish stable columns from ragged prose.
+     */
+    private static float cellStartX(PdfLine line, Cell cell) {
+        int length = line.text().length();
+        if (length == 0) {
+            return line.x();
+        }
+        return line.x() + line.width() * ((float) cell.start() / length);
+    }
+
+    private static List<Cell> cells(PdfLine line) {
+        String text = line.text();
+        List<Cell> cells = new ArrayList<>();
+        Matcher matcher = CELL_SEPARATOR.matcher(text);
+        int start = 0;
+        while (matcher.find()) {
+            addCell(cells, text, start, matcher.start());
+            start = matcher.end();
+        }
+        addCell(cells, text, start, text.length());
+        return cells;
+    }
+
+    private static void addCell(List<Cell> cells, String text, int start, int end) {
+        String value = text.substring(start, end).strip();
+        if (!value.isEmpty()) {
+            cells.add(new Cell(value, start));
+        }
+    }
+
+    private record Cell(String text, int start) {
+    }
+
+    // ------------------------------------------------------------------
+    // Heading detection
+    // ------------------------------------------------------------------
+
+    private static boolean isHeading(PdfLine line, Stats stats) {
+        if (line == null || line.monospaced()) {
+            return false;
+        }
+        String text = TextNormalizer.normalizeProse(line.text());
+        if (text.isEmpty() || text.length() > MAX_HEADING_LENGTH) {
+            return false;
+        }
+        if (!HAS_LETTER.matcher(text).find() || isTableRow(line)) {
+            return false;
+        }
+
+        float body = stats.bodyFontSize();
+        boolean large = line.fontSize() >= body + HEADING_SIZE_DELTA;
+        boolean boldTitle = line.bold()
+                && line.fontSize() >= body - 0.3f
+                && text.length() <= MAX_BOLD_HEADING_LENGTH
+                && wordCount(text) <= MAX_BOLD_HEADING_WORDS
+                && !HEADING_END_PUNCTUATION.matcher(text).find()
+                && !FOOTER_LIKE.matcher(text).find()
+                && (Character.isUpperCase(text.codePointAt(0)) || line.fontSize() >= body + 0.5f);
+        return large || boldTitle;
+    }
+
+    private int headingEnd(List<PdfLine> lines, int start, Stats stats) {
+        PdfLine first = lines.get(start);
+        int end = start;
+        float maxWidth = stats.maxWidth(first.page());
+        while (end + 1 < lines.size()) {
+            PdfLine current = lines.get(end);
+            PdfLine next = lines.get(end + 1);
+            if (!isHeading(next, stats)) {
+                break;
+            }
+            if (Math.abs(next.fontSize() - first.fontSize()) > HEADING_SIZE_TOLERANCE) {
+                break;
+            }
+            if (next.y() - current.y()
+                    > HEADING_MERGE_GAP_FACTOR * stats.medianLineHeight()) {
+                break;
+            }
+            if (!couldBeWrapped(current, maxWidth)) {
+                break;
+            }
+            end++;
+        }
+        return end;
+    }
+
+    /**
+     * Only a heading line that fills a good part of the text column is
+     * assumed to wrap. This prevents adjacent short headings such as
+     * {@code "Notes"} and {@code "Example"} from being merged.
+     */
+    private static boolean couldBeWrapped(PdfLine line, float maxWidth) {
+        if (maxWidth <= 0) {
+            return false;
+        }
+        String text = TextNormalizer.normalizeProse(line.text());
+        if (TOC_LIKE.matcher(text).find()) {
+            return false;
+        }
+        return line.width() >= maxWidth * 0.45f;
+    }
+
+    // ------------------------------------------------------------------
+    // Code detection
+    // ------------------------------------------------------------------
+
+    private static boolean isCodeLine(PdfLine line) {
+        if (line == null || line.text().isBlank()) {
+            return false;
+        }
+        if (line.monospaced()) {
+            return true;
+        }
+        String text = line.text();
+        if (leadingSpaces(text) < 2) {
+            return false;
+        }
+        String stripped = text.strip();
+        return INDENTED_CODE_SIGNAL.matcher(stripped).find()
+                || CODE_KEYWORD.matcher(stripped).matches();
+    }
+
+    private int codeEnd(List<PdfLine> lines, int start, Stats stats) {
+        int end = start;
+        while (end + 1 < lines.size()) {
+            PdfLine current = lines.get(end);
+            PdfLine next = lines.get(end + 1);
+            if (!isCodeLine(next)) {
+                break;
+            }
+            double gap = next.y() - current.y();
+            double limit = CODE_GAP_FACTOR * stats.medianLineHeight();
+            if (gap > Math.max(limit, CODE_GAP_FACTOR * Math.max(current.fontSize(), next.fontSize()))) {
+                break;
+            }
+            end++;
+        }
+        return end;
+    }
+
+    // ------------------------------------------------------------------
+    // List detection
+    // ------------------------------------------------------------------
+
+    private static ListItem listItem(PdfLine line) {
+        if (line == null || line.text().isBlank()) {
+            return null;
+        }
+        String stripped = line.text().stripLeading();
+        Matcher bullet = BULLET.matcher(stripped);
+        if (bullet.find()) {
+            String item = stripped.substring(bullet.end()).strip();
+            return item.isEmpty() ? null : new ListItem(item, line.x());
+        }
+        Matcher numbered = NUMBERED.matcher(stripped);
+        if (numbered.find()) {
+            String item = stripped.substring(numbered.end()).strip();
+            return item.isEmpty() ? null : new ListItem(item, line.x());
+        }
+        return null;
+    }
+
+    private int listEnd(List<PdfLine> lines, int start, Stats stats) {
+        int end = start;
+        float markerX = lines.get(start).x();
+        while (end + 1 < lines.size()) {
+            PdfLine next = lines.get(end + 1);
+            if (isHeading(next, stats)
+                    || isCodeLine(next)
+                    || isTableRow(next)
+                    || isCaption(next, stats)) {
+                break;
+            }
+            ListItem item = listItem(next);
+            if (item != null) {
+                markerX = next.x();
+                end++;
+                continue;
+            }
+            double gap = next.y() - lines.get(end).y();
+            if (gap > PARAGRAPH_GAP_FACTOR * stats.medianLineHeight()) {
+                break;
+            }
+            if (next.x() < markerX + 3f) {
+                break;
+            }
+            end++;
+        }
+        return end;
+    }
+
+    private static PdfBlock listBlock(List<PdfLine> lines, int start, int end) {
+        List<String> items = new ArrayList<>();
+        for (int i = start; i <= end; i++) {
+            ListItem item = listItem(lines.get(i));
+            if (item != null) {
+                items.add(TextNormalizer.normalizeProse(item.text()));
+            } else if (!items.isEmpty()) {
+                String continuation = TextNormalizer.normalizeProse(lines.get(i).text());
+                if (!continuation.isEmpty()) {
+                    int last = items.size() - 1;
+                    items.set(last, items.get(last) + " " + continuation);
+                }
+            }
+        }
+        String text = items.stream()
+                .map(item -> "- " + item)
+                .collect(Collectors.joining("\n"));
+        return new PdfBlock(
+                PdfBlockKind.LIST,
+                text,
+                lines.get(start).page(),
+                lines.get(end).page());
+    }
+
+    private record ListItem(String text, float x) {
+    }
+
+    // ------------------------------------------------------------------
+    // Caption and prose detection
+    // ------------------------------------------------------------------
+
+    private static boolean isCaption(PdfLine line, Stats stats) {
+        if (line == null || line.monospaced() || line.bold()) {
+            return false;
+        }
+        if (line.fontSize() >= stats.bodyFontSize() + HEADING_SIZE_DELTA) {
+            return false;
+        }
+        String text = TextNormalizer.normalizeProse(line.text());
+        return text.length() <= MAX_HEADING_LENGTH && CAPTION.matcher(text).matches();
+    }
+
+    private int proseEnd(List<PdfLine> lines, int start, Stats stats) {
+        int end = start;
+        while (end + 1 < lines.size()) {
+            PdfLine next = lines.get(end + 1);
+            if (isHeading(next, stats)
+                    || isCodeLine(next)
+                    || isTableRow(next)
+                    || listItem(next) != null
+                    || isCaption(next, stats)) {
+                break;
+            }
+            double gap = next.y() - lines.get(end).y();
+            if (gap > PARAGRAPH_GAP_FACTOR * stats.medianLineHeight()) {
+                break;
+            }
+            end++;
+        }
+        return end;
+    }
+
+    // ------------------------------------------------------------------
+    // Document statistics
+    // ------------------------------------------------------------------
+
+    private static Stats stats(List<PdfPage> pages) {
+        List<PdfLine> all = new ArrayList<>();
+        Map<Integer, Float> maxWidthByPage = new HashMap<>();
+        for (PdfPage page : pages) {
+            if (page == null) {
+                continue;
+            }
+            float maxWidth = 0;
+            for (PdfLine line : page.lines()) {
+                all.add(line);
+                maxWidth = Math.max(maxWidth, line.width());
+            }
+            maxWidthByPage.put(page.page(), maxWidth);
+        }
+        float body = weightedMedianFontSize(all);
+        float lineHeight = medianLineHeight(pages, body);
+        return new Stats(body, lineHeight, Map.copyOf(maxWidthByPage));
+    }
+
+    private static float weightedMedianFontSize(List<PdfLine> lines) {
+        Map<Float, Integer> weights = new HashMap<>();
+        for (PdfLine line : lines) {
+            int weight = 0;
+            for (int i = 0; i < line.text().length(); i++) {
+                if (!Character.isWhitespace(line.text().charAt(i))) {
+                    weight++;
+                }
+            }
+            weights.merge(line.fontSize(), Math.max(1, weight), Integer::sum);
+        }
+        if (weights.isEmpty()) {
+            return 0f;
+        }
+        List<Map.Entry<Float, Integer>> entries = new ArrayList<>(weights.entrySet());
+        entries.sort(Map.Entry.comparingByKey());
+        int total = entries.stream().mapToInt(Map.Entry::getValue).sum();
+        int cumulative = 0;
+        for (Map.Entry<Float, Integer> entry : entries) {
+            cumulative += entry.getValue();
+            if (cumulative * 2 >= total) {
+                return entry.getKey();
+            }
+        }
+        return entries.get(entries.size() - 1).getKey();
+    }
+
+    private static float medianLineHeight(List<PdfPage> pages, float bodyFontSize) {
+        List<Double> gaps = new ArrayList<>();
+        for (PdfPage page : pages) {
+            if (page == null) {
+                continue;
+            }
+            List<PdfLine> lines = page.lines();
+            for (int i = 1; i < lines.size(); i++) {
+                PdfLine previous = lines.get(i - 1);
+                PdfLine current = lines.get(i);
+                // Code and headings use different leading. Mixing them into
+                // the body line height would make wrapped prose look like a
+                // new paragraph.
+                if (previous.monospaced() || current.monospaced()) {
+                    continue;
+                }
+                if (bodyFontSize > 0) {
+                    if (Math.abs(previous.fontSize() - bodyFontSize) > 1.0f
+                            || Math.abs(current.fontSize() - bodyFontSize) > 1.0f) {
+                        continue;
+                    }
+                }
+                double gap = current.y() - previous.y();
+                if (gap <= 0.5) {
+                    continue;
+                }
+                // Paragraph and section gaps are outliers; keep only normal
+                // line advances when a body size is known.
+                if (bodyFontSize > 0 && gap > 2.5 * bodyFontSize) {
+                    continue;
+                }
+                gaps.add(gap);
+            }
+        }
+        if (gaps.isEmpty()) {
+            return bodyFontSize > 0 ? Math.max(1f, bodyFontSize * 1.2f) : 1f;
+        }
+        gaps.sort(Double::compareTo);
+        int middle = gaps.size() / 2;
+        double median = gaps.size() % 2 == 0
+                ? (gaps.get(middle - 1) + gaps.get(middle)) / 2.0
+                : gaps.get(middle);
+        return (float) Math.max(0.5, median);
+    }
+
+    private static int leadingSpaces(String text) {
+        int count = 0;
+        while (count < text.length() && text.charAt(count) == ' ') {
+            count++;
+        }
+        return count;
+    }
+
+    private static int wordCount(String text) {
+        int words = 0;
+        boolean inWord = false;
+        for (int i = 0; i < text.length(); i++) {
+            boolean whitespace = Character.isWhitespace(text.charAt(i));
+            if (!whitespace && !inWord) {
+                words++;
+            }
+            inWord = !whitespace;
+        }
+        return words;
+    }
+
+    private record Stats(float bodyFontSize, float medianLineHeight, Map<Integer, Float> maxWidthByPage) {
+
+        private float maxWidth(int page) {
+            return maxWidthByPage.getOrDefault(page, 0f);
+        }
+    }
+}

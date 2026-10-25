@@ -9,7 +9,9 @@ import org.example.kb.domain.norm.NormSection;
 import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.MalformedDocumentException;
 import org.example.kb.ingest.RawDocument;
+import org.example.kb.config.KbProperties;
 import org.example.kb.ingest.SourceConfig;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -40,6 +42,22 @@ import java.util.Set;
  */
 @Component
 public class PdfDocumentParser implements DocumentParser {
+
+    private final boolean pdfLayout;
+
+    public PdfDocumentParser() {
+        this(false);
+    }
+
+    @Autowired
+    public PdfDocumentParser(KbProperties properties) {
+        this(properties != null && properties.getIngest() != null
+                && properties.getIngest().isPdfLayout());
+    }
+
+    PdfDocumentParser(boolean pdfLayout) {
+        this.pdfLayout = pdfLayout;
+    }
 
     /** Pages with less extractable text are considered scanned. */
     static final int MIN_PAGE_CHARACTERS = 100;

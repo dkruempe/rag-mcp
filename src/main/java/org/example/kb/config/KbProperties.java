@@ -500,6 +500,7 @@ public class KbProperties {
         private long writePauseMs = 0;
         private int maxParallelFetches = 6;
         private boolean dropBoilerplate = true;
+        private boolean pdfLayout = false;
         private String userAgent = "kb-ingest/0.1 (local knowledge base)";
 
         public int getChunkTokens() {
@@ -532,6 +533,14 @@ public class KbProperties {
 
         public void setDropBoilerplate(boolean dropBoilerplate) {
             this.dropBoilerplate = dropBoilerplate;
+        }
+
+        public boolean isPdfLayout() {
+            return pdfLayout;
+        }
+
+        public void setPdfLayout(boolean pdfLayout) {
+            this.pdfLayout = pdfLayout;
         }
 
         public int getMaxParallelFetches() {
