@@ -295,6 +295,8 @@ Registry. Der Workflow nutzt die GitHub-kompatible Syntax
 (`actions/checkout@v4`, `actions/setup-java@v4`, `docker/login-action@v3`,
 `docker/build-push-action@v6`); Maven-Cache kommt über `setup-java`. Auf Runnern ohne
 Buildx muss der letzte Schritt durch `docker build`/`docker push` ersetzt werden.
+Gitea-Runner bringen Maven nicht immer mit; der Workflow installiert es deshalb
+vor `setup-java` über `apt-get`, sofern `mvn` noch nicht im `PATH` liegt.
 
 ## Healthcheck und Diagnose
 
