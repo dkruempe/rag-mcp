@@ -22,6 +22,7 @@ final class PageChrome {
         return """
                 <nav class="nav" aria-label="Pages">
                 <a href="/">Home</a>
+                <a href="/dashboard">Dashboard</a>
                 <a href="/status">Status</a>
                 <a href="/search">Search</a>
                 </nav>
