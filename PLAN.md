@@ -268,7 +268,7 @@ nachpflegen. Für einen Daemon mit Stdio-Clients unbrauchbar.
 | Modus | Start | Verhalten |
 |---|---|---|
 | `serve` (Default) | `java -jar kb.jar` | MCP auf `127.0.0.1:8080/mcp`, Admin-Tools **aus** (`kb.admin.enabled=false`), Scheduler derzeit **nicht** aktiv |
-| `batch` | `java -jar kb.jar --kb.mode=batch --kb.source=confluence` | Job `ingestJob` läuft, Prozess endet danach (Exit 0 = Erfolg, 1 = Fehler); Daemon muss gestoppt sein |
+| `batch` | `java -jar kb.jar --kb.mode=batch --kb.source=confluence` | Job `ingestJob` läuft, Prozess endet danach (Exit 0 = Erfolg, 1 = Fehler); Daemon muss gestoppt sein; druckt am Ende eine `ingest-digest`-Zeile |
 | `rebuild-index` | `java -jar kb.jar --kb.mode=rebuild-index` | Lucene-Index aus Derby neu bauen, Verzeichnis-Swap; Daemon muss gestoppt sein |
 | `backup` | `java -jar kb.jar --kb.mode=backup --kb.backup-dir=…` | Derby-Backup; Daemon muss gestoppt sein (Embedded-Derby) |
 | `eval` | `java -jar kb.jar --kb.mode=eval --kb.eval.file=…` | Evaluationslauf, Exit 2 bei ungültigen Fragen |
@@ -1059,7 +1059,7 @@ Gemessener Stand statt Schätzkorridor: IBM MRR **0,705**, Recall **0,825**; str
       Bewusster Tradeoff des e5-base-Upgrades; der Rückweg auf e5-small ist dokumentiert,
       die Verschlechterung wird nicht versteckt.
 - [x] p95 warm < 150 ms – **130 ms** IBM, **133 ms** Spring
-- [x] `mvn test` grün (**279 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
+- [x] `mvn test` grün (**284 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
 
 **Nicht empfohlen.** DB-Wechsel (Derby → H2/SQLite) bringt keinen Qualitätsgewinn; Query-Time-
 Heading-Embedding verletzt das Latenzbudget; weitere produktspezifische Query-Sonderregeln ohne
@@ -1387,7 +1387,7 @@ data/
 # Daemon starten (MCP; kein Scheduler, Admin-Tools standardmäßig aus)
 java -jar kb.jar
 
-# Einmal-Ingestion, Daemon gestoppt
+# Einmal-Ingestion, Daemon gestoppt; endet mit einer ingest-digest-Zeile
 java -jar kb.jar --kb.mode=batch --kb.source=confluence
 
 # Nur eine Quelle vollständig neu scannen
@@ -1636,7 +1636,7 @@ Index-Lag nennt `next_step` Rebuild und Retry.
 | P0 | Statusmodell (`kb status`/`doctor`, MCP `kb_health`), Silent-Success-Fixes, Quellen-Autorität, Schema-Versionierung, Single-Instance-Schutz; Wave 3: `failed_documents`/`unresolved_skipped_items` im Status, serialisierter Admin-Ingest |
 | P1 | **umgesetzt (Q2.4):** `kb init` + Demo-Korpus, `kb connect` + `kb probe` für OpenCode/Claude |
 | P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
-| P3 | **Preflight/Preview umgesetzt (Q3.2):** read-only Discovery/Fetch/Parse/Chunk mit Zählern und Chunk-Vorschau; Ingest-Digest und Retry nur fehlgeschlagene Dokumente offen |
+| P3 | **Umgesetzt (Q3.2):** Preflight/Preview read-only mit Zählern und Chunk-Vorschau; Ingest-Digest (`ingest-digest` nach `batch`, auch bei Fehlern); `retry-failed` für fehlgeschlagene Dokumente |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
 | P5 | **Q2.4/Q3.1:** read-only Statusseite (`/`, `/status`), Dashboard (`/dashboard`), Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links umgesetzt; Admin-UI und `jpackage` offen |
 
@@ -1845,7 +1845,7 @@ umgesetzt, B (Cross-Encoder) und C (stärkeres Embedding) standen offen.
 
 Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
 de-paraphrase 0,733/0,637. Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
-`mvn test`: **279 Tests, 0 Fehler**.
+`mvn test`: **284 Tests, 0 Fehler**.
 
 **Was versucht wurde.**
 

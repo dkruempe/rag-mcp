@@ -474,7 +474,7 @@ Im stdio-Modus bleibt **stdout ausschließlich JSON-RPC**; Logs gehen nach stder
 | Modus | Aufruf | Verhalten |
 |---|---|---|
 | `serve` | `java -jar kb.jar` | MCP + HTTP; Admin deaktiviert, kein Scheduler |
-| `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Exit-Code = Job-Status |
+| `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Exit-Code = Job-Status; druckt eine `ingest-digest`-Zeile |
 | `rebuild-index` | `--kb.mode=rebuild-index` | Lucene komplett aus Derby neu bauen (atomarer Swap) |
 | `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | `SYSCS_BACKUP_DATABASE`; Daemon gestoppt (Embedded Derby) |
 | `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen den Live-Index messen |
@@ -563,7 +563,7 @@ Enthalten sind Unit-Tests für Chunker, HTML-/PDF-Parser, Lucene-Suche sowie ein
 Spring-Boot-Integrationstest mit In-Memory-Derby: Ingestion, Suche, Zitation,
 MCP-Tool-Aufruf, Idempotenz beim zweiten Lauf, Änderungs- und Löschungspfad.
 Dazu kommen Tests für den Eval-Loader, die Treffer-/Metriklogik und ein
-End-to-End-Eval-Lauf gegen Derby + Lucene. Aktueller Stand: **279 Tests, 0 Fehler**.
+End-to-End-Eval-Lauf gegen Derby + Lucene. Aktueller Stand: **284 Tests, 0 Fehler**.
 
 ## Evaluation
 
