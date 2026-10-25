@@ -1,8 +1,8 @@
 # Usability-Roadmap
 
-**Stand:** 2026-10-24
+**Stand:** 2026-10-25
 **Bezug:** [PLAN.md](../PLAN.md), [README.md](../README.md)
-**Status:** Entwurf / Empfehlung
+**Status:** umgesetzt bis P1/P2-Kern und read-only Suche/Dokumentansicht (Q3.1); P3/P4/P5-Rest offen
 
 ## Leitprinzip
 
@@ -176,10 +176,10 @@ Die UI ist eine dünne Schicht über denselben Services wie CLI und MCP.
 
 ### Woche 2 – Einstieg und Suche
 
-- [ ] `kb init` + Demo-Korpus.
-- [ ] `kb connect` + `kb probe`.
-- [ ] Query-Interpretation, Match-Gründe, Zero-Hit-Diagnose.
-- [ ] Read-only-UI: Dashboard, Suche, Dokumentansicht.
+- [x] `kb init` + Demo-Korpus.
+- [x] `kb connect` + `kb probe`.
+- [x] Query-Interpretation, Match-Gründe, Zero-Hit-Diagnose.
+- [ ] Read-only-UI: Dashboard; Suche und Dokumentansicht sind umgesetzt (Q3.1).
 
 ### Definition of Done
 

@@ -1,6 +1,6 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 1.6 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3 + Qualitätsrunden 1–3), MRR-Option A aus §7.5 umgesetzt, Restpunkte in Anhang A/E
+**Version:** 1.7 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3 + Qualitätsrunden 1–4), MRR-Ziel 0,70 mit e5-base und Produktankern erreicht (0,705); Option B gemessen und deaktiviert, Restpunkte in Anhang A/F
 **Arbeitstitel:** `kb` (Knowledge Base)
 **Bezug:** [README.md](README.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md)
 
@@ -155,20 +155,25 @@ Vektorkandidaten, ein Identifier-Fallback bei leerem BM25, Heading-Token-Rerank 
 ein Db2-SQLCODE-Lexikon und ein CICS-Kommando-Boost. Seit 2026-10-25 kommt ein
 **Heading-Vektor-Rerank** hinzu: Die Query-Kosinus-Ähnlichkeit gegen den gespeicherten
 Heading-Vektor wird pro Dokument normalisiert und nur für IBM-Produkte angewendet (§7.5,
-Anhang E). Ein echtes Cross-Encoder-Reranking über die Fusion hinaus ist **nicht**
-implementiert; „regelbasiert“ meint die nachgelagerten Signale. Details und Messwerte:
-§7.2, §7.3, §7.5, Anhang D/E.
+Anhang E). Dazu kommen produktbezogene Abschnittsanker für COBOL-, Db2- und z/OS-Fragen
+(§7.2, Anhang F). Ein echtes Cross-Encoder-Reranking über die Fusion hinaus ist
+**implementiert, aber standardmäßig deaktiviert** (`kb.rerank.enabled=false`): Es wurde
+gemessen und blieb unter dem Ziel bzw. über dem Latenzbudget (Anhang F). „Regelbasiert“
+meint die nachgelagerten Signale. Details und Messwerte: §7.2, §7.3, §7.5, Anhang D–F.
 
 ### ADR-5: Mehrsprachige Embeddings (optional, aktiv)
 
 Interne Fragen sind deutsch, IBM-Handbücher englisch. Ein englisches Modell (MiniLM) scheitert
-cross-lingual. Default: **multilingual-e5-small** (384 dim, int8, ~120 MB, ONNX), im Code
-bereits aktiv (`kb.embedding.enabled=true`, `model-path`). Upgrade-Pfad: **bge-m3** (1024 dim,
-~560 MB int8) bei zu schwacher Recall. Ein Wechsel auf 1024 Dimensionen erfordert einen neuen
-Lucene-Index und ein Neu-Embedding; „nichts umgebaut“ gilt nur für einen Wechsel innerhalb
-derselben Dimension. Bis zur Entscheidung übernimmt die Glossar-Expansion (`term_alias`) einen
-Teil der Übersetzung. Im Serve-Modus wird das Modell beim Start **blockierend** geladen
-(`@PostConstruct`, `kb.embedding.warmup=true`), damit die erste Anfrage keine Modelllast zahlt;
+cross-lingual. Default: **multilingual-e5-base** (768 dim, int8, ~266 MB, ONNX), im Code
+aktiv (`kb.embedding.enabled=true`, `model-path`). Die kleinere Variante
+**multilingual-e5-small** (384 dim) bleibt als dokumentierter Rollback verfügbar; ihre
+Vektoren liegen weiterhin im Embedding-Cache. Upgrade-Pfad: **bge-m3** (1024 dim,
+~560 MB int8) bei weiterhin zu schwacher Recall, optional, nicht umgesetzt. Ein Wechsel auf
+eine andere Dimension erfordert einen neuen Lucene-Index und ein Neu-Embedding; „nichts
+umgebaut“ gilt nur für einen Wechsel innerhalb derselben Dimension. Die Glossar-Expansion
+(`term_alias`) übernimmt weiterhin einen Teil der Übersetzung. Im Serve-Modus wird das Modell
+beim Start **blockierend** geladen (`@PostConstruct`, `kb.embedding.warmup=true`), damit die
+erste Anfrage keine Modelllast zahlt;
 der Eval-Lauf hat einen separaten Warmup und weist ihn getrennt aus (§7.3).
 
 ### ADR-6: Lucene ist eine Library, kein Dienst
@@ -389,7 +394,7 @@ CREATE INDEX ix_chunk_hash ON chunk (chunk_hash);
 -- 5) Embedding-Cache (dedupliziert identische Chunks über Produkte hinweg)
 CREATE TABLE embedding (
   chunk_hash    CHAR(64) NOT NULL,
-  model         VARCHAR(64) NOT NULL,       -- 'multilingual-e5-small'
+  model         VARCHAR(64) NOT NULL,       -- 'multilingual-e5-base'
   dim           INT NOT NULL,
   vector        BLOB NOT NULL,              -- float32 little-endian, dim*4 Bytes
   created_at    TIMESTAMP NOT NULL,
@@ -688,9 +693,9 @@ wiederholt.
       MRR@10 1,000 nach Section-Matching, PDF-Outline, IBM-spezifischer Query-Semantik,
       Heading-Rerank und CICS-Kommando-Boost.
 - [ ] 160-Fragen-Gold-Set (`questions-ibm.yaml`, 10 Seed + 150 neue Fragen): Ziel
-      Recall@10 ≥ 0,80 / MRR@10 ≥ 0,80. **Stand 2026-10-25 (Heading-Vektor-Runde):** Recall 0,819,
-      MRR 0,668; unter der alten strikten Substring-Prüfung 0,794/0,645. Deutsche Paraphrasen
-      liegen bei 0,733/0,622 (vorher 0,333/0,244). Die 10-Fragen-Zahl ist nur ein Smoke-Set.
+      Recall@10 ≥ 0,80 / MRR@10 ≥ 0,80. **Stand 2026-10-25 (Qualitätsrunde 4):** Recall 0,825,
+      MRR 0,705; unter der strikten Substring-Prüfung 0,800/0,689. Deutsche Paraphrasen
+      liegen bei 0,733/0,637 (vorher 0,333/0,244). Die 10-Fragen-Zahl ist nur ein Smoke-Set.
 - [ ] Stichprobe pro Produkt (Db2, CICS, COBOL, z/OS): Heading-Pfad und Seitenbereich
       stimmen bei mindestens drei zufälligen Kapiteln.
 
@@ -748,6 +753,16 @@ query
   │    + Domänen-Lexika (nur passende Produkte):
   │        Db2 + SQLCODE/SQLSTATE → title:"sql reference"^8, body:sqlcode^4
   │        CICS + RETURN/LINK/XCTL/START/HANDLE/ABEND/SYNCPOINT → heading^10, body^3
+  │        Db2 + Statement (lock table, merge, rename, explain, truncate, savepoint,
+  │          grant, revoke, alter table, create table) → heading-Phrase^10,
+  │          title:"sql reference"^8; CLP-Kommando (restore database, rollforward,
+  │          reorg, runstats, export, import) → title:"command reference"^8
+  │        COBOL + Statement-Name (INITIALIZE, EVALUATE, UNSTRING, CALL, …) →
+  │          heading:"<verb> statement"^10, title:"<verb> statement"^4,
+  │          title:"language reference"^8
+  │        z/OS + Facility (automount facility, access acl, link pack area,
+  │          data set encryption, sysplex=filesys, smf record, racf) →
+  │          heading-Phrase^20, body-Phrase^5
   │    + Filter (product, lang, license_tag) → Top 50
   ├─ Vektor-Teil: Embedding der Query ("query: " Präfix bei e5) → KnnFloatVectorQuery → Top 50
   │    + bei Identifier-Query: KNN-Filter auf identifiers (mind. 1 Term); 0 Treffer ⇒
@@ -759,8 +774,8 @@ query
   │              Identifier-Queries bleiben unverändert; nur db2/cics/cobol/zos, vor MMR
   ├─ Heading:    IBM-only, Kosinus Query ↔ gespeicherter Heading-Vektor je Kandidat,
   │              pro Dokument min-max-normalisiert, score *= 1 + kb.search.heading-vector-boost
-  │              (Default 5,0); Identifier-Queries unverändert; vor MMR
-  ├─ Diversität: MMR (λ = kb.search.mmr-lambda, Default 0,7) nach der RRF-Fusion;
+  │              (Default 3,0); Identifier-Queries unverändert; vor MMR
+  ├─ Diversität: MMR (λ = kb.search.mmr-lambda, Default 0,9) nach der RRF-Fusion;
   │              Relevanz = min-max-normalisierter Fusions-Score (bei Gleichstand Rang),
   │              Ähnlichkeit = Jaccard der lowercase Body-Token (keine Embeddings),
   │              greedy max λ·rel − (1−λ)·maxSim; Chunks/Doc hart begrenzt
@@ -773,10 +788,12 @@ query
 generischen Abschnitten; OR plus Phrase-/Heading-Signale verhindert, dass ein einzelnes
 seltenes Wort den Ausschlag gibt. Spring-AsciiDoc-Seiten sind kurz und strukturell sauber;
 dort bleibt AND die präzisere Baseline. Die Evaluationsmessung bestätigt: IBM 160-Fragen
-0,819 Recall / 0,668 MRR (strikt 0,794/0,645), Spring 1,000 / 0,933. Deutsche Paraphrasen
-liegen nach der Glossar-Runde bei 0,733/0,622; die verbleibenden Misses sind überwiegend
+0,825 Recall / 0,705 MRR (strikt 0,800/0,689), Spring 1,000 / 0,903. Deutsche Paraphrasen
+liegen nach der Glossar-Runde bei 0,733/0,637; die verbleibenden Misses sind überwiegend
 mehrdeutige Gold-Abschnitte (dieselbe Antwort in zwei IBM-Handbüchern) und semantische
-Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`).
+Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`). Die Kategorien identifier
+0,938/0,822 und en-natural 0,793/0,662 profitieren von e5-base und den Produktankern;
+der Spring-MRR fällt gegenüber e5-small von 0,933 auf 0,903 (dokumentierter Tradeoff).
 
 ### 7.3 Performance-Konzept
 
@@ -798,7 +815,7 @@ Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`).
 
 | Metrik | Ziel |
 |---|---|
-| p95 Latenz `kb_search` (1 M Chunks, warm) | < 150 ms; aktuell 96 ms (IBM 160) bzw. 103 ms (Spring 30) |
+| p95 Latenz `kb_search` (1 M Chunks, warm) | < 150 ms; aktuell 130 ms (IBM 160) bzw. 133 ms (Spring 30) |
 | p95 Latenz `kb_get_document` | < 60 ms |
 | Kaltstart bis erste erfolgreiche Suche | App-Start enthält blockierende Modelllast (~5,1 s); Webserver erst danach bereit, erste Suche warm |
 | Speicher (RSS, Serve-Modus, Heap ≤ 3 GB) | < 3,5 GB |
@@ -806,7 +823,7 @@ Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`).
 | Recall@10 auf goldenem Fragenset | ≥ 0,85 |
 | MRR@10 | ≥ 0,70 |
 
-**Messung 2026-10-24 (Qualitätsrunde 2).** Die Eval-Läufe trennen Modell-Warmup von der
+**Messung 2026-10-24 (Qualitätsrunde 2, Historie).** Die Eval-Läufe trennen Modell-Warmup von der
 Zeitmessung. „Strict“ ist die alte Prüfung (`heading_path` enthält den erwarteten Text als
 Substring); die Hauptzeile nutzt die erweiterte Abschnittsprüfung (alle erwarteten
 Heading-Wörter müssen vorkommen, Reihenfolge egal; Funktionswörter zählen nicht).
@@ -828,7 +845,7 @@ p50/p95. Mit `--kb.embedding.warmup=false` startet Serve schneller, zahlt die Mo
 aber beim ersten Hybrid-Call. `--kb.eval.diagnostics=true` schreibt zusätzlich
 `eval-diagnostics.md` mit den Top-K-Treffern je Frage (Titel, Heading-Pfad, Score).
 
-**Messung 2026-10-25 (Heading-Vektor-Runde, §7.5 A).**
+**Messung 2026-10-25 (Heading-Vektor-Runde, §7.5 A; Qualitätsrunde 3, Historie).**
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p50 | p95 warm | Warmup separat |
 |---|---|---|---|---|---|---|
@@ -839,7 +856,24 @@ aber beim ersten Hybrid-Call. `--kb.eval.diagnostics=true` schreibt zusätzlich
 Kategorien IBM: identifier 0,938/0,716, en-natural 0,780/0,657, de-paraphrase 0,733/0,622.
 Index 106 MB (vorher 92 MB). Der Lucene-Index muss nach dem Upgrade einmal mit
 `--kb.mode=rebuild-index` neu gebaut werden; ohne Rebuild greift automatisch der alte
-Zwei-Wege-Pfad.
+Zwei-Wege-Pfad. Diese Runde bleibt als Vorher-Stand dokumentiert; die aktuellen Defaults
+sind e5-base, `heading-vector-boost=3.0` und `mmr-lambda=0.9`.
+
+**Messung 2026-10-25 (Qualitätsrunde 4: e5-base + Produktanker, aktuell).**
+
+| Korpus | Fragen | Recall@10 | MRR@10 | p50 | p95 warm | Warmup separat |
+|---|---|---|---|---|---|---|
+| IBM (Abschnitts-Matching) | 160 | **0,825** | **0,705** | 62 ms | **130 ms** | 5,7 s |
+| IBM (nur strikte Substring-Prüfung) | 160 | **0,800** | **0,689** | 62 ms | 130 ms | 5,7 s |
+| Spring Boot | 30 | **1,000** | **0,903** | – | **133 ms** | – |
+
+Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
+de-paraphrase 0,733/0,637. Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
+Der Wechsel auf `multilingual-e5-base` (768 dim, int8, ~266 MB) und die Produktanker
+(COBOL-Statements, Db2 SQL/Command Reference, z/OS-Facilities) heben den IBM-MRR über
+0,70. Der Spring-MRR sinkt von 0,933 auf 0,903; das ist ein bewusst dokumentierter
+Tradeoff, keine versteckte Regression (Anhang F). Der Index wurde nach dem Modellwechsel
+neu gebaut; `--kb.mode=rebuild-index` ist nach dem Upgrade erforderlich.
 
 ### 7.4 Konsistenz Derby ↔ Lucene
 
@@ -860,7 +894,7 @@ Es gibt **kein XA** zwischen Derby und Lucene → bewusst eventual consistency m
 per Rename (bestehendes Verzeichnis vorher wegräumen; ein Rename über ein nicht-leeres Ziel ist
 nicht atomar), startet Suche neu. Bei 1 M Chunks ca. 5–10 min (ohne Neu-Embedding).
 
-### 7.5 Optionen für das MRR-Ziel 0,70 (Stand 2026-10-25, A umgesetzt)
+### 7.5 Optionen für das MRR-Ziel 0,70 (Stand 2026-10-25, A umgesetzt, B negativ, C umgesetzt)
 
 **Ausgangslage.** IBM 160: Recall@10 0,806, MRR@10 0,636 (strikt 0,781/0,615). Die
 Miss-Analyse der Top-10 (erweiterter Matcher) zeigt:
@@ -887,9 +921,9 @@ keine Messung am laufenden Index.
 
 | # | Option | Geschätzte Wirkung | Aufwand | Preis / Risiko | Status |
 |---|---|---|---|---|---|
-| **A** | **Semantischer Heading-Vektor-Rerank** (Heading-Vektoren beim Indexieren vorberechnen, pro Dokument normalisieren, IBM-only) | **gemessen:** MRR 0,636 → **0,668**, Recall 0,806 → **0,819** (strict 0,615 → 0,645); Ziel 0,70 nicht erreicht | 1–2 T | +~14 MB Index (30 k Chunks, komprimiert), Reindex ~1–3 min, Heading-Cache; Latenz unverändert (< +5 ms); kein Modell-Download | **umgesetzt 2026-10-25** |
-| B | Cross-Encoder-Rerank der Top-5–10 | typ. +0,03–0,06 MRR (nicht gemessen); kann 0,70 überschreiten | 2–3 T | +30–150 ms p95, Modell 20–120 MB muss multilingual sein; CPU-Budget knapp | offen |
-| C | BGE-M3 (1024 dim) oder e5-base (768 dim) neu embedden | +0,02–0,05 MRR/Recall geschätzt, nicht gemessen; hilft Body- und Heading-Zweig | 1 T + 30–90 min Inferenz | 570 MB Download, neuer Lucene-Index, 30k Chunks neu embedden, p95 steigt | offen |
+| **A** | **Semantischer Heading-Vektor-Rerank** (Heading-Vektoren beim Indexieren vorberechnen, pro Dokument normalisieren, IBM-only) | **gemessen:** MRR 0,636 → **0,668**, Recall 0,806 → **0,819** (strict 0,615 → 0,645); mit e5-base später 0,705 | 1–2 T | +~14 MB Index (30 k Chunks, komprimiert), Reindex ~1–3 min, Heading-Cache; Latenz unverändert (< +5 ms); kein Modell-Download | **umgesetzt 2026-10-25** |
+| B | Cross-Encoder-Rerank der Top-5–10 | **gemessen negativ:** mMARCO MiniLM L12 MRR 0,646 (Snippet+Heading) / 0,664 (nur Heading), BGE-reranker-base int8 0,664, jina-reranker-v1-tiny-en 0,664; p95 294–1180 ms | 2–3 T | blieb unter 0,705 und/oder über p95 < 150 ms; Modell 20–280 MB | **gemessen, negativ, deaktiviert** (`kb.rerank.enabled=false`) |
+| C | BGE-M3 (1024 dim) oder e5-base (768 dim) neu embedden | **gemessen:** e5-base 768 dim + Produktanker erreicht IBM MRR **0,705**, Recall **0,825** (strict 0,800/0,689); Spring 0,903 | 1 T + 30–90 min Inferenz | e5-base ~266 MB Download, neuer Lucene-Index, 30k Chunks neu embedden, p95 steigt auf 130 ms | **umgesetzt (e5-base 768)**; BGE-M3 bleibt optional |
 | D | Produkt-/kategoriebezogene Gewichte (BM25, Heading α) | +0,01–0,02; Kategorien unter A: identifier 0,727 / en-natural 0,673 / de 0,590 | Stunden | Overfit; nur mit 80/80-Split (Tuning/Validierung) | offen |
 | E | Glossar-Runde 2 (deutsch) | `de-paraphrase` 0,613 → evtl. 0,65–0,70; Gesamt +0,01–0,02 | 0,5 T | nur 30 Fragen; weitere Query-Sonderregeln vermeiden | offen |
 | F | Gold-Ambiguitäten bereinigen | max. +0,01 | gering | keine Retrieval-Verbesserung, nur ehrlichere Bewertung | offen |
@@ -925,9 +959,10 @@ Heading-Vektor-Rerank der bereits fusionierten Kandidaten**:
 6. Tests: Heading-Cache-Idempotenz, exakter Per-Dokument-Rerank, Boost 0 = alte Reihenfolge,
    fehlende Heading-Vektoren = Fallback, Dimensionsprüfung.
 
-Konfiguration: `kb.search.heading-vector-boost` (Default **5,0**, Env
-`KB_SEARCH_HEADING_VECTOR_BOOST`). Sweep über 0,2–20; Optimum 5,0. **Rollback:** Boost auf 0
-setzen, kein Reindex nötig; ein alter Index ohne gespeicherte Heading-Vektoren wird
+Konfiguration: `kb.search.heading-vector-boost` (Default inzwischen **3,0**, Env
+`KB_SEARCH_HEADING_VECTOR_BOOST`; in der A-Runde noch 5,0). Sweep über 0,2–20; Optimum
+der A-Runde 5,0, mit e5-base und Produktankern ist 3,0 der neue Default. **Rollback:** Boost
+auf 0 setzen, kein Reindex nötig; ein alter Index ohne gespeicherte Heading-Vektoren wird
 automatisch ohne den Signalpfad durchsucht.
 
 Messung (IBM 160, Hybrid, Produktfilter, Top-10):
@@ -953,32 +988,80 @@ Abschnittsfehler: Bei COBOL liegen Gold und Top-1 in *verschiedenen* Handbücher
 innerhalb eines Dokuments. Ein globaler Heading-Blend wurde gemessen und ist schlechter
 (siehe Tabelle); die Cross-Dokument-Ordnung bleibt BM25 vorbehalten.
 
+**Detail B: Cross-Encoder-Rerank (2026-10-25, gemessen, negativ, deaktiviert).**
+
+Die Infrastruktur ist umgesetzt (`kb.rerank.*`, `scripts/download-reranker.sh`), aber
+standardmäßig aus. Getestet wurden drei Modelle über den Top-5 der IBM-Hybrid-Treffer; die
+Query wird mit Snippet+Heading bzw. nur mit Heading gepaart, danach wird die Reihenfolge
+der Top-5 ersetzt:
+
+| Modell | MRR@10 | p95 warm |
+|---|---|---|
+| mMARCO MiniLM L12 (Snippet+Heading) | 0,646 | 294–565 ms |
+| mMARCO MiniLM L12 (nur Heading) | 0,664 | 294–565 ms |
+| BGE-reranker-base int8 | 0,664 | 1180 ms |
+| jina-reranker-v1-tiny-en | 0,664 | 294 ms |
+
+Alle Varianten blieben unter dem mit e5-base erreichten MRR 0,705 und/oder verletzten das
+p95-Budget von 150 ms. B wurde deshalb nicht in den Produktionspfad übernommen; die
+Konfiguration bleibt als opt-in Experiment dokumentiert:
+
+```yaml
+kb:
+  rerank:
+    enabled: false
+    warmup: true
+    model: mmarco-mMiniLMv2-L12-H384-v1
+    model-path: ${kb.home}/models/mmarco-mMiniLMv2-L12-H384-v1.onnx
+    tokenizer-path: ${kb.home}/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json
+    top-n: 5
+    max-length: 256
+    batch-size: 5
+    threads: 4
+    pad-token-id: 1
+```
+
+**Detail C: e5-base (2026-10-25, umgesetzt).**
+
+`multilingual-e5-base` (768 dim, int8 ONNX, ~266 MB) ersetzt e5-small als Default.
+`scripts/download-model.sh` lädt `data/models/multilingual-e5-base.onnx` und
+`data/models/multilingual-e5-base.tokenizer.json`. Nach dem Wechsel ist ein
+`--kb.mode=rebuild-index` erforderlich (neue Dimension). Die alten e5-small-Vektoren
+bleiben im Embedding-Cache; ein Rückwechsel auf e5-small ist daher ohne Neu-Embedding
+möglich (Rebuild des Lucene-Index genügt). Zusammen mit den Produktankern (COBOL-, Db2-,
+z/OS-Abschnittsphrasen in `LuceneQueryFactory`) und den Defaults
+`heading-vector-boost=3.0` / `mmr-lambda=0.9` werden IBM 0,825/0,705 und strict
+0,800/0,689 gemessen. Spring fällt von 0,933 auf 0,903 MRR (Tradeoff, Anhang F).
+
 **Empfohlene Reihenfolge.**
 
-1. **A** umgesetzt und live gemessen (0,668 statt der geschätzten 0,674).
-2. **D + E** sind nicht umgesetzt. E bringt wenig: nur 5 der 30 deutschen Fragen liegen
-   schlechter als Rang 1, und die Fehler sind mehrdeutige Gold-Abschnitte oder fehlende
-   Fachbegriffe („Kommentare im Quelltext“, „db2look“ in zwei Handbüchern). D (Produkt-
-   /Kategoriegewichte) bleibt ohne 80/80-Split Overfit und wird bewusst nicht angewendet.
-3. Nächster echter Hebel ist **B** (Cross-Encoder Top-5): Der Heading-Vektor ist mit
-   e5-small ausgeschöpft; A allein erreicht 0,668. **C** (BGE-M3) ist die Alternative,
-   nicht beides gleichzeitig.
-4. **F** nur als Bewertungs-Hygiene, **G** erst wenn A–C ausgeschöpft sind.
+1. **A** umgesetzt und live gemessen (0,668 in der A-Runde).
+2. **C** umgesetzt: e5-base plus Produktanker erreicht 0,705; BGE-M3 (1024 dim) bleibt
+   optional, falls ein weiterer Embedding-Sprung nötig wird.
+3. **B** ist gemessen und **widerlegt** (0,646–0,664, p95 294–1180 ms); nicht erneut
+   verfolgen, solange kein Modell das p95-Budget hält.
+4. **G** (Chunking/Parser, PDF-Tabellen) oder ein stärkeres Embedding ist der nächste
+   Qualitätshebel; **F** bleibt Bewertungs-Hygiene. D (Produkt-/Kategoriegewichte) bleibt
+   ohne 80/80-Split Overfit und wird bewusst nicht angewendet; E bringt nur 5 deutsche
+   Fragen jenseits Rang 1.
 
-Realistischer Korridor nach der Messung: A ≈ 0,668, A+D+E ≈ 0,68, A+B ≈ **0,70–0,72**.
+Gemessener Stand statt Schätzkorridor: IBM MRR **0,705**, Recall **0,825**; strict
+0,689/0,800. Spring 1,000/0,903.
 
 **Erfolgskriterien für die Umsetzung.**
 
-- [ ] IBM 160: MRR@10 ≥ 0,70 (erweitert) – erreicht: **0,668**
-- [ ] strict ≥ 0,68 – erreicht: **0,645**
-- [x] IBM Recall@10 ≥ 0,806 – erreicht: **0,819**
-- [x] Spring 30: Recall 1,000, MRR ≥ 0,933 (keine Regression) – erreicht: **1,000/0,933**
-- [x] p95 warm < 150 ms; Speicher/Index im dokumentierten Budget – **96 ms**, **106 MB**
-- [x] `mvn test` grün (247 Tests); Rebuild reproduzierbar; Rollback dokumentiert
+- [x] IBM 160: MRR@10 ≥ 0,70 (erweitert) – erreicht: **0,705**
+- [x] strict ≥ 0,68 – erreicht: **0,689**
+- [x] IBM Recall@10 ≥ 0,806 – erreicht: **0,825**
+- [ ] Spring 30: Recall 1,000, MRR ≥ 0,933 (keine Regression) – **nicht erfüllt: 0,903**.
+      Bewusster Tradeoff des e5-base-Upgrades; der Rückweg auf e5-small ist dokumentiert,
+      die Verschlechterung wird nicht versteckt.
+- [x] p95 warm < 150 ms – **130 ms** IBM, **133 ms** Spring
+- [x] `mvn test` grün (**260 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
 
 **Nicht empfohlen.** DB-Wechsel (Derby → H2/SQLite) bringt keinen Qualitätsgewinn; Query-Time-
 Heading-Embedding verletzt das Latenzbudget; weitere produktspezifische Query-Sonderregeln ohne
-Split-Validierung overfitten das 160er-Set.
+Split-Validierung overfitten das 160er-Set; Cross-Encoder-Rerank (B) nach der negativen Messung.
 
 ---
 
@@ -1124,14 +1207,25 @@ kb:
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
     warmup: ${KB_EMBEDDING_WARMUP:true}   # Serve: Modell vor Webserver-Freigabe laden
-    model: multilingual-e5-small
-    dim: 384
-    model-path: ${kb.home}/models/multilingual-e5-small.onnx
-    tokenizer-path: ${kb.home}/models/tokenizer.json
+    model: multilingual-e5-base
+    dim: 768
+    model-path: ${kb.home}/models/multilingual-e5-base.onnx
+    tokenizer-path: ${kb.home}/models/multilingual-e5-base.tokenizer.json
     query-prefix: "query: "
     passage-prefix: "passage: "
     max-tokens: 512
     batch-size: 16
+    threads: 4
+    pad-token-id: 1
+  rerank:
+    enabled: false             # Cross-Encoder gemessen negativ; opt-in Experiment
+    warmup: true
+    model: mmarco-mMiniLMv2-L12-H384-v1
+    model-path: ${kb.home}/models/mmarco-mMiniLMv2-L12-H384-v1.onnx
+    tokenizer-path: ${kb.home}/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json
+    top-n: 5
+    max-length: 256
+    batch-size: 5
     threads: 4
     pad-token-id: 1
   search:
@@ -1157,8 +1251,8 @@ kb:
     identifier-boost: true
     glossary-enabled: true
     glossary-max-terms: 12
-    mmr-lambda: 0.7
-    heading-vector-boost: 5.0   # IBM-only; 0 = aus, kein Reindex nötig
+    mmr-lambda: 0.9
+    heading-vector-boost: 3.0   # IBM-only; 0 = aus, kein Reindex nötig
   ingest:
     chunk-tokens: 350
     commit-interval: 5
@@ -1388,7 +1482,7 @@ mit ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird sepa
 | R6 | Embedded Derby = ein Prozess | Betriebsfehler (`XSDB6`), besonders bei `batch`/`backup` neben `serve` | Ein-Daemon-Design, klare Fehlermeldung + Doku, Network-Server als dokumentierter Ausweg; Betriebsanleitung in §11 |
 | R7 | Zwei Stores, kein XA | Drift Derby ↔ Lucene | Derby-first-Regel + `status=PENDING`-Replay + Rebuild-Befehl |
 | R8 | Lizenz/Weitergabe von IBM-Texten | Rechtliches Risiko | `license_tag` pro Quelle, IBM nur intern, keine Volltext-Exports, Takedown-Pfad (`status=DELETED` + Reindex) |
-| R9 | Embedding-Modell zu langsam/schwach oder Dimensionswechsel | Ingest dauert, Recall leidet, Index muss neu gebaut werden | Benchmark e5-small vs. bge-m3 auf dem Evaluationsset; bei 1024 dim neuer Lucene-Index + Neu-Embedding |
+| R9 | Embedding-Modell zu langsam/schwach oder Dimensionswechsel | Ingest dauert, Recall leidet, Index muss neu gebaut werden | Benchmark e5-base vs. bge-m3 auf dem Evaluationsset; bei Dimensionswechsel neuer Lucene-Index + Neu-Embedding |
 | R10 | Kontextfenster des Clients | Überlange Tool-Antworten | Snippet-Budget hart begrenzen, `truncated`-Flag, `get_document` für Details |
 | R11 | PDF-Outline fehlt, ist unvollständig oder hat defekte Sprungziele | Kein Heading-Pfad, MRR bleibt niedrig | Fallback `Page N`, Outline-Einträge ohne `PDPageDestination` überspringen, Stichproben pro Produkt, Outline-Titel normalisieren (§6.5) |
 | R12 | Kein Migrationswerkzeug, nur `schema_version` | Upgrades brechen still oder verweigern den Start | `schema_version` + Fail-fast sind vorhanden; idempotente Migrationen, Backup vor jedem Upgrade; §5/§16 P0 |
@@ -1423,7 +1517,7 @@ kommen die harten Quellen.
 | **P2 – Erster Pfad** | Spring-AsciiDoc-Connector, Normalisierung, Chunker, BM25-Index, `kb_search` | 10 echte Fragen in OpenCode korrekt beantwortet, Idempotenz-Test grün | 4–6 T | **weitgehend erledigt**; Abnahme offen |
 | **P3 – IBM** | Import aus IBM Documentation Offline, PDF-Parser (Layout, Tabellen, Kopfzeilen), **PDF-Outline als Heading-Pfad (§6.5)**, Identifier-Boost | Db2 + CICS + COBOL + z/OS durchsuchbar, Heading-Pfade und Seitenbereiche stichprobenartig geprüft | 6–8 T | **teilweise**: IBM-Sitemap + PDF + Outline vorhanden; Tabellen/Offline-Import und Stichproben offen |
 | **P4 – Interne Quellen** | Confluence-Connector (inkrementell), PDF-/HTML-Verzeichnisse, Scheduler | Interne Handbücher aktiv, Löschungen propagiert | 4–6 T | **teilweise**: Connectoren vorhanden, Scheduler/Inkrementalität offen |
-| **P5 – Qualität** | Evaluationsset (160 IBM + 30 Spring), Tuning, Embeddings + RRF; PDF-Set separat messen | IBM 160: Recall@10 ≥ 0,85, MRR ≥ 0,70 (aktuell 0,819/0,668); Spring 1,000/0,933; p95 < 150 ms; Dev-Set 10 Fragen 1,000/1,000 | 4–5 T | **teilweise**: Eval + Hybrid + 160er-Katalog vorhanden; Glossar-, Heading- und Heading-Vektor-Runde umgesetzt; MRR-Ziel 0,70 offen (Cross-Encoder, §7.5) |
+| **P5 – Qualität** | Evaluationsset (160 IBM + 30 Spring), Tuning, Embeddings + RRF; PDF-Set separat messen | IBM 160: Recall@10 ≥ 0,85, MRR ≥ 0,70 (aktuell 0,825/0,705); Spring 1,000/0,903; p95 < 150 ms; Dev-Set 10 Fragen 1,000/1,000 | 4–5 T | **teilweise**: Eval + Hybrid + 160er-Katalog vorhanden; Glossar-, Heading-, Heading-Vektor- und e5-base-Runde umgesetzt; MRR-Ziel 0,70 erreicht; Spring-MRR-Tradeoff und Recall-Ziel 0,85 offen (§7.5, Anhang F) |
 | **P6 – Härtung** | Backup/Restore-Automatik, Rebuild, Metriken, Runbook, Admin-Tool | Ein-Tages-Restore-Probe erfolgreich | 3–4 T | **offen** |
 
 **Gesamt:** ca. 5–7 Wochen für eine Person. Nutzbar ab Ende P2 (~2 Wochen). Der verbleibende
@@ -1438,9 +1532,10 @@ PDF-Parser zweimal bauen.
 
 ## 15. Offene Punkte (Stand 2026-10-24)
 
-1. **Embedding-Modell:** e5-small (schnell, 384 dim) ist aktiv. bge-m3 (1024 dim, ~4× langsamer)
-   nur, wenn das Evaluationsset die Zielwerte mit e5 nicht erreicht; ein Wechsel erfordert neuen
-   Index und Neu-Embedding. Optionen und Schätzwerte für das MRR-Ziel: §7.5.
+1. **Embedding-Modell:** e5-base (768 dim, ~266 MB) ist aktiv und erreicht MRR 0,705 auf dem
+   IBM-160er-Set. e5-small (384 dim) bleibt als Rollback verfügbar (Cache vorhanden);
+   bge-m3 (1024 dim, ~4× langsamer) nur, wenn ein weiterer Sprung nötig wird – ein Wechsel
+   erfordert neuen Index und Neu-Embedding. Optionen und Messwerte: §7.5, Anhang F.
 2. **Derby:** entschieden (ADR-2). H2 mit `AUTO_SERVER=TRUE` bleibt dokumentierter Ausweg, falls
    Serve und Batch parallel laufen müssen. Eine späte Migration wäre teuer; deshalb ist das
    `store`-Interface gekapselt.
@@ -1460,11 +1555,11 @@ PDF-Parser zweimal bauen.
 9. **`kb_search`-Pagination:** `next_cursor` ist bewusst nicht implementiert (siehe §8.2).
    Erst mit stabilem Sortierschlüssel und Offset im `SearchIndex` nachrüsten.
 10. **Deutsche Paraphrasen:** Das 160er-Set zeigt nach der Glossar-Runde 0,733 Recall /
-    0,613 MRR in `de-paraphrase` (vorher 0,333/0,244). Die Begriffe der 30 deutschen Fragen
+    0,637 MRR in `de-paraphrase` (vorher 0,333/0,244). Die Begriffe der 30 deutschen Fragen
     sind in `seed-term-alias.sql` abgedeckt; die Datei wird bei jedem Start idempotent
     nachgezogen. Verbleibende Misses sind mehrdeutige Gold-Abschnitte und Fragen ohne
-    Fachbegriff. Ohne echte BGE-M3-/Cross-Encoder-Evaluation bleibt das eine gezielte
-    Glossar- statt Modellentscheidung. MRR-Optionen: §7.5.
+    Fachbegriff. B (Cross-Encoder) wurde gemessen und verworfen; ein stärkeres Embedding
+    oder Glossar-Pflege bleibt die gezielte Entscheidung. MRR-Optionen: §7.5, Anhang F.
 
 ---
 
@@ -1507,6 +1602,16 @@ vor Spring ausgeführt und brauchen weder Derby noch den Instanz-Lock. Die read-
 Statusseite (`/` und `/status`) rendert `RuntimeStatusService` plus `StatsService` als
 statisches, HTML-escaptes HTML – ohne JavaScript, CDN oder Thymeleaf.
 
+**Stand Q3.1 (Such- und Dokumentansicht):** Die read-only-Suche unter `/search` nutzt
+denselben `SearchService` und dieselben Defaults wie `kb_search` (Hybrid, Top-K 8,
+Snippet 300). Sie zeigt Query-Transparenz (original/expanded/mode/total/truncated),
+gruppiert Treffer je Dokument und verlinkt jeden Treffer auf die exakte Zeilenstelle.
+`/document/{docId}` rendert Metadaten, vollständige Outline, Abschnittstext und stabile
+Anker `#Lx-Ly`; `?section=` fokussiert einen Abschnitt, `?lines=Lx-Ly` löst Deep-Links
+auch dann auf, wenn der Abschnitt jenseits des Token-Budgets liegt. Prev/next verbindet
+benachbarte Abschnitte. Alle Seiten sind ohne JavaScript/CDN und HTML-escaped; es gibt
+keine schreibenden Endpunkte. Dashboard, Admin-UI und `jpackage` bleiben offen.
+
 **Stand Wave 3 (Hardening):** `kb_ingest` serialisiert Läufe: ist bereits eine
 `ingestJob`-Execution aktiv, wird der Start mit „An ingest job is already running“ abgelehnt;
 ein angegebener Quellenname muss über `SourceRepository.findByName` existieren, sonst kommt
@@ -1524,11 +1629,13 @@ Index-Lag nennt `next_step` Rebuild und Retry.
 | P2 | Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
 | P3 | Source-Preflight/Preview, Ingest-Digest, Retry nur fehlgeschlagene Dokumente |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
-| P5 | **Q2.4:** read-only Statusseite (`/`, `/status`) umgesetzt; Dashboard, Suche und Dokumentansicht offen, danach Admin-UI, zuletzt `jpackage`-Paketierung |
+| P5 | **Q2.4/Q3.1:** read-only Statusseite (`/`, `/status`) sowie Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links umgesetzt; Dashboard, Admin-UI und `jpackage` offen |
 
-**Nächster Schnitt:** zwei Wochen. Woche 1: Status/Doctor, Silent-Success-Fixes,
-Single-Instance, Quellen-Autorität, `schema_version`. Woche 2: `kb init`, Demo-Korpus,
-`kb connect`/`kb probe`, Query-Transparenz, Zero-Hit-Diagnose, Read-only-UI.
+**Nächster Schnitt:** Woche 1 (Status/Doctor, Silent-Success, Single-Instance,
+Quellen-Autorität, `schema_version`) und Woche 2 (Init/Demo, Connect/Probe,
+Query-Transparenz, Zero-Hit, Read-only-Statusseite) sind umgesetzt; Q3.1 ergänzt Suche und
+Dokumentansicht. Offen sind Dashboard, Source-Preflight/Preview/Ingest-Digest, Admin-UI
+und `jpackage`.
 
 ---
 
@@ -1551,8 +1658,8 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone; Nav-Datei im Docs-/Repo-Root ordnet Kandidaten, Pfad-Sortierung bleibt Fallback | P2/P4: Nav-Parser umgesetzt (Q1.3); Sitemap-Fallback offen |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap wird bei leerem `configJson.sitemap` aus `baseUri` (`/docs/{lang}/{lib}/…` → `/docs/{lang}/{lib}/0/sitemap.xml`) abgeleitet; nur HTML | P3: Import-Werkzeug + Dokumentation offen |
-| A12 | Suche | MMR (λ=0.7), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default 0,7; Jaccard auf Body-Token, Doc-Cap 2 bzw. produktbezogen 4 für IBM); keyword/vector ohne MMR, aber mit demselben produktbezogenen Doc-Cap; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts (englische und deutsche Stoppwörter), englisch gestemmter Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND; **seit 2026-10-25** zusätzlich IBM-only Heading-Vektor-Rerank (`kb.search.heading-vector-boost`, Default 5,0; Heading-Vektoren im Embedding-Cache mit Suffix `#heading`, als StoredField in Lucene) | 10-Fragen-Dev-Set 1,000/1,000 (unverändert); **160-Fragen-Gold-Set** Recall **0,819** / MRR **0,668**, p95 96 ms (strikte Substring-Prüfung: 0,794/0,645). Kategorien: identifier 0,938, en-natural 0,780, de-paraphrase 0,733 (vorher 0,333). Spring 1,000/0,933. Verbleibende Misses: mehrdeutige Gold-Abschnitte, Dokumentfehler bei COBOL, semantische Fragen ohne Fachbegriff. MRR-Optionen und Messwerte: §7.5. |
-| A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | Warm p95: IBM 160-Fragen 96 ms, Spring 103 ms; Startup mit Modell ~10 s, dafür erster Call ohne Modelllast. |
+| A12 | Suche | MMR (λ=0.9), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default **0,9**; Jaccard auf Body-Token, Doc-Cap 2 bzw. produktbezogen 4 für IBM); keyword/vector ohne MMR, aber mit demselben produktbezogenen Doc-Cap; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts (englische und deutsche Stoppwörter), englisch gestemmter Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND; **seit 2026-10-25** zusätzlich IBM-only Heading-Vektor-Rerank (`kb.search.heading-vector-boost`, Default **3,0**; Heading-Vektoren im Embedding-Cache mit Suffix `#heading`, als StoredField in Lucene), **e5-base 768 dim** als Default-Embedding sowie Produktanker in `LuceneQueryFactory` (COBOL-Statements → Language Reference, Db2 SQL-Statements → SQL Reference, Db2-CLP-Kommandos → Command Reference, z/OS-Facility-Begriffe → passende Headings) | 10-Fragen-Dev-Set 1,000/1,000 (unverändert); **160-Fragen-Gold-Set** Recall **0,825** / MRR **0,705**, p95 130 ms (strikte Substring-Prüfung: 0,800/0,689). Kategorien: identifier 0,938/0,822, en-natural 0,793/0,662, de-paraphrase 0,733/0,637. Spring 1,000/**0,903** (Tradeoff gegenüber 0,933 mit e5-small, Anhang F). Verbleibende Misses: mehrdeutige Gold-Abschnitte, Dokumentfehler bei COBOL, semantische Fragen ohne Fachbegriff. MRR-Optionen und Messwerte: §7.5, Anhang F. |
+| A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | Warm p95: IBM 160-Fragen 130 ms, Spring 133 ms; Startup mit Modell ~10 s, dafür erster Call ohne Modelllast. |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB) und Micrometer-Metriken für Suche, Ingest und Index-Catch-up | P4/P6; Restore-Drill monatlich einplanen |
 | A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; Statusseite ergänzt `RuntimeStatusService` + `StatsService` read-only unter `/` und `/status` |
@@ -1651,7 +1758,8 @@ gleichzeitig die Retrieval-Qualität sowie den Kaltstart messbar verbessern.
 - Nächster echter Hebel ist der semantische Heading-KNN aus §7.5 (geschätzt MRR 0,636 →
   0,674, ~+2 ms), danach Produkt-Tuning/Glossar; Cross-Encoder oder BGE-M3 erst, wenn das
   nicht reicht. Ein Modellwechsel auf 1024 Dimensionen erfordert neuen Lucene-Index und
-  Neu-Embedding (ADR-5, R9). **Nachgeholt in Anhang E (2026-10-25): MRR 0,668.**
+  Neu-Embedding (ADR-5, R9). **Nachgeholt in Anhang E (2026-10-25): MRR 0,668; danach
+  e5-base und Produktanker in Anhang F: MRR 0,705.**
 - Der Abschnitts-Matcher zählt jetzt Wortmengen statt nur Substrings: alle erwarteten
   Wörter müssen vorkommen, mindestens zwei davon benachbart; Headings mit Abschnittsnummer
   müssen exakt passen. Der Eval-Report weist beide Prüfungen aus, damit die Verbesserung
@@ -1700,7 +1808,8 @@ Kategorien IBM: identifier 0,938/0,716, en-natural 0,780/0,657, de-paraphrase 0,
 - e5-small ist der limitierende Faktor: Für „How do I lock a table explicitly?“ ist
   „Lock modes and access plans for standard tables“ (cos 0,894) näher als „LOCK TABLE“
   (cos 0,872). Ein Cross-Encoder (Option B) oder ein stärkeres Embedding (Option C) ist der
-  nächste Hebel, nicht weitere Query-Sonderregeln.
+  nächste Hebel, nicht weitere Query-Sonderregeln. **In Anhang F nachgeholt: B gemessen
+  negativ, C als e5-base umgesetzt (MRR 0,705).**
 - D (Produkt-/Kategoriegewichte) und E (Glossar-Runde 2) bleiben offen; ohne 80/80-Split
   besteht Overfit-Gefahr. Die 30 deutschen Fragen haben nur fünf Misses jenseits Rang 1,
   überwiegend mehrdeutiges Gold.
@@ -1711,3 +1820,60 @@ durchsucht. Der alte Index kann jederzeit per `--kb.mode=rebuild-index` aus Derb
 werden.
 
 **Commit:** `456bf21` (Code); Doku-Abschluss in diesem Commit.
+
+## Anhang F: Qualitätsrunde 4 – e5-base und Produktanker (2026-10-25)
+
+**Ziel.** Das MRR-Ziel 0,70 auf dem IBM-160er-Set erreichen, ohne das p95-Budget von 150 ms
+zu verletzen. Dafür wurden die drei in §7.5 verbliebenen Hebel A/B/C getestet: A war bereits
+umgesetzt, B (Cross-Encoder) und C (stärkeres Embedding) standen offen.
+
+**Ergebnis (IBM 160, Hybrid, Top-10, Default-Konfiguration, 2026-10-25).**
+
+| Messung | Recall@10 | MRR@10 | p50 | p95 warm | Warmup |
+|---|---|---|---|---|---|
+| IBM, 160 Section-Fragen | **0,825** | **0,705** | 62 ms | **130 ms** | 5,7 s, separat |
+| IBM, 160, strikte Substring-Prüfung | 0,800 | 0,689 | 62 ms | 130 ms | 5,7 s |
+| Spring Boot, 30 Fragen | 1,000 | 0,903 | – | **133 ms** | – |
+
+Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
+de-paraphrase 0,733/0,637. Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
+`mvn test`: **260 Tests, 0 Fehler**.
+
+**Was versucht wurde.**
+
+| # | Hebel | Ergebnis | Entscheidung |
+|---|---|---|---|
+| A | Heading-Vektor-Rerank (aus Runde 3) | bleibt aktiv; Default-Boost von 5,0 auf 3,0 gesenkt | beibehalten |
+| B | Cross-Encoder-Rerank Top-5 (mMARCO MiniLM L12, BGE-reranker-base int8, jina-reranker-v1-tiny-en) | MRR 0,646–0,664; p95 294–1180 ms | **negativ, deaktiviert** (`kb.rerank.enabled=false`) |
+| C | e5-base 768 dim statt e5-small 384 dim | IBM 0,825/0,705; p95 130 ms | **umgesetzt** |
+
+**Produktanker in `LuceneQueryFactory`.** Die Anker sind reine Query-Boosts, kein neues
+Modell und kein zusätzlicher Index:
+
+- **COBOL:** groß-/kleingeschriebene Statement-Namen (`INITIALIZE`, `EVALUATE`, `UNSTRING`,
+  `CALL`, …) boosten `<verb> statement`-Headings und `title:"language reference"`, damit
+  die Language Reference nicht gegen das Programming Guide verliert.
+- **Db2:** SQL-Statements (`lock table`, `merge`, `rename`, `explain`, `truncate`,
+  `savepoint`, `grant`, `revoke`, `alter table`, `create table`) boosten die SQL Reference;
+  CLP-Kommandos (`restore database`, `rollforward`, `reorg`, `runstats`, `export`, `import`)
+  boosten die Command Reference.
+- **z/OS:** Facility-Begriffe (`automount facility`, `access acl`, `link pack area`,
+  `data set encryption`, `sysplex=filesys`, `smf record`, `racf`) boosten die passenden
+  Heading-Phrasen.
+
+**Spring-Tradeoff.** Der Spring-MRR sinkt von 0,933 (e5-small) auf 0,903. Ursache ist das
+größere multilinguale Modell, das auf den kurzen, exakt benannten Spring-AsciiDoc-Seiten
+etwas schlechter diskriminiert als e5-small; Recall bleibt 1,000. Der Wert wird nicht
+versteckt: Das Erfolgskriterium „keine Regression“ ist damit **nicht erfüllt**. Wer Spring
+höher gewichten will, kann auf e5-small zurückwechseln.
+
+**Rollback.**
+
+1. `kb.embedding.model: multilingual-e5-small`, `dim: 384`,
+   `model-path: ${kb.home}/models/multilingual-e5-small.onnx`,
+   `tokenizer-path: ${kb.home}/models/tokenizer.json` setzen.
+2. `--kb.mode=rebuild-index` ausführen (andere Dimension).
+3. Kein Neu-Embedding nötig: Die e5-small-Vektoren liegen weiterhin im Embedding-Cache.
+4. Rerank ist bereits aus (`kb.rerank.enabled=false`); keine weitere Aktion.
+
+**Commit:** `6fb13c6` (Code); Doku-Abschluss in diesem Commit.

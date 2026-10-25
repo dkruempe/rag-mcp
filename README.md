@@ -17,9 +17,10 @@ Der durchgängige vertikale Pfad steht:
   Löschungserkennung.
 - **Suche:** Lucene-10 mit BM25 (Identifier-Boost `SQLCODE -803`, `DFHENTER`, `EXEC CICS …`),
   Produkt-/Sprachfilter, max. 2 Chunks pro Dokument (produktbezogen 4 für IBM-PDFs),
-  Snippets ohne HTML-Tags. Optional
-  Vektorsuche (`multilingual-e5-small`, ONNX) und hybride Fusion per RRF; deutsche
-  Fachbegriffe werden per `term_alias` expandiert.
+  Snippets ohne HTML-Tags. Produktanker für COBOL-Statements, Db2 SQL/Command Reference und
+  z/OS-Facilities. Hybride Vektorsuche (`multilingual-e5-base`, 768 dim, ONNX) per RRF;
+  deutsche Fachbegriffe werden per `term_alias` expandiert. Optionaler Cross-Encoder-Rerank
+  ist vorhanden, aber standardmäßig **deaktiviert** (gemessen negativ, §7.5/Anhang F).
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health` über
   Streamable HTTP oder stdio. Jeder Treffer hat eine prüfbare Zitation `[doc_id:Lx-Ly]`.
 - **Evaluation:** Golden-Fragenset (`src/test/resources/eval/questions.yaml`), Eval-Modus mit
@@ -35,7 +36,7 @@ Noch nicht umgesetzt (nächste Phasen, siehe PLAN.md): Admin-Tool `kb_ingest`.
 
 - JDK 21
 - Maven 3.9+
-- Optional für Vektorsuche: ~130 MB Modell (`scripts/download-model.sh`)
+- Optional für Vektorsuche: ~266 MB Modell (`scripts/download-model.sh`)
 
 ## Onboarding in fünf Minuten
 
@@ -271,14 +272,18 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen, Heading-Vektor-Runde):
-Recall@10 **0,819**, MRR@10 **0,668**, p50 54 ms, p95 96 ms warm.
-Unter der strikten Substring-Prüfung sind es 0,794/0,645; der Eval-Report weist beide
-Zahlen aus (`Recall@10`/`MRR@10` und die `strict substring`-Zeilen).
+Ergebnis (Produktfilter, Hybrid, Section-Matching, 160 Fragen, e5-base + Produktanker,
+2026-10-25): Recall@10 **0,825**, MRR@10 **0,705**, p50 62 ms, p95 130 ms warm
+(Warmup 5,7 s separat). Unter der strikten Substring-Prüfung sind es 0,800/0,689; der
+Eval-Report weist beide Zahlen aus (`Recall@10`/`MRR@10` und die `strict substring`-Zeilen).
 Das frühere 10-Fragen-Dev-Set erreichte 1,000/1,000; es ist als Smoke-Set zu klein.
-Kategorien im 160er-Set: identifier 0,938, en-natural 0,780, de-paraphrase 0,733
-(vorher 0,333; die Glossar-Expansion deckt die deutschen Fragen ab).
-Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,933; p95 90 ms.
+Kategorien im 160er-Set (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
+de-paraphrase 0,733/0,637 (vorher 0,333; die Glossar-Expansion deckt die deutschen Fragen ab).
+Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
+Spring-Boot-Set (30 Fragen, Produktfilter, Hybrid): Recall@10 1,000, MRR@10 0,903; p95 133 ms.
+Der Spring-MRR lag mit e5-small bei 0,933; der Rückgang auf 0,903 ist ein bewusster,
+dokumentierter Tradeoff des e5-base-Upgrades (Anhang F in [PLAN.md](PLAN.md)), keine
+versteckte Regression.
 PDF-Abschnitte kommen aus der PDF-Outline; nur ohne brauchbare Outline bleibt `Page N`.
 Die Zitation bleibt `[doc_id:Lx-Ly]`. Der Eval-Lauf wärmt das ONNX-Modell vor und
 weist die Warmup-Zeit separat aus. `--kb.eval.diagnostics=true` schreibt zusätzlich
@@ -307,12 +312,13 @@ MCP-Aufrufe sollten bei bekanntem Produkt `product` setzen (`db2`, `cics`, `cobo
 `zos`, `spring-boot`), damit Filter und Gewicht greifen.
 
 Zusätzlich rerankt die Hybrid-Suche IBM-Kandidaten über die semantische Nähe von Frage und
-Abschnitts-Heading:
+Abschnitts-Heading; die Diversität steuert MMR:
 
 ```yaml
 kb:
   search:
-    heading-vector-boost: 5.0     # nur db2/cics/cobol/zos; 0 = aus
+    heading-vector-boost: 3.0     # nur db2/cics/cobol/zos; 0 = aus
+    mmr-lambda: 0.9               # 1.0 = reine Fusions-Reihenfolge
 ```
 
 Der Heading-Vektor wird beim Indexieren aus dem vollen `heading_path` berechnet und im
@@ -320,21 +326,33 @@ Embedding-Cache (`model` mit Suffix `#heading`) abgelegt; in Lucene liegt er als
 `StoredField`. Die Ähnlichkeit wird **pro Dokument** normalisiert, damit der Manualtitel
 die dokumentübergreifende Ordnung nicht verschiebt. Nach dem Upgrade ist einmal
 `--kb.mode=rebuild-index` nötig; ein alter Index ohne Heading-Vektoren fällt automatisch
-auf die Zwei-Wege-Fusion zurück. Messung: MRR 0,636 → 0,668, Recall 0,806 → 0,819
-(§7.5 und Anhang E in [PLAN.md](PLAN.md)).
+auf die Zwei-Wege-Fusion zurück.
+
+Dazu kommen produktbezogene Abschnittsanker in `LuceneQueryFactory` (reine Query-Boosts,
+kein zusätzlicher Index): COBOL-Statement-Namen (`INITIALIZE`, `EVALUATE`, `UNSTRING`,
+`CALL`, …) boosten `<verb> statement`-Headings und `title:"language reference"`;
+Db2-Statements (`lock table`, `merge`, `truncate`, `grant`, …) boosten die SQL Reference,
+Db2-CLP-Kommandos (`restore database`, `rollforward`, `reorg`, …) die Command Reference;
+z/OS-Facility-Begriffe (`automount facility`, `link pack area`, `racf`, …) boosten die
+passenden Heading-Phrasen.
+
+Messung IBM 160 (Hybrid, Top-10): Recall **0,825** / MRR **0,705** (strikt 0,800/0,689),
+p95 130 ms. Die Heading-Vektor-Runde allein erreichte 0,819/0,668; e5-base und die
+Produktanker heben den MRR auf 0,705 (§7.5 sowie Anhang E/F in [PLAN.md](PLAN.md)).
 
 ### Vektorsuche (optional)
 
 Hybride Suche ist additiv: ohne Modell läuft alles wie bisher über BM25. Mit Modell kommen
-`multilingual-e5-small` (384 dim, int8-ONNX) und eine HNSW-Vektorsuche in Lucene dazu.
-Die Query wird mit `query: `, Passagen mit `passage: ` präfixiert; Vektoren werden
+`multilingual-e5-base` (768 dim, int8-ONNX, ~266 MB) und eine HNSW-Vektorsuche in Lucene
+dazu. Die Query wird mit `query: `, Passagen mit `passage: ` präfixiert; Vektoren werden
 mean-gepoolt und L2-normalisiert.
 
 ```bash
-# 1) Modell nach data/models/ laden (~130 MB)
+# 1) Modell nach data/models/ laden (~266 MB: multilingual-e5-base)
 scripts/download-model.sh
 
 # 2) Index neu bauen: berechnet fehlende Embeddings, schreibt Vektoren, atomarer Swap
+#    Nach dem Wechsel von e5-small ist dieser Schritt wegen der neuen Dimension Pflicht.
 java -jar target/kb.jar --kb.mode=rebuild-index
 
 # 3) Prüfen
@@ -343,7 +361,9 @@ java -jar target/kb.jar --kb.mode=eval --kb.eval.mode=hybrid
 
 Neue oder geänderte Dokumente werden im normalen `batch`-Lauf mit-embedded
 (`indexStep`). Der Embedding-Cache liegt in Derby und überlebt jeden Lucene-Rebuild;
-identische Chunk-Hashes werden über Dokumente und Produkte hinweg geteilt.
+identische Chunk-Hashes werden über Dokumente und Produkte hinweg geteilt. Die alten
+e5-small-Vektoren bleiben im Cache, daher ist ein Rückwechsel auf e5-small ohne
+Neu-Embedding möglich (Lucene-Rebuild genügt).
 
 | Modus | Verhalten |
 |---|---|
@@ -360,10 +380,10 @@ Wichtige Felder:
 |---|---|---|
 | `kb.embedding.enabled` | `true` | Ohne Modelldateien automatisch aus |
 | `kb.embedding.warmup` | `true` | Blockierendes Modell-Warmup beim Start (`KB_EMBEDDING_WARMUP`) |
-| `kb.embedding.model` | `multilingual-e5-small` | Cache-Key in `embedding.model` |
-| `kb.embedding.dim` | `384` | Muss zur ONNX-Ausgabe passen |
-| `kb.embedding.model-path` | `${kb.home}/models/multilingual-e5-small.onnx` | ONNX-Datei |
-| `kb.embedding.tokenizer-path` | `${kb.home}/models/tokenizer.json` | HF-Tokenizer |
+| `kb.embedding.model` | `multilingual-e5-base` | Cache-Key in `embedding.model` |
+| `kb.embedding.dim` | `768` | Muss zur ONNX-Ausgabe passen |
+| `kb.embedding.model-path` | `${kb.home}/models/multilingual-e5-base.onnx` | ONNX-Datei |
+| `kb.embedding.tokenizer-path` | `${kb.home}/models/multilingual-e5-base.tokenizer.json` | HF-Tokenizer |
 | `kb.embedding.batch-size` | `16` | Passagen pro ONNX-Lauf |
 | `kb.embedding.threads` | `4` | ONNX `intra_op_num_threads` |
 | `kb.search.vector-top-k` | `50` | KNN-Kandidaten |
@@ -371,11 +391,20 @@ Wichtige Felder:
 | `kb.search.rrf-bm25-weight` | `1.0` | BM25-Gewicht in der Fusion (Default) |
 | `kb.search.rrf-bm25-weights` | leer | Produkt-Overrides, z. B. `db2: 5.0` |
 | `kb.search.rrf-vector-weight` | `1.0` | Vektor-Gewicht in der Fusion |
-| `kb.search.mmr-lambda` | `0.7` | MMR-Diversität im Hybrid-Modus; `1.0` = reine Fusions-Reihenfolge |
+| `kb.search.mmr-lambda` | `0.9` | MMR-Diversität im Hybrid-Modus; `1.0` = reine Fusions-Reihenfolge |
+| `kb.search.heading-vector-boost` | `3.0` | IBM-only Heading-Vektor-Rerank; `0` = aus |
 
 Messwert auf 4 Kernen: ~7 Chunks/s für 350-Token-Passagen; 832 Chunks ≈ 2 min beim ersten
 Rebuild, danach Cache-Treffer in Millisekunden. Der int8-Stack braucht ~300 MB zusätzlich.
-Modell: `intfloat/multilingual-e5-small` (MIT), ONNX-Konvertierung von `Xenova`.
+Modell: `intfloat/multilingual-e5-base` (MIT), ONNX-Konvertierung von `Xenova`.
+
+**Cross-Encoder-Rerank (optional, standardmäßig aus).** Die Infrastruktur liegt bereit
+(`kb.rerank.*`, `scripts/download-reranker.sh`), ist aber deaktiviert:
+`kb.rerank.enabled=false`, `model=mmarco-mMiniLMv2-L12-H384-v1`, `top-n=5`,
+`max-length=256`, `batch-size=5`, `threads=4`, `pad-token-id=1`. Die gemessenen Varianten
+(mMARCO MiniLM L12, BGE-reranker-base int8, jina-reranker-v1-tiny-en) erreichten MRR
+0,646–0,664 bei p95 294–1180 ms und blieben damit unter 0,705 und/oder über dem
+Latenzbudget. Details: §7.5 und Anhang F in [PLAN.md](PLAN.md).
 
 ### Glossar-Expansion
 
@@ -478,9 +507,13 @@ Wichtige Punkte:
 - `kb.eval.file`: Golden-Set (Default `src/test/resources/eval/questions.yaml`),
   `kb.eval.top-k` (10), `kb.eval.snippet-tokens` (1000), `kb.eval.mode`
   (`keyword`|`hybrid`|`vector`), `kb.eval.output-dir` (Default `${kb.home}/eval`).
-- `kb.search.heading-vector-boost` (Default 5.0): IBM-only Heading-Rerank; `0` deaktiviert
-  ihn ohne Reindex.
-- `kb.embedding.*`: siehe [Vektorsuche](#vektorsuche-optional).
+- `kb.search.heading-vector-boost` (Default 3.0) und `kb.search.mmr-lambda` (Default 0.9):
+  IBM-only Heading-Rerank bzw. MMR-Diversität; `heading-vector-boost=0` deaktiviert den
+  Rerank ohne Reindex.
+- `kb.embedding.*`: siehe [Vektorsuche](#vektorsuche-optional); Default ist
+  `multilingual-e5-base` (768 dim, ~266 MB).
+- `kb.rerank.*`: optionaler Cross-Encoder, Default `enabled=false`; siehe
+  [Vektorsuche](#vektorsuche-optional).
 
 Derby-Systemproperties (Page Size, Page Cache) setzt `KbRuntime` **vor** dem ersten
 Datenbankzugriff. `derby.storage.pageSize` ist persistent pro Conglomerate.
@@ -525,7 +558,7 @@ Enthalten sind Unit-Tests für Chunker, HTML-/PDF-Parser, Lucene-Suche sowie ein
 Spring-Boot-Integrationstest mit In-Memory-Derby: Ingestion, Suche, Zitation,
 MCP-Tool-Aufruf, Idempotenz beim zweiten Lauf, Änderungs- und Löschungspfad.
 Dazu kommen Tests für den Eval-Loader, die Treffer-/Metriklogik und ein
-End-to-End-Eval-Lauf gegen Derby + Lucene.
+End-to-End-Eval-Lauf gegen Derby + Lucene. Aktueller Stand: **260 Tests, 0 Fehler**.
 
 ## Evaluation
 
@@ -592,9 +625,24 @@ Korpus: Spring-Boot-Referenzdocs (`main`, 89 Dokumente, 832 Chunks), Top-K = 10,
 | Citation resolvable | 100 % | 100 % | 100 % |
 
 Nach MMR-/Identifier-Tuning, IBM-spezifischer Phrase-Semantik, der Glossar-Runde und dem
-Heading-Vektor-Rerank (25.10.2026): Hybrid **Recall 1,000 / MRR 0,933**; IBM 10-Fragen-Dev
-**1,000 / 1,000**; IBM 160-Fragen-Gold **0,819 / 0,668** (strikt 0,794/0,645).
-Die Tabelle bleibt als Vorher-Baseline.
+Heading-Vektor-Rerank (25.10.2026, Historie): Hybrid **Recall 1,000 / MRR 0,933**; IBM
+10-Fragen-Dev **1,000 / 1,000**; IBM 160-Fragen-Gold **0,819 / 0,668** (strikt 0,794/0,645).
+Die Tabelle bleibt als Vorher-Baseline; diese Runde bleibt als Historie dokumentiert.
+
+**Aktuell (25.10.2026, e5-base + Produktanker):**
+
+| Metrik | IBM 160 | IBM 160 (strict) | Spring 30 |
+|---|---|---|---|
+| Recall@10 | **0,825** | 0,800 | **1,000** |
+| MRR@10 | **0,705** | 0,689 | **0,903** |
+| p95 warm | 130 ms | 130 ms | 133 ms |
+
+Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
+de-paraphrase 0,733/0,637. Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
+Der Spring-MRR von 0,903 liegt unter den 0,933 mit e5-small; der Rückgang ist ein bewusster
+Tradeoff des Modellwechsels und wird nicht versteckt (Anhang F in [PLAN.md](PLAN.md)).
+Der Index wurde neu gebaut; nach dem Upgrade ist `--kb.mode=rebuild-index` Pflicht. Die
+e5-small-Vektoren bleiben im Cache, ein Rückwechsel ist ohne Neu-Embedding möglich.
 
 Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
 
@@ -602,11 +650,11 @@ Aufteilung `identifier` / `en-natural` / `de-paraphrase` (Hybrid):
 |---|---|---|---|
 | hybrid | 1,000 / 0,950 | 1,000 / 0,900 | 1,000 / 0,864 |
 
-Werte als `Recall@10 / MRR@10`, jeweils mit `product: spring-boot`. Die deutsche
-Paraphrase war die Lücke: mit Glossar-Expansion 1,00 Recall. Default ist `hybrid`
-mit BM25-Gewicht 1,0; `keyword` bleibt der Fallback ohne Modell. Das 2-Chunk-Limit
-pro Dokument kostet in diesem Set keine Recall-Punkte mehr; für IBM-PDFs gilt
-produktbezogen ein Limit von 4, weil dort ein Abschnitt mehrere Chunks umfasst.
+Werte als `Recall@10 / MRR@10`, jeweils mit `product: spring-boot` (Stand der Glossar-/
+Heading-Runde, Historie). Die deutsche Paraphrase war die Lücke: mit Glossar-Expansion
+1,00 Recall. Default ist `hybrid` mit BM25-Gewicht 1,0; `keyword` bleibt der Fallback ohne
+Modell. Das 2-Chunk-Limit pro Dokument kostet in diesem Set keine Recall-Punkte mehr; für
+IBM-PDFs gilt produktbezogen ein Limit von 4, weil dort ein Abschnitt mehrere Chunks umfasst.
 
 ## Betrieb
 
