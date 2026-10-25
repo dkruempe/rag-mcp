@@ -39,4 +39,17 @@ class KbPropertiesTest {
         assertThat(properties.getSearch().maxChunksPerDoc(" ")).isEqualTo(3);
         assertThat(properties.getSearch().maxChunksPerDoc("  DB2  ")).isEqualTo(3);
     }
+
+    @Test
+    void preflightDefaultsAndShortAliasesShareTheSameValues() {
+        KbProperties properties = new KbProperties();
+        assertThat(properties.getPreflight().getLimit()).isEqualTo(5);
+        assertThat(properties.getPreflight().getPreviewChunks()).isEqualTo(3);
+
+        properties.setLimit(2);
+        properties.setPreviewChunks(0);
+
+        assertThat(properties.getPreflight().getLimit()).isEqualTo(2);
+        assertThat(properties.getPreflight().getPreviewChunks()).isZero();
+    }
 }

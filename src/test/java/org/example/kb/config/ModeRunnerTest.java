@@ -1,17 +1,23 @@
 package org.example.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalRunner;
 import org.example.kb.index.IndexMaintenanceService;
+import org.example.kb.ingest.preflight.PreflightReport;
+import org.example.kb.ingest.preflight.PreflightService;
+import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.ops.BackupService;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
@@ -32,9 +38,10 @@ class ModeRunnerTest {
     private final SourceRepository sources = mock(SourceRepository.class);
     private final DocumentRepository documents = mock(DocumentRepository.class);
     private final SkippedItemRepository skippedItems = mock(SkippedItemRepository.class);
+    private final PreflightService preflight = mock(PreflightService.class);
 
     private final ModeRunner runner = new ModeRunner(jobLauncher, ingestJob, properties, maintenance,
-            backupService, evalRunner, runtimeStatus, sources, documents, skippedItems);
+            backupService, evalRunner, runtimeStatus, sources, documents, skippedItems, preflight);
 
     @Test
     void retryFailedWithoutSourceResetsAllSources() {
@@ -69,5 +76,33 @@ class ModeRunnerTest {
         when(sources.findByName("missing")).thenReturn(Optional.empty());
 
         assertThat(runner.run("retry-failed")).isEqualTo(1);
+    }
+
+    @Test
+    void preflightReturnsZeroForASourceWithoutCandidates() {
+        when(preflight.inspect(isNull(), anyInt(), anyInt())).thenReturn(reportWithoutCandidates());
+
+        assertThat(runner.run("preflight")).isZero();
+    }
+
+    @Test
+    void preflightUnknownOrDisabledSourceReturnsTwo() {
+        when(preflight.inspect(any(), anyInt(), anyInt()))
+                .thenThrow(new PreflightSourceException("Unknown source 'missing'"));
+
+        assertThat(runner.run("preflight")).isEqualTo(2);
+    }
+
+    @Test
+    void preflightUnexpectedFailureReturnsOne() {
+        when(preflight.inspect(any(), anyInt(), anyInt()))
+                .thenThrow(new IllegalStateException("connector exploded"));
+
+        assertThat(runner.run("preview")).isEqualTo(1);
+    }
+
+    private static PreflightReport reportWithoutCandidates() {
+        return new PreflightReport(5, 0, List.of(new PreflightReport.SourcePreflight(
+                SourceKind.HTML_DIR, "empty", 0, 0, 0, 0, 0, 0, List.of())));
     }
 }

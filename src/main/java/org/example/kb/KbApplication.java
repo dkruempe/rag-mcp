@@ -82,6 +82,8 @@ public class KbApplication {
         System.err.println(message);
         System.err.println("Usage: java -jar kb.jar --kb.mode=<mode>");
         System.err.println("Modes: " + String.join(", ", KbRuntime.knownModes()));
+        System.err.println("Preflight: --kb.mode=preflight|preview [--kb.source=<name>] "
+                + "[--kb.limit=5] [--kb.preview-chunks=3]");
         System.err.println("Example: java -jar kb.jar --kb.mode=status");
     }
 }

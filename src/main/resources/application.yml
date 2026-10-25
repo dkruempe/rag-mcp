@@ -86,6 +86,13 @@ kb:
     write-pause-ms: 0
     max-parallel-fetches: 6
     user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
+  preflight:
+    # Candidate documents fetched and parsed per source (clamped to 1..100).
+    # The short --kb.limit flag is an alias; 5 is the default.
+    limit: ${kb.limit:5}
+    # Chunk previews per inspected document in --kb.mode=preview (clamped to 0..20).
+    # The short --kb.preview-chunks flag is an alias; 3 is the default.
+    preview-chunks: ${kb.preview-chunks:3}
   mcp:
     transport: ${KB_MCP_TRANSPORT:streamable-http}
     host: ${KB_MCP_HOST:127.0.0.1}

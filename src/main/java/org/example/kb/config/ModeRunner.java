@@ -8,6 +8,10 @@ import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
 import org.example.kb.index.IndexMaintenanceService;
+import org.example.kb.ingest.preflight.PreflightPrinter;
+import org.example.kb.ingest.preflight.PreflightReport;
+import org.example.kb.ingest.preflight.PreflightService;
+import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.BackupService;
 import org.example.kb.store.DocumentRepository;
@@ -23,7 +27,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
- * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio|status|doctor|retry-failed}.
+ * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio|status|doctor|retry-failed|preflight|preview}.
  * Web mode (serve) never enters this class.
  */
 @Component
@@ -41,12 +45,14 @@ public class ModeRunner {
     private final SourceRepository sources;
     private final DocumentRepository documents;
     private final SkippedItemRepository skippedItems;
+    private final PreflightService preflight;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
             EvalRunner evalRunner, RuntimeStatusService runtimeStatus, SourceRepository sources,
-            DocumentRepository documents, SkippedItemRepository skippedItems) {
+            DocumentRepository documents, SkippedItemRepository skippedItems,
+            PreflightService preflight) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.properties = properties;
@@ -57,6 +63,7 @@ public class ModeRunner {
         this.sources = sources;
         this.documents = documents;
         this.skippedItems = skippedItems;
+        this.preflight = preflight;
     }
 
     public int run(String mode) {
@@ -69,6 +76,8 @@ public class ModeRunner {
                 case "status" -> runStatus(false);
                 case "doctor" -> runStatus(true);
                 case "retry-failed" -> runRetryFailed();
+                case "preflight" -> runPreflight(false);
+                case "preview" -> runPreflight(true);
                 // KbApplication dispatches these before Spring so they work while a
                 // serve process holds the lock; the cases keep the mode contract in
                 // one place and serve direct callers/tests.
@@ -95,6 +104,30 @@ public class ModeRunner {
         } catch (Exception e) {
             log.error("Mode '{}' failed: {}", mode, e.getMessage(), e);
             return "status".equals(mode) || "doctor".equals(mode) ? 2 : 1;
+        }
+    }
+
+    /**
+     * Read-only fetch/parse/chunk probe. A per-document failure is part of the
+     * report, not an exit-code failure; only a broken source selection (2) or a
+     * discovery/config failure that aborts the run (1) changes the exit code.
+     */
+    private int runPreflight(boolean preview) {
+        String mode = preview ? "preview" : "preflight";
+        int limit = properties.getPreflight().getLimit();
+        int previewChunks = preview ? properties.getPreflight().getPreviewChunks() : 0;
+        try {
+            PreflightReport report = preflight.inspect(properties.getSource(), limit,
+                    previewChunks);
+            PreflightPrinter.lines(report, preview).forEach(System.out::println);
+            return report.sources().isEmpty() ? 2 : 0;
+        } catch (PreflightSourceException e) {
+            System.out.println(mode + ": error: " + e.getMessage());
+            return 2;
+        } catch (Exception e) {
+            log.error("Mode '{}' failed: {}", mode, e.getMessage(), e);
+            System.out.println(mode + ": error: " + e.getMessage());
+            return 1;
         }
     }
 

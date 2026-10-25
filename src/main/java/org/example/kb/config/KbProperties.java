@@ -27,6 +27,7 @@ public class KbProperties {
     private Mcp mcp = new Mcp();
     private Admin admin = new Admin();
     private Eval eval = new Eval();
+    private Preflight preflight = new Preflight();
     private List<SourceDefinition> sources = new ArrayList<>();
 
     public String getHome() {
@@ -147,6 +148,35 @@ public class KbProperties {
 
     public void setEval(Eval eval) {
         this.eval = eval;
+    }
+
+    public Preflight getPreflight() {
+        return preflight;
+    }
+
+    public void setPreflight(Preflight preflight) {
+        this.preflight = preflight;
+    }
+
+    /**
+     * Alias for {@code kb.preflight.limit} so the documented short CLI flag
+     * {@code --kb.limit} keeps working.
+     */
+    public int getLimit() {
+        return preflight.getLimit();
+    }
+
+    public void setLimit(int limit) {
+        preflight.setLimit(limit);
+    }
+
+    /** Alias for {@code kb.preflight.preview-chunks} / {@code --kb.preview-chunks}. */
+    public int getPreviewChunks() {
+        return preflight.getPreviewChunks();
+    }
+
+    public void setPreviewChunks(int previewChunks) {
+        preflight.setPreviewChunks(previewChunks);
     }
 
     public List<SourceDefinition> getSources() {
@@ -852,6 +882,32 @@ public class KbProperties {
 
         public void setWarmup(boolean warmup) {
             this.warmup = warmup;
+        }
+    }
+
+    /**
+     * Bounds for the read-only {@code preflight}/{@code preview} modes. The
+     * service clamps the values, so a bad config file cannot turn a smoke test
+     * into a full ingest-sized fetch.
+     */
+    public static class Preflight {
+        private int limit = 5;
+        private int previewChunks = 3;
+
+        public int getLimit() {
+            return limit;
+        }
+
+        public void setLimit(int limit) {
+            this.limit = limit;
+        }
+
+        public int getPreviewChunks() {
+            return previewChunks;
+        }
+
+        public void setPreviewChunks(int previewChunks) {
+            this.previewChunks = previewChunks;
         }
     }
 

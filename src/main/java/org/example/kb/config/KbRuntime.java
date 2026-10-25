@@ -27,7 +27,7 @@ public final class KbRuntime {
     private static final PrintStream DEFAULT_OUT = System.out;
     private static final List<String> KNOWN_MODES = List.of(
             "serve", "batch", "rebuild-index", "backup", "eval", "stdio", "status", "doctor",
-            "retry-failed", "init", "connect", "probe");
+            "retry-failed", "preflight", "preview", "init", "connect", "probe");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
 
     /** Held for the JVM lifetime so the OS lock is never released early. */
