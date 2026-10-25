@@ -1,8 +1,8 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 1.8 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1/Q3.2); MRR-Ziel 0,70 mit e5-base und Produktankern erreicht (0,705); Option B gemessen und deaktiviert; Restpunkte in Anhang A/F/G
+**Version:** 1.9 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1); MRR-Ziel 0,70 mit e5-base und Produktankern erreicht (0,705); Website als read-only Shell mit lokalem CSS/JS; IBM-Boilerplate-Filter aktiv, Layout-Extraktor opt-in und bislang neutral; Option B gemessen und deaktiviert; Restpunkte in Anhang A/F/G/H
 **Arbeitstitel:** `kb` (Knowledge Base)
-**Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md)
+**Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25)
 
 > **Lesart.** Der Plan beschreibt das Zielbild. Wo der aktuelle Code davon abweicht, steht
 > das ausdrücklich als **Ist-Stand** oder **offen** daneben. Anhang A listet alle bekannten
@@ -931,7 +931,7 @@ keine Messung am laufenden Index.
 | D | Produkt-/kategoriebezogene Gewichte (BM25, Heading α) | +0,01–0,02; Kategorien unter A: identifier 0,727 / en-natural 0,673 / de 0,590 | Stunden | Overfit; nur mit 80/80-Split (Tuning/Validierung) | offen |
 | E | Glossar-Runde 2 (deutsch) | `de-paraphrase` 0,613 → evtl. 0,65–0,70; Gesamt +0,01–0,02 | 0,5 T | nur 30 Fragen; weitere Query-Sonderregeln vermeiden | offen |
 | F | Gold-Ambiguitäten bereinigen | max. +0,01 | gering | keine Retrieval-Verbesserung, nur ehrlichere Bewertung | offen |
-| G | Chunking/Parser (kleinere Chunks, PDF-Tabellen) | unbekannt, potenziell hoch | Tage | voller Rescan + Neu-Embedding, Risiko für bestehende Treffer | offen |
+| G | Chunking/Parser (kleinere Chunks, PDF-Tabellen) | Phase 1: neues 29-Fragen-Set 0,966/0,834; Boilerplate-Filter neutral; Layout-Extraktor bisher ohne Messgewinn | Tage | voller Rescan + Neu-Embedding, Risiko für bestehende Treffer | **Phase 1 umgesetzt (§7.6)**; Linien-Heuristiken verworfen, Layout-Blöcke als nächster kontrollierter A/B |
 
 **Detail A: Umsetzung und Messung (2026-10-25).**
 
@@ -1044,10 +1044,11 @@ z/OS-Abschnittsphrasen in `LuceneQueryFactory`) und den Defaults
    optional, falls ein weiterer Embedding-Sprung nötig wird.
 3. **B** ist gemessen und **widerlegt** (0,646–0,664, p95 294–1180 ms); nicht erneut
    verfolgen, solange kein Modell das p95-Budget hält.
-4. **G** (Chunking/Parser, PDF-Tabellen) oder ein stärkeres Embedding ist der nächste
-   Qualitätshebel; **F** bleibt Bewertungs-Hygiene. D (Produkt-/Kategoriegewichte) bleibt
-   ohne 80/80-Split Overfit und wird bewusst nicht angewendet; E bringt nur 5 deutsche
-   Fragen jenseits Rang 1.
+4. **G** (Chunking/Parser, PDF-Tabellen) ist in Phase 1 vermessen (§7.6): Boilerplate-Filter
+   und 29-Fragen-Regressionsset sind umgesetzt, der Layout-Extraktor ist vorbereitet, aber
+   noch ohne Messgewinn. Nächster Schritt ist der integrierte, embedding-gestützte A/B;
+   **F** bleibt Bewertungs-Hygiene. D (Produkt-/Kategoriegewichte) bleibt ohne 80/80-Split
+   Overfit und wird bewusst nicht angewendet; E bringt nur 5 deutsche Fragen jenseits Rang 1.
 
 Gemessener Stand statt Schätzkorridor: IBM MRR **0,705**, Recall **0,825**; strict
 0,689/0,800. Spring 1,000/0,903.
@@ -1061,11 +1062,71 @@ Gemessener Stand statt Schätzkorridor: IBM MRR **0,705**, Recall **0,825**; str
       Bewusster Tradeoff des e5-base-Upgrades; der Rückweg auf e5-small ist dokumentiert,
       die Verschlechterung wird nicht versteckt.
 - [x] p95 warm < 150 ms – **130 ms** IBM, **133 ms** Spring
-- [x] `mvn test` grün (**284 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
+- [x] `mvn test` grün (**314 Tests**, 0 Fehler); Rebuild reproduzierbar; Rollback dokumentiert
 
 **Nicht empfohlen.** DB-Wechsel (Derby → H2/SQLite) bringt keinen Qualitätsgewinn; Query-Time-
 Heading-Embedding verletzt das Latenzbudget; weitere produktspezifische Query-Sonderregeln ohne
 Split-Validierung overfitten das 160er-Set; Cross-Encoder-Rerank (B) nach der negativen Messung.
+
+### 7.6 Chunking und Parser (Phase 1, 2026-10-25)
+
+**Ausgangslage.** Das 160er-Set misst Abschnittstreffer, aber kaum Tabellen, Codebeispiele,
+Fehlercodes, mehrseitige Abschnitte oder Syntaxblöcke. Für Chunking-Änderungen fehlte damit
+eine belastbare Regressionsbasis; jede Änderung am Chunker hätte die bestehenden 160 Zahlen
+nur verschoben, ohne die eigentliche Zielstruktur zu prüfen.
+
+**Neues Regressionsset.** `src/test/resources/eval/questions-ibm-chunking.yaml` enthält
+**29 Fragen**: 7 `table`, 6 `code`, 4 `error`, 5 `multi-page`, 6 `syntax`, 1 `heading`.
+Der Eval-Kategorie-Enum wurde um genau diese sechs Werte erweitert. Das Set läuft gegen den
+Live-Index, nicht gegen Fixtures, und ist bewusst als Regressions-, nicht als Tuning-Set
+gedacht.
+
+**Baseline (Default-Index: 350-Token-Chunks, Boilerplate-Filter, e5-base).**
+
+| Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
+|---|---|---|---|---|
+| IBM Chunking | 29 | **0,966** | **0,834** | 169 ms |
+
+| Kategorie | Fragen | Recall@10 | MRR@10 |
+|---|---|---|---|
+| `table` | 7 | 1,000 | 0,893 |
+| `code` | 6 | 1,000 | 0,917 |
+| `error` | 4 | 0,750 | 0,625 |
+| `multi-page` | 5 | 1,000 | 0,720 |
+| `syntax` | 6 | 1,000 | 1,000 |
+| `heading` | 1 | 1,000 | 0,333 |
+
+Die schwächsten Werte liegen bei `error` (Recall) und `heading` (MRR, nur eine Frage) sowie
+bei mehrseitigen Abschnitten (MRR 0,720). Das Set macht damit andere Fehlerklassen sichtbar
+als das 160er-Set und dient als Regressionsbasis für Chunker und Parser.
+
+**IBM-Boilerplate-Filter.** Der Chunker verwirft für IBM-Produkte (`db2`, `cics`, `cobol`,
+`zos`) Abschnitte mit den Headings Contents, Notices, Trademarks, Index, Preface,
+About this book und Bibliography sowie TOC-artige Abschnitte (viele `..... <Seitenzahl>`-
+Zeilen). Diese Kapitel enthalten viele Suchbegriffe, aber keine Antworten. Wirkung:
+
+- Chunks **30 382 → 28 613** (Index ca. 6 % kleiner).
+- IBM 160 bleibt bei **0,825/0,704** – neutral, keine Regression.
+- Konfiguration: `kb.ingest.drop-boilerplate`, Default `true`; der Filter ist
+  produktbezogen und lässt andere Quellen unverändert.
+
+**Verworfen: reine Linien-Heuristiken.** Tabellen-, Code-, Listen- und Abschnitts-Splits
+allein anhand von Textzeilen wurden gemessen und zurückgenommen: Auf dem Db2-Subset fiel der
+Hybrid-MRR von **0,835 auf 0,810**. Ohne Font- und X-Positionsdaten lassen sich Tabellen und
+Fließtext nicht zuverlässig trennen; die Heuristik verschlechterte deshalb die vorhandenen
+Treffer. Der Code bleibt auf dem Stand ohne diese Splits.
+
+**Experimenteller Layout-Extraktor.** `PdfLayoutExtractor` nutzt PDFBox und rekonstruiert aus
+Fontgröße, Fettdruck sowie X-/Y-Positionen Blöcke vom Typ `HEADING`, `PROSE`, `CODE`,
+`TABLE`, `LIST` und `CAPTION`. Er ist über `kb.ingest.pdf-layout` verdrahtet, Default
+**`false`**. Ein Db2-Keyword-A/B ergab **0,911 → 0,911**, also keinen Messgewinn; der
+Extraktor bleibt daher aus. Er ist die Grundlage für den nächsten kontrollierten A/B, nicht
+selbst schon eine Verbesserung.
+
+**Nächster Schritt.** Layout-Blöcke mit der Abschnittszuordnung und Chunk-Seitenbereichen
+integrieren, danach ein embedding-gestützter A/B auf dem Db2-Subset. Erst wenn dieser A/B
+einen Gewinn zeigt, folgt ein vollständiges IBM-Re-Embedding. Keine der bisherigen
+Layout-Änderungen wird als Verbesserung behauptet.
 
 ---
 
@@ -1262,6 +1323,8 @@ kb:
     commit-interval: 5
     max-parallel-fetches: 6
     write-pause-ms: 0
+    drop-boilerplate: true     # IBM-TOC/Notices/Index/Preface vor dem Chunking verwerfen
+    pdf-layout: false          # experimentelle PDF-Blockextraktion; gemessen neutral
     user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
   preflight:
     limit: 5                   # Kandidaten pro Quelle in preflight/preview (1..100)
@@ -1352,11 +1415,14 @@ kb/
 │   ├── ingest/
 │   │   ├── connector/                  # GitRepository, IBM Docs, Confluence, PDF/HTML-Verzeichnisse
 │   │   ├── fetch/                      # BlobStore, FileBlobStore
-│   │   ├── parse/                      # Pdf, Html, AsciiDoc, Markdown, ConfluenceStorage
-│   │   ├── chunk/                      # StructureAwareChunker, HeadingPaths, TokenCounter
+│   │   ├── parse/                      # Pdf, PdfLayoutExtractor (HEADING/PROSE/CODE/TABLE/LIST/CAPTION),
+│   │   │                               # Html, AsciiDoc, Markdown, ConfluenceStorage
+│   │   ├── chunk/                      # StructureAwareChunker (inkl. IBM-Boilerplate-Filter),
+│   │   │                               # HeadingPaths, TokenCounter
 │   │   ├── preflight/                  # read-only Preflight/Preview
 │   │   └── batch/                      # Job/Step-Definitionen, Reader/Processor/Writer, Digest
 │   ├── mcp/                            # KbToolCatalog, HTTP-/stdio-Transport, TokenFilter
+│   ├── web/                            # PageChrome, Dashboard/Status/Suche/Dokument-Renderer
 │   ├── ops/                            # BackupService
 │   └── util/                           # Hashes
 ├── docs/                              # Architektur, Usage, Sources, Search, Development, Operations
@@ -1364,7 +1430,8 @@ kb/
 │   ├── application.yml
 │   ├── logback-spring.xml
 │   ├── db/schema.sql
-│   └── db/seed-term-alias.sql
+│   ├── db/seed-term-alias.sql
+│   └── static/assets/                  # app.css, app.js (lokal, kein CDN, kein Build)
 └── src/test/java/...                   # Unit, Batch-/Store-Tests, MCP-/Eval-Tests
 ```
 
@@ -1481,10 +1548,12 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 | Ebene | Inhalt |
 |---|---|
 | Unit | Chunker (Code-Blöcke nie zerteilt, Tabellen-Header wiederholt), Normalisierung (Ligaturen, Silbentrennung), RRF-Fusion, MMR (Near-Duplicate-Down-Ranking, λ=1 = alte Reihenfolge, Doc-Cap), VectorCodec |
-| Eval-Guard | `EvalSetLoaderTest` lädt `questions.yaml` (30 Fragen, alle Kategorien); `RetrievalMetricsTest` sichert Recall@10 ≥ 0,85 und MRR@10 ≥ 0,70 an repräsentativen Rängen. `questions-ibm.yaml` enthält 160 section-level Fragen (10 Seed + 150 aus der Qualitätsrunde); ein Lauf mit 0 ungültigen Fragen ist Pflicht. `--kb.eval.diagnostics=true` schreibt die Top-K-Treffer je Frage für die Miss-Analyse. |
+| Eval-Guard | `EvalSetLoaderTest` lädt `questions.yaml` (30 Fragen, alle Kategorien); `RetrievalMetricsTest` sichert Recall@10 ≥ 0,85 und MRR@10 ≥ 0,70 an repräsentativen Rängen. `questions-ibm.yaml` enthält 160 section-level Fragen (10 Seed + 150 aus der Qualitätsrunde), `questions-ibm-chunking.yaml` 29 Struktur-Fragen (table 7, code 6, error 4, multi-page 5, syntax 6, heading 1); ein Lauf mit 0 ungültigen Fragen ist Pflicht. `--kb.eval.diagnostics=true` schreibt die Top-K-Treffer je Frage für die Miss-Analyse. |
+| Chunking | `StructureAwareChunkerTest`: 350-Token-Budget, Code-Blöcke ungeteilt, IBM-Boilerplate (Contents/Notices/Trademarks/Index/Preface/About this book/Bibliography, TOC-artig) wird nur für IBM-Produkte verworfen, andere Produkte bleiben unverändert. |
 | PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5); `PdfOutlineParserTest` erzeugt die PDFs zur Laufzeit. |
+| PDF-Layout | `PdfLayoutExtractorTest`: Fontgröße/Fettdruck/X-Position trennen HEADING, PROSE, CODE, TABLE, LIST und CAPTION; Fixtures werden zur Laufzeit erzeugt, eine echte IBM-Seite dient als Smoke-Test. Opt-in über `kb.ingest.pdf-layout=false`. |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
-| UI | MockMvc für Status/Dashboard/Suche/Dokument, HTML-Escaping, Deep-Links, 404 |
+| UI | MockMvc für Dashboard/Status/Suche/Dokument, gemeinsame Shell (`PageChrome`), statische Assets `/assets/app.css` und `/assets/app.js`, Routen, HTML-Escaping, Deep-Links, 404 |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest`: Zähler, Limit, Fehlerisolation, keine Schreibzugriffe |
 | Digest | `IngestDigestListenerTest`, Integrationstests: changed/unchanged/deleted/skipped, Fehlerpfad |
 | Batch | **Ist:** `KbIntegrationTest` startet den Job über `JobLauncher`; **Ziel:** `JobLauncherTestUtils` mit 10-Fixture-Korpus, zweiter Lauf muss 0 Änderungen erzeugen (Idempotenz-Test). |
@@ -1496,8 +1565,11 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 **Evaluationsset.** `questions.yaml` enthält 30 Spring-Fragen; `questions-ibm.yaml` enthält
 **160 IBM-Fragen**: 10 Seed + 50 Db2 + 40 CICS + 30 COBOL + 30 z/OS, jeweils mit
 `external_id`/`title_regex` und `heading_contains`. Kategorien: 48 identifier, 82 en-natural,
-30 de-paraphrase. Jede Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl. Ein Lauf
-mit ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird separat ausgewiesen.
+30 de-paraphrase. `questions-ibm-chunking.yaml` ergänzt **29 Struktur-Fragen** (table 7,
+code 6, error 4, multi-page 5, syntax 6, heading 1) als Regressionsset für Chunker und
+Parser. Jede Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl. Ein Lauf mit
+ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird separat ausgewiesen.
+Der aktuelle Testlauf umfasst **314 Tests, 0 Fehler**.
 
 ---
 
@@ -1630,8 +1702,9 @@ OpenCode- und Claude-Desktop-Snippets aus aufgelöstem Host/Port/Token, schreibt
 Client-Konfiguration. `--kb.mode=probe` prüft `GET /actuator/health` ohne MCP-Handshake und
 liefert bei nicht erreichbarem Server eine klare Meldung mit Exit 1. Alle drei Modi werden
 vor Spring ausgeführt und brauchen weder Derby noch den Instanz-Lock. Die read-only
-Statusseite (`/` und `/status`) rendert `RuntimeStatusService` plus `StatsService` als
-statisches, HTML-escaptes HTML – ohne JavaScript, CDN oder Thymeleaf.
+Statusseite (`/status`; bis Q3.2 auch `/`) rendert `RuntimeStatusService` plus `StatsService`
+als statisches, HTML-escaptes HTML – ohne externe Assets, CDN oder Thymeleaf; seit Q3.3 ist
+`/` die Dashboard-Landeseite. Das heutige Shell-JavaScript ist nur progressive Enhancement.
 
 **Stand Wave 3 (Hardening):** `kb_ingest` serialisiert Läufe: ist bereits eine
 `ingestJob`-Execution aktiv, wird der Start mit „An ingest job is already running“ abgelehnt;
@@ -1651,7 +1724,7 @@ gruppiert Treffer je Dokument und verlinkt jeden Treffer auf die exakte Zeilenst
 `/document/{docId}` rendert Metadaten, vollständige Outline, Abschnittstext und stabile
 Anker `#Lx-Ly`; `?section=` fokussiert einen Abschnitt, `?lines=Lx-Ly` löst Deep-Links
 auch dann auf, wenn der Abschnitt jenseits des Token-Budgets liegt. Prev/next verbindet
-benachbarte Abschnitte. Alle Seiten sind ohne JavaScript/CDN und HTML-escaped; es gibt
+benachbarte Abschnitte. Alle Seiten sind server-gerendert und HTML-escaped; es gibt
 keine schreibenden Endpunkte. Admin-UI und `jpackage` bleiben offen.
 
 **Stand Q3.2 (Preflight, Preview, Digest):** `--kb.mode=preflight` testet eine Quelle
@@ -1660,6 +1733,25 @@ read-only (Discovery, Fetch, Parse, Chunk) mit Zählern und Fehlern je Dokument;
 `batch` druckt am Ende `ingest-digest` mit Kandidaten, geändert/unverändert/gelöscht,
 Skips und finalen Statuszahlen, auch bei Fehlern. `retry-failed` bleibt der Weg für
 fehlgeschlagene Dokumente.
+
+**Stand Q3.3 (Website/Shell, 2026-10-25):** Die read-only Seiten sind eine gemeinsame,
+responsive Website mit Dashboard als Landeseite: `GET /` und `/dashboard`, `GET /status`,
+`GET /search`, `GET /document/{id}`. `PageChrome` liefert das Shell mit lokalem
+`/assets/app.css` und `/assets/app.js`, Light/Dark-Theme, Sticky-Header, mobiler Navigation,
+Cards, Badges, Tabellen und Copy-Buttons. Die Suche gruppiert Treffer je Dokument, zeigt
+Rank-Chips, Query-Transparenz, Zitat-Copy und Deep-Links auf exakte Zeilen; der
+Dokumentleser hat eine sticky Outline, Abschnitts-Cards, Seiten-/Zeilenbereiche, Anker
+`#Lx-Ly`, Prev/Next und `?lines=Lx-Ly`. Alles bleibt read-only, HTML-escaped, ohne externe
+Fonts/CDN und ohne POST; das JavaScript ist nur progressive Enhancement (Theme, mobile Nav,
+Copy). Testlauf: **314 Tests, 0 Fehler**.
+
+**Stand Q4 (Chunking/Parser Phase 1, 2026-10-25):** Neues 29-Fragen-Regressionsset
+(`table` 7, `code` 6, `error` 4, `multi-page` 5, `syntax` 6, `heading` 1) mit Baseline
+0,966 Recall / 0,834 MRR bei p95 169 ms. IBM-Boilerplate-Filter ist standardmäßig aktiv
+(30 382 → 28 613 Chunks, IBM 160 neutral bei 0,825/0,704). Linien-Heuristiken wurden
+verworfen (Db2-Subset 0,835 → 0,810). `PdfLayoutExtractor` ist hinter
+`kb.ingest.pdf-layout=false` verfügbar und im Db2-Keyword-A/B neutral (0,911 → 0,911);
+der embedding-gestützte A/B steht aus. Details: §7.6, Anhang H.
 
 **Priorisierte Reihenfolge:**
 
@@ -1670,14 +1762,17 @@ fehlgeschlagene Dokumente.
 | P2 | **umgesetzt (Q3.1):** Query-Transparenz, Zero-Hit-Recovery, Dokumentgruppierung, Outline, Zitat-Deep-Links |
 | P3 | **Umgesetzt (Q3.2):** Preflight/Preview read-only mit Zählern und Chunk-Vorschau; Ingest-Digest (`ingest-digest` nach `batch`, auch bei Fehlern); `retry-failed` für fehlgeschlagene Dokumente |
 | P4 | Backup/Restore-Prüfung, Log-Rotation, Modell-Manager, Ressourcen-Leitplanken |
-| P5 | **Q2.4/Q3.1:** read-only Statusseite (`/`, `/status`), Dashboard (`/dashboard`), Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links umgesetzt; Admin-UI und `jpackage` offen |
+| P5 | **Q2.4/Q3.1/Q3.3:** Dashboard/Landeseite (`/`, `/dashboard`), Status (`/status`), Suche (`/search`) und Dokumentansicht (`/document/{id}`) mit Outline, Zitaten und Deep-Links; Q3.3 vereinheitlicht sie als responsive Website mit lokalem CSS/JS, Theme und mobiler Navigation. Admin-UI und `jpackage` offen |
 | P4 | **teilweise:** Backup/Restore-Prüfung, Log-Rotation und Metriken umgesetzt; Modell-Manager und Ressourcen-Leitplanken offen |
 
 **Nächster Schnitt:** Woche 1 (Status/Doctor, Silent-Success, Single-Instance,
 Quellen-Autorität, `schema_version`) und Woche 2 (Init/Demo, Connect/Probe,
 Query-Transparenz, Zero-Hit, Read-only-Statusseite) sind umgesetzt; Q3.1 ergänzt Dashboard,
-Suche und Dokumentansicht, Q3.2 Preflight/Preview/Ingest-Digest. Offen sind Modell-Manager
-und Ressourcen-Leitplanken (P4), Admin-UI und `jpackage` (P5).
+Suche und Dokumentansicht, Q3.2 Preflight/Preview/Ingest-Digest, Q3.3 die gemeinsame
+Website-Shell. Q4 (Chunking/Parser Phase 1) liefert Regressionsset, Boilerplate-Filter und
+den opt-in Layout-Extraktor. Offen sind Modell-Manager und Ressourcen-Leitplanken (P4),
+Admin-UI, `jpackage` (P5), der embedding-gestützte Layout-A/B und danach ein vollständiges
+IBM-Re-Embedding (§7.6).
 
 ---
 
@@ -1879,7 +1974,7 @@ umgesetzt, B (Cross-Encoder) und C (stärkeres Embedding) standen offen.
 
 Kategorien IBM (Recall/MRR): identifier 0,938/0,822, en-natural 0,793/0,662,
 de-paraphrase 0,733/0,637. Citation resolvable 100 %, erwartete Begriffe gefunden 100 %.
-`mvn test`: **284 Tests, 0 Fehler**.
+`mvn test`: **314 Tests, 0 Fehler** (aktueller Stand).
 
 **Was versucht wurde.**
 
@@ -1939,14 +2034,16 @@ einzuführen: erst lesen und verstehen, dann Ingestion testen, dann erst Admin-F
 
 **Sicherheit und Grenzen.**
 
-- Alle UI-Seiten sind read-only, ohne JavaScript/CDN, HTML-escaped; keine POST-Endpunkte.
+- Alle UI-Seiten sind read-only, HTML-escaped, ohne externe Assets/CDN und ohne POST;
+  JavaScript ist nur progressive Enhancement (Theme, mobile Navigation, Copy).
 - `preflight`/`preview` schreiben weder Derby noch Blobs noch Lucene.
 - Der Digest wird nur im CLI-Batch-Modus gedruckt; `serve`/`stdio` bleiben stdout-sauber.
 - Deep-Links lösen auch Abschnitte jenseits des Token-Budgets auf (`?lines=Lx-Ly`).
 
 **Verifikation.**
 
-- `mvn test`: **284 Tests, 0 Fehler** (UI-MockMvc, Preflight, Digest, Ranking, Eval).
+- `mvn test`: **314 Tests, 0 Fehler** (UI-MockMvc, Preflight, Digest, Ranking, Eval; die
+  Website-Shell und der Layout-Extraktor sind inzwischen ergänzt).
 - Manuelle Smokes: `/dashboard` READY mit Quellen und fünf Job-Zeilen; `/search` liefert
   gruppierte Treffer und `open exact lines`; `/document/{id}?lines=` zeigt den Ziel-Chunk;
   `preflight`/`preview` gegen `ibm-db2` read-only; `batch` druckt
@@ -1960,3 +2057,66 @@ Docs-Commits. Doku-Struktur in diesem Commit.
 **Offen (bewusst):** Modell-Manager/Checksummen und Ressourcen-Leitplanken (P4), Admin-UI,
 `jpackage`, Spring-MRR-Rückweg (Dual-Embedding oder stärkeres Modell), Parser/Chunking für
 PDF-Tabellen.
+
+## Anhang H: Chunking und Website 2026-10-25
+
+**Ziel.** Zwei unabhängige Stränge: (1) die read-only Seiten als benutzbare Website
+zusammenführen, ohne schreibende Endpunkte; (2) Chunking und Parser mit einer belastbaren
+Regressionsbasis messbar machen, statt nur das 160er-Abschnittsset zu verschieben.
+
+### Website (read-only)
+
+| Bereich | Lieferung |
+|---|---|
+| Shell | Gemeinsames responsives Layout (`PageChrome`) mit `/assets/app.css` und `/assets/app.js`, Light/Dark-Theme, Sticky-Header, mobiler Navigation |
+| Dashboard | Landeseite unter `GET /` und `GET /dashboard`: Health, Kennzahlen, Quellen, letzte Jobs |
+| Status | `GET /status` mit derselben Shell |
+| Suche | `GET /search`: Treffer je Dokument gruppiert, Rank-Chips, Query-Transparenz, Zitat-Copy, Deep-Links auf exakte Zeilen |
+| Dokument | `GET /document/{id}`: sticky Outline, Abschnitts-Cards, Seiten-/Zeilenbereiche, Anker `#Lx-Ly`, Prev/Next, `?lines=Lx-Ly` |
+| Grenzen | Alle Seiten read-only, HTML-escaped, ohne externe Fonts/CDN, ohne POST; JavaScript nur progressive Enhancement |
+
+**Verifikation:** `mvn test` mit **314 Tests, 0 Fehler**, inklusive Routing-, Shell-,
+Asset- und Escaping-Tests. Commit `e407935`.
+
+### Chunking/Parser Phase 1
+
+**Regressionsset.** `src/test/resources/eval/questions-ibm-chunking.yaml` mit **29 Fragen**:
+table 7, code 6, error 4, multi-page 5, syntax 6, heading 1. Der Eval-Kategorie-Enum wurde
+um diese sechs Werte erweitert.
+
+**Baseline (Default-Index: 350-Token-Chunks, Boilerplate-Filter, e5-base).**
+
+| Messung | Recall@10 | MRR@10 | p95 warm |
+|---|---|---|---|
+| IBM Chunking, 29 Fragen | **0,966** | **0,834** | 169 ms |
+
+| Kategorie | Fragen | Recall@10 | MRR@10 |
+|---|---|---|---|
+| `table` | 7 | 1,000 | 0,893 |
+| `code` | 6 | 1,000 | 0,917 |
+| `error` | 4 | 0,750 | 0,625 |
+| `multi-page` | 5 | 1,000 | 0,720 |
+| `syntax` | 6 | 1,000 | 1,000 |
+| `heading` | 1 | 1,000 | 0,333 |
+
+**Boilerplate-Filter.** IBM-Produkte (`db2`, `cics`, `cobol`, `zos`) verlieren vor dem
+Chunking die Abschnitte Contents, Notices, Trademarks, Index, Preface, About this book,
+Bibliography und TOC-artige Kapitel. Chunks **30 382 → 28 613**, Index ca. 6 % kleiner.
+IBM 160 bleibt **0,825/0,704** (neutral, keine Regression). Default:
+`kb.ingest.drop-boilerplate=true`, produktbezogen.
+
+**Verworfen.** Tabellen-, Code-, Listen- und Abschnitts-Splits allein anhand von Textzeilen:
+Db2-Subset Hybrid-MRR **0,835 → 0,810**, daher zurückgenommen. Ohne Font- und
+X-Positionsdaten sind Tabellen und Fließtext nicht zuverlässig trennbar.
+
+**Layout-Extraktor.** `PdfLayoutExtractor` (PDFBox: Fontgröße, Fettdruck, X-/Y-Position)
+erzeugt `HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST`, `CAPTION`. Verdrahtet über
+`kb.ingest.pdf-layout`, Default **`false`**. Db2-Keyword-A/B: **0,911 → 0,911**, also kein
+Messgewinn; bleibt aus und ist die Grundlage für den nächsten kontrollierten A/B.
+
+**Nächster Schritt.** Layout-Blöcke mit Abschnittszuordnung und Chunk-Seitenbereichen
+integrieren, dann embedding-gestützter A/B auf dem Db2-Subset; erst bei Gewinn ein
+vollständiges IBM-Re-Embedding.
+
+**Commits:** `e3c3688` (Boilerplate-Filter und Chunking-Set), `e8ca1c9` (Layout-Extraktor),
+`e407935` (Website).

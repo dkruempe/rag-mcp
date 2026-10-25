@@ -121,8 +121,10 @@ Originalfrage. Neue Aliase werden beim nächsten Prozessstart geladen.
 
 Das Golden-Set liegt in
 [`src/test/resources/eval/questions.yaml`](../src/test/resources/eval/questions.yaml)
-(30 Spring-Fragen) und
-[`questions-ibm.yaml`](../src/test/resources/eval/questions-ibm.yaml) (160 IBM-Fragen).
+(30 Spring-Fragen),
+[`questions-ibm.yaml`](../src/test/resources/eval/questions-ibm.yaml) (160 IBM-Fragen) und
+[`questions-ibm-chunking.yaml`](../src/test/resources/eval/questions-ibm-chunking.yaml)
+(29 Struktur-Fragen für Tabellen, Code, Fehler, mehrseitige Abschnitte, Syntax und Headings).
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -140,7 +142,8 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
 ```yaml
 - id: config-import                 # optional, sonst q-01 …
   question: "How do I load an extra configuration file with spring.config.import?"
-  category: identifier              # identifier | en-natural | de-paraphrase
+  category: identifier              # identifier | en-natural | de-paraphrase |
+                                    # table | code | error | multi-page | syntax | heading
   source: spring-boot-docs          # kb.sources[].name
   external_id: features/external-config.adoc   # ODER title_regex
   heading_contains: "Importing Additional Data"
@@ -169,6 +172,61 @@ de-paraphrase 0,733/0,637. Citation resolvable 100 %.
 **Spring-Tradeoff:** Mit e5-small lag der Spring-MRR bei 0,933. Der Rückgang auf 0,903 ist
 ein bewusster Tradeoff des e5-base-Upgrades; Recall bleibt 1,000. Rollback: siehe
 [PLAN.md Anhang F](../PLAN.md).
+
+### Chunking und Parser (Phase 1)
+
+Das 160er-Set misst vor allem Abschnittstreffer. Für Chunker- und Parser-Änderungen gibt es
+deshalb ein separates **Regressionsset**:
+[`questions-ibm-chunking.yaml`](../src/test/resources/eval/questions-ibm-chunking.yaml)
+mit **29 Fragen** – `table` 7, `code` 6, `error` 4, `multi-page` 5, `syntax` 6,
+`heading` 1. Der Eval-Kategorie-Enum kennt diese sechs Werte.
+
+**Baseline** auf dem Default-Index (350-Token-Chunks, Boilerplate-Filter, e5-base, Hybrid):
+
+| Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
+|---|---|---|---|---|
+| IBM Chunking | 29 | **0,966** | **0,834** | 169 ms |
+
+| Kategorie | Fragen | Recall@10 | MRR@10 |
+|---|---|---|---|
+| `table` | 7 | 1,000 | 0,893 |
+| `code` | 6 | 1,000 | 0,917 |
+| `error` | 4 | 0,750 | 0,625 |
+| `multi-page` | 5 | 1,000 | 0,720 |
+| `syntax` | 6 | 1,000 | 1,000 |
+| `heading` | 1 | 1,000 | 0,333 |
+
+Die schwächsten Stellen sind `error` (Recall), mehrseitige Abschnitte (MRR) und die einzelne
+`heading`-Frage. Das Set ist eine Regressionsbasis, kein Tuning-Set.
+
+**IBM-Boilerplate-Filter.** Der Chunker verwirft für IBM-Produkte (`db2`, `cics`, `cobol`,
+`zos`) die Abschnitte Contents, Notices, Trademarks, Index, Preface, About this book,
+Bibliography sowie TOC-artige Abschnitte. Diese Kapitel enthalten viele Suchbegriffe, aber
+keine Antworten.
+
+- Chunks **30 382 → 28 613**, Index ca. 6 % kleiner.
+- IBM 160 bleibt **0,825/0,704** – neutral, keine Regression.
+- `kb.ingest.drop-boilerplate` (Default `true`) ist produktbezogen; andere Quellen bleiben
+  unverändert. Der Filter ändert den Text der verbleibenden Chunks nicht, der
+  Embedding-Cache bleibt also gültig.
+
+**Verworfen: reine Linien-Heuristiken.** Tabellen-, Code-, Listen- und Abschnitts-Splits
+nur anhand von Textzeilen wurden gemessen und zurückgenommen: Auf dem Db2-Subset fiel der
+Hybrid-MRR von **0,835 auf 0,810**. Ohne Font- und X-Positionsdaten lassen sich Tabellen und
+Fließtext nicht zuverlässig trennen.
+
+**Experimenteller Layout-Extraktor.** `PdfLayoutExtractor` rekonstruiert mit PDFBox aus
+Fontgröße, Fettdruck und X-/Y-Position Blöcke vom Typ `HEADING`, `PROSE`, `CODE`, `TABLE`,
+`LIST` und `CAPTION`. Er ist über `kb.ingest.pdf-layout` verdrahtet, Default **`false`**.
+Ein Db2-Keyword-A/B ergab **0,911 → 0,911**, also keinen Messgewinn; er bleibt aus. Der
+Extraktor ist die Grundlage für den nächsten kontrollierten A/B und wird nicht als
+Verbesserung behauptet.
+
+**Nächster Schritt.** Layout-Blöcke mit der Abschnittszuordnung und Chunk-Seitenbereichen
+integrieren, dann ein embedding-gestützter A/B auf dem Db2-Subset; erst bei nachgewiesenem
+Gewinn folgt ein vollständiges IBM-Re-Embedding. Details und Commits:
+[PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) und
+[Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
 
 ## Tuning
 
@@ -211,7 +269,9 @@ solange kein Modell das Budget hält.
 
 ## Nächste Hebel
 
-1. **G** Chunking/Parser (PDF-Tabellen, kleinere Chunks) – potenziell hoch, aber Rescan.
+1. **G** Chunking/Parser – Phase 1 umgesetzt: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter,
+   Layout-Extraktor (opt-in, neutral). Nächster Schritt: Layout-Blöcke integrieren und
+   embedding-gestützt auf dem Db2-Subset messen, vor einem vollständigen IBM-Re-Embedding.
 2. **F** Gold-Ambiguitäten bereinigen – Bewertungs-Hygiene, max. +0,01.
 3. Stärkeres Embedding (bge-m3) – optional, teuer.
 4. Spring-MRR zurück auf 0,933: eigenes Embedding oder Dual-Vektor-Index; derzeit bewusst

@@ -6,7 +6,7 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 284 Tests)
+mvn test                    # kompletter Testlauf (derzeit 314 Tests)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 
@@ -34,17 +34,22 @@ src/main/java/org/example/kb/
 ├── ingest/
 │   ├── connector/          Git, IBM Docs, Confluence, PDF/HTML
 │   ├── fetch/              BlobStore
-│   ├── parse/              PDF, HTML, AsciiDoc, Markdown, Confluence
-│   ├── chunk/              StructureAwareChunker, HeadingPaths
+│   ├── parse/              PDF, PdfLayoutExtractor (HEADING/PROSE/CODE/TABLE/LIST/CAPTION),
+│   │                       HTML, AsciiDoc, Markdown, Confluence
+│   ├── chunk/              StructureAwareChunker (inkl. IBM-Boilerplate-Filter), HeadingPaths
 │   ├── preflight/          read-only Preflight/Preview
 │   └── batch/              Steps, Reader/Processor/Writer, Digest
 ├── search/                 SearchService, QueryExpander, DocumentService, Stats
 ├── eval/                   Golden-Set, Matcher, Metriken, Report
 ├── mcp/                    Tool-Katalog, HTTP/stdio, Token, Admin-Ingest
-├── web/                    read-only Status/Dashboard/Suche/Dokument
+├── web/                    PageChrome, read-only Dashboard/Status/Suche/Dokument
 ├── ops/                    Backup, Metriken, Ingest-Listener
 └── util/                   Hashes
 ```
+
+Die Website liegt unter `src/main/resources/static/assets/` (`app.css`, `app.js`); beides ist
+lokal, ohne CDN und ohne npm-Build. `app.js` ist progressive Enhancement (Theme, mobile
+Navigation, Copy-Buttons), die Seiten funktionieren auch ohne JavaScript.
 
 ## Wo ändere ich was?
 
@@ -52,12 +57,13 @@ src/main/java/org/example/kb/
 |---|---|
 | Neuer Connector | `ingest/connector/`, `SourceKind`, `ConnectorRegistry` |
 | Neuer Parser | `ingest/parse/`, `ParserRegistry` |
-| Chunking/Heading-Logik | `ingest/chunk/StructureAwareChunker`, `HeadingPaths` |
+| Chunking/Heading-Logik | `ingest/chunk/StructureAwareChunker`, `HeadingPaths`; IBM-Boilerplate über `kb.ingest.drop-boilerplate` |
+| PDF-Layout | `ingest/parse/PdfLayoutExtractor`, `PdfBlock`, `PdfBlockKind`; opt-in über `kb.ingest.pdf-layout` |
 | Neues Suchsignal | `index/LuceneQueryFactory`, `LuceneSearchIndex`, `KbProperties.Search` |
 | Embedding/Modell | `embed/OnnxEmbeddingModel`, `EmbeddingService` |
 | Rerank | `rerank/`, `KbProperties.Rerank`, `SearchService` |
 | MCP-Tool | `mcp/KbToolCatalog`, ggf. `McpHttpConfiguration` |
-| UI-Seite | `web/`, `PageChrome`, `StatusPageRenderer` |
+| UI-Seite | `web/`, `PageChrome`, `src/main/resources/static/assets/app.css`, `app.js` |
 | Modus/CLI | `config/ModeRunner`, `config/KbRuntime`, `KbApplication` |
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
 | Glossar | `resources/db/seed-term-alias.sql`, `QueryExpander` |
@@ -78,6 +84,28 @@ src/main/java/org/example/kb/
 2. In `ParserRegistry` registrieren.
 3. `NormDoc`/`NormSection`/`NormBlock` liefern; Code-Blöcke nicht zerschneiden.
 4. Tests mit einer kleinen Fixture; bei PDFs `PdfOutlineParserTest` als Vorbild.
+5. Layout-Blöcke nur über `PdfLayoutExtractor` und `kb.ingest.pdf-layout` (Default aus)
+   einführen; der Extraktor ist derzeit experimentell und ohne gemessenen Gewinn.
+
+## Chunking-Eval
+
+Das 29-Fragen-Regressionsset prüft Tabellen, Code, Fehler, mehrseitige Abschnitte, Syntax
+und Headings. Es läuft gegen den Live-Index:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval \
+  --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml \
+  --kb.eval.mode=hybrid \
+  --kb.eval.diagnostics=true
+```
+
+Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base): 0,966 Recall /
+0,834 MRR, p95 169 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
+ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorien,
+Boilerplate-Filter und der opt-in Layout-Extraktor:
+[SEARCH.md](SEARCH.md#chunking-und-parser-phase-1), [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25).
 
 ## Tests
 
@@ -85,11 +113,12 @@ src/main/java/org/example/kb/
 |---|---|
 | Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory |
 | Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie |
+| PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit |
 | Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks |
 | Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, Digest |
 | MCP | Tool-Handler, Contract-Tests, Citation-Auflösung |
-| Eval | Loader, Metriken, HitMatcher, Live-Eval |
-| UI | MockMvc für Status/Dashboard/Suche/Dokument, Escaping |
+| Eval | Loader, Metriken, HitMatcher, Live-Eval; `questions-ibm-chunking.yaml` deckt die Kategorien table/code/error/multi-page/syntax/heading ab |
+| UI | MockMvc für Dashboard/Status/Suche/Dokument, gemeinsame Shell (`PageChrome`), statische Assets, Routen, Escaping |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest` |
 
 Regeln:
@@ -108,6 +137,8 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
 - Runde 2: Glossar, Stemming, Doc-Cap, Eval-Matcher.
 - Runde 3: Heading-Vektor-Rerank (0,668).
 - Runde 4: e5-base + Produktanker (0,705), Cross-Encoder negativ.
+- Phase 1 Chunking/Parser: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter, Layout-Extraktor
+  (opt-in, neutral); Details in [PLAN.md Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
 
 Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.
 

@@ -19,7 +19,7 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [USAGE.md](USAGE.md) | Wofür, Voraussetzungen, Schnellstart, Quellen anbinden, Modi, UI, MCP, Konfiguration, Troubleshooting | Anwender, Betrieb |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene-Konsistenz, Datenmodell, Suchpipeline, ADRs | Entwickler, Architektur |
 | [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
-| [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning, aktuelle Messwerte | Anwender, Entwicklung |
+| [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. 29-Fragen-Chunking-Set), Tuning, aktuelle Messwerte | Anwender, Entwicklung |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, neue Connectoren/Parser, Qualitätsrunden, Debugging | Entwicklung |
 | [OPERATIONS.md](OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health, Restore-Drill | Betrieb |
 | [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit | Produkt, Entwicklung |
@@ -62,8 +62,12 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
   Produktanker; Cross-Encoder optional, standardmäßig aus.
 - MCP: fünf Lese-Tools plus guarded `kb_ingest` (standardmäßig deaktiviert).
-- UI: read-only Status, Dashboard, Suche und Dokumentansicht.
-- Qualität: IBM 160 Recall@10 0,825 / MRR@10 0,705; Spring 30 1,000/0,903.
-- Tests: 284, 0 Fehler.
+- UI: read-only Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
+  gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
+- Qualität: IBM 160 Recall@10 0,825 / MRR@10 0,705; Spring 30 1,000/0,903;
+  Chunking-Regressionsset (29 Fragen) 0,966/0,834.
+- Chunking: IBM-Boilerplate-Filter aktiv; Layout-Extraktor opt-in und bislang neutral
+  ([Details](SEARCH.md#chunking-und-parser-phase-1)).
+- Tests: 314, 0 Fehler.
 
 Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).

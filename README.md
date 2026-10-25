@@ -27,7 +27,7 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 | [docs/USAGE.md](docs/USAGE.md) | Wofür, Schnellstart, Quellen, Modi, UI, MCP, Troubleshooting |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene, Datenmodell, ADRs |
 | [docs/SOURCES.md](docs/SOURCES.md) | Git, HTML/PDF, Confluence, IBM Docs/PDFs, Lizenzen |
-| [docs/SEARCH.md](docs/SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning |
+| [docs/SEARCH.md](docs/SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. Chunking-Set), Tuning |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, neue Connectoren/Parser |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health |
 | [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) | Read-only UI, Preflight/Digest, offene Punkte |
@@ -45,11 +45,14 @@ Der vertikale Pfad steht und ist gemessen:
   MMR, Produktanker; Cross-Encoder optional, standardmäßig **aus** (gemessen negativ).
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`;
   `kb_ingest` implementiert, standardmäßig deaktiviert.
-- **UI:** read-only Status, Dashboard, Suche, Dokumentansicht.
+- **UI:** read-only Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status,
+  Suche und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
+  Light/Dark-Theme und mobiler Navigation.
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
   Preflight/Preview.
-- **Qualität:** IBM 160 Recall@10 **0,825** / MRR@10 **0,705**; Spring 30 1,000/0,903.
-- **Tests:** 284, 0 Fehler.
+- **Qualität:** IBM 160 Recall@10 **0,825** / MRR@10 **0,705**; Spring 30 1,000/0,903;
+  Chunking-Regressionsset (29 Fragen) 0,966/0,834.
+- **Tests:** 314, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -94,7 +97,8 @@ java -jar target/kb.jar --kb.mode=probe
 
 Danach:
 
-- UI: <http://127.0.0.1:8080/> (`/status`, `/dashboard`, `/search`, `/document/{docId}`)
+- UI: <http://127.0.0.1:8080/> (Dashboard als Landeseite, `/status`, `/dashboard`,
+  `/search`, `/document/{docId}`)
 - MCP: `http://127.0.0.1:8080/mcp`
 - Health: `http://127.0.0.1:8080/actuator/health`
 
@@ -145,8 +149,13 @@ Jeder Treffer hat `doc_id`, Zeilenbereich, `heading_path` und `citation` (`[docI
 Produktanker und Doc-Cap greifen.
 
 Aktuelle Messung (IBM 160, Hybrid, Top-10): **Recall 0,825 / MRR 0,705**, p95 130 ms;
-Spring 30: 1,000/0,903, p95 133 ms. Der Spring-Rückgang gegenüber e5-small (0,933) ist ein
+Spring 30: 1,000/0,903, p95 133 ms. Das Chunking-Regressionsset (29 Fragen zu Tabellen,
+Code, Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings) liegt bei
+**0,966/0,834**, p95 169 ms. Der Spring-Rückgang gegenüber e5-small (0,933) ist ein
 dokumentierter Tradeoff.
+
+Chunking, Boilerplate-Filter, Layout-Extraktor und die Kategorie-Messwerte:
+[docs/SEARCH.md](docs/SEARCH.md#chunking-und-parser-phase-1).
 
 Ranking, Filter, Tuning und Eval: [docs/SEARCH.md](docs/SEARCH.md).
 
@@ -203,6 +212,10 @@ kb:
   search:
     mmr-lambda: 0.9
     heading-vector-boost: 3.0   # IBM-only; 0 = aus
+  ingest:
+    chunk-tokens: 350
+    drop-boilerplate: true      # IBM-TOC/Notices/Index/Preface auslassen
+    pdf-layout: false           # experimentell; gemessen neutral
   rerank:
     enabled: false              # Cross-Encoder, gemessen negativ
   preflight:
@@ -233,7 +246,7 @@ mvn test
 mvn package
 ```
 
-284 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
+314 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
 neue Connectoren/Parser und Debugging: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Bekannte Grenzen
@@ -244,8 +257,11 @@ neue Connectoren/Parser und Debugging: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md
 - Confluence: REST v1, keine Anhänge/Bilder/Kommentare; exotische Makros werden entfernt.
 - AsciiDoc-Includes/Partials werden nicht aufgelöst; Git nur per HTTPS.
 - Spring-MRR 0,903 statt 0,933 mit e5-small (bewusster Tradeoff).
+- PDF-Layout-Extraktor ist experimentell und standardmäßig aus
+  (`kb.ingest.pdf-layout=false`); er misst bislang neutral (Db2-Keyword-A/B 0,911 → 0,911)
+  und ist Grundlage für den nächsten embedding-gestützten A/B.
 - Kein Scheduler im Prozess; Ingestion über `batch` oder guarded `kb_ingest`.
-- Keine Admin-UI, kein `jpackage`; die vorhandene UI ist read-only.
+- Keine Admin-UI, kein `jpackage`; die vorhandene Website ist read-only.
 
 ## Lizenz- und Texthinweise
 

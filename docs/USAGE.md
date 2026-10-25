@@ -52,7 +52,8 @@ java -jar target/kb.jar --kb.mode=probe
 
 Danach:
 
-- UI: <http://127.0.0.1:8080/> (Status), `/dashboard`, `/search`, `/document/{docId}`
+- UI: <http://127.0.0.1:8080/> (Dashboard als Landeseite; `/status`, `/search`,
+  `/document/{docId}`)
 - MCP: `http://127.0.0.1:8080/mcp`
 - Erste Suche im Client: „How do I configure a Spring Boot application?“
 
@@ -129,6 +130,24 @@ java -jar target/kb.jar --kb.mode=retry-failed
 java -jar target/kb.jar --kb.mode=retry-failed --kb.source=meine-quelle
 ```
 
+## Suche messen (Chunking-Eval)
+
+Zusätzlich zum 160er-IBM-Set gibt es ein 29-Fragen-Regressionsset für Tabellen, Code,
+Fehlercodes, mehrseitige Abschnitte, Syntax und Headings:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval \
+  --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml \
+  --kb.eval.mode=hybrid
+```
+
+Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base): **0,966 Recall /
+0,834 MRR**, p95 169 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
+ingestieren und den Index neu bauen. Details:
+[SEARCH.md](SEARCH.md#chunking-und-parser-phase-1).
+
 ## Server und Oberfläche
 
 ```bash
@@ -137,14 +156,21 @@ java -jar target/kb.jar
 
 - MCP: `http://127.0.0.1:8080/mcp` (Streamable HTTP)
 - Health: `http://127.0.0.1:8080/actuator/health`
-- Status: `/` und `/status`
-- Dashboard: `/dashboard`
+- Dashboard/Landeseite: `/` und `/dashboard`
+- Status: `/status`
 - Suche: `/search?q=lock%20table&product=db2`
-- Dokument: `/document/108#L3583-L3583`
+- Dokument: `/document/108#L3583-L3583` oder `/document/108?lines=L3583-L3583`
 
-Die UI ist read-only, ohne JavaScript und ohne externe Assets. Jeder Suchtreffer verlinkt
-auf die exakte Zeilenstelle; `?lines=Lx-Ly` löst auch Abschnitte jenseits des Token-Budgets
-auf.
+Alle Seiten nutzen eine gemeinsame responsive Shell mit lokalem `/assets/app.css` und
+`/assets/app.js`, Light/Dark-Theme, Sticky-Header und mobiler Navigation. Die Website ist
+read-only, HTML-escaped, ohne externe Fonts/CDN und ohne POST; das JavaScript ist nur
+progressive Enhancement (Theme, mobile Navigation, Copy-Buttons).
+
+Die Suche gruppiert Treffer je Dokument, zeigt Rank-Chips und die Query-Transparenz
+(original/expanded/mode/total/truncated) und kopiert die Zitation. Jeder Suchtreffer
+verlinkt auf die exakte Zeilenstelle; der Dokumentleser zeigt eine sticky Outline,
+Abschnitts-Cards und Seiten-/Zeilenbereiche, Anker `#Lx-Ly`, Prev/Next und löst
+`?lines=Lx-Ly` auch für Abschnitte jenseits des Token-Budgets auf.
 
 ## Clients verbinden
 
@@ -232,6 +258,8 @@ Die wichtigsten Werte:
 | `kb.embedding.dim` | `768` | muss zur ONNX-Ausgabe passen |
 | `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
 | `kb.search.heading-vector-boost` | `3.0` | IBM-only Heading-Rerank; `0` = aus |
+| `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
+| `kb.ingest.pdf-layout` | `false` | **experimentell:** PDF-Blöcke aus Font-/Positionsdaten; bislang ohne Messgewinn |
 | `kb.rerank.enabled` | `false` | optionaler Cross-Encoder (gemessen negativ) |
 | `kb.preflight.limit` | `5` | Kandidaten pro Quelle in `preflight`/`preview` |
 | `kb.eval.mode` | `keyword` | Eval-Modus (`keyword`, `hybrid`, `vector`) |

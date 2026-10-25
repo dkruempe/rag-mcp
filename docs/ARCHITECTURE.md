@@ -43,11 +43,11 @@ Cloud-Abhängigkeit.
 | `index` | Lucene-Adapter, Query-Factory, RRF, MMR, Snippets, Heading-Rerank, Index-Catch-up |
 | `embed` | ONNX-Modell, Tokenizer, Embedding-Cache, Vektor-Codec |
 | `rerank` | optionaler Cross-Encoder (standardmäßig deaktiviert) |
-| `ingest` | Connectoren, BlobStore, Parser, Chunker, Batch-Steps, Preflight/Preview, Digest |
+| `ingest` | Connectoren, BlobStore, Parser (inkl. experimentellem Layout-Extraktor), Chunker, Batch-Steps, Preflight/Preview, Digest |
 | `search` | `SearchService`, `QueryExpander`, `DocumentService`, `StatsService` |
 | `eval` | Golden-Set-Loader, Treffer-Matching, Metriken, Report |
 | `mcp` | Tool-Katalog, HTTP-/stdio-Transport, Token-Filter, guarded Admin-Ingest |
-| `web` | read-only Status-, Dashboard-, Such- und Dokumentseiten |
+| `web` | read-only Website: gemeinsame Shell (`PageChrome`), Dashboard, Status, Suche, Dokument; lokale Assets |
 | `ops` | Backup, Metriken, Log-Rotation |
 
 ## 3. Ingestion
@@ -62,6 +62,16 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
 - **ingest** holt das Dokument (HTTP mit `If-None-Match`/`If-Modified-Since`, Dateien über
   den Content-Hash), parst, chunkt und schreibt Dokument, Abschnitte und Chunks in einer
   Transaktion. Unverändert ⇒ kein `rev`-Bump.
+- **Chunking:** `StructureAwareChunker` schneidet in 350-Token-Chunks, ohne Code-Blöcke zu
+  zerteilen. Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
+  Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography und TOC-artige
+  Abschnitte; Chunks sinken dadurch von 30 382 auf 28 613, ohne die IBM-160-Messung zu
+  verändern.
+- **PDF-Layout (experimentell):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
+  Fettdruck und X-/Y-Position Blöcke (`HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST`,
+  `CAPTION`). Er ist über `kb.ingest.pdf-layout=false` standardmäßig aus; ein
+  Db2-Keyword-A/B war neutral (0,911 → 0,911). Er ist die Grundlage für einen späteren
+  embedding-gestützten A/B, keine bereits gemessene Verbesserung.
 - **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
   Watermark.
 
@@ -128,8 +138,14 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` ist optional
   und nur mit `kb.admin.enabled=true` im `serve`-Modus registriert.
 - Jeder Treffer enthält `doc_id`, Zeilenbereich, `heading_path` und `citation`.
-- **UI** ist read-only und ohne JavaScript/CDN: `/`, `/status`, `/dashboard`, `/search`,
-  `/document/{docId}`. Sie nutzt dieselben Services wie CLI und MCP.
+- **UI** ist eine read-only Website mit gemeinsamer, responsiver Shell: Dashboard als
+  Landeseite (`GET /`, `/dashboard`), Status (`/status`), Suche (`/search`) und
+  Dokumentleser (`/document/{docId}`). `GET /assets/app.css` und `GET /assets/app.js`
+  liefern die lokalen Assets; es gibt keine externen Fonts, kein CDN und keinen Build.
+  Light/Dark-Theme, Sticky-Header, mobile Navigation, Cards, Badges, Tabellen und
+  Copy-Buttons sind progressive Enhancement; die Seiten funktionieren ohne JavaScript.
+  Alle Inhalte sind HTML-escaped, es gibt keine POST-Endpunkte. Suche und Dokumentleser
+  nutzen dieselben Services wie CLI und MCP.
 
 ## 8. Betriebstopologie
 

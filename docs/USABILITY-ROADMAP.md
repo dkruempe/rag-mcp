@@ -2,7 +2,7 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [PLAN.md](../PLAN.md), [README.md](../README.md)
-**Status:** P0–P3 und read-only UI (Q3.1/Q3.2) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Admin/jpackage offen
+**Status:** P0–P3 und read-only Website (Q3.1–Q3.3) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Admin/jpackage offen
 
 ## Leitprinzip
 
@@ -134,8 +134,9 @@ UI bleibt sinnvoll. Aber in dieser Reihenfolge:
    - `jpackage` mit gebündelter JRE, `.desktop`/Startskripte.
    - Doppelklick auf `.jar` ist kein verlässlicher Installer.
 
-**Stack:** Thymeleaf + HTMX, kein SPA, kein npm, kein CDN.
-Die UI ist eine dünne Schicht über denselben Services wie CLI und MCP.
+**Stack:** Server-gerendertes HTML mit lokalem CSS/JS, kein SPA, kein npm, kein CDN,
+kein Thymeleaf. `app.js` ist progressive Enhancement; die Seiten funktionieren ohne
+JavaScript. Die UI ist eine dünne Schicht über denselben Services wie CLI und MCP.
 
 ### UI-MVP-Seiten
 
@@ -180,6 +181,7 @@ Die UI ist eine dünne Schicht über denselben Services wie CLI und MCP.
 - [x] `kb connect` + `kb probe`.
 - [x] Query-Interpretation, Match-Gründe, Zero-Hit-Diagnose.
 - [x] Read-only-UI: Dashboard, Suche und Dokumentansicht (Q3.1).
+- [x] Gemeinsame Website-Shell mit lokalem CSS/JS, Theme und mobiler Navigation (Q3.3).
 
 ### Definition of Done
 
