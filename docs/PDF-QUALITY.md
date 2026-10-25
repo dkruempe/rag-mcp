@@ -2,7 +2,7 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
-**Status:** Multi-Heading-Split aktiv; Folgefixes für Kopf-/Fußzeilen und Seitennummern am 2026-10-25, Re-Ingest offen
+**Status:** Multi-Heading-Split aktiv; Parser-Folgefixes und Re-Ingest am 2026-10-25 abgeschlossen (IBM 0,919/0,811; Chunking 0,966/0,888)
 
 ## 1. Frage
 
@@ -264,20 +264,49 @@ absoluten Seitennummern. Neu geparst hat
 `applheapsz - Application heap size` in `db2_config_param_115.pdf` wieder 22
 Blöcke und 2 Chunks (vorher 0 Blöcke/0 Chunks, Inhalt im Vorgängerabschnitt).
 
-### 10.3 Evaluationsbild
+### 10.3 Evaluationsbild vor dem Re-Ingest
 
 Basis: `data/eval/gold-clean-final` (IBM 160) und
 `data/eval/gold-clean-chunking` (29), noch mit dem alten Index.
 
 - IBM: 146/160 Treffer, 14 Misses. Nur `db2-cfg-applheapsz` hatte eine leere
-  Gold-Sektion als direkte Ursache. Die übrigen 13 Misses haben Chunks in der
-  erwarteten Sektion und sind Retrieval-/Ranking-Fälle.
-- Chunking: 28/29. Der einzige Miss (`chunk-db2-rollforward-syntax`) hat 24
+  Gold-Sektion als direkte Ursache. Die übrigen 13 Misses hatten Chunks in der
+  erwarteten Sektion und waren Retrieval-/Ranking-Fälle.
+- Chunking: 28/29. Der einzige Miss (`chunk-db2-rollforward-syntax`) hatte 24
   Chunks in `... > ROLLFORWARD DATABASE` (Seiten 501–511), also keinen
   fehlenden oder falsch zugeordneten Chunk. Die erwartete Command Reference lag
   nicht in den Top-10.
-- Kopf-/Fußzeilen sind im bestehenden Index noch enthalten; der Fix wirkt erst
-  nach einem Re-Ingest.
+- Kopf-/Fußzeilen waren im alten Index noch enthalten.
 
-Nächster Schritt: Re-Ingest mit dem Parser-Fix, danach IBM-160 und Chunking-29
-erneut messen. Chunk-Größe und Ranking bleiben zunächst unverändert.
+### 10.4 Ergebnis nach Re-Ingest (2026-10-25)
+
+Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:
+
+- **27.393 Chunks** (vorher 27.617).
+- `db2_commands_115.pdf`: **0 Chunks** mit der alten Footer-Zeile
+  `IBM Db2 V11.5: Command Reference` (vorher 571 von 1.888).
+- `applheapsz - Application heap size`: **2 Chunks** (vorher 0).
+- `db2_config_param_115.pdf`: **544 Chunks** (vorher 506), weil die
+  Seitenzuordnung wieder stimmt.
+
+| Korpus | vorher | nachher |
+|---|---|---|
+| IBM 160 | 0,913 / 0,802 | **0,919 / 0,811** |
+| IBM 160 strict | 0,888 / 0,786 | **0,894 / 0,795** |
+| Chunking 29 | 0,966 / 0,925 | 0,966 / **0,888** |
+| Chunking 29 strict | 0,966 / 0,885 | 0,966 / **0,848** |
+
+IBM: 147/160 Treffer. Zwei Fragen neu getroffen
+(`db2-cfg-applheapsz`, `db2-sec-rcac-rules`), eine neu verloren
+(`cics-mxt`, Platz 9 → Miss). Alle **13 verbleibenden** IBM-Misses haben
+Chunks in der erwarteten Sektion. Es sind damit Retrieval-/Ranking-Fälle, keine
+leeren oder falsch zugeordneten Abschnitte.
+
+Chunking: Recall unverändert, MRR sinkt um 0,037 durch reine Rangwechsel
+(`chunk-db2-lock-modes` 1 → 2, `chunk-db2-explain-tables` 1 → 2,
+`chunk-cobol-file-status` 3 → 4). Kein Inhalt ging verloren; die Ursache ist
+Ranking, nicht Chunking. Der Footer-Fix wird deshalb beibehalten.
+
+Nächste Hebel: `cics-mxt` (MXT/MAXTASK-Synonym), die verbleibenden
+Retrieval-Misses mit vorhandenen Chunks und die drei Chunking-Rangwechsel.
+Chunk-Größe und Ranking-Parameter bleiben unverändert.

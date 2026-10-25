@@ -161,22 +161,23 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-25, e5-base + Produktanker + Multi-Heading-Split)
+### Aktuelle Messwerte (2026-10-25, e5-base + Produktanker + Multi-Heading-Split + Parser-Fix)
 
-Nach der Gold-Hygiene (IBM 160, Hybrid, Top-10):
+Nach Gold-Hygiene und Re-Ingest (IBM 160, Hybrid, Top-10):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160, gold-bereinigt | 160 | **0,913** | **0,802** | 137 ms |
-| IBM 160, strict Substring | 160 | 0,888 | 0,786 | 137 ms |
-| Chunking-Set | 29 | **0,966** | **0,925** | 184 ms |
+| IBM 160, gold-bereinigt + Parser-Fix | 160 | **0,919** | **0,811** | 135 ms |
+| IBM 160, strict Substring | 160 | 0,894 | 0,795 | 135 ms |
+| Chunking-Set | 29 | **0,966** | **0,888** | 167 ms |
 | Spring 30 | 30 | **1,000** | **0,903** | 132 ms |
 
-Kategorien IBM nach Gold-Hygiene (Recall/MRR): identifier 0,958/0,934,
-en-natural 0,902/0,728, de-paraphrase 0,867/0,795. Die Gold-Hygiene korrigierte
-**19 Labels**, entfernte **keine** Frage, änderte keinen Fragetext, keine Gewichte, keinen
-Index und keine Chunk-Größe; die Latenz ist Messrauschen. Zitationen werden weiterhin über
-`doc_id` und Zeilenbereich aufgelöst.
+Kategorien IBM (Recall/MRR): identifier 0,958/0,907, en-natural 0,915/0,759,
+de-paraphrase 0,867/0,799. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
+**keine** Frage, änderte keinen Fragetext, keine Gewichte, keinen Index und keine
+Chunk-Größe. Der Parser-Fix entfernte laufende Kopf-/Fußzeilen und korrigierte die
+Seitennummerierung; der Re-Ingest lief mit `--kb.full-rescan=true` (27.393 Chunks).
+Zitationen werden weiterhin über `doc_id` und Zeilenbereich aufgelöst.
 
 **Vorher-Stände getrennt ausweisen:**
 
@@ -184,8 +185,10 @@ Index und keine Chunk-Größe; die Latenz ist Messrauschen. Zitationen werden we
 |---|---|---|---|
 | Layout/Multi-Heading (vor Gold) | IBM 160 | 0,881 | 0,745 |
 | Layout/Multi-Heading, strict | IBM 160 | 0,856 | 0,728 |
-| Gold-bereinigt | IBM 160 | **0,913** | **0,802** |
+| Gold-bereinigt | IBM 160 | 0,913 | 0,802 |
 | Gold-bereinigt, strict | IBM 160 | 0,888 | 0,786 |
+| Gold + Parser-Fix | IBM 160 | **0,919** | **0,811** |
+| Gold + Parser-Fix, strict | IBM 160 | 0,894 | 0,795 |
 
 Die frühere Phase-1-Baseline (IBM 0,825/0,704, Chunking 0,966/0,834) bleibt als
 Vorher-Stand dokumentiert; den Layout-Gewinn brachte der Multi-Heading-Split
@@ -269,24 +272,28 @@ Gold-Abschnitt; 13 der 28 hatten den Gold-Abschnitt ohne Chunks, weil die Seite 
 tiefsten Outline-Abschnitt zugeordnet wurde. Ergebnis der Layout-Runde: IBM 160
 **0,825/0,704 → 0,881/0,745**, Chunking-Set MRR **0,834 → 0,925**, Spring unverändert
 1,000/0,903. Nach der Gold-Hygiene steht IBM bei **0,913/0,802** (strict 0,888/0,786).
-Das Flag ist Default `true`; der alte Single-Heading-Split bleibt als verworfen dokumentiert.
+Der Parser-Folgefix (Kopf-/Fußzeilen im Layout-Pfad, absolute Seitennummern bei leeren
+Seiten) und der Re-Ingest hoben IBM auf **0,919/0,811** (strict 0,894/0,795); Chunking
+bleibt bei 0,966 Recall, MRR 0,888 nach Rangwechseln. Das Flag ist Default `true`; der
+alte Single-Heading-Split bleibt als verworfen dokumentiert.
 
 **WP3 ohne Gewinn.** Budget 500 gegen 350: **0,911 → 0,911** (Db2, keyword). Kein Gewinn,
 Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwerten oben.
 
 | Chunking-Kategorie | Fragen | Recall@10 | MRR@10 |
 |---|---|---|---|
-| `table` | 7 | 1,000 | 1,000 |
+| `table` | 7 | 1,000 | 0,857 |
 | `code` | 6 | 1,000 | 1,000 |
-| `error` | 4 | 1,000 | 0,833 |
+| `error` | 4 | 1,000 | 0,812 |
 | `multi-page` | 5 | 0,800 | 0,800 |
 | `syntax` | 6 | 1,000 | 1,000 |
 | `heading` | 1 | 1,000 | 0,500 |
 
-IBM-Kategorien nach Gold-Hygiene (Recall/MRR): identifier 0,958/0,934,
-en-natural 0,902/0,728, de-paraphrase 0,867/0,795. `mvn test`: **334 Tests, 0 Fehler**.
-Nächster Hebel bleibt ein anderes Embedding/Chunking; der Single-Heading-Split wird nicht
-erneut verfolgt. bge-m3 bleibt zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
+IBM-Kategorien nach Gold-Hygiene und Parser-Fix (Recall/MRR): identifier 0,958/0,907,
+en-natural 0,915/0,759, de-paraphrase 0,867/0,799. `mvn test`: **346 Tests, 0 Fehler**.
+Nächster Hebel sind die verbleibenden Retrieval-/Ranking-Misses; der Single-Heading-Split
+wird nicht erneut verfolgt. bge-m3 bleibt zurückgestellt (2,5–4× langsamer, p95-Risiko
+> 150 ms).
 
 ## Tuning
 
@@ -335,9 +342,10 @@ solange kein Modell das Budget hält.
 
 1. **G** Chunking/Parser – Phase 1 umgesetzt: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter,
    Layout-Extraktor. Phase 2: Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split
-   aktiv** (Layout 0,881/0,745, nach Gold 0,913/0,802; Chunking MRR 0,925);
-   Single-Heading-Split und Budget 500 ohne Gewinn. Nächster Hebel ist ein anderes
-   Embedding/Chunking, kein weiterer Layout-Split an diesem Parser.
+   aktiv** (Layout 0,881/0,745, nach Gold 0,913/0,802, nach Parser-Fix 0,919/0,811;
+   Chunking MRR 0,888); Single-Heading-Split und Budget 500 ohne Gewinn. Nächster Hebel
+   sind die verbleibenden Retrieval-/Ranking-Misses (alle mit vorhandenen Chunks), nicht
+   ein weiterer Layout-Split an diesem Parser.
 2. **F** Gold-Ambiguitäten bereinigen – **umgesetzt** (19 Labels, 0,881/0,745 →
    0,913/0,802, keine Frage entfernt). Weitere Gold-Arbeit nur mit belegter Mehrdeutigkeit.
 3. **COBOL-Dokumentfehler** adressieren (Language Reference vs. Programming Guide), z. B.

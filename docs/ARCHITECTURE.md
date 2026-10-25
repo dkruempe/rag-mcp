@@ -79,7 +79,9 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   Single-Heading-Split (nur tiefster Treffer) war flach (**0,911 → 0,910**); die
   Multi-Heading-Variante füllt die zuvor leeren Geschwister-Abschnitte und hebt IBM 160
   auf **0,881/0,745**. Ursache der leeren Abschnitte: Die alte seitenweise Zuordnung gab
-  die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt. Details:
+  die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt. Der Parser-Folgefix
+  entfernt laufende Kopf-/Fußzeilen auch im Layout-Pfad und nutzt absolute
+  PDFBox-Seitennummern; nach Re-Ingest steht IBM 160 bei **0,919/0,811**. Details:
   [PDF-QUALITY.md](PDF-QUALITY.md).
 - **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
   Watermark.

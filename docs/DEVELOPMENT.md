@@ -6,7 +6,7 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 334 Tests)
+mvn test                    # kompletter Testlauf (derzeit 346 Tests)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 
@@ -165,8 +165,8 @@ KB_HOME=./data java -jar target/kb.jar \
 ```
 
 Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
-0,966 Recall / 0,834 MRR, p95 169 ms. Aktuell mit Multi-Heading-Split:
-**0,966/0,925**, p95 184 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
+0,966 Recall / 0,834 MRR, p95 169 ms. Aktuell nach Parser-Fix:
+**0,966/0,888**, p95 167 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
 ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorien,
 Boilerplate-Filter, Layout-Extraktor und die PDF-Analyse:
 [SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),

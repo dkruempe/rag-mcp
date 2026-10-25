@@ -236,22 +236,25 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Aktuell (Multi-Heading-Split, Default-Index, 350-Token-Chunks, Boilerplate-Filter,
-e5-base): **0,966 Recall / 0,925 MRR**, p95 184 ms. Die frühere Phase-1-Baseline lag bei
-0,966/0,834. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true` ingestieren und
-den Index neu bauen. Details: [SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),
-[PDF-QUALITY.md](PDF-QUALITY.md).
+Aktuell (Multi-Heading-Split, Parser-Fix, Default-Index, 350-Token-Chunks,
+Boilerplate-Filter, e5-base): **0,966 Recall / 0,888 MRR**, p95 167 ms. Die frühere
+Phase-1-Baseline lag bei 0,966/0,834. Nach Chunker-/Parser-Änderungen mit
+`--kb.full-rescan=true` ingestieren und den Index neu bauen. Details:
+[SEARCH.md](SEARCH.md#chunking-und-parser-phase-12), [PDF-QUALITY.md](PDF-QUALITY.md).
 
-IBM 160 (Hybrid, Top-10) steht nach der Gold-Hygiene bei **0,913/0,802**, strict
-0,888/0,786. Die reine Layout-Messung davor bleibt **0,881/0,745**; die 19 korrigierten
-Gold-Labels änderten weder Index noch Gewichte, nur die Bewertung. Kategorien: identifier
-0,958/0,934, en-natural 0,902/0,728, de-paraphrase 0,867/0,795. Spring 30 bleibt
-1,000/0,903. Details: [QUALITY-REPORT.md](QUALITY-REPORT.md), [SEARCH.md](SEARCH.md).
+IBM 160 (Hybrid, Top-10) steht nach Gold-Hygiene und Parser-Fix bei **0,919/0,811**,
+strict 0,894/0,795. Die reine Layout-Messung davor bleibt **0,881/0,745**; die 19
+korrigierten Gold-Labels änderten weder Index noch Gewichte, nur die Bewertung.
+Kategorien: identifier 0,958/0,907, en-natural 0,915/0,759, de-paraphrase
+0,867/0,799. Spring 30 bleibt 1,000/0,903. Details: [PDF-QUALITY.md](PDF-QUALITY.md),
+[QUALITY-REPORT.md](QUALITY-REPORT.md), [SEARCH.md](SEARCH.md).
 
 Phase 2 hat die Chunk-Seitenbereiche aktiviert (`S. 1764-1764` in der UI, `pages` in
 `kb_search`) und den **Multi-Heading-Split** als Default (`kb.ingest.pdf-layout=true`):
 IBM 160 0,825/0,704 → **0,881/0,745**, Chunking MRR 0,834 → **0,925**, Spring unverändert.
-Das 500-Token-Budget blieb ohne Gewinn (0,911 → 0,911) und ist nicht aktiviert. Details:
+Der Layout-Folgefix (Footer/Seitennummern) hob IBM auf **0,919/0,811**; Chunking-Recall
+blieb 0,966, MRR liegt nach Rangwechseln bei 0,888. Das 500-Token-Budget blieb ohne
+Gewinn (0,911 → 0,911) und ist nicht aktiviert. Details:
 [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
 
 ## Server und Oberfläche
@@ -369,7 +372,7 @@ Die wichtigsten Werte:
 | `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
 | `kb.search.heading-vector-boost` | `3.0` | IBM-only Heading-Rerank; `0` = aus |
 | `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
-| `kb.ingest.pdf-layout` | `true` | PDF-Blöcke aus Font-/Positionsdaten; Multi-Heading-Split füllt leere Abschnitte. `false` ist der Rollback (IBM 160 0,881/0,745 mit `true`) |
+| `kb.ingest.pdf-layout` | `true` | PDF-Blöcke aus Font-/Positionsdaten; Multi-Heading-Split füllt leere Abschnitte. `false` ist der Rollback (IBM 160 0,919/0,811 mit `true`) |
 | `kb.rerank.enabled` | `false` | optionaler Cross-Encoder (gemessen negativ) |
 | `kb.preflight.limit` | `5` | Kandidaten pro Quelle in `preflight`/`preview` |
 | `kb.progress.port` | `0` | optionaler read-only Fortschritts-Server für `batch`/`rebuild-index`; `0` = aus |
