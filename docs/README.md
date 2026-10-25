@@ -20,7 +20,9 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene-Konsistenz, Datenmodell, Suchpipeline, ADRs | Entwickler, Architektur |
 | [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
 | [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. 29-Fragen-Chunking-Set), Tuning, aktuelle Messwerte | Anwender, Entwicklung |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, neue Connectoren/Parser, Qualitätsrunden, Debugging | Entwicklung |
+| [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Layout-Split, Budget-A/B, Ergebnis und Entscheidung | Entwicklung |
+| [CHUNKING-PHASE2-IMPLEMENTATION.md](CHUNKING-PHASE2-IMPLEMENTATION.md) | Umsetzungsplan mit Status, Messbefehlen und Ergebnissen je Arbeitspaket | Entwicklung |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, neue Connectoren/Parser, Qualitätsrunden, Debugging | Entwicklung |
 | [OPERATIONS.md](OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health, Restore-Drill | Betrieb |
 | [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit | Produkt, Entwicklung |
 | [../PLAN.md](../PLAN.md) | Zielbild, Architekturentscheidungen, Datenmodell, Qualitätsrunden, Risiken | Architektur, Entwicklung |
@@ -66,8 +68,9 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
 - Qualität: IBM 160 Recall@10 0,825 / MRR@10 0,705; Spring 30 1,000/0,903;
   Chunking-Regressionsset (29 Fragen) 0,966/0,834.
-- Chunking: IBM-Boilerplate-Filter aktiv; Layout-Extraktor opt-in und bislang neutral
-  ([Details](SEARCH.md#chunking-und-parser-phase-1)).
-- Tests: 314, 0 Fehler.
+- Chunking: IBM-Boilerplate-Filter aktiv; Chunk-Seitenbereiche aktiv (Schema v2, `pages`
+  in MCP/UI); Layout-Split und Budget 500 gemessen, ohne Gewinn und aus
+  ([Details](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
+- Tests: 325, 0 Fehler.
 
 Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).

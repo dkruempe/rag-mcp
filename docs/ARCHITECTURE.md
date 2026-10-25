@@ -61,17 +61,20 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   und setzt sie auf `DELETED`.
 - **ingest** holt das Dokument (HTTP mit `If-None-Match`/`If-Modified-Since`, Dateien über
   den Content-Hash), parst, chunkt und schreibt Dokument, Abschnitte und Chunks in einer
-  Transaktion. Unverändert ⇒ kein `rev`-Bump.
+  Transaktion. Jeder Chunk erbt dabei `page_from`/`page_to` aus seinem Abschnitt. Unverändert
+  ⇒ kein `rev`-Bump.
 - **Chunking:** `StructureAwareChunker` schneidet in 350-Token-Chunks, ohne Code-Blöcke zu
   zerteilen. Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
   Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography und TOC-artige
   Abschnitte; Chunks sinken dadurch von 30 382 auf 28 613, ohne die IBM-160-Messung zu
-  verändern.
+  verändern. Seit Schema v2 tragen **27 781 von 28 613** Bestands-Chunks einen Seitenbereich;
+  der Rest bleibt `NULL` (u. a. HTML ohne Seitenmetadaten).
 - **PDF-Layout (experimentell):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
   Fettdruck und X-/Y-Position Blöcke (`HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST`,
-  `CAPTION`). Er ist über `kb.ingest.pdf-layout=false` standardmäßig aus; ein
-  Db2-Keyword-A/B war neutral (0,911 → 0,911). Er ist die Grundlage für einen späteren
-  embedding-gestützten A/B, keine bereits gemessene Verbesserung.
+  `CAPTION`). Er ist über `kb.ingest.pdf-layout=false` standardmäßig aus. Phase 2 ergänzte
+  `NormBlock.Heading` und den Abschnittssplit in `PdfOutlineParser` (Text vor dem Heading
+  bleibt beim vorherigen Abschnitt); der Db2-Keyword-A/B blieb mit **0,911 → 0,910** neutral,
+  das Flag bleibt aus. Der Pfad ist keine gemessene Verbesserung.
 - **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
   Watermark.
 
@@ -102,13 +105,13 @@ nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby
 | `source` | Quelle (Git, Confluence, PDF/HTML-Verzeichnis, IBM Docs), Lizenz, Konfiguration |
 | `document` | Eine logische Seite/ein Handbuch, Content-Hash, `rev`, Status |
 | `section` | Heading-Hierarchie, `heading_path`, Seitenbereich |
-| `chunk` | Sucheinheit mit Text, Zeilenbereich, Typ und Hash |
+| `chunk` | Sucheinheit mit Text, Zeilenbereich, Seitenbereich (`page_from`/`page_to`), Typ und Hash |
 | `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
 | `index_state` | Kopplung Derby ↔ Lucene |
 | `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz |
 | `term_alias` | Glossar Deutsch → Englisch |
 | `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
-| `schema_version` | Schema-Version und Fail-fast bei Mismatch |
+| `schema_version` | Schema-Version (aktuell 2), idempotente v1→v2-Migration mit Backfill, Fail-fast nur bei neuerer Version |
 
 Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 
@@ -137,7 +140,8 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
 - **MCP** (Streamable HTTP oder stdio) liefert fünf Lese-Tools: `kb_search`,
   `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` ist optional
   und nur mit `kb.admin.enabled=true` im `serve`-Modus registriert.
-- Jeder Treffer enthält `doc_id`, Zeilenbereich, `heading_path` und `citation`.
+- Jeder Treffer enthält `doc_id`, Zeilenbereich, `heading_path`, `citation` und bei PDFs
+  `pages` (`from`/`to` oder `null`); die UI zeigt den Bereich als `S. 1764-1764`.
 - **UI** ist eine read-only Website mit gemeinsamer, responsiver Shell: Dashboard als
   Landeseite (`GET /`, `/dashboard`), Status (`/status`), Suche (`/search`) und
   Dokumentleser (`/document/{docId}`). `GET /assets/app.css` und `GET /assets/app.js`

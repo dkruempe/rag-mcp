@@ -1,8 +1,8 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 1.9 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1); MRR-Ziel 0,70 mit e5-base und Produktankern erreicht (0,705); Website als read-only Shell mit lokalem CSS/JS; IBM-Boilerplate-Filter aktiv, Layout-Extraktor opt-in und bislang neutral; Option B gemessen und deaktiviert; Restpunkte in Anhang A/F/G/H
+**Version:** 2.0 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2); MRR-Ziel 0,70 mit e5-base und Produktankern erreicht (0,705); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v2), Layout-Split und 500-Token-Budget gemessen und nicht aktiviert (kein Gewinn); Option B gemessen und deaktiviert; Restpunkte in Anhang A/F/G/H/I
 **Arbeitstitel:** `kb` (Knowledge Base)
-**Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25)
+**Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25) · [Anhang I](#anhang-i-chunkingparser-phase-2-2026-10-25)
 
 > **Lesart.** Der Plan beschreibt das Zielbild. Wo der aktuelle Code davon abweicht, steht
 > das ausdrücklich als **Ist-Stand** oder **offen** daneben. Anhang A listet alle bekannten
@@ -391,6 +391,8 @@ CREATE TABLE chunk (
   kind          VARCHAR(16) NOT NULL,       -- PROSE | CODE | TABLE | LIST
   line_start    INT NOT NULL,               -- Zeile im normalisierten Text
   line_end      INT NOT NULL,
+  page_from     INT,                        -- PDF-Seite (nullable, seit Schema v2)
+  page_to       INT,
   CONSTRAINT uq_chunk UNIQUE (doc_id, ordinal)
 );
 CREATE INDEX ix_chunk_hash ON chunk (chunk_hash);
@@ -542,9 +544,10 @@ Spring Batch liefert `org/springframework/batch/core/schema-derby.sql`. Boot erk
 
 **Ist-Stand.** Das Batch-Schema wird **nicht** automatisch angelegt: `initialize-schema: never`,
 `spring.sql.init.mode: never`. `DatabaseBootstrap` legt das Anwendungsschema und das
-Spring-Batch-Schema idempotent an und schreibt `schema_version` (aktuell 1). Bei einer älteren
-DB-Version bricht der Start mit klarer Meldung ab; ein automatisches Migrationswerkzeug fehlt
-noch (§13 R12).
+Spring-Batch-Schema idempotent an und schreibt `schema_version` (aktuell 2). Eine v1-DB wird
+additiv und idempotent auf v2 migriert (Chunk-Seitenbereiche mit Backfill); bei einer Version
+**neuer** als das Binary bricht der Start mit klarer Meldung ab. Ein allgemeines
+Migrationswerkzeug für künftige Versionen fehlt noch (§13 R12).
 
 ```yaml
 spring:
@@ -656,7 +659,8 @@ PDDocumentOutline outline = pdf.getDocumentCatalog().getDocumentOutline();
 4. Seiten ohne Outline-Treffer (Cover, Inhaltsverzeichnis vor dem ersten Bookmark, Lücken)
    bleiben `Page N` auf Level 1. Es werden keine Kapitel erfunden.
 5. `page_from`/`page_to` werden erstmals wirklich gefüllt; die bestehende Section-Tabelle
-   trägt sie bereits.
+   trägt sie bereits. Seit Phase 2 erben die Chunks diese Werte (`chunk.page_from/page_to`,
+   Schema v2); der Backfill füllt bestehende Chunks aus der Section.
 
 **Beispiel.** Outline `SQL Reference > Statements > LOCK TABLE` auf Seite 412 ergibt:
 
@@ -677,14 +681,16 @@ wiederholt.
   `--kb.full-rescan=true` für die PDF-Quellen plus `--kb.mode=rebuild-index` nötig.
   Rechenbeispiel: bei 30 k Chunks und 40–80 Chunks/s ca. 6–12 min, bei 150 k Chunks
   30–60 min auf 4 Kernen. Die frühere Angabe „30 k IBM-Chunks / 80 min“ war inkonsistent.
-- **Kein Schema-Umbau.** `section`, `chunk`, Lucene-Felder bleiben unverändert.
+- **Schema v2 (Phase 2).** `chunk.page_from`/`page_to` kommen additiv dazu; `section` und
+  die übrigen Lucene-Felder bleiben unverändert. Kein Chunk-Hash-Change, kein Re-Embedding.
+  Nur der Index-Rebuild ist nötig.
 - **Qualität ist PDF-abhängig.** Manche Handbücher haben nur Kapitel-Bookmarks, andere
   gar keine. Der Fallback bleibt Pflicht, kein harter Fehler.
 - **Grenzen.** Outline-Titel sind Fremdtext (normalisieren, kein HTML); `heading_path`
   bleibt bei 2000 Zeichen gekappt; Seitenbereiche können bei kaputten Zielen falsch sein,
   dann greift der Seiten-Fallback.
-- **Zitation.** Kurzfristig bleibt `[doc_id:Lx-Ly]`; die jetzt korrekten
-  `page_from`/`page_to` ermöglichen später `[doc_id:S. 412]` bzw. Deep-Links.
+- **Zitation.** `[doc_id:Lx-Ly]` bleibt der stabile Beleg; `kb_search` liefert zusätzlich
+  `pages`, die UI zeigt `S. 412`, Deep-Links bleiben Zeilenanker.
 
 **Akzeptanzkriterien.**
 
@@ -728,6 +734,7 @@ weiterhin den `Page N`-Fallback ab.
 | `vec` | `KnnFloatVectorField(dim=768, COSINE)` | Body-Vektorsuche, nur wenn Embedding vorhanden |
 | `heading_vec` | `StoredField` (binär, float32) | Heading-Vektor für den IBM-Rerank; **nicht** als KNN-Feld, damit jeder Kandidat exakt bewertet werden kann (§7.5) |
 | `ord`, `line_start`, `line_end` | `StoredField` | Sortierung/Zitat, nicht indexiert |
+| `page_from`, `page_to` | `StoredField` | PDF-Seitenbereich (nullable, Schema v2); Anzeige `S. x-y` |
 | ~~`rev`~~ | – | **nicht im Lucene-Index**; Konsistenz läuft über `index_state` und `status` |
 
 Bei PDFs kommt `heading_path` aus der PDF-Outline (§6.5, umgesetzt). Ohne brauchbare Outline
@@ -1123,10 +1130,17 @@ Fontgröße, Fettdruck sowie X-/Y-Positionen Blöcke vom Typ `HEADING`, `PROSE`,
 Extraktor bleibt daher aus. Er ist die Grundlage für den nächsten kontrollierten A/B, nicht
 selbst schon eine Verbesserung.
 
-**Nächster Schritt.** Layout-Blöcke mit der Abschnittszuordnung und Chunk-Seitenbereichen
-integrieren, danach ein embedding-gestützter A/B auf dem Db2-Subset. Erst wenn dieser A/B
-einen Gewinn zeigt, folgt ein vollständiges IBM-Re-Embedding. Keine der bisherigen
-Layout-Änderungen wird als Verbesserung behauptet.
+**Nächster Schritt (Phase 2).** Layout-Blöcke mit der Abschnittszuordnung und
+Chunk-Seitenbereichen integrieren, danach ein embedding-gestützter A/B auf dem Db2-Subset.
+Erst wenn dieser A/B einen Gewinn zeigt, folgt ein vollständiges IBM-Re-Embedding. Keine der
+bisherigen Layout-Änderungen wird als Verbesserung behauptet.
+
+**Phase 2 (2026-10-25, Ergebnis).** WP1 ist aktiv: Schema v2 mit
+`chunk.page_from/page_to`, Backfill für **27 781 von 28 613** Chunks, Seitenbereich in
+`kb_search` und UI (`S. 1764-1764`), ohne Re-Embedding. WP2 (Layout-Split) und WP3 (Budget
+500) wurden auf dem Db2-Subset keyword gemessen: **0,911 → 0,910** bzw. **0,911 → 0,911**,
+also kein Gewinn; beide bleiben aus. Details und Entscheidung:
+[Anhang I](#anhang-i-chunkingparser-phase-2-2026-10-25).
 
 ---
 
@@ -1180,6 +1194,7 @@ Textblock (menschenlesbar) **und** `structuredContent`:
     "snippet": "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive lock ...",
     "heading_path": "Db2 11.5 > SQL Reference > Statements > LOCK TABLE",
     "lines": {"start": 42, "end": 58},
+    "pages": null,
     "citation": "[10422:L42-L58]",
     "highlight_spans": [
       {"start": 0, "end": 4, "term": "LOCK"},
@@ -1203,8 +1218,9 @@ Ohne `kb.admin.enabled=true` existiert der Service-Bean nicht und das Tool fehlt
 `serve`-Modus (Servlet-Transport) beschränkt. Die Tool-Beschreibung der Lese-Tools enthält die
 Zitier-Anweisung („Cite every claim as `[doc_id:Lx-Ly]`“). `highlight_spans` sind
 Zeichen-Offsets im `snippet` (`start` inklusive, `end` exklusiv), berechnet aus der
-expandierten Query; ohne Treffer im Snippet ist die Liste leer. `kb_list_sources` liefert
-`next_cursor` als opaken Base64-Offset, `null` auf der letzten Seite.
+expandierten Query; ohne Treffer im Snippet ist die Liste leer. `pages` ist
+`{"from": N, "to": M}` oder `null`, wenn der Chunk keine Seitenmetadaten hat (z. B. HTML).
+`kb_list_sources` liefert `next_cursor` als opaken Base64-Offset, `null` auf der letzten Seite.
 
 **Query-Transparenz.** `original_query` ist die unveränderte Eingabe, `query` die normalisierte
 Form (NFKC, `strip`, ≤ 512 Zeichen) und `expanded_query` die tatsächlich an BM25 und Embedding
@@ -1553,6 +1569,7 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 | PDF-Outline | 3-Ebenen-Outline, Seitenbereiche, leere Vorfahren, fehlende/defekte Ziele, doppelte Titel, Fallback `Page N` (§6.5); `PdfOutlineParserTest` erzeugt die PDFs zur Laufzeit. |
 | PDF-Layout | `PdfLayoutExtractorTest`: Fontgröße/Fettdruck/X-Position trennen HEADING, PROSE, CODE, TABLE, LIST und CAPTION; Fixtures werden zur Laufzeit erzeugt, eine echte IBM-Seite dient als Smoke-Test. Opt-in über `kb.ingest.pdf-layout=false`. |
 | Store | Derby **in-memory** (`jdbc:derby:memory:test;create=true`), CRUD + Upsert-Semantik + `rev`-Monotonie |
+| Schema | `DatabaseBootstrapTest`: frische DB → v2, v1 → v2 mit Backfill aus `section`, doppelte Migration idempotent; Chunk-Seiten in Store, Lucene und MCP (`pages` `null` wenn unbekannt) |
 | UI | MockMvc für Dashboard/Status/Suche/Dokument, gemeinsame Shell (`PageChrome`), statische Assets `/assets/app.css` und `/assets/app.js`, Routen, HTML-Escaping, Deep-Links, 404 |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest`: Zähler, Limit, Fehlerisolation, keine Schreibzugriffe |
 | Digest | `IngestDigestListenerTest`, Integrationstests: changed/unchanged/deleted/skipped, Fehlerpfad |
@@ -1569,7 +1586,7 @@ Ein In-Process-`@Scheduled` ist **nicht** implementiert. Bei laufendem Daemon mu
 code 6, error 4, multi-page 5, syntax 6, heading 1) als Regressionsset für Chunker und
 Parser. Jede Retrieval-Änderung wird dagegen gemessen, nicht nach Gefühl. Ein Lauf mit
 ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird separat ausgewiesen.
-Der aktuelle Testlauf umfasst **314 Tests, 0 Fehler**.
+Der aktuelle Testlauf umfasst **325 Tests, 0 Fehler**.
 
 ---
 
@@ -1650,9 +1667,10 @@ PDF-Parser zweimal bauen.
    Embeddings? Beeinflusst `raw_path`, `license_tag`-Handling und die Backup-Größe.
 6. **Client-Ziel:** Nur lokal (ein Rechner) oder mehrere Entwickler? Bei mehreren braucht es
    einen zentralen Host mit Network-Server statt Embedded.
-7. **Schema-Migration:** `schema_version` ist vorhanden (Version 1, Fail-fast bei Mismatch); ein
-   automatisches Migrationswerkzeug (Flyway/Liquibase oder eigenes idempotentes Skript) ist offen.
-   Vor dem ersten Upgrade entscheiden.
+7. **Schema-Migration:** `schema_version` steht auf **2**. Die v1→v2-Migration ist additiv,
+   idempotent und füllt `chunk.page_from/page_to` aus `section` zurück; Fail-fast nur bei
+   einer neueren Version als das Binary. Ein allgemeines Migrationswerkzeug
+   (Flyway/Liquibase oder eigenes Skript) bleibt für künftige Versionen offen.
 8. **Scheduling:** Externer `systemd`-Timer (Ist) oder In-Process-Scheduler (Ziel)? Die
    Entscheidung hängt an der Ein-JVM-Regel und am Admin-Tool.
 9. **`kb_search`-Pagination:** `next_cursor` ist bewusst nicht implementiert (siehe §8.2).
@@ -1745,13 +1763,18 @@ Dokumentleser hat eine sticky Outline, Abschnitts-Cards, Seiten-/Zeilenbereiche,
 Fonts/CDN und ohne POST; das JavaScript ist nur progressive Enhancement (Theme, mobile Nav,
 Copy). Testlauf: **314 Tests, 0 Fehler**.
 
-**Stand Q4 (Chunking/Parser Phase 1, 2026-10-25):** Neues 29-Fragen-Regressionsset
+**Stand Q4 (Chunking/Parser Phase 1/2, 2026-10-25):** Neues 29-Fragen-Regressionsset
 (`table` 7, `code` 6, `error` 4, `multi-page` 5, `syntax` 6, `heading` 1) mit Baseline
 0,966 Recall / 0,834 MRR bei p95 169 ms. IBM-Boilerplate-Filter ist standardmäßig aktiv
 (30 382 → 28 613 Chunks, IBM 160 neutral bei 0,825/0,704). Linien-Heuristiken wurden
 verworfen (Db2-Subset 0,835 → 0,810). `PdfLayoutExtractor` ist hinter
-`kb.ingest.pdf-layout=false` verfügbar und im Db2-Keyword-A/B neutral (0,911 → 0,911);
-der embedding-gestützte A/B steht aus. Details: §7.6, Anhang H.
+`kb.ingest.pdf-layout=false` verfügbar.
+
+Phase 2 hat **WP1 aktiviert**: Schema v2 mit `chunk.page_from/page_to`, Backfill für
+**27 781 von 28 613** Chunks, `pages` in `kb_search` und `S. 1764-1764` in der UI; kein
+Re-Embedding, nur Index-Rebuild. **WP2** (Layout-Split) und **WP3** (Budget 500) brachten
+keyword **0,911 → 0,910** bzw. **0,911 → 0,911**; beide bleiben aus. Ein Hybrid-Lauf fand
+wegen des verfehlten Gates nicht statt. Details: §7.6, Anhang H/I.
 
 **Priorisierte Reihenfolge:**
 
@@ -1769,10 +1792,11 @@ der embedding-gestützte A/B steht aus. Details: §7.6, Anhang H.
 Quellen-Autorität, `schema_version`) und Woche 2 (Init/Demo, Connect/Probe,
 Query-Transparenz, Zero-Hit, Read-only-Statusseite) sind umgesetzt; Q3.1 ergänzt Dashboard,
 Suche und Dokumentansicht, Q3.2 Preflight/Preview/Ingest-Digest, Q3.3 die gemeinsame
-Website-Shell. Q4 (Chunking/Parser Phase 1) liefert Regressionsset, Boilerplate-Filter und
-den opt-in Layout-Extraktor. Offen sind Modell-Manager und Ressourcen-Leitplanken (P4),
-Admin-UI, `jpackage` (P5), der embedding-gestützte Layout-A/B und danach ein vollständiges
-IBM-Re-Embedding (§7.6).
+Website-Shell. Q4 liefert das Chunking-Regressionsset, den Boilerplate-Filter, den opt-in
+Layout-Extraktor und in Phase 2 die aktiven Chunk-Seitenbereiche. Layout-Split und
+Budget 500 sind gemessen und nicht aktiviert; der nächste Hebel ist ein anderes
+Embedding/Chunking, nicht dieser Parser. Offen sind Modell-Manager und
+Ressourcen-Leitplanken (P4), Admin-UI, `jpackage` (P5) sowie der Spring-MRR-Rückweg.
 
 ---
 
@@ -1785,10 +1809,10 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | # | Thema | Plan | Ist-Stand | Konsequenz / nächster Schritt |
 |---|---|---|---|---|
 | A1 | Suchmodus | BM25-Baseline, Vektoren additiv; `keyword`/`hybrid`/`vector` | Hybrid + ONNX + RRF aktiv, Default `hybrid` | Keine Abweichung; v1/v2-Stufung entfällt |
-| A2 | PDF-Outline | Zielbild §6.5 | umgesetzt: `PdfOutlineParser` + `PdfDocumentParser` liefern Outline-Heading-Pfade und `page_from`/`page_to`, inkl. GoTo-/Named-Destination-Auflösung und seitenbasierter Bereichslogik; `Page N`-Fallback bleibt; Chunk-Hash ändert sich | P3: Rescan der PDF-Quellen, MRR-Messung und Stichproben an echten IBM-PDFs offen |
+| A2 | PDF-Outline | Zielbild §6.5 | umgesetzt: `PdfOutlineParser` + `PdfDocumentParser` liefern Outline-Heading-Pfade und `page_from`/`page_to`, inkl. GoTo-/Named-Destination-Auflösung und seitenbasierter Bereichslogik; `Page N`-Fallback bleibt; Chunk-Hash ändert sich | P3: Rescan der PDF-Quellen und Stichproben an echten IBM-PDFs offen; Chunk-Seitenbereiche seit Phase 2 aktiv |
 | A3 | MCP-Tools | fünf Lese-Tools + guarded `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_list_sources`-Cursor und `highlight_spans` umgesetzt; `kb_ingest` umgesetzt (Q2.2): nur bei `kb.admin.enabled=true` im `serve`-Modus registriert, asynchroner Start mit eindeutiger `run.id`, Audit `kb.admin.audit`; Wave 3 prüft vor dem Start `JobExplorer.findRunningJobExecutions("ingestJob")` und die Quelle über `SourceRepository.findByName`, parallele Läufe und unbekannte Quellen werden abgelehnt | P6: separates Admin-Token/Rate-Limit und Admin-UI offen; CLI `batch` bleibt der manuelle Weg |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
-| A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version 1 und bricht bei Mismatch ab | erledigt; Migrationswerkzeug bleibt offen (R12) |
+| A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version **2**, migriert v1 idempotent (Chunk-Seitenbereiche mit Backfill) und bricht nur bei neueren Versionen ab | erledigt; allgemeines Migrationswerkzeug bleibt offen (R12) |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |
 | A7 | Änderungserkennung | ETag → Last-Modified → Hash, Status `UNCHANGED` | Conditional GET (IBM/Confluence), 304 ⇒ unverändert, ETag/Last-Modified persistiert; Hash-Fallback; kein DB-Status `UNCHANGED` (bleibt `ACTIVE`) | P4 umgesetzt; Statusmodell bewusst nicht eingeführt |
 | A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | `skipLimit(50)` + `FAILED` + `skipped_item`; `retryLimit(3)` + exponentieller Backoff für `TransientConnectorException`/`IOException`; 4xx permanent; `retry-failed`; Status zählt `failed_documents` und `unresolved_skipped_items` (A14) | P0/P3 umgesetzt; nach erschöpften Retries greift Skip |
@@ -2116,7 +2140,75 @@ Messgewinn; bleibt aus und ist die Grundlage für den nächsten kontrollierten A
 
 **Nächster Schritt.** Layout-Blöcke mit Abschnittszuordnung und Chunk-Seitenbereichen
 integrieren, dann embedding-gestützter A/B auf dem Db2-Subset; erst bei Gewinn ein
-vollständiges IBM-Re-Embedding.
+vollständiges IBM-Re-Embedding. **In Phase 2 umgesetzt und gemessen: siehe Anhang I.**
 
 **Commits:** `e3c3688` (Boilerplate-Filter und Chunking-Set), `e8ca1c9` (Layout-Extraktor),
 `e407935` (Website).
+
+## Anhang I: Chunking/Parser Phase 2 (2026-10-25)
+
+**Ziel.** Drei Pakete aus [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md): WP1
+Chunk-Seitenbereiche ohne Re-Embedding, WP2 Layout-Blöcke mit Abschnittssplit, WP3
+strukturbewusstes Chunking mit Budget 350/500. Gate: erst Keyword auf dem Db2-Subset, nur
+bei Gewinn Hybrid und Regression.
+
+### Ergebnis
+
+| Paket | Status | Ergebnis |
+|---|---|---|
+| WP1 Chunk-Seitenbereiche | **umgesetzt/aktiv** (`d39c3bc`) | Schema v2, 27 781/28 613 Chunks mit Seiten, `pages` in MCP/UI |
+| WP2 Layout-Split | implementiert, **nicht aktiviert** | Db2-Keyword 0,911 → 0,910, kein Gewinn |
+| WP3 Budget 500 | getestet, **nicht übernommen** | Db2-Keyword 0,911 → 0,911, kein Gewinn |
+| WP4 Hybrid | **nicht gelaufen** | Keyword-Gate verfehlt |
+| WP5 Rollout | entschieden | nur WP1 bleibt an |
+
+### WP1 — Chunk-Seitenbereiche (aktiv)
+
+- **Schema v2:** `chunk.page_from`, `chunk.page_to` (nullable INT); `schema_version` = 2.
+- **Migration:** v1 → v2 additiv und idempotent, Backfill aus
+  `section.page_from/page_to`; `schema_version` wird auf 2 gesetzt, Fail-fast nur bei einer
+  neueren Version als das Binary.
+- **Bestand:** **27 781 von 28 613** Chunks haben Seiten; der Rest bleibt `null`
+  (u. a. HTML-Quellen ohne Seitenmetadaten).
+- **Kein Chunk-Hash-Change, kein Re-Embedding.** Der Lucene-Index muss neu gebaut werden
+  (`--kb.mode=rebuild-index`), damit die StoredFields sichtbar sind.
+- **Sichtbarkeit:** `SearchHit`, Lucene-StoredFields, MCP `kb_search`
+  (`pages: {"from": N, "to": M}` oder `null`) und die Such-UI (`S. 1764-1764`).
+- **Beispiel:** der LOCK-TABLE-Treffer in Dokument 108 trägt `S. 1764-1764`.
+
+### WP2 — Layout-Blöcke und Abschnittssplit (implementiert, nicht aktiviert)
+
+- `NormBlock.Heading` ergänzt; `PdfOutlineParser` teilt eine Seite am passenden Heading.
+  Text vor dem Heading bleibt beim vorherigen Abschnitt; ohne Treffer greift die bisherige
+  Seitenzuordnung.
+- Der Pfad hängt an `kb.ingest.pdf-layout=false`; der Default ist unverändert.
+- **Db2-Keyword-A/B: 0,911 → 0,910.** Kein Gewinn; das Flag bleibt aus, kein Hybrid-Lauf.
+
+### WP3 — Strukturbewusstes Chunking (getestet, nicht übernommen)
+
+- Chunk-Budget **500** gegen **350** auf dem Db2-Subset, keyword: **0,911 → 0,911**.
+  Kein Gewinn.
+- Kein Hybrid-Lauf, weil das Keyword-Gate nicht erreicht wurde. Default bleibt **350**.
+- Tabellen/Code/Listen bleiben wie bisher atomar; keine Überlappung.
+
+### Gates und Regression
+
+| Stufe | Gate | Ergebnis |
+|---|---|---|
+| Db2 Keyword WP2 | MRR > Baseline | 0,911 → 0,910, **kein Gewinn** |
+| Db2 Keyword WP3 | MRR > Baseline | 0,911 → 0,911, **kein Gewinn** |
+| Db2 Hybrid | MRR ≥ Baseline + 0,010; p95 ≤ 150 ms | **nicht gelaufen** (Gate) |
+| IBM 160 | Recall ≥ 0,825; MRR ≥ 0,704 | **0,825/0,704**, bestanden (vorheriger Lauf 0,705) |
+| Chunking 29 | keine Regression | **0,966/0,834**, unverändert |
+| Spring 30 | Recall 1,000; MRR ≥ 0,903 | **1,000/0,903**, bestanden |
+| Tests | `mvn test` grün | **325 Tests, 0 Fehler** |
+| Zitation | Citation resolvable 100 % | im Db2-Subset 100 % |
+
+### Entscheidung
+
+WP1 bleibt aktiv: Seitenbereiche sind ein belegbarer Zitationsgewinn ohne Ranking-Änderung.
+WP2 und WP3 bleiben aus; aus ihnen wird **kein Retrieval-Gewinn** abgeleitet. Ein
+vollständiges IBM-Re-Embedding ist damit nicht gerechtfertigt. Der nächste Hebel ist ein
+anderes Embedding/Chunking, nicht dieser Parser.
+
+**Commits:** `d39c3bc` (WP1 und WP2-Code), `1330d93` und `5a3118f` (Plan).

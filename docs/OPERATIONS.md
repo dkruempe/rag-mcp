@@ -142,16 +142,20 @@ Keyword-Suche bleibt vollständig, Hybrid fällt auf Keyword zurück.
 
 ## Schema-Upgrade
 
-Es gibt noch kein Migrationswerkzeug. `DatabaseBootstrap` schreibt `schema_version` und
-bricht bei einer unbekannten Version **fail-fast** ab.
+`schema_version` steht auf **2**. Die v1→v2-Migration läuft beim Start automatisch, additiv
+und idempotent: Sie ergänzt `chunk.page_from`/`page_to` und füllt sie aus
+`section.page_from/page_to` zurück. Ein allgemeines Migrationswerkzeug für künftige
+Versionen fehlt weiterhin; `DatabaseBootstrap` bricht **fail-fast** ab, wenn die gespeicherte
+Version neuer als das Binary ist.
 
 1. Daemon stoppen und Backup erstellen (siehe oben).
 2. Neues Jar einspielen.
-3. `status`/`doctor` starten. Bei Versionsmismatch startet die Anwendung nicht und nennt
+3. `status`/`doctor` starten. Bei einer neueren Version startet die Anwendung nicht und nennt
    die erwartete/gefundene Version.
 4. Bei Fehlschlag: altes Jar und Backup zurückrollen; keine manuellen Schemaänderungen.
 5. Nach erfolgreichem Start: `rebuild-index`, falls sich Parser, Chunker oder
-   Embedding-Dimension geändert haben.
+   Embedding-Dimension geändert haben. Für die Chunk-Seitenfelder aus v2 genügt
+   `rebuild-index` (kein Re-Ingest, kein Re-Embedding).
 
 ## Einzelinstanz und Diagnose
 

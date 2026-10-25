@@ -6,7 +6,8 @@
 
 `kb` beantwortet Fragen zu technischer Dokumentation **mit prüfbaren Belegen**. Ein
 LLM-Client wie OpenCode oder Claude Desktop fragt den MCP-Server, der Server liefert
-Abschnitte mit `doc_id` und Zeilenbereich; die Antwort bleibt beim Client.
+Abschnitte mit `doc_id`, Zeilenbereich und bei PDFs Seitenbereich; die Antwort bleibt beim
+Client.
 
 Typische Fälle:
 
@@ -60,6 +61,11 @@ Danach:
 `init` ist idempotent und überschreibt keine vorhandene Datei. Es legt `derby/`, `lucene/`,
 `raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
 `application.yml` an.
+
+Eine bestehende Datenbank mit Schema v1 wird beim Start automatisch und idempotent auf
+**Schema v2** migriert: `chunk.page_from`/`page_to` kommen additiv dazu und werden aus
+`section.page_from/page_to` zurückgefüllt. Chunk-Hashes und Embeddings bleiben unverändert;
+für die Anzeige im Lucene-Index danach `--kb.mode=rebuild-index` ausführen.
 
 ## Quellen anbinden
 
@@ -148,6 +154,11 @@ Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base): **0,966
 ingestieren und den Index neu bauen. Details:
 [SEARCH.md](SEARCH.md#chunking-und-parser-phase-1).
 
+Phase 2 hat die Chunk-Seitenbereiche aktiviert (`S. 1764-1764` in der UI, `pages` in
+`kb_search`), aber keinen Retrieval-Gewinn gebracht: Layout-Split 0,911 → 0,910 und Budget
+500 0,911 → 0,911 auf dem Db2-Subset, beide nicht aktiviert. Details:
+[CHUNKING-PHASE2.md](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
+
 ## Server und Oberfläche
 
 ```bash
@@ -168,9 +179,10 @@ progressive Enhancement (Theme, mobile Navigation, Copy-Buttons).
 
 Die Suche gruppiert Treffer je Dokument, zeigt Rank-Chips und die Query-Transparenz
 (original/expanded/mode/total/truncated) und kopiert die Zitation. Jeder Suchtreffer
-verlinkt auf die exakte Zeilenstelle; der Dokumentleser zeigt eine sticky Outline,
-Abschnitts-Cards und Seiten-/Zeilenbereiche, Anker `#Lx-Ly`, Prev/Next und löst
-`?lines=Lx-Ly` auch für Abschnitte jenseits des Token-Budgets auf.
+verlinkt auf die exakte Zeilenstelle und zeigt bei PDFs zusätzlich den Seitenbereich als
+`S. 1764-1764`; der Dokumentleser zeigt eine sticky Outline, Abschnitts-Cards und
+Seiten-/Zeilenbereiche, Anker `#Lx-Ly`, Prev/Next und löst `?lines=Lx-Ly` auch für
+Abschnitte jenseits des Token-Budgets auf.
 
 ## Clients verbinden
 
@@ -216,8 +228,9 @@ keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RP
 | `kb_health` | READY/DEGRADED/DOWN mit Gründen und nächstem Schritt |
 | `kb_ingest` | Admin-Ingestion, nur bei `kb.admin.enabled=true` im `serve`-Modus |
 
-Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]`. Der Client soll jede Behauptung damit
-belegen. Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
+Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]` und bei PDFs `pages`
+(`from`/`to` oder `null`). Der Client soll jede Behauptung damit belegen. Details:
+[SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 
 ## Modi
 
@@ -259,7 +272,7 @@ Die wichtigsten Werte:
 | `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
 | `kb.search.heading-vector-boost` | `3.0` | IBM-only Heading-Rerank; `0` = aus |
 | `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
-| `kb.ingest.pdf-layout` | `false` | **experimentell:** PDF-Blöcke aus Font-/Positionsdaten; bislang ohne Messgewinn |
+| `kb.ingest.pdf-layout` | `false` | **experimentell:** PDF-Blöcke und Abschnittssplit aus Font-/Positionsdaten; Db2-A/B 0,911 → 0,910, kein Gewinn |
 | `kb.rerank.enabled` | `false` | optionaler Cross-Encoder (gemessen negativ) |
 | `kb.preflight.limit` | `5` | Kandidaten pro Quelle in `preflight`/`preview` |
 | `kb.eval.mode` | `keyword` | Eval-Modus (`keyword`, `hybrid`, `vector`) |
@@ -274,6 +287,7 @@ Vollständige Referenz: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](S
 | **0 Treffer, Index leer** | `kb status`/`kb_health` prüfen; Quellen ingestieren; `--kb.mode=batch`. |
 | **Hybrid liefert nur Keyword** | Embedding-Modell fehlt/deaktiviert; `scripts/download-model.sh`, `--kb.mode=rebuild-index`, `kb_stats.embedding_available` prüfen. |
 | **DEGRADED / `index_lag`** | `--kb.mode=rebuild-index`; danach `status`. |
+| **Treffer ohne `pages`** | Chunk ohne Seitenmetadaten (z. B. HTML) oder Lucene-Index vor Schema v2: `--kb.mode=rebuild-index`; `count(page_from)` in Derby prüfen. |
 | **stdio-Client hängt** | Beide Flags nötig: `--kb.mode=stdio --kb.mcp.transport=stdio`; stdout muss JSON-RPC-rein sein. |
 | **Port belegt** | `--kb.mcp.port=<frei>` oder Prozess auf 8080 beenden. |
 | **Spring-MRR niedriger als früher** | Bewusster e5-base-Tradeoff (0,903 statt 0,933); Rollback auf e5-small in [PLAN.md Anhang F](../PLAN.md). |
@@ -293,8 +307,9 @@ Zahlen.
 
 **Woher kommen die Zitate?**
 Aus `doc_id` und Zeilenbereich des Chunks. `kb_get_document` und
-`/document/{docId}#Lx-Ly` lösen sie auf. Bei PDFs sind zusätzlich `page_from`/`page_to`
-gepflegt.
+`/document/{docId}#Lx-Ly` lösen sie auf. Bei PDFs liefert `kb_search` zusätzlich `pages`
+(`from`/`to`), die UI zeigt `S. x-y`. Eine v1-Datenbank wird beim Start automatisch auf
+Schema v2 migriert und aus `section` zurückgefüllt.
 
 **Kann ich die Suche ohne Server testen?**
 Ja: `--kb.mode=eval` gegen ein Golden-Set, `--kb.mode=preflight`/`preview` für Quellen.

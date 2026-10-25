@@ -1,6 +1,6 @@
 # Suche und Evaluation
 
-**Bezug:** [Dokumentations-Hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md)
+**Bezug:** [Dokumentations-Hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md)
 
 ## Suchmodi
 
@@ -72,12 +72,15 @@ Jeder Treffer enthält:
   "doc_id": 108,
   "heading_path": "IBM Db2 V11.5: SQL Reference > Chapter 1. SQL > Statements > LOCK TABLE",
   "lines": {"start": 3583, "end": 3583},
+  "pages": {"from": 1764, "to": 1764},
   "citation": "[108:L3583-L3583]"
 }
 ```
 
-`kb_get_document` löst den Bereich auf; die UI nutzt `/document/108#L3583-L3583`. Bei PDFs
-sind `page_from`/`page_to` zusätzlich gepflegt, wenn eine Outline vorhanden ist.
+`kb_get_document` löst den Zeilenbereich auf; die UI nutzt `/document/108#L3583-L3583`.
+Bei PDFs liefert `kb_search` zusätzlich `pages` (`from`/`to` oder `null`) und die Suche
+zeigt den Seitenbereich als `S. 1764-1764`. **27 781 von 28 613** Bestands-Chunks haben
+Seiten; der Rest bleibt `null` (u. a. HTML-Quellen ohne Seitenmetadaten).
 
 ## Filter
 
@@ -218,15 +221,27 @@ Fließtext nicht zuverlässig trennen.
 **Experimenteller Layout-Extraktor.** `PdfLayoutExtractor` rekonstruiert mit PDFBox aus
 Fontgröße, Fettdruck und X-/Y-Position Blöcke vom Typ `HEADING`, `PROSE`, `CODE`, `TABLE`,
 `LIST` und `CAPTION`. Er ist über `kb.ingest.pdf-layout` verdrahtet, Default **`false`**.
-Ein Db2-Keyword-A/B ergab **0,911 → 0,911**, also keinen Messgewinn; er bleibt aus. Der
-Extraktor ist die Grundlage für den nächsten kontrollierten A/B und wird nicht als
-Verbesserung behauptet.
+In Phase 2 wurde daraus der Abschnittssplit gebaut: `NormBlock.Heading` und
+`PdfOutlineParser` teilen eine Seite am passenden Heading, Text davor bleibt beim
+vorherigen Abschnitt. Der Db2-Keyword-A/B blieb ohne Gewinn (**0,911 → 0,910**), deshalb
+bleibt der Pfad aus. Details: [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
 
-**Nächster Schritt.** Layout-Blöcke mit der Abschnittszuordnung und Chunk-Seitenbereichen
-integrieren, dann ein embedding-gestützter A/B auf dem Db2-Subset; erst bei nachgewiesenem
-Gewinn folgt ein vollständiges IBM-Re-Embedding. Details und Commits:
-[PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) und
-[Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
+#### Phase 2 (2026-10-25)
+
+**WP1 aktiv.** Schema v2 ergänzt `chunk.page_from`/`page_to` (nullable INT). Die Migration
+ist idempotent und füllt die Werte aus `section.page_from/page_to` zurück; `schema_version`
+steht auf 2. Chunk-Hash und Embeddings ändern sich nicht, der Lucene-Index muss aber neu
+gebaut werden. `kb_search` liefert `pages: {"from": N, "to": M}` (oder `null`), die UI
+zeigt `S. 1764-1764`; der LOCK-TABLE-Treffer in Dokument 108 ist das Beispiel.
+
+**WP2/WP3 ohne Gewinn.** Layout-Blöcke und Abschnittssplit sind implementiert, aber
+`kb.ingest.pdf-layout=false` bleibt Default: Db2-Keyword **0,911 → 0,910**. Budget 500
+gegen 350: **0,911 → 0,911**. Wegen des verfehlten Keyword-Gates gab es keinen
+Hybrid-Lauf; Default bleibt **350**. Aus Phase 2 wird **kein Retrieval-Gewinn** abgeleitet.
+
+**Messwerte unverändert:** IBM 160 0,825/0,704 im letzten Lauf (der vorherige Lauf zeigte
+0,705), Chunking 29 0,966/0,834, Spring 30 1,000/0,903; `mvn test` 325 Tests, 0 Fehler.
+Nächster Hebel ist ein anderes Embedding/Chunking, nicht dieser Parser.
 
 ## Tuning
 
@@ -270,8 +285,9 @@ solange kein Modell das Budget hält.
 ## Nächste Hebel
 
 1. **G** Chunking/Parser – Phase 1 umgesetzt: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter,
-   Layout-Extraktor (opt-in, neutral). Nächster Schritt: Layout-Blöcke integrieren und
-   embedding-gestützt auf dem Db2-Subset messen, vor einem vollständigen IBM-Re-Embedding.
+   Layout-Extraktor (opt-in). Phase 2: Chunk-Seitenbereiche aktiv (Schema v2), Layout-Split
+   und Budget 500 ohne Messgewinn und daher aus. Nächster Hebel ist ein anderes
+   Embedding/Chunking, kein weiterer Layout-Split an diesem Parser.
 2. **F** Gold-Ambiguitäten bereinigen – Bewertungs-Hygiene, max. +0,01.
 3. Stärkeres Embedding (bge-m3) – optional, teuer.
 4. Spring-MRR zurück auf 0,933: eigenes Embedding oder Dual-Vektor-Index; derzeit bewusst

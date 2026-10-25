@@ -6,7 +6,7 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 314 Tests)
+mvn test                    # kompletter Testlauf (derzeit 325 Tests)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 
@@ -66,7 +66,24 @@ Navigation, Copy-Buttons), die Seiten funktionieren auch ohne JavaScript.
 | UI-Seite | `web/`, `PageChrome`, `src/main/resources/static/assets/app.css`, `app.js` |
 | Modus/CLI | `config/ModeRunner`, `config/KbRuntime`, `KbApplication` |
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
+| Chunk-Seitenbereiche | `ChunkDraft`, `ChunkRecord`, `StructureAwareChunker`, `DocumentIngestWriter`, `JdbcChunkRepository`, `LuceneFields`, `SearchHit` |
 | Glossar | `resources/db/seed-term-alias.sql`, `QueryExpander` |
+
+## Schema-Migration
+
+`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **2**. Die v1→v2-Migration ist additiv
+und läuft beim Start:
+
+- `chunk.page_from`/`page_to` werden nur ergänzt, wenn die Spalten fehlen.
+- Backfill aus `section.page_from/page_to` für Chunks mit `section_id`.
+- `schema_version` wird auf 2 gesetzt (Beschreibung `chunk page ranges`).
+- Die Migration ist idempotent; ein zweiter Start ändert nichts.
+- Fail-fast nur, wenn die gespeicherte Version **neuer** als das Binary ist.
+
+Kein Chunk-Hash-Change, kein Re-Embedding. Nach der Migration `--kb.mode=rebuild-index`,
+damit die Lucene-StoredFields die Seiten enthalten. Tests: `DatabaseBootstrapTest`
+(frische DB, v1→v2 mit Backfill, doppelte Migration), `JdbcChunkRepositoryTest`,
+`LuceneSearchIndexTest`, `KbToolCatalogContractTest`.
 
 ## Connector hinzufügen
 
@@ -85,7 +102,8 @@ Navigation, Copy-Buttons), die Seiten funktionieren auch ohne JavaScript.
 3. `NormDoc`/`NormSection`/`NormBlock` liefern; Code-Blöcke nicht zerschneiden.
 4. Tests mit einer kleinen Fixture; bei PDFs `PdfOutlineParserTest` als Vorbild.
 5. Layout-Blöcke nur über `PdfLayoutExtractor` und `kb.ingest.pdf-layout` (Default aus)
-   einführen; der Extraktor ist derzeit experimentell und ohne gemessenen Gewinn.
+   einführen; der Extraktor ist experimentell, der Abschnittssplit (`NormBlock.Heading`)
+   wurde in Phase 2 gemessen und brachte keinen Gewinn.
 
 ## Chunking-Eval
 
@@ -107,16 +125,57 @@ ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorie
 Boilerplate-Filter und der opt-in Layout-Extraktor:
 [SEARCH.md](SEARCH.md#chunking-und-parser-phase-1), [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25).
 
+### Phase-2-A/B (Db2-Subset)
+
+Das Db2-Subset besteht aus den 10 `product: db2`-Fragen des Chunking-Sets
+(`/tmp/opencode/q-db2-chunking.yaml`) und wird zuerst keyword gemessen. Nach jeder
+Ingest-Änderung: neu ingestieren, `rebuild-index`, dann eval.
+
+```bash
+# Baseline: 350 Token, Layout aus
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval --kb.eval.file=/tmp/opencode/q-db2-chunking.yaml \
+  --kb.eval.mode=keyword --kb.eval.top-k=10 \
+  --kb.eval.output-dir=data/eval/phase2-db2-keyword-base
+
+# WP2: Layout-Split
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.source=ibm-db2 --kb.full-rescan=true --kb.ingest.pdf-layout=true
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval --kb.eval.file=/tmp/opencode/q-db2-chunking.yaml \
+  --kb.eval.mode=keyword --kb.eval.top-k=10 \
+  --kb.eval.output-dir=data/eval/phase2-db2-keyword-layout2
+
+# WP3: Budget 500
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.source=ibm-db2 --kb.full-rescan=true --kb.ingest.chunk-tokens=500
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=eval --kb.eval.file=/tmp/opencode/q-db2-chunking.yaml \
+  --kb.eval.mode=keyword --kb.eval.top-k=10 \
+  --kb.eval.output-dir=data/eval/phase2-db2-500-keyword
+```
+
+Ergebnis: Baseline 0,911; Layout-Split 0,910; Budget 500 0,911. Kein Gewinn, also kein
+Hybrid-Lauf und keine Flag-Änderung. Danach mit `pdf-layout=false` und
+`chunk-tokens=350` neu ingestieren und `rebuild-index`.
+
 ## Tests
 
 | Ebene | Beispiele |
 |---|---|
 | Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory |
-| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie |
-| PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit |
-| Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks |
+| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v2 inkl. Backfill (`DatabaseBootstrapTest`) |
+| PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Heading-Split und Fallback |
+| Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks, Seitenfelder im Hit |
 | Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, Digest |
-| MCP | Tool-Handler, Contract-Tests, Citation-Auflösung |
+| MCP | Tool-Handler, Contract-Tests (`pages` vorhanden/`null`), Citation-Auflösung |
 | Eval | Loader, Metriken, HitMatcher, Live-Eval; `questions-ibm-chunking.yaml` deckt die Kategorien table/code/error/multi-page/syntax/heading ab |
 | UI | MockMvc für Dashboard/Status/Suche/Dokument, gemeinsame Shell (`PageChrome`), statische Assets, Routen, Escaping |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest` |
@@ -139,6 +198,9 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
 - Runde 4: e5-base + Produktanker (0,705), Cross-Encoder negativ.
 - Phase 1 Chunking/Parser: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter, Layout-Extraktor
   (opt-in, neutral); Details in [PLAN.md Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
+- Phase 2 Chunking/Parser: WP1 Chunk-Seitenbereiche aktiv (Schema v2, 27 781/28 613 Chunks);
+  WP2 Layout-Split (0,911 → 0,910) und WP3 Budget 500 (0,911 → 0,911) ohne Gewinn, nicht
+  aktiviert; Details in [PLAN.md Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25).
 
 Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.
 

@@ -8,7 +8,8 @@ MCP-Server liefert Belege mit prüfbaren Zitaten.
 ## Wofür?
 
 - **Fragen mit Beleg:** „Wie sperre ich in Db2 eine Tabelle explizit?“ → Abschnitt
-  `LOCK TABLE` mit `[doc_id:Lx-Ly]`, nicht nur eine Modellbehauptung.
+  `LOCK TABLE` mit `[doc_id:Lx-Ly]`, bei PDFs zusätzlich mit Seitenbereich
+  (`S. 1764-1764`), nicht nur eine Modellbehauptung.
 - **Lokale Alternative zu Cloud-RAG:** keine externe Vektor-DB, kein Cloud-Dienst, keine
   Datenweitergabe.
 - **Technische Handbücher:** exakte Identifier (`SQLCODE -803`, `DFHENTER`, `EXEC CICS`),
@@ -28,7 +29,8 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene, Datenmodell, ADRs |
 | [docs/SOURCES.md](docs/SOURCES.md) | Git, HTML/PDF, Confluence, IBM Docs/PDFs, Lizenzen |
 | [docs/SEARCH.md](docs/SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. Chunking-Set), Tuning |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, neue Connectoren/Parser |
+| [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Layout-Split, Budget-A/B, Ergebnis |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, neue Connectoren/Parser |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health |
 | [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) | Read-only UI, Preflight/Digest, offene Punkte |
 | [PLAN.md](PLAN.md) | Zielbild, ADRs, Datenmodell, Qualitätsrunden, Risiken |
@@ -37,7 +39,8 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 
 Der vertikale Pfad steht und ist gemessen:
 
-- **Persistenz:** Derby-Schema, idempotenter Bootstrap, Spring-Batch-JobRepository.
+- **Persistenz:** Derby-Schema v2 (Chunk-Seitenbereiche), idempotenter Bootstrap,
+  v1→v2-Migration mit Backfill, Spring-Batch-JobRepository.
 - **Ingestion:** Git-Repos, HTML-/PDF-Verzeichnisse, Confluence Data Center/Server,
   IBM-Docs-Sitemaps, IBM-PDF-Handbücher; Hash-/ETag-Idempotenz, Löschungserkennung,
   `ingest-digest`.
@@ -45,6 +48,8 @@ Der vertikale Pfad steht und ist gemessen:
   MMR, Produktanker; Cross-Encoder optional, standardmäßig **aus** (gemessen negativ).
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`;
   `kb_ingest` implementiert, standardmäßig deaktiviert.
+- **Belege:** Zeilenbereich plus bei PDFs `pages` (`from`/`to`), in der UI `S. 1764-1764`;
+  Schema v2 migriert bestehende v1-Datenbanken automatisch.
 - **UI:** read-only Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status,
   Suche und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
   Light/Dark-Theme und mobiler Navigation.
@@ -52,7 +57,9 @@ Der vertikale Pfad steht und ist gemessen:
   Preflight/Preview.
 - **Qualität:** IBM 160 Recall@10 **0,825** / MRR@10 **0,705**; Spring 30 1,000/0,903;
   Chunking-Regressionsset (29 Fragen) 0,966/0,834.
-- **Tests:** 314, 0 Fehler.
+- **Chunking Phase 2:** WP1 aktiv (Seitenbereiche); WP2 Layout-Split (0,911 → 0,910) und
+  WP3 Budget 500 (0,911 → 0,911) ohne Gewinn, nicht aktiviert.
+- **Tests:** 325, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -144,7 +151,8 @@ Details, Confluence-/IBM-Konfiguration und Lizenzen: [docs/SOURCES.md](docs/SOUR
 | `hybrid` | BM25 + Body-KNN, RRF, Heading-Rerank, MMR; **Default** |
 | `vector` | nur Cosine-KNN |
 
-Jeder Treffer hat `doc_id`, Zeilenbereich, `heading_path` und `citation` (`[docId:Lx-Ly]`).
+Jeder Treffer hat `doc_id`, Zeilenbereich, `heading_path` und `citation` (`[docId:Lx-Ly]`);
+bei PDFs zusätzlich `pages` mit `from`/`to`, in der UI als `S. 1764-1764`.
 `product` setzen (`db2`, `cics`, `cobol`, `zos`, `spring-boot`), damit Filter,
 Produktanker und Doc-Cap greifen.
 
@@ -153,6 +161,11 @@ Spring 30: 1,000/0,903, p95 133 ms. Das Chunking-Regressionsset (29 Fragen zu Ta
 Code, Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings) liegt bei
 **0,966/0,834**, p95 169 ms. Der Spring-Rückgang gegenüber e5-small (0,933) ist ein
 dokumentierter Tradeoff.
+
+Chunking-Phase 2: Seitenbereiche sind aktiv; Layout-Split und 500-Token-Budget blieben auf
+dem Db2-Subset keyword bei 0,911 → 0,910 bzw. 0,911 → 0,911 und sind nicht aktiviert. Aus
+Phase 2 wird kein Retrieval-Gewinn abgeleitet. Details:
+[docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
 
 Chunking, Boilerplate-Filter, Layout-Extraktor und die Kategorie-Messwerte:
 [docs/SEARCH.md](docs/SEARCH.md#chunking-und-parser-phase-1).
@@ -215,7 +228,7 @@ kb:
   ingest:
     chunk-tokens: 350
     drop-boilerplate: true      # IBM-TOC/Notices/Index/Preface auslassen
-    pdf-layout: false           # experimentell; gemessen neutral
+    pdf-layout: false           # Abschnittssplit; A/B 0,910, kein Gewinn
   rerank:
     enabled: false              # Cross-Encoder, gemessen negativ
   preflight:
@@ -246,8 +259,8 @@ mvn test
 mvn package
 ```
 
-314 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
-neue Connectoren/Parser und Debugging: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+325 Tests, In-Memory-Derby, Modell-Smoke-Tests skippen ohne Modelldateien. Projektstruktur,
+neue Connectoren/Parser, Schema-Migration und Phase-2-A/B: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Bekannte Grenzen
 
@@ -258,8 +271,9 @@ neue Connectoren/Parser und Debugging: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md
 - AsciiDoc-Includes/Partials werden nicht aufgelöst; Git nur per HTTPS.
 - Spring-MRR 0,903 statt 0,933 mit e5-small (bewusster Tradeoff).
 - PDF-Layout-Extraktor ist experimentell und standardmäßig aus
-  (`kb.ingest.pdf-layout=false`); er misst bislang neutral (Db2-Keyword-A/B 0,911 → 0,911)
-  und ist Grundlage für den nächsten embedding-gestützten A/B.
+  (`kb.ingest.pdf-layout=false`); der Abschnittssplit aus Phase 2 blieb im Db2-Keyword-A/B
+  ohne Gewinn (0,911 → 0,910). Budget 500 ebenfalls ohne Gewinn (0,911 → 0,911); Default
+  bleibt 350.
 - Kein Scheduler im Prozess; Ingestion über `batch` oder guarded `kb_ingest`.
 - Keine Admin-UI, kein `jpackage`; die vorhandene Website ist read-only.
 
