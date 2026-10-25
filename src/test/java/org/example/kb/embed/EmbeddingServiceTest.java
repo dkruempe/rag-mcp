@@ -98,6 +98,23 @@ class EmbeddingServiceTest {
         verify(repository, never()).save(eq(headingHash), eq(headingModel), any(float[].class));
     }
 
+    @Test
+    void headingContextUsesASeparateCacheKeyAndPassageText() {
+        FakeModel model = new FakeModel(List.of(A));
+        model.capture = true;
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        when(repository.find("a", "fake#ctx")).thenReturn(Optional.empty());
+        EmbeddingService service = new EmbeddingService(model, repository, true);
+
+        List<IndexedChunk> result = service.withVectors(List.of(chunk(1L, "a")));
+
+        assertThat(result).extracting(IndexedChunk::vector).containsExactly(A);
+        assertThat(model.lastTexts).hasSize(1);
+        assertThat(model.lastTexts.get(0)).startsWith("heading\nbody");
+        verify(repository).save("a", "fake#ctx", A);
+        assertThat(service.bodyModelId()).isEqualTo("fake#ctx");
+    }
+
     private static IndexedChunk chunk(long id, String hash) {
         return new IndexedChunk(id, hash, 1L, "uri", "title", "heading", "body", "product", "1.0",
                 "GIT_REPO", "APACHE2", "en", 0, 1, 2, null);
@@ -106,7 +123,9 @@ class EmbeddingServiceTest {
     private static final class FakeModel implements EmbeddingModel {
         private final List<float[]> passages;
         private boolean available = true;
+        private boolean capture;
         private int passageCalls;
+        private List<String> lastTexts = List.of();
 
         private FakeModel(List<float[]> passages) {
             this.passages = passages;
@@ -135,6 +154,9 @@ class EmbeddingServiceTest {
         @Override
         public List<float[]> embedPassages(List<String> texts) {
             passageCalls++;
+            if (capture) {
+                lastTexts = List.copyOf(texts);
+            }
             return passages.subList(0, texts.size());
         }
 

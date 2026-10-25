@@ -569,6 +569,7 @@ public class KbProperties {
         private String tokenizerPath = "./data/models/multilingual-e5-base.tokenizer.json";
         private String queryPrefix = "query: ";
         private String passagePrefix = "passage: ";
+        private boolean headingContext = false;
         private int maxTokens = 512;
         private int batchSize = 16;
         private int threads = 4;
@@ -620,6 +621,19 @@ public class KbProperties {
 
         public void setTokenizerPath(String tokenizerPath) {
             this.tokenizerPath = tokenizerPath;
+        }
+
+        /**
+         * Experimental: embed {@code heading_path + body} as the passage instead
+         * of the body alone. The cache uses a separate model suffix so the old
+         * body-only vectors are not reused.
+         */
+        public boolean isHeadingContext() {
+            return headingContext;
+        }
+
+        public void setHeadingContext(boolean headingContext) {
+            this.headingContext = headingContext;
         }
 
         public String getQueryPrefix() {

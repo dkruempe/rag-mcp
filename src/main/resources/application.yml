@@ -63,6 +63,8 @@ kb:
     tokenizer-path: ${kb.home}/models/multilingual-e5-base.tokenizer.json
     query-prefix: "query: "
     passage-prefix: "passage: "
+    # Experimental A/B: embed heading_path + body instead of body only.
+    heading-context: ${KB_EMBEDDING_HEADING_CONTEXT:false}
     max-tokens: 512
     batch-size: 16
     threads: 4

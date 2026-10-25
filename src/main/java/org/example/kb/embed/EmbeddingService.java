@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.kb.config.KbProperties;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.store.EmbeddingRepository;
 import org.example.kb.util.Hashes;
@@ -32,11 +33,25 @@ public class EmbeddingService {
 
     private final EmbeddingModel model;
     private final EmbeddingRepository repository;
+    private final boolean headingContext;
     private volatile boolean queryFailureLogged;
 
     public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository) {
+        this(model, repository, false);
+    }
+
+    public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository,
+            boolean headingContext) {
         this.model = model;
         this.repository = repository;
+        this.headingContext = headingContext;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository,
+            KbProperties properties) {
+        this(model, repository, properties != null && properties.getEmbedding() != null
+                && properties.getEmbedding().isHeadingContext());
     }
 
     public boolean available() {
@@ -52,7 +67,7 @@ public class EmbeddingService {
     }
 
     public long cachedCount() {
-        return repository.count(model.modelId());
+        return repository.count(bodyModelId());
     }
 
     /** Query embedding; empty means keyword-only fallback. */
@@ -146,6 +161,21 @@ public class EmbeddingService {
         return result;
     }
 
+    /**
+     * Cache key for body vectors. The suffix keeps the experimental
+     * heading-context variant separate from the body-only vectors.
+     */
+    public String bodyModelId() {
+        return headingContext ? model.modelId() + "#ctx" : model.modelId();
+    }
+
+    private String passageText(IndexedChunk chunk) {
+        if (!headingContext || chunk.headingPath() == null || chunk.headingPath().isBlank()) {
+            return chunk.body();
+        }
+        return chunk.headingPath() + "\n" + chunk.body();
+    }
+
     public String headingModelId() {
         String id = model.modelId() + HEADING_MODEL_SUFFIX;
         if (id.length() > 64) {
@@ -179,6 +209,7 @@ public class EmbeddingService {
         if (chunks.isEmpty() || !available()) {
             return chunks;
         }
+        String bodyModel = bodyModelId();
         Map<String, float[]> byHash = new HashMap<>();
         Map<String, String> missingTexts = new LinkedHashMap<>();
         List<String> missingHashes = new ArrayList<>();
@@ -189,12 +220,12 @@ public class EmbeddingService {
             }
             float[] cached = byHash.get(chunk.chunkHash());
             if (cached == null) {
-                cached = repository.find(chunk.chunkHash(), model.modelId()).orElse(null);
+                cached = repository.find(chunk.chunkHash(), bodyModel).orElse(null);
             }
             if (cached != null) {
                 byHash.put(chunk.chunkHash(), cached);
             } else if (!missingTexts.containsKey(chunk.chunkHash())) {
-                missingTexts.put(chunk.chunkHash(), chunk.body());
+                missingTexts.put(chunk.chunkHash(), passageText(chunk));
                 missingHashes.add(chunk.chunkHash());
             }
         }
@@ -218,7 +249,7 @@ public class EmbeddingService {
             for (int i = 0; i < missingHashes.size(); i++) {
                 String hash = missingHashes.get(i);
                 float[] vector = vectors.get(i);
-                repository.save(hash, model.modelId(), vector);
+                repository.save(hash, bodyModel, vector);
                 byHash.put(hash, vector);
             }
             log.debug("Embedded {} new chunks ({} cached)", missingHashes.size(), byHash.size());
