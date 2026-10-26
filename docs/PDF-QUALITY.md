@@ -7,7 +7,7 @@
 > **Aktuelle Baseline: §10.4** – nach Parser-Fix, Re-Ingest, CICS-Alias und den
 > Gruppen-Fixes (27 497 Chunks):
 > IBM 160 **0,994/0,870** (strict 0,975/0,856), Chunking 29 **0,966/0,888**
-> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 387 Tests, 0 Fehler
+> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 438 Tests, 0 Fehler
 > (lokal verifiziert). Die Abschnitte §2–§8 und §10.1–§10.3 sind historische
 > Zwischenstände (vor Gold-Hygiene bzw. vor Parser-Fix) und bleiben als Vorher-Stand
 > erhalten; sie sind kein aktueller Vergleichsmaßstab. Der Gold-Hygiene-Bericht
@@ -303,7 +303,7 @@ Basis: `data/eval/gold-clean-final` (IBM 160) und
 
 **Dies ist der aktuelle Vergleichsmaßstab.** Alle früheren Zahlen (u. a.
 [QUALITY-REPORT.md](QUALITY-REPORT.md) mit 27 617 Chunks) sind historische
-Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (387 Tests, 0 Fehler)
+Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (438 Tests, 0 Fehler)
 verifiziert; eine unabhängige CI-Verifikation wird nicht behauptet.
 
 Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:

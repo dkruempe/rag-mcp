@@ -69,6 +69,7 @@ für die Anzeige im Lucene-Index danach `--kb.mode=rebuild-index` ausführen.
 ## Docker (optional)
 
 ```bash
+export KB_ADMIN_PASSWORD="$(openssl rand -base64 32)"   # Compose verlangt sie
 docker compose up -d --build
 curl -fsS http://127.0.0.1:8080/actuator/health
 ```
@@ -181,10 +182,13 @@ Bei `kb.admin.enabled=true` (Docker: `KB_ADMIN_ENABLED=true`) startet derselbe
 
 Die UI kann Ingestion, Full Rescan, Index-Rebuild, Backup, Retry failed,
 Preflight/Preview, Evaluationen und Quellenverwaltung starten. Jobs laufen
-asynchron im selben JVM, ein mutierender Job gleichzeitig. Fortschritt, ETA,
-Logs und Cancel stehen unter `/admin/jobs`; die JSON-Sicht unter
-`/api/admin/**`. Eval-Sets müssen unter `KB_HOME/eval/*.yaml` liegen oder im Jar
-enthalten sein. Restore bleibt CLI-only.
+asynchron im selben JVM, ein Admin-Job gleichzeitig (auch Preflight/Eval).
+Fortschritt, Rate und ETA gibt es für Ingest/Rebuild; Backup/Eval zeigen Status
+und Meldung. Cancel ist für Ingest/Rebuild kooperativ, bei Backup/Eval kann der
+laufende Schritt noch abschließen. Die Job-Seite zeigt Meldung und Detail, keine
+Log-Ansicht. Die JSON-Sicht liegt unter `/api/admin/**`. Eval-Sets müssen unter
+`KB_HOME/eval/*.yaml` liegen oder im Jar enthalten sein. Restore und
+Container-Start/-Stop bleiben CLI bzw. Docker/Compose vorbehalten.
 
 ### Laufzeit-Ingestion über `kb_ingest`
 

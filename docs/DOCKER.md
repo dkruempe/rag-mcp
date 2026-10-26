@@ -39,12 +39,15 @@ docker run -d --name kb \
   -e KB_MODE=serve \
   -e KB_MCP_HOST=0.0.0.0 \
   -e KB_ADMIN_ENABLED=true \
+  -e KB_ADMIN_PASSWORD='<long-unique-password>' \
   -v kb-data:/data \
   kb:local
 ```
 
-Der Port bleibt auf Loopback. Für einen Zugriff aus dem LAN bewusst
-`-p 8080:8080` verwenden und mindestens `KB_MCP_TOKEN` setzen.
+Ohne `KB_ADMIN_PASSWORD` (oder `KB_ADMIN_PASSWORD_HASH`) bricht der Start bei
+aktiviertem Admin bewusst ab. Der Port bleibt auf Loopback. Für einen Zugriff aus
+dem LAN bewusst `-p 8080:8080` verwenden, mindestens `KB_MCP_TOKEN` setzen und
+einen TLS-Reverse-Proxy davorsetzen.
 
 Bind-Mount stattdessen:
 
@@ -56,8 +59,10 @@ docker run -d --name kb -p 127.0.0.1:8080:8080 \
   -v "$PWD/kb-data:/data" kb:local
 ```
 
-Bei Bind-Mounts muss das Host-Verzeichnis dem Container-UID `10001` gehören; sonst
-scheitert der Entrypoint beim Anlegen von `logs/`, `lucene/` usw.
+Hier bleibt Admin aus (Default). Für `/admin` zusätzlich
+`-e KB_ADMIN_ENABLED=true -e KB_ADMIN_PASSWORD='…'` setzen. Bei Bind-Mounts muss
+das Host-Verzeichnis dem Container-UID `10001` gehören; sonst scheitert der
+Entrypoint beim Anlegen von `logs/`, `lucene/` usw.
 
 Der Entrypoint legt `derby/`, `h2/`, `lucene/`, `raw/`, `logs/`, `backup/` und `models/`
 unter `KB_HOME` an, setzt `KB_MODE` auf `serve`, gibt einmal die effektive DB-URL auf
@@ -93,12 +98,16 @@ sudo chown -R 10001:10001 ./kb-data/models
 ## Compose
 
 ```bash
-docker compose up -d --build
+KB_ADMIN_PASSWORD='<long-unique-password>' docker compose config  # Syntax/Environment
+KB_ADMIN_PASSWORD='<long-unique-password>' docker compose up -d --build
 docker compose ps
 docker compose logs -f kb
 docker compose down          # Volume kb-data bleibt erhalten
-docker compose down -v       # löscht auch alle Daten, bewusst!
+docker compose down -v       # löscht auch alle Daten inkl. Backup, bewusst!
 ```
+
+`docker compose config` ohne `KB_ADMIN_PASSWORD` bricht wegen der
+`:?`-Interpolation ab; das ist beabsichtigt.
 
 `docker-compose.yml` verwendet standardmäßig:
 
@@ -106,33 +115,44 @@ docker compose down -v       # löscht auch alle Daten, bewusst!
 |---|---|
 | Image | `${KB_IMAGE:-kb:local}` |
 | Port | `127.0.0.1:8080:8080` |
-| Volume | `kb-data:/data` |
+| Volume | `kb-data:/data` (enthält DB, Index, Modelle, Logs und Backups) |
 | `KB_HOME` | `/data` |
 | `KB_MODE` | `serve` |
 | `KB_MCP_HOST` | `0.0.0.0` (nur im Container; Host-Port bleibt Loopback) |
 | `KB_ADMIN_ENABLED` | `true` (nötig für `kb_ingest` und `/admin`) |
 | `KB_ADMIN_USER` | `admin` |
-| `KB_ADMIN_PASSWORD` | erforderlich, wenn Admin aktiv ist |
-| `KB_SESSION_TIMEOUT` | `60m` |
+| `KB_ADMIN_PASSWORD` | Pflicht, wenn Admin aktiv ist (`:?`-Interpolation) |
+| `KB_ADMIN_PASSWORD_HASH` | optional BCrypt; bei gesetztem Hash gewinnt dieser |
+| `KB_SESSION_TIMEOUT` | `${KB_SESSION_TIMEOUT:-60m}` |
 | `KB_DB_URL` | H2-Datei unter `/data/h2/kb` |
 | `KB_MCP_TOKEN` | leer = keine Token-Prüfung |
+| `restart` | `unless-stopped` |
+| Healthcheck | `curl -fsS /actuator/health`, Intervall 30 s, Startphase 120 s |
 
 Überschreiben ohne Dateiänderung:
 
 ```bash
+export KB_ADMIN_PASSWORD="$(openssl rand -base64 32)"
 KB_IMAGE=registry.example.org/team/kb:1.2.3 docker compose up -d
 KB_MCP_TOKEN="$(openssl rand -hex 32)" docker compose up -d
 ```
 
-`KB_ADMIN_PASSWORD` muss beim ersten Start gesetzt sein:
+`KB_ADMIN_PASSWORD` muss beim ersten Start gesetzt sein und sollte lang und
+einmalig sein:
 
 ```bash
-KB_ADMIN_PASSWORD="$(openssl rand -base64 32)" docker compose up -d
+export KB_ADMIN_PASSWORD="$(openssl rand -base64 32)"
+echo "Admin password: $KB_ADMIN_PASSWORD"   # sicher verwahren
+docker compose up -d
 ```
 
 Danach ist die Admin-Oberfläche unter `http://127.0.0.1:8080/admin` erreichbar.
 Die Read-only-Website bleibt offen; nur `/admin` und `/api/admin/**` verlangen
-Login und CSRF-Schutz.
+Login und CSRF-Schutz. `KB_ADMIN_PASSWORD_HASH` (BCrypt) wird durchgereicht und
+hat Vorrang; Compose verlangt trotzdem `KB_ADMIN_PASSWORD`, weil die
+`:?`-Interpolation nicht „eines von zwei“ prüfen kann. Für Hash-only-Betrieb
+`docker run` verwenden oder ein Dummy-Passwort setzen. BCrypt-Hashes enthalten
+`$`; in Shell und `.env` daher single-quoten (`KB_ADMIN_PASSWORD_HASH='$2a$…'`).
 
 ## H2 oder Derby
 
@@ -180,9 +200,18 @@ Alles Relevante liegt unter `/data`:
 └── backup/
 ```
 
-**Konsistentes App-Backup (Derby/H2):** Container stoppen, dann der Backup-Modus. Ein
-laufender `serve` und ein Backup auf demselben Home schließen sich aus. Derby schreibt ein
-Verzeichnis-Backup, H2 ein `kb.zip` (`BACKUP TO`); ein H2-Restore-Drill ist noch offen.
+**Konsistentes App-Backup (Derby/H2):** Zwei Wege:
+
+- **Offline über die CLI:** Container stoppen, dann der Backup-Modus. Ein laufender
+  `serve` und ein CLI-Backup auf demselben Home schließen sich aus (Instanz-Lock).
+- **Online über die Admin-UI:** `/admin/backups` startet denselben
+  `BackupService.backup` im laufenden `serve`-JVM. Derby/H2 liefern dabei einen
+  konsistenten DB-Snapshot; Lucene wird nicht mitgesichert und nach einem Restore
+  per `rebuild-index` neu erzeugt. Das Backup landet unter `/data/backup/kb-<UTC>`.
+
+Derby schreibt ein Verzeichnis-Backup, H2 ein `kb.zip` (`BACKUP TO`); ein
+H2-Restore-Drill ist noch offen. Ein H2-In-Memory-Backend kann nicht per
+`BACKUP TO` gesichert werden und zeigt in der UI einen `FAILED`-Job.
 
 ```bash
 docker compose stop kb
@@ -225,12 +254,22 @@ Bei `KB_ADMIN_ENABLED=true` startet `serve` zusätzlich die Admin-UI. Der Login
 verwendet `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder
 `KB_ADMIN_PASSWORD_HASH` mit BCrypt). Über `/admin` lassen sich Ingestion,
 Full Rescan, Index-Rebuild, Backup, Retry failed, Preflight/Preview, Eval und
-Quellenverwaltung starten. Der aktive Job, Fortschritt, ETA, Logs und Cancel
+Quellenverwaltung starten. Der aktive Job, Fortschritt, ETA, Meldung und Cancel
 stehen unter `/admin/jobs`; die JSON-Sicht unter `/api/admin/**`.
+
+Grenzen der UI:
+
+- Ein Admin-Job gleichzeitig, auch Preflight/Preview/Eval; ein zweiter Start
+  liefert HTTP 409.
+- Cancel ist für Ingest/Rebuild kooperativ. Bei Backup/Eval kann der laufende
+  Schritt noch zu Ende laufen.
+- Backup/Eval zeigen Status und Meldung, keinen Fortschritt pro Datei oder Frage.
+- Die Job-Seite zeigt Meldung und Detail, keinen Log-Ringpuffer.
+- Restore und Restore-Drill bleiben CLI-only.
+- Container-Start/-Stop/-Neustart macht Docker/Compose, nicht die UI.
 
 Eval-Sets müssen unter `/data/eval/*.yaml` liegen oder im Jar enthalten sein
 (`src/main/resources/eval`); die UI akzeptiert keine freien Pfade.
-Restore bleibt bewusst CLI-only.
 
 ## Laufzeit-Ingestion über MCP
 
@@ -334,8 +373,9 @@ docker compose exec kb sh -c 'ls -la /data /data/logs'
 ```
 
 Der Healthcheck ruft im Container `curl -fsS http://127.0.0.1:8080/actuator/health`
-auf (Intervall 30 s, Startphase 90 s, 5 Fehlversuche). `DEGRADED` heißt Index-Drift,
-`DOWN` heißt Derby/H2 oder Lucene nicht erreichbar.
+auf (Intervall 30 s, Startphase 90 s im Image bzw. 120 s via Compose, 5
+Fehlversuche). `DEGRADED` heißt Index-Drift, `DOWN` heißt Derby/H2 oder Lucene
+nicht erreichbar.
 
 | Symptom | Ursache | Maßnahme |
 |---|---|---|
@@ -370,6 +410,10 @@ Exit-Codes: `0` READY, `1` DEGRADED, `2` DOWN/Fehler.
   und CSRF geschützt; ohne `KB_MCP_TOKEN` darf jeder lokale Prozess dennoch
   `kb_ingest` auslösen. Port nicht öffentlich exponieren.
 - Keine automatische Migration Derby ↔ H2; H2-Backup ist `kb.zip`, der Restore-Drill fehlt.
+- Backups liegen unter `/data/backup` im Volume `kb-data`; `docker compose down -v`
+  löscht sie. Für Aufbewahrung außerhalb des Hosts kopieren.
+- Die Admin-UI kann den Container nicht starten oder stoppen; dafür bleiben
+  Docker/Compose bzw. die Plattform zuständig.
 - Kein Scheduler im Container. Ingestion entweder über `kb_ingest` oder mit
   gestopptem Dienst über einen einmaligen `run`.
 - Kein Multi-Node-Betrieb: ein Volume, ein Schreiber, ein Index.

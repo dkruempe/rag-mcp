@@ -1,7 +1,9 @@
 package org.example.kb.admin;
 
 import org.example.kb.web.PageChrome;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 final class AdminBackupPageRenderer {
@@ -24,6 +26,9 @@ final class AdminBackupPageRenderer {
         html.append("<form method=\"post\" action=\"/admin/backups\" class=\"inline-form\">");
         hidden(html, csrf);
         html.append("<button type=\"submit\">Create backup</button></form>\n");
+        html.append("<p class=\"metric-hint\">The UI creates and verifies online database ")
+                .append("backups. Restore and restore drills remain CLI-only; starting or ")
+                .append("stopping the container is a Docker/Compose action.</p>\n");
         if (backups.isEmpty()) {
             html.append("<p class=\"empty-state\">No backups found.</p>\n");
         } else {
@@ -37,7 +42,8 @@ final class AdminBackupPageRenderer {
                         .append("</td><td>")
                         .append(PageChrome.badge(backup.valid() ? "COMPLETED" : "FAILED"))
                         .append("</td><td><form method=\"post\" action=\"/admin/backups/")
-                        .append(PageChrome.escape(backup.name())).append("/verify\" ")
+                        .append(UriUtils.encodePathSegment(backup.name(), StandardCharsets.UTF_8))
+                        .append("/verify\" ")
                         .append("class=\"inline-form\">");
                 hidden(html, csrf);
                 html.append("<button class=\"button-link\" type=\"submit\">Verify</button>")

@@ -4,13 +4,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,7 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "kb.admin.user=admin",
         "kb.admin.password=secret",
         "kb.embedding.enabled=false",
-        "kb.mcp.port=0"
+        "kb.mcp.port=0",
+        "kb.mcp.token=test-token"
 })
 @AutoConfigureMockMvc
 class AdminSecurityIntegrationTest {
@@ -38,6 +44,13 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
+    void anonymousAdminApiRequestRedirectsToLogin() throws Exception {
+        mvc.perform(get("/api/admin/status"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/admin/login"));
+    }
+
+    @Test
     void loginPageIsPublic() throws Exception {
         mvc.perform(get("/admin/login"))
                 .andExpect(status().isOk())
@@ -46,11 +59,66 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
+    void loginPageDoesNotReflectQueryParameters() throws Exception {
+        String body = mvc.perform(get("/admin/login")
+                        .param("error", "<script>alert(1)</script>"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("<script>alert(1)");
+    }
+
+    @Test
+    void wrongPasswordDoesNotAuthenticate() throws Exception {
+        mvc.perform(post("/admin/login")
+                        .with(csrf())
+                        .param("username", "admin")
+                        .param("password", "wrong"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/login?error"));
+
+        mvc.perform(get("/admin"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/admin/login"));
+    }
+
+    @Test
+    void successfulLoginAuthenticatesAndRotatesTheSession() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String sessionIdBeforeLogin = session.getId();
+
+        mvc.perform(post("/admin/login")
+                        .session(session)
+                        .with(csrf())
+                        .param("username", "admin")
+                        .param("password", "secret"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin"));
+
+        assertThat(session.getId()).isNotEqualTo(sessionIdBeforeLogin);
+        mvc.perform(get("/admin").session(session))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void authenticatedAdminCanOpenOverview() throws Exception {
         mvc.perform(get("/admin").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Operations")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Start a job")));
+    }
+
+    @Test
+    void nonAdminUserIsForbiddenFromAdminAndApi() throws Exception {
+        mvc.perform(get("/admin").with(user("bob").roles("USER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/status").with(user("bob").roles("USER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/admin/jobs")
+                        .with(user("bob").roles("USER"))
+                        .with(csrf())
+                        .param("type", "PREFLIGHT"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -63,6 +131,24 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
+    void everyAdminPostEndpointRequiresCsrf() throws Exception {
+        for (String path : java.util.List.of(
+                "/admin/jobs",
+                "/admin/jobs/some-id/cancel",
+                "/admin/jobs/some-id/retry",
+                "/admin/sources",
+                "/admin/sources/1/test",
+                "/admin/sources/1/ingest",
+                "/admin/backups",
+                "/admin/backups/some/verify",
+                "/admin/evals",
+                "/admin/logout")) {
+            mvc.perform(post(path).with(user("admin").roles("ADMIN")))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void csrfProtectedMutationIsAccepted() throws Exception {
         mvc.perform(post("/admin/jobs")
                         .with(user("admin").roles("ADMIN"))
@@ -70,5 +156,97 @@ class AdminSecurityIntegrationTest {
                         .param("type", "PREFLIGHT")
                         .param("limit", "1"))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void logoutRequiresCsrfAndInvalidatesTheSession() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/admin/login")
+                        .session(session)
+                        .with(csrf())
+                        .param("username", "admin")
+                        .param("password", "secret"))
+                .andExpect(status().is3xxRedirection());
+
+        mvc.perform(post("/admin/logout").session(session))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/admin/logout").session(session).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/login?logout"));
+
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void mcpUsesItsBearerTokenIndependentOfTheAdminSession() throws Exception {
+        mvc.perform(post("/mcp")
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("Location"));
+
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/admin/login")
+                        .session(session)
+                        .with(csrf())
+                        .param("username", "admin")
+                        .param("password", "secret"))
+                .andExpect(status().is3xxRedirection());
+
+        // A valid admin session must not replace the MCP bearer token.
+        mvc.perform(post("/mcp")
+                        .session(session)
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("Location"));
+
+        // With the bearer token the security chain lets the request through.
+        // MockMvc does not dispatch the servlet-registered MCP endpoint, so a
+        // 404 here still proves that neither session login nor CSRF blocked it.
+        mvc.perform(post("/mcp")
+                        .header("Authorization", "Bearer test-token")
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().doesNotExist("Location"));
+    }
+
+    @Test
+    void unknownJobErrorDoesNotLeakPathsOrStackTraces() throws Exception {
+        MvcResult result = mvc.perform(get("/admin/jobs/does-not-exist")
+                        .with(user("admin").roles("ADMIN")))
+                .andExpect(status().isNotFound())
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContain("Exception", "at org.", "/home/", "java.");
+    }
+
+    @Test
+    void invalidSourcePostRedirectsBackToTheForm() throws Exception {
+        mvc.perform(post("/admin/sources")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
+                        .param("kind", "NOT_A_KIND")
+                        .param("name", "broken")
+                        .param("licenseTag", "COMPANY_INTERNAL")
+                        .param("configJson", "{}"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/sources/new"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .flash().attributeExists("adminError"));
+    }
+
+    @Test
+    void backupVerifyUsesPostRedirectGet() throws Exception {
+        mvc.perform(post("/admin/backups/does-not-exist/verify")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/backups"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .flash().attribute("adminMessage", "Backup not found: does-not-exist"));
     }
 }

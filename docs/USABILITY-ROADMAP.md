@@ -2,7 +2,7 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [PLAN.md](../PLAN.md), [README.md](../README.md)
-**Status:** P0–P3 und read-only Website (Q3.1–Q3.3) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Admin/jpackage offen. Der konkrete Admin-UI-Plan liegt in [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md).
+**Status:** P0–P3, read-only Website (Q3.1–Q3.3) und Admin-UI (Phase 0–2 plus Phase-3-Kern) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Packaging (`jpackage`) offen. Details und bewusste Grenzen: [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md).
 
 ## Leitprinzip
 
@@ -206,5 +206,5 @@ Frischer Rechner:
    Empfehlung: klein (20 Seiten) als Classpath, damit offline sofort nutzbar.
 4. **`kb connect --write`:** Client-Configs automatisch mergen oder nur drucken?
    Empfehlung: Default nur drucken, `--write` mit Backup und Diff.
-5. **Admin-UI-Auth:** Local-only ohne Login, oder von Anfang an Auth? Empfehlung:
-   Loopback ohne Login; non-loopback nur mit Auth und Token.
+5. **Admin-UI-Auth:** umgesetzt als Form-Login + CSRF, unabhängig von der Bindung;
+   Admin bleibt default aus, Compose bindet den Port auf Loopback.

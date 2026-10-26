@@ -162,9 +162,17 @@ server:
   address: ${kb.mcp.host}
   port: ${kb.mcp.port}
   shutdown: graceful
+  error:
+    # Error bodies must not expose exception messages, stack traces or internals.
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
   servlet:
     session:
       timeout: ${KB_SESSION_TIMEOUT:60m}
+      cookie:
+        http-only: true
+        same-site: lax
 
 management:
   endpoints:

@@ -168,10 +168,11 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   nutzt Spring Security (Form-Login, CSRF), einen `AdminJobService` mit Ein-Job-Lock
   und die bestehenden Services für Ingest, Rebuild, Backup, Eval, Preflight,
   `retry-failed` und Quellenverwaltung. Die Historie liegt in `admin_job`; Spring
-  Batch bleibt die Detailquelle für Ingestion. Ein mutierender Job läuft gleichzeitig
+  Batch bleibt die Detailquelle für Ingestion. Ein Admin-Job läuft gleichzeitig
   im selben JVM; der Docker-Container wird weiterhin von Docker gestartet/gestoppt.
-  Alle Inhalte sind HTML-escaped, es gibt keine POST-Endpunkte. Suche und Dokumentleser
-  nutzen dieselben Services wie CLI und MCP.
+  Alle dynamischen Inhalte sind HTML-escaped. Die Read-only-Website hat keine
+  POST-Endpunkte; nur die Admin-Formulare mutieren und sind CSRF-geschützt.
+  Suche und Dokumentleser nutzen dieselben Services wie CLI und MCP.
 
 ## 8. Betriebstopologie
 
@@ -216,4 +217,5 @@ Vollständige ADRs: [PLAN.md §2](../PLAN.md#2-zentrale-architekturentscheidunge
 - Kein Multi-Tenant, keine Benutzerverwaltung, keine Cloud-Abhängigkeit.
 - Keine generative Antwort-Synthese im Server: Der Server liefert Belege, das LLM formuliert.
 - Keine externe Vektor-DB, kein Betrieb als verteiltes System.
-- Keine Admin-UI und kein `jpackage`-Paket in diesem Stand.
+- Kein `jpackage`-Paket und keine Container-Steuerung aus der Admin-UI; Docker/Compose
+  startet und stoppt den Prozess.

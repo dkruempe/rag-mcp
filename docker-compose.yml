@@ -23,6 +23,11 @@ services:
       KB_ADMIN_USER: "${KB_ADMIN_USER:-admin}"
       # Required when admin is enabled. Use a long unique value.
       KB_ADMIN_PASSWORD: "${KB_ADMIN_PASSWORD:?set KB_ADMIN_PASSWORD}"
+      # Optional BCrypt hash. The app prefers it when set; Compose still needs
+      # KB_ADMIN_PASSWORD because interpolation cannot require "one of two".
+      KB_ADMIN_PASSWORD_HASH: "${KB_ADMIN_PASSWORD_HASH:-}"
+      # Session timeout for the admin login (application default is 60m).
+      KB_SESSION_TIMEOUT: "${KB_SESSION_TIMEOUT:-60m}"
       # Bind inside the container; the published port stays on loopback.
       KB_MCP_HOST: "0.0.0.0"
       # Empty means no bearer-token check. Set a long random value if the port

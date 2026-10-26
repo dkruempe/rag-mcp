@@ -19,8 +19,8 @@ Code; das Zielbild steht in [PLAN.md](../PLAN.md) §11. Alle Pfade beziehen sich
   Meldung (Derby-Code `XSDB6`). H2 mit `AUTO_SERVER=TRUE` erlaubt mehrere DB-Prozesse,
   aber **nicht** mehrere Lucene-Writer; der Lock bleibt.
 - **Daemon stoppen vor** `batch`, `backup`, `rebuild-index` und `retry-failed`. `serve`
-  ist der einzige langlaufende Modus. Ausnahme: Laufzeit-Ingestion über `kb_ingest` im
-  laufenden `serve`-JVM.
+  ist der einzige langlaufende Modus. Ausnahmen: Laufzeit-Ingestion über `kb_ingest`
+  und Online-Backup über `/admin/backups` laufen im selben `serve`-JVM.
 - **Kein Scheduler im Prozess.** Zeitpläne laufen extern (z. B. systemd-Timer), solange
   `serve` gestoppt ist; alternativ `kb_ingest` im laufenden Dienst.
 - Nach jedem Restore oder Upgrade: `rebuild-index`, dann `status` bzw. `doctor`.
@@ -101,6 +101,13 @@ ist **noch nicht getestet**; der bestehende `kb-verify-restore.sh` deckt Derby a
 bis dahin zusätzlich einen Volume-Snapshot des gesamten `KB_HOME` bei gestopptem Dienst
 behalten.
 
+**Online-Backup über die Admin-UI:** Bei aktiviertem Admin startet
+`/admin/backups` denselben `BackupService.backup` im laufenden `serve`-JVM und legt
+das Backup unter `KB_HOME/backup/kb-<UTC>` ab. Das ist ein konsistenter DB-Snapshot
+ohne Lucene; danach ist kein Neustart nötig. Ein H2-In-Memory-Backend schlägt mit
+einem sichtbaren `FAILED`-Job fehl. Verify prüft nur Vorhandensein/Form, keinen
+Restore.
+
 Regeln:
 
 - **Lucene nicht mitsichern.** Nach einem Restore wird der Index aus der DB neu gebaut.
@@ -112,7 +119,8 @@ Regeln:
 
 **Docker:** Volume `kb-data` nur bei gestopptem Container sichern. Entweder der
 App-Backup-Modus (`docker compose run --rm kb --kb.mode=backup …`) oder ein
-`tar`-Snapshot des Volumes; Befehle und Restore in ein leeres Volume stehen in
+`tar`-Snapshot des Volumes; für ein Online-DB-Backup bei laufendem Container
+`/admin/backups` verwenden. Befehle und Restore in ein leeres Volume stehen in
 [DOCKER.md](DOCKER.md#persistenz-und-backup).
 
 ## Restore-Drill (monatlich)

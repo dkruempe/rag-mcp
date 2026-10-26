@@ -22,7 +22,9 @@ final class AdminPageRenderer {
         html.append("<section class=\"hero hero-dashboard\">\n<div class=\"hero-copy\">\n")
                 .append("<p class=\"eyebrow\">Admin</p><h1>Operations</h1>")
                 .append("<p class=\"lead\">Start and observe ingest, index, backup, eval and ")
-                .append("preflight jobs in this JVM. Mutating jobs run one at a time.</p>")
+                .append("preflight jobs in this JVM. Admin jobs run one at a time. ")
+                .append("Starting or stopping the container stays a Docker/Compose ")
+                .append("action.</p>")
                 .append("</div><div class=\"hero-status\">")
                 .append(PageChrome.badge(status.status().name())).append("</div></section>\n");
         html.append(quickActions(sources, csrf));
@@ -78,8 +80,10 @@ final class AdminPageRenderer {
                 .append(PageChrome.metricCard("Started", text(job.startedAt())))
                 .append(PageChrome.metricCard("Finished", text(job.finishedAt())))
                 .append(PageChrome.metricCard("Progress", job.total() > 0
-                        ? job.percent() + " %" : "-",
-                        job.processed() + " / " + job.total() + " " + job.unit()))
+                        ? job.percent() + " %" : "n/a",
+                        job.total() > 0
+                                ? job.processed() + " / " + job.total() + " " + job.unit()
+                                : null))
                 .append(PageChrome.metricCard("Rate", job.ratePerSecond() > 0
                         ? String.format(java.util.Locale.ROOT, "%.1f / s", job.ratePerSecond())
                         : "-"))
@@ -104,9 +108,16 @@ final class AdminPageRenderer {
         html.append("<p class=\"metric-hint\">Parameters: <code>")
                 .append(PageChrome.escape(job.paramsJson())).append("</code></p>\n");
         if (job.running()) {
-            html.append(actionForm("/admin/jobs/" + job.id() + "/cancel", csrf, "Cancel job"));
+            if (job.type() == AdminJobType.BACKUP || job.type() == AdminJobType.EVAL) {
+                html.append("<p class=\"metric-hint\">Cancel is cooperative: a backup or ")
+                        .append("evaluation already in progress may finish before the job ")
+                        .append("actually stops.</p>\n");
+            }
+            html.append(actionForm("/admin/jobs/" + PageChrome.escape(job.id()) + "/cancel",
+                    csrf, "Cancel job"));
         } else {
-            html.append(actionForm("/admin/jobs/" + job.id() + "/retry", csrf, "Run again"));
+            html.append(actionForm("/admin/jobs/" + PageChrome.escape(job.id()) + "/retry",
+                    csrf, "Run again"));
         }
         html.append("</section>\n");
         html.append(AdminPageChrome.footer());
@@ -178,7 +189,8 @@ final class AdminPageRenderer {
                 .append("<th>Type</th><th>Status</th><th>Progress</th><th>Started</th>")
                 .append("<th>Message</th><th></th></tr></thead><tbody>\n");
         for (AdminJob job : jobs) {
-            html.append("<tr><td><a href=\"/admin/jobs/").append(job.id()).append("\">")
+            html.append("<tr><td><a href=\"/admin/jobs/")
+                    .append(PageChrome.escape(job.id())).append("\">")
                     .append(job.type().name()).append("</a></td><td>")
                     .append(PageChrome.badge(job.status().name())).append("</td><td>")
                     .append(job.total() > 0 ? job.processed() + "/" + job.total() + " ("
@@ -186,7 +198,8 @@ final class AdminPageRenderer {
                     .append("</td><td>").append(text(job.startedAt())).append("</td><td>")
                     .append(PageChrome.escape(job.message())).append("</td><td>");
             if (job.running()) {
-                html.append("<form method=\"post\" action=\"/admin/jobs/").append(job.id())
+                html.append("<form method=\"post\" action=\"/admin/jobs/")
+                        .append(PageChrome.escape(job.id()))
                         .append("/cancel\" class=\"inline-form\">");
                 hidden(html, csrf);
                 html.append("<button class=\"button-link\" type=\"submit\">Cancel</button></form>");

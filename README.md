@@ -135,16 +135,17 @@ Voraussetzungen: JDK 21, Maven 3.9+. Optional für Vektorsuche:
 ### Docker (optional)
 
 ```bash
+export KB_ADMIN_PASSWORD="$(openssl rand -base64 32)"   # Compose verlangt sie
 docker compose up -d --build
 curl -fsS http://127.0.0.1:8080/actuator/health
 ```
 
 Compose nutzt ein `kb-data:/data`-Volume, H2 als Container-Default
 (`KB_DB_URL=jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE`), `KB_ADMIN_ENABLED=true` und
-bindet den Host-Port nur auf Loopback. Ohne `KB_DB_URL` greift Derby. Das Image enthält
-kein ONNX-Modell; Keyword-Suche läuft sofort. Ein Container pro Volume, weil Lucene nur
-einen Schreiber hat. Details, Backup und Gitea-Registry:
-[docs/DOCKER.md](docs/DOCKER.md).
+bindet den Host-Port nur auf Loopback. Ohne `KB_ADMIN_PASSWORD` bricht Compose
+bewusst ab. Ohne `KB_DB_URL` greift Derby. Das Image enthält kein ONNX-Modell;
+Keyword-Suche läuft sofort. Ein Container pro Volume, weil Lucene nur einen
+Schreiber hat. Backup und Gitea-Registry: [docs/DOCKER.md](docs/DOCKER.md).
 
 ## Quellen
 
@@ -319,7 +320,7 @@ mvn test
 mvn package
 ```
 
-387 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+438 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -346,7 +347,9 @@ Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
   Entrypoint-Syntax wurden validiert. Registry-Push läuft nur mit `vars.REGISTRY` und
   `secrets.REGISTRY_USERNAME/PASSWORD`.
 - bge-m3 bleibt zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms); nicht implementiert.
-- Keine Admin-UI, kein `jpackage`; die vorhandene Website ist read-only.
+- Admin-UI ist implementiert, aber standardmäßig aus; `jpackage` bleibt offen. Die
+  Read-only-Website ist ohne Login nutzbar, `/admin` und `/api/admin/**` brauchen Login
+  und CSRF.
 
 ## Lizenz- und Texthinweise
 

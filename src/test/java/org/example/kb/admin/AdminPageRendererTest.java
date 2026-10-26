@@ -2,6 +2,7 @@ package org.example.kb.admin;
 
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
 import org.example.kb.domain.SourceSummary;
 import org.example.kb.search.StatsService.KbStats;
 import org.junit.jupiter.api.Test;
@@ -44,5 +45,51 @@ class AdminPageRendererTest {
         assertThat(html).contains("COMPANY_INTERNAL");
         assertThat(html).contains("name=\"_csrf\" value=\"csrf\"");
         assertThat(html).doesNotContain("<script>");
+    }
+
+    @Test
+    void sourceListEscapesStoredValues() {
+        SourceRecord source = new SourceRecord(1L, SourceKind.HTML_DIR,
+                "<script>alert(1)</script>", "\"><script>alert(2)</script>",
+                "<img src=x onerror=alert(3)>", "{}", true, Instant.now());
+
+        String html = AdminSourcePageRenderer.list(List.of(source), "admin", "csrf", null);
+
+        assertThat(html).doesNotContain("<script>alert");
+        assertThat(html).doesNotContain("<img src=x");
+        assertThat(html).contains("&lt;script&gt;");
+    }
+
+    @Test
+    void statusOnlyJobsDoNotShowFakeProgress() {
+        AdminJob job = new AdminJob("job-eval", AdminJobType.EVAL, AdminJobStatus.RUNNING,
+                "{}", "Running evaluation", "admin", Instant.now(), Instant.now(), null,
+                null, 0, 0, "items", 0, null, null);
+
+        String html = AdminPageRenderer.job(job, "admin", "csrf");
+
+        assertThat(html).contains("n/a");
+        assertThat(html).doesNotContain("0 / 0 items");
+        assertThat(html).contains("Cancel is cooperative");
+    }
+
+    @Test
+    void backupPageStatesRestoreAndContainerBoundaries() {
+        String html = AdminBackupPageRenderer.render(List.of(), "admin", "csrf", null);
+
+        assertThat(html).contains("CLI-only");
+        assertThat(html).contains("Docker/Compose");
+        assertThat(html).contains("action=\"/admin/backups\"");
+    }
+
+    @Test
+    void backupVerifyLinkUrlEncodesTheName() {
+        AdminBackupService.BackupEntry entry = new AdminBackupService.BackupEntry(
+                "kb test#1", Instant.now(), 1024L, true);
+
+        String html = AdminBackupPageRenderer.render(List.of(entry), "admin", "csrf", null);
+
+        assertThat(html).contains("/admin/backups/kb%20test%231/verify");
+        assertThat(html).contains("kb test#1");
     }
 }

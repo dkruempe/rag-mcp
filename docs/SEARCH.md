@@ -308,7 +308,7 @@ Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwert
 
 IBM-Kategorien nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes
 (Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829, de-paraphrase
-1,000/0,917. `mvn test`: **387 Tests, 0 Fehler**. Nächster Hebel ist nur noch
+1,000/0,917. `mvn test`: **438 Tests, 0 Fehler**. Nächster Hebel ist nur noch
 `db2-ha-hadr`; der Single-Heading-Split wird nicht erneut verfolgt. bge-m3 bleibt
 zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 

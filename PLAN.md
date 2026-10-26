@@ -1,6 +1,6 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 2.2 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2, Plattform-/Qualitätsrunde, Parser-Folgefix); MRR-Ziel 0,70 mit e5-base und Produktankern übertroffen (**0,870** nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes, 0,745 nach Layout); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v3, admin_job), **Multi-Heading-Split aktiv**; **H2 2.3.232 optional** (Derby Default), **Docker/Gitea** und Laufzeit-Ingestion über `kb_ingest`; 387 Tests, 0 Fehler; Restpunkte in Anhang A/F/G/H/I/J
+**Version:** 2.2 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2, Plattform-/Qualitätsrunde, Parser-Folgefix); MRR-Ziel 0,70 mit e5-base und Produktankern übertroffen (**0,870** nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes, 0,745 nach Layout); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v3, admin_job), **Multi-Heading-Split aktiv**; **H2 2.3.232 optional** (Derby Default), **Docker/Gitea** und Laufzeit-Ingestion über `kb_ingest`; 438 Tests, 0 Fehler; Restpunkte in Anhang A/F/G/H/I/J
 **Arbeitstitel:** `kb` (Knowledge Base)
 **Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/DOCKER.md](docs/DOCKER.md) · [docs/H2-SPIKE.md](docs/H2-SPIKE.md) · [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) · [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25) · [Anhang I](#anhang-i-chunkingparser-phase-2-2026-10-25) · [Anhang J](#anhang-j-plattform--und-qualitätsrunde-2026-10-25)
 
@@ -11,7 +11,7 @@
 
 > **Aktuelle Baseline (Stand 2026-10-25 nach Parser-Fix/Re-Ingest):**
 > 27 497 Chunks, IBM 160 **0,994/0,870** (strict 0,975/0,856), Chunking 29
-> **0,966/0,888**, Spring 30 **1,000/0,903**, 387 Tests.
+> **0,966/0,888**, Spring 30 **1,000/0,903**, 438 Tests.
 > Frühere Zahlen in diesem Plan (27 617 Chunks, 0,913/0,802, 0,881/0,745,
 > 334/329 Tests) sind historische Zwischenstände. Maßgeblich ist
 > [docs/PDF-QUALITY.md §10.4](docs/PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
@@ -1693,7 +1693,7 @@ ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird separat 
 Aktueller Gold-Stand (Hybrid, Top-10, nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes): IBM 160
 **0,994/0,870** (strict 0,975/0,856), Chunking 29 0,966/0,888, Spring 30
 1,000/0,903. Historischer Stand vor dem Parser-Fix: 0,913/0,802 bzw. 0,966/0,925.
-Der aktuelle Testlauf umfasst **387 Tests, 0 Fehler**; darunter Derby- und H2-Schema-/
+Der aktuelle Testlauf umfasst **438 Tests, 0 Fehler**; darunter Derby- und H2-Schema-/
 Store-Tests.
 
 ---
@@ -2364,7 +2364,7 @@ Embedding/Chunking (COBOL-Dokumentfehler, semantische Fragen), nicht dieser Pars
 (0,881/0,745). Nach der Label-Bereinigung (Anhang J) steht IBM 160 bei **0,913/0,802**
 (strict 0,888/0,786); Chunking 0,966/0,925 und Spring 1,000/0,903 bleiben. Der Testlauf
 umfasste damals **334 Tests**. Nach dem Parser-Fix/Re-Ingest liegt die aktuelle Baseline
-bei **0,994/0,870** (Chunking 0,966/0,888) und **387 Tests**; maßgeblich ist
+bei **0,994/0,870** (Chunking 0,966/0,888) und **438 Tests**; maßgeblich ist
 [PDF-QUALITY.md §10.4](docs/PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
 
 ## Anhang J: Plattform- und Qualitätsrunde (2026-10-25)

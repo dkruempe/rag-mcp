@@ -133,8 +133,11 @@ public class AdminIngestService {
         if (value == null || value.isBlank()) {
             return "-";
         }
-        String cleaned = value.replaceAll("\\p{Cntrl}", "_");
-        return cleaned.length() <= MAX_AUDIT_VALUE ? cleaned : cleaned.substring(0, MAX_AUDIT_VALUE);
+        String cleaned = value.replaceAll("[\\p{Cntrl}\\p{Zl}\\p{Zp}]", "_");
+        if (cleaned.length() > MAX_AUDIT_VALUE) {
+            cleaned = cleaned.substring(0, MAX_AUDIT_VALUE);
+        }
+        return cleaned.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     public record IngestLaunch(long executionId, String status, String source) {

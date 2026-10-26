@@ -6,7 +6,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -26,19 +25,25 @@ public class AdminSecurityConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "false", matchIfMissing = true)
-    SecurityFilterChain openWebSecurity(HttpSecurity http) throws Exception {
+    SecurityFilterChain openWebSecurity(HttpSecurity http, KbProperties properties) throws Exception {
+        String[] mcp = mcpPaths(properties);
         http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-                .csrf(AbstractHttpConfigurer::disable);
+                // The MCP endpoint authenticates every call with its own bearer
+                // filter, so it cannot carry a browser CSRF token. Keep CSRF on
+                // for everything else even while the admin UI is disabled.
+                .csrf(csrf -> csrf.ignoringRequestMatchers(mcp));
         return http.build();
     }
 
     @Bean
     @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
-    SecurityFilterChain adminSecurity(HttpSecurity http) throws Exception {
+    SecurityFilterChain adminSecurity(HttpSecurity http, KbProperties properties) throws Exception {
+        String[] mcp = mcpPaths(properties);
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login", "/assets/**", "/actuator/health",
                                 "/", "/dashboard", "/status", "/search", "/document/**",
-                                "/api/dashboard/**", "/mcp").permitAll()
+                                "/api/dashboard/**").permitAll()
+                        .requestMatchers(mcp).permitAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
                 .formLogin(form -> form
@@ -52,7 +57,7 @@ public class AdminSecurityConfiguration {
                         .logoutSuccessUrl("/admin/login?logout")
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID"))
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"));
+                .csrf(csrf -> csrf.ignoringRequestMatchers(mcp));
         return http.build();
     }
 
@@ -75,8 +80,18 @@ public class AdminSecurityConfiguration {
                     "Admin UI is enabled but neither KB_ADMIN_PASSWORD nor "
                             + "KB_ADMIN_PASSWORD_HASH is set");
         }
-        String encoded = hash != null && !hash.isBlank() ? hash : encoder.encode(password);
+        String encoded = hash != null && !hash.isBlank() ? hash.strip() : encoder.encode(password);
         return new InMemoryUserDetailsManager(
                 User.withUsername(username).password(encoded).roles("ADMIN").build());
+    }
+
+    /** Token-protected MCP path(s), independent of the admin session chain. */
+    private static String[] mcpPaths(KbProperties properties) {
+        String path = properties == null || properties.getMcp() == null
+                ? null : properties.getMcp().getPath();
+        if (path == null || path.isBlank()) {
+            path = "/mcp";
+        }
+        return new String[] { path, path + "/**" };
     }
 }

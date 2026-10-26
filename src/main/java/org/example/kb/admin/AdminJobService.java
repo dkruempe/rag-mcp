@@ -33,18 +33,39 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
 
 /**
  * Single writer for all web-triggered administration tasks. Mutating jobs are
  * serialized; the running Spring Batch administration job and the web UI share
  * the same JVM, database and index.
+ *
+ * <p>Only the parameters in {@link #PARAMETERS} are accepted for a job type.
+ * Everything else (CSRF tokens, accidental password fields, unknown form
+ * fields) is dropped before a job is persisted or run. This keeps
+ * {@code admin_job.params_json} free of secrets and means {@code retry} can
+ * only ever replay parameters that the type explicitly understands.</p>
+ *
+ * <p>Progress is copied from {@link IngestProgressTracker} for {@code INGEST}
+ * (matching Spring Batch execution id) and {@code REBUILD_INDEX} (the tracker
+ * run started by this job). Other types report a state message and, where
+ * useful, a detail string; they do not have byte/file-level counters.</p>
+ *
+ * <p>Cancellation is cooperative. Batch ingest is stopped through
+ * {@link JobOperator}; the index rebuild checks the thread interrupt flag.
+ * Backup, eval, preflight/preview and retry-failed cannot be aborted in the
+ * middle of a unit of work: they are marked {@code CANCELLED} immediately, keep
+ * the active slot until the operation returns, and their completion is not
+ * allowed to overwrite the cancelled status.</p>
  */
 @Service
 @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
@@ -52,6 +73,22 @@ public class AdminJobService {
 
     private static final Logger log = LoggerFactory.getLogger(AdminJobService.class);
     private static final int RECENT_LIMIT = 50;
+    /** Parameter allowlist per job type; also the retry allowlist. */
+    private static final Map<AdminJobType, Set<String>> PARAMETERS = Map.of(
+            AdminJobType.INGEST, Set.of("source", "fullRescan"),
+            AdminJobType.REBUILD_INDEX, Set.of(),
+            AdminJobType.BACKUP, Set.of(),
+            AdminJobType.EVAL, Set.of("file", "mode", "topK", "diagnostics"),
+            AdminJobType.RETRY_FAILED, Set.of("source"),
+            AdminJobType.PREFLIGHT, Set.of("source", "limit"),
+            AdminJobType.PREVIEW, Set.of("source", "limit", "previewChunks"),
+            AdminJobType.SOURCE_TEST, Set.of("source", "limit"));
+    /**
+     * Hard cap per value. Four keys at 256 chars stay below params_json's
+     * VARCHAR(4000) limit even after JSON escaping; real values (source name,
+     * file name, mode, numeric flags) are far shorter.
+     */
+    private static final int MAX_PARAM_LENGTH = 256;
 
     private final AdminJobRepository jobs;
     private final AdminAudit audit;
@@ -69,16 +106,29 @@ public class AdminJobService {
     private final KbProperties properties;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService executor;
     private final Map<String, JobState> active = new ConcurrentHashMap<>();
     private final AtomicReference<String> activeId = new AtomicReference<>();
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AdminJobService(AdminJobRepository jobs, AdminAudit audit, ObjectProvider<AdminIngestService> ingest,
             IndexMaintenanceService maintenance, BackupService backups, EvalRunner evals,
             PreflightService preflight, SourceRepository sources, DocumentRepository documents,
             SkippedItemRepository skippedItems, IngestProgressTracker progress,
             JobExplorer jobExplorer, ObjectProvider<JobOperator> jobOperator,
             KbProperties properties) {
+        this(jobs, audit, ingest, maintenance, backups, evals, preflight, sources, documents,
+                skippedItems, progress, jobExplorer, jobOperator, properties,
+                Executors.newVirtualThreadPerTaskExecutor());
+    }
+
+    /** Visible for tests that need deterministic worker scheduling. */
+    AdminJobService(AdminJobRepository jobs, AdminAudit audit, ObjectProvider<AdminIngestService> ingest,
+            IndexMaintenanceService maintenance, BackupService backups, EvalRunner evals,
+            PreflightService preflight, SourceRepository sources, DocumentRepository documents,
+            SkippedItemRepository skippedItems, IngestProgressTracker progress,
+            JobExplorer jobExplorer, ObjectProvider<JobOperator> jobOperator,
+            KbProperties properties, ExecutorService executor) {
         this.jobs = jobs;
         this.audit = audit;
         this.ingest = ingest;
@@ -93,6 +143,7 @@ public class AdminJobService {
         this.jobExplorer = jobExplorer;
         this.jobOperator = jobOperator;
         this.properties = properties;
+        this.executor = executor;
     }
 
     @jakarta.annotation.PreDestroy
@@ -101,7 +152,10 @@ public class AdminJobService {
     }
 
     public AdminJob start(AdminJobType type, Map<String, String> params, String createdBy) {
-        Map<String, String> safeParams = params == null ? Map.of() : Map.copyOf(params);
+        if (type == null) {
+            throw new IllegalArgumentException("Job type is required");
+        }
+        Map<String, String> safeParams = safeParameters(type, params);
         String id = UUID.randomUUID().toString();
         String owner = createdBy == null || createdBy.isBlank() ? "admin" : createdBy;
         if (!activeId.compareAndSet(null, id)) {
@@ -119,7 +173,7 @@ public class AdminJobService {
         }
         try {
             Future<?> future = executor.submit(() -> execute(state, safeParams));
-            state.future = future;
+            state.future(future);
         } catch (RuntimeException e) {
             state.failed("Cannot start job: " + e.getMessage());
             active.remove(id);
@@ -159,20 +213,16 @@ public class AdminJobService {
     public AdminJob cancel(String id, String user) {
         JobState state = active.get(id);
         if (state == null) {
-            return null;
+            return cancelPersisted(id, user);
         }
-        synchronized (state) {
-            if (!state.status.running()) {
-                return state.snapshot();
-            }
-            state.cancelRequested = true;
-            state.message = "Cancellation requested";
+        if (!state.requestCancel()) {
+            return state.snapshot();
         }
-        Future<?> future = state.future;
+        Future<?> future = state.future();
         if (future != null) {
             future.cancel(true);
         }
-        Long executionId = state.executionId;
+        Long executionId = state.executionId();
         JobOperator operator = jobOperator.getIfAvailable();
         if (executionId != null && operator != null) {
             try {
@@ -181,7 +231,9 @@ public class AdminJobService {
                 log.debug("Cannot stop batch execution {}: {}", executionId, e.getMessage());
             }
         }
-        state.cancelled();
+        state.cancelled(state.type == AdminJobType.BACKUP || state.type == AdminJobType.EVAL
+                ? "Cancelled; the current backup/evaluation step may still finish"
+                : "Cancelled");
         synchronized (state) {
             if (state.startedAt == null) {
                 // The future was cancelled before it started; no finally block
@@ -199,17 +251,41 @@ public class AdminJobService {
         return state.snapshot();
     }
 
+    /**
+     * Cancels a job that is only known from the history table. This happens
+     * after an unclean shutdown: the owning process is gone, no active state
+     * exists, but the row still says QUEUED/RUNNING. Without this fallback such
+     * a job could never leave the running state and would look active forever.
+     */
+    private AdminJob cancelPersisted(String id, String user) {
+        AdminJob persisted = jobs.findById(id).orElse(null);
+        if (persisted == null || !persisted.running()) {
+            return persisted;
+        }
+        AdminJob cancelled = new AdminJob(persisted.id(), persisted.type(),
+                AdminJobStatus.CANCELLED, persisted.paramsJson(), "Cancelled", persisted.createdBy(),
+                persisted.createdAt(), persisted.startedAt(), Instant.now(),
+                persisted.executionId(), persisted.processed(), persisted.total(), persisted.unit(),
+                persisted.ratePerSecond(), persisted.etaSeconds(), persisted.detail());
+        try {
+            jobs.save(cancelled);
+        } catch (RuntimeException e) {
+            log.warn("Cannot persist cancelled admin job {}: {}", id, e.getMessage());
+            return persisted;
+        }
+        audit.record(user, "job.cancel", id, "CANCELLED");
+        return cancelled;
+    }
+
     public AdminJob retry(String id, String createdBy) {
         AdminJob previous = get(id);
         if (previous == null) {
             return null;
         }
+        // Reparse as strings; start() re-applies the type-specific allowlist, so
+        // retry can never replay keys that a newer binary no longer accepts.
         Map<String, String> params = parse(previous.paramsJson());
-        AdminJobType type = previous.type();
-        if (type == AdminJobType.SOURCE_TEST) {
-            type = AdminJobType.PREFLIGHT;
-        }
-        return start(type, params, createdBy);
+        return start(previous.type(), params, createdBy);
     }
 
     private void execute(JobState state, Map<String, String> params) {
@@ -227,9 +303,12 @@ public class AdminJobService {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            // An interrupt can arrive while the batch id is not yet visible to
+            // the cancelling thread, so stop the execution here as well.
+            stopBatch(state.executionId());
             state.cancelled();
         } catch (Exception e) {
-            if (state.cancelRequested) {
+            if (state.hasCancelRequested()) {
                 state.cancelled();
             } else {
                 log.warn("Admin job {} ({}) failed: {}", state.id, state.type, e.getMessage());
@@ -237,11 +316,14 @@ public class AdminJobService {
             }
         } finally {
             state.finished();
+            AdminJob snapshot = state.snapshot();
             try {
-                jobs.save(state.snapshot());
+                jobs.save(snapshot);
             } catch (RuntimeException e) {
                 log.warn("Cannot persist admin job {}: {}", state.id, e.getMessage());
             }
+            audit.record(state.createdBy, "job.finish",
+                    state.type.name() + ":" + state.id, snapshot.status().name());
             active.remove(state.id);
             activeId.compareAndSet(state.id, null);
         }
@@ -256,17 +338,24 @@ public class AdminJobService {
         boolean fullRescan = Boolean.parseBoolean(params.getOrDefault("fullRescan", "false"));
         AdminIngestService.IngestLaunch launch = service.launch(
                 source, fullRescan, "admin:" + state.createdBy);
-        state.executionId = launch.executionId();
-        state.message = "Ingest started";
+        state.executionId(launch.executionId());
+        state.message("Ingest started");
         while (true) {
-            if (state.cancelRequested) {
-                stopBatch(state.executionId);
+            if (state.hasCancelRequested()) {
+                stopBatch(state.executionId());
                 state.cancelled();
                 return;
             }
             JobExecution execution = jobExplorer.getJobExecution(launch.executionId());
+            if (execution == null) {
+                // launch() only returns once the execution row exists; a missing
+                // row means the history is unusable. Fail instead of polling
+                // forever and holding the single-job slot.
+                state.failed("Batch execution " + launch.executionId() + " not found");
+                return;
+            }
             syncProgress(state);
-            if (execution != null && !execution.getStatus().isRunning()) {
+            if (!execution.getStatus().isRunning()) {
                 if (execution.getStatus() == BatchStatus.COMPLETED) {
                     state.completed("Ingest completed");
                 } else {
@@ -290,15 +379,15 @@ public class AdminJobService {
     }
 
     private void runRebuild(JobState state) throws IOException {
-        state.message = "Rebuilding index";
+        state.message("Rebuilding index");
         long chunks = maintenance.rebuild();
         state.completed("Index rebuilt (" + chunks + " chunks)");
     }
 
     private void runBackup(JobState state) throws IOException {
-        state.message = "Creating backup";
+        state.message("Creating backup");
         String target = backups.backup(null);
-        state.detail = target;
+        state.detail(target);
         state.completed("Backup written to " + target);
     }
 
@@ -318,13 +407,13 @@ public class AdminJobService {
         eval.setTopK(topK);
         eval.setDiagnostics(diagnostics);
         eval.setOutputDir(output.toString());
-        state.message = "Running evaluation";
+        state.message("Running evaluation");
         try {
             EvalReport report = evals.runAndWrite(file);
             state.completed(String.format(java.util.Locale.ROOT,
                     "Recall@%d %.3f, MRR %.3f", report.topK(), report.recallAtK(),
                     report.mrrAtK()));
-            state.detail = output.toString();
+            state.detail(output.toString());
         } finally {
             eval.setMode(oldMode);
             eval.setTopK(oldTopK);
@@ -341,7 +430,7 @@ public class AdminJobService {
                     .orElseThrow(() -> new IllegalArgumentException("Unknown source: " + source))
                     .id();
         }
-        state.message = "Resetting failed documents";
+        state.message("Resetting failed documents");
         int reset = documents.resetFailed(sourceId);
         int resolved = skippedItems.markResolved(sourceId);
         state.completed(reset + " document(s) reset, " + resolved + " skipped item(s) resolved");
@@ -352,16 +441,15 @@ public class AdminJobService {
         int limit = parsePositive(params.get("limit"), 5);
         int previewChunks = state.type == AdminJobType.PREVIEW
                 ? parsePositive(params.get("previewChunks"), 3) : 0;
-        state.message = "Inspecting sources";
+        state.message("Inspecting sources");
         PreflightReport report = preflight.inspect(source, limit, previewChunks);
-        state.processed = report.candidatesInspected();
-        state.total = report.candidatesDiscovered();
-        state.unit = "documents";
+        state.progress(report.candidatesInspected(), report.candidatesDiscovered(),
+                "documents");
         state.completed(report.documentsOk() + " ok, " + report.documentsErrors()
                 + " errors, " + report.chunks() + " chunks");
-        state.detail = "candidates=" + report.candidatesDiscovered()
+        state.detail("candidates=" + report.candidatesDiscovered()
                 + " inspected=" + report.candidatesInspected()
-                + " chunks=" + report.chunks();
+                + " chunks=" + report.chunks());
     }
 
     private void syncProgress(JobState state) {
@@ -369,16 +457,10 @@ public class AdminJobService {
             return;
         }
         IngestProgressTracker.Snapshot snapshot = progress.snapshot();
-        if (snapshot != null && snapshot.running()) {
-            state.processed = snapshot.processed();
-            state.total = snapshot.total();
-            state.unit = snapshot.unit();
-            state.ratePerSecond = snapshot.ratePerSecond();
-            state.etaSeconds = snapshot.etaSeconds();
-            if (snapshot.message() != null && !snapshot.message().isBlank()) {
-                state.message = snapshot.message();
-            }
+        if (snapshot == null || !snapshot.running()) {
+            return;
         }
+        state.applyProgress(snapshot);
     }
 
     private Path evalFile(String file) {
@@ -406,6 +488,35 @@ public class AdminJobService {
             }
         }
         throw new IllegalArgumentException("Unknown eval set: " + name);
+    }
+
+    /**
+     * Keeps only parameters that the job type understands. Unknown keys are
+     * dropped silently rather than rejected: HTML forms always submit at least
+     * the CSRF token, and older clients may still send retired fields. Values
+     * are stripped and length-capped so a request cannot overflow params_json.
+     */
+    static Map<String, String> safeParameters(AdminJobType type, Map<String, String> params) {
+        if (type == null || params == null || params.isEmpty()) {
+            return Map.of();
+        }
+        Set<String> allowed = PARAMETERS.getOrDefault(type, Set.of());
+        if (allowed.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> safe = new LinkedHashMap<>();
+        for (String key : allowed) {
+            String value = params.get(key);
+            if (value == null) {
+                continue;
+            }
+            String cleaned = value.strip();
+            if (cleaned.length() > MAX_PARAM_LENGTH) {
+                cleaned = cleaned.substring(0, MAX_PARAM_LENGTH);
+            }
+            safe.put(key, cleaned);
+        }
+        return safe;
     }
 
     private String json(Map<String, String> params) {
@@ -441,8 +552,9 @@ public class AdminJobService {
 
     private static String safeMessage(Exception e) {
         String message = e.getMessage();
-        return message == null || message.isBlank()
+        String safe = message == null || message.isBlank()
                 ? e.getClass().getSimpleName() : message;
+        return safe.length() <= 900 ? safe : safe.substring(0, 897) + "...";
     }
 
     private static final class JobState {
@@ -485,6 +597,81 @@ public class AdminJobService {
             return true;
         }
 
+        /** Returns false when the job is already finished. */
+        private synchronized boolean requestCancel() {
+            if (!status.running()) {
+                return false;
+            }
+            cancelRequested = true;
+            message = "Cancellation requested";
+            return true;
+        }
+
+        private synchronized boolean hasCancelRequested() {
+            return cancelRequested;
+        }
+
+        private synchronized Future<?> future() {
+            return future;
+        }
+
+        private synchronized void future(Future<?> value) {
+            future = value;
+        }
+
+        private synchronized Long executionId() {
+            return executionId;
+        }
+
+        private synchronized void executionId(Long value) {
+            executionId = value;
+        }
+
+        private synchronized void message(String text) {
+            message = text;
+        }
+
+        private synchronized void detail(String text) {
+            detail = text;
+        }
+
+        private synchronized void progress(long done, long size, String progressUnit) {
+            processed = done;
+            total = size;
+            unit = progressUnit;
+        }
+
+        /**
+         * Copies a progress snapshot only when it belongs to this job: an ingest
+         * by execution id, a rebuild by a rebuild-phase tracker run that started
+         * after this job. Without the check an unrelated batch run or the
+         * startup catch-up would be shown as this job's progress.
+         */
+        private synchronized void applyProgress(IngestProgressTracker.Snapshot snapshot) {
+            if (type == AdminJobType.INGEST) {
+                if (executionId == null || snapshot.jobId() == null
+                        || !executionId.equals(snapshot.jobId())) {
+                    return;
+                }
+            } else if (type == AdminJobType.REBUILD_INDEX) {
+                if (snapshot.jobId() != null || startedAt == null
+                        || snapshot.startedAt() == null
+                        || snapshot.startedAt().isBefore(startedAt)) {
+                    return;
+                }
+            } else {
+                return;
+            }
+            processed = snapshot.processed();
+            total = snapshot.total();
+            unit = snapshot.unit();
+            ratePerSecond = snapshot.ratePerSecond();
+            etaSeconds = snapshot.etaSeconds();
+            if (snapshot.message() != null && !snapshot.message().isBlank()) {
+                message = snapshot.message();
+            }
+        }
+
         private synchronized void completed(String text) {
             if (!cancelRequested) {
                 status = AdminJobStatus.COMPLETED;
@@ -502,8 +689,16 @@ public class AdminJobService {
         }
 
         private synchronized void cancelled() {
+            if (status == AdminJobStatus.CANCELLED && message != null && !message.isBlank()) {
+                finishedAt = Instant.now();
+                return;
+            }
+            cancelled("Cancelled");
+        }
+
+        private synchronized void cancelled(String text) {
             status = AdminJobStatus.CANCELLED;
-            message = "Cancelled";
+            message = text;
             finishedAt = Instant.now();
         }
 

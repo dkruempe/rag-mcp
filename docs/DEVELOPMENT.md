@@ -6,9 +6,10 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 387 Tests; 1 opt-in PDF-Audit wird normal übersprungen)
+mvn test                    # kompletter Testlauf (1 opt-in PDF-Audit wird normal übersprungen)
 scripts/pdf-footer-audit.sh # opt-in Audit über echte IBM-PDFs (data/ibm)
 mvn -Dtest=LuceneSearchIndexTest test
+mvn -Dtest='Admin*Test,AdminIngestToolTest' test  # fokussierte Admin-UI/Job-Tests
 ```
 
 Voraussetzungen: JDK 21, Maven 3.9+. Die Tests laufen mit In-Memory-Derby sowie
@@ -45,12 +46,14 @@ H2-Zugangsdaten (Benutzer/Passwort leer), kein H2-Restore-Drill. Tests:
 
 ```bash
 docker build -t kb:local .
-docker compose config          # Syntax/Environment prüfen
+KB_ADMIN_PASSWORD=test docker compose config   # Syntax/Environment prüfen
 docker compose up -d --build
 docker compose ps
 docker compose logs -f kb
 docker compose down            # Volume kb-data bleibt
 ```
+
+`docker compose up` braucht zusätzlich `KB_ADMIN_PASSWORD` (Compose-`:?`).
 
 Der Build ist zweistufig (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`),
 läuft als UID/GID `10001`, nutzt `/data` und Port 8080 mit Healthcheck. Compose setzt H2
