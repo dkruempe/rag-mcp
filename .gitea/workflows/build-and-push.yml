@@ -93,6 +93,16 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          # The registry at 10.0.0.2:5000 speaks plain HTTP. BuildKit runs in its
+          # own container and does not inherit the host daemon's
+          # insecure-registries setting, so it must be configured here.
+          # Without this, push fails with:
+          #   "server gave HTTP response to HTTPS client"
+          buildkitd-config-inline: |
+            [registry."10.0.0.2:5000"]
+              http = true
+              insecure = true
 
       - name: Log in to registry
         if: github.event_name != 'pull_request'
