@@ -321,7 +321,7 @@ public class PdfDocumentParser implements DocumentParser {
      * on every page just like a footer does, so a y-only band would otherwise
      * delete the bottom rows of every table.</p>
      */
-    private List<PdfPage> removeRepeatedHeaderFooterLines(List<PdfPage> pages, PDDocument pdf) {
+    List<PdfPage> removeRepeatedHeaderFooterLines(List<PdfPage> pages, PDDocument pdf) {
         if (pages.isEmpty()) {
             return pages;
         }
