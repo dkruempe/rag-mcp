@@ -62,9 +62,8 @@ Danach:
 `raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
 `application.yml` an.
 
-Eine bestehende Datenbank mit Schema v1 wird beim Start automatisch und idempotent auf
-**Schema v2** migriert: `chunk.page_from`/`page_to` kommen additiv dazu und werden aus
-`section.page_from/page_to` zurückgefüllt. Chunk-Hashes und Embeddings bleiben unverändert;
+Eine bestehende Datenbank mit Schema v1/v2 wird beim Start automatisch und idempotent auf
+**Schema v3** migriert: `chunk.page_from`/`page_to` und `admin_job` kommen additiv dazu. Chunk-Hashes und Embeddings bleiben unverändert;
 für die Anzeige im Lucene-Index danach `--kb.mode=rebuild-index` ausführen.
 
 ## Docker (optional)
@@ -173,6 +172,19 @@ Fehlgeschlagene Dokumente erneut versuchen:
 java -jar target/kb.jar --kb.mode=retry-failed
 java -jar target/kb.jar --kb.mode=retry-failed --kb.source=meine-quelle
 ```
+
+### Admin-Weboberfläche
+
+Bei `kb.admin.enabled=true` (Docker: `KB_ADMIN_ENABLED=true`) startet derselbe
+`serve`-Prozess zusätzlich die Admin-UI unter `/admin`. Login über
+`KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder `KB_ADMIN_PASSWORD_HASH`).
+
+Die UI kann Ingestion, Full Rescan, Index-Rebuild, Backup, Retry failed,
+Preflight/Preview, Evaluationen und Quellenverwaltung starten. Jobs laufen
+asynchron im selben JVM, ein mutierender Job gleichzeitig. Fortschritt, ETA,
+Logs und Cancel stehen unter `/admin/jobs`; die JSON-Sicht unter
+`/api/admin/**`. Eval-Sets müssen unter `KB_HOME/eval/*.yaml` liegen oder im Jar
+enthalten sein. Restore bleibt CLI-only.
 
 ### Laufzeit-Ingestion über `kb_ingest`
 
@@ -365,7 +377,11 @@ Die wichtigsten Werte:
 | `kb.home` | `./data` | Datenverzeichnis |
 | `kb.db.url` | `jdbc:derby:${kb.home}/derby/kb;create=true` | DB-URL; H2 optional über `KB_DB_URL`/`--kb.db.url`, Treiber aus URL |
 | `kb.mcp.host` / `port` | `127.0.0.1` / `8080` | MCP/HTTP-Bindung |
-| `kb.mcp.token` | leer | optionaler Bearer-Token |
+| `kb.mcp.token` | leer | optionaler Bearer-Token für `/mcp` |
+| `kb.admin.enabled` | `false` | aktiviert `/admin`, Admin-Jobs und `kb_ingest` |
+| `kb.admin.user` | `admin` | Admin-Login |
+| `kb.admin.password` / `password-hash` | leer | Passwort oder BCrypt-Hash; bei aktiviertem Admin erforderlich |
+| `KB_SESSION_TIMEOUT` | `60m` | Session-Timeout der Admin-Session |
 | `kb.embedding.enabled` | `true` | Vektorsuche; ohne Modelldateien automatisch aus |
 | `kb.embedding.model` | `multilingual-e5-base` | Cache-Key und Modellname |
 | `kb.embedding.dim` | `768` | muss zur ONNX-Ausgabe passen |

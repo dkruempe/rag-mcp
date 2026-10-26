@@ -6,7 +6,7 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 372 Tests; 1 opt-in PDF-Audit wird normal übersprungen)
+mvn test                    # kompletter Testlauf (derzeit 387 Tests; 1 opt-in PDF-Audit wird normal übersprungen)
 scripts/pdf-footer-audit.sh # opt-in Audit über echte IBM-PDFs (data/ibm)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
@@ -84,6 +84,7 @@ src/main/java/org/example/kb/
 ├── search/                 SearchService, QueryExpander, DocumentService, Stats
 ├── eval/                   Golden-Set, Matcher, Metriken, Report
 ├── mcp/                    Tool-Katalog, HTTP/stdio, Token, Admin-Ingest
+├── admin/                  Admin-UI, AdminJobService, Security, Quellen/Backup/Eval-Seiten
 ├── progress/               IngestProgressTracker, optionaler Batch-Progress-Server
 ├── web/                    PageChrome, read-only Dashboard/Status/Suche/Dokument
 ├── ops/                    Backup, Metriken, Ingest-Listener
@@ -107,6 +108,7 @@ Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch o
 | Rerank | `rerank/`, `KbProperties.Rerank`, `SearchService` |
 | MCP-Tool | `mcp/KbToolCatalog`, ggf. `McpHttpConfiguration` |
 | UI-Seite | `web/`, `PageChrome`, `src/main/resources/static/assets/app.css`, `app.js` |
+| Admin-UI/Jobs | `admin/AdminJobService`, `AdminPageController`, `AdminSecurityConfiguration`, `admin_job` |
 | Ingest-Fortschritt/ETA | `progress/IngestProgressTracker`, `progress/BatchProgressServer`, `ops/IngestProgressListener`, `DashboardPageRenderer` |
 | Modus/CLI | `config/ModeRunner`, `config/KbRuntime`, `KbApplication` |
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
@@ -116,12 +118,12 @@ Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch o
 
 ## Schema-Migration
 
-`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **2**. Die v1→v2-Migration ist additiv
-und läuft beim Start:
+`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **3**. Die v1→v2-Migration ist additiv,
+die v3-Migration ergänzt `admin_job`; beide laufen beim Start:
 
 - `chunk.page_from`/`page_to` werden nur ergänzt, wenn die Spalten fehlen.
 - Backfill aus `section.page_from/page_to` für Chunks mit `section_id`.
-- `schema_version` wird auf 2 gesetzt (Beschreibung `chunk page ranges`).
+- `schema_version` wird auf 3 gesetzt; `admin_job` wird für bestehende Datenbanken ergänzt.
 - Die Migration ist idempotent; ein zweiter Start ändert nichts.
 - Fail-fast nur, wenn die gespeicherte Version **neuer** als das Binary ist.
 

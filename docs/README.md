@@ -68,14 +68,16 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 
 - Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs und
   IBM-PDF-Handbücher.
-- Persistenz: Derby ist Default (Schema v2); H2 2.3.232 ist optional über `KB_DB_URL`,
+- Persistenz: Derby ist Default (Schema v3); H2 2.3.232 ist optional über `KB_DB_URL`,
   ohne automatische Derby→H2-Migration.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
   Produktanker; Cross-Encoder optional, standardmäßig aus.
 - MCP: fünf Lese-Tools plus guarded `kb_ingest`; Laufzeit-Ingestion im `serve`-JVM,
   standardmäßig deaktiviert.
-- UI: read-only Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
+- UI: Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
+  Bei `kb.admin.enabled=true` zusätzlich `/admin` mit Login für Ingestion, Rebuild,
+  Backup, Eval, Quellen und Preflight.
 - Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit H2-Default,
   Gitea-Actions für Test/Build/Registry-Push.
 - Qualität: IBM 160 nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes Recall@10 **0,994** /
@@ -87,6 +89,6 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
   ohne Gewinn und aus ([Details](PDF-QUALITY.md), [Phase 2](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
 - Korpus: 0 exakte Dokument-Duplikate, 0 dokumentübergreifende Chunk-Duplikate; drei
   Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitim.
-- Tests: **372**, 0 Fehler (1 opt-in PDF-Audit wird normal übersprungen).
+- Tests: **387**, 0 Fehler (1 opt-in PDF-Audit wird normal übersprungen).
 
 Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).

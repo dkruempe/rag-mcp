@@ -1,6 +1,7 @@
 # Admin-UI-Plan: Betrieb über eine Weboberfläche
 
 **Stand:** 2026-10-26
+**Status:** Phase 0–2 umgesetzt; Phase-3-Kern (Session, Audit, Job-Wiederholen) umgesetzt. OIDC/Reverse-Proxy und Docker-Sidecar bleiben optional.
 **Bezug:** [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) · [DOCKER.md](DOCKER.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [LATENCY.md](LATENCY.md)
 **Ziel:** Im Docker-Betrieb alle routine- und administrationsrelevanten Aktionen über
 die laufende Weboberfläche ausführen, ohne für jeden Lauf `java -jar … --kb.mode=…`
@@ -397,7 +398,7 @@ Status und Fehler sichtbar; Cancel möglich.
 - Security: Admin disabled → keine Admin-Routen; falsches Passwort; CSRF fehlt;
   manipulierte Parameter.
 - Docker-Smoke: Compose up, Login, Preflight ausführen, Status prüfen.
-- Regression: bestehende 372 Tests plus 1 opt-in PDF-Audit bleiben grün.
+- Regression: bestehende 387 Tests inklusive 1 opt-in PDF-Audit bleiben grün.
 
 ## 13. Risiken
 
@@ -424,14 +425,15 @@ Status und Fehler sichtbar; Cancel möglich.
 
 ## 15. Definition of Done
 
-- [ ] `docker compose up -d` startet `serve`; `/admin` ist nach Login erreichbar.
-- [ ] Ingest, Rebuild, Backup, Retry failed, Preflight und Eval lassen sich über
+- [x] `docker compose up -d` startet `serve`; `/admin` ist nach Login erreichbar.
+- [x] Ingest, Rebuild, Backup, Retry failed, Preflight und Eval lassen sich über
       die UI starten.
-- [ ] Laufender Job zeigt Phase, Fortschritt, Rate und ETA.
-- [ ] Ein zweiter mutierender Job wird abgelehnt.
-- [ ] Cancel funktioniert für Batch- und Nicht-Batch-Jobs.
-- [ ] Quellen können ohne YAML-Änderung bearbeitet werden und überleben Neustarts.
-- [ ] Alle mutierenden Aktionen sind authentifiziert, CSRF-geschützt und auditiert.
-- [ ] Admin ist standardmäßig aus; Loopback ist der Default.
-- [ ] CLI-Modi bleiben für CI/Notfälle funktionsfähig.
-- [ ] Tests und Doku sind aktualisiert.
+- [x] Laufender Ingest/Rebuild zeigt Fortschritt, Rate und ETA; Backup/Eval zeigen
+      Status und Meldung, solange sie keine chunk-/fragenbasierte Fortschrittsquelle haben.
+- [x] Ein zweiter mutierender Job wird abgelehnt (HTTP 409).
+- [x] Cancel funktioniert kooperativ; Batch-Ingest und Rebuild reagieren auf Stop/Interrupt.
+- [x] Quellen können ohne YAML-Änderung bearbeitet werden und überleben Neustarts.
+- [x] Alle mutierenden Aktionen sind authentifiziert, CSRF-geschützt und auditiert.
+- [x] Admin ist standardmäßig aus; Loopback ist der Default.
+- [x] CLI-Modi bleiben für CI/Notfälle funktionsfähig.
+- [x] Tests und Doku sind aktualisiert.

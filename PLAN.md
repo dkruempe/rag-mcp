@@ -1,6 +1,6 @@
 # Plan: Lokale Wissensbibliothek (RAG) mit Spring Batch, Derby und MCP
 
-**Version:** 2.2 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2, Plattform-/Qualitätsrunde, Parser-Folgefix); MRR-Ziel 0,70 mit e5-base und Produktankern übertroffen (**0,870** nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes, 0,745 nach Layout); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split aktiv**; **H2 2.3.232 optional** (Derby Default), **Docker/Gitea** und Laufzeit-Ingestion über `kb_ingest`; 372 Tests, 0 Fehler; Restpunkte in Anhang A/F/G/H/I/J
+**Version:** 2.2 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2, Plattform-/Qualitätsrunde, Parser-Folgefix); MRR-Ziel 0,70 mit e5-base und Produktankern übertroffen (**0,870** nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes, 0,745 nach Layout); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v3, admin_job), **Multi-Heading-Split aktiv**; **H2 2.3.232 optional** (Derby Default), **Docker/Gitea** und Laufzeit-Ingestion über `kb_ingest`; 387 Tests, 0 Fehler; Restpunkte in Anhang A/F/G/H/I/J
 **Arbeitstitel:** `kb` (Knowledge Base)
 **Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/DOCKER.md](docs/DOCKER.md) · [docs/H2-SPIKE.md](docs/H2-SPIKE.md) · [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) · [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25) · [Anhang I](#anhang-i-chunkingparser-phase-2-2026-10-25) · [Anhang J](#anhang-j-plattform--und-qualitätsrunde-2026-10-25)
 
@@ -11,7 +11,7 @@
 
 > **Aktuelle Baseline (Stand 2026-10-25 nach Parser-Fix/Re-Ingest):**
 > 27 497 Chunks, IBM 160 **0,994/0,870** (strict 0,975/0,856), Chunking 29
-> **0,966/0,888**, Spring 30 **1,000/0,903**, 372 Tests.
+> **0,966/0,888**, Spring 30 **1,000/0,903**, 387 Tests.
 > Frühere Zahlen in diesem Plan (27 617 Chunks, 0,913/0,802, 0,881/0,745,
 > 334/329 Tests) sind historische Zwischenstände. Maßgeblich ist
 > [docs/PDF-QUALITY.md §10.4](docs/PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
@@ -575,7 +575,7 @@ Spring Batch liefert `org/springframework/batch/core/schema-derby.sql`. Boot erk
 
 **Ist-Stand.** Das Batch-Schema wird **nicht** automatisch angelegt: `initialize-schema: never`,
 `spring.sql.init.mode: never`. `DatabaseBootstrap` legt das Anwendungsschema und das
-Spring-Batch-Schema idempotent an und schreibt `schema_version` (aktuell 2). Eine v1-DB wird
+Spring-Batch-Schema idempotent an und schreibt `schema_version` (aktuell 3). Eine v1-DB wird
 additiv und idempotent auf v2 migriert (Chunk-Seitenbereiche mit Backfill); bei einer Version
 **neuer** als das Binary bricht der Start mit klarer Meldung ab. Ein allgemeines
 Migrationswerkzeug für künftige Versionen fehlt noch (§13 R12).
@@ -1693,7 +1693,7 @@ ungültigen Fragen endet mit Exit 2 (`--kb.mode=eval`); der Warmup wird separat 
 Aktueller Gold-Stand (Hybrid, Top-10, nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes): IBM 160
 **0,994/0,870** (strict 0,975/0,856), Chunking 29 0,966/0,888, Spring 30
 1,000/0,903. Historischer Stand vor dem Parser-Fix: 0,913/0,802 bzw. 0,966/0,925.
-Der aktuelle Testlauf umfasst **372 Tests, 0 Fehler**; darunter Derby- und H2-Schema-/
+Der aktuelle Testlauf umfasst **387 Tests, 0 Fehler**; darunter Derby- und H2-Schema-/
 Store-Tests.
 
 ---
@@ -1777,7 +1777,7 @@ PDF-Parser zweimal bauen.
    Embeddings? Beeinflusst `raw_path`, `license_tag`-Handling und die Backup-Größe.
 6. **Client-Ziel:** Nur lokal (ein Rechner) oder mehrere Entwickler? Bei mehreren braucht es
    einen zentralen Host mit Network-Server statt Embedded.
-7. **Schema-Migration:** `schema_version` steht auf **2**. Die v1→v2-Migration ist additiv,
+7. **Schema-Migration:** `schema_version` steht auf **3**. Die v1→v2-Migration ist additiv; v3 ergänzt `admin_job`.
    idempotent und füllt `chunk.page_from/page_to` aus `section` zurück; Fail-fast nur bei
    einer neueren Version als das Binary. Ein allgemeines Migrationswerkzeug
    (Flyway/Liquibase oder eigenes Skript) bleibt für künftige Versionen offen.
@@ -1933,7 +1933,7 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A2 | PDF-Outline | Zielbild §6.5 | umgesetzt: `PdfOutlineParser` + `PdfDocumentParser` liefern Outline-Heading-Pfade und `page_from`/`page_to`, inkl. GoTo-/Named-Destination-Auflösung und seitenbasierter Bereichslogik; `Page N`-Fallback bleibt; Chunk-Hash ändert sich | P3: Rescan der PDF-Quellen und Stichproben an echten IBM-PDFs offen; Chunk-Seitenbereiche seit Phase 2 aktiv |
 | A3 | MCP-Tools | fünf Lese-Tools + guarded `kb_ingest` | fünf Lese-Tools inkl. `kb_health`; `kb_list_sources`-Cursor und `highlight_spans` umgesetzt; `kb_ingest` umgesetzt (Q2.2): nur bei `kb.admin.enabled=true` im `serve`-Modus registriert, asynchroner Start mit eindeutiger `run.id`, Audit `kb.admin.audit`; Wave 3 prüft vor dem Start `JobExplorer.findRunningJobExecutions("ingestJob")` und die Quelle über `SourceRepository.findByName`, parallele Läufe und unbekannte Quellen werden abgelehnt | P6: separates Admin-Token/Rate-Limit und Admin-UI offen; Laufzeit-Ingestion ist über `kb_ingest` im `serve`-JVM umgesetzt und im Docker-Setup aktiviert; CLI `batch` bleibt der manuelle Weg |
 | A4 | Schema-Kerntabellen | §5 dokumentiert `line_start`/`line_end`, `PENDING`, `document_rev_seq`, Watermark = höchste verarbeitete Rev | Code entspricht §5 | Keine Abweichung; §5 war vor 1.1 unvollständig |
-| A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version **2**, migriert v1 idempotent (Chunk-Seitenbereiche mit Backfill) und bricht nur bei neueren Versionen ab | erledigt; allgemeines Migrationswerkzeug bleibt offen (R12) |
+| A5 | Geplante Tabellen | `skipped_item`, `schema_version` als geplant | beide in `schema.sql`; `DatabaseBootstrap` schreibt Version **3**, migriert v1/v2 idempotent (Chunk-Seitenbereiche mit Backfill, `admin_job`) und bricht nur bei neueren Versionen ab | erledigt; allgemeines Migrationswerkzeug bleibt offen (R12) |
 | A6 | Ingestion-Steps | Zielbild 7 Steps, Ist 3 Steps | discover → ingest (fetch+parse+chunk) → index | §6.1 trennt Ist und Ziel; Aufteilung erst bei Bedarf |
 | A7 | Änderungserkennung | ETag → Last-Modified → Hash, Status `UNCHANGED` | Conditional GET (IBM/Confluence), 304 ⇒ unverändert, ETag/Last-Modified persistiert; Hash-Fallback; kein DB-Status `UNCHANGED` (bleibt `ACTIVE`) | P4 umgesetzt; Statusmodell bewusst nicht eingeführt |
 | A8 | Fehlertoleranz | Retry/Backoff, `skipped_item`, `FAILED` | `skipLimit(50)` + `FAILED` + `skipped_item`; `retryLimit(3)` + exponentieller Backoff für `TransientConnectorException`/`IOException`; 4xx permanent; `retry-failed`; Status zählt `failed_documents` und `unresolved_skipped_items` (A14) | P0/P3 umgesetzt; nach erschöpften Retries greift Skip |
@@ -2289,7 +2289,7 @@ vollständigen IBM-Korpus und dem Chunking-Set.
 
 ### WP1 — Chunk-Seitenbereiche (aktiv)
 
-- **Schema v2:** `chunk.page_from`, `chunk.page_to` (nullable INT); `schema_version` = 2.
+- **Schema v2:** `chunk.page_from`, `chunk.page_to` (nullable INT); damals `schema_version` = 2, aktuell 3 mit `admin_job`.
 - **Migration:** v1 → v2 additiv und idempotent, Backfill aus
   `section.page_from/page_to`; `schema_version` wird auf 2 gesetzt, Fail-fast nur bei einer
   neueren Version als das Binary.
@@ -2364,7 +2364,7 @@ Embedding/Chunking (COBOL-Dokumentfehler, semantische Fragen), nicht dieser Pars
 (0,881/0,745). Nach der Label-Bereinigung (Anhang J) steht IBM 160 bei **0,913/0,802**
 (strict 0,888/0,786); Chunking 0,966/0,925 und Spring 1,000/0,903 bleiben. Der Testlauf
 umfasste damals **334 Tests**. Nach dem Parser-Fix/Re-Ingest liegt die aktuelle Baseline
-bei **0,994/0,870** (Chunking 0,966/0,888) und **372 Tests**; maßgeblich ist
+bei **0,994/0,870** (Chunking 0,966/0,888) und **387 Tests**; maßgeblich ist
 [PDF-QUALITY.md §10.4](docs/PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
 
 ## Anhang J: Plattform- und Qualitätsrunde (2026-10-25)

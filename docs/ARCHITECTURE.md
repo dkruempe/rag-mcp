@@ -126,7 +126,8 @@ nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby
 | `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz |
 | `term_alias` | Glossar Deutsch → Englisch |
 | `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
-| `schema_version` | Schema-Version (aktuell 2), idempotente v1→v2-Migration mit Backfill, Fail-fast nur bei neuerer Version |
+| `admin_job` | Web-getriggerte Admin-Jobs, Status, Fortschritt und Historie |
+| `schema_version` | Schema-Version (aktuell 3), idempotente v1→v2/v3-Migration mit Backfill, Fail-fast nur bei neuerer Version |
 
 Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 
@@ -163,6 +164,12 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   liefern die lokalen Assets; es gibt keine externen Fonts, kein CDN und keinen Build.
   Light/Dark-Theme, Sticky-Header, mobile Navigation, Cards, Badges, Tabellen und
   Copy-Buttons sind progressive Enhancement; die Seiten funktionieren ohne JavaScript.
+- **Admin-UI** (`/admin`) ist optional und nur bei `kb.admin.enabled=true` aktiv. Sie
+  nutzt Spring Security (Form-Login, CSRF), einen `AdminJobService` mit Ein-Job-Lock
+  und die bestehenden Services für Ingest, Rebuild, Backup, Eval, Preflight,
+  `retry-failed` und Quellenverwaltung. Die Historie liegt in `admin_job`; Spring
+  Batch bleibt die Detailquelle für Ingestion. Ein mutierender Job läuft gleichzeitig
+  im selben JVM; der Docker-Container wird weiterhin von Docker gestartet/gestoppt.
   Alle Inhalte sind HTML-escaped, es gibt keine POST-Endpunkte. Suche und Dokumentleser
   nutzen dieselben Services wie CLI und MCP.
 

@@ -110,7 +110,10 @@ docker compose down -v       # löscht auch alle Daten, bewusst!
 | `KB_HOME` | `/data` |
 | `KB_MODE` | `serve` |
 | `KB_MCP_HOST` | `0.0.0.0` (nur im Container; Host-Port bleibt Loopback) |
-| `KB_ADMIN_ENABLED` | `true` (nötig für `kb_ingest`) |
+| `KB_ADMIN_ENABLED` | `true` (nötig für `kb_ingest` und `/admin`) |
+| `KB_ADMIN_USER` | `admin` |
+| `KB_ADMIN_PASSWORD` | erforderlich, wenn Admin aktiv ist |
+| `KB_SESSION_TIMEOUT` | `60m` |
 | `KB_DB_URL` | H2-Datei unter `/data/h2/kb` |
 | `KB_MCP_TOKEN` | leer = keine Token-Prüfung |
 
@@ -120,6 +123,16 @@ docker compose down -v       # löscht auch alle Daten, bewusst!
 KB_IMAGE=registry.example.org/team/kb:1.2.3 docker compose up -d
 KB_MCP_TOKEN="$(openssl rand -hex 32)" docker compose up -d
 ```
+
+`KB_ADMIN_PASSWORD` muss beim ersten Start gesetzt sein:
+
+```bash
+KB_ADMIN_PASSWORD="$(openssl rand -base64 32)" docker compose up -d
+```
+
+Danach ist die Admin-Oberfläche unter `http://127.0.0.1:8080/admin` erreichbar.
+Die Read-only-Website bleibt offen; nur `/admin` und `/api/admin/**` verlangen
+Login und CSRF-Schutz.
 
 ## H2 oder Derby
 
@@ -205,6 +218,19 @@ docker compose up -d
 Nach einem Restore oder Image-Upgrade `rebuild-index` laufen lassen und
 `/actuator/health` auf `UP`/`READY` prüfen. Lucene muss nicht gesichert werden, ist
 aber im Volume-Snapshot enthalten.
+
+## Admin-Weboberfläche
+
+Bei `KB_ADMIN_ENABLED=true` startet `serve` zusätzlich die Admin-UI. Der Login
+verwendet `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder
+`KB_ADMIN_PASSWORD_HASH` mit BCrypt). Über `/admin` lassen sich Ingestion,
+Full Rescan, Index-Rebuild, Backup, Retry failed, Preflight/Preview, Eval und
+Quellenverwaltung starten. Der aktive Job, Fortschritt, ETA, Logs und Cancel
+stehen unter `/admin/jobs`; die JSON-Sicht unter `/api/admin/**`.
+
+Eval-Sets müssen unter `/data/eval/*.yaml` liegen oder im Jar enthalten sein
+(`src/main/resources/eval`); die UI akzeptiert keine freien Pfade.
+Restore bleibt bewusst CLI-only.
 
 ## Laufzeit-Ingestion über MCP
 
@@ -340,8 +366,9 @@ Exit-Codes: `0` READY, `1` DEGRADED, `2` DOWN/Fehler.
   beide Backends brauchen ein jeweils frisches Volume, keine Migration.
 - Der lokale Docker-Build konnte mangels `docker.sock`-Berechtigung nicht ausgeführt
   werden; `docker compose config` und Entrypoint-Syntax sind validiert.
-- `KB_ADMIN_ENABLED=true` ist bequem, aber mächtig. Ohne `KB_MCP_TOKEN` darf jeder
-  lokale Prozess `kb_ingest` auslösen; Port nicht öffentlich exponieren.
+- `KB_ADMIN_ENABLED=true` ist bequem, aber mächtig. Die Admin-UI ist durch Login
+  und CSRF geschützt; ohne `KB_MCP_TOKEN` darf jeder lokale Prozess dennoch
+  `kb_ingest` auslösen. Port nicht öffentlich exponieren.
 - Keine automatische Migration Derby ↔ H2; H2-Backup ist `kb.zip`, der Restore-Drill fehlt.
 - Kein Scheduler im Container. Ingestion entweder über `kb_ingest` oder mit
   gestopptem Dienst über einen einmaligen `run`.

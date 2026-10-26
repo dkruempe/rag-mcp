@@ -44,7 +44,7 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 
 Der vertikale Pfad steht und ist gemessen:
 
-- **Persistenz:** Derby-Schema v2 (Chunk-Seitenbereiche) bleibt Default; **H2 2.3.232
+- **Persistenz:** Derby-Schema v3 (Chunk-Seitenbereiche, admin_job) bleibt Default; **H2 2.3.232
   optional** über `KB_DB_URL` / `--kb.db.url` (`jdbc:h2:file:…;AUTO_SERVER=TRUE`).
   `DatabaseBootstrap` erkennt das Produkt und nutzt für Spring Batch `schema-h2.sql`;
   das Anwendungsschema ist geteilt. Keine automatische Derby→H2-Datenmigration.
@@ -56,10 +56,11 @@ Der vertikale Pfad steht und ist gemessen:
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`;
   `kb_ingest` für Laufzeit-Ingestion im `serve`-JVM, standardmäßig deaktiviert.
 - **Belege:** Zeilenbereich plus bei PDFs `pages` (`from`/`to`), in der UI `S. 1764-1764`;
-  Schema v2 migriert bestehende v1-Datenbanken automatisch.
-- **UI:** read-only Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status,
-  Suche und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
-  Light/Dark-Theme und mobiler Navigation.
+  Schema v3 migriert bestehende v1/v2-Datenbanken automatisch.
+- **UI:** Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status, Suche
+  und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
+  Light/Dark-Theme und mobiler Navigation. Bei `KB_ADMIN_ENABLED=true` zusätzlich
+  `/admin` mit Login für Ingestion, Rebuild, Backup, Eval, Quellen und Preflight.
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
   Preflight/Preview; **Docker** (non-root, `/data`-Volume, Healthcheck) und
   **Gitea-Actions** für Build/Registry-Push ([docs/DOCKER.md](docs/DOCKER.md)).
@@ -318,7 +319,7 @@ mvn test
 mvn package
 ```
 
-372 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+387 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
