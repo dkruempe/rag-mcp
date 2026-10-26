@@ -91,8 +91,11 @@ public class PdfDocumentParser implements DocumentParser {
             int pageCount = pdf.getNumberOfPages();
 
             List<List<NormBlock>> pageBlocks;
+            Map<Integer, Integer> pageExtents = Map.of();
             if (pdfLayout) {
-                pageBlocks = layoutPageBlocks(pdf);
+                LayoutBlocks layout = layoutPageBlocks(pdf);
+                pageBlocks = layout.pages();
+                pageExtents = layout.pageExtents();
             } else {
                 List<String> pageTexts = new ArrayList<>(pageCount);
                 for (int page = 1; page <= pageCount; page++) {
@@ -106,7 +109,7 @@ public class PdfDocumentParser implements DocumentParser {
                 }
                 pageBlocks = pageBlocks(pageLines);
             }
-            List<NormSection> sections = buildSections(pdf, title, pageBlocks);
+            List<NormSection> sections = buildSections(pdf, title, pageBlocks, pageExtents);
 
             if (sections.stream().noneMatch(section -> !section.blocks().isEmpty())) {
                 throw new MalformedDocumentException("PDF contains no extractable text (scanned?)");
@@ -144,8 +147,12 @@ public class PdfDocumentParser implements DocumentParser {
     /**
      * Splits every page into paragraph blocks. Scanned pages keep an empty
      * block list so that the page numbering stays intact.
+     *
+     * <p>A merged table can span pages. It is stored on its first page, but
+     * the returned page extents remember the last page so that a {@code
+     * "Page N"} fallback section can still cite the whole table.</p>
      */
-    private List<List<NormBlock>> layoutPageBlocks(PDDocument pdf) throws IOException {
+    private LayoutBlocks layoutPageBlocks(PDDocument pdf) throws IOException {
         PdfLayoutExtractor extractor = new PdfLayoutExtractor();
         List<PdfPage> extractedPages = removeRepeatedHeaderFooterLines(extractor.extract(pdf), pdf);
         List<PdfBlock> blocks = extractor.classify(extractedPages);
@@ -153,6 +160,7 @@ public class PdfDocumentParser implements DocumentParser {
         for (int page = 1; page <= pdf.getNumberOfPages(); page++) {
             pages.add(List.of());
         }
+        Map<Integer, Integer> pageExtents = new HashMap<>();
         for (PdfBlock block : blocks) {
             int page = Math.max(1, Math.min(pages.size(), block.pageFrom()));
             List<NormBlock> pageBlocks = new ArrayList<>(pages.get(page - 1));
@@ -161,8 +169,14 @@ public class PdfDocumentParser implements DocumentParser {
                 pageBlocks.add(norm);
             }
             pages.set(page - 1, List.copyOf(pageBlocks));
+            if (block.kind() == PdfBlockKind.TABLE && block.pageTo() > page) {
+                pageExtents.merge(page, block.pageTo(), Math::max);
+            }
         }
-        return pages;
+        return new LayoutBlocks(List.copyOf(pages), Map.copyOf(pageExtents));
+    }
+
+    private record LayoutBlocks(List<List<NormBlock>> pages, Map<Integer, Integer> pageExtents) {
     }
 
     private static NormBlock toNormBlock(PdfBlock block) {
@@ -196,7 +210,8 @@ public class PdfDocumentParser implements DocumentParser {
     }
 
     private List<NormSection> buildSections(
-            PDDocument pdf, String title, List<List<NormBlock>> pageBlocks) {
+            PDDocument pdf, String title, List<List<NormBlock>> pageBlocks,
+            Map<Integer, Integer> pageExtents) {
 
         List<PdfOutlineParser.OutlineEntry> entries = PdfOutlineParser.readEntries(pdf);
         if (!entries.isEmpty()) {
@@ -206,18 +221,20 @@ public class PdfDocumentParser implements DocumentParser {
                 return outlineSections;
             }
         }
-        return pageSections(pageBlocks);
+        return pageSections(pageBlocks, pageExtents);
     }
 
     /** Fallback: one level-1 section per usable page. */
-    private List<NormSection> pageSections(List<List<NormBlock>> pageBlocks) {
+    private List<NormSection> pageSections(
+            List<List<NormBlock>> pageBlocks, Map<Integer, Integer> pageExtents) {
         List<NormSection> sections = new ArrayList<>();
         for (int page = 1; page <= pageBlocks.size(); page++) {
             List<NormBlock> blocks = pageBlocks.get(page - 1);
             if (blocks.isEmpty()) {
                 continue;
             }
-            sections.add(new NormSection(1, "Page " + page, "page-" + page, page, page, blocks));
+            int pageTo = Math.max(page, pageExtents.getOrDefault(page, page));
+            sections.add(new NormSection(1, "Page " + page, "page-" + page, page, pageTo, blocks));
         }
         return sections;
     }

@@ -68,6 +68,70 @@ class PdfLayoutExtractorTest {
     }
 
     @Test
+    void mergesTableAcrossPageBreakAndRemovesRepeatedHeaderAndContinuedCaption() throws IOException {
+        byte[] pdf = pdf(
+                page -> {
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 760,
+                            "Table 7. Options");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "Name");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720, "Value");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 380, 720, "Unit");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "Alpha");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 702, "1");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 380, 702, "kg");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "Beta");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 684, "2");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 380, 684, "m");
+                },
+                page -> {
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 760,
+                            "Table 7. Options (continued)");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "Name");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720, "Value");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 380, 720, "Unit");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "Gamma");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 702, "3");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 380, 702, "s");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "Delta");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 684, "4");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 380, 684, "s");
+                });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).filteredOn(block -> block.kind() == PdfBlockKind.TABLE).hasSize(1);
+        PdfBlock table = blocks.stream()
+                .filter(block -> block.kind() == PdfBlockKind.TABLE)
+                .findFirst()
+                .orElseThrow();
+        assertThat(table.pageFrom()).isEqualTo(1);
+        assertThat(table.pageTo()).isEqualTo(2);
+        assertThat(table.text())
+                .contains("Alpha")
+                .contains("Gamma")
+                .doesNotContain("continued");
+        assertThat(table.text().lines().filter(line -> line.contains("Name")).count())
+                .isEqualTo(1);
+        assertThat(blocks).filteredOn(block -> block.kind() == PdfBlockKind.CAPTION)
+                .extracting(PdfBlock::text)
+                .containsExactly("Table 7. Options");
+    }
+
+    @Test
+    void keepsUncertainRaggedPdfTextOutOfTables() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,
+                    "The first line mentions alpha and beta but is ordinary prose.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702,
+                    "The second line also stays prose and has no columns at all.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.TABLE);
+    }
+
+    @Test
     void keepsMonospacedCodeAsOneBlock() throws IOException {
         byte[] pdf = pdf(page -> {
             text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,

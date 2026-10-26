@@ -44,10 +44,12 @@ import java.util.stream.Collectors;
  *
  * <h2>Deliberate limits</h2>
  * <ul>
- *   <li>No cross-page block merging. Running headers/footers are not removed
- *       here: they stay in the model (usually as {@link PdfBlockKind#PROSE})
- *       so that {@code PdfDocumentParser} can detect and remove them before
- *       classification.</li>
+ *   <li>Cross-page merging is limited to tables: {@code PdfTableMerger} joins
+ *       TABLE fragments that a page break, a repeated header row or a
+ *       {@code "(continued)"} caption split. Running headers/footers are not
+ *       removed here: they stay in the model (usually as
+ *       {@link PdfBlockKind#PROSE}) so that {@code PdfDocumentParser} can
+ *       detect and remove them before classification.</li>
  *   <li>Lines are grouped purely by y. Two newspaper-style columns whose
  *       baselines coincide will therefore be joined into one line; the current
  *       parser's target manuals are single-column.</li>
@@ -533,7 +535,7 @@ public final class PdfLayoutExtractor {
                 index = proseEnd + 1;
             }
         }
-        return List.copyOf(blocks);
+        return PdfTableMerger.merge(blocks);
     }
 
     private static PdfBlock block(

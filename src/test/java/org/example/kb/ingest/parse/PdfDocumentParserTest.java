@@ -6,13 +6,17 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
 import org.example.kb.domain.norm.NormSection;
+import org.example.kb.ingest.ChunkDraft;
 import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.MalformedDocumentException;
 import org.example.kb.ingest.RawDocument;
 import org.example.kb.ingest.SourceConfig;
+import org.example.kb.ingest.chunk.StructureAwareChunker;
+import org.example.kb.config.KbProperties;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -209,6 +213,46 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void parsesMultiPageTableAsOneBlockAndOneTableChunk() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithMultiPageTable();
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/table.pdf"),
+                candidate("Memory Report"),
+                SourceConfig.defaults());
+
+        List<NormBlock> tables = doc.sections().stream()
+                .flatMap(section -> section.blocks().stream())
+                .filter(NormBlock.Table.class::isInstance)
+                .toList();
+        assertThat(tables).hasSize(1);
+        String tableText = tables.get(0).text();
+        assertThat(tableText)
+                .contains("MaxMemory")
+                .contains("CacheSize")
+                .contains("PageSize")
+                .contains("StackSize");
+        assertThat(tableText.lines().filter(line -> line.contains("Parameter")).count())
+                .isEqualTo(1);
+
+        NormSection firstSection = doc.sections().get(0);
+        assertThat(firstSection.heading()).isEqualTo("Page 1");
+        assertThat(firstSection.pageFrom()).isEqualTo(1);
+        assertThat(firstSection.pageTo()).isEqualTo(2);
+
+        List<ChunkDraft> chunks = new StructureAwareChunker(new KbProperties()).chunk(doc);
+        assertThat(chunks).filteredOn(chunk -> chunk.kind() == ChunkKind.TABLE)
+                .singleElement()
+                .satisfies(chunk -> {
+                    assertThat(chunk.text()).contains("MaxMemory").contains("StackSize");
+                    assertThat(chunk.pageFrom()).isEqualTo(1);
+                    assertThat(chunk.pageTo()).isEqualTo(2);
+                    assertThat(chunk.lineEnd() - chunk.lineStart() + 1).isEqualTo(5);
+                });
+    }
+
+    @Test
     void assignsTextAfterBlankPagesToTheCorrectOutlineSection() throws IOException {
         Path realPdf = Path.of("data/ibm/db2/db2_config_param_115.pdf");
         assumeTrue(Files.isRegularFile(realPdf), "IBM Db2 configuration parameters PDF not available");
@@ -344,6 +388,41 @@ class PdfDocumentParserTest {
                             ? "ACME Manual  " + printedPage
                             : "Chapter " + (i + 1) + ". Review Notes  " + printedPage;
                     drawLine(content, bodyFont, footer, 50, 40);
+                }
+            }
+            return save(document);
+        }
+    }
+
+    private static byte[] pdfWithMultiPageTable() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Memory Report");
+            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            for (int page = 1; page <= 2; page++) {
+                PDPage pdfPage = new PDPage(PDRectangle.A4);
+                document.addPage(pdfPage);
+                try (PDPageContentStream content = new PDPageContentStream(document, pdfPage)) {
+                    drawLine(content, font, page == 1
+                            ? "Table 1. Memory Settings"
+                            : "Table 1. Memory Settings (continued)", 50, 760);
+                    drawLine(content, font, "Parameter", 50, 720);
+                    drawLine(content, font, "Value", 220, 720);
+                    drawLine(content, font, "Default", 380, 720);
+                    if (page == 1) {
+                        drawLine(content, font, "MaxMemory", 50, 702);
+                        drawLine(content, font, "1024", 220, 702);
+                        drawLine(content, font, "MB", 380, 702);
+                        drawLine(content, font, "CacheSize", 50, 684);
+                        drawLine(content, font, "512", 220, 684);
+                        drawLine(content, font, "KB", 380, 684);
+                    } else {
+                        drawLine(content, font, "PageSize", 50, 702);
+                        drawLine(content, font, "2048", 220, 702);
+                        drawLine(content, font, "B", 380, 702);
+                        drawLine(content, font, "StackSize", 50, 684);
+                        drawLine(content, font, "4096", 220, 684);
+                        drawLine(content, font, "B", 380, 684);
+                    }
                 }
             }
             return save(document);

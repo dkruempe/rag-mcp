@@ -8,9 +8,9 @@ import java.util.Objects;
  * <p>{@code text} is the block payload: prose is joined with single spaces,
  * code and tables keep their line breaks, list items are prefixed with
  * {@code "- "}. {@code pageFrom}/{@code pageTo} are 1-based and describe the
- * page range the source lines came from; the current classifier never merges
- * blocks across pages, so the two values are equal in practice and the range
- * exists for a later integration step.</p>
+ * page range the source lines came from. Most blocks stay on one page; a
+ * {@link PdfBlockKind#TABLE} may span pages after {@code PdfTableMerger} joined
+ * fragments that were split by a page break.</p>
  *
  * @param kind     reconstructed block kind
  * @param text     block text, never {@code null}
