@@ -21,10 +21,10 @@ class RrfFusionTest {
     }
 
     @Test
-    void breaksTiesByChunkId() {
+    void keepsBm25OrderOnTies() {
         Map<Long, Double> fused = RrfFusion.fuse(List.of(9L), List.of(4L), 60);
 
-        assertThat(fused.keySet()).containsExactly(4L, 9L);
+        assertThat(fused.keySet()).containsExactly(9L, 4L);
     }
 
     @Test

@@ -220,7 +220,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "hybrid", null, null, null, 200),
+                    "lock table", 5, "hybrid", "db2", null, null, 200),
                     new float[] {0f, 1f, 0f});
 
             assertThat(result.mode()).isEqualTo("hybrid");
@@ -345,13 +345,37 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "hybrid", null, null, null, 200),
+                    "lock table", 5, "hybrid", "db2", null, null, 200),
                     new float[] {1f, 0f, 0f});
 
             // Chunk 10 wins BM25, but chunk 11 is the semantic heading match.
             assertThat(result.mode()).isEqualTo("hybrid");
             assertThat(result.hits()).extracting(hit -> hit.chunkId())
                     .startsWith(11L);
+        }
+    }
+
+    @Test
+    void mixedProductQueryDoesNotApplyIbmHeadingRerank() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunkWithHeadingVector(10L, 1L, "Spring Batch",
+                            "Spring Boot > Spring Batch",
+                            "spring batch jobs", "spring-boot",
+                            new float[] {0f, 0f, 1f}, new float[] {0f, 1f, 0f}),
+                    chunkWithHeadingVector(11L, 2L, "QMF batch",
+                            "z/OS > QMF batch execution",
+                            "batch execution", "zos",
+                            new float[] {1f, 0f, 0f}, new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "Spring Batch", 5, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            // BM25 rank 1 (Spring) and vector rank 1 (z/OS) tie in RRF. Without
+            // an explicit IBM product, the z/OS heading overlap must not lift it.
+            assertThat(result.hits()).extracting(hit -> hit.chunkId()).startsWith(10L);
         }
     }
 
@@ -370,7 +394,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "hybrid", null, null, null, 200),
+                    "lock table", 5, "hybrid", "db2", null, null, 200),
                     new float[] {1f, 0f, 0f});
 
             assertThat(result.hits()).extracting(hit -> hit.chunkId())

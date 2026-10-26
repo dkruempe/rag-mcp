@@ -260,8 +260,22 @@ class StructureAwareChunkerTest {
 
         List<ChunkDraft> codeAndTable = chunker.chunk(doc("Manual",
                 section(1, "Mix", code("code", null), table("| a |\n| - |"))));
-        assertThat(codeAndTable).hasSize(1);
-        assertThat(codeAndTable.get(0).kind()).isEqualTo(ChunkKind.PROSE);
+        assertThat(codeAndTable).hasSize(2);
+        assertThat(codeAndTable.get(0).kind()).isEqualTo(ChunkKind.CODE);
+        assertThat(codeAndTable.get(1).kind()).isEqualTo(ChunkKind.TABLE);
+    }
+
+    @Test
+    void keepsTablesStandaloneNextToProse() {
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("Manual",
+                section(1, "Table", prose("Intro"), table("| A | B |\n| --- | --- |\n| 1 | 2 |"),
+                        prose("Outro"))));
+
+        assertThat(chunks).hasSize(3);
+        assertThat(chunks.get(0).kind()).isEqualTo(ChunkKind.PROSE);
+        assertThat(chunks.get(1).kind()).isEqualTo(ChunkKind.TABLE);
+        assertThat(chunks.get(2).kind()).isEqualTo(ChunkKind.PROSE);
+        assertThat(chunks.get(1).text()).contains("| A | B |");
     }
 
     @Test

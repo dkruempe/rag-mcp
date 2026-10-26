@@ -271,6 +271,9 @@ public class LuceneSearchIndex implements SearchIndex {
                 break;
             }
             Document doc = storedFields.document(scoreDoc.doc);
+            if (!LuceneDocumentFactory.hasVectorWorthyText(doc.get(LuceneFields.BODY))) {
+                continue;
+            }
             long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
             if (capReached(perDocument, docId, request)) {
                 continue;
@@ -319,18 +322,31 @@ public class LuceneSearchIndex implements SearchIndex {
         List<Long> vectorOrder = new ArrayList<>();
         for (ScoreDoc scoreDoc : vector.scoreDocs) {
             Candidate candidate = candidate(storedFields, scoreDoc, null);
+            // A handful of PDF layout artefacts are one character long ("©") or
+            // contain only a date/number. Their tiny embedding is close to every
+            // query and would otherwise flood the fused ranking. They stay in
+            // BM25 (and in the citation store), but not in the vector branch.
+            if (!LuceneDocumentFactory.hasVectorWorthyText(
+                    candidate.document().get(LuceneFields.BODY))) {
+                continue;
+            }
             // Keep the BM25 candidate for snippets (it has query terms).
             byChunkId.putIfAbsent(candidate.chunkId(), candidate);
             vectorOrder.add(candidate.chunkId());
         }
 
+        // The heading signals were tuned on IBM manuals. Applying them to a
+        // mixed-product query gives IBM candidates a boost that Spring pages
+        // never receive, so "Spring Batch" could rank a z/OS batch chapter
+        // above the Spring Batch section. Restrict them to explicit IBM scope.
+        boolean ibmScope = LuceneQueryFactory.isIbmProduct(request.product());
         // Heading signal: exact cosine between the query and the stored heading
         // vector of every fused candidate. Storing the vector instead
         // of a KNN field avoids the global top-K cut, which would silently
         // withhold the heading score from candidates outside that cut.
         // Identifier queries stay on the exact-match path.
         Map<Long, Double> headingSimilarity = Map.of();
-        if (headingBranchEnabled() && identifiers.isEmpty()) {
+        if (ibmScope && headingBranchEnabled() && identifiers.isEmpty()) {
             Map<Long, Double> scores = new HashMap<>();
             for (Map.Entry<Long, Candidate> entry : byChunkId.entrySet()) {
                 if (!isIbmProduct(entry.getValue().document().get(LuceneFields.PRODUCT))) {
@@ -364,7 +380,7 @@ public class LuceneSearchIndex implements SearchIndex {
         // scores only grow, so the candidate set and the per-doc cap are intact.
         Map<Long, Double> reranked = new LinkedHashMap<>(fused.size());
         Map<Long, Double> headingScores = headingSimilarity;
-        boolean applyHeadingBoost = !headingScores.isEmpty() && headingWeight() > 0.0;
+        boolean applyHeadingBoost = ibmScope && !headingScores.isEmpty() && headingWeight() > 0.0;
         // Heading similarity is only trustworthy within one document: across
         // manuals the manual title dominates the embedding, within a manual the
         // heading path separates sibling sections. Normalising per document
@@ -387,13 +403,14 @@ public class LuceneSearchIndex implements SearchIndex {
         }
         for (Map.Entry<Long, Double> entry : fused.entrySet()) {
             Candidate candidate = byChunkId.get(entry.getKey());
-            double score = candidate == null
-                    ? entry.getValue()
-                    : HeadingTokenRerank.adjust(entry.getValue(),
-                            candidate.document().get(LuceneFields.PRODUCT),
-                            request.query(),
-                            candidate.document().get(LuceneFields.HEADING_PATH),
-                            properties.getSearch().isIdentifierBoost());
+            double score = entry.getValue();
+            if (ibmScope && candidate != null) {
+                score = HeadingTokenRerank.adjust(score,
+                        candidate.document().get(LuceneFields.PRODUCT),
+                        request.query(),
+                        candidate.document().get(LuceneFields.HEADING_PATH),
+                        properties.getSearch().isIdentifierBoost());
+            }
             if (applyHeadingBoost && candidate != null
                     && isIbmProduct(candidate.document().get(LuceneFields.PRODUCT))) {
                 double similarity = headingScores.getOrDefault(entry.getKey(), 0.0);

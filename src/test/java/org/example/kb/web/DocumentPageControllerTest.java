@@ -150,6 +150,74 @@ class DocumentPageControllerTest {
     }
 
     @Test
+    void rendersMarkdownTableChunksAsHtmlTables() throws Exception {
+        SectionRecord tableSection = new SectionRecord(12, 1, null, 3, 3, "Table", "table", 5, 6);
+        ChunkRecord tableChunk = new ChunkRecord(102, 1, 12L, 3,
+                "| Name | Value |\n| --- | --- |\n| A | 1 |", 12, "h3",
+                ChunkKind.TABLE, 30, 32);
+        SectionDetail detail = new SectionDetail(tableSection, List.of(tableChunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<div class=\"table-wrap\">");
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<th>Name</th>");
+        assertThat(html).contains("<th>Value</th>");
+        assertThat(html).contains("<td>A</td>");
+        assertThat(html).contains("<td>1</td>");
+        assertThat(html).doesNotContain("<p class=\"prose\">| Name | Value |");
+    }
+
+    @Test
+    void rendersPdfColumnTablesAsPreformattedText() throws Exception {
+        SectionRecord tableSection = new SectionRecord(12, 1, null, 3, 3, "Table", "table", 5, 6);
+        ChunkRecord tableChunk = new ChunkRecord(102, 1, 12L, 3,
+                "NAME        VALUE\nA           1", 12, "h3",
+                ChunkKind.TABLE, 30, 32);
+        SectionDetail detail = new SectionDetail(tableSection, List.of(tableChunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<pre class=\"table-block\">NAME        VALUE");
+    }
+
+    @Test
+    void rendersPdfColumnTablesAsTablesWhenHeaderIsClear() throws Exception {
+        SectionRecord tableSection = new SectionRecord(12, 1, null, 3, 3, "Table", "table", 5, 6);
+        ChunkRecord tableChunk = new ChunkRecord(102, 1, 12L, 3,
+                "Set #       Set name                        Supported\n"
+                        + "245        Test for request-to-send received                        Yes\n"
+                        + "246        Data mapping                        No", 12, "h3",
+                ChunkKind.TABLE, 30, 32);
+        SectionDetail detail = new SectionDetail(tableSection, List.of(tableChunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<th>Set #</th>");
+        assertThat(html).contains("<th>Set name</th>");
+        assertThat(html).contains("<td>245</td>");
+        assertThat(html).contains("<td>Test for request-to-send received</td>");
+        assertThat(html).contains("<td>Yes</td>");
+        assertThat(html).doesNotContain("<pre class=\"table-block\">");
+    }
+
+    @Test
     void selectedSectionRendersItsBodyAndPrevNextWithClampedBudget() throws Exception {
         DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, secondSection));
         DocumentDetail selected = new DocumentDetail(document, List.of(secondSection));

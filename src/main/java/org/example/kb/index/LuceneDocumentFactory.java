@@ -22,10 +22,11 @@ final class LuceneDocumentFactory {
         doc.add(new StringField(LuceneFields.ID, Long.toString(chunk.chunkId()), Field.Store.YES));
         doc.add(new StringField(LuceneFields.DOC_ID, Long.toString(chunk.docId()), Field.Store.YES));
         doc.add(new StringField(LuceneFields.URI, safe(chunk.uri()), Field.Store.YES));
+        String body = safe(chunk.body());
         doc.add(new TextField(LuceneFields.TITLE, safe(chunk.title()), Field.Store.YES));
         doc.add(new TextField(LuceneFields.HEADING_PATH, safe(chunk.headingPath()), Field.Store.YES));
-        doc.add(new TextField(LuceneFields.BODY, safe(chunk.body()), Field.Store.YES));
-        doc.add(new TextField(LuceneFields.BODY_STEMMED, safe(chunk.body()), Field.Store.NO));
+        doc.add(new TextField(LuceneFields.BODY, body, Field.Store.YES));
+        doc.add(new TextField(LuceneFields.BODY_STEMMED, body, Field.Store.NO));
         doc.add(new StringField(LuceneFields.PRODUCT, lower(chunk.product()), Field.Store.YES));
         doc.add(new StringField(LuceneFields.PRODUCT_VERSION, safe(chunk.productVersion()), Field.Store.YES));
         doc.add(new StringField(LuceneFields.SOURCE_KIND, safe(chunk.sourceKind()), Field.Store.YES));
@@ -42,15 +43,16 @@ final class LuceneDocumentFactory {
         }
 
         Set<String> identifiers = IdentifierExtractor.extract(
-                safe(chunk.title()) + " " + safe(chunk.headingPath()) + " " + safe(chunk.body()));
+                safe(chunk.title()) + " " + safe(chunk.headingPath()) + " " + body);
         for (String identifier : identifiers) {
             doc.add(new StringField(LuceneFields.IDENTIFIERS, identifier, Field.Store.NO));
         }
-        if (chunk.hasVector()) {
+        boolean vectorWorthy = hasVectorWorthyText(body);
+        if (chunk.hasVector() && vectorWorthy) {
             doc.add(new KnnFloatVectorField(LuceneFields.VECTOR, chunk.vector(),
                     VectorSimilarityFunction.COSINE));
         }
-        if (chunk.hasHeadingVector()) {
+        if (chunk.hasHeadingVector() && vectorWorthy) {
             // Stored, not indexed: heading similarity is computed exactly for
             // the ~100 fused candidates at query time. A KNN field would only
             // return the global top-K and silently miss candidates whose
@@ -60,6 +62,25 @@ final class LuceneDocumentFactory {
                     VectorCodec.encode(chunk.headingVector())));
         }
         return doc;
+    }
+
+    /**
+     * Very short PDF layout artefacts ("©", "5.6", dates) get an embedding that
+     * is close to every query. They are still searchable through BM25, but they
+     * must not enter the KNN branch: one such chunk at vector rank 1 is enough
+     * to displace a correct BM25 hit in RRF.
+     */
+    static boolean hasVectorWorthyText(String text) {
+        if (text == null) {
+            return false;
+        }
+        int letters = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (Character.isLetter(text.charAt(i)) && ++letters >= 2) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String safe(String value) {

@@ -55,11 +55,19 @@ Query
 ### Fusion und Reranking
 
 - **RRF:** `score = Σ w_i / (60 + rank_i)`; Default `w=1.0`, BM25 `w=5.0` für IBM.
+  Bei Gleichstand bleibt die BM25-Reihenfolge vor der Vektor-Reihenfolge; Chunk-IDs sind
+  kein Relevanzsignal.
 - **Heading-Token-Rerank:** `score *= 1 + |Query ∩ Heading| / |Query|`, IBM-only,
   englisch gestemmt, Identifier-Queries unverändert.
 - **Heading-Vektor-Rerank:** Kosinus Query ↔ gespeicherter Heading-Vektor, **pro Dokument**
   min-max-normalisiert, `score *= 1 + 3.0 · norm`, IBM-only. Der Vektor liegt als binäres
   `StoredField` in Lucene, damit jeder Kandidat exakt bewertet wird.
+- **Gemischte Queries:** Beide IBM-Heading-Signale laufen nur, wenn `product` selbst ein
+  IBM-Produkt ist. Ohne Produktfilter würde z. B. `Spring Batch` ein z/OS-Batch-Kapitel
+  gegen Spring-Seiten pushen, die den Boost nie erhalten.
+- **Vektor-Degeneration:** Chunks mit weniger als zwei Buchstaben (`©`, `5.6`, Datumszeilen)
+  bleiben per BM25 auffindbar, erhalten aber keinen Body-/Heading-Vektor. Ihr Mini-Embedding
+  ist sonst zu fast jeder Query ähnlich und verdrängt per RRF den korrekten BM25-Treffer.
 - **MMR:** `λ=0.9`, Relevanz aus dem Fusions-Score, Ähnlichkeit als Jaccard der Body-Token,
   Doc-Cap 2 (IBM produktbezogen 4). `λ=1.0` schaltet die Diversität ab.
 
@@ -256,6 +264,15 @@ keine Antworten.
 - `kb.ingest.drop-boilerplate` (Default `true`) ist produktbezogen; andere Quellen bleiben
   unverändert. Der Filter ändert den Text der verbleibenden Chunks nicht, der
   Embedding-Cache bleibt also gültig.
+
+**Tabellen.** AsciiDoc-Tabellen mit einer Zelle pro Zeile (`| Tag`, `| Description`) werden
+zu echten Markdown-Zeilen zusammengesetzt; die Spaltenzahl kommt aus `[cols=...]` oder aus
+der ersten Tabellenzeile. Der Chunker hält `TABLE`-Blöcke als eigene Chunks, damit der
+Dokumentleser sie als HTML-Tabelle rendern kann. PDF-Tabellen werden aus den
+spaltenweisen Leerzeichen heuristisch erkannt und als HTML-Tabelle ausgegeben, wenn eine
+klare Kopfzeile und eine dominante Spaltenzahl vorliegen; sonst bleibt der vorformatierte
+Block mit erhaltenen Spalten. Nach Parser-/Chunker-Änderungen ist ein Re-Ingest der
+betroffenen Quelle nötig; reines `rebuild-index` ändert den Text nicht.
 
 **Verworfen: reine Linien-Heuristiken.** Tabellen-, Code-, Listen- und Abschnitts-Splits
 nur anhand von Textzeilen wurden gemessen und zurückgenommen: Auf dem Db2-Subset fiel der

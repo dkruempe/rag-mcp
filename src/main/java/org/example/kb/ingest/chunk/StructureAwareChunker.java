@@ -190,6 +190,21 @@ public class StructureAwareChunker {
             for (Segment part : parts) {
                 int tokens = TokenCounter.count(part.text());
 
+                // A table is a structural unit. Merging it into surrounding
+                // prose turns the chunk kind into PROSE and the reader loses
+                // the table. Keep it standalone so the renderer can use a real
+                // <table> (or a preformatted fallback for PDF column text).
+                if (part.kind() == ChunkKind.TABLE) {
+                    if (current != null) {
+                        out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath,
+                                pageFrom, pageTo));
+                        current = null;
+                    }
+                    out.add(toDraft(new Accumulator(part), nextOrdinal++, sectionOrdinal,
+                            headingPath, pageFrom, pageTo));
+                    continue;
+                }
+
                 if (tokens > maxTokens) {
                     // Atomic block (or one long prose word): flush and emit alone.
                     if (current != null) {

@@ -102,6 +102,66 @@ class AsciiDocParserTest {
     }
 
     @Test
+    void parsesCellPerLineTablesWithColumnCount() {
+        String text = """
+                = Demo
+                == Table
+
+                [cols="2,5"]
+                |===
+                | ID | Description
+                | one
+                | First row
+                | two
+                | Second row
+                |===
+                """;
+
+        NormDoc doc = parser.parse(
+                new RawDocument(text.getBytes(StandardCharsets.UTF_8), "text/asciidoc",
+                        "file:///repo/docs/table.adoc"),
+                candidate(), config());
+
+        NormBlock.Table table = doc.sections().get(0).blocks().stream()
+                .filter(NormBlock.Table.class::isInstance)
+                .map(NormBlock.Table.class::cast)
+                .findFirst().orElseThrow();
+        assertThat(table.text()).isEqualTo("""
+                | ID | Description |
+                | --- | --- |
+                | one | First row |
+                | two | Second row |""");
+    }
+
+    @Test
+    void infersColumnsFromFirstTableLine() {
+        String text = """
+                = Demo
+                == Table
+
+                |===
+                | Tag | Description
+                | exception
+                | The simple class name of any exception.
+                |===
+                """;
+
+        NormDoc doc = parser.parse(
+                new RawDocument(text.getBytes(StandardCharsets.UTF_8), "text/asciidoc",
+                        "file:///repo/docs/table.adoc"),
+                candidate(), config());
+
+        NormBlock.Table table = doc.sections().get(0).blocks().stream()
+                .filter(NormBlock.Table.class::isInstance)
+                .map(NormBlock.Table.class::cast)
+                .findFirst().orElseThrow();
+        assertThat(table.text()).isEqualTo("""
+                | Tag | Description |
+                | --- | --- |
+                | exception | The simple class name of any exception. |""");
+    }
+
+    @Test
     void supportsAsciiDocMimeAndExtensions() {
         assertThat(parser.supports("text/asciidoc", "x")).isTrue();
         assertThat(parser.supports("text/asciidoc;charset=UTF-8", "x")).isTrue();

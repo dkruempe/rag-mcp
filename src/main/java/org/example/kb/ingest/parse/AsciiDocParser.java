@@ -68,6 +68,7 @@ public class AsciiDocParser implements DocumentParser {
 
         boolean inTable = false;
         List<String> tableLines = new ArrayList<>();
+        Integer pendingTableColumns = null;
 
         String pendingAnchor = null;
 
@@ -94,8 +95,9 @@ public class AsciiDocParser implements DocumentParser {
             }
             if (inTable) {
                 if (trimmed.startsWith("|===")) {
-                    builder.addTable(tableLines);
+                    builder.addTable(tableLines, pendingTableColumns);
                     tableLines.clear();
+                    pendingTableColumns = null;
                     inTable = false;
                 } else {
                     tableLines.add(rawLine);
@@ -161,6 +163,10 @@ public class AsciiDocParser implements DocumentParser {
                 continue;
             }
             if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                Integer columns = parseColumnCount(trimmed);
+                if (columns != null) {
+                    pendingTableColumns = columns;
+                }
                 continue; // block attribute (role, cols, options, ...)
             }
             if (isAttributeLine(trimmed) || isConditional(trimmed)) {
@@ -239,6 +245,21 @@ public class AsciiDocParser implements DocumentParser {
     private static boolean isConditional(String line) {
         return line.startsWith("ifdef::") || line.startsWith("ifndef::")
                 || line.startsWith("ifeval::") || line.startsWith("endif::");
+    }
+
+    private static Integer parseColumnCount(String attributeLine) {
+        Matcher matcher = Pattern.compile("\\bcols\\s*=\\s*[\"']([^\"']+)[\"']")
+                .matcher(attributeLine);
+        if (!matcher.find()) {
+            return null;
+        }
+        int columns = 0;
+        for (String part : matcher.group(1).split(",")) {
+            if (!part.isBlank()) {
+                columns++;
+            }
+        }
+        return columns > 0 ? columns : null;
     }
 
     static String cleanInline(String value) {
@@ -367,29 +388,15 @@ public class AsciiDocParser implements DocumentParser {
             }
         }
 
-        private void addTable(List<String> tableLines) {
-            List<List<String>> rows = new ArrayList<>();
-            for (String raw : tableLines) {
-                String line = raw.strip();
-                if (!line.contains("|")) {
-                    continue;
-                }
-                String[] parts = line.split("\\|", -1);
-                List<String> cells = new ArrayList<>();
-                for (String part : parts) {
-                    String cell = part.strip().replaceFirst("^\\d*\\+?[a-zA-Z]?\\|", "");
-                    if (!cell.isBlank()) {
-                        cells.add(cleanInline(cell));
-                    }
-                }
-                if (!cells.isEmpty()) {
-                    rows.add(cells);
-                }
-            }
+        private void addTable(List<String> tableLines, Integer requestedColumns) {
+            int columns = requestedColumns != null && requestedColumns > 0
+                    ? requestedColumns
+                    : inferColumns(tableLines);
+            List<List<String>> rows = parseTableRows(tableLines, columns);
             if (rows.isEmpty()) {
                 return;
             }
-            int columns = rows.stream().mapToInt(List::size).max().orElse(0);
+            columns = rows.stream().mapToInt(List::size).max().orElse(0);
             if (columns == 0) {
                 return;
             }
@@ -405,6 +412,103 @@ public class AsciiDocParser implements DocumentParser {
             }
             flushAll();
             blocks.add(new NormBlock.Table(markdown.toString().strip()));
+        }
+
+        /**
+         * AsciiDoc tables allow multiple cells on one line ({@code |A |B}) and
+         * one cell per line. The old line-by-line split treated every physical
+         * line as a row, so Spring's one-cell-per-line tables became a column
+         * of single-cell rows. This parser keeps a cell open across line breaks
+         * and only starts a new row when the column budget is full.
+         */
+        private static List<List<String>> parseTableRows(List<String> tableLines, int columns) {
+            List<List<String>> rows = new ArrayList<>();
+            List<String> row = new ArrayList<>();
+            StringBuilder cell = null;
+            int width = Math.max(1, columns);
+
+            for (String raw : tableLines) {
+                String line = raw.strip();
+                if (line.isEmpty()) {
+                    if (cell != null) {
+                        cell.append(' ');
+                    }
+                    continue;
+                }
+                List<Integer> bars = unescapedBars(line);
+                int position = 0;
+                for (int i = 0; i < bars.size(); i++) {
+                    int bar = bars.get(i);
+                    String segment = line.substring(position, bar);
+                    if (cell == null) {
+                        cell = new StringBuilder(stripCellSpecifier(segment));
+                    } else {
+                        cell.append(segment);
+                        row.add(cleanInline(cell.toString()));
+                        cell = null;
+                        if (row.size() >= width) {
+                            rows.add(row);
+                            row = new ArrayList<>();
+                        }
+                    }
+                    position = bar + 1;
+                    boolean lastBar = i == bars.size() - 1
+                            && line.substring(position).isBlank();
+                    if (cell == null && !lastBar) {
+                        cell = new StringBuilder();
+                    }
+                }
+                if (cell != null) {
+                    cell.append(line.substring(position));
+                } else if (position < line.length() && !row.isEmpty()) {
+                    int last = row.size() - 1;
+                    row.set(last, (row.get(last) + " " + line.substring(position)).strip());
+                }
+            }
+            if (cell != null) {
+                row.add(cleanInline(cell.toString()));
+            }
+            if (!row.isEmpty()) {
+                while (row.size() < width) {
+                    row.add("");
+                }
+                rows.add(row);
+            }
+            return rows;
+        }
+
+        private static int inferColumns(List<String> tableLines) {
+            for (String raw : tableLines) {
+                String line = raw.strip();
+                if (line.isEmpty() || !line.contains("|")) {
+                    continue;
+                }
+                int bars = unescapedBars(line).size();
+                if (line.endsWith("|")) {
+                    bars--;
+                }
+                return Math.max(1, bars);
+            }
+            return 1;
+        }
+
+        private static List<Integer> unescapedBars(String line) {
+            List<Integer> bars = new ArrayList<>();
+            for (int i = 0; i < line.length(); i++) {
+                if (line.charAt(i) == '|' && (i == 0 || line.charAt(i - 1) != '\\')) {
+                    bars.add(i);
+                }
+            }
+            return bars;
+        }
+
+        private static String stripCellSpecifier(String segment) {
+            String value = segment.strip();
+            if (value.matches("\\d+\\+?") || value.matches("\\.\\d+\\+?")
+                    || value.matches("[a-zA-Z]")) {
+                return "";
+            }
+            return value;
         }
 
         private static void appendRow(StringBuilder target, List<String> row, int columns) {

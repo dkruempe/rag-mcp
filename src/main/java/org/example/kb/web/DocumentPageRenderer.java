@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.SectionRecord;
@@ -259,9 +260,199 @@ public final class DocumentPageRenderer {
             html.append("<span class=\"chunk-kind\">")
                     .append(escapeLower(chunk.kind().name())).append("</span>\n");
         }
-        html.append("</div>\n")
-                .append("<p class=\"prose\">").append(PageChrome.escape(chunk.text()))
-                .append("</p>\n</div>\n");
+        html.append("</div>\n");
+        appendChunkBody(html, chunk);
+        html.append("</div>\n");
+    }
+
+    private static void appendChunkBody(StringBuilder html, ChunkRecord chunk) {
+        String text = chunk.text() == null ? "" : chunk.text();
+        if (chunk.kind() == ChunkKind.TABLE) {
+            appendTable(html, text);
+            return;
+        }
+        html.append("<p class=\"prose\">").append(PageChrome.escape(text)).append("</p>\n");
+    }
+
+    private static void appendTable(StringBuilder html, String text) {
+        List<List<String>> rows = markdownTable(text);
+        if (rows.isEmpty()) {
+            // PDF layout tables are space-aligned, not Markdown. Try the
+            // column heuristic; when it is not confident, keep the columns
+            // visible in a preformatted block instead of collapsing them.
+            rows = pdfTable(text);
+        }
+        if (rows.isEmpty()) {
+            html.append("<pre class=\"table-block\">").append(PageChrome.escape(text))
+                    .append("</pre>\n");
+            return;
+        }
+        int columns = rows.stream().mapToInt(List::size).max().orElse(1);
+        List<String> header = rows.get(0);
+        html.append("<div class=\"table-wrap\">\n")
+                .append("<table class=\"data-table\">\n")
+                .append("<thead><tr>\n");
+        for (int i = 0; i < columns; i++) {
+            html.append("<th>").append(PageChrome.escape(i < header.size() ? header.get(i) : ""))
+                    .append("</th>\n");
+        }
+        html.append("</tr></thead>\n");
+        if (rows.size() > 1) {
+            html.append("<tbody>\n");
+            for (int r = 1; r < rows.size(); r++) {
+                List<String> row = rows.get(r);
+                html.append("<tr>");
+                for (int i = 0; i < columns; i++) {
+                    html.append("<td>")
+                            .append(PageChrome.escape(i < row.size() ? row.get(i) : ""))
+                            .append("</td>");
+                }
+                html.append("</tr>\n");
+            }
+            html.append("</tbody>\n");
+        }
+        html.append("</table>\n</div>\n");
+    }
+
+    /**
+     * Parses the Markdown table that the parsers store for AsciiDoc/HTML
+     * tables. Returns an empty list for PDF column text, which the caller
+     * renders as preformatted text.
+     */
+    private static List<List<String>> markdownTable(String text) {
+        List<String> tableLines = new ArrayList<>();
+        for (String raw : (text == null ? "" : text).replace("\r\n", "\n").replace('\r', '\n')
+                .split("\n")) {
+            String line = raw.strip();
+            if (line.startsWith("|") && line.endsWith("|")) {
+                tableLines.add(line);
+            } else if (!tableLines.isEmpty()) {
+                break;
+            }
+        }
+        if (tableLines.size() < 2) {
+            return List.of();
+        }
+        List<List<String>> rows = new ArrayList<>();
+        boolean separatorSeen = false;
+        for (String line : tableLines) {
+            List<String> cells = splitTableRow(line);
+            if (!cells.isEmpty() && cells.stream().allMatch(DocumentPageRenderer::isSeparator)) {
+                separatorSeen = true;
+                continue;
+            }
+            rows.add(cells);
+        }
+        return separatorSeen && !rows.isEmpty() ? rows : List.of();
+    }
+
+    /**
+     * Conservative converter for PDF column text. The extractor separates cells
+     * with two or more spaces. We only build a table when one column count
+     * dominates and the first row looks like a header; otherwise the caller
+     * keeps the preformatted fallback.
+     */
+    private static List<List<String>> pdfTable(String text) {
+        List<String> lines = new ArrayList<>();
+        for (String raw : (text == null ? "" : text).replace("\r\n", "\n").replace('\r', '\n')
+                .split("\n")) {
+            String line = raw.stripTrailing();
+            if (!line.isBlank()) {
+                lines.add(line.strip());
+            }
+        }
+        if (lines.size() < 3) {
+            return List.of();
+        }
+
+        List<List<String>> rawRows = new ArrayList<>();
+        for (String line : lines) {
+            String[] parts = line.split("\\s{2,}");
+            if (parts.length < 2) {
+                return List.of();
+            }
+            rawRows.add(List.of(parts));
+        }
+
+        int mode = 0;
+        int best = 0;
+        for (List<String> row : rawRows) {
+            int count = 0;
+            for (List<String> other : rawRows) {
+                if (other.size() == row.size()) {
+                    count++;
+                }
+            }
+            if (count > best) {
+                best = count;
+                mode = row.size();
+            }
+        }
+        if (mode < 3 || best < Math.max(2, (int) Math.ceil(rawRows.size() * 0.6))) {
+            return List.of();
+        }
+        if (rawRows.get(0).size() != mode || !looksLikeHeader(rawRows.get(0))) {
+            return List.of();
+        }
+
+        List<List<String>> rows = new ArrayList<>();
+        rows.add(rawRows.get(0));
+        for (int i = 1; i < rawRows.size(); i++) {
+            List<String> row = rawRows.get(i);
+            if (row.size() == mode) {
+                rows.add(row);
+            } else if (row.size() < mode && !rows.isEmpty()) {
+                // Wrapped cell: append the fragment to the previous row's last cell.
+                List<String> last = new ArrayList<>(rows.get(rows.size() - 1));
+                int index = last.size() - 1;
+                last.set(index, (last.get(index) + " " + String.join(" ", row)).strip());
+                rows.set(rows.size() - 1, last);
+            } else {
+                return List.of();
+            }
+        }
+        return rows;
+    }
+
+    private static boolean looksLikeHeader(List<String> row) {
+        if (row.isEmpty()) {
+            return false;
+        }
+        String first = row.get(0).strip();
+        if (first.isEmpty() || Character.isDigit(first.charAt(0))) {
+            return false;
+        }
+        return first.chars().anyMatch(Character::isLetter);
+    }
+
+    private static List<String> splitTableRow(String line) {
+        String body = line.strip();
+        if (body.startsWith("|")) {
+            body = body.substring(1);
+        }
+        if (body.endsWith("|") && !body.endsWith("\\|")) {
+            body = body.substring(0, body.length() - 1);
+        }
+        List<String> cells = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (c == '\\' && i + 1 < body.length() && body.charAt(i + 1) == '|') {
+                cell.append('|');
+                i++;
+            } else if (c == '|') {
+                cells.add(cell.toString().strip());
+                cell.setLength(0);
+            } else {
+                cell.append(c);
+            }
+        }
+        cells.add(cell.toString().strip());
+        return cells;
+    }
+
+    private static boolean isSeparator(String cell) {
+        return cell.matches(":?-{3,}:?");
     }
 
     private static void appendSectionNav(StringBuilder html, DocumentRecord document,
