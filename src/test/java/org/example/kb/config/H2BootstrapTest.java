@@ -21,18 +21,18 @@ import org.junit.jupiter.api.Test;
 class H2BootstrapTest {
 
     @Test
-    void createsAppAndBatchTablesAndRecordsSchemaVersion2() throws Exception {
+    void createsAppAndBatchTablesAndRecordsSchemaVersion3() throws Exception {
         DataSource dataSource = memoryDatabase();
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
 
         assertThat(tableNames(dataSource)).contains(
                 "SOURCE", "DOCUMENT", "SECTION", "CHUNK", "EMBEDDING", "INDEX_STATE",
-                "QUERY_LOG", "TERM_ALIAS", "SKIPPED_ITEM", "SCHEMA_VERSION",
+                "QUERY_LOG", "TERM_ALIAS", "SKIPPED_ITEM", "ADMIN_JOB", "SCHEMA_VERSION",
                 "BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_STEP_EXECUTION",
                 "BATCH_STEP_EXECUTION_CONTEXT");
-        assertThat(schemaVersion(dataSource)).isEqualTo(2);
+        assertThat(schemaVersion(dataSource)).isEqualTo(3);
         assertThat(count(dataSource, "schema_version")).isEqualTo(1);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
         assertThat(count(dataSource, "term_alias")).isGreaterThan(100);
@@ -45,7 +45,7 @@ class H2BootstrapTest {
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
 
-        assertThat(schemaVersion(dataSource)).isEqualTo(2);
+        assertThat(schemaVersion(dataSource)).isEqualTo(3);
         assertThat(count(dataSource, "schema_version")).isEqualTo(1);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
     }

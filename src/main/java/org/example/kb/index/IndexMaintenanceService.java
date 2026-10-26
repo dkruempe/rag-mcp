@@ -123,6 +123,9 @@ public class IndexMaintenanceService {
             index.rebuild(consumer -> {
                 long after = 0;
                 while (true) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new IllegalStateException("Index rebuild cancelled");
+                    }
                     List<IndexedChunk> batch = chunks.findIndexableAfter(after, REBUILD_BATCH);
                     if (batch.isEmpty()) {
                         return;

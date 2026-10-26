@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * handler. The web slice starts no Derby, no Batch metadata and no server.
  */
 @WebMvcTest(controllers = StaticAssetsTest.AssetProbeController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class StaticAssetsTest {
 
     @Autowired

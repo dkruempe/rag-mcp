@@ -18,8 +18,11 @@ services:
       # Optional H2 backend. If the H2 support is not present in your build,
       # comment this line out to use the Derby default from application.yml.
       KB_DB_URL: "${KB_DB_URL:-jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE}"
-      # Enables the guarded MCP tool kb_ingest (runtime ingestion in this JVM).
+      # Enables the guarded MCP tool kb_ingest and the /admin UI.
       KB_ADMIN_ENABLED: "true"
+      KB_ADMIN_USER: "${KB_ADMIN_USER:-admin}"
+      # Required when admin is enabled. Use a long unique value.
+      KB_ADMIN_PASSWORD: "${KB_ADMIN_PASSWORD:?set KB_ADMIN_PASSWORD}"
       # Bind inside the container; the published port stays on loopback.
       KB_MCP_HOST: "0.0.0.0"
       # Empty means no bearer-token check. Set a long random value if the port

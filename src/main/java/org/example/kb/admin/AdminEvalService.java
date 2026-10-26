@@ -1,0 +1,120 @@
+package org.example.kb.admin;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.kb.config.KbProperties;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+/** Eval set allowlist and recent report summaries for the admin UI. */
+@Service
+@ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
+public class AdminEvalService {
+
+    public record EvalFile(String name) {
+    }
+
+    public record EvalRun(String name, String generatedAt, double recall, double mrr,
+            long p95Ms) {
+    }
+
+    private final AdminJobService jobs;
+    private final Path homeEval;
+    private final Path devEval = Path.of("src/test/resources/eval").toAbsolutePath().normalize();
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public AdminEvalService(KbProperties properties, AdminJobService jobs) {
+        this.jobs = jobs;
+        this.homeEval = Path.of(properties.getHome()).toAbsolutePath().normalize().resolve("eval");
+    }
+
+    public List<EvalFile> files() throws IOException {
+        List<EvalFile> result = new ArrayList<>();
+        addYaml(result, homeEval);
+        addYaml(result, devEval);
+        for (String name : List.of("questions.yaml", "questions-ibm.yaml",
+                "questions-ibm-chunking.yaml")) {
+            if (new ClassPathResource("eval/" + name).exists()
+                    && result.stream().noneMatch(item -> item.name().equals(name))) {
+                result.add(new EvalFile(name));
+            }
+        }
+        result.sort(Comparator.comparing(EvalFile::name));
+        return result;
+    }
+
+    public List<EvalRun> runs() throws IOException {
+        if (!Files.isDirectory(homeEval)) {
+            return List.of();
+        }
+        List<EvalRun> result = new ArrayList<>();
+        try (var stream = Files.list(homeEval)) {
+            for (Path path : stream.toList()) {
+                if (!Files.isDirectory(path) || !path.getFileName().toString().startsWith("admin-")) {
+                    continue;
+                }
+                Path report = path.resolve("eval-report.json");
+                if (!Files.isRegularFile(report)) {
+                    continue;
+                }
+                try {
+                    JsonNode node = mapper.readTree(report.toFile());
+                    result.add(new EvalRun(path.getFileName().toString(),
+                            node.path("generatedAt").asText(""),
+                            node.path("recallAtK").asDouble(0),
+                            node.path("mrrAtK").asDouble(0),
+                            node.path("p95LatencyMs").asLong(0)));
+                } catch (IOException ignored) {
+                    // Ignore a half-written report.
+                }
+            }
+        }
+        result.sort(Comparator.comparing(EvalRun::generatedAt).reversed());
+        return result;
+    }
+
+    public String report(String name) throws IOException {
+        if (name == null || !name.startsWith("admin-") || name.contains("/")
+                || name.contains("\\") || name.contains("..")) {
+            throw new IllegalArgumentException("Invalid eval run");
+        }
+        Path report = homeEval.resolve(name).resolve("eval-report.md");
+        if (!Files.isRegularFile(report)) {
+            throw new IllegalArgumentException("Report not found: " + name);
+        }
+        return Files.readString(report);
+    }
+
+    public AdminJob start(String file, String mode, int topK, boolean diagnostics, String user) {
+        return jobs.start(AdminJobType.EVAL, Map.of(
+                "file", file == null ? "" : file,
+                "mode", mode == null ? "hybrid" : mode,
+                "topK", Integer.toString(topK),
+                "diagnostics", Boolean.toString(diagnostics)), user);
+    }
+
+    private void addYaml(List<EvalFile> result, Path directory) throws IOException {
+        if (!Files.isDirectory(directory)) {
+            return;
+        }
+        try (var stream = Files.list(directory)) {
+            for (Path path : stream.toList()) {
+                String name = path.getFileName().toString();
+                if (Files.isRegularFile(path) && name.endsWith(".yaml")
+                        && result.stream().noneMatch(item -> item.name().equals(name))) {
+                    result.add(new EvalFile(name));
+                }
+            }
+        }
+        result.sort(Comparator.comparing(EvalFile::name));
+    }
+}

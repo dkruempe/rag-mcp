@@ -51,7 +51,7 @@ class PageRoutingTest {
                 "model", true, List.of()));
 
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(runtimeStatus, statsService, explorer, progress),
+                new DashboardPageController(runtimeStatus, statsService, explorer, progress, new org.example.kb.config.KbProperties()),
                 new StatusPageController(runtimeStatus, statsService)).build();
     }
 

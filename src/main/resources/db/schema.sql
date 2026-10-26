@@ -115,6 +115,26 @@ CREATE TABLE skipped_item (
   resolved      BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+-- Web-triggered admin job history. Spring Batch remains authoritative for ingest details.
+CREATE TABLE admin_job (
+  id              VARCHAR(36) NOT NULL PRIMARY KEY,
+  type            VARCHAR(32) NOT NULL,
+  status          VARCHAR(16) NOT NULL,
+  params_json     VARCHAR(4000),
+  message         VARCHAR(1000),
+  created_by      VARCHAR(200),
+  created_at      TIMESTAMP NOT NULL,
+  started_at      TIMESTAMP,
+  finished_at     TIMESTAMP,
+  execution_id    BIGINT,
+  processed       BIGINT NOT NULL DEFAULT 0,
+  total           BIGINT NOT NULL DEFAULT 0,
+  unit            VARCHAR(32),
+  rate_per_second DOUBLE NOT NULL DEFAULT 0,
+  eta_seconds     BIGINT,
+  detail          VARCHAR(2000)
+);
+
 -- Applied schema version. DatabaseBootstrap migrates older databases and fails fast on newer ones.
 CREATE TABLE schema_version (
   version       INT NOT NULL PRIMARY KEY,

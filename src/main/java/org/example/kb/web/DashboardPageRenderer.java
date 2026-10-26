@@ -37,6 +37,11 @@ public final class DashboardPageRenderer {
      */
     public static String render(RuntimeStatus status, KbStats stats, String statsError,
             List<JobRun> jobs, String jobsError, Snapshot progress) {
+        return render(status, stats, statsError, jobs, jobsError, progress, false);
+    }
+
+    public static String render(RuntimeStatus status, KbStats stats, String statsError,
+            List<JobRun> jobs, String jobsError, Snapshot progress, boolean adminEnabled) {
         List<JobRun> runs = jobs == null ? List.of() : jobs;
         StringBuilder html = new StringBuilder(10240);
         html.append(PageChrome.head("kb dashboard"));
@@ -49,7 +54,7 @@ public final class DashboardPageRenderer {
         appendMetrics(html, status, stats, statsError);
         appendSources(html, stats, statsError);
         appendJobs(html, runs, jobsError);
-        appendActions(html);
+        appendActions(html, adminEnabled);
 
         html.append("</main>\n");
         html.append(PageChrome.footer());
@@ -417,7 +422,7 @@ public final class DashboardPageRenderer {
         html.append("</section>\n");
     }
 
-    private static void appendActions(StringBuilder html) {
+    private static void appendActions(StringBuilder html, boolean adminEnabled) {
         html.append("<section class=\"card\" aria-labelledby=\"actions-title\">\n")
                 .append("<div class=\"card-header\">\n<div>\n")
                 .append("<h2 id=\"actions-title\">Quick actions</h2>\n")
@@ -436,8 +441,14 @@ public final class DashboardPageRenderer {
                 .append("<span class=\"action-card-title\">Documents</span>")
                 .append("<span class=\"action-card-desc\">Search hits open ")
                 .append("<code>/document/{id}</code>: a read-only view with stable line anchors ")
-                .append("and citations.</span></div>\n")
-                .append("</div>\n</section>\n");
+                .append("and citations.</span></div>\n");
+        if (adminEnabled) {
+            html.append("<a class=\"action-card\" href=\"/admin\">")
+                    .append("<span class=\"action-card-title\">Admin</span>")
+                    .append("<span class=\"action-card-desc\">Start ingest, rebuild, backup, ")
+                    .append("eval and preflight jobs.</span></a>\n");
+        }
+        html.append("</div>\n</section>\n");
     }
 
     private static String checkedAt(RuntimeStatus status) {

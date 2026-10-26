@@ -30,7 +30,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -104,6 +104,7 @@ public class DatabaseBootstrap implements InitializingBean {
             }
         }
         ensureSkippedItemTable(connection);
+        ensureAdminJobTable(connection);
 
         if (recorded == null) {
             // Pre-versioning databases still need the additive v2 columns.
@@ -115,7 +116,7 @@ public class DatabaseBootstrap implements InitializingBean {
 
         if (recorded < CURRENT_SCHEMA_VERSION) {
             migrateToV2(connection);
-            insertSchemaVersion(connection, "chunk page ranges");
+            insertSchemaVersion(connection, "chunk page ranges and admin jobs");
             log.info("Schema migrated from version {} to {}", recorded, CURRENT_SCHEMA_VERSION);
         }
     }
@@ -206,6 +207,36 @@ public class DatabaseBootstrap implements InitializingBean {
                       failed_at     TIMESTAMP NOT NULL,
                       retry_count   INT NOT NULL DEFAULT 0,
                       resolved      BOOLEAN NOT NULL DEFAULT FALSE
+                    )
+                    """);
+        }
+    }
+
+    /** Additive v3 table for web-triggered admin job history. */
+    private void ensureAdminJobTable(Connection connection) throws SQLException {
+        if (tableExists(connection, "ADMIN_JOB")) {
+            return;
+        }
+        log.info("Creating admin_job table");
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    CREATE TABLE admin_job (
+                      id              VARCHAR(36) NOT NULL PRIMARY KEY,
+                      type            VARCHAR(32) NOT NULL,
+                      status          VARCHAR(16) NOT NULL,
+                      params_json     VARCHAR(4000),
+                      message         VARCHAR(1000),
+                      created_by      VARCHAR(200),
+                      created_at      TIMESTAMP NOT NULL,
+                      started_at      TIMESTAMP,
+                      finished_at     TIMESTAMP,
+                      execution_id    BIGINT,
+                      processed       BIGINT NOT NULL DEFAULT 0,
+                      total           BIGINT NOT NULL DEFAULT 0,
+                      unit            VARCHAR(32),
+                      rate_per_second DOUBLE NOT NULL DEFAULT 0,
+                      eta_seconds     BIGINT,
+                      detail          VARCHAR(2000)
                     )
                     """);
         }

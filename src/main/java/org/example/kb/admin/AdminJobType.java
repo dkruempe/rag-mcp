@@ -1,0 +1,13 @@
+package org.example.kb.admin;
+
+/** All operations the web admin may start. */
+public enum AdminJobType {
+    INGEST,
+    REBUILD_INDEX,
+    BACKUP,
+    EVAL,
+    RETRY_FAILED,
+    PREFLIGHT,
+    PREVIEW,
+    SOURCE_TEST
+}

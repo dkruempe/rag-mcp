@@ -56,7 +56,7 @@ class DashboardPageControllerTest {
                 "", null, null, null, null, false));
         when(jobExplorerProvider.getIfAvailable()).thenReturn(jobExplorer);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(runtimeStatus, statsService, jobExplorerProvider, progress))
+                new DashboardPageController(runtimeStatus, statsService, jobExplorerProvider, progress, new org.example.kb.config.KbProperties()))
                 .build();
     }
 

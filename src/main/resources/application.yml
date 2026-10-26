@@ -118,7 +118,10 @@ kb:
     token: ${KB_MCP_TOKEN:}
     request-timeout-seconds: 30
   admin:
-    enabled: false
+    enabled: ${KB_ADMIN_ENABLED:false}
+    user: ${KB_ADMIN_USER:admin}
+    password: ${KB_ADMIN_PASSWORD:}
+    password-hash: ${KB_ADMIN_PASSWORD_HASH:}
   eval:
     file: ${KB_EVAL_FILE:src/test/resources/eval/questions.yaml}
     top-k: 10
@@ -133,6 +136,8 @@ spring:
     name: kb
   main:
     banner-mode: "off"
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   datasource:
     url: ${kb.db.url}
     # The driver is derived from the URL (Derby by default, H2 for jdbc:h2:),
@@ -157,6 +162,9 @@ server:
   address: ${kb.mcp.host}
   port: ${kb.mcp.port}
   shutdown: graceful
+  servlet:
+    session:
+      timeout: ${KB_SESSION_TIMEOUT:60m}
 
 management:
   endpoints:

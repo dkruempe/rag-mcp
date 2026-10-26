@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import org.example.kb.config.KbProperties;
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.progress.IngestProgressTracker;
@@ -36,13 +37,17 @@ public class DashboardPageController {
     private final StatsService stats;
     private final ObjectProvider<JobExplorer> jobExplorer;
     private final IngestProgressTracker progress;
+    private final boolean adminEnabled;
 
     public DashboardPageController(RuntimeStatusService runtimeStatus, StatsService stats,
-            ObjectProvider<JobExplorer> jobExplorer, IngestProgressTracker progress) {
+            ObjectProvider<JobExplorer> jobExplorer, IngestProgressTracker progress,
+            KbProperties properties) {
         this.runtimeStatus = runtimeStatus;
         this.stats = stats;
         this.jobExplorer = jobExplorer;
         this.progress = progress;
+        this.adminEnabled = properties != null && properties.getAdmin() != null
+                && properties.getAdmin().isEnabled();
     }
 
     @GetMapping(value = {"/", "/dashboard"}, produces = MediaType.TEXT_HTML_VALUE)
@@ -85,7 +90,7 @@ public class DashboardPageController {
             progressSnapshot = null;
         }
         return DashboardPageRenderer.render(status, snapshot, statsError, jobs, jobsError,
-                progressSnapshot);
+                progressSnapshot, adminEnabled);
     }
 
     @GetMapping(value = "/api/dashboard/progress", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -850,6 +850,9 @@ public class KbProperties {
 
     public static class Admin {
         private boolean enabled;
+        private String user = "admin";
+        private String password;
+        private String passwordHash;
 
         public boolean isEnabled() {
             return enabled;
@@ -858,6 +861,31 @@ public class KbProperties {
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
         }
+
+        public String getUser() {
+            return user;
+        }
+
+        public void setUser(String user) {
+            this.user = user;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public String getPasswordHash() {
+            return passwordHash;
+        }
+
+        public void setPasswordHash(String passwordHash) {
+            this.passwordHash = passwordHash;
+        }
+
     }
 
     public static class Eval {

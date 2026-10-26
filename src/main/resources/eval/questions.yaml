@@ -1,0 +1,284 @@
+# Gold-standard retrieval questions for the seed corpus.
+#
+# Run against a live index:
+#   java -jar target/kb.jar --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+#     --kb.mode=eval
+#
+# Rules:
+# - `source` must match the `name` of a registered kb.sources[] entry.
+# - Use exactly one of `external_id` (stable file path / page id) or `title_regex`.
+# - `heading_contains` is matched against the stored heading path, so a hit on the
+#   right page but in the wrong section does not count.
+# - Categories: identifier (exact keys/annotations), en-natural, de-paraphrase
+#   (German question over the English corpus). Keep the mix roughly balanced:
+#   it is what decides whether BM25 alone is sufficient.
+version: 1
+questions:
+  # --- identifier: exact configuration keys, annotations, type names ---------
+  - id: config-import
+    question: "How do I load an extra configuration file with spring.config.import?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/external-config.adoc
+    heading_contains: "Importing Additional Data"
+    must_contain_terms: ["spring.config.import"]
+
+  - id: profiles-active
+    question: "Which property activates a profile (spring.profiles.active)?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/profiles.adoc
+    heading_contains: "Adding Active Profiles"
+    must_contain_terms: ["spring.profiles.active"]
+
+  - id: lazy-init
+    question: "What does spring.main.lazy-initialization do?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/spring-application.adoc
+    heading_contains: "Lazy Initialization"
+    must_contain_terms: ["spring.main.lazy-initialization"]
+
+  - id: logging-group
+    question: "How do I define a logging.group for several packages?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/logging.adoc
+    heading_contains: "Log Groups"
+    must_contain_terms: ["logging.group"]
+
+  - id: cache-caffeine
+    question: "How do I use Caffeine as the cache provider?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/caching.adoc
+    heading_contains: "Caffeine"
+    must_contain_terms: ["Caffeine"]
+
+  - id: batch-startup
+    question: "How do I stop Spring Batch jobs from running at application startup?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/spring-batch.adoc
+    heading_contains: "Running Spring Batch Jobs on Startup"
+
+  - id: testcontainers-service-connection
+    question: "What does @ServiceConnection do for Testcontainers?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: testing/testcontainers.adoc
+    heading_contains: "Service Connections"
+    must_contain_terms: ["ServiceConnection"]
+
+  - id: actuator-exposure
+    question: "Which property controls management.endpoints.web.exposure.include?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: actuator/endpoints.adoc
+    heading_contains: "Exposing Endpoints"
+    must_contain_terms: ["management.endpoints.web.exposure.include"]
+
+  - id: http-interface
+    question: "How do I declare an HTTP client with @HttpExchange?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/rest-client.adoc
+    heading_contains: "HTTP Service Interface Clients"
+    must_contain_terms: ["HttpExchange"]
+
+  - id: kafka-template
+    question: "How do I send a Kafka message with KafkaTemplate?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: messaging/kafka.adoc
+    heading_contains: "Sending a Message"
+    must_contain_terms: ["KafkaTemplate"]
+
+  # --- en-natural: English paraphrase, no exact identifier -------------------
+  - id: config-tree
+    question: "How can I read configuration values from a directory tree?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/external-config.adoc
+    heading_contains: "Using Configuration Trees"
+    must_contain_terms: ["configtree"]
+
+  - id: profile-specific-files
+    question: "How do profile-specific application files work?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/external-config.adoc
+    heading_contains: "Profile Specific Files"
+
+  - id: logging-to-file
+    question: "How do I write logs to a file instead of only the console?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/logging.adoc
+    heading_contains: "File Output"
+    must_contain_terms: ["logging.file.name"]
+
+  - id: structured-logging
+    question: "How do I enable JSON structured logging in the Elastic Common Schema format?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/logging.adoc
+    heading_contains: "Structured Logging"
+    must_contain_terms: ["logging.structured.format"]
+
+  - id: custom-banner
+    question: "How do I replace the Spring Boot startup banner with my own?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/spring-application.adoc
+    heading_contains: "Customizing the Banner"
+    must_contain_terms: ["banner.txt"]
+
+  - id: application-arguments
+    question: "How do I access the command-line arguments in a Spring Boot application?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/spring-application.adoc
+    heading_contains: "Accessing Application Arguments"
+    must_contain_terms: ["ApplicationArguments"]
+
+  - id: jdbc-client
+    question: "How do I query a database with JdbcClient?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: data/sql.adoc
+    heading_contains: "Using JdbcClient"
+    must_contain_terms: ["JdbcClient"]
+
+  - id: jta-transactions
+    question: "How do I use distributed transactions with JTA?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/jta.adoc
+    heading_contains: "Distributed Transactions With JTA"
+    must_contain_terms: ["JTA"]
+
+  - id: testcontainers-junit
+    question: "How do I manage the Testcontainers lifecycle with the JUnit extension?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: testing/testcontainers.adoc
+    heading_contains: "Using the JUnit Extension"
+    must_contain_terms: ["Testcontainers"]
+
+  - id: metrics-registry
+    question: "How do I disable one metrics registry while keeping the others?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: actuator/metrics.adoc
+    heading_contains: "Getting Started"
+    must_contain_terms: ["MeterRegistry"]
+
+  # --- de-paraphrase: German question over the English corpus ----------------
+  - id: de-placeholders
+    question: "Wie funktionieren Platzhalter wie ${...} in Konfigurationswerten?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/external-config.adoc
+    heading_contains: "Property Placeholders"
+
+  - id: de-programmatic-profiles
+    question: "Wie setze ich aktive Profile programmatisch?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/profiles.adoc
+    heading_contains: "Programmatically Setting Profiles"
+    must_contain_terms: ["setAdditionalProfiles"]
+
+  - id: de-log-rotation
+    question: "Wie konfiguriere ich die Rotation von Logdateien mit Logback?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/logging.adoc
+    heading_contains: "File Rotation"
+    must_contain_terms: ["logging.logback.rollingpolicy"]
+
+  - id: de-aop-proxies
+    question: "Wie lege ich fest, ob Spring AOP JDK- oder CGLIB-Proxies verwendet?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/aop.adoc
+    heading_contains: "Aspect-Oriented Programming"
+    must_contain_terms: ["proxy-target-class"]
+
+  - id: de-method-validation
+    question: "Wie aktiviere ich die Validierung von Methodenparametern mit Bean Validation?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/validation.adoc
+    heading_contains: "Validation"
+    must_contain_terms: ["Validated"]
+
+  - id: de-websockets
+    question: "Wie aktiviert Spring Boot WebSocket-Unterstützung für Tomcat?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: messaging/websockets.adoc
+    heading_contains: "WebSockets"
+    must_contain_terms: ["WebSocket"]
+
+  - id: de-graceful-shutdown
+    question: "Wie aktiviere ich das kontrollierte Herunterfahren des Servers?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: web/graceful-shutdown.adoc
+    heading_contains: "Graceful Shutdown"
+    must_contain_terms: ["server.shutdown"]
+
+  - id: de-ssl-keystore
+    question: "Wie konfiguriere ich HTTPS mit einem Java-KeyStore?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/ssl.adoc
+    heading_contains: "Configuring SSL With Java KeyStore Files"
+
+  - id: de-devtools-restart
+    question: "Wie funktioniert der automatische Neustart mit Spring Boot DevTools?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: using/devtools.adoc
+    heading_contains: "Automatic Restart"
+    must_contain_terms: ["spring-boot-devtools"]
+
+  - id: de-scheduling-pool
+    question: "Wie passe ich den Thread-Pool für geplante Aufgaben an?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/task-execution-and-scheduling.adoc
+    heading_contains: "Task Execution and Scheduling"
+    must_contain_terms: ["spring.task.scheduling"]
