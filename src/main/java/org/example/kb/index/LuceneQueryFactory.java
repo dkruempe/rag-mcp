@@ -47,9 +47,10 @@ final class LuceneQueryFactory {
     private static final Pattern CICS_COMMAND_IDENTIFIER =
             Pattern.compile("^exec\\s+cics\\s+\\S", Pattern.CASE_INSENSITIVE);
 
-    /** Uppercase option after an uppercase command, e.g. RETURN IMMEDIATE. */
+    /** Option after a command, e.g. RETURN IMMEDIATE, in any letter case. */
     private static final Pattern CICS_OPTION_IDENTIFIER =
-            Pattern.compile("\\bEXEC\\s+CICS\\s+[A-Z]+\\s+[A-Z]+\\b");
+            Pattern.compile("\\bEXEC\\s+CICS\\s+[A-Z]+\\s+[A-Z]+\\b",
+                    Pattern.CASE_INSENSITIVE);
 
     private final Analyzer analyzer;
     private final KbProperties.Search config;

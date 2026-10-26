@@ -72,6 +72,21 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void cicsOptionDetectionIsCaseInsensitive() throws IOException {
+        for (String question : List.of(
+                "What is the EXEC CICS GETMAIN SHARED command for?",
+                "What is the exec cics getmain shared command for?",
+                "What is the ExEc CiCs GeTmAiN ShArEd command for?")) {
+            Query query = factory.build(request(question, "cics"), QueryParser.Operator.OR);
+            BooleanClause identifier = identifierClause(query, "exec cics getmain");
+            assertThat(identifier).isNotNull();
+            assertThat(identifier.occur()).isEqualTo(BooleanClause.Occur.SHOULD);
+            assertThat(identifierTerms(factory.vectorFilter(
+                    request(question, "cics"), IdentifierExtractor.extract(question)))).isEmpty();
+        }
+    }
+
+    @Test
     void bareCicsCommandIdentifiersRemainRequired() throws IOException {
         Query query = factory.build(
                 request("How do I return control with a COMMAREA using EXEC CICS RETURN?", "cics"),
