@@ -101,7 +101,10 @@ dieser Variante).
 ## Voraussetzungen und Grenzen
 
 - **Derby only.** H2-Bundles werden abgelehnt. Der Export kann H2 zwar
-  erzeugen, `apply-import` prüft aber `dbProduct=derby`.
+  erzeugen, `apply-import` prüft aber `dbProduct=derby`. Die mitgelieferte
+  `docker-compose.yml` nutzt deshalb **Derby als Default**. Läuft das Ziel
+  dennoch auf H2, zeigt `/admin/import` eine Warnung und deaktiviert den
+  Upload; `KB_DB_URL` auf Derby stellen und neu starten.
 - **Schema-Version:** Bundle-Schema <= Schema des Prod-Jars. Bei einem
   Schema-Upgrade zuerst das neue Jar deployen, dann importieren.
 - **Modell:** Die Embeddings sind in der DB. Für Hybrid-Suche muss das

@@ -11,7 +11,8 @@ final class AdminImportPageRenderer {
     }
 
     static String render(List<AdminImportService.Bundle> bundles,
-            AdminImportService.Result result, String pendingId, long maxBytes, String user,
+            AdminImportService.Result result, String pendingId, long maxBytes,
+            String targetDatabase, boolean targetSupportsDerby, String user,
             String csrf, String message, String error) {
         StringBuilder html = new StringBuilder(16384);
         html.append(AdminPageChrome.head("kb admin import"));
@@ -34,21 +35,31 @@ final class AdminImportPageRenderer {
                     + " is pending. Restart the container to apply it: "
                     + "docker compose restart kb");
         }
+        if (!targetSupportsDerby) {
+            callout(html, "callout-danger", "Target database is " + targetDatabase
+                    + ". The backup import supports Derby only. Set KB_DB_URL to a Derby URL "
+                    + "and restart before uploading a bundle.");
+        }
 
         html.append("<section class=\"card\"><div class=\"card-header\"><div>")
                 .append("<h2>Upload bundle</h2><p class=\"card-subtitle\">")
                 .append("ZIP with manifest.json and derby/kb from ")
                 .append("<code>--kb.mode=export</code>. Maximum size: ")
-                .append(bytes(maxBytes)).append(".</p></div></div>\n")
-                .append("<form method=\"post\" action=\"/admin/import\" ")
-                .append("enctype=\"multipart/form-data\" class=\"admin-form\">\n");
-        hidden(html, csrf);
-        html.append("<label class=\"field\">Backup ZIP")
-                .append("<input type=\"file\" name=\"file\" accept=\".zip,application/zip\" required>")
-                .append("</label>\n")
-                .append("<button type=\"submit\">Upload and validate</button>\n")
-                .append("</form>\n")
-                .append("<p class=\"metric-hint\">The upload only validates the manifest and ")
+                .append(bytes(maxBytes)).append(". Target: ")
+                .append(PageChrome.escape(targetDatabase)).append(".</p></div></div>\n");
+        if (targetSupportsDerby) {
+            html.append("<form method=\"post\" action=\"/admin/import\" ")
+                    .append("enctype=\"multipart/form-data\" class=\"admin-form\">\n");
+            hidden(html, csrf);
+            html.append("<label class=\"field\">Backup ZIP")
+                    .append("<input type=\"file\" name=\"file\" accept=\".zip,application/zip\" required>")
+                    .append("</label>\n")
+                    .append("<button type=\"submit\">Upload and validate</button>\n")
+                    .append("</form>\n");
+        } else {
+            html.append("<p class=\"empty-state\">Upload disabled for this database backend.</p>\n");
+        }
+        html.append("<p class=\"metric-hint\">The upload only validates the manifest and ")
                 .append("stores the file. It does not touch Derby or Lucene.</p>\n")
                 .append("<p class=\"metric-hint\">This GUI cannot restart its own container ")
                 .append("and no Docker socket is mounted. Use Docker Desktop or ")
@@ -85,7 +96,7 @@ final class AdminImportPageRenderer {
                         .append(manifest == null ? "?" : counts(manifest.counts()))
                         .append("</td><td>").append(PageChrome.badge(bundle.status()))
                         .append("</td><td class=\"nowrap\">");
-                if (!"PENDING".equals(bundle.status())) {
+                if (targetSupportsDerby && !"PENDING".equals(bundle.status())) {
                     form(html, "/admin/import/" + bundle.id() + "/pending", csrf,
                             "Apply on next restart", "button-link");
                 }

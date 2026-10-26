@@ -90,6 +90,16 @@ Code-Fragen wäre ein Include-Resolver oder Asciidoctor nötig.
 
 IBM-PDFs lassen sich mit `scripts/download-ibm-manuals.sh all` (oder `db2`, `cobol`,
 `cics`, `zos`) nach `data/ibm/<produkt>/` laden und als `PDF_DIR` registrieren.
+Für den Docker-Dokumentordner:
+
+```bash
+KB_HOME=./documents scripts/download-ibm-manuals.sh all
+```
+
+Das `zos`-Set enthält jetzt auch **Db2 12 for z/OS Codes** (SQLCODE-Katalog mit
+`-904`, `-911`, `-913`, …). Ein Sidecar
+`db2z_12_codesbook.pdf.meta.json` taggt es als `product=db2`, `version=12`, damit
+die Suche mit `product=db2` es findet; der Titel bleibt „Db2 12 for z/OS Codes“.
 
 **Docker:** Host-Ordner read-only einbinden und den **Containerpfad** als `baseUri`
 verwenden:

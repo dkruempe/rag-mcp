@@ -61,6 +61,20 @@ class AdminImportServiceTest {
     }
 
     @Test
+    void rejectsImportWhenTargetIsH2() throws Exception {
+        KbProperties h2 = new KbProperties();
+        h2.setHome(home.toString());
+        h2.getDb().setUrl("jdbc:h2:mem:import-test;DB_CLOSE_DELAY=-1");
+        AdminImportService service = new AdminImportService(h2, new AdminAudit());
+
+        assertThat(service.targetSupportsDerbyImport()).isFalse();
+        assertThat(service.targetDatabaseLabel()).isEqualTo("H2");
+        assertThatThrownBy(() -> service.store(upload(validZip()), "admin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Derby only");
+    }
+
+    @Test
     void deletesNonPendingBundle() throws Exception {
         AdminImportService service = service();
         AdminImportService.Bundle bundle = service.store(upload(validZip()), "admin");

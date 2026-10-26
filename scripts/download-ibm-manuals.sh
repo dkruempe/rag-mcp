@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Downloads public IBM manuals (PDF) into ${KB_HOME:-./data}/ibm/<set>/.
 # Usage: scripts/download-ibm-manuals.sh [all|db2|cobol|cics|zos]
+# Docker/host documents: KB_HOME=./documents scripts/download-ibm-manuals.sh all
 # These files are IBM copyrighted; keep them internal and respect the license.
 set -euo pipefail
 
@@ -29,6 +30,13 @@ fetch() {
   echo "fetch  $set/$name"
   curl -fL --retry 3 --retry-delay 3 -o "$target.part" "$url"
   mv "$target.part" "$target"
+}
+
+meta() {
+  local set="$1" name="$2" json="$3"
+  local dir="$BASE/$set"
+  mkdir -p "$dir"
+  printf '%s\n' "$json" > "$dir/$name.meta.json"
 }
 
 case "$SET" in
@@ -72,6 +80,11 @@ case "$SET" in
       "https://www.redbooks.ibm.com/redbooks/pdfs/sg248067.pdf"
     ;;&
   all|zos)
+    # SQLCODE/SQLSTATE catalog: contains the -904, -911, -913, ... descriptions.
+    fetch zos db2z_12_codesbook.pdf \
+      "https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_codesbook.pdf"
+    meta zos db2z_12_codesbook.pdf \
+      '{"title":"Db2 12 for z/OS Codes","product":"db2","version":"12","lang":"en"}'
     fetch zos zos_program_management_advanced.pdf \
       "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab200_v3r1.pdf"
     fetch zos zos_basics.pdf \

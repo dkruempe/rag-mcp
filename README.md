@@ -76,7 +76,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
   Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
   Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
-- **Tests:** 446, 0 Fehler.
+- **Tests:** 447, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -141,14 +141,15 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:8080/actuator/health
 ```
 
-Compose nutzt ein `kb-data:/data`-Volume, H2 als Container-Default
-(`KB_DB_URL=jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE`), `KB_ADMIN_ENABLED=true` und
-bindet den Host-Port nur auf Loopback. Lokale PDFs/HTMLs liegen in `./documents`
-und werden read-only als `/documents` eingebunden; Quellen nutzen dann
-`baseUri: /documents/...`. Ohne `KB_ADMIN_PASSWORD` bricht Compose bewusst ab.
-Ohne `KB_DB_URL` greift Derby. Das Image enthält kein ONNX-Modell; Keyword-Suche
-läuft sofort. Ein Container pro Volume, weil Lucene nur einen Schreiber hat.
-Backup und Gitea-Registry: [docs/DOCKER.md](docs/DOCKER.md).
+Compose nutzt ein `kb-data:/data`-Volume und **Derby als Container-Default**
+(`KB_DB_URL=jdbc:derby:/data/derby/kb;create=true`), weil nur Derby vom
+Dev→Prod-Backup-Import unterstützt wird. H2 bleibt optional über `KB_DB_URL`.
+`KB_ADMIN_ENABLED=true`, Host-Port nur auf Loopback. Lokale PDFs/HTMLs liegen in
+`./documents` und werden read-only als `/documents` eingebunden; Quellen nutzen
+dann `baseUri: /documents/...`. Ohne `KB_ADMIN_PASSWORD` bricht Compose bewusst
+ab. Das Image enthält kein ONNX-Modell; Keyword-Suche läuft sofort. Ein Container
+pro Volume, weil Lucene nur einen Schreiber hat. Backup und Gitea-Registry:
+[docs/DOCKER.md](docs/DOCKER.md).
 
 ## Quellen
 
@@ -325,7 +326,7 @@ mvn test
 mvn package
 ```
 
-446 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+447 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

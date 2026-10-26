@@ -31,7 +31,8 @@ public class AdminImportController {
             @ModelAttribute("adminMessage") String message,
             @ModelAttribute("adminError") String error) throws IOException {
         return AdminImportPageRenderer.render(imports.list(), imports.lastResult(),
-                imports.pendingId(), imports.maxBytes(), user(authentication),
+                imports.pendingId(), imports.maxBytes(), imports.targetDatabaseLabel(),
+                imports.targetSupportsDerbyImport(), user(authentication),
                 csrfToken.getToken(), message, error);
     }
 

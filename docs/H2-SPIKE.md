@@ -95,5 +95,6 @@ H2 hilft nur bei:
 - **H2-`AUTO_SERVER`:** DB-Mehrprozesse sind möglich; Lucene bleibt Single-Writer, der
   Instanz-Lock bleibt. Ein Mehrprozess-Betrieb ohne Lucene-Schreibzugriff ist nicht
   dokumentiert/getestet.
-- **Docker-Image:** H2 ist Compose-Default; der lokale Image-Build ist mangels
-  `docker.sock`-Recht offen. Lucene bleibt im selben Container.
+- **Docker-Image:** Derby ist Compose-Default (import-kompatibel); H2 bleibt optional
+  über `KB_DB_URL`. Der lokale Image-Build ist mangels `docker.sock`-Recht offen.
+  Lucene bleibt im selben Container.

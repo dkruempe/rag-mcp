@@ -104,6 +104,15 @@ Fertige Vorlage: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-doc
 Der Container braucht nur Leserechte; `chown 10001:10001` ist für `/documents`
 nicht nötig, solange die Dateien für andere lesbar sind (`0644`).
 
+PDFs direkt in den Host-Ordner laden:
+
+```bash
+KB_HOME=./documents scripts/download-ibm-manuals.sh all
+```
+
+Das `zos`-Set enthält den SQLCODE-Katalog **Db2 12 for z/OS Codes**; das
+Sidecar taggt ihn als `product=db2`, damit `product=db2` ihn findet.
+
 Der Entrypoint legt `derby/`, `h2/`, `lucene/`, `raw/`, `logs/`, `backup/` und `models/`
 unter `KB_HOME` an, setzt `KB_MODE` auf `serve`, gibt einmal die effektive DB-URL auf
 `stderr` aus und ersetzt sich per `exec` durch Java. `KB_LOG_DB_URL=false` unterdrückt
@@ -165,7 +174,7 @@ docker compose down -v       # löscht auch alle Daten inkl. Backup, bewusst!
 | `KB_ADMIN_PASSWORD` | Pflicht, wenn Admin aktiv ist (`:?`-Interpolation) |
 | `KB_ADMIN_PASSWORD_HASH` | optional BCrypt; bei gesetztem Hash gewinnt dieser |
 | `KB_SESSION_TIMEOUT` | `${KB_SESSION_TIMEOUT:-60m}` |
-| `KB_DB_URL` | H2-Datei unter `/data/h2/kb` |
+| `KB_DB_URL` | Derby unter `/data/derby/kb` (Default); H2 optional |
 | `KB_MCP_TOKEN` | leer = keine Token-Prüfung |
 | `restart` | `unless-stopped` |
 | Healthcheck | `curl -fsS /actuator/health`, Intervall 30 s, Startphase 120 s |
@@ -200,7 +209,19 @@ hat Vorrang; Compose verlangt trotzdem `KB_ADMIN_PASSWORD`, weil die
 `KB_DB_URL` wählt das Backend. Die Anwendung mappt die Umgebungsvariable auf
 `kb.db.url`; ohne gesetzte Variable gilt der Default aus `application.yml` (Derby).
 
-**H2 (Compose-Default):**
+**Derby (Compose-Default, Import-kompatibel):**
+
+```bash
+KB_DB_URL='jdbc:derby:/data/derby/kb;create=true'
+```
+
+- Das ist der Default in `docker-compose.yml`.
+- Nur Derby-Bundles werden vom Dev→Prod-Import unterstützt
+  ([SYNC.md](SYNC.md)).
+- Ein leeres `KB_DB_URL=` wird vom Entrypoint als unset behandelt; dann greift
+  derselbe Derby-Default.
+
+**H2 (optional, nicht import-kompatibel):**
 
 ```bash
 KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
@@ -208,21 +229,11 @@ KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
 
 - Eine Datei unter dem Volume, `AUTO_SERVER=TRUE` erlaubt externen DB-Zugriff.
 - Die H2-Unterstützung ist im Build enthalten (H2 2.3.232, Treiber, geteiltes Schema,
-  `DatabaseBootstrap`-Erkennung, `BACKUP TO`). Derby bleibt Fallback.
+  `DatabaseBootstrap`-Erkennung, `BACKUP TO`).
 - H2 braucht ein leeres/frisches `/data`; es gibt keine Derby→H2-Datenmigration, und
   Benutzer/Passwort sind derzeit leer.
-
-**Derby (Fallback, funktioniert mit jedem Stand):**
-
-In `docker-compose.yml` die Zeile `KB_DB_URL` auskommentieren oder entfernen. Dann greift:
-
-```
-jdbc:derby:/data/derby/kb;create=true
-```
-
-Alternativ beim Einzelcontainer die Variable einfach weglassen. Ein nachträgliches
-Setzen von `KB_DB_URL=` (leer) ist **kein** gültiger Fallback, weil die leere
-Property den Default überschreibt.
+- **Import-GUI:** Bei H2 zeigt `/admin/import` eine Warnung und lehnt Derby-Bundles
+  ab. Der H2-Import ist noch nicht implementiert.
 
 Ein Wechsel Derby ↔ H2 ist keine automatische Migration. Bestehende Daten müssen
 neu ingestiert oder separat migriert werden.

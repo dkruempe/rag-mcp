@@ -113,7 +113,11 @@ class AdminSecurityIntegrationTest {
         mvc.perform(get("/admin/import").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Import backup")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Upload bundle")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Upload bundle")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Target database is H2")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Upload disabled")));
     }
 
     @Test

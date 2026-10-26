@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.example.kb.config.DatabaseBootstrap;
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.KbRuntime;
 import org.example.kb.ops.SnapshotService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -84,6 +85,7 @@ public class AdminImportService {
     private final Path pendingFile;
     private final Path resultFile;
     private final long maxBytes;
+    private final String databaseUrl;
     private final AdminAudit audit;
 
     public AdminImportService(KbProperties properties, AdminAudit audit) {
@@ -92,11 +94,27 @@ public class AdminImportService {
         this.pendingFile = root.resolve("pending.json");
         this.resultFile = root.resolve("last-result.json");
         this.maxBytes = Math.max(1, properties.getAdmin().getImportMaxBytes());
+        this.databaseUrl = properties.getDb().getUrl();
         this.audit = audit;
     }
 
     public long maxBytes() {
         return maxBytes;
+    }
+
+    public boolean targetSupportsDerbyImport() {
+        return KbRuntime.isDerbyUrl(databaseUrl);
+    }
+
+    public String targetDatabaseLabel() {
+        if (KbRuntime.isDerbyUrl(databaseUrl)) {
+            return "Derby";
+        }
+        if (databaseUrl != null && databaseUrl.toLowerCase(java.util.Locale.ROOT)
+                .startsWith("jdbc:h2:")) {
+            return "H2";
+        }
+        return "unknown";
     }
 
     public List<Bundle> list() throws IOException {
@@ -137,6 +155,7 @@ public class AdminImportService {
     }
 
     public Bundle store(MultipartFile file, String user) throws IOException {
+        requireDerbyTarget();
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Choose a backup ZIP file.");
         }
@@ -189,6 +208,7 @@ public class AdminImportService {
     }
 
     public Bundle markPending(String id, String user) throws IOException {
+        requireDerbyTarget();
         Bundle bundle = load(id);
         if ("PENDING".equals(bundle.status()) || id.equals(pendingId())) {
             return bundle;
@@ -275,6 +295,14 @@ public class AdminImportService {
                 validate(manifest);
                 return manifest;
             }
+        }
+    }
+
+    private void requireDerbyTarget() {
+        if (!targetSupportsDerbyImport()) {
+            throw new IllegalArgumentException("Target database is " + targetDatabaseLabel()
+                    + "; the backup import supports Derby only. Set KB_DB_URL to a Derby URL "
+                    + "and restart before importing.");
         }
     }
 
