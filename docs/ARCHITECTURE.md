@@ -68,8 +68,8 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   zerteilen. Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
   Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography und TOC-artige
   Abschnitte; in Phase 1 sanken die Chunks dadurch von 30 382 auf 28 613, ohne die
-  IBM-160-Messung zu verändern. Nach dem Parser-Fix-Re-Ingest sind es **27 393
-  Chunks, davon 26 561 mit Seitenbereich**; der Rest bleibt `NULL` (u. a. HTML ohne
+  IBM-160-Messung zu verändern. Nach dem Parser-Fix-Re-Ingest sind es **27 497
+  Chunks, davon 26 665 mit Seitenbereich**; der Rest bleibt `NULL` (u. a. HTML ohne
   Seitenmetadaten).
 - **PDF-Layout (Default an):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
   Fettdruck und X-/Y-Position Blöcke (`HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST`,
@@ -82,7 +82,7 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt. Der Parser-Folgefix
   entfernt laufende Kopf-/Fußzeilen auch im Layout-Pfad und nutzt absolute
   PDFBox-Seitennummern; der produktbezogene CICS-Alias `concurrent tasks → MXT`
-  schließt die letzte Vokabularlücke. Nach Re-Ingest steht IBM 160 bei **0,994/0,874**.
+  schließt die letzte Vokabularlücke. Nach Re-Ingest steht IBM 160 bei **0,994/0,870**.
   Details:
   [PDF-QUALITY.md](PDF-QUALITY.md).
 - **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und

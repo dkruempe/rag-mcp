@@ -9,7 +9,7 @@ bge-m3 zurückgestellt.
 > Die Qualitätswerte (IBM 160 0,913/0,802) und der Teststand (334 Tests) gelten für den
 > damaligen Stand, nicht für die aktuelle Baseline. **Aktuelle Baseline:**
 > [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
-> (27 393 Chunks, IBM 0,994/0,874; Chunking 0,966/0,888; 369 Tests, lokal verifiziert).
+> (27 497 Chunks, IBM 0,994/0,870; Chunking 0,966/0,888; 371 Tests, lokal verifiziert).
 > Der Gold-Hygiene-Bericht bleibt als Vorher-Stand erhalten:
 > [QUALITY-REPORT.md](QUALITY-REPORT.md).
 

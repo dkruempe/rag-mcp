@@ -81,7 +81,7 @@ Jeder Treffer enthält:
 Bei PDFs liefert `kb_search` zusätzlich `pages` (`from`/`to` oder `null`) und die Suche
 zeigt den Seitenbereich als `S. 1764-1764`. Im Stand nach dem Layout-Re-Ingest (vor
 Parser-Fix) hatten **26 785 von 27 617** Chunks Seiten; der aktuelle Re-Ingest hat
-**27 393 Chunks, davon 26 561 mit Seitenbereich**. Quellen ohne Seitenmetadaten
+**27 497 Chunks, davon 26 665 mit Seitenbereich**. Quellen ohne Seitenmetadaten
 (u. a. HTML) bleiben weiterhin `null`.
 
 ## Filter
@@ -169,16 +169,19 @@ Nach Gold-Hygiene, Re-Ingest und Gruppen-Fixes (IBM 160, Hybrid, Top-10):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160, gold-bereinigt + Parser-Fix + Gruppen-Fixes | 160 | **0,994** | **0,874** | 140 ms |
-| IBM 160, strict Substring | 160 | 0,969 | 0,858 | 140 ms |
-| Chunking-Set | 29 | **0,966** | **0,888** | 169 ms |
+| IBM 160, gold-bereinigt + Parser-Fix + Gruppen-Fixes | 160 | **0,994** | **0,870** | 145 ms |
+| IBM 160, strict Substring | 160 | 0,975 | 0,856 | 145 ms |
+| Chunking-Set | 29 | **0,966** | **0,888** | 216 ms* |
 | Spring 30 | 30 | **1,000** | **0,903** | 148 ms |
 
-Kategorien IBM (Recall/MRR): identifier 1,000/0,928, en-natural 0,988/0,826,
+\* Chunking-p95 im letzten Lauf unter Host-Last; ein früherer Lauf lag bei 169 ms.
+Das 150-ms-Ziel ist damit nicht stabil belegt.
+
+Kategorien IBM (Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829,
 de-paraphrase 1,000/0,917. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
 **keine** Frage, änderte keinen Fragetext, keine Gewichte, keinen Index und keine
 Chunk-Größe. Der Parser-Fix entfernte laufende Kopf-/Fußzeilen und korrigierte die
-Seitennummerierung; der Re-Ingest lief mit `--kb.full-rescan=true` (27.393 Chunks).
+Seitennummerierung; der Re-Ingest lief mit `--kb.full-rescan=true` (27.497 Chunks).
 Die Gruppen-Fixes umfassen option-qualifizierte CICS-Identifier (SHOULD statt
 MUST), kanonische Begriffe (TRUNCATE/SAVEPOINT/LISTAGG/EXTERNAL/nested),
 gezielte Heading-Begriffe (comment lines/hard links/mounting zFS) und einen
@@ -195,8 +198,8 @@ Zitationen werden weiterhin über `doc_id` und Zeilenbereich aufgelöst.
 | Gold-bereinigt, strict | IBM 160 | 0,888 | 0,786 |
 | Gold + Parser-Fix + CICS-Alias | IBM 160 | 0,925 | 0,817 |
 | Gold + Parser-Fix + CICS-Alias, strict | IBM 160 | 0,900 | 0,801 |
-| Gold + Parser-Fix + Gruppen-Fixes | IBM 160 | **0,994** | **0,874** |
-| Gold + Parser-Fix + Gruppen-Fixes, strict | IBM 160 | 0,969 | 0,858 |
+| Gold + Parser-Fix + Gruppen-Fixes | IBM 160 | **0,994** | **0,870** |
+| Gold + Parser-Fix + Gruppen-Fixes, strict | IBM 160 | 0,975 | 0,856 |
 
 Die frühere Phase-1-Baseline (IBM 0,825/0,704, Chunking 0,966/0,834) bleibt als
 Vorher-Stand dokumentiert; den Layout-Gewinn brachte der Multi-Heading-Split
@@ -246,7 +249,7 @@ keine Antworten.
 
 - Chunks **30 382 → 28 613** in Phase 1 (Index ca. 6 % kleiner); nach dem vollständigen
   Layout-Re-Ingest (Stand vor Parser-Fix) **27 617**, davon **26 785 mit Seitenmetadaten**.
-  Der aktuelle Parser-Fix-Re-Ingest hat **27 393 Chunks** (aktuelle Baseline:
+  Der aktuelle Parser-Fix-Re-Ingest hat **27 497 Chunks** (aktuelle Baseline:
   [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)).
 - IBM 160 blieb in Phase 1 bei **0,825/0,704** – neutral, keine Regression.
 - `kb.ingest.drop-boilerplate` (Default `true`) ist produktbezogen; andere Quellen bleiben
@@ -286,8 +289,8 @@ Der Parser-Folgefix (Kopf-/Fußzeilen im Layout-Pfad, absolute Seitennummern bei
 Seiten) und der Re-Ingest hoben IBM auf **0,925/0,817** (strict 0,900/0,801); Chunking
 blieb bei 0,966 Recall, MRR 0,888. Die Gruppen-Fixes (CICS-Identifier, kanonische
 Begriffe, gezielte Heading-Begriffe, Gold-Label `cobol-nat-nested-if` sowie ein
-Outline-Prosa-Fallback für `RETURN IMMEDIATE`) hoben IBM auf **0,994/0,874**
-(strict 0,969/0,858); Chunking blieb unverändert. Das Flag ist Default `true`; der
+Outline-Prosa-Fallback für `RETURN IMMEDIATE`) hoben IBM auf **0,994/0,870**
+(strict 0,975/0,856); Chunking blieb unverändert. Das Flag ist Default `true`; der
 alte Single-Heading-Split bleibt als verworfen dokumentiert.
 
 **WP3 ohne Gewinn.** Budget 500 gegen 350: **0,911 → 0,911** (Db2, keyword). Kein Gewinn,
@@ -303,8 +306,8 @@ Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwert
 | `heading` | 1 | 1,000 | 0,500 |
 
 IBM-Kategorien nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes
-(Recall/MRR): identifier 1,000/0,928, en-natural 0,988/0,826, de-paraphrase
-1,000/0,917. `mvn test`: **369 Tests, 0 Fehler**. Nächster Hebel ist nur noch
+(Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829, de-paraphrase
+1,000/0,917. `mvn test`: **371 Tests, 0 Fehler**. Nächster Hebel ist nur noch
 `db2-ha-hadr`; der Single-Heading-Split wird nicht erneut verfolgt. bge-m3 bleibt
 zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 
@@ -356,7 +359,7 @@ solange kein Modell das Budget hält.
 1. **G** Chunking/Parser – Phase 1 umgesetzt: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter,
    Layout-Extraktor. Phase 2: Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split
    aktiv** (Layout 0,881/0,745, nach Gold 0,913/0,802, nach Parser-Fix 0,925/0,817,
-   nach Gruppen-Fixes 0,994/0,874; Chunking MRR 0,888); Single-Heading-Split und
+   nach Gruppen-Fixes 0,994/0,870; Chunking MRR 0,888); Single-Heading-Split und
    Budget 500 ohne Gewinn. Nächster Hebel ist nur noch `db2-ha-hadr`, nicht ein weiterer
    Layout-Split an diesem Parser.
 2. **F** Gold-Ambiguitäten bereinigen – **umgesetzt** (19 Labels, 0,881/0,745 →
