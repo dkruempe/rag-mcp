@@ -381,3 +381,39 @@ CICS-Identifier-Fix wieder auf Rang 1.
 
 Nächster Hebel: nur noch `db2-ha-hadr` sowie die drei Chunking-Rangwechsel.
 Keine weiteren pauschalen Ranking- oder Chunking-Änderungen.
+
+## Mehrseitige PDF-Tabellen (2026-10-26)
+
+**Problem:** Der Layout-Extraktor klassifiziert pro Seite. Eine Tabelle, die über
+einen Seitenumbruch, eine wiederholte Kopfzeile oder eine
+`Table N ... (continued)`-Caption läuft, kam als mehrere TABLE-Blöcke an. Der
+Reader zeigte daraus mehrere Tabellen; Zitate deckten nur den jeweiligen
+Seitenausschnitt.
+
+**Geprüfte Varianten:**
+
+| Variante | Ergebnis |
+|---|---|
+| Merge im Renderer | Verworfen. Der Reader hat nur Chunk-Text, keine Caption-/Geometrieinformation; Kopfzeilen und Seitenumbrüche lassen sich nicht sicher erkennen. |
+| Merge im Chunker | Verworfen. Der Chunker sieht nur normalisierten Text und kann Notizen/Captions nicht von echten Zeilen unterscheiden. |
+| Merge nach dem Sectioning | Möglich, verliert aber `PdfBlock`-Seitenbereiche und Caption-Kontext; Cross-Section-Fortsetzungen werden schwer. |
+| Merge direkt nach der PDF-Klassifikation | **Gewählt.** `PdfTableMerger` sieht TABLE-Blöcke, Seitenspannen, Captions und Zwischenblöcke. |
+
+**Umsetzung:** `PdfTableMerger` läuft als letzter Pass in
+`PdfLayoutExtractor.classify`. Er verbindet TABLE-Fragmente auf derselben oder der
+direkt folgenden Seite, entfernt wiederholte Kopfzeilen, akzeptiert
+`(continued)`-Captions derselben Tabelle und überspringt nur Seitenzahlen/
+Running Footer oder kurze Zellfortsetzungen. Überschriften, Notizen (`Note`,
+`Important`, `Warning`, …), andere Captions und längere Prosa stoppen den Merge.
+`PdfDocumentParser` legt die Tabelle auf die Startseite und erweitert bei
+`Page N`-Fallback-Sections die Seitenspanne bis zur letzten Tabellenseite.
+
+**Darstellung:** Der Reader rendert die vereinigte Tabelle als HTML-Tabelle, wenn
+Kopfzeile und dominante Spaltenzahl klar sind; sonst bleibt `<pre
+class="table-block">` mit erhaltenen Spalten. Ein TABLE-Block wird als ein Chunk
+mit durchgehendem Zeilenbereich zitiert.
+
+**Grenzen:** Stark umbrochene oder ausgefranste IBM-Tabellenzeilen werden teils
+weiterhin als PROSE klassifiziert; der Merger hilft nur bei bereits erkannten
+TABLE-Blöcken. Exakte Tabellenseiten stehen noch nicht am `NormBlock.Table`;
+Zitate nutzen den Zeilenbereich und die Section-/Chunk-Seitenspanne.
