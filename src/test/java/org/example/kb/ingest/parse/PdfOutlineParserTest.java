@@ -449,6 +449,26 @@ class PdfOutlineParserTest {
     }
 
     @Test
+    void doesNotSplitAtAShortProsePrefixOfTheOutlineHeading() {
+        List<PdfOutlineParser.OutlineEntry> entries = List.of(
+                new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),
+                new PdfOutlineParser.OutlineEntry(2, "RETURN IMMEDIATE", 2));
+        List<List<NormBlock>> pages = List.of(
+                List.of(new NormBlock.Prose("alpha")),
+                List.of(new NormBlock.Prose("tail of A"),
+                        new NormBlock.Prose("RETURN"),
+                        new NormBlock.Prose("The rest of the page.")));
+
+        List<NormSection> sections = PdfOutlineParser.toSections(entries, "Manual", 2, pages);
+
+        assertThat(sections).hasSize(2);
+        assertThat(sections.get(0).blocks()).extracting(NormBlock::text)
+                .containsExactly("alpha");
+        assertThat(sections.get(1).blocks()).extracting(NormBlock::text)
+                .containsExactly("tail of A", "RETURN", "The rest of the page.");
+    }
+
+    @Test
     void fallsBackToWholePageWhenNoLayoutHeadingMatches() {
         List<PdfOutlineParser.OutlineEntry> entries = List.of(
                 new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),
