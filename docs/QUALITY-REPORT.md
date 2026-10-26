@@ -5,7 +5,7 @@
 > Sie bleiben als Vorher-Stand gültig, sind aber **nicht** die aktuelle Baseline und
 > dürfen nicht direkt mit späteren Läufen verglichen werden.
 > **Aktuelle Baseline:** [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
-> (27 393 Chunks, 148/160, 0,925/0,817).
+> (27 393 Chunks, 159/160, 0,994/0,874).
 
 **Stand:** 2026-10-25
 **Bezug:** [PLATFORM-PLAN.md](PLATFORM-PLAN.md) · [PDF-QUALITY.md](PDF-QUALITY.md) · [SEARCH.md](SEARCH.md)

@@ -9,7 +9,7 @@
 > Multi-Heading-Split, aber **vor** Gold-Hygiene und Parser-Fix. Sie sind kein aktueller
 > Vergleichsmaßstab. **Aktuelle Baseline:**
 > [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
-> (IBM 0,925/0,817; Chunking 0,966/0,888; 350 Tests, lokal verifiziert).
+> (IBM 0,994/0,874; Chunking 0,966/0,888; 369 Tests, lokal verifiziert).
 > Die historischen Tabellen bleiben unverändert.
 
 ## Ergebnis auf einen Blick

@@ -77,8 +77,8 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
 - Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit H2-Default,
   Gitea-Actions für Test/Build/Registry-Push.
-- Qualität: IBM 160 nach Gold-Hygiene, Parser-Fix und CICS-Alias Recall@10 **0,925** /
-  MRR@10 **0,817** (strict 0,900/0,801); Spring 30 1,000/0,903;
+- Qualität: IBM 160 nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes Recall@10 **0,994** /
+  MRR@10 **0,874** (strict 0,969/0,858); Spring 30 1,000/0,903;
   Chunking-Regressionsset (29 Fragen) 0,966/**0,888**. Frühere Layout-Messung:
   0,881/0,745.
 - Chunking: IBM-Boilerplate-Filter aktiv; Chunk-Seitenbereiche aktiv (Schema v2, `pages`

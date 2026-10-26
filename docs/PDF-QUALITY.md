@@ -2,11 +2,12 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
-**Status:** Multi-Heading-Split aktiv; Parser-Folgefixes, Re-Ingest und CICS-Alias am 2026-10-25 abgeschlossen (IBM 0,925/0,817; Chunking 0,966/0,888)
+**Status:** Multi-Heading-Split aktiv; Parser-Folgefixes, Re-Ingest, CICS-Alias und Gruppen-Fixes am 2026-10-25/26 abgeschlossen (IBM 0,994/0,874; Chunking 0,966/0,888)
 
-> **Aktuelle Baseline: §10.4** – nach Parser-Fix, Re-Ingest und CICS-Alias (27 393 Chunks):
-> IBM 160 **0,925/0,817** (strict 0,900/0,801), Chunking 29 **0,966/0,888**
-> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 350 Tests, 0 Fehler
+> **Aktuelle Baseline: §10.4** – nach Parser-Fix, Re-Ingest, CICS-Alias und den
+> Gruppen-Fixes (27 393 Chunks):
+> IBM 160 **0,994/0,874** (strict 0,969/0,858), Chunking 29 **0,966/0,888**
+> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 369 Tests, 0 Fehler
 > (lokal verifiziert). Die Abschnitte §2–§8 und §10.1–§10.3 sind historische
 > Zwischenstände (vor Gold-Hygiene bzw. vor Parser-Fix) und bleiben als Vorher-Stand
 > erhalten; sie sind kein aktueller Vergleichsmaßstab. Der Gold-Hygiene-Bericht
@@ -302,7 +303,7 @@ Basis: `data/eval/gold-clean-final` (IBM 160) und
 
 **Dies ist der aktuelle Vergleichsmaßstab.** Alle früheren Zahlen (u. a.
 [QUALITY-REPORT.md](QUALITY-REPORT.md) mit 27 617 Chunks) sind historische
-Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (350 Tests, 0 Fehler)
+Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (369 Tests, 0 Fehler)
 verifiziert; eine unabhängige CI-Verifikation wird nicht behauptet.
 
 Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:
@@ -314,35 +315,50 @@ Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:
 - `db2_config_param_115.pdf`: **544 Chunks** (vorher 506), weil die
   Seitenzuordnung wieder stimmt.
 
-| Korpus | vorher (alter Index) | nachher (aktuelle Baseline) |
-|---|---|---|
-| IBM 160 | 0,913 / 0,802 | **0,925 / 0,817** |
-| IBM 160 strict | 0,888 / 0,786 | **0,900 / 0,801** |
-| Chunking 29 | 0,966 / 0,925 | 0,966 / **0,888** |
-| Chunking 29 strict | 0,966 / 0,885 | 0,966 / **0,848** |
+| Stand | IBM 160 | IBM strict | Chunking 29 | Spring 30 |
+|---|---|---|---|---|
+| vor Parser-Fix | 0,913 / 0,802 | 0,888 / 0,786 | 0,966 / 0,925 | 1,000 / 0,903 |
+| nach Parser-Fix + CICS-Alias | 0,925 / 0,817 | 0,900 / 0,801 | 0,966 / 0,888 | 1,000 / 0,903 |
+| nach Gruppen-Fixes | **0,994 / 0,874** | **0,969 / 0,858** | 0,966 / **0,888** | 1,000 / 0,903 |
 
-Rohberichte: `data/eval/parser-fix-cics-alias-ibm/`,
-`parser-fix-cics-alias-chunking/`, `parser-fix-cics-alias-spring/`. Spring 30
-bleibt unverändert bei 1,000/0,903 (p95 149 ms); IBM p95 140 ms, Chunking
-p95 180 ms.
+Rohberichte: `data/eval/group-fixes-final3-ibm/`,
+`group-fixes-final3-chunking/`, `group-fixes-final3-spring/`. Spring 30
+bleibt unverändert bei 1,000/0,903 (p95 148 ms); IBM p95 140 ms, Chunking
+p95 169 ms.
 
-IBM: 148/160 Treffer. Gegenüber dem alten Index drei Fragen neu getroffen
-(`db2-cfg-applheapsz`, `db2-sec-rcac-rules`, `cics-mxt`), keine verloren.
-`cics-mxt` war nach dem Re-Ingest zunächst verloren (`Platz 9 → Miss`); die
-produktbezogene Alias-Ergänzung `concurrent tasks → MXT` brachte den Abschnitt
-zurück auf Rang 1, ohne andere Fragen zu verändern. Alle **12 verbleibenden**
-IBM-Misses haben Chunks in der erwarteten Sektion. Es sind damit
-Retrieval-/Ranking-Fälle, keine leeren oder falsch zugeordneten Abschnitte.
+IBM: **159/160** Treffer. Gegenüber dem Stand nach Parser-Fix und CICS-Alias
+(148/160) wurden elf Fragen neu getroffen, keine verloren; eine davon durch die
+Gold-Korrektur `cobol-nat-nested-if`. Die Gruppen-Fixes im Einzelnen:
 
-Chunking: Recall unverändert, MRR sinkt um 0,037 durch drei Rangwechsel
-(`chunk-db2-lock-modes` 1 → 2, `chunk-db2-explain-tables` 1 → 2,
-`chunk-cobol-file-status` 3 → 4). Bei den ersten beiden rückt eine weniger
-passende Nachbarsektion vor; der richtige Abschnitt bleibt jeweils in den
-Top-10. `chunk-cobol-file-status` ist ein harmloser Sibling-Shift ohne
-Score-Änderung der Gold-Chunks. Kein Inhalt ging verloren; die Ursache ist
-Ranking, nicht Chunking. Der Footer-Fix wird deshalb beibehalten.
+- **Gruppe A (CICS-Identifier):** `EXEC CICS <CMD> <OPTION>` wird nur noch als
+  SHOULD-Boost behandelt; ein bloßes `EXEC CICS <CMD>` bleibt eine harte
+  MUST-Restriktion. Damit werden `cics-getmain-shared` und
+  `cics-return-immediate` gefunden, ohne `chunk-cics-return-commarea` zu
+  verschlechtern.
+- **Gruppe B (kanonische Begriffe):** produktbezogene Concept-Regeln für
+  `TRUNCATE`, `SAVEPOINT`, `LISTAGG`, `EXTERNAL clause` und `nested COBOL
+  programs`. Fünf zuvor verfehlte Fragen werden getroffen.
+- **Gruppe C (Heading-Flexion):** gezielte Begriffe `comment lines`,
+  `hard links` und `mounting zfs file systems` statt globaler Heading-Flexion.
+  Die globale Variante wurde verworfen, weil sie vier IBM-Fragen verschlechterte.
+- **Gruppe D (Gold/Heading):** `cobol-nat-nested-if` ist auf
+  `EVALUATE statement` korrigiert; das Handbuch nennt EVALUATE ausdrücklich als
+  bessere Wahl für mehrere Bedingungen. `db2-ha-hadr` bleibt unverändert.
+- **Struktureller Fix:** Der Layout-Parser übersah die Heading-Zeile
+  `RETURN IMMEDIATE` und ordnete sie als Prosa ein. Ein Outline-Fallback teilt
+  nun auch an einem Prosa-Block, der mit dem Outline-Titel beginnt. Der
+  CICS-Bestand wurde neu ingestiert; der Abschnitt `RETURN IMMEDIATE` hat jetzt
+  einen eigenen Chunk.
 
-Nächste Hebel: die verbleibenden Retrieval-Misses mit vorhandenen Chunks und
-die drei Chunking-Rangwechsel. Der `cics-mxt`-Fall ist durch die
-produktbezogene CICS-Alias-Ergänzung gelöst.
-Chunk-Größe und Ranking-Parameter bleiben unverändert.
+Verbleibender Miss: **`db2-ha-hadr`**. Das Gold ist inhaltlich korrekt; der
+Ranking-Treffer ist die spezifischere, aber falsche Untersektion
+`Determining the HADR standby database state`. Kein Sonderfall im Ranking, da
+die Frage ohne HADR-spezifische Heuristik nicht sauber zu trennen ist.
+
+Chunking: Recall unverändert, MRR 0,888. Die zuvor beobachteten Rangwechsel
+bleiben; der CICS-Identifier-Fix stellt `chunk-cics-return-commarea` wieder auf
+Rang 1. Kein Inhalt ging verloren; Chunk-Größe und Ranking-Gewichte bleiben
+unverändert.
+
+Nächster Hebel: nur noch `db2-ha-hadr` sowie die drei Chunking-Rangwechsel.
+Keine weiteren pauschalen Ranking- oder Chunking-Änderungen.

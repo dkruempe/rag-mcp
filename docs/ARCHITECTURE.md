@@ -82,7 +82,7 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt. Der Parser-Folgefix
   entfernt laufende Kopf-/Fußzeilen auch im Layout-Pfad und nutzt absolute
   PDFBox-Seitennummern; der produktbezogene CICS-Alias `concurrent tasks → MXT`
-  schließt die letzte Vokabularlücke. Nach Re-Ingest steht IBM 160 bei **0,925/0,817**.
+  schließt die letzte Vokabularlücke. Nach Re-Ingest steht IBM 160 bei **0,994/0,874**.
   Details:
   [PDF-QUALITY.md](PDF-QUALITY.md).
 - **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
