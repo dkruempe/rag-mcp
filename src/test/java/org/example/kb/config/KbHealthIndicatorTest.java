@@ -40,7 +40,7 @@ class KbHealthIndicatorTest {
     void reportsUpWhenDerbyAndLuceneAgree() throws Exception {
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(new IndexState(7L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
-        when(chunks.count()).thenReturn(10L);
+        when(chunks.countActive()).thenReturn(10L);
         when(documents.maxRev()).thenReturn(7L);
         when(documents.count()).thenReturn(2L);
         when(index.stats()).thenReturn(new SearchIndex.IndexStats(10L, 1));
@@ -61,7 +61,7 @@ class KbHealthIndicatorTest {
     void reportsDegradedWhenChunkCountsDiffer() throws Exception {
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(new IndexState(7L, 3L, 9L, Instant.parse("2026-10-24T10:00:00Z")));
-        when(chunks.count()).thenReturn(10L);
+        when(chunks.countActive()).thenReturn(10L);
         when(documents.maxRev()).thenReturn(7L);
         when(documents.count()).thenReturn(2L);
         when(index.stats()).thenReturn(new SearchIndex.IndexStats(9L, 1));
@@ -78,7 +78,7 @@ class KbHealthIndicatorTest {
     void reportsDegradedWhenLuceneIsBehindDerbyRevision() throws Exception {
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(new IndexState(6L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
-        when(chunks.count()).thenReturn(10L);
+        when(chunks.countActive()).thenReturn(10L);
         when(documents.maxRev()).thenReturn(8L);
         when(documents.count()).thenReturn(2L);
         when(index.stats()).thenReturn(new SearchIndex.IndexStats(10L, 1));
@@ -95,7 +95,7 @@ class KbHealthIndicatorTest {
     void reportsDegradedWhenFailedDocumentsOrSkippedItemsNeedAttention() throws Exception {
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(new IndexState(7L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
-        when(chunks.count()).thenReturn(10L);
+        when(chunks.countActive()).thenReturn(10L);
         when(documents.maxRev()).thenReturn(7L);
         when(documents.count()).thenReturn(2L);
         when(documents.countByStatus(DocumentStatus.FAILED)).thenReturn(2L);
@@ -118,7 +118,7 @@ class KbHealthIndicatorTest {
     void reportsBothIndexLagAndFailureReasons() throws Exception {
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(new IndexState(6L, 3L, 9L, Instant.parse("2026-10-24T10:00:00Z")));
-        when(chunks.count()).thenReturn(10L);
+        when(chunks.countActive()).thenReturn(10L);
         when(documents.maxRev()).thenReturn(8L);
         when(documents.count()).thenReturn(2L);
         when(documents.countByStatus(DocumentStatus.FAILED)).thenReturn(1L);
@@ -152,7 +152,7 @@ class KbHealthIndicatorTest {
     void reportsDownWhenLuceneIsUnreachable() throws Exception {
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(new IndexState(7L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
-        when(chunks.count()).thenReturn(10L);
+        when(chunks.countActive()).thenReturn(10L);
         when(documents.maxRev()).thenReturn(7L);
         when(documents.count()).thenReturn(2L);
         when(index.stats()).thenThrow(new IOException("index closed"));
