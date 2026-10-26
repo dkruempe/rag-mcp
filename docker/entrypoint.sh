@@ -17,7 +17,7 @@ done
 
 # Keep the layout identical to a native install. h2/ is only used when
 # KB_DB_URL points at H2; Derby remains the application default.
-for dir in derby h2 lucene raw logs backup models; do
+for dir in derby h2 lucene raw logs backup models import; do
     mkdir -p "${KB_HOME}/${dir}"
 done
 
@@ -36,6 +36,24 @@ fi
 # KB_LOG_DB_URL=false silences this startup line.
 if [[ "${KB_LOG_DB_URL:-true}" != "false" ]]; then
     echo "kb: home=${KB_HOME} mode=${KB_MODE} db=${effective_db}" >&2
+fi
+
+# A bundle uploaded through /admin/import is only marked as pending. The swap
+# runs here, before the JVM opens Derby, and the previous database stays under
+# backup/pre-import-*. Rebuild Lucene after a successful swap; if that fails,
+# serve still starts and /actuator/health reports the drift.
+if [[ -f "${KB_HOME}/import/pending.json" ]]; then
+    echo "kb: pending database import found; applying before startup" >&2
+    # Intentional word splitting: JAVA_OPTS is a space-separated JVM option list.
+    # shellcheck disable=SC2086
+    if java ${JAVA_OPTS} -jar /app/kb.jar --kb.home="${KB_HOME}" --kb.mode=apply-import; then
+        echo "kb: import applied; rebuilding Lucene" >&2
+        # shellcheck disable=SC2086
+        java ${JAVA_OPTS} -jar /app/kb.jar --kb.home="${KB_HOME}" --kb.mode=rebuild-index \
+            || echo "kb: rebuild failed; starting serve with a degraded index" >&2
+    else
+        echo "kb: import failed; starting with the previous database" >&2
+    fi
 fi
 
 # Intentional word splitting: JAVA_OPTS is a space-separated JVM option list.

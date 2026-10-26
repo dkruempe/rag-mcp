@@ -197,6 +197,7 @@ Alles Relevante liegt unter `/data`:
 ├── raw/              optionale Originaldateien
 ├── models/           ONNX-Modell und Tokenizer
 ├── logs/             kb.log, derby.log
+├── import/           Uploads, pending.json, last-result.json
 └── backup/
 ```
 
@@ -248,13 +249,29 @@ Nach einem Restore oder Image-Upgrade `rebuild-index` laufen lassen und
 `/actuator/health` auf `UP`/`READY` prüfen. Lucene muss nicht gesichert werden, ist
 aber im Volume-Snapshot enthalten.
 
+**Dev→Prod-Sync:** Auf der Entwicklung `--kb.mode=export` ausführen, das ZIP unter
+`/admin/import` hochladen, „Apply on next restart“ wählen und den Container neu
+starten. Der Entrypoint tauscht die DB vor dem JVM-Start, sichert die alte DB unter
+`backup/pre-import-<UTC>` und baut Lucene neu. Details, Rollback und Grenzen:
+[SYNC.md](SYNC.md).
+
+```bash
+# Entwicklung, serve gestoppt
+docker compose run --rm kb --kb.mode=export \
+  --kb.export-file=/data/backup/kb-backup-$(date -u +%Y%m%dT%H%M%SZ).zip
+
+# Prod
+docker compose restart kb
+curl -fsS http://127.0.0.1:8080/actuator/health
+```
+
 ## Admin-Weboberfläche
 
 Bei `KB_ADMIN_ENABLED=true` startet `serve` zusätzlich die Admin-UI. Der Login
 verwendet `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder
 `KB_ADMIN_PASSWORD_HASH` mit BCrypt). Über `/admin` lassen sich Ingestion,
-Full Rescan, Index-Rebuild, Backup, Retry failed, Preflight/Preview, Eval und
-Quellenverwaltung starten. Der aktive Job, Fortschritt, ETA, Meldung und Cancel
+Full Rescan, Index-Rebuild, Backup, Retry failed, Preflight/Preview, Eval,
+Quellenverwaltung und den Import von Backup-Bundles starten. Der aktive Job, Fortschritt, ETA, Meldung und Cancel
 stehen unter `/admin/jobs`; die JSON-Sicht unter `/api/admin/**`.
 
 Grenzen der UI:

@@ -123,6 +123,14 @@ App-Backup-Modus (`docker compose run --rm kb --kb.mode=backup …`) oder ein
 `/admin/backups` verwenden. Befehle und Restore in ein leeres Volume stehen in
 [DOCKER.md](DOCKER.md#persistenz-und-backup).
 
+## Dev→Prod-Sync
+
+Für den regelmäßigen Weg von Entwicklungsdaten nach `kb.intern` gibt es ein
+portables Backup-Bundle (`--kb.mode=export`) und den Admin-Upload unter
+`/admin/import`. Der eigentliche Swap läuft offline im Container-Entrypoint;
+die vorherige DB bleibt unter `backup/pre-import-<UTC>`. Ablauf, Rollback und
+Grenzen: [SYNC.md](SYNC.md).
+
 ## Restore-Drill (monatlich)
 
 Der Drill kopiert das Backup in ein temporäres Home, prüft Derby mit `status`, baut

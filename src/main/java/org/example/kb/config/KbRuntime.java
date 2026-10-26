@@ -27,8 +27,9 @@ public final class KbRuntime {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final PrintStream DEFAULT_OUT = System.out;
     private static final List<String> KNOWN_MODES = List.of(
-            "serve", "batch", "rebuild-index", "backup", "eval", "stdio", "status", "doctor",
-            "retry-failed", "preflight", "preview", "init", "connect", "probe");
+            "serve", "batch", "rebuild-index", "backup", "export", "eval", "stdio", "status",
+            "doctor", "retry-failed", "preflight", "preview", "init", "connect", "probe",
+            "apply-import");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
 
     /** Held for the JVM lifetime so the OS lock is never released early. */
@@ -41,7 +42,8 @@ public final class KbRuntime {
     public static void prepare(String[] args) throws IOException {
         String home = resolveHome(args);
         Path homePath = Path.of(home).toAbsolutePath().normalize();
-        for (String dir : new String[] {"derby", "lucene", "raw", "logs", "backup", "models"}) {
+        for (String dir : new String[] {"derby", "lucene", "raw", "logs", "backup", "models",
+                "import"}) {
             Files.createDirectories(homePath.resolve(dir));
         }
 

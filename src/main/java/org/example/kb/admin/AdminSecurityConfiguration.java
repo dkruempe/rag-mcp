@@ -3,9 +3,12 @@ package org.example.kb.admin;
 import org.example.kb.config.KbProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.web.multipart.support.MultipartFilter;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -59,6 +62,21 @@ public class AdminSecurityConfiguration {
                         .deleteCookies("JSESSIONID"))
                 .csrf(csrf -> csrf.ignoringRequestMatchers(mcp));
         return http.build();
+    }
+
+    /**
+     * Spring Security's CSRF filter runs before DispatcherServlet. A multipart
+     * upload therefore needs the body parsed early so {@code _csrf} is visible
+     * as a request parameter.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
+    FilterRegistrationBean<MultipartFilter> multipartCsrfFilter() {
+        FilterRegistrationBean<MultipartFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(new MultipartFilter());
+        registration.addUrlPatterns("/admin/*");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+        return registration;
     }
 
     @Bean

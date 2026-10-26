@@ -8,6 +8,7 @@ import org.example.kb.config.KbRuntime;
 import org.example.kb.config.KbInstanceLockException;
 import org.example.kb.config.ModeRunner;
 import org.example.kb.onboarding.OnboardingCli;
+import org.example.kb.ops.ImportCli;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -33,6 +34,19 @@ public class KbApplication {
             System.err.println(stdioError.get());
             System.err.println("Example: java -jar kb.jar --kb.mode=stdio --kb.mcp.transport=stdio");
             System.exit(2);
+            return;
+        }
+
+        // The import swap must happen before Spring (and Derby) opens the DB. It
+        // takes the same instance lock as serve, so a running service is refused.
+        if (ImportCli.isOfflineMode(mode)) {
+            if (!KbRuntime.isDerbyUrl(KbRuntime.resolveDbUrl(args))) {
+                System.err.println("apply-import: only Derby bundles are supported; "
+                        + "KB_DB_URL is not a Derby URL");
+                System.exit(2);
+                return;
+            }
+            System.exit(ImportCli.apply(Path.of(KbRuntime.resolveHome(args)), System.out));
             return;
         }
 

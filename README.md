@@ -34,6 +34,7 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, Docker/Gitea, neue Connectoren/Parser |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore (Derby/H2), Docker-Volume, Rebuild, Logs, Health, Laufzeit-Ingestion |
 | [docs/DOCKER.md](docs/DOCKER.md) | Image, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen |
+| [docs/SYNC.md](docs/SYNC.md) | Dev→Prod-Sync per Backup-Bundle, Admin-Upload, Offline-Swap, Rollback |
 | [docs/H2-SPIKE.md](docs/H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, offene Migrationspunkte |
 | [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) | Arbeitsplan und Status-Snapshot für Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion (historisch) |
 | [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) | Gold-Hygiene und IBM-160-Messung auf dem alten Index (historischer Stand vor Parser-Fix), Korpus-Duplikate |
@@ -60,7 +61,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **UI:** Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status, Suche
   und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
   Light/Dark-Theme und mobiler Navigation. Bei `KB_ADMIN_ENABLED=true` zusätzlich
-  `/admin` mit Login für Ingestion, Rebuild, Backup, Eval, Quellen und Preflight.
+  `/admin` mit Login für Ingestion, Rebuild, Backup, Import, Eval, Quellen und Preflight.
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
   Preflight/Preview; **Docker** (non-root, `/data`-Volume, Healthcheck) und
   **Gitea-Actions** für Build/Registry-Push ([docs/DOCKER.md](docs/DOCKER.md)).
@@ -75,7 +76,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
   Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
   Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
-- **Tests:** 350, 0 Fehler.
+- **Tests:** 446, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -251,6 +252,8 @@ Client-Details: [docs/USAGE.md](docs/USAGE.md#clients-verbinden).
 | `batch` | Ingestion, endet mit `ingest-digest` |
 | `rebuild-index` | Lucene aus Derby neu bauen |
 | `backup` | DB-Backup (Derby oder H2); Daemon gestoppt |
+| `export` | portables Backup-Bundle (ZIP) für den Dev→Prod-Import |
+| `apply-import` | pending Bundle offline anwenden; normalerweise im Entrypoint |
 | `eval` | Golden-Set gegen Live-Index messen |
 | `stdio` | MCP über stdin/stdout |
 | `status`, `doctor` | Zustand, Gründe, Diagnose |
@@ -320,7 +323,7 @@ mvn test
 mvn package
 ```
 
-438 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+446 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

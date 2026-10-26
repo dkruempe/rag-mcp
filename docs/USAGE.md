@@ -354,6 +354,8 @@ Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]` und bei PDFs `pages`
 | `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Digest am Ende |
 | `rebuild-index` | `--kb.mode=rebuild-index` | Lucene aus Derby neu bauen, atomarer Swap |
 | `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | DB-Backup (Derby oder H2); Daemon gestoppt |
+| `export` | `--kb.mode=export [--kb.export-file=<zip>]` | portables ZIP-Bundle für den Admin-Import |
+| `apply-import` | `--kb.mode=apply-import` | pending Bundle offline anwenden; Entrypoint-Aufruf |
 | `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen Live-Index messen |
 | `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
 | `status` | `--kb.mode=status` | Status/Details; Exit 0/1/2 |

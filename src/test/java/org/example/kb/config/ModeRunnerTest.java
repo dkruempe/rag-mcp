@@ -19,6 +19,7 @@ import org.example.kb.ingest.preflight.PreflightReport;
 import org.example.kb.ingest.preflight.PreflightService;
 import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.ops.BackupService;
+import org.example.kb.ops.SnapshotService;
 import org.example.kb.progress.BatchProgressServer;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
@@ -34,6 +35,7 @@ class ModeRunnerTest {
     private final KbProperties properties = new KbProperties();
     private final IndexMaintenanceService maintenance = mock(IndexMaintenanceService.class);
     private final BackupService backupService = mock(BackupService.class);
+    private final SnapshotService snapshotService = mock(SnapshotService.class);
     private final EvalRunner evalRunner = mock(EvalRunner.class);
     private final RuntimeStatusService runtimeStatus = mock(RuntimeStatusService.class);
     private final SourceRepository sources = mock(SourceRepository.class);
@@ -43,8 +45,8 @@ class ModeRunnerTest {
     private final BatchProgressServer progressServer = mock(BatchProgressServer.class);
 
     private final ModeRunner runner = new ModeRunner(jobLauncher, ingestJob, properties, maintenance,
-            backupService, evalRunner, runtimeStatus, sources, documents, skippedItems, preflight,
-            progressServer);
+            backupService, snapshotService, evalRunner, runtimeStatus, sources, documents,
+            skippedItems, preflight, progressServer);
 
     @Test
     void retryFailedWithoutSourceResetsAllSources() {

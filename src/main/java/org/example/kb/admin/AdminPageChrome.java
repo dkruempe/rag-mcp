@@ -21,6 +21,7 @@ public final class AdminPageChrome {
         tab(html, active, "jobs", "/admin/jobs", "Jobs");
         tab(html, active, "sources", "/admin/sources", "Sources");
         tab(html, active, "backups", "/admin/backups", "Backups");
+        tab(html, active, "import", "/admin/import", "Import");
         tab(html, active, "evals", "/admin/evals", "Evals");
         tab(html, active, "settings", "/admin/settings", "Settings");
         html.append("</nav>\n");

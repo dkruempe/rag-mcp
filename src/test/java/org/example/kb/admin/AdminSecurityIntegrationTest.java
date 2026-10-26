@@ -109,6 +109,14 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
+    void authenticatedAdminCanOpenImportPage() throws Exception {
+        mvc.perform(get("/admin/import").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Import backup")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Upload bundle")));
+    }
+
+    @Test
     void nonAdminUserIsForbiddenFromAdminAndApi() throws Exception {
         mvc.perform(get("/admin").with(user("bob").roles("USER")))
                 .andExpect(status().isForbidden());
@@ -141,6 +149,9 @@ class AdminSecurityIntegrationTest {
                 "/admin/sources/1/ingest",
                 "/admin/backups",
                 "/admin/backups/some/verify",
+                "/admin/import",
+                "/admin/import/some-id/pending",
+                "/admin/import/some-id/delete",
                 "/admin/evals",
                 "/admin/logout")) {
             mvc.perform(post(path).with(user("admin").roles("ADMIN")))

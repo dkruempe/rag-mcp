@@ -122,6 +122,11 @@ kb:
     user: ${KB_ADMIN_USER:admin}
     password: ${KB_ADMIN_PASSWORD:}
     password-hash: ${KB_ADMIN_PASSWORD_HASH:}
+    # Maximum upload size for a backup bundle (checked by the service and by
+    # Spring's multipart parser below).
+    import-max-bytes: ${KB_IMPORT_MAX_BYTES:4294967296}
+  # Optional target for --kb.mode=export; empty means KB_HOME/backup/kb-backup-<UTC>.zip
+  export-file: ${KB_EXPORT_FILE:}
   eval:
     file: ${KB_EVAL_FILE:src/test/resources/eval/questions.yaml}
     top-k: 10
@@ -157,6 +162,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${KB_IMPORT_MAX_FILE_SIZE:4GB}
+      max-request-size: ${KB_IMPORT_MAX_REQUEST_SIZE:4GB}
 
 server:
   address: ${kb.mcp.host}

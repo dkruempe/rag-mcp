@@ -15,6 +15,7 @@ import org.example.kb.ingest.preflight.PreflightService;
 import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.BackupService;
+import org.example.kb.ops.SnapshotService;
 import org.example.kb.progress.BatchProgressServer;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
@@ -42,6 +43,7 @@ public class ModeRunner {
     private final KbProperties properties;
     private final IndexMaintenanceService maintenance;
     private final BackupService backupService;
+    private final SnapshotService snapshots;
     private final EvalRunner evalRunner;
     private final RuntimeStatusService runtimeStatus;
     private final SourceRepository sources;
@@ -53,7 +55,8 @@ public class ModeRunner {
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
-            EvalRunner evalRunner, RuntimeStatusService runtimeStatus, SourceRepository sources,
+            SnapshotService snapshots, EvalRunner evalRunner, RuntimeStatusService runtimeStatus,
+            SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
             PreflightService preflight, BatchProgressServer progressServer) {
         this.jobLauncher = jobLauncher;
@@ -61,6 +64,7 @@ public class ModeRunner {
         this.properties = properties;
         this.maintenance = maintenance;
         this.backupService = backupService;
+        this.snapshots = snapshots;
         this.evalRunner = evalRunner;
         this.runtimeStatus = runtimeStatus;
         this.sources = sources;
@@ -76,6 +80,7 @@ public class ModeRunner {
                 case "batch" -> runBatch();
                 case "rebuild-index" -> runRebuild();
                 case "backup" -> runBackup();
+                case "export" -> runExport();
                 case "eval" -> runEval();
                 case "status" -> runStatus(false);
                 case "doctor" -> runStatus(true);
@@ -246,6 +251,15 @@ public class ModeRunner {
     private int runBackup() throws Exception {
         String target = backupService.backup(properties.getBackupDir());
         log.info("Database backup written to {}", target);
+        return 0;
+    }
+
+    private int runExport() throws Exception {
+        String requested = properties.getExportFile();
+        Path target = requested == null || requested.isBlank() ? null : Path.of(requested);
+        Path file = snapshots.export(target);
+        System.out.println("export: " + file);
+        log.info("Portable backup bundle written to {}", file);
         return 0;
     }
 

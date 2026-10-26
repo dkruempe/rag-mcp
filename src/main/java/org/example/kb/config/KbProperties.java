@@ -18,6 +18,7 @@ public class KbProperties {
     private String source;
     private boolean fullRescan;
     private String backupDir;
+    private String exportFile;
     private Db db = new Db();
     private Index index = new Index();
     private Search search = new Search();
@@ -77,6 +78,14 @@ public class KbProperties {
 
     public void setBackupDir(String backupDir) {
         this.backupDir = backupDir;
+    }
+
+    public String getExportFile() {
+        return exportFile;
+    }
+
+    public void setExportFile(String exportFile) {
+        this.exportFile = exportFile;
     }
 
     public Db getDb() {
@@ -853,6 +862,8 @@ public class KbProperties {
         private String user = "admin";
         private String password;
         private String passwordHash;
+        /** Upper bound for an uploaded backup archive. */
+        private long importMaxBytes = 4L * 1024 * 1024 * 1024;
 
         public boolean isEnabled() {
             return enabled;
@@ -884,6 +895,14 @@ public class KbProperties {
 
         public void setPasswordHash(String passwordHash) {
             this.passwordHash = passwordHash;
+        }
+
+        public long getImportMaxBytes() {
+            return importMaxBytes;
+        }
+
+        public void setImportMaxBytes(long importMaxBytes) {
+            this.importMaxBytes = importMaxBytes;
         }
 
     }
