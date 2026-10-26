@@ -426,6 +426,29 @@ class PdfOutlineParserTest {
     }
 
     @Test
+    void splitsAtProseBlockWhenTheLayoutMissedTheHeading() {
+        List<PdfOutlineParser.OutlineEntry> entries = List.of(
+                new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),
+                new PdfOutlineParser.OutlineEntry(2, "RETURN IMMEDIATE", 2));
+        List<List<NormBlock>> pages = List.of(
+                List.of(new NormBlock.Prose("alpha")),
+                List.of(new NormBlock.Prose("tail of A"),
+                        new NormBlock.Prose("RETURN IMMEDIATE Sometimes you need to run tasks "
+                                + "in succession at a terminal."),
+                        new NormBlock.Prose("The new task passes data.")));
+
+        List<NormSection> sections = PdfOutlineParser.toSections(entries, "Manual", 2, pages);
+
+        assertThat(sections).hasSize(2);
+        assertThat(sections.get(0).blocks()).extracting(NormBlock::text)
+                .containsExactly("alpha", "tail of A");
+        assertThat(sections.get(1).blocks()).extracting(NormBlock::text)
+                .containsExactly(
+                        "RETURN IMMEDIATE Sometimes you need to run tasks in succession at a terminal.",
+                        "The new task passes data.");
+    }
+
+    @Test
     void fallsBackToWholePageWhenNoLayoutHeadingMatches() {
         List<PdfOutlineParser.OutlineEntry> entries = List.of(
                 new PdfOutlineParser.OutlineEntry(1, "Chapter A", 1),

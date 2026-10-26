@@ -361,16 +361,31 @@ final class PdfOutlineParser {
                 continue;
             }
             String actual = TextNormalizer.normalizeProse(headingBlock.text()).toLowerCase(Locale.ROOT);
-            if (actual.isEmpty()) {
+            if (headingMatches(actual, expected)) {
+                return i;
+            }
+        }
+        // Some PDFs render a heading in a font that the layout extractor does
+        // not classify as HEADING, so the heading and its first paragraph end up
+        // in one PROSE block. The outline is still authoritative: split at that
+        // block when it starts with the outline title.
+        for (int i = 0; i < blocks.size(); i++) {
+            if (usedBlocks.contains(i) || !(blocks.get(i) instanceof NormBlock.Prose prose)) {
                 continue;
             }
-            if (actual.equals(expected) || actual.startsWith(expected + " ")
-                    || actual.startsWith(expected + ":")
-                    || expected.startsWith(actual + " ")) {
+            String actual = TextNormalizer.normalizeProse(prose.text()).toLowerCase(Locale.ROOT);
+            if (headingMatches(actual, expected)) {
                 return i;
             }
         }
         return -1;
+    }
+
+    private static boolean headingMatches(String actual, String expected) {
+        return actual.equals(expected)
+                || actual.startsWith(expected + " ")
+                || actual.startsWith(expected + ":")
+                || expected.startsWith(actual + " ");
     }
 
     private static void appendBlocks(Draft draft, List<NormBlock> blocks) {
