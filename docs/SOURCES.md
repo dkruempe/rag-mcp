@@ -91,6 +91,26 @@ Code-Fragen wäre ein Include-Resolver oder Asciidoctor nötig.
 IBM-PDFs lassen sich mit `scripts/download-ibm-manuals.sh all` (oder `db2`, `cobol`,
 `cics`, `zos`) nach `data/ibm/<produkt>/` laden und als `PDF_DIR` registrieren.
 
+**Docker:** Host-Ordner read-only einbinden und den **Containerpfad** als `baseUri`
+verwenden:
+
+```yaml
+volumes:
+  - ./documents:/documents:ro
+```
+
+```yaml
+- kind: PDF_DIR
+  name: ibm-db2
+  baseUri: /documents/ibm/db2
+  licenseTag: IBM_COPYRIGHT
+  configJson: '{"product":"db2","version":"11.5","lang":"en","recursive":true}'
+```
+
+Vorlage: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-docker.yml).
+Der Host-Pfad `./documents/ibm/db2` erscheint im Container als
+`/documents/ibm/db2`; `/documents/ibm/db2` auf dem Host wäre falsch.
+
 ## Confluence Data Center/Server
 
 ```yaml

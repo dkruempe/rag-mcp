@@ -5,3 +5,5 @@ data/
 *.iml
 .vscode/
 .DS_Store
+documents/*
+!documents/README.md

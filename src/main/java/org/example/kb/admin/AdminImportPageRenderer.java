@@ -50,6 +50,9 @@ final class AdminImportPageRenderer {
                 .append("</form>\n")
                 .append("<p class=\"metric-hint\">The upload only validates the manifest and ")
                 .append("stores the file. It does not touch Derby or Lucene.</p>\n")
+                .append("<p class=\"metric-hint\">This GUI cannot restart its own container ")
+                .append("and no Docker socket is mounted. Use Docker Desktop or ")
+                .append("<code>docker compose restart kb</code> for maintenance.</p>\n")
                 .append("</section>\n");
 
         html.append("<section class=\"card\"><div class=\"card-header\"><div>")

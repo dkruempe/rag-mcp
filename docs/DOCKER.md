@@ -41,6 +41,7 @@ docker run -d --name kb \
   -e KB_ADMIN_ENABLED=true \
   -e KB_ADMIN_PASSWORD='<long-unique-password>' \
   -v kb-data:/data \
+  -v "$PWD/documents:/documents:ro" \
   kb:local
 ```
 
@@ -56,13 +57,52 @@ mkdir -p ./kb-data
 sudo chown -R 10001:10001 ./kb-data
 docker run -d --name kb -p 127.0.0.1:8080:8080 \
   -e KB_HOME=/data -e KB_MCP_HOST=0.0.0.0 \
-  -v "$PWD/kb-data:/data" kb:local
+  -v "$PWD/kb-data:/data" \
+  -v "$PWD/documents:/documents:ro" \
+  kb:local
 ```
 
 Hier bleibt Admin aus (Default). Für `/admin` zusätzlich
 `-e KB_ADMIN_ENABLED=true -e KB_ADMIN_PASSWORD='…'` setzen. Bei Bind-Mounts muss
 das Host-Verzeichnis dem Container-UID `10001` gehören; sonst scheitert der
 Entrypoint beim Anlegen von `logs/`, `lucene/` usw.
+
+### Lokale Dokumente
+
+Das Datenvolume enthält DB, Index, Modelle und Backups — **nicht** automatisch
+deine PDFs. Für lokale Handbücher einen separaten, schreibgeschützten Ordner
+einbinden:
+
+```yaml
+volumes:
+  - kb-data:/data
+  - ./documents:/documents:ro
+```
+
+Host-Layout:
+
+```text
+documents/
+└── ibm/
+    ├── db2/*.pdf
+    ├── cics/*.pdf
+    ├── cobol/*.pdf
+    └── zos/*.pdf
+```
+
+Die Quelle zeigt dann auf den **Containerpfad**, nicht auf den Host-Pfad:
+
+```yaml
+- kind: PDF_DIR
+  name: ibm-db2
+  baseUri: /documents/ibm/db2
+  licenseTag: IBM_COPYRIGHT
+  configJson: '{"product":"db2","version":"11.5","lang":"en","recursive":true}'
+```
+
+Fertige Vorlage: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-docker.yml).
+Der Container braucht nur Leserechte; `chown 10001:10001` ist für `/documents`
+nicht nötig, solange die Dateien für andere lesbar sind (`0644`).
 
 Der Entrypoint legt `derby/`, `h2/`, `lucene/`, `raw/`, `logs/`, `backup/` und `models/`
 unter `KB_HOME` an, setzt `KB_MODE` auf `serve`, gibt einmal die effektive DB-URL auf
@@ -116,6 +156,7 @@ docker compose down -v       # löscht auch alle Daten inkl. Backup, bewusst!
 | Image | `${KB_IMAGE:-kb:local}` |
 | Port | `127.0.0.1:8080:8080` |
 | Volume | `kb-data:/data` (enthält DB, Index, Modelle, Logs und Backups) |
+| Documents | `./documents:/documents:ro` (lokale PDFs/HTMLs, optional) |
 | `KB_HOME` | `/data` |
 | `KB_MODE` | `serve` |
 | `KB_MCP_HOST` | `0.0.0.0` (nur im Container; Host-Port bleibt Loopback) |

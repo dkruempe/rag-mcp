@@ -109,8 +109,9 @@ dieser Variante).
   Suche auf Keyword zurück.
 - **Raw-Pfade:** Die DB enthält absolute URIs aus der Entwicklung
   (`/home/dominik/rag-mcp/data/...`). Der Prod-Compose mountet dieselben Pfade
-  read-only. Für Re-Ingestion auf Prod absolute `baseUri`-Pfade oder denselben
-  Mount verwenden.
+  read-only. Für neue Quellen im Container besser `/documents/...` verwenden und
+  `./documents:/documents:ro` einbinden; dann funktionieren Re-Ingestion und
+  Import mit demselben Pfad.
 - **Downtime:** Der Swap läuft beim Neustart; die Rebuild-Zeit für 27k Chunks
   liegt bei etwa 25 s (ohne Modell) bis zu einigen Minuten mit Embeddings.
 - **Upload-Limit:** `KB_IMPORT_MAX_BYTES` (Service) und
@@ -127,5 +128,8 @@ dieser Variante).
   CSRF. Der Multipart-Filter parst `_csrf` vor dem Security-Filter.
 - Der Import braucht **kein** Passwort aus `~/server-config`; die Session des
   angemeldeten Admins genügt. Das Tool liest keine Secret-Dateien.
+- Die GUI startet **nicht** ihren eigenen Container und bekommt keinen
+  Docker-Socket. Der Neustart bleibt eine bewusste Docker-Desktop-/Compose-
+  Aktion; damit bleibt die Anwendung unprivilegiert.
 - Nach erfolgreichem Apply kann das Bundle über die UI gelöscht werden
   (`APPLIED` → Delete). Ein `PENDING`-Bundle ist absichtlich nicht löschbar.

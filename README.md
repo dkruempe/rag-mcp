@@ -143,10 +143,12 @@ curl -fsS http://127.0.0.1:8080/actuator/health
 
 Compose nutzt ein `kb-data:/data`-Volume, H2 als Container-Default
 (`KB_DB_URL=jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE`), `KB_ADMIN_ENABLED=true` und
-bindet den Host-Port nur auf Loopback. Ohne `KB_ADMIN_PASSWORD` bricht Compose
-bewusst ab. Ohne `KB_DB_URL` greift Derby. Das Image enthält kein ONNX-Modell;
-Keyword-Suche läuft sofort. Ein Container pro Volume, weil Lucene nur einen
-Schreiber hat. Backup und Gitea-Registry: [docs/DOCKER.md](docs/DOCKER.md).
+bindet den Host-Port nur auf Loopback. Lokale PDFs/HTMLs liegen in `./documents`
+und werden read-only als `/documents` eingebunden; Quellen nutzen dann
+`baseUri: /documents/...`. Ohne `KB_ADMIN_PASSWORD` bricht Compose bewusst ab.
+Ohne `KB_DB_URL` greift Derby. Das Image enthält kein ONNX-Modell; Keyword-Suche
+läuft sofort. Ein Container pro Volume, weil Lucene nur einen Schreiber hat.
+Backup und Gitea-Registry: [docs/DOCKER.md](docs/DOCKER.md).
 
 ## Quellen
 
