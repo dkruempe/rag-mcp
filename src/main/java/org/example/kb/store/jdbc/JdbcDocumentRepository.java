@@ -198,6 +198,56 @@ public class JdbcDocumentRepository implements DocumentRepository {
     }
 
     @Override
+    public void markDisabled(long id, long rev, Instant at) {
+        jdbc.sql("""
+                UPDATE document SET status = 'DISABLED', rev = :rev, updated_at = :at
+                WHERE id = :id
+                """)
+                .param("rev", rev)
+                .param("at", JdbcMapping.timestamp(at))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public void markActive(long id, long rev, Instant at) {
+        jdbc.sql("""
+                UPDATE document SET status = 'ACTIVE', rev = :rev, updated_at = :at
+                WHERE id = :id
+                """)
+                .param("rev", rev)
+                .param("at", JdbcMapping.timestamp(at))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
+    public List<DocumentRecord> findRecent(String query, DocumentStatus status, int limit) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM document WHERE 1 = 1");
+        String normalized = query == null || query.isBlank()
+                ? null : query.strip().toLowerCase(java.util.Locale.ROOT);
+        if (normalized != null) {
+            sql.append(" AND (LOWER(title) LIKE :query OR LOWER(external_id) LIKE :query")
+                    .append(" OR LOWER(uri) LIKE :query)");
+        }
+        if (status != null) {
+            sql.append(" AND status = :status");
+        }
+        sql.append(" ORDER BY updated_at DESC, id DESC FETCH FIRST ")
+                .append(Math.max(1, Math.min(500, limit)))
+                .append(" ROWS ONLY");
+
+        var statement = jdbc.sql(sql.toString());
+        if (normalized != null) {
+            statement = statement.param("query", "%" + normalized + "%");
+        }
+        if (status != null) {
+            statement = statement.param("status", status.name());
+        }
+        return statement.query(DOCUMENT_MAPPER).list();
+    }
+
+    @Override
     public List<Long> findPendingIds() {
         return jdbc.sql("SELECT id FROM document WHERE status = 'PENDING' ORDER BY id")
                 .query(Long.class)

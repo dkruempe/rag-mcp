@@ -109,6 +109,16 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
+    void authenticatedAdminCanOpenDocumentsPage() throws Exception {
+        mvc.perform(get("/admin/documents").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Documents")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Add source")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("_csrf")));
+    }
+
+    @Test
     void authenticatedAdminCanOpenImportPage() throws Exception {
         mvc.perform(get("/admin/import").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
@@ -151,6 +161,10 @@ class AdminSecurityIntegrationTest {
                 "/admin/sources",
                 "/admin/sources/1/test",
                 "/admin/sources/1/ingest",
+                "/admin/sources/1/enable",
+                "/admin/sources/1/disable",
+                "/admin/documents/1/enable",
+                "/admin/documents/1/disable",
                 "/admin/backups",
                 "/admin/backups/some/verify",
                 "/admin/import",

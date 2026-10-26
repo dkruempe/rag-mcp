@@ -1,9 +1,12 @@
 package org.example.kb.admin;
 
 import org.example.kb.config.RuntimeStatus;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.domain.SourceSummary;
+import org.example.kb.ingest.SourceConfig;
 import org.example.kb.search.StatsService.KbStats;
 import org.junit.jupiter.api.Test;
 
@@ -39,11 +42,14 @@ class AdminPageRendererTest {
 
     @Test
     void sourceFormEscapesUserValues() {
-        String html = AdminSourcePageRenderer.form(null, "admin", "csrf", null);
+        String html = AdminSourcePageRenderer.form(null, SourceConfig.defaults(), "admin",
+                "csrf", null);
 
         assertThat(html).contains("action=\"/admin/sources\"");
         assertThat(html).contains("COMPANY_INTERNAL");
         assertThat(html).contains("name=\"_csrf\" value=\"csrf\"");
+        assertThat(html).contains("name=\"product\"");
+        assertThat(html).contains("name=\"recursive\"");
         assertThat(html).doesNotContain("<script>");
     }
 
@@ -53,10 +59,31 @@ class AdminPageRendererTest {
                 "<script>alert(1)</script>", "\"><script>alert(2)</script>",
                 "<img src=x onerror=alert(3)>", "{}", true, Instant.now());
 
-        String html = AdminSourcePageRenderer.list(List.of(source), "admin", "csrf", null);
+        String html = AdminSourcePageRenderer.list(List.of(source), "admin", "csrf", null,
+                null);
 
         assertThat(html).doesNotContain("<script>alert");
         assertThat(html).doesNotContain("<img src=x");
+        assertThat(html).contains("&lt;script&gt;");
+        assertThat(html).contains("action=\"/admin/sources/1/disable\"");
+    }
+
+    @Test
+    void documentListShowsSourceStatusAndDisableAction() {
+        DocumentRecord document = new DocumentRecord(9L, 2L, "manual.pdf", "file:/docs/manual.pdf",
+                "<script>alert(1)</script>", "db2", "11.5", "en", "application/pdf",
+                "IBM_COPYRIGHT", "hash", null, null, null, 3L, DocumentStatus.ACTIVE,
+                Instant.now(), Instant.now());
+
+        String html = AdminDocumentPageRenderer.list(List.of(document),
+                Map.of(2L, "ibm-db2"), null, null, "admin", "csrf", null, null);
+
+        assertThat(html).contains("Documents");
+        assertThat(html).contains("ibm-db2");
+        assertThat(html).contains("db2 11.5");
+        assertThat(html).contains("ACTIVE");
+        assertThat(html).contains("action=\"/admin/documents/9/disable\"");
+        assertThat(html).doesNotContain("<script>alert");
         assertThat(html).contains("&lt;script&gt;");
     }
 

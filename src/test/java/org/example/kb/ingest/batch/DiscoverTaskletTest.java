@@ -102,6 +102,24 @@ class DiscoverTaskletTest {
     }
 
     @Test
+    void adminDisabledDocumentsStayDisabledAcrossIngest() {
+        when(sources.findByName("confluence")).thenReturn(Optional.of(source));
+        when(connectors.connectorFor(SourceKind.CONFLUENCE)).thenReturn(connector);
+        when(connector.discover(source)).thenReturn(Discovery.partial(
+                List.of(candidate("101")), Set.of("101")));
+        DocumentRecord disabled = document(10L, "101").withStatus(DocumentStatus.DISABLED);
+        when(documents.findBySourceAndExternalId(1L, "101")).thenReturn(Optional.of(disabled));
+        when(documents.findExternalIdsBySource(1L)).thenReturn(List.of("101"));
+
+        new DiscoverTasklet(sources, connectors, documents, chunks, sections, "confluence")
+                .execute(null, chunkContext);
+
+        verify(documents, never()).markPending(10L);
+        verify(documents, never()).markPendingForSource(anyLong());
+        verify(documents, never()).markDeleted(anyLong(), anyLong(), any());
+    }
+
+    @Test
     void zeroEnabledSourcesFailsTheJob() {
         when(sources.findEnabled()).thenReturn(List.of());
 

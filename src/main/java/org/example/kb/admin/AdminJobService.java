@@ -5,7 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.kb.config.KbProperties;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
 import org.example.kb.index.IndexMaintenanceService;
+import org.example.kb.ingest.preflight.PreflightPrinter;
 import org.example.kb.ingest.preflight.PreflightReport;
 import org.example.kb.ingest.preflight.PreflightService;
 import org.example.kb.mcp.AdminIngestService;
@@ -82,7 +85,8 @@ public class AdminJobService {
             AdminJobType.RETRY_FAILED, Set.of("source"),
             AdminJobType.PREFLIGHT, Set.of("source", "limit"),
             AdminJobType.PREVIEW, Set.of("source", "limit", "previewChunks"),
-            AdminJobType.SOURCE_TEST, Set.of("source", "limit"));
+            AdminJobType.SOURCE_TEST, Set.of("source", "limit", "previewChunks"),
+            AdminJobType.DOCUMENT_STATUS, Set.of("document", "enabled"));
     /**
      * Hard cap per value. Four keys at 256 chars stay below params_json's
      * VARCHAR(4000) limit even after JSON escaping; real values (source name,
@@ -300,6 +304,7 @@ public class AdminJobService {
                 case EVAL -> runEval(state, params);
                 case RETRY_FAILED -> runRetryFailed(state, params);
                 case PREFLIGHT, PREVIEW, SOURCE_TEST -> runPreflight(state, params);
+                case DOCUMENT_STATUS -> runDocumentStatus(state, params);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -439,17 +444,54 @@ public class AdminJobService {
     private void runPreflight(JobState state, Map<String, String> params) {
         String source = blankToNull(params.get("source"));
         int limit = parsePositive(params.get("limit"), 5);
+        // SOURCE_TEST is the admin UI's "Test" action: it defaults to previews
+        // so the job page shows discovered documents and chunk previews.
         int previewChunks = state.type == AdminJobType.PREVIEW
-                ? parsePositive(params.get("previewChunks"), 3) : 0;
+                ? parsePositive(params.get("previewChunks"), 3)
+                : state.type == AdminJobType.SOURCE_TEST
+                        ? parsePositive(params.get("previewChunks"), 0) : 0;
         state.message("Inspecting sources");
         PreflightReport report = preflight.inspect(source, limit, previewChunks);
         state.progress(report.candidatesInspected(), report.candidatesDiscovered(),
                 "documents");
         state.completed(report.documentsOk() + " ok, " + report.documentsErrors()
                 + " errors, " + report.chunks() + " chunks");
-        state.detail("candidates=" + report.candidatesDiscovered()
-                + " inspected=" + report.candidatesInspected()
-                + " chunks=" + report.chunks());
+        String detail = String.join("\n", PreflightPrinter.lines(report, previewChunks > 0));
+        state.detail(detail.isBlank()
+                ? "candidates=" + report.candidatesDiscovered()
+                        + " inspected=" + report.candidatesInspected()
+                        + " chunks=" + report.chunks()
+                : truncate(detail, 1900));
+    }
+
+    private void runDocumentStatus(JobState state, Map<String, String> params) throws IOException {
+        long documentId;
+        try {
+            documentId = Long.parseLong(params.getOrDefault("document", ""));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid document id");
+        }
+        boolean enabled = Boolean.parseBoolean(params.getOrDefault("enabled", "false"));
+        DocumentRecord document = documents.findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown document: " + documentId));
+        DocumentStatus expected = enabled ? DocumentStatus.DISABLED : DocumentStatus.ACTIVE;
+        if (document.status() != expected) {
+            throw new IllegalArgumentException("Document " + documentId + " is "
+                    + document.status() + "; only " + expected + " documents can be "
+                    + (enabled ? "enabled" : "disabled"));
+        }
+        Instant now = Instant.now();
+        long rev = documents.nextRev();
+        if (enabled) {
+            documents.markActive(documentId, rev, now);
+        } else {
+            documents.markDisabled(documentId, rev, now);
+        }
+        state.message(enabled ? "Enabling document" : "Disabling document");
+        int chunks = maintenance.catchUp();
+        state.completed("Document " + (enabled ? "enabled" : "disabled")
+                + " (" + chunks + " chunk(s) indexed)");
+        state.detail(document.title());
     }
 
     private void syncProgress(JobState state) {
@@ -548,6 +590,10 @@ public class AdminJobService {
         } catch (NumberFormatException e) {
             return fallback;
         }
+    }
+
+    private static String truncate(String value, int max) {
+        return value.length() <= max ? value : value.substring(0, max - 3) + "...";
     }
 
     private static String safeMessage(Exception e) {

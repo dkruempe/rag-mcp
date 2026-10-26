@@ -20,6 +20,7 @@ public final class AdminPageChrome {
         tab(html, active, "overview", "/admin", "Overview");
         tab(html, active, "jobs", "/admin/jobs", "Jobs");
         tab(html, active, "sources", "/admin/sources", "Sources");
+        tab(html, active, "documents", "/admin/documents", "Documents");
         tab(html, active, "backups", "/admin/backups", "Backups");
         tab(html, active, "import", "/admin/import", "Import");
         tab(html, active, "evals", "/admin/evals", "Evals");

@@ -1,6 +1,7 @@
 package org.example.kb.ingest.connector;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -72,6 +73,23 @@ class AbstractDirectoryConnectorTest {
 
         // Second run must stay stable (and must not warn repeatedly internally).
         assertThat(connector.discover(source).candidates()).hasSize(1);
+    }
+
+    @Test
+    void fetchRejectsCandidatesOutsideTheSourceRoot() throws Exception {
+        Path docs = Files.createDirectories(tempDir.resolve("safe"));
+        Files.writeString(docs.resolve("page.html"), "<html><body>Safe</body></html>");
+        Files.writeString(tempDir.resolve("secret.html"), "<html><body>Secret</body></html>");
+        SourceRecord source = source(SourceKind.HTML_DIR, docs, "{}");
+        HtmlDirectoryConnector connector = new HtmlDirectoryConnector(configCodec);
+
+        IngestCandidate escaped = new IngestCandidate("../secret.html",
+                "file:" + tempDir.resolve("secret.html"), "Secret", "safe", null, "en",
+                "text/html");
+
+        assertThatThrownBy(() -> connector.fetch(source, escaped))
+                .isInstanceOf(ConnectorException.class)
+                .hasMessageContaining("outside source root");
     }
 
     private static IngestCandidate candidate(List<IngestCandidate> candidates, String externalId) {

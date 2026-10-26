@@ -9,5 +9,7 @@ public enum AdminJobType {
     RETRY_FAILED,
     PREFLIGHT,
     PREVIEW,
-    SOURCE_TEST
+    SOURCE_TEST,
+    /** Enable/disable one document and reconcile the Lucene index. */
+    DOCUMENT_STATUS
 }

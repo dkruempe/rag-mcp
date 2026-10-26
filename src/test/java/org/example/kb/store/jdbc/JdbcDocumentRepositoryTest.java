@@ -43,6 +43,45 @@ class JdbcDocumentRepositoryTest {
         assertThat(stored.status()).isEqualTo(DocumentStatus.ACTIVE);
     }
 
+    @Test
+    void disabledDocumentsKeepTheirChunksAndCanBeListedByStatus() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "ibm-db2", "/documents/db2",
+                "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+        long activeId = documents.createPending(document(sourceId, "a.pdf", "Alpha", now));
+        long otherId = documents.createPending(document(sourceId, "b.pdf", "Beta", now));
+        documents.markActive(activeId, 2L, now);
+        documents.markActive(otherId, 3L, now);
+
+        documents.markDisabled(activeId, 4L, now.plusSeconds(60));
+
+        DocumentRecord disabled = documents.findById(activeId).orElseThrow();
+        assertThat(disabled.status()).isEqualTo(DocumentStatus.DISABLED);
+        assertThat(disabled.rev()).isEqualTo(4L);
+        assertThat(documents.findRecent("alpha", null, 10))
+                .extracting(DocumentRecord::id).containsExactly(activeId);
+        assertThat(documents.findRecent(null, DocumentStatus.DISABLED, 10))
+                .extracting(DocumentRecord::id).containsExactly(activeId);
+        assertThat(documents.findRecent(null, DocumentStatus.ACTIVE, 10))
+                .extracting(DocumentRecord::id).containsExactly(otherId);
+
+        documents.markActive(activeId, 5L, now.plusSeconds(120));
+        assertThat(documents.findById(activeId).orElseThrow().status())
+                .isEqualTo(DocumentStatus.ACTIVE);
+    }
+
+    private static DocumentRecord document(long sourceId, String externalId, String title,
+            Instant now) {
+        return new DocumentRecord(0L, sourceId, externalId, "file:/docs/" + externalId, title,
+                "db2", "11.5", "en", "application/pdf", "IBM_COPYRIGHT", "hash",
+                null, null, null, 1L, DocumentStatus.PENDING, now, now);
+    }
+
     private static DataSource memoryDatabase() {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
         dataSource.setDriverClassName("org.apache.derby.jdbc.EmbeddedDriver");

@@ -78,7 +78,7 @@ public class RuntimeStatusService {
         long unresolvedSkipped;
         try {
             state = indexState.load();
-            dbChunks = chunks.count();
+            dbChunks = chunks.countActive();
             maxRev = documents.maxRev();
             documentCount = documents.count();
             failedDocuments = documents.countByStatus(DocumentStatus.FAILED);

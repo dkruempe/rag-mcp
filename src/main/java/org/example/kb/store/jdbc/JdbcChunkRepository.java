@@ -146,4 +146,14 @@ public class JdbcChunkRepository implements ChunkRepository {
         Long count = jdbc.sql("SELECT COUNT(*) FROM chunk").query(Long.class).single();
         return count == null ? 0 : count;
     }
+
+    @Override
+    public long countActive() {
+        Long count = jdbc.sql("""
+                SELECT COUNT(*) FROM chunk c
+                JOIN document d ON d.id = c.doc_id
+                WHERE d.status = 'ACTIVE'
+                """).query(Long.class).single();
+        return count == null ? 0 : count;
+    }
 }

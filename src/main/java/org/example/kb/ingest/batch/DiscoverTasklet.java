@@ -128,6 +128,11 @@ public class DiscoverTasklet implements Tasklet {
             Optional<DocumentRecord> existing = documents.findBySourceAndExternalId(
                     source.id(), candidate.externalId());
             if (existing.isPresent()) {
+                // An admin-disabled document stays disabled across ingest runs;
+                // only the admin UI can re-enable it.
+                if (existing.get().status() == DocumentStatus.DISABLED) {
+                    continue;
+                }
                 if (existing.get().status() == DocumentStatus.DELETED || !discovery.complete()) {
                     documents.markPending(existing.get().id());
                 }

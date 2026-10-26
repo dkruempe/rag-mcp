@@ -1,6 +1,8 @@
 package org.example.kb.admin;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.domain.DocumentRecord;
+import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
@@ -44,7 +46,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -535,6 +539,45 @@ class AdminJobServiceTest {
         assertThat(finished.message()).isEqualTo("2 document(s) reset, 3 skipped item(s) resolved");
         verify(documents).resetFailed(7L);
         verify(skipped).markResolved(7L);
+    }
+
+    @Test
+    void documentStatusJobDisablesTheDocumentAndRunsIndexCatchUp() throws Exception {
+        DocumentRecord document = new DocumentRecord(9L, 7L, "manual.pdf",
+                "file:/docs/manual.pdf", "Manual", "db2", "11.5", "en", "application/pdf",
+                "IBM_COPYRIGHT", "hash", null, null, null, 4L, DocumentStatus.ACTIVE,
+                Instant.now(), Instant.now());
+        when(documents.findById(9L)).thenReturn(Optional.of(document));
+        when(documents.nextRev()).thenReturn(12L);
+        when(maintenance.catchUp()).thenReturn(3);
+
+        AdminJob started = service.start(AdminJobType.DOCUMENT_STATUS,
+                Map.of("document", "9", "enabled", "false"), "tester");
+        AdminJob finished = awaitFinished(service, started.id());
+
+        assertThat(finished.status()).isEqualTo(AdminJobStatus.COMPLETED);
+        assertThat(finished.message()).contains("Document disabled", "3 chunk");
+        assertThat(finished.detail()).isEqualTo("Manual");
+        verify(documents).markDisabled(eq(9L), eq(12L), any());
+        verify(maintenance).catchUp();
+    }
+
+    @Test
+    void documentStatusJobRejectsAStaleStatus() throws Exception {
+        DocumentRecord document = new DocumentRecord(9L, 7L, "manual.pdf",
+                "file:/docs/manual.pdf", "Manual", "db2", "11.5", "en", "application/pdf",
+                "IBM_COPYRIGHT", "hash", null, null, null, 4L, DocumentStatus.ACTIVE,
+                Instant.now(), Instant.now());
+        when(documents.findById(9L)).thenReturn(Optional.of(document));
+
+        AdminJob started = service.start(AdminJobType.DOCUMENT_STATUS,
+                Map.of("document", "9", "enabled", "true"), "tester");
+        AdminJob finished = awaitFinished(service, started.id());
+
+        assertThat(finished.status()).isEqualTo(AdminJobStatus.FAILED);
+        assertThat(finished.message()).contains("only DISABLED");
+        verify(documents, never()).markActive(anyLong(), anyLong(), any());
+        verify(maintenance, never()).catchUp();
     }
 
     @Test

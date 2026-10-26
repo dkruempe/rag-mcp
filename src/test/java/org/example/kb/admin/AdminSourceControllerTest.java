@@ -1,13 +1,17 @@
 package org.example.kb.admin;
 
+import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import java.time.Instant;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,7 +24,7 @@ class AdminSourceControllerTest {
 
     @Test
     void validationErrorRedirectsBackToTheFormWithAFlashMessage() {
-        when(sources.save(any(), any(), any(), any(), any(), any(), anyBoolean()))
+        when(sources.save(any(), any(AdminSourceService.Form.class)))
                 .thenThrow(new IllegalArgumentException("name is required"));
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
@@ -35,17 +39,40 @@ class AdminSourceControllerTest {
     }
 
     @Test
-    void successfulSaveRedirectsToListAndIsAudited() {
+    void successfulSaveRedirectsToListAndPassesStructuredFields() {
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
-        String view = controller.save(
-                Map.of("kind", "HTML_DIR", "name", "docs", "licenseTag", "COMPANY_INTERNAL"),
-                null, redirect);
+        String view = controller.save(Map.of(
+                "kind", "PDF_DIR",
+                "name", "docs",
+                "baseUri", "/documents/db2",
+                "licenseTag", "COMPANY_INTERNAL",
+                "product", "db2",
+                "version", "11.5",
+                "lang", "en",
+                "recursive", "true",
+                "enabled", "true"), null, redirect);
 
         assertThat(view).isEqualTo("redirect:/admin/sources");
         assertThat(redirect.getFlashAttributes().get("adminMessage"))
                 .isEqualTo("Source saved.");
-        verify(sources).save(null, "HTML_DIR", "docs", null,
-                "COMPANY_INTERNAL", null, false);
+        verify(sources).save(isNull(), eq(new AdminSourceService.Form(
+                "PDF_DIR", "docs", "/documents/db2", "COMPANY_INTERNAL",
+                "db2", "11.5", "en", true, null, true)));
+    }
+
+    @Test
+    void disableEndpointUpdatesTheSourceAndIsAudited() {
+        when(sources.setEnabled(7L, false)).thenReturn(new SourceRecord(7L,
+                SourceKind.PDF_DIR, "docs", "/documents/db2", "COMPANY_INTERNAL", "{}",
+                false, Instant.now()));
+        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
+
+        String view = controller.disable(7L, null, redirect);
+
+        assertThat(view).isEqualTo("redirect:/admin/sources");
+        assertThat(redirect.getFlashAttributes().get("adminMessage"))
+                .isEqualTo("Source disabled.");
+        verify(audit).record("admin", "source.disable", "docs", "SAVED");
     }
 }

@@ -1,7 +1,10 @@
 package org.example.kb.admin;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.ingest.SourceConfig;
+import org.example.kb.ingest.SourceConfigCodec;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 
@@ -11,13 +14,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AdminSourceServiceTest {
 
     private final SourceRepository sources = mock(SourceRepository.class);
     private final AdminJobService jobs = mock(AdminJobService.class);
-    private final AdminSourceService service = new AdminSourceService(sources, jobs);
+    private final AdminSourceService service = new AdminSourceService(sources, jobs,
+            new SourceConfigCodec(new ObjectMapper()));
 
     @Test
     void createsASourceWithValidatedDefaults() {
@@ -77,5 +82,69 @@ class AdminSourceServiceTest {
 
         assertThat(service.test(7L, "admin").id()).isEqualTo("job");
         assertThat(service.ingest(7L, true, "admin").id()).isEqualTo("job");
+    }
+
+    @Test
+    void structuredFormMergesConfigAndNormalisesThePath() {
+        java.util.concurrent.atomic.AtomicReference<SourceRecord> saved =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        when(sources.findById(7L)).thenAnswer(invocation ->
+                java.util.Optional.ofNullable(saved.get()));
+        when(sources.upsert(any())).thenAnswer(invocation -> {
+            saved.set(invocation.getArgument(0));
+            return 7L;
+        });
+
+        SourceRecord record = service.save(null, new AdminSourceService.Form(
+                "PDF_DIR", "ibm-db2", "/docs/../handbooks", "IBM_COPYRIGHT",
+                "db2", "11.5", "en", true, "{\"includeGlob\":\"*.pdf\"}", true));
+
+        assertThat(record.kind()).isEqualTo(SourceKind.PDF_DIR);
+        assertThat(record.baseUri()).isEqualTo("/handbooks");
+        assertThat(record.enabled()).isTrue();
+        SourceConfig config = service.config(record);
+        assertThat(config.product()).isEqualTo("db2");
+        assertThat(config.version()).isEqualTo("11.5");
+        assertThat(config.lang()).isEqualTo("en");
+        assertThat(config.recursiveEnabled()).isTrue();
+        assertThat(config.includeGlob()).isEqualTo("*.pdf");
+    }
+
+    @Test
+    void localDirectorySourcesRequireABasePath() {
+        assertThatThrownBy(() -> service.save(null, "HTML_DIR", "docs", " ",
+                "COMPANY_INTERNAL", "{}", true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("baseUri is required");
+    }
+
+    @Test
+    void enablingAndDisablingASourceKeepsItsConfiguration() {
+        SourceRecord existing = new SourceRecord(7L, SourceKind.PDF_DIR, "docs", "/docs",
+                "COMPANY_INTERNAL", "{\"product\":\"db2\"}", true, Instant.now());
+        when(sources.findById(7L)).thenReturn(java.util.Optional.of(existing));
+
+        SourceRecord disabled = service.setEnabled(7L, false);
+
+        assertThat(disabled.enabled()).isFalse();
+        assertThat(disabled.configJson()).isEqualTo(existing.configJson());
+        assertThat(disabled.baseUri()).isEqualTo("/docs");
+        verify(sources).upsert(disabled);
+    }
+
+    @Test
+    void testActionPassesClampedPreviewParameters() {
+        SourceRecord source = new SourceRecord(7L, SourceKind.PDF_DIR, "docs", "/docs",
+                "COMPANY_INTERNAL", "{}", true, Instant.now());
+        when(sources.findById(7L)).thenReturn(java.util.Optional.of(source));
+        when(jobs.start(any(), any(), any())).thenReturn(new AdminJob(
+                "job", AdminJobType.SOURCE_TEST, AdminJobStatus.RUNNING, "{}", "Running",
+                "admin", Instant.now(), null, null, null, 0, 0, "items", 0, null, null));
+
+        service.test(7L, 0, 99, "admin");
+
+        verify(jobs).start(AdminJobType.SOURCE_TEST,
+                java.util.Map.of("source", "docs", "limit", "1", "previewChunks", "20"),
+                "admin");
     }
 }

@@ -81,7 +81,11 @@ public class IndexMaintenanceService {
 
         for (DocumentRecord document : changed) {
             maxRev = Math.max(maxRev, document.rev());
-            if (document.status() == DocumentStatus.DELETED) {
+            if (document.status() == DocumentStatus.DELETED
+                    || document.status() == DocumentStatus.DISABLED) {
+                // DELETED documents are gone upstream; DISABLED ones stay in
+                // Derby with their chunks so they can be re-enabled cheaply.
+                // Both must disappear from Lucene immediately.
                 index.deleteDocument(document.id());
             } else if (document.status() == DocumentStatus.ACTIVE) {
                 // Chunk ids are database identities. A re-parse deletes and
@@ -102,7 +106,7 @@ public class IndexMaintenanceService {
             }
         }
         index.commitAndRefresh();
-        long chunkCount = chunks.count();
+        long chunkCount = chunks.countActive();
         indexState.save(new IndexState(maxRev, state.luceneGen() + 1, chunkCount, Instant.now()));
 
         if (!changed.isEmpty()) {
@@ -114,7 +118,7 @@ public class IndexMaintenanceService {
 
     public synchronized long rebuild() throws IOException {
         long maxRev = documents.maxRev();
-        long chunkCount = chunks.count();
+        long chunkCount = chunks.countActive();
         if (progress != null) {
             progress.begin(null, null, false, IngestProgressTracker.Phase.REBUILD,
                     "chunks", chunkCount, "Rebuilding the Lucene index");

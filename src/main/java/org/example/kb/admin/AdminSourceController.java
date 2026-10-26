@@ -1,6 +1,7 @@
 package org.example.kb.admin;
 
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.ingest.SourceConfig;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -32,30 +33,30 @@ public class AdminSourceController {
     @GetMapping(value = "/admin/sources", produces = "text/html;charset=UTF-8")
     @ResponseBody
     public String list(Authentication authentication, CsrfToken csrfToken,
-            @ModelAttribute("adminMessage") String message) {
+            @ModelAttribute("adminMessage") String message,
+            @ModelAttribute("adminError") String error) {
         return AdminSourcePageRenderer.list(sources.all(), user(authentication),
-                csrfToken.getToken(), message);
+                csrfToken.getToken(), message, error);
     }
 
     @GetMapping(value = "/admin/sources/new", produces = "text/html;charset=UTF-8")
     @ResponseBody
     public String createForm(Authentication authentication, CsrfToken csrfToken,
             @ModelAttribute("adminError") String error) {
-        return AdminSourcePageRenderer.form(null, user(authentication), csrfToken.getToken(),
-                error);
+        return AdminSourcePageRenderer.form(null, SourceConfig.defaults(),
+                user(authentication), csrfToken.getToken(), error);
     }
 
     @GetMapping(value = "/admin/sources/{id}", produces = "text/html;charset=UTF-8")
     @ResponseBody
     public String editForm(@PathVariable long id, Authentication authentication,
             CsrfToken csrfToken, @ModelAttribute("adminError") String error) {
-        SourceRecord source = sources.all().stream()
-                .filter(item -> item.id() == id).findFirst().orElse(null);
+        SourceRecord source = sources.find(id);
         if (source == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown source");
         }
-        return AdminSourcePageRenderer.form(source, user(authentication), csrfToken.getToken(),
-                error);
+        return AdminSourcePageRenderer.form(source, sources.config(source),
+                user(authentication), csrfToken.getToken(), error);
     }
 
     @PostMapping("/admin/sources")
@@ -63,10 +64,19 @@ public class AdminSourceController {
             RedirectAttributes redirect) {
         Long id = parseId(form.get("id"));
         String user = user(authentication);
+        AdminSourceService.Form values = new AdminSourceService.Form(
+                form.get("kind"),
+                form.get("name"),
+                form.get("baseUri"),
+                form.get("licenseTag"),
+                form.get("product"),
+                form.get("version"),
+                form.get("lang"),
+                Boolean.parseBoolean(form.get("recursive")),
+                form.get("configJson"),
+                Boolean.parseBoolean(form.get("enabled")));
         try {
-            sources.save(id, form.get("kind"), form.get("name"), form.get("baseUri"),
-                    form.get("licenseTag"), form.get("configJson"),
-                    Boolean.parseBoolean(form.get("enabled")));
+            sources.save(id, values);
             audit.record(user, "source.save", form.get("name"), "SAVED");
             redirect.addFlashAttribute("adminMessage", "Source saved.");
             return "redirect:/admin/sources";
@@ -76,7 +86,7 @@ public class AdminSourceController {
             String target;
             if (id == null) {
                 target = "/admin/sources/new";
-            } else if (sources.all().stream().anyMatch(item -> item.id() == id)) {
+            } else if (sources.find(id) != null) {
                 target = "/admin/sources/" + id;
             } else {
                 target = "/admin/sources";
@@ -85,9 +95,24 @@ public class AdminSourceController {
         }
     }
 
+    @PostMapping("/admin/sources/{id}/enable")
+    public String enable(@PathVariable long id, Authentication authentication,
+            RedirectAttributes redirect) {
+        return setEnabled(id, true, authentication, redirect);
+    }
+
+    @PostMapping("/admin/sources/{id}/disable")
+    public String disable(@PathVariable long id, Authentication authentication,
+            RedirectAttributes redirect) {
+        return setEnabled(id, false, authentication, redirect);
+    }
+
     @PostMapping("/admin/sources/{id}/test")
-    public String test(@PathVariable long id, Authentication authentication) {
-        AdminJob job = sources.test(id, user(authentication));
+    public String test(@PathVariable long id,
+            @RequestParam(defaultValue = "5") int limit,
+            @RequestParam(defaultValue = "2") int previewChunks,
+            Authentication authentication) {
+        AdminJob job = sources.test(id, limit, previewChunks, user(authentication));
         return "redirect:/admin/jobs/" + job.id();
     }
 
@@ -96,6 +121,23 @@ public class AdminSourceController {
             Authentication authentication) {
         AdminJob job = sources.ingest(id, fullRescan, user(authentication));
         return "redirect:/admin/jobs/" + job.id();
+    }
+
+    private String setEnabled(long id, boolean enabled, Authentication authentication,
+            RedirectAttributes redirect) {
+        String user = user(authentication);
+        try {
+            SourceRecord source = sources.setEnabled(id, enabled);
+            audit.record(user, enabled ? "source.enable" : "source.disable",
+                    source.name(), "SAVED");
+            redirect.addFlashAttribute("adminMessage",
+                    "Source " + (enabled ? "enabled" : "disabled") + ".");
+        } catch (RuntimeException e) {
+            audit.record(user, enabled ? "source.enable" : "source.disable",
+                    Long.toString(id), "FAILED");
+            redirect.addFlashAttribute("adminError", e.getMessage());
+        }
+        return "redirect:/admin/sources";
     }
 
     private static Long parseId(String value) {

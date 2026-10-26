@@ -69,9 +69,28 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
 
     @Override
     public RawDocument fetch(SourceRecord source, IngestCandidate candidate) {
-        Path file = basePath(source).resolve(candidate.externalId());
+        Path base = basePath(source);
+        String externalId = candidate.externalId();
+        if (externalId == null || externalId.isBlank()) {
+            throw new ConnectorException("Candidate without an external id in '"
+                    + source.name() + "'");
+        }
+        Path file = base.resolve(externalId).normalize();
+        if (!file.startsWith(base)) {
+            throw new ConnectorException("Candidate '" + externalId
+                    + "' resolves outside source root " + base);
+        }
         try {
-            return new RawDocument(Files.readAllBytes(file), candidate.mime(), candidate.uri());
+            // Re-check after resolving symlinks: a link inside the root must not
+            // become an arbitrary file read outside it.
+            Path realBase = base.toRealPath();
+            Path realFile = file.toRealPath();
+            if (!realFile.startsWith(realBase)) {
+                throw new ConnectorException("Candidate '" + externalId
+                        + "' resolves outside source root " + base);
+            }
+            return new RawDocument(Files.readAllBytes(realFile), candidate.mime(),
+                    candidate.uri());
         } catch (IOException e) {
             throw new ConnectorException("Cannot read " + file + ": " + e.getMessage(), e);
         }

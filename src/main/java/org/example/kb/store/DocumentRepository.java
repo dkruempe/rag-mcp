@@ -48,6 +48,18 @@ public interface DocumentRepository {
 
     void markDeleted(long id, long rev, Instant at);
 
+    /** Takes an ACTIVE document out of the search index without deleting its chunks. */
+    void markDisabled(long id, long rev, Instant at);
+
+    /** Re-enables a DISABLED document; the next index catch-up reindexes its chunks. */
+    void markActive(long id, long rev, Instant at);
+
+    /**
+     * Admin listing, newest first. {@code query} matches title, external id or
+     * URI case-insensitively; blank/null means no text filter.
+     */
+    List<DocumentRecord> findRecent(String query, DocumentStatus status, int limit);
+
     List<Long> findPendingIds();
 
     List<DocumentRecord> findChangedSince(long rev);

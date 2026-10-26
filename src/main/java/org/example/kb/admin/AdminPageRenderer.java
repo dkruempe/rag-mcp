@@ -151,6 +151,10 @@ final class AdminPageRenderer {
         hidden(html, csrf);
         html.append("<label>Type<select name=\"type\" required>");
         for (AdminJobType type : AdminJobType.values()) {
+            if (type == AdminJobType.DOCUMENT_STATUS) {
+                // Parameterised from the Documents page; not usable as a free-form job.
+                continue;
+            }
             html.append("<option value=\"").append(type.name()).append("\">")
                     .append(type.name()).append("</option>");
         }

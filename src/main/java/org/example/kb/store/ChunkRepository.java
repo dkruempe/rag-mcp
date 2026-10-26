@@ -23,4 +23,7 @@ public interface ChunkRepository {
     List<IndexedChunk> findIndexableAfter(long afterChunkId, int limit);
 
     long count();
+
+    /** Chunks of ACTIVE documents, i.e. the rows the Lucene index must contain. */
+    long countActive();
 }
