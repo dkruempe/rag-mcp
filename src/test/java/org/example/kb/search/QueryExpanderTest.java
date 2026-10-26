@@ -91,6 +91,128 @@ class QueryExpanderTest {
         assertThat(expander.expand("Sperre", null)).isEqualTo("Sperre");
     }
 
+    @Test
+    void expandsDeleteAllRowsToTruncateForDb2() {
+        QueryExpander expander = expander(List.of());
+        String question =
+                "How do I delete every row from a table without dropping the table definition?";
+
+        assertThat(expander.expand(question, "db2")).endsWith(" truncate table");
+        assertThat(expander.expand(question, "cics")).doesNotContain("truncate");
+        assertThat(expander.expand(question, null)).doesNotContain("truncate");
+    }
+
+    @Test
+    void doesNotExpandDeleteAllRowsWhenAWhereClauseIsRequested() {
+        QueryExpander expander = expander(List.of());
+
+        String expanded = expander.expand(
+                "How do I delete all rows from a table where the status is old?", "db2");
+
+        assertThat(expanded).doesNotContain("truncate");
+    }
+
+    @Test
+    void expandsRollbackPointToSavepointForDb2() {
+        QueryExpander expander = expander(List.of());
+        String question =
+                "How do I mark a point inside a transaction so that I can roll back to it later?";
+
+        assertThat(expander.expand(question, "db2")).endsWith(" savepoint");
+        assertThat(expander.expand(question, "cobol")).doesNotContain("savepoint");
+        assertThat(expander.expand("How do I roll back a transaction?", "db2"))
+                .doesNotContain("savepoint");
+    }
+
+    @Test
+    void expandsConcatenateAcrossRowsToListagg() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("verkette", "concatenate", "db2"),
+                new TermAlias("werte", "values", "db2"),
+                new TermAlias("zeilen", "rows", "db2"),
+                new TermAlias("liste", "list", "db2")));
+        String question = "Wie verkette ich Werte aus mehreren Zeilen zu einer einzigen Liste?";
+
+        assertThat(expander.expand(question, "db2")).endsWith(" listagg");
+        assertThat(expander.expand(question, "zos")).doesNotContain("listagg");
+        assertThat(expander.expand("Wie verkette ich zwei Spalten?", "db2"))
+                .doesNotContain("listagg");
+    }
+
+    @Test
+    void doesNotDuplicateAnExplicitCanonicalTerm() {
+        QueryExpander expander = expander(List.of());
+        String question = "How do I concatenate multiple rows with LISTAGG?";
+
+        assertThat(expander.expand(question, "db2")).isEqualTo(question);
+    }
+
+    @Test
+    void expandsSharedWorkingStorageToExternalClauseForCobol() {
+        QueryExpander expander = expander(List.of());
+        String question = "How can separate programs share the same working-storage data item?";
+
+        assertThat(expander.expand(question, "cobol")).endsWith(" external clause");
+        assertThat(expander.expand(question, "db2")).doesNotContain("external clause");
+        assertThat(expander.expand("How do programs share data?", "cobol"))
+                .doesNotContain("external clause");
+    }
+
+    @Test
+    void expandsCallsInTheSameLoadModuleToNestedCobolPrograms() {
+        QueryExpander expander = expander(List.of());
+        String english = "How does one program call another program that is linked into the same "
+                + "load module?";
+
+        assertThat(expander.expand(english, "cobol")).endsWith(" nested cobol programs");
+        assertThat(expander.expand(english, "cics")).doesNotContain("nested cobol programs");
+
+        QueryExpander german = expander(List.of(
+                new TermAlias("rufe", "calling", "cobol"),
+                new TermAlias("verschachteltes", "nested", "cobol")));
+        assertThat(german.expand("Wie rufe ich ein verschachteltes COBOL-Programm auf?", "cobol"))
+                .endsWith(" nested cobol programs");
+    }
+
+    @Test
+    void expandsGermanCommentsToCommentLines() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("kommentare", "comments", "cobol"),
+                new TermAlias("quelltext", "source", "cobol")));
+
+        String expanded = expander.expand(
+                "Wie kennzeichne ich Kommentare im COBOL-Quelltext?", "cobol");
+
+        assertThat(expanded).endsWith(" comment lines");
+        assertThat(expander.expand("Wie kennzeichne ich Kommentare im Quelltext?", "zos"))
+                .doesNotContain("comment lines");
+    }
+
+    @Test
+    void expandsHardLinkQuestionsToThePluralHeading() {
+        QueryExpander expander = expander(List.of());
+
+        assertThat(expander.expand(
+                "Was ist ein Hard Link im z/OS UNIX-Dateisystem?", "zos"))
+                .endsWith(" hard links");
+        assertThat(expander.expand("What is a hard link?", "cobol"))
+                .doesNotContain("hard links");
+    }
+
+    @Test
+    void expandsZfsMountQuestionsToTheManualHeading() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("dateisystem", "file system", "zos"),
+                new TermAlias("binde", "mounting", "zos")));
+
+        String expanded = expander.expand(
+                "Wie binde ich ein zFS-Dateisystem in z/OS UNIX ein?", "zos");
+
+        assertThat(expanded).endsWith(" mounting zfs file systems");
+        assertThat(expander.expand("Wie binde ich ein Dateisystem ein?", "zos"))
+                .doesNotContain("mounting zfs file systems");
+    }
+
     private QueryExpander expander(List<TermAlias> aliases) {
         TermAliasRepository repository = new TermAliasRepository() {
             @Override

@@ -132,6 +132,30 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void keywordKeepsCicsSectionsThatNameTheCommandWithoutExecCics() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            // The gold section documents the command by name; only the decoy
+            // repeats the full "EXEC CICS GETMAIN" invocation.
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "GETMAIN", "Application Programming > Storage > "
+                                    + "GETMAIN SHARED command",
+                            "The GETMAIN SHARED command obtains storage shared by all tasks "
+                                    + "in the transaction.",
+                            "cics", 10, 20),
+                    chunk(11L, 2L, "Program control", "Application Programming > "
+                                    + "EXEC CICS commands",
+                            "EXEC CICS GETMAIN SHARED allocates storage for a program.",
+                            "cics", 30, 40)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "What is the EXEC CICS GETMAIN SHARED command for?", 5, "keyword",
+                    "cics", "en", null, 200));
+
+            assertThat(result.hits()).extracting(hit -> hit.chunkId()).contains(10L);
+        }
+    }
+
     void filtersByLicenseTagTogetherWithProductAndLang() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(

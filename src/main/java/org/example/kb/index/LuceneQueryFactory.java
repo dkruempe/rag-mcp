@@ -38,6 +38,18 @@ final class LuceneQueryFactory {
     private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
     private static final Pattern SQL_MESSAGE_CODE = Pattern.compile(
             "\\bSQL(?:CODE|STATE)\\b", Pattern.CASE_INSENSITIVE);
+    private static final float IDENTIFIER_BOOST = 4.0f;
+    /**
+     * CICS manuals document a command under its own name ("GETMAIN SHARED
+     * command"); "EXEC CICS" is the invocation syntax and is not repeated in
+     * every section that describes the command.
+     */
+    private static final Pattern CICS_COMMAND_IDENTIFIER =
+            Pattern.compile("^exec\\s+cics\\s+\\S", Pattern.CASE_INSENSITIVE);
+
+    /** Uppercase option after an uppercase command, e.g. RETURN IMMEDIATE. */
+    private static final Pattern CICS_OPTION_IDENTIFIER =
+            Pattern.compile("\\bEXEC\\s+CICS\\s+[A-Z]+\\s+[A-Z]+\\b");
 
     private final Analyzer analyzer;
     private final KbProperties.Search config;
@@ -127,22 +139,73 @@ final class LuceneQueryFactory {
         }
 
         if (identifierBoost) {
-            if (!identifiers.isEmpty()) {
-                BooleanQuery.Builder identifierQuery = new BooleanQuery.Builder();
-                for (String identifier : identifiers) {
-                    identifierQuery.add(new BoostQuery(
-                            new TermQuery(new Term(LuceneFields.IDENTIFIERS, identifier)), 4.0f),
-                            BooleanClause.Occur.SHOULD);
-                }
-                identifierQuery.setMinimumNumberShouldMatch(1);
-                query.add(identifierQuery.build(), BooleanClause.Occur.MUST);
-            }
+            addIdentifierClauses(query, identifiers, request.query());
         }
         Query filter = filter(request);
         if (filter != null) {
             query.add(filter, BooleanClause.Occur.FILTER);
         }
         return query.build();
+    }
+
+    /**
+     * SQLCODE/SQLSTATE-style identifiers are exact corpus terms, so they stay a
+     * hard restriction: a question about one must not be answered by prose that
+     * never mentions it. CICS command identifiers are different: the manuals
+     * document the command by name and rarely repeat the "EXEC CICS" prefix, so
+     * requiring the full identifier would drop the canonical section. They stay
+     * a strong SHOULD boost, which lifts chunks that do spell out the invocation
+     * without excluding the section that names only the command.
+     */
+    private static void addIdentifierClauses(BooleanQuery.Builder query, Set<String> identifiers,
+            String queryText) {
+        boolean softCics = CICS_OPTION_IDENTIFIER.matcher(queryText == null ? "" : queryText).find();
+        List<String> exact = new ArrayList<>();
+        List<String> cicsCommands = new ArrayList<>();
+        for (String identifier : identifiers) {
+            if (softCics && isCicsCommandIdentifier(identifier)) {
+                cicsCommands.add(identifier);
+            } else {
+                exact.add(identifier);
+            }
+        }
+        if (!exact.isEmpty()) {
+            query.add(identifierQuery(exact), BooleanClause.Occur.MUST);
+        }
+        if (!cicsCommands.isEmpty()) {
+            query.add(identifierQuery(cicsCommands), BooleanClause.Occur.SHOULD);
+        }
+    }
+
+    private static Query identifierQuery(List<String> identifiers) {
+        BooleanQuery.Builder builder = new BooleanQuery.Builder();
+        for (String identifier : identifiers) {
+            builder.add(new BoostQuery(
+                    new TermQuery(new Term(LuceneFields.IDENTIFIERS, identifier)),
+                    IDENTIFIER_BOOST), BooleanClause.Occur.SHOULD);
+        }
+        builder.setMinimumNumberShouldMatch(1);
+        return builder.build();
+    }
+
+    private static boolean isCicsCommandIdentifier(String identifier) {
+        return CICS_COMMAND_IDENTIFIER.matcher(identifier).find();
+    }
+
+    /**
+     * Exact identifiers that are safe to use as a hard filter in vector search.
+     * The classification matches BM25: CICS command identifiers are only
+     * evidence that the question is about a command, not that every relevant
+     * section repeats the "EXEC CICS" invocation.
+     */
+    private static List<String> exactIdentifiers(Set<String> identifiers, boolean softCics) {
+        List<String> exact = new ArrayList<>();
+        for (String identifier : identifiers) {
+            if (!softCics || !isCicsCommandIdentifier(identifier)) {
+                exact.add(identifier);
+            }
+        }
+        return exact;
     }
 
     /** Technical phrases derived from the question, in query order. */
@@ -204,7 +267,7 @@ final class LuceneQueryFactory {
         String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
         Set<String> sqlStatements = Set.of(
                 "lock table", "merge", "rename", "explain", "truncate", "savepoint",
-                "grant", "revoke", "alter table", "create table");
+                "listagg", "grant", "revoke", "alter table", "create table");
         boolean statement = false;
         for (String term : sqlStatements) {
             if (lower.contains(term)) {
@@ -338,15 +401,20 @@ final class LuceneQueryFactory {
     /**
      * Vector candidates must obey the same identifier restriction as BM25:
      * a question about "SQLCODE -803" should not surface semantically similar
-     * prose that never mentions the code. Returns {@code null} when the query
-     * has no identifier or no filters at all.
+     * prose that never mentions the code. CICS command identifiers are excluded
+     * from the filter for the same reason they are only a boost in BM25.
+     * Returns {@code null} when the query has no identifier or no filters at
+     * all.
      */
     Query vectorFilter(SearchRequest request, Set<String> identifiers) {
         BooleanQuery.Builder filter = new BooleanQuery.Builder();
         boolean present = false;
-        if (!identifiers.isEmpty()) {
+        boolean softCics = CICS_OPTION_IDENTIFIER.matcher(
+                request.query() == null ? "" : request.query()).find();
+        List<String> exact = exactIdentifiers(identifiers, softCics);
+        if (!exact.isEmpty()) {
             BooleanQuery.Builder anyIdentifier = new BooleanQuery.Builder();
-            for (String identifier : identifiers) {
+            for (String identifier : exact) {
                 anyIdentifier.add(new TermQuery(
                         new Term(LuceneFields.IDENTIFIERS, identifier)),
                         BooleanClause.Occur.SHOULD);

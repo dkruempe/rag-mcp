@@ -56,18 +56,68 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
-    void buildKeepsIdentifierMustClause() throws IOException {
+    void cicsCommandIdentifiersAreBoostedButNotRequired() throws IOException {
         Query query = factory.build(
-                request("How does EXEC CICS LINK work?", "cics"), QueryParser.Operator.AND);
+                request("What is the EXEC CICS GETMAIN SHARED command for?", "cics"),
+                QueryParser.Operator.OR);
 
+        BooleanClause identifier = identifierClause(query, "exec cics getmain");
+        assertThat(identifier).isNotNull();
+        assertThat(identifier.occur()).isEqualTo(BooleanClause.Occur.SHOULD);
+        assertThat(boostedTerms(query)).containsEntry(
+                new BoostedTerm(LuceneFields.IDENTIFIERS, "exec cics getmain"), 4.0f);
+        assertThat(factory.phrases(
+                request("What is the EXEC CICS GETMAIN SHARED command for?", "cics")))
+                .contains("exec cics getmain", "getmain shared");
+    }
+
+    @Test
+    void bareCicsCommandIdentifiersRemainRequired() throws IOException {
+        Query query = factory.build(
+                request("How do I return control with a COMMAREA using EXEC CICS RETURN?", "cics"),
+                QueryParser.Operator.OR);
+
+        BooleanClause identifier = identifierClause(query, "exec cics return");
+        assertThat(identifier).isNotNull();
+        assertThat(identifier.occur()).isEqualTo(BooleanClause.Occur.MUST);
+        assertThat(identifierTerms(factory.vectorFilter(
+                request("How do I return control with a COMMAREA using EXEC CICS RETURN?", "cics"),
+                IdentifierExtractor.extract("EXEC CICS RETURN")))).contains("exec cics return");
+    }
+
+    @Test
+    void sqlIdentifiersRemainRequiredExactMatches() throws IOException {
+        Query sqlcode = factory.build(
+                request("What does SQLCODE -803 mean?", "db2"), QueryParser.Operator.OR);
+        Query sqlstate = factory.build(
+                request("What does SQLSTATE 23505 mean?", "db2"), QueryParser.Operator.OR);
+
+        assertThat(identifierClause(sqlcode, "sqlcode -803")).isNotNull();
+        assertThat(identifierClause(sqlstate, "sqlstate 23505")).isNotNull();
+        assertThat(identifierClause(sqlcode, "sqlcode -803").occur())
+                .isEqualTo(BooleanClause.Occur.MUST);
+        assertThat(identifierClause(sqlstate, "sqlstate 23505").occur())
+                .isEqualTo(BooleanClause.Occur.MUST);
+    }
+
+    @Test
+    void vectorFilterRequiresExactIdentifiersButNotCicsCommands() {
+        SearchRequest cics = request(
+                "What is the EXEC CICS GETMAIN SHARED command for?", "cics");
+        SearchRequest sql = request("What does SQLCODE -803 mean?", "db2");
+
+        assertThat(identifierTerms(factory.vectorFilter(cics,
+                IdentifierExtractor.extract(cics.query())))).isEmpty();
+        assertThat(identifierTerms(factory.vectorFilter(sql,
+                IdentifierExtractor.extract(sql.query())))).contains("sqlcode -803");
+    }
+
+    private static BooleanClause identifierClause(Query query, String identifier) {
         assertThat(query).isInstanceOf(BooleanQuery.class);
-        BooleanQuery booleanQuery = (BooleanQuery) query;
-        assertThat(booleanQuery.clauses())
-                .filteredOn(clause -> clause.occur() == BooleanClause.Occur.MUST)
-                .anySatisfy(clause -> assertThat(identifierTerms(clause.query()))
-                        .contains("exec cics link"));
-        assertThat(factory.phrases(request("How does EXEC CICS LINK work?", "cics")))
-                .contains("exec cics link");
+        return ((BooleanQuery) query).clauses().stream()
+                .filter(clause -> identifierTerms(clause.query()).contains(identifier))
+                .findFirst()
+                .orElse(null);
     }
 
     @Test
@@ -101,6 +151,27 @@ class LuceneQueryFactoryTest {
         assertThat(phraseQueries(spring)).noneMatch(phrase -> isSqlReferencePhrase(phrase));
         assertThat(boostedTerms(cics)).doesNotContainEntry(
                 new BoostedTerm(LuceneFields.BODY, "sqlcode"), DB2_SQLCODE_BODY_BOOST);
+    }
+
+    @Test
+    void listaggTermAnchorsTheDb2SqlReference() throws IOException {
+        Query query = factory.build(
+                request("Wie verkette ich Werte aus mehreren Zeilen zu einer Liste? listagg", "db2"),
+                QueryParser.Operator.OR);
+
+        assertThat(phraseQueries(query)).anyMatch(phrase -> isSqlReferencePhrase(phrase));
+        assertThat(phraseBoosts(query))
+                .containsEntry(new BoostedTerm(LuceneFields.TITLE, "sql"),
+                        DB2_SQL_REFERENCE_BOOST);
+    }
+
+    @Test
+    void listaggAnchorStaysScopedToDb2() throws IOException {
+        Query cics = factory.build(
+                request("concatenate values from multiple rows with listagg", "cics"),
+                QueryParser.Operator.OR);
+
+        assertThat(phraseQueries(cics)).noneMatch(phrase -> isSqlReferencePhrase(phrase));
     }
 
     @Test

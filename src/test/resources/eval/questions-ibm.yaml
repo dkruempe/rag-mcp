@@ -451,7 +451,7 @@ questions:
   source: ibm-cobol
   product: cobol
   title_regex: .*(Language Reference|Programming Guide).*
-  heading_contains: nested IF statements
+  heading_contains: EVALUATE statement
 - id: cobol-nat-binary-search
   question: How can I locate a table entry without scanning every element?
   category: en-natural

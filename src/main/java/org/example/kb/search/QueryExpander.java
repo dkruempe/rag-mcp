@@ -23,11 +23,64 @@ import org.springframework.stereotype.Service;
  * both BM25 and embedding, so the two branches see the same query. Whole-word
  * matching avoids "Tabelle" matching inside "Tabellenspalte"; product-specific
  * aliases are honoured.
+ *
+ * <p>Natural-language questions often describe a task without naming the manual
+ * term the IBM documentation uses as its section title. A small, explicit set of
+ * product-scoped concept rules bridges that gap (for example "delete every row"
+ * to {@code truncate table}). Rules require all trigger concepts, never fire
+ * without a known product, and only append a term that is not already present.
  */
 @Service
 public class QueryExpander {
 
     private static final Logger log = LoggerFactory.getLogger(QueryExpander.class);
+
+    /**
+     * Concept -> canonical manual term. Each rule is product-scoped because the
+     * same everyday word means different things in different manuals: Db2
+     * "concatenate rows" is LISTAGG, while a COBOL "share working-storage"
+     * question is about the EXTERNAL clause. Triggers are deliberately
+     * conjunctions (all must match) so a generic "delete", "share", or
+     * "concatenate" alone never expands.
+     */
+    private static final List<CanonicalRule> CANONICAL_RULES = List.of(
+            new CanonicalRule("db2", "truncate table",
+                    List.of(Pattern.compile("\\b(?:delete|remove|clear)\\b"),
+                            Pattern.compile("\\b(?:all|every|each)\\b"),
+                            Pattern.compile("\\b(?:rows?|records?)\\b"),
+                            Pattern.compile("\\btables?\\b")),
+                    Pattern.compile("\\bwhere\\b|\\b(?:delete|remove)\\s+(?:statement|command)\\b")),
+            new CanonicalRule("db2", "savepoint",
+                    List.of(Pattern.compile("\\b(?:transaction|unit\\s+of\\s+work)\\b"),
+                            Pattern.compile("\\b(?:mark|set|define|establish|create)\\b"),
+                            Pattern.compile("\\bpoint\\b")),
+                    null),
+            new CanonicalRule("db2", "listagg",
+                    List.of(Pattern.compile("\\b(?:concatenat\\w*|verkett\\w*)\\b"),
+                            Pattern.compile("\\b(?:multiple|several|many|mehrere\\w*)\\b"),
+                            Pattern.compile("\\b(?:rows?|zeilen?)\\b")),
+                    null),
+            new CanonicalRule("cobol", "external clause",
+                    List.of(Pattern.compile("\\b(?:share|shared|sharing)\\b"),
+                            Pattern.compile("\\bworking[-\\s]?storage\\b")),
+                    null),
+            new CanonicalRule("cobol", "nested cobol programs",
+                    List.of(Pattern.compile("\\bprogram\\w*\\b"),
+                            Pattern.compile("\\b(?:call|calls|called|calling|rufe|aufruf\\w*)\\b"),
+                            Pattern.compile("\\b(?:load\\s+module|nested|verschachtelt\\w*)\\b")),
+                    null),
+            new CanonicalRule("cobol", "comment lines",
+                    List.of(Pattern.compile("\\bcomments?\\b"),
+                            Pattern.compile("\\b(?:source|quelltext|cobol)\\b")),
+                    null),
+            new CanonicalRule("zos", "hard links",
+                    List.of(Pattern.compile("\\bhard\\s+links?\\b")),
+                    null),
+            new CanonicalRule("zos", "mounting zfs file systems",
+                    List.of(Pattern.compile("\\bzfs\\b"),
+                            Pattern.compile("\\bmount\\w*\\b"),
+                            Pattern.compile("\\bfile\\s*systems?\\b")),
+                    null));
 
     private final TermAliasRepository repository;
     private final KbProperties properties;
@@ -43,9 +96,6 @@ public class QueryExpander {
             return query;
         }
         List<AliasPattern> aliases = aliases();
-        if (aliases.isEmpty()) {
-            return query;
-        }
         String normalized = Normalizer.normalize(query, Normalizer.Form.NFKC)
                 .toLowerCase(Locale.ROOT);
         StringBuilder additions = new StringBuilder();
@@ -75,6 +125,25 @@ public class QueryExpander {
             }
             additions.append(' ').append(alias.termEn());
         }
+
+        // Rules see the original question plus glossary additions, so a German
+        // concept can trigger through either its German wording or the English
+        // alias the glossary just appended.
+        String conceptText = normalized + additions.toString().toLowerCase(Locale.ROOT);
+        for (CanonicalRule rule : CANONICAL_RULES) {
+            if (added.size() >= maxTerms) {
+                break;
+            }
+            if (!rule.appliesTo(product, conceptText)) {
+                continue;
+            }
+            String canonical = rule.canonicalTerm();
+            if (!added.add(canonical.toLowerCase(Locale.ROOT))) {
+                continue;
+            }
+            additions.append(' ').append(canonical);
+        }
+
         if (additions.isEmpty()) {
             return query;
         }
@@ -113,5 +182,28 @@ public class QueryExpander {
     }
 
     private record AliasPattern(TermAlias alias, Pattern germanPattern, Pattern englishPattern) {
+    }
+
+    private record CanonicalRule(String product, String canonicalTerm, List<Pattern> required,
+            Pattern forbidden) {
+
+        boolean appliesTo(String queryProduct, String text) {
+            if (queryProduct == null || queryProduct.isBlank()
+                    || !product.equalsIgnoreCase(queryProduct.strip())) {
+                return false;
+            }
+            if (pattern(canonicalTerm).matcher(text).find()) {
+                return false;
+            }
+            if (forbidden != null && forbidden.matcher(text).find()) {
+                return false;
+            }
+            for (Pattern trigger : required) {
+                if (!trigger.matcher(text).find()) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 }
