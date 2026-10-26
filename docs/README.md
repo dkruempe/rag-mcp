@@ -29,7 +29,8 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [H2-SPIKE.md](H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, Entscheidung und offene Punkte | Architektur, Betrieb |
 | [PLATFORM-PLAN.md](PLATFORM-PLAN.md) | Status-Snapshot der Plattform- und Qualitätsrunde (historisch, vor Parser-Fix): Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion | Entwicklung |
 | [QUALITY-REPORT.md](QUALITY-REPORT.md) | Gold-Hygiene und IBM-160-Metriken auf dem alten Index (historisch, vor Parser-Fix), Korpus-Duplikate | Entwicklung, Qualität |
-| [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit | Produkt, Entwicklung |
+| [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit; Admin-UI als nächste Ausbaustufe | Produkt, Entwicklung |
+| [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md) | Plan für Admin-UI im Docker-Betrieb: Jobs, Quellen, Backups, Eval, Sicherheit und Phasen | Produkt, Entwicklung, Betrieb |
 | [../PLAN.md](../PLAN.md) | Zielbild, Architekturentscheidungen, Datenmodell, Qualitätsrunden, Risiken | Architektur, Entwicklung |
 
 ## Empfohlene Lesepfade
@@ -86,6 +87,6 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
   ohne Gewinn und aus ([Details](PDF-QUALITY.md), [Phase 2](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
 - Korpus: 0 exakte Dokument-Duplikate, 0 dokumentübergreifende Chunk-Duplikate; drei
   Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitim.
-- Tests: **350**, 0 Fehler.
+- Tests: **372**, 0 Fehler (1 opt-in PDF-Audit wird normal übersprungen).
 
 Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).

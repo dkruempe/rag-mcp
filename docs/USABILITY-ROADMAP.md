@@ -2,7 +2,7 @@
 
 **Stand:** 2026-10-25
 **Bezug:** [PLAN.md](../PLAN.md), [README.md](../README.md)
-**Status:** P0–P3 und read-only Website (Q3.1–Q3.3) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Admin/jpackage offen
+**Status:** P0–P3 und read-only Website (Q3.1–Q3.3) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Admin/jpackage offen. Der konkrete Admin-UI-Plan liegt in [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md).
 
 ## Leitprinzip
 
