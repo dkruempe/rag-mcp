@@ -271,8 +271,15 @@ der ersten Tabellenzeile. Der Chunker hält `TABLE`-Blöcke als eigene Chunks, d
 Dokumentleser sie als HTML-Tabelle rendern kann. PDF-Tabellen werden aus den
 spaltenweisen Leerzeichen heuristisch erkannt und als HTML-Tabelle ausgegeben, wenn eine
 klare Kopfzeile und eine dominante Spaltenzahl vorliegen; sonst bleibt der vorformatierte
-Block mit erhaltenen Spalten. Nach Parser-/Chunker-Änderungen ist ein Re-Ingest der
-betroffenen Quelle nötig; reines `rebuild-index` ändert den Text nicht.
+Block mit erhaltenen Spalten.
+
+**Mehrseitige PDF-Tabellen:** `PdfTableMerger` läuft vor der Chunk-Bildung und fügt
+TABLE-Fragmente zusammen, die durch Seitenumbruch, wiederholte Kopfzeile oder eine
+`(continued)`-Caption getrennt wurden. Wiederholte Kopfzeilen werden entfernt; Notizen,
+Überschriften und längere Prosa stoppen den Merge. Ergebnis ist ein logischer TABLE-Chunk
+mit durchgehendem Zeilenbereich und Seitenbereich. Bei unsicherer Spaltenstruktur bleibt
+der `<pre>`-Fallback. Nach Parser-/Chunker-Änderungen ist ein Re-Ingest der betroffenen
+Quelle nötig; reines `rebuild-index` ändert den Text nicht.
 
 **Verworfen: reine Linien-Heuristiken.** Tabellen-, Code-, Listen- und Abschnitts-Splits
 nur anhand von Textzeilen wurden gemessen und zurückgenommen: Auf dem Db2-Subset fiel der

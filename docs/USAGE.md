@@ -181,7 +181,12 @@ Bei `kb.admin.enabled=true` (Docker: `KB_ADMIN_ENABLED=true`) startet derselbe
 `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder `KB_ADMIN_PASSWORD_HASH`).
 
 Die UI kann Ingestion, Full Rescan, Index-Rebuild, Backup, Retry failed,
-Preflight/Preview, Evaluationen und Quellenverwaltung starten. Jobs laufen
+Preflight/Preview, Evaluationen, Quellenverwaltung und Dokument-Aktivierung
+starten. Unter `/admin/sources` lassen sich lokale `PDF_DIR`/`HTML_DIR`-Quellen
+mit Pfad, Produkt, Version, Sprache und `recursive` anlegen und per Preflight
+testen. Unter `/admin/documents` lassen sich einzelne Dokumente deaktivieren
+(sie verschwinden aus Lucene, bleiben aber in Derby) und wieder aktivieren.
+Jobs laufen
 asynchron im selben JVM, ein Admin-Job gleichzeitig (auch Preflight/Eval).
 Fortschritt, Rate und ETA gibt es für Ingest/Rebuild; Backup/Eval zeigen Status
 und Meldung. Cancel ist für Ingest/Rebuild kooperativ, bei Backup/Eval kann der

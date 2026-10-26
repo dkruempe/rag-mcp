@@ -61,7 +61,8 @@ Der vertikale Pfad steht und ist gemessen:
 - **UI:** Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status, Suche
   und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
   Light/Dark-Theme und mobiler Navigation. Bei `KB_ADMIN_ENABLED=true` zusätzlich
-  `/admin` mit Login für Ingestion, Rebuild, Backup, Import, Eval, Quellen und Preflight.
+  `/admin` mit Login für Ingestion, Rebuild, Backup, Import, Eval, Quellen,
+  Dokument-Aktivierung und Preflight.
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
   Preflight/Preview; **Docker** (non-root, `/data`-Volume, Healthcheck) und
   **Gitea-Actions** für Build/Registry-Push ([docs/DOCKER.md](docs/DOCKER.md)).
@@ -76,7 +77,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
   Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
   Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
-- **Tests:** 447, 0 Fehler.
+- **Tests:** 477, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -326,7 +327,7 @@ mvn test
 mvn package
 ```
 
-447 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+477 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

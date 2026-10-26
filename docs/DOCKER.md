@@ -323,8 +323,14 @@ Bei `KB_ADMIN_ENABLED=true` startet `serve` zusätzlich die Admin-UI. Der Login
 verwendet `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder
 `KB_ADMIN_PASSWORD_HASH` mit BCrypt). Über `/admin` lassen sich Ingestion,
 Full Rescan, Index-Rebuild, Backup, Retry failed, Preflight/Preview, Eval,
-Quellenverwaltung und den Import von Backup-Bundles starten. Der aktive Job, Fortschritt, ETA, Meldung und Cancel
+Quellenverwaltung, Dokument-Aktivierung (`/admin/documents`) und den Import von
+Backup-Bundles starten. Der aktive Job, Fortschritt, ETA, Meldung und Cancel
 stehen unter `/admin/jobs`; die JSON-Sicht unter `/api/admin/**`.
+
+Dokumente lassen sich im Admin gezielt deaktivieren: Sie bleiben in Derby, werden
+aber aus Lucene entfernt und sind damit nicht mehr durchsuchbar. Aktivieren baut
+den Index aus den vorhandenen Chunks neu auf. Quellen lassen sich getrennt davon
+deaktivieren; bereits ingestierte Dokumente bleiben dann zunächst sichtbar.
 
 Grenzen der UI:
 
