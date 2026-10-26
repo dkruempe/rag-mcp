@@ -7,7 +7,7 @@
 > **Aktuelle Baseline: §10.4** – nach Parser-Fix, Re-Ingest, CICS-Alias und den
 > Gruppen-Fixes (27 497 Chunks):
 > IBM 160 **0,994/0,870** (strict 0,975/0,856), Chunking 29 **0,966/0,888**
-> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 371 Tests, 0 Fehler
+> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 372 Tests, 0 Fehler
 > (lokal verifiziert). Die Abschnitte §2–§8 und §10.1–§10.3 sind historische
 > Zwischenstände (vor Gold-Hygiene bzw. vor Parser-Fix) und bleiben als Vorher-Stand
 > erhalten; sie sind kein aktueller Vergleichsmaßstab. Der Gold-Hygiene-Bericht
@@ -303,7 +303,7 @@ Basis: `data/eval/gold-clean-final` (IBM 160) und
 
 **Dies ist der aktuelle Vergleichsmaßstab.** Alle früheren Zahlen (u. a.
 [QUALITY-REPORT.md](QUALITY-REPORT.md) mit 27 617 Chunks) sind historische
-Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (371 Tests, 0 Fehler)
+Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (372 Tests, 0 Fehler)
 verifiziert; eine unabhängige CI-Verifikation wird nicht behauptet.
 
 Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:
@@ -331,7 +331,9 @@ nicht stabil belegt.
 **Footer-Validierung an echten IBM-PDFs:** Audit über alle 23 IBM-Handbücher:
 **3.227 Tabellenzeilen** in der unteren Randzone, **0 davon entfernt**;
 15.471 Footer-Zeilen wurden entfernt. Der synthetische Tabellen-Regressionstest
-bleibt zusätzlich bestehen.
+bleibt zusätzlich bestehen. Reproduzierbar über
+`scripts/pdf-footer-audit.sh`; das Ergebnis landet in
+`target/pdf-footer-audit.txt`.
 
 IBM: **159/160** Treffer. Gegenüber dem Stand nach Parser-Fix und CICS-Alias
 (148/160) wurden elf Fragen neu getroffen, keine verloren; eine davon durch die
@@ -357,10 +359,16 @@ Gold-Korrektur `cobol-nat-nested-if`. Die Gruppen-Fixes im Einzelnen:
   CICS-Bestand wurde neu ingestiert; der Abschnitt `RETURN IMMEDIATE` hat jetzt
   einen eigenen Chunk.
 
-Verbleibender Miss: **`db2-ha-hadr`**. Das Gold ist inhaltlich korrekt; der
-Ranking-Treffer ist die spezifischere, aber falsche Untersektion
-`Determining the HADR standby database state`. Kein Sonderfall im Ranking, da
-die Frage ohne HADR-spezifische Heuristik nicht sauber zu trennen ist.
+Verbleibender Miss: **`db2-ha-hadr`**. Das Gold ist inhaltlich korrekt: Der
+Überblicks-Chunk sagt „HADR uses database logs to replicate data changes“ und
+„standby databases are synchronized … through log data“. Die Frage verwendet
+aber `synchronized`, während der Gold-Chunk lexikalisch bei `replicate`/`log
+data` bleibt. Top-1 ist die Untersektion `Determining the HADR standby database
+state`; Top-2 ist der passendere Elternabschnitt `Synchronizing the primary and
+standby databases`. Eine HADR-spezifische Query-Expansion (`synchronized` →
+`log data replicate`) wäre denkbar, würde aber nur diesen einen Fall adressieren
+und wurde deshalb nicht eingebaut. Kein Gold-Wechsel, da Top-1 ein Kind des
+passenden Elternabschnitts ist und sonst fälschlich matchen würde.
 
 Chunking: Recall unverändert, MRR 0,888. Die drei Rangwechsel bleiben:
 `chunk-db2-lock-modes` 1 → 2, `chunk-db2-explain-tables` 1 → 2,

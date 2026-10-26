@@ -6,7 +6,8 @@
 
 ```bash
 mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (derzeit 371 Tests)
+mvn test                    # kompletter Testlauf (derzeit 372 Tests; 1 opt-in PDF-Audit wird normal übersprungen)
+scripts/pdf-footer-audit.sh # opt-in Audit über echte IBM-PDFs (data/ibm)
 mvn -Dtest=LuceneSearchIndexTest test
 ```
 

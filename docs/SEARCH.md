@@ -175,7 +175,8 @@ Nach Gold-Hygiene, Re-Ingest und Gruppen-Fixes (IBM 160, Hybrid, Top-10):
 | Spring 30 | 30 | **1,000** | **0,903** | 148 ms |
 
 \* Chunking-p95 im letzten Lauf unter Host-Last; ein früherer Lauf lag bei 169 ms.
-Das 150-ms-Ziel ist damit nicht stabil belegt.
+Das 150-ms-Ziel ist damit nicht stabil belegt. Fünf Warm-Läufe pro Korpus,
+Median und gepoolte p95: [LATENCY.md](LATENCY.md).
 
 Kategorien IBM (Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829,
 de-paraphrase 1,000/0,917. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
@@ -307,7 +308,7 @@ Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwert
 
 IBM-Kategorien nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes
 (Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829, de-paraphrase
-1,000/0,917. `mvn test`: **371 Tests, 0 Fehler**. Nächster Hebel ist nur noch
+1,000/0,917. `mvn test`: **372 Tests, 0 Fehler**. Nächster Hebel ist nur noch
 `db2-ha-hadr`; der Single-Heading-Split wird nicht erneut verfolgt. bge-m3 bleibt
 zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 
