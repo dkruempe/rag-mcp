@@ -11,11 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Repository/organization variables in Gitea:
-  #   REGISTRY    e.g. registry.example.org (no scheme, no trailing slash)
-  #   IMAGE_NAME  e.g. team/kb (defaults to "kb" when empty)
-  REGISTRY: ${{ vars.REGISTRY }}
-  IMAGE_NAME: ${{ vars.IMAGE_NAME }}
+  # Same target as the deployed "Build & Push Docker Image" workflow.
+  REGISTRY: 10.0.0.2:5000
+  IMAGE_NAME: kb
+  IMAGE_TAG: latest
 
 jobs:
   build:
@@ -72,11 +71,7 @@ jobs:
 
           name="${IMAGE_NAME:-kb}"
           short="${SHA:0:7}"
-          if [ -n "${REGISTRY}" ]; then
-            image="${REGISTRY}/${name}"
-          else
-            image="${name}"
-          fi
+          image="${REGISTRY}/${name}"
 
           tags=("${image}:sha-${short}")
           case "${REF}" in
@@ -84,11 +79,9 @@ jobs:
           esac
 
           push=false
-          if [ "${EVENT_NAME}" != "pull_request" ] && [ -n "${REGISTRY}" ]; then
+          if [ "${EVENT_NAME}" != "pull_request" ]; then
             push=true
-            tags+=("${image}:latest")
-          elif [ "${EVENT_NAME}" != "pull_request" ]; then
-            echo "::warning::REGISTRY is not configured; image is built but not pushed."
+            tags+=("${image}:${IMAGE_TAG:-latest}")
           fi
 
           {
@@ -102,12 +95,12 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to registry
-        if: github.event_name != 'pull_request' && vars.REGISTRY != ''
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
-          registry: ${{ vars.REGISTRY }}
-          username: ${{ secrets.REG_USRE }}
-          password: ${{ secrets.REG_PASS }}
+          registry: ${{ env.REGISTRY }}
+          username: ${{ vars.REG_USER }}
+          password: ${{ vars.REG_PASS }}
 
       - name: Build and optionally push image
         uses: docker/build-push-action@v6
