@@ -17,9 +17,11 @@ import org.example.kb.search.DocumentService.SectionDetail;
  *
  * <p>The page uses the shared layout from {@link PageChrome}: a document header,
  * a sticky outline on wide screens and one section card per rendered section.
- * Chunks keep their exact text, expose a {@code #Lstart-Lend} fragment and a
- * verifiable citation. Search deep links such as {@code ?lines=L10-L12} are
- * resolved by the controller; this renderer only displays the supplied bodies.</p>
+ * Chunks keep their exact text, expose a {@code #Lstart-Lend} fragment for legacy
+ * links plus a {@code #chunk-{id}} anchor for citations, and carry a verifiable
+ * citation. Search deep links such as {@code ?chunk=101&lines=L10-L12} are
+ * resolved by the controller; this renderer only displays the supplied bodies.
+ * Documents backed by a PDF also link to the original page.</p>
  */
 public final class DocumentPageRenderer {
 
@@ -34,6 +36,19 @@ public final class DocumentPageRenderer {
      */
     public static String render(DocumentRecord document, List<SectionDetail> outlineSections,
             List<SectionDetail> bodySections, Integer selectedSection, int maxTokens) {
+        return render(document, outlineSections, bodySections, selectedSection, maxTokens, null,
+                null);
+    }
+
+    /**
+     * @param selectedChunkId  nullable cited chunk id from {@code ?chunk=}; that
+     *                         chunk renders with {@code is-cited}
+     * @param standaloneChunk  nullable sectionless cited chunk rendered as a
+     *                         standalone "Cited passage" card
+     */
+    public static String render(DocumentRecord document, List<SectionDetail> outlineSections,
+            List<SectionDetail> bodySections, Integer selectedSection, int maxTokens,
+            Long selectedChunkId, ChunkRecord standaloneChunk) {
         List<SectionDetail> outline = sorted(outlineSections);
         List<SectionDetail> bodies = sorted(bodySections);
         String title = blankTo(document.title(), "(untitled document)");
@@ -46,7 +61,8 @@ public final class DocumentPageRenderer {
         html.append("<div class=\"doc-layout\">\n");
         appendOutline(html, document, outline);
         html.append("<div class=\"doc-body\">\n");
-        appendBodies(html, document, outline, bodies, selectedSection, maxTokens);
+        appendBodies(html, document, outline, bodies, selectedSection, maxTokens, selectedChunkId,
+                standaloneChunk);
         html.append("</div>\n</div>\n");
         appendFooterNav(html);
 
@@ -113,10 +129,23 @@ public final class DocumentPageRenderer {
                 .append("<div class=\"doc-header-actions\">\n")
                 .append("<button class=\"btn copy-button\" type=\"button\" data-copy=\"")
                 .append(PageChrome.escape(permalink))
-                .append("\" title=\"Copy the document permalink\">Copy document link</button>\n")
-                .append("<a class=\"btn\" href=\"/search\">Back to search</a>\n")
+                .append("\" title=\"Copy the document permalink\">Copy document link</button>\n");
+        if (hasOriginalPdf(document)) {
+            html.append("<a class=\"btn pdf-link\" href=\"/document/").append(document.id())
+                    .append("/pdf\" target=\"_blank\" rel=\"noopener\">Open original PDF</a>\n");
+        }
+        html.append("<a class=\"btn\" href=\"/search\">Back to search</a>\n")
                 .append("</div>\n")
                 .append("</header>\n");
+    }
+
+    /** True when a raw PDF original can be linked for this document. */
+    private static boolean hasOriginalPdf(DocumentRecord document) {
+        String mime = document.mime() == null ? "" : document.mime().toLowerCase(Locale.ROOT);
+        if (mime.contains("pdf")) {
+            return true;
+        }
+        return document.rawPath() != null && !document.rawPath().isBlank();
     }
 
     private static void metaItem(StringBuilder html, String label, String value, boolean code) {
@@ -165,10 +194,19 @@ public final class DocumentPageRenderer {
             if (lines != null) {
                 meta.add(lines);
             }
-            if (!meta.isEmpty()) {
-                html.append("<span class=\"outline-meta\">")
-                        .append(PageChrome.escape(String.join(" · ", meta)))
-                        .append("</span>\n");
+            if (!meta.isEmpty() || section.pageFrom() != null) {
+                html.append("<span class=\"outline-meta\">");
+                if (!meta.isEmpty()) {
+                    html.append(PageChrome.escape(String.join(" · ", meta)));
+                }
+                if (section.pageFrom() != null) {
+                    if (!meta.isEmpty()) {
+                        html.append(" &middot; ");
+                    }
+                    html.append(pdfPageLink(document, section.pageFrom(),
+                            "PDF page " + section.pageFrom()));
+                }
+                html.append("</span>\n");
             }
             html.append("</li>\n");
         }
@@ -177,7 +215,13 @@ public final class DocumentPageRenderer {
 
     private static void appendBodies(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline, List<SectionDetail> bodies, Integer selectedSection,
-            int maxTokens) {
+            int maxTokens, Long selectedChunkId, ChunkRecord standaloneChunk) {
+        if (standaloneChunk != null) {
+            appendStandaloneChunk(html, document, standaloneChunk);
+        }
+        if (standaloneChunk != null && bodies.isEmpty()) {
+            return;
+        }
         if (selectedSection != null && bodies.isEmpty()) {
             html.append("<section class=\"card\" role=\"alert\">\n")
                     .append("<h2>Section not found</h2>\n")
@@ -197,12 +241,32 @@ public final class DocumentPageRenderer {
             return;
         }
         for (SectionDetail detail : bodies) {
-            appendSection(html, document, outline, detail, maxTokens);
+            appendSection(html, document, outline, detail, maxTokens, selectedChunkId);
         }
     }
 
+    /** Sectionless cited chunks get their own card so the passage stays visible. */
+    private static void appendStandaloneChunk(StringBuilder html, DocumentRecord document,
+            ChunkRecord chunk) {
+        html.append("<article class=\"card section-card standalone-chunk\" ")
+                .append("aria-labelledby=\"cited-passage-title\">\n")
+                .append("<header class=\"section-header\">\n<div>\n")
+                .append("<p class=\"eyebrow\">Citation</p>\n")
+                .append("<h2 id=\"cited-passage-title\">Cited passage</h2>\n")
+                .append("</div>\n</header>\n")
+                .append("<p class=\"section-meta\">lines ").append(chunk.lineStart())
+                .append("-").append(chunk.lineEnd());
+        if (chunk.kind() != null) {
+            html.append(" &middot; ").append(escapeLower(chunk.kind().name()));
+        }
+        html.append("</p>\n");
+        appendChunk(html, document, chunk, chunk.id());
+        html.append("</article>\n");
+    }
+
     private static void appendSection(StringBuilder html, DocumentRecord document,
-            List<SectionDetail> outline, SectionDetail detail, int maxTokens) {
+            List<SectionDetail> outline, SectionDetail detail, int maxTokens,
+            Long selectedChunkId) {
         SectionRecord section = detail.section();
         String heading = blankTo(section.headingPath(), "(untitled section)");
         html.append("<article class=\"card section-card\" aria-labelledby=\"section-")
@@ -215,6 +279,10 @@ public final class DocumentPageRenderer {
         if (section.pageFrom() != null || section.pageTo() != null) {
             html.append("<span class=\"badge badge-neutral\">pages ")
                     .append(PageChrome.escape(pageRange(section))).append("</span>\n");
+            if (section.pageFrom() != null) {
+                html.append(pdfPageLink(document, section.pageFrom(),
+                        "PDF page " + section.pageFrom())).append("\n");
+            }
         }
         html.append("</header>\n");
 
@@ -237,7 +305,7 @@ public final class DocumentPageRenderer {
             List<ChunkRecord> chunks = new ArrayList<>(detail.chunks());
             chunks.sort(Comparator.comparingInt(ChunkRecord::ordinal));
             for (ChunkRecord chunk : chunks) {
-                appendChunk(html, chunk);
+                appendChunk(html, document, chunk, selectedChunkId);
             }
         }
 
@@ -245,10 +313,19 @@ public final class DocumentPageRenderer {
         html.append("</article>\n");
     }
 
-    private static void appendChunk(StringBuilder html, ChunkRecord chunk) {
+    private static void appendChunk(StringBuilder html, DocumentRecord document, ChunkRecord chunk,
+            Long selectedChunkId) {
         String anchor = anchor(chunk);
         String citation = citation(chunk);
-        html.append("<div class=\"chunk\" id=\"").append(anchor).append("\">\n")
+        boolean cited = selectedChunkId != null && selectedChunkId == chunk.id();
+        html.append("<div class=\"chunk");
+        if (cited) {
+            html.append(" is-cited");
+        }
+        html.append("\" id=\"").append(anchor).append("\" data-chunk-id=\"")
+                .append(chunk.id()).append("\">\n")
+                .append("<span class=\"chunk-anchor\" id=\"chunk-").append(chunk.id())
+                .append("\"></span>\n")
                 .append("<div class=\"chunk-meta\">\n")
                 .append("<span class=\"line-range\"><span class=\"meta-label\">Lines</span>")
                 .append("<code>").append(anchor).append("</code></span>\n")
@@ -259,6 +336,10 @@ public final class DocumentPageRenderer {
         if (chunk.kind() != null) {
             html.append("<span class=\"chunk-kind\">")
                     .append(escapeLower(chunk.kind().name())).append("</span>\n");
+        }
+        if (chunk.pageFrom() != null) {
+            html.append(pdfPageLink(document, chunk.pageFrom(),
+                    "PDF p. " + chunk.pageFrom())).append("\n");
         }
         html.append("</div>\n");
         appendChunkBody(html, chunk);
@@ -271,10 +352,48 @@ public final class DocumentPageRenderer {
             appendTable(html, text);
             return;
         }
+        if (chunk.kind() == ChunkKind.CODE) {
+            html.append("<pre class=\"code-block\"><code>").append(PageChrome.escape(text))
+                    .append("</code></pre>\n");
+            return;
+        }
+        if (chunk.kind() == ChunkKind.LIST && appendList(html, text)) {
+            return;
+        }
         if (chunk.kind() == ChunkKind.PROSE && appendProseWithTable(html, text)) {
             return;
         }
         html.append("<p class=\"prose\">").append(PageChrome.escape(text)).append("</p>\n");
+    }
+
+    /**
+     * Renders Markdown bullet/numbered lists as real list items. Falls back to
+     * prose when any non-blank line is not a list item.
+     */
+    private static boolean appendList(StringBuilder html, String text) {
+        List<String> items = new ArrayList<>();
+        for (String rawLine : text.replace("\r\n", "\n").replace('\r', '\n').split("\n")) {
+            String line = rawLine.strip();
+            if (line.isEmpty()) {
+                continue;
+            }
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("^(?:[-*+]|\\d+[.)])\\s+(.*)$")
+                    .matcher(line);
+            if (!matcher.matches()) {
+                return false;
+            }
+            items.add(matcher.group(1));
+        }
+        if (items.isEmpty()) {
+            return false;
+        }
+        html.append("<ul class=\"chunk-list\">\n");
+        for (String item : items) {
+            html.append("<li>").append(PageChrome.escape(item)).append("</li>\n");
+        }
+        html.append("</ul>\n");
+        return true;
     }
 
     /**
@@ -593,6 +712,12 @@ public final class DocumentPageRenderer {
             return section.pageFrom() + "-";
         }
         return "-" + section.pageTo();
+    }
+
+    /** Deep link into the original PDF; the endpoint is served elsewhere. */
+    private static String pdfPageLink(DocumentRecord document, int page, String label) {
+        return "<a class=\"pdf-page-link\" href=\"/document/" + document.id() + "/pdf#page=" + page
+                + "\" target=\"_blank\" rel=\"noopener\">" + PageChrome.escape(label) + "</a>";
     }
 
     private static int levelClass(int level) {
