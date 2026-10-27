@@ -211,8 +211,8 @@ class DocumentPageControllerTest {
 
         assertThat(html).contains("href=\"/document/1/pdf\"");
         assertThat(html).contains("Open original PDF");
-        assertThat(html).contains("href=\"/document/1/pdf#page=1\"");
-        assertThat(html).contains("href=\"/document/1/pdf#page=3\"");
+        assertThat(html).contains("href=\"/document/1/pdf/view?page=1\"");
+        assertThat(html).contains("href=\"/document/1/pdf/view?page=3\"");
         assertThat(html).contains("PDF page 1");
     }
 
@@ -231,7 +231,7 @@ class DocumentPageControllerTest {
         String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         assertThat(html).contains(">PDF p. 41</a>");
-        assertThat(html).contains("href=\"/document/1/pdf#page=41\"");
+        assertThat(html).contains("href=\"/document/1/pdf/view?page=41\"");
     }
 
     @Test

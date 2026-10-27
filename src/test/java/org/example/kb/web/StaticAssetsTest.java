@@ -65,6 +65,11 @@ class StaticAssetsTest {
         assertThat(css).contains(".code-block");
         assertThat(css).contains(".chunk-list");
         assertThat(css).contains(".pdf-page-link");
+        assertThat(css).contains(".pdf-viewer");
+        assertThat(css).contains(".pdf-toolbar");
+        assertThat(css).contains(".pdf-page-frame");
+        assertThat(css).contains(".pdf-page-form");
+        assertThat(css).contains(".pdf-page-input");
         assertThat(css).contains(":not(pre) > code");
         assertThat(css).contains("[data-theme=\"dark\"]");
         assertThat(css).contains("@media (max-width: 820px)");
@@ -88,6 +93,10 @@ class StaticAssetsTest {
         assertThat(js).contains("data-nav-toggle");
         assertThat(js).contains("[data-copy]");
         assertThat(js).contains("data-row-href");
+        assertThat(js).contains("data-pdf-viewer");
+        assertThat(js).contains("data-pdf-page-form");
+        assertThat(js).contains("data-pdf-prev");
+        assertThat(js).contains("history.replaceState");
         assertThat(js).doesNotContain("onclick=");
     }
 

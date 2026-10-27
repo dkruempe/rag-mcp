@@ -75,6 +75,18 @@ class JdbcChunkRepositoryTest {
         assertThat(indexable.get(0).pageTo()).isEqualTo(415);
     }
 
+    @Test
+    void maxPageUsesPageToOrPageFromAndFallsBackToNull() {
+        assertThat(chunks.maxPageByDocId(docId)).isNull();
+
+        chunks.insert(chunk(1, 10, 12));
+        chunks.insert(chunk(2, 40, null));
+        chunks.insert(chunk(3, null, null));
+
+        assertThat(chunks.maxPageByDocId(docId)).isEqualTo(40);
+        assertThat(chunks.maxPageByDocId(docId + 1)).isNull();
+    }
+
     private ChunkRecord chunk(int ordinal, Integer pageFrom, Integer pageTo) {
         return new ChunkRecord(0L, docId, sectionId, ordinal, "LOCK TABLE text " + ordinal, 3,
                 "hash-" + ordinal, ChunkKind.PROSE, 10, 12, pageFrom, pageTo);

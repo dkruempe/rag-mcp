@@ -90,8 +90,9 @@ Jeder Treffer enthält:
 `kb_get_document` löst den Zeilenbereich auf; die UI nutzt für exakte Treffer
 `/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` und markiert den
 zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei PDFs öffnet
-`/document/{docId}/pdf#page=N` die Originalseite mit allen Grafiken und Vektoren;
-`pages` im Suchtreffer ist die physische PDF-Seite.
+`/document/{docId}/pdf/view?page=N` die Originalseite mit allen Grafiken und Vektoren
+im seitenweisen Viewer; das vollständige PDF bleibt unter `/document/{docId}/pdf`
+erreichbar. `pages` im Suchtreffer ist die physische PDF-Seite.
 
 ## Filter
 

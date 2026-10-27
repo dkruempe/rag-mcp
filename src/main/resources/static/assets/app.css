@@ -1983,6 +1983,116 @@ a.action-card:hover {
   margin-top: 1.1rem;
 }
 
+/* --------------------------------------------------------------------------
+   Page-wise PDF viewer
+   -------------------------------------------------------------------------- */
+
+.pdf-header .doc-meta {
+  margin-bottom: 0;
+}
+
+.pdf-viewer {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.pdf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.8rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.pdf-nav {
+  white-space: nowrap;
+}
+
+.pdf-nav.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pdf-nav.is-disabled:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.pdf-page-form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pdf-page-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pdf-page-form .pdf-page-input {
+  flex: 0 0 auto;
+  width: 5.5rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.pdf-page-input:hover {
+  border-color: var(--brand);
+}
+
+.pdf-page-count {
+  color: var(--text-2);
+  font-size: 0.86rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.pdf-toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+.pdf-page-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 16rem);
+  min-height: 520px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 760px) {
+  .pdf-toolbar {
+    gap: 0.5rem;
+  }
+
+  .pdf-page-form {
+    order: 2;
+  }
+
+  .pdf-toolbar-spacer {
+    display: none;
+  }
+
+  .pdf-page-frame {
+    height: calc(100vh - 22rem);
+    min-height: 420px;
+  }
+}
+
 @media (max-width: 980px) {
   .doc-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -2253,6 +2363,7 @@ a.action-card:hover {
   .doc-header-actions,
   .doc-footer-nav,
   .section-nav,
+  .pdf-toolbar,
   .search-form,
   .filter-toolbar,
   .copy-button,
@@ -2262,6 +2373,11 @@ a.action-card:hover {
 
   .doc-layout {
     display: block;
+  }
+
+  .pdf-page-frame {
+    height: auto;
+    min-height: 0;
   }
 
   .chunk,

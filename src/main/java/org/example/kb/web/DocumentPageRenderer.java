@@ -140,7 +140,7 @@ public final class DocumentPageRenderer {
     }
 
     /** True when a stored PDF original can be linked for this document. */
-    private static boolean hasOriginalPdf(DocumentRecord document) {
+    static boolean hasOriginalPdf(DocumentRecord document) {
         if (document.rawPath() == null || document.rawPath().isBlank()) {
             return false;
         }
@@ -718,9 +718,13 @@ public final class DocumentPageRenderer {
         return "-" + section.pageTo();
     }
 
-    /** Deep link into the original PDF; the endpoint is served elsewhere. */
+    /**
+     * Link to the page-wise PDF viewer. The viewer owns page navigation, so the
+     * document reader never emits the browser-native {@code #page} fragment.
+     */
     private static String pdfPageLink(DocumentRecord document, int page, String label) {
-        return "<a class=\"pdf-page-link\" href=\"/document/" + document.id() + "/pdf#page=" + page
+        return "<a class=\"pdf-page-link\" href=\"/document/" + document.id()
+                + "/pdf/view?page=" + page
                 + "\" target=\"_blank\" rel=\"noopener\">" + PageChrome.escape(label) + "</a>";
     }
 

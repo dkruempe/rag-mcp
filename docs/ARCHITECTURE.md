@@ -164,7 +164,11 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   `pages` wird pro Chunk aus den Blockseiten berechnet, nicht aus der Section-Spanne.
 - **UI** ist eine read-only Website mit gemeinsamer, responsiver Shell: Dashboard als
   Landeseite (`GET /`, `/dashboard`), Status (`/status`), Suche (`/search`),
-  Dokumentleser (`/document/{docId}`) und Original-PDF (`/document/{docId}/pdf#page=N`).
+  Dokumentleser (`/document/{docId}`), seitenweiser PDF-Viewer
+  (`/document/{docId}/pdf/view?page=N`) und Original-PDF (`/document/{docId}/pdf`).
+  Der Viewer bettet genau eine Seite (`/document/{docId}/pdf/page/N`) in einem
+  same-origin iframe ein, damit auch sehr große PDFs scrollbar bleiben; das vollständige
+  PDF bleibt für Druck und Zoom verlinkt.
   Der Reader springt über `?chunk=<id>#chunk-<id>` exakt zum zitierten Chunk; das
   Original-PDF erhält Layout, Grafiken und Vektoren bytegenau. `GET /assets/app.css`
   und `GET /assets/app.js` liefern die lokalen Assets; es gibt keine externen Fonts,

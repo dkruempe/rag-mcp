@@ -314,8 +314,8 @@ public final class SearchPageRenderer {
                 .append("\">Open exact lines <span aria-hidden=\"true\">&rarr;</span></a>\n");
         if (hit.pageFrom() != null) {
             html.append("<a class=\"hit-pdf\" href=\"/document/").append(hit.docId())
-                    .append("/pdf#page=").append(hit.pageFrom())
-                    .append("\" target=\"_blank\" rel=\"noopener\">Open PDF p. ")
+                    .append("/pdf/view?page=").append(hit.pageFrom())
+                    .append("\" target=\"_blank\" rel=\"noopener\">Open PDF page ")
                     .append(hit.pageFrom()).append("</a>\n");
         }
         html.append("</div>\n</li>\n");

@@ -54,6 +54,19 @@ class AdminDisabledSecurityTest {
     }
 
     @Test
+    void pdfRoutesAllowSameOriginFraming() throws Exception {
+        mvc.perform(get("/document/999/pdf"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+        mvc.perform(get("/document/999/pdf/view").param("page", "1"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+        mvc.perform(get("/search"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+    }
+
+    @Test
     void mcpStillRequiresItsBearerToken() throws Exception {
         mvc.perform(post("/mcp").contentType("application/json").content("{}"))
                 .andExpect(status().isUnauthorized())

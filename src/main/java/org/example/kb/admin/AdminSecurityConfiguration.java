@@ -31,6 +31,10 @@ public class AdminSecurityConfiguration {
     SecurityFilterChain openWebSecurity(HttpSecurity http, KbProperties properties) throws Exception {
         String[] mcp = mcpPaths(properties);
         http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                // The page-wise PDF viewer embeds same-origin page images/PDFs in
+                // an iframe; DENY would blank the frame. Same-origin keeps
+                // clickjacking protection for every other origin.
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 // The MCP endpoint authenticates every call with its own bearer
                 // filter, so it cannot carry a browser CSRF token. Keep CSRF on
                 // for everything else even while the admin UI is disabled.
@@ -49,6 +53,9 @@ public class AdminSecurityConfiguration {
                         .requestMatchers(mcp).permitAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
+                // Same-origin framing is required by the page-wise PDF viewer;
+                // third-party sites still cannot frame the UI.
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .formLogin(form -> form
                         .loginPage("/admin/login")
                         .loginProcessingUrl("/admin/login")

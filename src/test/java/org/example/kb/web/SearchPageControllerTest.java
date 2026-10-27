@@ -92,8 +92,8 @@ class SearchPageControllerTest {
         assertThat(html).contains("2026-10-25T10:00:00Z");
         assertThat(html).contains("More matches exist than were returned.");
         assertThat(html).contains("lines 10-12 &middot; S. 412-415");
-        assertThat(html).contains("href=\"/document/1/pdf#page=412\"");
-        assertThat(html).contains("Open PDF p. 412");
+        assertThat(html).contains("href=\"/document/1/pdf/view?page=412\"");
+        assertThat(html).contains("Open PDF page 412");
         assertThat(html).contains("target=\"_blank\" rel=\"noopener\"");
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
@@ -162,7 +162,7 @@ class SearchPageControllerTest {
         assertThat(html).contains("href=\"/document/1?chunk=11&amp;lines=L20-L22#chunk-11\"");
         assertThat(html).contains("href=\"/document/2?chunk=12&amp;lines=L1-L4#chunk-12\"");
         assertThat(html).contains("Open exact lines");
-        assertThat(html).doesNotContain("Open PDF p.");
+        assertThat(html).doesNotContain("Open PDF page ");
 
         int firstDocument = html.indexOf("id=\"doc-1-title\"");
         int secondDocument = html.indexOf("id=\"doc-2-title\"");
