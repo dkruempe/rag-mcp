@@ -208,6 +208,12 @@ KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch --kb.full-rescan=true --kb.ingest.pdf-layout=true
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+
+> **Rescan-Hinweis:** Große Läufe mit `--kb.embedding.threads=2
+> --kb.embedding.batch-size=8` fahren. `threads=4`/`batch-size=16` hat am
+> 2026-10-27 beim Db2-Rescan einen nativen `SIGSEGV` in `libonnxruntime.so`
+> ausgelöst; nach dem Crash hilft `--kb.mode=rebuild-index` (Doctor prüft
+> `derby_rev`/`max_document_rev`).
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml \
