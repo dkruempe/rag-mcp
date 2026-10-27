@@ -48,7 +48,8 @@ java -Xms512m -Xmx3g -XX:+UseG1GC -jar "$JAR" \
     --kb.mode=batch \
     --kb.full-rescan=true \
     --kb.ingest.max-parallel-fetches=2 \
-    --kb.embedding.threads=2
+    --kb.embedding.threads=2 \
+    --kb.embedding.batch-size=8
 
 echo "reload: status"
 java -jar "$JAR" --kb.home="$HOME_DIR" --kb.mode=doctor | tee "$EVAL_ROOT/doctor.txt"
