@@ -1,0 +1,164 @@
+# AGENTS.md
+
+## What this is
+
+`kb` is a local RAG service: Spring Batch ingestion into Derby/H2, Apache Lucene as a
+derived index, a read-only web UI and an MCP server. Single Java 21 / Spring Boot 3.5
+application, packaged as **`target/kb.jar`**. No Gradle, no Maven wrapper, no frontend
+build; `src/main/resources/static/assets/app.{css,js}` are hand-written.
+
+Start with `README.md`, `docs/ARCHITECTURE.md`, `docs/SEARCH.md`, and `docs/DEVELOPMENT.md`.
+When prose and code/scripts disagree, trust the code/scripts.
+
+## Build and test
+
+```bash
+mvn -B -ntp test                    # full suite; currently 577 tests
+mvn -B -ntp -Dtest=LuceneSearchIndexTest test
+mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
+mvn -B -ntp package                 # tests + target/kb.jar
+mvn -B -ntp -DskipTests package     # jar only
+```
+
+- Run from the repo root. Eval/config paths are filesystem-relative.
+- Real-PDF and ONNX tests are skipped when `data/ibm` or model files are absent; no test
+  needs network.
+- All modes append to `$KB_HOME/logs/kb.log`; tests write there too. Error lines can be
+  test fixtures, not the running process. Native JVM crashes go to `hs_err_pid*.log`.
+- `PdfFooterAuditTest` is opt-in: `mvn -Dtest=PdfFooterAuditTest -Dkb.audit.pdf=true test`.
+- `target/` and `data/` are gitignored. Never commit `data/`, model files, logs, or
+  `hs_err_pid*.log`.
+
+## Runtime model and commands
+
+- `serve` is the default mode and the only web mode. UI + MCP share
+  `127.0.0.1:8080` (`kb.mcp.host`/`kb.mcp.port`, also `server.address/port`).
+- **One process per `KB_HOME`.** `serve`, `batch`, `rebuild-index`, `eval`, `preflight`,
+  `preview`, `status`, `doctor`, `backup`, `export`, `retry-failed` all take
+  `$KB_HOME/.kb.lock`. Stop `serve` before any of them. Only `init`, `connect`, and
+  `probe` are lock-free.
+- Derby is the default system of record. H2 is optional via `KB_DB_URL`; no Derby→H2
+  migration. `AUTO_SERVER=TRUE` fixes DB access only — Lucene still has one writer.
+- Lucene is derived and rebuildable with `--kb.mode=rebuild-index`; it is not a source
+  of truth.
+- `KbApplication` handles `init`, `connect`, `probe`, and `apply-import` before Spring.
+  Pass `--kb.home=...` explicitly when using an extra YAML file: pre-Spring lock/log
+  setup reads flags/`KB_HOME`, not YAML.
+- `stdio` requires both `--kb.mode=stdio --kb.mcp.transport=stdio`.
+- `status`/`doctor` exit 0 = READY, 1 = DEGRADED, 2 = DOWN.
+
+Useful dev-data commands:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.source=ibm-zos --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
+```
+
+`scripts/reload-and-eval.sh` is the guarded full-rescan + doctor + 4-eval path; it
+refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding settings.
+
+**ONNX rescan safety:** use `--kb.embedding.threads=2 --kb.embedding.batch-size=8`.
+`threads=4`/`batch-size=16` caused a native `SIGSEGV` in `libonnxruntime.so` (see
+`hs_err_pid*.log`). After a crash, run `--kb.mode=rebuild-index` and then `doctor`.
+
+## Sources and ingestion
+
+- `kb.sources[]` in YAML is **bootstrap-only**. Once a source row exists in Derby,
+  the database is authoritative; YAML edits/removals for existing sources are ignored.
+  Change config via the admin source editor (name/kind immutable) or a new source name.
+- Incremental ingestion still discovers/fetches every active document; it only skips
+  unchanged raw bytes by SHA-256 (and honors connector 304s). `--kb.full-rescan=true`
+  bypasses the hash skip, not 304s.
+- **Parser, chunker, or page-metadata changes require `--kb.full-rescan=true`.**
+  `rebuild-index` reuses stored chunks; it does not re-parse or re-chunk.
+- Source discovery only deletes upstream-missing documents when the connector reports
+  discovery complete. Partial discovery cannot propagate deletions.
+- Directory sidecar metadata can override title/product/version/lang, but the source
+  row's `licenseTag` wins.
+- Skips become `FAILED` + `skipped_item`; `--kb.mode=retry-failed` resets/resolves them.
+- Raw originals are content-addressed under `$KB_HOME/raw/<2>/<sha256>`; the DB stores
+  `raw_path` relative to that directory. Backups/exports are DB-oriented; after a restore
+  that omits `raw/`, the PDF endpoints return 404 until blobs are copied or docs are
+  re-ingested.
+
+## PDF specifics
+
+- `kb.ingest.pdf-layout=true` is default. `PdfLayoutExtractor` detects two-column pages
+  and reads left column top-to-bottom, then right column. Full-width lines are bands.
+- Section page ranges can span hundreds of pages. **Chunk `pageFrom/pageTo` come from
+  the contributing blocks**, not the section range; citations and PDF links must use the
+  chunk pages.
+- Never send a huge PDF to the browser-native viewer for scrolling. Doc 113 has 1414
+  pages and hangs/crashes full-document PDF viewers.
+  - Full original/vector PDF: `/document/{id}/pdf`
+  - One physical page: `/document/{id}/pdf/page/{n}`
+  - Page-wise HTML viewer (default UI links): `/document/{id}/pdf/view?page=N`
+- The page viewer embeds one extracted page in a same-origin iframe. Security uses
+  `X-Frame-Options: SAMEORIGIN`; do not restore `DENY`.
+- `PdfPageService` caches 32 rendered pages and page counts; first access to a page still
+  parses the full PDF with PDFBox.
+
+## Search and evaluation
+
+- Modes: `keyword` (BM25), `vector` (KNN), `hybrid` (BM25 + KNN → RRF → heading rerank →
+  MMR). Missing/invalid query vectors silently degrade to keyword.
+- `QueryExpander` runs before retrieval: German→English glossary (`term_alias`) plus
+  product-scoped canonical rules. The alias cache is loaded once and **not refreshed**;
+  restart after changing `src/main/resources/db/seed-term-alias.sql`.
+- Product filters matter: `db2`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`.
+  IBM products use OR BM25; IBM reranks are product-scoped. Spring Batch has its own
+  heading/title anchors and BM25 weight.
+- Cross-encoder rerank is **off by default**; it is IBM/Spring-Batch-only, hybrid-only,
+  top-N-only. Enabling it raises Spring Batch MRR but adds large latency.
+- Eval sets exist identically in `src/main/resources/eval/` and
+  `src/test/resources/eval/`. Update both when changing gold questions.
+- CLI eval takes a filesystem path and defaults to
+  `src/test/resources/eval/questions.yaml`; default mode is `keyword`, so pass
+  `--kb.eval.mode=hybrid` for the documented metrics.
+- Current baseline is in `docs/SEARCH.md` (2026-10-27): IBM 160 `0.988/0.866`,
+  strict `0.969/0.852`; chunking 29 `1.000/0.909`; Spring 30 `1.000/0.897`;
+  Spring Batch 22 `1.000/0.854` (rerank `0.938`).
+
+```bash
+KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
+  --kb.eval.file=src/main/resources/eval/questions-ibm.yaml \
+  --kb.eval.mode=hybrid --kb.eval.top-k=10
+```
+
+## Web, citations, security
+
+- Read-only pages are public. Admin is optional (`KB_ADMIN_ENABLED=true`) and requires
+  `KB_ADMIN_PASSWORD` or `KB_ADMIN_PASSWORD_HASH`; `/admin/**` and `/api/admin/**` need
+  ADMIN. MCP has its own optional bearer token (`KB_MCP_TOKEN`); empty disables auth.
+- `?chunk=<id>` focuses/highlights the exact chunk; `?lines=Lx-Ly` is the legacy fallback.
+  Invalid chunks fall back rather than 404. Sectionless chunks render standalone.
+- Search/reader PDF links point at the page viewer, not the full PDF. Keep the full-PDF
+  link for printing/zoom only.
+- CSRF stays enabled even when admin is disabled (except `/mcp`). No inline scripts or
+  CDN; use `app.js` progressive enhancement.
+
+## Repository map
+
+- `KbApplication` / `KbRuntime` / `config/ModeRunner`: pre-Spring modes, lock, dispatch.
+- `ingest/batch`: discover → fetch → parse → chunk → index. `ingest/connector`,
+  `ingest/parse`, `ingest/chunk`.
+- `store` + `store/jdbc`: Derby/H2 repositories. `index`: Lucene + ranking/rerank.
+- `search`: `SearchService`, `QueryExpander`, `DocumentService`.
+- `web`: read-only UI, citations, PDF endpoints/viewer. `admin`: authenticated jobs/UI.
+- `mcp`: tool catalog and auth. `progress`: CLI batch progress server (port 0 = off).
+
+## Known stale docs
+
+Do not blindly trust prose metrics or old roadmap/status sections:
+
+- `README.md` still reports older test counts and IBM metrics; use `target/surefire-reports`
+  and `docs/SEARCH.md`.
+- Docker/Gitea registry variable names in docs can lag the actual workflow.
+- `docs/ARCHITECTURE.md`/`PLAN.md` PENDING-replay descriptions are older than the current
+  catch-up code.
+- `docs/USABILITY-ROADMAP.md` is historical, not current behavior.
