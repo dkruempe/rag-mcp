@@ -29,6 +29,22 @@ class CrossEncoderRerankerTest {
     }
 
     @Test
+    void reranksSpringBatchTopN() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        properties.getRerank().setTopN(2);
+        FakeModel model = new FakeModel(new double[] {0.2, 2.0});
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L, "spring-batch"),
+                hit(2L, 2L, "spring-batch"));
+        List<SearchHit> result = reranker.rerank("chunk processing", "spring-batch", hits);
+
+        assertThat(result).extracting(SearchHit::chunkId).containsExactly(2L, 1L);
+        assertThat(model.calls).isEqualTo(1);
+    }
+
+    @Test
     void leavesSpringResultsUntouched() {
         KbProperties properties = new KbProperties();
         properties.getRerank().setEnabled(true);
@@ -64,7 +80,11 @@ class CrossEncoderRerankerTest {
     }
 
     private static SearchHit hit(long chunkId, long docId) {
-        return new SearchHit(chunkId, docId, "LOCK TABLE", "https://example.test/lock", IBM,
+        return hit(chunkId, docId, IBM);
+    }
+
+    private static SearchHit hit(long chunkId, long docId, String product) {
+        return new SearchHit(chunkId, docId, "LOCK TABLE", "https://example.test/lock", product,
                 "11.5", "IBM_DOCS", "IBM_INTERNAL", "en",
                 "IBM Db2 V11.5 > SQL Reference > LOCK TABLE", 0.05,
                 "LOCK TABLE acquires an exclusive lock", 10, 20);

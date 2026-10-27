@@ -16,14 +16,15 @@ import org.springframework.stereotype.Service;
  * Re-orders the final hybrid hits with a cross-encoder. Only the top-N results
  * are scored: the pair-wise model is precise but expensive, and the retrieval
  * order below the cut is already dominated by BM25/vector signals. Restricted to
- * IBM products, where the section-level misses live; Spring pages keep their
- * existing order.
+ * IBM products and Spring Batch, where the section-level misses live; Spring
+ * Boot pages keep their existing order.
  */
 @Service
 public class CrossEncoderReranker {
 
     private static final Logger log = LoggerFactory.getLogger(CrossEncoderReranker.class);
-    private static final Set<String> IBM_PRODUCTS = Set.of("db2", "cics", "cobol", "zos");
+    private static final Set<String> RERANK_PRODUCTS = Set.of("db2", "cics", "cobol", "zos",
+            "spring-batch");
 
     private final CrossEncoderModel model;
     private final KbProperties.Rerank config;
@@ -55,7 +56,7 @@ public class CrossEncoderReranker {
      * clients see a bounded relevance value consistent with the new order.
      */
     public List<SearchHit> rerank(String query, String product, List<SearchHit> hits) {
-        if (hits.size() < 2 || !isIbmProduct(product) || !available()) {
+        if (hits.size() < 2 || !isRerankProduct(product) || !available()) {
             return hits;
         }
         int topN = Math.min(Math.max(1, config.getTopN()), hits.size());
@@ -123,7 +124,8 @@ public class CrossEncoderReranker {
         }
     }
 
-    private static boolean isIbmProduct(String product) {
-        return product != null && IBM_PRODUCTS.contains(product.strip().toLowerCase(Locale.ROOT));
+    private static boolean isRerankProduct(String product) {
+        return product != null
+                && RERANK_PRODUCTS.contains(product.strip().toLowerCase(Locale.ROOT));
     }
 }

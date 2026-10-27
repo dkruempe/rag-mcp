@@ -145,6 +145,8 @@ sowie
 (22 Fragen zur Spring-Batch-6.0-Referenz).
 
 Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,854**, p95 **146 ms**.
+Optional mit Cross-Encoder-Rerank (`kb.rerank.enabled=true`, Top-10): MRR **0,938**,
+p95 **778 ms**. Der Reranker bleibt standardmäßig aus.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
