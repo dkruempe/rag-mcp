@@ -48,7 +48,7 @@ public class StatsService {
         }
         return new KbStats(
                 documents.count(),
-                chunks.count(),
+                chunks.countActive(),
                 indexedChunks,
                 state.derbyRev(),
                 state.luceneGen(),
