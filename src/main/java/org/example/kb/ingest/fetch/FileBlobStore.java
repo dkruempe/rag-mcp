@@ -2,8 +2,10 @@ package org.example.kb.ingest.fetch;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Optional;
 
 import org.example.kb.config.KbProperties;
 import org.springframework.stereotype.Component;
@@ -12,10 +14,12 @@ import org.springframework.stereotype.Component;
 public class FileBlobStore implements BlobStore {
 
     private final Path root;
+    private final Path realRoot;
 
     public FileBlobStore(KbProperties properties) throws IOException {
         this.root = Path.of(properties.getHome()).toAbsolutePath().normalize().resolve("raw");
         Files.createDirectories(root);
+        this.realRoot = root.toRealPath();
     }
 
     @Override
@@ -37,5 +41,42 @@ public class FileBlobStore implements BlobStore {
             Files.deleteIfExists(temporary);
         }
         return root.relativize(target).toString().replace('\\', '/');
+    }
+
+    @Override
+    public Optional<BlobResource> find(String relativePath) {
+        if (relativePath == null || relativePath.isBlank()) {
+            return Optional.empty();
+        }
+        String candidate = relativePath.strip();
+        Path relative;
+        try {
+            relative = Path.of(candidate);
+        } catch (InvalidPathException e) {
+            return Optional.empty();
+        }
+        if (relative.isAbsolute()) {
+            return Optional.empty();
+        }
+        for (Path segment : relative) {
+            if ("..".equals(segment.toString())) {
+                return Optional.empty();
+            }
+        }
+        Path resolved = root.resolve(relative).normalize();
+        if (!resolved.startsWith(root)) {
+            return Optional.empty();
+        }
+        try {
+            Path real = resolved.toRealPath();
+            if (!real.startsWith(realRoot) || !Files.isRegularFile(real)) {
+                return Optional.empty();
+            }
+            return Optional.of(new BlobResource(real, Files.size(real)));
+        } catch (IOException e) {
+            // Missing, unreadable or escaping targets are all indistinguishable
+            // to the caller; never leak the resolved filesystem path here.
+            return Optional.empty();
+        }
     }
 }

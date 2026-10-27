@@ -59,6 +59,13 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
+    void anonymousPdfRequestIsNotRedirectedToLogin() throws Exception {
+        mvc.perform(get("/document/999/pdf"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().doesNotExist("Location"));
+    }
+
+    @Test
     void loginPageDoesNotReflectQueryParameters() throws Exception {
         String body = mvc.perform(get("/admin/login")
                         .param("error", "<script>alert(1)</script>"))
