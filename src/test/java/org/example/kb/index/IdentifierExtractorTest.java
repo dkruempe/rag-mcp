@@ -22,6 +22,14 @@ class IdentifierExtractorTest {
     }
 
     @Test
+    void extractsCodesCatalogRowsWithoutTheSqlcodePrefix() {
+        assertThat(IdentifierExtractor.extract(
+                "Db2 12 for z/OS: Codes > Chapter 2. Error (-) SQL codes "
+                        + "-803 AN INSERTED OR UPDATED VALUE IS INVALID"))
+                .contains("sqlcode -803", "sqlcode 803");
+    }
+
+    @Test
     void ignoresPlainProse() {
         assertThat(IdentifierExtractor.extract("How do I return control from a program?"))
                 .isEmpty();

@@ -73,7 +73,10 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   Seitenmetadaten).
 - **PDF-Layout (Default an):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
   Fettdruck und X-/Y-Position Blöcke (`HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST`,
-  `CAPTION`). `kb.ingest.pdf-layout=true` ist seit `5a0169a` Default. `NormBlock.Heading`
+  `CAPTION`). Zweispaltige Seiten erkennt er an einer wiederkehrenden mittigen
+  Zeilenkante und liest sie spaltenweise (links vollständig, dann rechts), damit
+  SQLCODE-Kataloge nicht zeilenweise verschränkt werden. `kb.ingest.pdf-layout=true`
+  ist seit `5a0169a` Default. `NormBlock.Heading`
   und `PdfOutlineParser` teilen eine Seite an **jedem** Outline-Heading, das auf ihr
   beginnt; Text vor dem ersten Heading bleibt beim vorherigen Abschnitt. Der frühere
   Single-Heading-Split (nur tiefster Treffer) war flach (**0,911 → 0,910**); die

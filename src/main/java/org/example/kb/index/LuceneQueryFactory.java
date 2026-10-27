@@ -42,6 +42,7 @@ final class LuceneQueryFactory {
      * Reference. Its title anchor must beat the SQL Reference boost.
      */
     private static final float DB2_SQL_CODES_TITLE_BOOST = 12.0f;
+    private static final float DB2_SQL_CODES_HEADING_BOOST = 10.0f;
     private static final Pattern SQL_MESSAGE_CODE = Pattern.compile(
             "\\bSQL(?:CODE|STATE)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern SQL_MESSAGE_CODE_NUMBER = Pattern.compile(
@@ -125,6 +126,8 @@ final class LuceneQueryFactory {
                     query.add(new BoostQuery(new TermQuery(codes),
                             DB2_SQL_CODES_TITLE_BOOST), BooleanClause.Occur.SHOULD);
                 }
+                addPhrase(query, LuceneFields.HEADING_PATH, "sql codes",
+                        DB2_SQL_CODES_HEADING_BOOST);
             } else {
                 addPhrase(query, LuceneFields.TITLE, "sql reference", DB2_SQL_REFERENCE_BOOST);
             }

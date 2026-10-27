@@ -50,9 +50,11 @@ import java.util.stream.Collectors;
  *       removed here: they stay in the model (usually as
  *       {@link PdfBlockKind#PROSE}) so that {@code PdfDocumentParser} can
  *       detect and remove them before classification.</li>
- *   <li>Lines are grouped purely by y. Two newspaper-style columns whose
- *       baselines coincide will therefore be joined into one line; the current
- *       parser's target manuals are single-column.</li>
+ *   <li>Two-column pages are detected from a repeated mid-page line start.
+ *       Glyphs are then assigned to the left or right column before their text
+ *       is reconstructed; a glyph crossing the gutter marks a full-width
+ *       heading or table row. Pages with more than two columns are still read
+ *       as one column on the right side.</li>
  *   <li>Table columns are inferred from runs of two or more spaces in the
  *       reconstructed line plus x/width consistency across consecutive rows,
  *       because {@link PdfLine} intentionally carries only aggregate geometry.
@@ -94,6 +96,18 @@ public final class PdfLayoutExtractor {
     /** Approximate cell starts this close are treated as the same column. */
     static final float TABLE_X_TOLERANCE = 3.0f;
 
+    /** Line starts this close belong to the same column edge. */
+    static final float COLUMN_X_TOLERANCE = 4.0f;
+
+    /** Minimum repeated line starts before a page is treated as multi-column. */
+    private static final int MIN_COLUMN_STARTS = 3;
+
+    /** A column gutter must sit away from the page margins. */
+    private static final float COLUMN_MARGIN_FRACTION = 0.25f;
+
+    /** Lines must end/start this far from the gutter to count as column evidence. */
+    private static final float COLUMN_GUTTER_MARGIN = 8.0f;
+
     /** Wider runs of spaces are treated as a cell boundary. */
     private static final Pattern CELL_SEPARATOR = Pattern.compile("\\s{2,}");
 
@@ -129,6 +143,9 @@ public final class PdfLayoutExtractor {
 
     private static final Pattern CAPTION = Pattern.compile(
             "(?i)^(?:figure|fig\\.|table|listing)\\s+\\d+[.:]?\\s+\\S.*");
+
+    /** A bold body run that starts with a SQL error code is a table row. */
+    private static final Pattern SQL_CODE_ROW = Pattern.compile("^-\\d{3,5}\\b.*");
 
     public PdfLayoutExtractor() {
     }
@@ -278,9 +295,31 @@ public final class PdfLayoutExtractor {
     }
 
     /**
-     * Groups glyphs by baseline and reconstructs the line text.
+     * Groups glyphs by baseline and reconstructs the page's lines.
+     *
+     * <p>Provisional single-line rows are built first. If those rows show a
+     * repeated mid-page left edge, the page is a two-column layout: glyphs are
+     * assigned to the left or right column before their text is reconstructed.
+     * This reading order is essential for PDFs whose error-code tables use two
+     * independent columns on the same baselines.</p>
      */
     private static List<PdfLine> toLines(List<TextPosition> positions, int page) {
+        List<List<TextPosition>> groups = groupByBaseline(positions);
+        List<PdfLine> provisional = new ArrayList<>(groups.size());
+        for (List<TextPosition> group : groups) {
+            PdfLine line = toLine(group, page);
+            if (line != null) {
+                provisional.add(line);
+            }
+        }
+        Float gutter = detectColumnGutter(provisional);
+        if (gutter == null) {
+            return List.copyOf(provisional);
+        }
+        return columnLines(groups, gutter, page);
+    }
+
+    private static List<List<TextPosition>> groupByBaseline(List<TextPosition> positions) {
         if (positions == null || positions.isEmpty()) {
             return List.of();
         }
@@ -297,24 +336,142 @@ public final class PdfLayoutExtractor {
                 .comparingDouble(TextPosition::getYDirAdj)
                 .thenComparingDouble(TextPosition::getXDirAdj));
 
-        List<PdfLine> lines = new ArrayList<>();
+        List<List<TextPosition>> groups = new ArrayList<>();
         int start = 0;
         double baseline = sorted.get(0).getYDirAdj();
         for (int i = 1; i <= sorted.size(); i++) {
             boolean boundary = i == sorted.size()
                     || Math.abs(sorted.get(i).getYDirAdj() - baseline) > LINE_Y_TOLERANCE;
             if (boundary) {
-                PdfLine line = toLine(sorted.subList(start, i), page);
-                if (line != null && !line.text().isBlank()) {
-                    lines.add(line);
-                }
+                groups.add(List.copyOf(sorted.subList(start, i)));
                 if (i < sorted.size()) {
                     start = i;
                     baseline = sorted.get(i).getYDirAdj();
                 }
             }
         }
-        return List.copyOf(lines);
+        return List.copyOf(groups);
+    }
+
+    /**
+     * Detects the vertical gutter of a two-column page from repeated line
+     * starts in the middle of the content area. A single table row is always
+     * reconstructed as one line, so repeated mid-page starts only come from a
+     * genuinely separate column.
+     *
+     * @return gutter x position, or {@code null} for single-column pages
+     */
+    private static Float detectColumnGutter(List<PdfLine> lines) {
+        if (lines == null || lines.size() < MIN_COLUMN_STARTS * 2) {
+            return null;
+        }
+        float left = Float.MAX_VALUE;
+        float right = Float.NEGATIVE_INFINITY;
+        for (PdfLine line : lines) {
+            left = Math.min(left, line.x());
+            right = Math.max(right, line.x() + line.width());
+        }
+        float span = right - left;
+        if (span < 60f) {
+            return null;
+        }
+
+        float from = left + span * COLUMN_MARGIN_FRACTION;
+        float to = left + span * (1f - COLUMN_MARGIN_FRACTION);
+        float bestX = 0f;
+        int bestCount = 0;
+        for (PdfLine candidate : lines) {
+            float x = candidate.x();
+            if (x < from || x > to || candidate.width() <= 0f) {
+                continue;
+            }
+            int count = 0;
+            for (PdfLine line : lines) {
+                if (Math.abs(line.x() - x) <= COLUMN_X_TOLERANCE) {
+                    count++;
+                }
+            }
+            if (count > bestCount || (count == bestCount && x < bestX)) {
+                bestCount = count;
+                bestX = x;
+            }
+        }
+        if (bestCount < MIN_COLUMN_STARTS) {
+            return null;
+        }
+
+        int leftOnly = 0;
+        int crossing = 0;
+        for (PdfLine line : lines) {
+            float end = line.x() + line.width();
+            if (end < bestX - COLUMN_GUTTER_MARGIN) {
+                leftOnly++;
+            } else if (line.x() < bestX - COLUMN_GUTTER_MARGIN
+                    && end > bestX + COLUMN_GUTTER_MARGIN) {
+                crossing++;
+            }
+        }
+        if (leftOnly < MIN_COLUMN_STARTS || crossing < 2) {
+            return null;
+        }
+        return bestX;
+    }
+
+    /**
+     * Splits each baseline group at the column gutter and returns two-column
+     * reading order: left column top-to-bottom, then right column. A group with
+     * a glyph crossing the gutter is a full-width heading or table row and
+     * starts a new band, so it cannot be mistaken for two column lines.
+     */
+    private static List<PdfLine> columnLines(List<List<TextPosition>> groups, float gutter,
+            int page) {
+        List<PdfLine> result = new ArrayList<>();
+        List<PdfLine> left = new ArrayList<>();
+        List<PdfLine> right = new ArrayList<>();
+        for (List<TextPosition> group : groups) {
+            List<TextPosition> leftGlyphs = new ArrayList<>();
+            List<TextPosition> rightGlyphs = new ArrayList<>();
+            boolean spansGutter = false;
+            for (TextPosition glyph : group) {
+                double start = glyph.getXDirAdj();
+                double end = start + Math.max(0, glyph.getWidthDirAdj());
+                if (start < gutter - 0.5 && end > gutter + 0.5) {
+                    spansGutter = true;
+                    break;
+                }
+                if (end <= gutter + 0.5) {
+                    leftGlyphs.add(glyph);
+                } else {
+                    rightGlyphs.add(glyph);
+                }
+            }
+            if (spansGutter) {
+                flushColumns(result, left, right);
+                PdfLine span = toLine(group, page);
+                if (span != null) {
+                    result.add(span);
+                }
+                continue;
+            }
+            PdfLine leftLine = toLine(leftGlyphs, page);
+            if (leftLine != null) {
+                left.add(leftLine);
+            }
+            PdfLine rightLine = toLine(rightGlyphs, page);
+            if (rightLine != null) {
+                right.add(rightLine);
+            }
+        }
+        flushColumns(result, left, right);
+        return List.copyOf(result);
+    }
+
+    private static void flushColumns(List<PdfLine> result, List<PdfLine> left,
+            List<PdfLine> right) {
+        result.addAll(left);
+        result.addAll(right);
+        left.clear();
+        right.clear();
     }
 
     private static PdfLine toLine(List<TextPosition> glyphs, int page) {
@@ -500,6 +657,21 @@ public final class PdfLayoutExtractor {
                     continue;
                 }
 
+                // IBM error-code catalogs set the SQLCODE message in bold body
+                // text across several lines. Those are table/prose content, not
+                // a section heading; classifying them as headings shredded the
+                // -803 text into tiny blocks.
+                int boldRunEnd = boldBodyRunEnd(lines, index, stats);
+                if (boldRunEnd >= index) {
+                    PdfBlockKind kind = SQL_CODE_ROW.matcher(
+                            TextNormalizer.normalizeProse(line.text())).matches()
+                                    ? PdfBlockKind.TABLE : PdfBlockKind.PROSE;
+                    blocks.add(block(kind, lines, index, boldRunEnd,
+                            kind == PdfBlockKind.TABLE));
+                    index = boldRunEnd + 1;
+                    continue;
+                }
+
                 if (isHeading(line, stats)) {
                     int headingEnd = headingEnd(lines, index, stats);
                     blocks.add(block(PdfBlockKind.HEADING, lines, index, headingEnd, false));
@@ -578,7 +750,8 @@ public final class PdfLayoutExtractor {
             }
             double gap = next.y() - current.y();
             double limit = TABLE_GAP_FACTOR * stats.medianLineHeight();
-            if (gap > Math.max(limit, TABLE_GAP_FACTOR * Math.max(current.fontSize(), next.fontSize()))) {
+            if (gap < 0 || gap > Math.max(limit,
+                    TABLE_GAP_FACTOR * Math.max(current.fontSize(), next.fontSize()))) {
                 break;
             }
             end++;
@@ -695,6 +868,30 @@ public final class PdfLayoutExtractor {
     // Heading detection
     // ------------------------------------------------------------------
 
+    /**
+     * Returns the last line of a run of at least three bold, body-size lines
+     * with several words, or {@code -1} when the line does not start such a
+     * run. IBM manuals use this style for multi-line SQLCODE messages.
+     */
+    private static int boldBodyRunEnd(List<PdfLine> lines, int start, Stats stats) {
+        int end = start;
+        while (end < lines.size() && isBoldBodyText(lines.get(end), stats)) {
+            end++;
+        }
+        return end - start >= 3 ? end - 1 : -1;
+    }
+
+    private static boolean isBoldBodyText(PdfLine line, Stats stats) {
+        if (line == null || !line.bold() || line.monospaced()
+                || line.fontSize() > stats.bodyFontSize() + 0.75f) {
+            return false;
+        }
+        String text = TextNormalizer.normalizeProse(line.text());
+        return !text.isEmpty()
+                && text.length() <= MAX_BOLD_HEADING_LENGTH
+                && wordCount(text) >= 3;
+    }
+
     private static boolean isHeading(PdfLine line, Stats stats) {
         if (line == null || line.monospaced()) {
             return false;
@@ -732,7 +929,8 @@ public final class PdfLayoutExtractor {
             if (Math.abs(next.fontSize() - first.fontSize()) > HEADING_SIZE_TOLERANCE) {
                 break;
             }
-            if (next.y() - current.y()
+            if (next.y() - current.y() < 0
+                    || next.y() - current.y()
                     > HEADING_MERGE_GAP_FACTOR * stats.medianLineHeight()) {
                 break;
             }
@@ -790,7 +988,8 @@ public final class PdfLayoutExtractor {
             }
             double gap = next.y() - current.y();
             double limit = CODE_GAP_FACTOR * stats.medianLineHeight();
-            if (gap > Math.max(limit, CODE_GAP_FACTOR * Math.max(current.fontSize(), next.fontSize()))) {
+            if (gap < 0 || gap > Math.max(limit,
+                    CODE_GAP_FACTOR * Math.max(current.fontSize(), next.fontSize()))) {
                 break;
             }
             end++;
@@ -838,7 +1037,7 @@ public final class PdfLayoutExtractor {
                 continue;
             }
             double gap = next.y() - lines.get(end).y();
-            if (gap > PARAGRAPH_GAP_FACTOR * stats.medianLineHeight()) {
+            if (gap < 0 || gap > PARAGRAPH_GAP_FACTOR * stats.medianLineHeight()) {
                 break;
             }
             if (next.x() < markerX + 3f) {
@@ -903,7 +1102,7 @@ public final class PdfLayoutExtractor {
                 break;
             }
             double gap = next.y() - lines.get(end).y();
-            if (gap > PARAGRAPH_GAP_FACTOR * stats.medianLineHeight()) {
+            if (gap < 0 || gap > PARAGRAPH_GAP_FACTOR * stats.medianLineHeight()) {
                 break;
             }
             end++;

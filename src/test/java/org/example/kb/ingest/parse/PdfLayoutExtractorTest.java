@@ -23,6 +23,80 @@ class PdfLayoutExtractorTest {
     private final PdfLayoutExtractor extractor = new PdfLayoutExtractor();
 
     @Test
+    void splitsTwoColumnPageIntoReadingOrder() throws IOException {
+        byte[] pdf = pdf(page -> {
+            // Left column continues on baselines where the right column is empty.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 760,
+                    "LEFT first line of the previous error.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 742,
+                    "LEFT second line of the previous error.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 724,
+                    "LEFT third line of the previous error.");
+            // Right column has its own lines further down.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 320, 700,
+                    "RIGHT first line of the next error.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 320, 682,
+                    "RIGHT second line of the next error.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 320, 664,
+                    "RIGHT third line of the next error.");
+            // Both columns share baselines here; the old extractor merged them.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 620,
+                    "LEFT merged line one.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 320, 620,
+                    "SQLCODE -803 AN INSERTED OR UPDATED VALUE");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 602,
+                    "LEFT merged line two.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 320, 602,
+                    "IS INVALID BECAUSE THE INDEX");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 584,
+                    "LEFT merged line three.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 320, 584,
+                    "CONSTRAINS COLUMNS OF THE TABLE");
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+
+        assertThat(lines).extracting(PdfLine::text).containsExactly(
+                "LEFT first line of the previous error.",
+                "LEFT second line of the previous error.",
+                "LEFT third line of the previous error.",
+                "LEFT merged line one.",
+                "LEFT merged line two.",
+                "LEFT merged line three.",
+                "RIGHT first line of the next error.",
+                "RIGHT second line of the next error.",
+                "RIGHT third line of the next error.",
+                "SQLCODE -803 AN INSERTED OR UPDATED VALUE",
+                "IS INVALID BECAUSE THE INDEX",
+                "CONSTRAINS COLUMNS OF THE TABLE");
+        assertThat(lines).allSatisfy(line -> assertThat(line.text())
+                .doesNotContain("LEFT merged line one. SQLCODE"));
+    }
+
+    @Test
+    void keepsMultiLineBoldSqlcodeMessageOutOfHeadings() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720,
+                    "-803            AN INSERTED OR UPDATED VALUE");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 80, 702,
+                    "IS INVALID BECAUSE THE INDEX");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 80, 684,
+                    "CONSTRAINS COLUMNS OF THE TABLE");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 640,
+                    "Regular explanation text follows the message.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.HEADING);
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.TABLE);
+        assertThat(blocks.get(0).text())
+                .contains("-803")
+                .contains("IS INVALID BECAUSE THE INDEX")
+                .contains("CONSTRAINS COLUMNS OF THE TABLE");
+    }
+
+    @Test
     void recognisesTableAndKeepsFollowingProseProse() throws IOException {
         byte[] pdf = pdf(page -> {
             // Three aligned columns, deliberately different text lengths.

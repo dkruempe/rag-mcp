@@ -21,6 +21,11 @@ public final class IdentifierExtractor {
             Pattern.compile("\\bDFH[A-Z0-9]{2,10}\\b"),
             Pattern.compile("\\b[A-Z]{2,8}[0-9]{2,5}\\b"));
 
+    private static final Pattern SQL_CODES_CONTEXT = Pattern.compile(
+            "\\bSQL\\s+CODES?\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SQL_CODE_NUMBER = Pattern.compile(
+            "(?<![\\w-])-(\\d{3,5})\\b");
+
     private IdentifierExtractor() {
     }
 
@@ -36,6 +41,16 @@ public final class IdentifierExtractor {
                 if (value.length() >= 3) {
                     identifiers.add(value.toLowerCase(Locale.ROOT));
                 }
+            }
+        }
+        // The Db2 Codes catalog prints rows as "-803 AN INSERTED ..."; the word
+        // SQLCODE only appears in the chapter heading. Recover the exact
+        // identifier from that section so "SQLCODE -803" still has a posting.
+        if (SQL_CODES_CONTEXT.matcher(text).find()) {
+            Matcher codes = SQL_CODE_NUMBER.matcher(text);
+            while (codes.find()) {
+                identifiers.add("sqlcode -" + codes.group(1));
+                identifiers.add("sqlcode " + codes.group(1));
             }
         }
         return identifiers;

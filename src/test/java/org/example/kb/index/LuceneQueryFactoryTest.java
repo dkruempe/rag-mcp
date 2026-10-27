@@ -161,6 +161,9 @@ class LuceneQueryFactoryTest {
                         DB2_SQL_CODES_TITLE_BOOST)
                 .containsEntry(new BoostedTerm(LuceneFields.BODY, "sqlcode"),
                         DB2_SQLCODE_BODY_BOOST);
+        assertThat(phraseBoosts(query))
+                .containsEntry(new BoostedTerm(LuceneFields.HEADING_PATH, "sql"),
+                        DB2_SQL_CODES_HEADING_BOOST);
     }
 
     @Test
@@ -223,6 +226,7 @@ class LuceneQueryFactoryTest {
     private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
     private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
     private static final float DB2_SQL_CODES_TITLE_BOOST = 12.0f;
+    private static final float DB2_SQL_CODES_HEADING_BOOST = 10.0f;
 
     private record BoostedTerm(String field, String text) {
     }

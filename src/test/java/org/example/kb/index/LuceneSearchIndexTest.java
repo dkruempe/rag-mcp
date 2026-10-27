@@ -120,7 +120,7 @@ class LuceneSearchIndexTest {
                     chunk(11L, 2L, "Db2 12 for z/OS: Codes",
                             "Db2 12 for z/OS: Codes > Part 1. SQL codes > "
                                     + "Chapter 2. Error (-) SQL codes",
-                            "SQLCODE -803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE "
+                            "-803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE "
                                     + "THE INDEX. Examine the data that was being processed.",
                             "db2", 8760, 8774)));
             index.commitAndRefresh();
