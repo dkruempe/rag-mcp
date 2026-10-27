@@ -73,6 +73,22 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void candidateMetadataOverridesSourceConfig() throws IOException {
+        byte[] pdf = pdfWithTitle(null, List.of(bodyLines("gamma")));
+        SourceConfig config = new org.example.kb.ingest.SourceConfigCodec(new com.fasterxml.jackson.databind.ObjectMapper())
+                .parse("{\"product\":\"zos\",\"version\":\"3.1\",\"lang\":\"en\"}");
+
+        NormDoc doc = parser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/meta.pdf"),
+                candidate("Candidate PDF"),
+                config);
+
+        assertThat(doc.product()).isEqualTo("db2");
+        assertThat(doc.productVersion()).isEqualTo("1.0");
+        assertThat(doc.lang()).isEqualTo("de");
+    }
+
+    @Test
     void fallsBackToCandidateTitleAndCandidateMetadata() throws IOException {
         byte[] pdf = pdfWithTitle(null, List.of(bodyLines("gamma")));
 

@@ -102,6 +102,26 @@ public class JdbcDocumentRepository implements DocumentRepository {
     }
 
     @Override
+    public void updateMetadata(long id, String title, String product, String productVersion,
+            String lang, String mime, long rev, Instant at) {
+        jdbc.sql("""
+                UPDATE document
+                SET title = :title, product = :product, product_ver = :productVersion,
+                    lang = :lang, mime = :mime, rev = :rev, updated_at = :at
+                WHERE id = :id
+                """)
+                .param("title", title)
+                .param("product", product)
+                .param("productVersion", productVersion)
+                .param("lang", lang)
+                .param("mime", mime)
+                .param("rev", rev)
+                .param("at", JdbcMapping.timestamp(at))
+                .param("id", id)
+                .update();
+    }
+
+    @Override
     public int markPendingForSource(long sourceId) {
         return jdbc.sql("""
                 UPDATE document SET status = 'PENDING', updated_at = :at

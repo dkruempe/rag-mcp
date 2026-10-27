@@ -17,6 +17,10 @@ public interface DocumentRepository {
 
     void markPending(long id);
 
+    /** Updates discovery metadata (title/product/version/lang/mime) without touching chunks. */
+    void updateMetadata(long id, String title, String product, String productVersion,
+            String lang, String mime, long rev, Instant at);
+
     int markPendingForSource(long sourceId);
 
     /**

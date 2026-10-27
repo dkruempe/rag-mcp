@@ -44,6 +44,28 @@ class JdbcDocumentRepositoryTest {
     }
 
     @Test
+    void updatesDiscoveryMetadataWithoutTouchingChunks() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "ibm-zos", "/documents/zos",
+                "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+        long id = documents.createPending(document(sourceId, "codes.pdf", "Codes", now));
+
+        documents.updateMetadata(id, "Db2 12 for z/OS Codes", "db2", "12", "en",
+                "application/pdf", 7L, now.plusSeconds(60));
+
+        DocumentRecord stored = documents.findById(id).orElseThrow();
+        assertThat(stored.title()).isEqualTo("Db2 12 for z/OS Codes");
+        assertThat(stored.product()).isEqualTo("db2");
+        assertThat(stored.productVersion()).isEqualTo("12");
+        assertThat(stored.rev()).isEqualTo(7L);
+    }
+
+    @Test
     void disabledDocumentsKeepTheirChunksAndCanBeListedByStatus() {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

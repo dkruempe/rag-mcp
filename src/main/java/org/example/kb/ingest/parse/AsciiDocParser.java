@@ -554,11 +554,12 @@ public class AsciiDocParser implements DocumentParser {
                     candidate != null ? candidate.externalId() : raw.uri(),
                     candidate != null ? candidate.uri() : raw.uri(),
                     title,
-                    config.product() != null ? config.product()
-                            : candidate != null ? candidate.product() : null,
-                    config.version() != null ? config.version()
-                            : candidate != null ? candidate.productVersion() : null,
-                    config.lang(),
+                    candidate != null ? candidate.product()
+                            : config.product() != null ? config.product() : null,
+                    candidate != null ? candidate.productVersion()
+                            : config.version() != null ? config.version() : null,
+                    candidate != null && candidate.lang() != null
+                            ? candidate.lang() : config.lang(),
                     null,
                     raw.mime(),
                     sections);

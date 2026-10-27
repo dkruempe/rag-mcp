@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 
 import org.example.kb.domain.DocumentRecord;
@@ -133,6 +134,11 @@ public class DiscoverTasklet implements Tasklet {
                 if (existing.get().status() == DocumentStatus.DISABLED) {
                     continue;
                 }
+                if (metadataChanged(existing.get(), candidate)) {
+                    documents.updateMetadata(existing.get().id(), candidate.title(),
+                            candidate.product(), candidate.productVersion(), candidate.lang(),
+                            candidate.mime(), documents.nextRev(), now);
+                }
                 if (existing.get().status() == DocumentStatus.DELETED || !discovery.complete()) {
                     documents.markPending(existing.get().id());
                 }
@@ -185,6 +191,13 @@ public class DiscoverTasklet implements Tasklet {
         }
         sources.touchSync(source.id(), now);
         return new SourceDiscovery(candidates.size(), deleted);
+    }
+
+    private static boolean metadataChanged(DocumentRecord existing, IngestCandidate candidate) {
+        return !Objects.equals(existing.product(), candidate.product())
+                || !Objects.equals(existing.productVersion(), candidate.productVersion())
+                || !Objects.equals(existing.lang(), candidate.lang())
+                || !Objects.equals(existing.mime(), candidate.mime());
     }
 
     private record SourceDiscovery(int candidates, int deleted) {
