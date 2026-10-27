@@ -104,6 +104,12 @@ Fertige Vorlage: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-doc
 Der Container braucht nur Leserechte; `chown 10001:10001` ist für `/documents`
 nicht nötig, solange die Dateien für andere lesbar sind (`0644`).
 
+Der Entrypoint legt außerdem einen Kompatibilitäts-Symlink `/app/data ->
+KB_HOME` an. Damit funktionieren aus einem Dev-Checkout importierte relative
+`baseUri`-Werte wie `./data/ibm/db2` auch im Container, obwohl das Arbeits-
+verzeichnis `/app` ist. Für neue Quellen trotzdem absolute Pfade
+(`/data/ibm/db2` oder `/documents/ibm/db2`) bevorzugen.
+
 PDFs direkt in den Host-Ordner laden:
 
 ```bash

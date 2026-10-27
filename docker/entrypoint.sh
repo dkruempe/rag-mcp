@@ -21,6 +21,17 @@ for dir in derby h2 lucene raw logs backup models import; do
     mkdir -p "${KB_HOME}/${dir}"
 done
 
+# Normalise relative --kb.home values before they are used as a symlink target.
+KB_HOME="$(cd "${KB_HOME}" && pwd)"
+
+# Compatibility for source baseUris imported from a development checkout:
+# ./data/ibm/db2 would otherwise resolve to /app/data/ibm/db2. The container
+# workdir is /app, so map /app/data to the real KB_HOME. Explicit absolute
+# source paths such as /data/ibm/db2 or /documents/ibm/db2 keep working.
+if [[ ! -e /app/data ]]; then
+    ln -sfn "${KB_HOME}" /app/data
+fi
+
 export KB_HOME KB_MODE
 
 # H2 is optional. Without KB_DB_URL the application keeps its configured
