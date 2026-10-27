@@ -170,9 +170,26 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.diagnostics=true
 ```
 
+### Kompletter Reload + Eval
+
+Nach Parser-, Chunker- oder Korpus-Änderungen:
+
+```bash
+mvn package
+scripts/reload-and-eval.sh
+scripts/eval-summary.sh
+```
+
+Das Skript lädt die IBM-PDFs, startet einen Full Rescan mit reduzierter
+Embedding-Parallelität, prüft `doctor`, und legt IBM-, Spring- und
+Chunking-Reports unter `data/eval/reload-<UTC>/` ab. Es verweigert den Lauf,
+wenn noch ein `kb`-Prozess auf dem Home läuft. Die Auswertung bleibt lokal
+(`data/` ist gitignored); stabile Kennzahlen werden in
+[SEARCH.md](SEARCH.md) nachgetragen.
+
 Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
-0,966 Recall / 0,834 MRR, p95 216 ms. Aktuell nach Parser-Fix:
-**0,966/0,888**, p95 216 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
+0,966 Recall / 0,834 MRR, p95 216 ms. Aktuell nach Multi-Page-Tables
+(2026-10-27): **1,000/0,881**, p95 172 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
 ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorien,
 Boilerplate-Filter, Layout-Extraktor und die PDF-Analyse:
 [SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),
@@ -266,6 +283,10 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
   0 Fragen entfernt), Duplikat-Report (0 exakte Korpus-Duplikate), optionale H2-Implementierung,
   Docker/Gitea. Details in [PLAN.md Anhang J](../PLAN.md#anhang-j-plattform--und-qualitätsrunde-2026-10-25),
   [QUALITY-REPORT.md](QUALITY-REPORT.md), [PLATFORM-PLAN.md](PLATFORM-PLAN.md).
+- Multi-Page-Tables + Voll-Re-Ingest (2026-10-27): IBM 160 **0,994/0,862**
+  (strict 0,975/0,847), Spring 30 **1,000/0,897**, Chunking **1,000/0,881**;
+  35.143 aktive Chunks, 113 Dokumente inkl. Db2 z/OS Codes. Reports:
+  `data/eval/final-2026-10-27/`.
 
 Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.
 

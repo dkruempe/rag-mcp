@@ -171,20 +171,28 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-25, e5-base + Produktanker + Multi-Heading-Split + Parser-Fix)
+### Aktuelle Messwerte (2026-10-27, e5-base + Multi-Page-Tables + Dokument-Toggles)
 
-Nach Gold-Hygiene, Re-Ingest und Gruppen-Fixes (IBM 160, Hybrid, Top-10):
+Vollständiger Reload mit `z/OS Codes`, Multi-Page-Table-Merge und dem neuen
+Tabellen-Kontext für Nicht-IBM-Dokumente (Hybrid, Top-10):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160, gold-bereinigt + Parser-Fix + Gruppen-Fixes | 160 | **0,994** | **0,870** | 145 ms |
-| IBM 160, strict Substring | 160 | 0,975 | 0,856 | 145 ms |
-| Chunking-Set | 29 | **0,966** | **0,888** | 216 ms* |
-| Spring 30 | 30 | **1,000** | **0,903** | 148 ms |
+| IBM 160 | 160 | **0,994** | **0,862** | 138 ms |
+| IBM 160, strict Substring | 160 | 0,975 | 0,847 | 138 ms |
+| Chunking-Set | 29 | **1,000** | **0,881** | 172 ms |
+| Spring 30 | 30 | **1,000** | **0,897** | 128 ms |
 
-\* Chunking-p95 im letzten Lauf unter Host-Last; ein früherer Lauf lag bei 169 ms.
-Das 150-ms-Ziel ist damit nicht stabil belegt. Fünf Warm-Läufe pro Korpus,
-Median und gepoolte p95: [LATENCY.md](LATENCY.md).
+Der Re-Ingest hat **113 Dokumente / 35.143 aktive Chunks**. Die IBM-MRR liegt
+0,008 unter dem 2026-10-25-Stand; die Chunking-Recall stieg von 0,966 auf
+1,000. Spring bleibt bei Recall 1,000; der kleine MRR-Rückgang (0,903 → 0,897)
+kommt aus aktualisierten Upstream-Dokumenten und Rangverschiebungen, nicht aus
+einem Korpusverlust. Eval-Reports:
+`data/eval/final-2026-10-27/{ibm,spring,chunking}` (lokal, `data/` ist gitignored).
+
+Die frühere 2026-10-25-Baseline (IBM **0,994/0,870**, strict 0,975/0,856,
+Chunking 0,966/0,888, Spring 1,000/0,903, p95 145/216/148 ms) bleibt als
+Vorher-Stand dokumentiert.
 
 Kategorien IBM (Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829,
 de-paraphrase 1,000/0,917. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
@@ -267,8 +275,11 @@ keine Antworten.
 
 **Tabellen.** AsciiDoc-Tabellen mit einer Zelle pro Zeile (`| Tag`, `| Description`) werden
 zu echten Markdown-Zeilen zusammengesetzt; die Spaltenzahl kommt aus `[cols=...]` oder aus
-der ersten Tabellenzeile. Der Chunker hält `TABLE`-Blöcke als eigene Chunks, damit der
-Dokumentleser sie als HTML-Tabelle rendern kann. PDF-Tabellen werden aus den
+der ersten Tabellenzeile. Der Chunker hält `TABLE`-Blöcke für IBM-Produkte als eigene
+Chunks; bei Nicht-IBM-Dokumenten (Spring/HTML) bleibt eine kurze Prosa-Einleitung mit der
+Tabelle im selben `PROSE`-Chunk, damit der AND-Kontext für BM25 erhalten bleibt. Der
+Dokumentleser erkennt Markdown-Tabellen auch in `PROSE`-Chunks und rendert sie als Tabelle.
+PDF-Tabellen werden aus den
 spaltenweisen Leerzeichen heuristisch erkannt und als HTML-Tabelle ausgegeben, wenn eine
 klare Kopfzeile und eine dominante Spaltenzahl vorliegen; sonst bleibt der vorformatierte
 Block mit erhaltenen Spalten.

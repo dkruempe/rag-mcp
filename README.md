@@ -66,9 +66,9 @@ Der vertikale Pfad steht und ist gemessen:
 - **Betrieb:** `status`/`doctor`/`probe`, Backup/Restore, Rebuild, Log-Rotation,
   Preflight/Preview; **Docker** (non-root, `/data`-Volume, Healthcheck) und
   **Gitea-Actions** für Build/Registry-Push ([docs/DOCKER.md](docs/DOCKER.md)).
-- **Qualität:** IBM 160 nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes Recall@10 **0,994** /
-  MRR@10 **0,870** (strict 0,975/0,856); Spring 30 1,000/0,903;
-  Chunking-Regressionsset (29 Fragen) 0,966/**0,888**. Die frühere
+- **Qualität:** IBM 160 nach Multi-Page-Tables und Voll-Re-Ingest Recall@10 **0,994** /
+  MRR@10 **0,862** (strict 0,975/0,847); Spring 30 1,000/0,897;
+  Chunking-Regressionsset (29 Fragen) **1,000**/0,881. Die frühere
   Layout-Messung bleibt 0,881/0,745
   ([docs/PDF-QUALITY.md](docs/PDF-QUALITY.md)).
 - **Chunking Phase 2:** WP1 aktiv (Seitenbereiche); WP2 **Multi-Heading-Split aktiv**
@@ -77,7 +77,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
   Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
   Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
-- **Tests:** 477, 0 Fehler.
+- **Tests:** 479, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -196,13 +196,12 @@ bei PDFs zusätzlich `pages` mit `from`/`to`, in der UI als `S. 1764-1764`.
 `product` setzen (`db2`, `cics`, `cobol`, `zos`, `spring-boot`), damit Filter,
 Produktanker und Doc-Cap greifen.
 
-Aktuelle Messung (IBM 160, Hybrid, Top-10, nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes):
-**Recall 0,994 / MRR 0,870**, strict 0,975/0,856, p95 145 ms; Spring 30:
-1,000/0,903. Kategorien: identifier 1,000/0,910, en-natural 0,988/0,829,
-de-paraphrase 1,000/0,917. Das Chunking-Regressionsset (29 Fragen zu
-Tabellen, Code, Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings)
-liegt bei **0,966/0,888**, p95 216 ms. Der Spring-Rückgang gegenüber e5-small
-(0,933) ist ein dokumentierter Tradeoff.
+Aktuelle Messung (IBM 160, Hybrid, Top-10, Multi-Page-Tables, Voll-Re-Ingest 2026-10-27):
+**Recall 0,994 / MRR 0,862**, strict 0,975/0,847, p95 138 ms; Spring 30:
+1,000/0,897. Das Chunking-Regressionsset (29 Fragen zu Tabellen, Code,
+Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings) liegt bei
+**1,000/0,881**, p95 172 ms. Der Spring-Rückgang gegenüber e5-small (0,933)
+ist ein dokumentierter Tradeoff.
 
 Die **reine Layout-Messung** vor der Gold-Hygiene bleibt **0,881/0,745** (strict
 0,856/0,728); die Gold-Hygiene änderte nur Bewertungslabels, keine Gewichte, keinen Index und
@@ -327,7 +326,7 @@ mvn test
 mvn package
 ```
 
-477 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+479 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -338,10 +337,10 @@ Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 - IBM Live-Docs drosseln; PDF-Weg ist für Bulk-Importe stabiler.
 - Confluence: REST v1, keine Anhänge/Bilder/Kommentare; exotische Makros werden entfernt.
 - AsciiDoc-Includes/Partials werden nicht aufgelöst; Git nur per HTTPS.
-- Spring-MRR 0,903 statt 0,933 mit e5-small (bewusster Tradeoff).
+- Spring-MRR 0,897 statt 0,933 mit e5-small (bewusster Tradeoff).
 - PDF-Layout ist Default (`kb.ingest.pdf-layout=true`); der Multi-Heading-Split füllt
   zuvor leere Abschnitte und hob IBM 160 auf 0,881/0,745 (nach Gold-Hygiene und
-  Parser-Fix **0,994/0,870**). Der frühere Single-Heading-Split war flach (0,911 → 0,910);
+  Parser-Fix **0,994/0,862**). Der frühere Single-Heading-Split war flach (0,911 → 0,910);
   Budget 500 ebenfalls ohne Gewinn (0,911 → 0,911), Default bleibt 350. Analyse:
   [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md).
 - Kein Scheduler im Prozess; Ingestion über `batch` oder guarded `kb_ingest` im
