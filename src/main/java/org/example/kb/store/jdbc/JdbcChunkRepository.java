@@ -132,6 +132,17 @@ public class JdbcChunkRepository implements ChunkRepository {
     }
 
     @Override
+    public Integer maxPageByDocId(long docId) {
+        return jdbc.sql("""
+                SELECT MAX(COALESCE(page_to, page_from)) FROM chunk WHERE doc_id = :docId
+                """)
+                .param("docId", docId)
+                .query(Integer.class)
+                .optional()
+                .orElse(null);
+    }
+
+    @Override
     public List<IndexedChunk> findIndexableAfter(long afterChunkId, int limit) {
         return jdbc.sql(INDEXABLE_SELECT
                 + " WHERE c.id > :afterId AND d.status = 'ACTIVE'"

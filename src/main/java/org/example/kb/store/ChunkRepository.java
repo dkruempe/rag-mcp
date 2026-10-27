@@ -20,6 +20,16 @@ public interface ChunkRepository {
 
     long countByDocId(long docId);
 
+    /**
+     * Highest page number recorded for a document, i.e.
+     * {@code MAX(COALESCE(page_to, page_from))}, or {@code null} when the
+     * document has no page metadata. The PDF viewer uses this to bound page
+     * navigation without loading every chunk.
+     */
+    default Integer maxPageByDocId(long docId) {
+        return null;
+    }
+
     List<IndexedChunk> findIndexableAfter(long afterChunkId, int limit);
 
     long count();

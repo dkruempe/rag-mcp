@@ -66,6 +66,21 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
+    void pdfRoutesAllowSameOriginFraming() throws Exception {
+        // The page-wise viewer embeds /pdf/page/N in a same-origin iframe, so
+        // security must send SAMEORIGIN instead of the DENY default.
+        mvc.perform(get("/document/999/pdf"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+        mvc.perform(get("/document/999/pdf/view").param("page", "1"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+        mvc.perform(get("/search"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+    }
+
+    @Test
     void loginPageDoesNotReflectQueryParameters() throws Exception {
         String body = mvc.perform(get("/admin/login")
                         .param("error", "<script>alert(1)</script>"))

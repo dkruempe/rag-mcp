@@ -8,6 +8,7 @@
       [data-copy-target="#selector"].
    3. Mobile navigation toggle: [data-nav-toggle] inside .site-header.
    4. Optional table row links: <tr data-row-href="/some/url">.
+   5. Page-wise PDF viewer: [data-pdf-viewer] swaps one page at a time.
 
    No inline event handlers, frameworks, external requests or telemetry.
    ========================================================================== */
@@ -581,6 +582,157 @@
     window.setInterval(loadJobs, 2000);
     loadJobs();
   }
+
+  /* ----------------------------------------------------------------------
+     Page-wise PDF viewer
+     ---------------------------------------------------------------------- */
+
+  document.querySelectorAll("[data-pdf-viewer]").forEach((viewer) => {
+    const frame = viewer.querySelector(".pdf-page-frame");
+    const pageTemplate = viewer.dataset.pageTemplate || "";
+    const viewTemplate = viewer.dataset.viewTemplate || "";
+    const label = viewer.querySelector("[data-pdf-page-label]");
+    const input = viewer.querySelector("[data-pdf-page-input]");
+    const prev = viewer.querySelector("[data-pdf-prev]");
+    const next = viewer.querySelector("[data-pdf-next]");
+    const form = viewer.querySelector("[data-pdf-page-form]");
+
+    if (!frame || !pageTemplate) {
+      return;
+    }
+
+    const parsedCount = Number.parseInt(viewer.dataset.pageCount || "", 10);
+    const pageCount =
+      Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : null;
+    let page = Number.parseInt(viewer.dataset.page || "1", 10);
+    if (!Number.isFinite(page) || page < 1) {
+      page = 1;
+    }
+
+    const buildUrl = (target, pattern) =>
+      pattern ? pattern.replace("{page}", String(target)) : "";
+
+    const clamp = (target) => {
+      const upper = pageCount === null ? target : pageCount;
+      return Math.max(1, Math.min(upper, target));
+    };
+
+    const syncLink = (link, target) => {
+      if (!link) {
+        return;
+      }
+      const enabled = target >= 1 && (pageCount === null || target <= pageCount);
+      if (enabled) {
+        link.removeAttribute("aria-disabled");
+        link.classList.remove("is-disabled");
+        const url = buildUrl(target, viewTemplate);
+        if (url) {
+          link.setAttribute("href", url);
+        }
+      } else {
+        link.setAttribute("aria-disabled", "true");
+        link.classList.add("is-disabled");
+        link.removeAttribute("href");
+      }
+    };
+
+    const renderPage = (target, updateHistory) => {
+      const current = clamp(target);
+      if (current !== page) {
+        page = current;
+        const src = buildUrl(page, pageTemplate);
+        if (src) {
+          frame.setAttribute("src", src);
+        }
+      }
+      viewer.dataset.page = String(page);
+      if (input) {
+        input.value = String(page);
+        if (pageCount !== null) {
+          input.setAttribute("max", String(pageCount));
+        }
+      }
+      if (label) {
+        label.textContent =
+          pageCount === null ? "Page " + page : "Page " + page + " of " + pageCount;
+      }
+      syncLink(prev, page - 1);
+      syncLink(next, page + 1);
+      if (updateHistory && viewTemplate) {
+        try {
+          window.history.replaceState(
+            { pdfPage: page },
+            "",
+            buildUrl(page, viewTemplate)
+          );
+        } catch (error) {
+          /* file:// or blocked history: in-place navigation still works. */
+        }
+      }
+    };
+
+    const navigate = (target) => {
+      if (!Number.isFinite(target)) {
+        return;
+      }
+      renderPage(target, true);
+    };
+
+    const plainClick = (event) =>
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey;
+
+    if (prev) {
+      prev.addEventListener("click", (event) => {
+        if (!plainClick(event)) {
+          return;
+        }
+        event.preventDefault();
+        navigate(page - 1);
+      });
+    }
+
+    if (next) {
+      next.addEventListener("click", (event) => {
+        if (!plainClick(event)) {
+          return;
+        }
+        event.preventDefault();
+        navigate(page + 1);
+      });
+    }
+
+    if (form) {
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const requested = Number.parseInt(input ? input.value : "", 10);
+        if (!Number.isFinite(requested)) {
+          if (input) {
+            input.value = String(page);
+          }
+          return;
+        }
+        navigate(requested);
+      });
+    }
+
+    window.addEventListener("popstate", () => {
+      let target = 1;
+      try {
+        const params = new URL(window.location.href).searchParams;
+        target = Number.parseInt(params.get("page") || "1", 10);
+      } catch (error) {
+        target = 1;
+      }
+      renderPage(Number.isFinite(target) ? target : 1, false);
+    });
+
+    // Keep the server-rendered state and the controls in sync on first load.
+    renderPage(page, false);
+  });
 
   /* ----------------------------------------------------------------------
      Optional table row links
