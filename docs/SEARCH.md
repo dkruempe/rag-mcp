@@ -143,7 +143,7 @@ sowie
 [`questions-spring-batch.yaml`](../src/test/resources/eval/questions-spring-batch.yaml)
 (22 Fragen zur Spring-Batch-6.0-Referenz).
 
-Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,854**, p95 **146 ms**.
+Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,854**, p95 **152 ms**.
 Optional mit Cross-Encoder-Rerank (`kb.rerank.enabled=true`, Top-10): MRR **0,938**,
 p95 **778 ms**. Der Reranker bleibt standardmäßig aus.
 
@@ -179,25 +179,26 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-27, e5-base + Multi-Page-Tables + Dokument-Toggles)
+### Aktuelle Messwerte (2026-10-27, e5-base + Two-Column-Layout + Per-Chunk-Seiten)
 
-Vollständiger Reload mit `z/OS Codes`, Multi-Page-Table-Merge und dem neuen
-Tabellen-Kontext für Nicht-IBM-Dokumente (Hybrid, Top-10):
+Hybrid, Top-10, nach Rescan aller IBM-PDF-Quellen und Spring-Batch-Ingest:
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160 | 160 | **0,994** | **0,858** | 133 ms |
-| IBM 160, strict Substring | 160 | 0,975 | 0,844 | 133 ms |
-| Chunking-Set | 29 | **1,000** | **0,881** | 186 ms |
-| Spring 30 | 30 | **1,000** | **0,897** | 142 ms |
+| IBM 160 | 160 | **0,988** | **0,866** | 133 ms |
+| IBM 160, strict Substring | 160 | 0,969 | 0,852 | 133 ms |
+| Chunking-Set | 29 | **1,000** | **0,909** | 200 ms |
+| Spring 30 | 30 | **1,000** | **0,897** | 143 ms |
+| Spring Batch 22 | 22 | **1,000** | **0,854** | 152 ms |
 
-Der Re-Ingest hat **113 Dokumente / 35.143 aktive Chunks**, inklusive
-**Db2 12 for z/OS Codes** (Sidecar: `product=db2`, `version=12`). Die IBM-MRR
-liegt 0,012 unter dem 2026-10-25-Stand; die Chunking-Recall stieg von 0,966 auf
-1,000. Spring bleibt bei Recall 1,000; der kleine MRR-Rückgang (0,903 → 0,897)
-kommt aus aktualisierten Upstream-Dokumenten und Rangverschiebungen, nicht aus
-einem Korpusverlust. Eval-Reports:
-`data/eval/final-2026-10-27-v3/{ibm,spring,chunking}` (lokal, `data/` ist gitignored).
+Der aktuelle Dev-Index hat **178 Dokumente / 34.791 aktive Chunks**, inklusive
+**Db2 12 for z/OS Codes** (Sidecar: `product=db2`, `version=12`) und der
+**Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks). Die IBM-Recall liegt
+0,006 unter dem 2026-10-25-Stand; MRR stieg um 0,008. Zwei IBM-Misses bleiben:
+`cics-define-file` und `db2-ha-hadr` (Heading-/Rangproblem, kein Korpusverlust).
+Eval-Reports:
+`data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
+(lokal, `data/` ist gitignored).
 
 Die frühere 2026-10-25-Baseline (IBM **0,994/0,870**, strict 0,975/0,856,
 Chunking 0,966/0,888, Spring 1,000/0,903, p95 145/216/148 ms) bleibt als

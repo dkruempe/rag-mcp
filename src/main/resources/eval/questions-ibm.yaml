@@ -15,11 +15,13 @@ questions:
 - id: db2-sqlcode-803
   question: What does SQLCODE -803 mean?
   category: identifier
-  source: ibm-db2
+  source: ibm-zos
   product: db2
-  title_regex: .*SQL Reference.*
+  title_regex: .*Codes.*
+  heading_contains: Error
   must_contain_terms:
-  - SQLCODE
+  - -803
+  - INVALID
 - id: db2-merge
   question: How do I merge rows into a table?
   category: en-natural
