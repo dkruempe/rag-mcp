@@ -139,7 +139,12 @@ Das Golden-Set liegt in
 (30 Spring-Fragen),
 [`questions-ibm.yaml`](../src/test/resources/eval/questions-ibm.yaml) (160 IBM-Fragen) und
 [`questions-ibm-chunking.yaml`](../src/test/resources/eval/questions-ibm-chunking.yaml)
-(29 Struktur-Fragen für Tabellen, Code, Fehler, mehrseitige Abschnitte, Syntax und Headings).
+(29 Struktur-Fragen für Tabellen, Code, Fehler, mehrseitige Abschnitte, Syntax und Headings)
+sowie
+[`questions-spring-batch.yaml`](../src/test/resources/eval/questions-spring-batch.yaml)
+(22 Fragen zur Spring-Batch-6.0-Referenz).
+
+Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,730**, p95 **144 ms**.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \

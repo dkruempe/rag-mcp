@@ -1,0 +1,214 @@
+# Gold-standard retrieval questions for the Spring Batch 6.0 reference.
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-spring-batch.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/spring-batch
+#
+# `source` is the registered source name. external_id is a suffix of the
+# repository-relative Antora page path.
+version: 1
+questions:
+  # --- core model ---------------------------------------------------------
+  - id: sb-chunk-model
+    question: "How does chunk-oriented processing work in Spring Batch?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/chunk-oriented-processing.adoc
+    heading_contains: "Chunk-oriented Processing"
+    must_contain_terms: ["commit interval", "ItemWriter"]
+
+  - id: sb-chunk-model-de
+    question: "Wie funktioniert die chunk-orientierte Verarbeitung in Spring Batch?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/chunk-oriented-processing.adoc
+    heading_contains: "Chunk-oriented Processing"
+    must_contain_terms: ["commit interval"]
+
+  - id: sb-commit-interval
+    question: "How does the commit interval control chunk processing?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/chunk-oriented-processing/commit-interval.adoc
+    heading_contains: "The Commit Interval"
+    must_contain_terms: ["commit interval"]
+
+  - id: sb-job-execution
+    question: "What is the difference between a JobExecution and a StepExecution?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: domain.adoc
+    heading_contains: "JobExecution"
+    must_contain_terms: ["JobExecution"]
+
+  - id: sb-execution-context
+    question: "What is stored in the ExecutionContext?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: domain.adoc
+    heading_contains: "ExecutionContext"
+    must_contain_terms: ["ExecutionContext"]
+
+  # --- readers and writers ------------------------------------------------
+  - id: sb-jdbc-cursor-reader
+    question: "How do I read database rows with JdbcCursorItemReader?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: readers-and-writers/database.adoc
+    heading_contains: "JdbcCursorItemReader"
+    must_contain_terms: ["JdbcCursorItemReader"]
+
+  - id: sb-flat-file-reader
+    question: "How do I read a delimited flat file with FlatFileItemReader?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: readers-and-writers/flat-files/file-item-reader.adoc
+    heading_contains: "FlatFileItemReader"
+    must_contain_terms: ["FlatFileItemReader"]
+
+  - id: sb-flat-file-writer
+    question: "How do I write a flat file with FlatFileItemWriter?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: readers-and-writers/flat-files/file-item-writer.adoc
+    heading_contains: "FlatFileItemWriter"
+    must_contain_terms: ["FlatFileItemWriter"]
+
+  - id: sb-json-reader
+    question: "How do I read JSON records with JsonItemReader?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: readers-and-writers/json-reading-writing.adoc
+    heading_contains: "JsonItemReader"
+    must_contain_terms: ["JsonItemReader"]
+
+  # --- step behaviour -----------------------------------------------------
+  - id: sb-skip
+    question: "How do I skip failed items during a step?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/chunk-oriented-processing/configuring-skip.adoc
+    heading_contains: "Configuring Skip Logic"
+    must_contain_terms: ["skip"]
+
+  - id: sb-retry
+    question: "How do I configure retry logic for item processing?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/chunk-oriented-processing/retry-logic.adoc
+    heading_contains: "Configuring Retry Logic"
+    must_contain_terms: ["retry"]
+
+  - id: sb-skip-listener
+    question: "Which listener is called for skipped items?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/chunk-oriented-processing/intercepting-execution.adoc
+    heading_contains: "SkipListener"
+    must_contain_terms: ["SkipListener"]
+
+  - id: sb-tasklet
+    question: "What is a TaskletStep and how do I implement a custom Tasklet?"
+    category: code
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/tasklet.adoc
+    heading_contains: "TaskletStep"
+    must_contain_terms: ["Tasklet"]
+
+  - id: sb-conditional-flow
+    question: "How do I branch to a step based on exit status?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/controlling-flow.adoc
+    heading_contains: "Conditional Flow"
+    must_contain_terms: ["ExitStatus"]
+
+  - id: sb-late-binding
+    question: "What is late binding with StepScope in Spring Batch?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/late-binding.adoc
+    heading_contains: "Step Scope"
+    must_contain_terms: ["StepScope"]
+
+  - id: sb-restart
+    question: "How do I configure a step to be restartable?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: step/chunk-oriented-processing/restart.adoc
+    heading_contains: "Configuring a Step for Restart"
+    must_contain_terms: ["restart"]
+
+  # --- infrastructure -----------------------------------------------------
+  - id: sb-jdbc-repository
+    question: "How do I configure a JDBC JobRepository?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: job/configuring-repository.adoc
+    heading_contains: "Configuring a JDBC JobRepository"
+    must_contain_terms: ["JobRepository"]
+
+  - id: sb-job-operator
+    question: "What is the JobOperator responsible for?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: job/configuring-operator.adoc
+    heading_contains: "Configuring a JobOperator"
+    must_contain_terms: ["JobOperator"]
+
+  - id: sb-incrementer
+    question: "How do I increment JobParameters for a new job run?"
+    category: identifier
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: job/advanced-meta-data.adoc
+    heading_contains: "JobParametersIncrementer"
+    must_contain_terms: ["JobParametersIncrementer"]
+
+  # --- scaling and testing ------------------------------------------------
+  - id: sb-partitioning
+    question: "How do I configure partitioning with PartitionHandler in Spring Batch?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: scalability.adoc
+    heading_contains: "PartitionHandler"
+    must_contain_terms: ["PartitionHandler"]
+
+  - id: sb-multithreaded-de
+    question: "Wie kann ich einen Step mit mehreren Threads ausführen?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: scalability.adoc
+    heading_contains: "Multi-threaded Step"
+    must_contain_terms: ["thread"]
+
+  - id: sb-test-step
+    question: "How do I test an individual batch step?"
+    category: en-natural
+    source: spring-batch-docs
+    product: spring-batch
+    external_id: testing.adoc
+    heading_contains: "Testing Individual Steps"
+    must_contain_terms: ["Step"]

@@ -69,6 +69,7 @@ run_eval() {
 
 run_eval ibm "$ROOT/src/main/resources/eval/questions-ibm.yaml"
 run_eval spring "$ROOT/src/main/resources/eval/questions.yaml"
+run_eval spring-batch "$ROOT/src/main/resources/eval/questions-spring-batch.yaml"
 run_eval chunking "$ROOT/src/test/resources/eval/questions-ibm-chunking.yaml"
 
 cat > "$EVAL_ROOT/README.md" <<EOF

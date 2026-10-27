@@ -42,7 +42,7 @@ public class AdminEvalService {
         addYaml(result, homeEval);
         addYaml(result, devEval);
         for (String name : List.of("questions.yaml", "questions-ibm.yaml",
-                "questions-ibm-chunking.yaml")) {
+                "questions-ibm-chunking.yaml", "questions-spring-batch.yaml")) {
             if (new ClassPathResource("eval/" + name).exists()
                     && result.stream().noneMatch(item -> item.name().equals(name))) {
                 result.add(new EvalFile(name));
