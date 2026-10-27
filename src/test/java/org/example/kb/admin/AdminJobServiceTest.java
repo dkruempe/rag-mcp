@@ -117,6 +117,24 @@ class AdminJobServiceTest {
     }
 
     @Test
+    void sourceTestReportsFullProgressForItsSample() throws Exception {
+        PreflightReport report = new PreflightReport(5, 0, List.of(
+                new PreflightReport.SourcePreflight(SourceKind.PDF_DIR, "docs", 44, 5,
+                        5, 0, 20, 1, List.of())));
+        when(preflight.inspect(any(), anyInt(), anyInt())).thenReturn(report);
+
+        AdminJob started = service.start(AdminJobType.SOURCE_TEST,
+                Map.of("source", "docs", "limit", "5"), "tester");
+        AdminJob finished = awaitFinished(service, started.id());
+
+        assertThat(finished.status()).isEqualTo(AdminJobStatus.COMPLETED);
+        assertThat(finished.processed()).isEqualTo(5);
+        assertThat(finished.total()).isEqualTo(5);
+        assertThat(finished.percent()).isEqualTo(100);
+        assertThat(finished.message()).contains("sample 5/44");
+    }
+
+    @Test
     void neverPersistsCsrfTokensOrCredentialParameters() throws Exception {
         when(preflight.inspect(any(), anyInt(), anyInt())).thenReturn(EMPTY_REPORT);
 

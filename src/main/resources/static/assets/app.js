@@ -406,6 +406,183 @@
   }
 
   /* ----------------------------------------------------------------------
+     Admin job polling
+     ---------------------------------------------------------------------- */
+
+  const jobIsActive = (status) => status === "QUEUED" || status === "RUNNING";
+
+  const fetchJson = (url) =>
+    fetch(url, { cache: "no-store", headers: { Accept: "application/json" } })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        return response.json();
+      });
+
+  const jobNumber = new Intl.NumberFormat();
+
+  const jobDuration = (seconds) => {
+    if (seconds === null || seconds === undefined) {
+      return "-";
+    }
+    const total = Math.max(0, Math.round(seconds));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    if (hours > 0) {
+      return hours + "h " + String(minutes).padStart(2, "0") + "m";
+    }
+    if (minutes > 0) {
+      return minutes + " min";
+    }
+    return "< 1 min";
+  };
+
+  const jobPercent = (job) => {
+    if (!job || !(job.total > 0)) {
+      return 0;
+    }
+    return Math.min(100, Math.max(0, Math.round((job.processed * 100) / job.total)));
+  };
+
+  const jobProgressValue = (job) =>
+    job && job.total > 0 ? jobPercent(job) + " %" : "n/a";
+
+  const jobProgressHint = (job) =>
+    job && job.total > 0
+      ? jobNumber.format(job.processed || 0) + " / "
+        + jobNumber.format(job.total || 0) + " " + (job.unit || "items")
+      : "";
+
+  const jobCard = document.querySelector("[data-job-detail]");
+  if (jobCard) {
+    const jobUrl = jobCard.dataset.jobUrl;
+    const initialStatus = jobCard.dataset.jobStatus;
+    let lastStatus = initialStatus;
+
+    const renderJob = (job) => {
+      if (!job || !job.status) {
+        return;
+      }
+      if (job.status !== lastStatus) {
+        if (!jobIsActive(job.status)) {
+          // Reload once so the finished page gets the result detail and the
+          // Cancel/Run-again action that belongs to the final state.
+          window.location.reload();
+          return;
+        }
+        lastStatus = job.status;
+      }
+
+      const badge = jobCard.querySelector("[data-job-status-badge] .badge");
+      if (badge) {
+        badge.textContent = job.status;
+      }
+
+      const setMetric = (field, value, hint) => {
+        const card = jobCard.querySelector('[data-job-field="' + field + '"]');
+        if (!card) {
+          return;
+        }
+        const valueElement = card.querySelector("[data-job-value]");
+        if (valueElement) {
+          valueElement.textContent = value;
+        }
+        const hintElement = card.querySelector("[data-job-hint]");
+        if (hintElement) {
+          hintElement.textContent = hint || "";
+          hintElement.hidden = !hint;
+        }
+      };
+
+      setMetric("finished", job.finishedAt || "-");
+      setMetric("progress", jobProgressValue(job), jobProgressHint(job));
+      setMetric("rate", job.ratePerSecond > 0
+        ? Number(job.ratePerSecond).toFixed(1) + " / s" : "-");
+      setMetric("eta", job.etaSeconds === null || job.etaSeconds === undefined
+        ? "-" : jobDuration(job.etaSeconds));
+
+      const percent = jobPercent(job);
+      const fill = jobCard.querySelector("[data-job-progress-fill]");
+      if (fill) {
+        fill.style.width = percent + "%";
+      }
+      const bar = jobCard.querySelector("[data-job-progress-bar]");
+      if (bar) {
+        bar.setAttribute("aria-valuenow", String(percent));
+      }
+      const message = jobCard.querySelector("[data-job-message]");
+      if (message) {
+        message.textContent = job.message || "";
+      }
+      const detail = jobCard.querySelector("[data-job-detail-text]");
+      if (detail) {
+        detail.textContent = job.detail || "";
+        detail.hidden = !job.detail;
+      }
+    };
+
+    if (jobIsActive(initialStatus)) {
+      const loadJob = () => fetchJson(jobUrl).then(renderJob).catch(() => {
+        /* Session timeout or transient error: keep the last rendered state. */
+      });
+      window.setInterval(loadJob, 2000);
+      loadJob();
+    }
+  }
+
+  const jobsTable = document.querySelector("[data-jobs-table]");
+  if (jobsTable && jobsTable.dataset.jobsActive === "true") {
+    const jobsUrl = jobsTable.dataset.jobsUrl;
+    const rows = new Map();
+    jobsTable.querySelectorAll("tr[data-job-id]").forEach((row) => {
+      rows.set(row.dataset.jobId, row);
+    });
+    let hadActiveJob = true;
+
+    const renderRows = (jobs) => {
+      if (!Array.isArray(jobs)) {
+        return;
+      }
+      const hasActiveJob = jobs.some((job) => jobIsActive(job.status));
+      if (hadActiveJob && !hasActiveJob) {
+        // A job just finished: reload to refresh the action column, the final
+        // progress and the ordering of the history table.
+        window.location.reload();
+        return;
+      }
+      hadActiveJob = hasActiveJob;
+      jobs.forEach((job) => {
+        const row = rows.get(job.id);
+        if (!row) {
+          return;
+        }
+        const status = row.querySelector("[data-job-status] .badge");
+        if (status) {
+          status.textContent = job.status;
+        }
+        const progress = row.querySelector("[data-job-progress]");
+        if (progress) {
+          progress.textContent = job.total > 0
+            ? (job.processed || 0) + "/" + job.total
+              + " (" + jobPercent(job) + "%)"
+            : "-";
+        }
+        const message = row.querySelector("[data-job-message]");
+        if (message) {
+          message.textContent = job.message || "";
+        }
+      });
+    };
+
+    const loadJobs = () => fetchJson(jobsUrl).then(renderRows).catch(() => {
+      /* Keep the table as rendered; the next poll retries. */
+    });
+    window.setInterval(loadJobs, 2000);
+    loadJobs();
+  }
+
+  /* ----------------------------------------------------------------------
      Optional table row links
      ---------------------------------------------------------------------- */
 

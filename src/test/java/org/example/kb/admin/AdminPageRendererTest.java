@@ -101,6 +101,50 @@ class AdminPageRendererTest {
     }
 
     @Test
+    void jobPageExposesLiveProgressHooks() {
+        AdminJob job = new AdminJob("job-live", AdminJobType.SOURCE_TEST,
+                AdminJobStatus.RUNNING, "{}", "Inspecting sources", "admin",
+                Instant.now(), Instant.now(), null, null, 5, 44, "documents",
+                1.5, 12L, null);
+
+        String html = AdminPageRenderer.job(job, "admin", "csrf");
+
+        assertThat(html).contains("data-job-url=\"/api/admin/jobs/job-live\"");
+        assertThat(html).contains("data-job-status=\"RUNNING\"");
+        assertThat(html).contains("data-job-field=\"progress\"");
+        assertThat(html).contains("data-job-progress-bar");
+        assertThat(html).contains("data-job-message");
+    }
+
+    @Test
+    void completedSampleJobIsRenderedAsFinishedEvenWithOldCounters() {
+        AdminJob job = new AdminJob("job-old", AdminJobType.SOURCE_TEST,
+                AdminJobStatus.COMPLETED, "{}", "5 ok (sample 5/44)", "admin",
+                Instant.now(), Instant.now(), Instant.now(), null, 5, 44, "documents",
+                0, null, null);
+
+        assertThat(job.percent()).isEqualTo(100);
+        String html = AdminPageRenderer.job(job, "admin", "csrf");
+        assertThat(html).contains("100 %");
+        assertThat(html).contains("5 / 44 documents");
+    }
+
+    @Test
+    void jobsTableExposesPollingHooksWhileAJobIsRunning() {
+        AdminJob job = new AdminJob("job-live", AdminJobType.SOURCE_TEST,
+                AdminJobStatus.RUNNING, "{}", "Inspecting sources", "admin",
+                Instant.now(), Instant.now(), null, null, 5, 44, "documents",
+                0, null, null);
+
+        String html = AdminPageRenderer.jobs(List.of(job), "admin", "csrf");
+
+        assertThat(html).contains("data-jobs-url=\"/api/admin/jobs\"");
+        assertThat(html).contains("data-jobs-active=\"true\"");
+        assertThat(html).contains("data-job-id=\"job-live\"");
+        assertThat(html).contains("data-job-progress");
+    }
+
+    @Test
     void backupPageStatesRestoreAndContainerBoundaries() {
         String html = AdminBackupPageRenderer.render(List.of(), "admin", "csrf", null);
 

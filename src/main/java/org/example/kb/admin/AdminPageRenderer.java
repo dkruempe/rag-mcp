@@ -70,37 +70,45 @@ final class AdminPageRenderer {
         StringBuilder html = new StringBuilder(8192);
         html.append(AdminPageChrome.head("kb admin job"));
         html.append(AdminPageChrome.header("jobs", user, csrf));
-        html.append("<section class=\"card\"><div class=\"card-header\"><div>")
+        html.append("<section class=\"card\" data-job-detail data-job-url=\"/api/admin/jobs/")
+                .append(PageChrome.escape(job.id())).append("\" data-job-status=\"")
+                .append(PageChrome.escape(job.status().name()))
+                .append("\"><div class=\"card-header\"><div>")
                 .append("<h2>").append(PageChrome.escape(job.type().name()))
                 .append("</h2><p class=\"card-subtitle\">Job ")
                 .append(PageChrome.escape(job.id())).append("</p></div>")
-                .append(PageChrome.badge(job.status().name())).append("</div>\n");
+                .append("<span data-job-status-badge>")
+                .append(PageChrome.badge(job.status().name())).append("</span></div>\n");
         html.append("<div class=\"metric-grid\">\n")
-                .append(PageChrome.metricCard("Created", text(job.createdAt())))
-                .append(PageChrome.metricCard("Started", text(job.startedAt())))
-                .append(PageChrome.metricCard("Finished", text(job.finishedAt())))
-                .append(PageChrome.metricCard("Progress", job.total() > 0
+                .append(jobMetricCard("Created", text(job.createdAt()), null, "created"))
+                .append(jobMetricCard("Started", text(job.startedAt()), null, "started"))
+                .append(jobMetricCard("Finished", text(job.finishedAt()), null, "finished"))
+                .append(jobMetricCard("Progress", job.total() > 0
                         ? job.percent() + " %" : "n/a",
                         job.total() > 0
                                 ? job.processed() + " / " + job.total() + " " + job.unit()
-                                : null))
-                .append(PageChrome.metricCard("Rate", job.ratePerSecond() > 0
+                                : null, "progress"))
+                .append(jobMetricCard("Rate", job.ratePerSecond() > 0
                         ? String.format(java.util.Locale.ROOT, "%.1f / s", job.ratePerSecond())
-                        : "-"))
-                .append(PageChrome.metricCard("ETA", job.etaSeconds() == null
-                        ? "-" : IngestProgressDisplay.duration(job.etaSeconds())))
+                        : "-", null, "rate"))
+                .append(jobMetricCard("ETA", job.etaSeconds() == null
+                        ? "-" : IngestProgressDisplay.duration(job.etaSeconds()), null, "eta"))
                 .append("</div>\n");
         int percent = job.percent();
         html.append("<div class=\"lag-bar\" role=\"progressbar\" aria-valuemin=\"0\" ")
-                .append("aria-valuemax=\"100\" aria-valuenow=\"").append(percent).append("\">")
-                .append("<span class=\"lag-bar-fill\" style=\"width: ").append(percent)
+                .append("aria-valuemax=\"100\" aria-valuenow=\"").append(percent)
+                .append("\" data-job-progress-bar><span class=\"lag-bar-fill\" ")
+                .append("data-job-progress-fill style=\"width: ").append(percent)
                 .append("%\"></span></div>\n");
-        html.append("<p class=\"metric-hint\">").append(PageChrome.escape(job.message()))
-                .append("</p>\n");
-        if (job.detail() != null && !job.detail().isBlank()) {
-            html.append("<pre class=\"admin-detail\">").append(PageChrome.escape(job.detail()))
-                    .append("</pre>\n");
+        html.append("<p class=\"metric-hint\" data-job-message>")
+                .append(PageChrome.escape(job.message())).append("</p>\n");
+        boolean hasDetail = job.detail() != null && !job.detail().isBlank();
+        html.append("<pre class=\"admin-detail\" data-job-detail-text");
+        if (!hasDetail) {
+            html.append(" hidden");
         }
+        html.append(">").append(hasDetail ? PageChrome.escape(job.detail()) : "")
+                .append("</pre>\n");
         if (job.type() == AdminJobType.EVAL && job.status() == AdminJobStatus.COMPLETED) {
             html.append("<p><a class=\"button-link\" href=\"/admin/evals/admin-")
                     .append(PageChrome.escape(job.id())).append("/report\">Open eval report</a></p>\n");
@@ -189,17 +197,23 @@ final class AdminPageRenderer {
             return "<p class=\"empty-state\">No admin jobs yet.</p>\n";
         }
         StringBuilder html = new StringBuilder(8192);
-        html.append("<div class=\"table-wrap\"><table class=\"data-table\"><thead><tr>")
+        html.append("<div class=\"table-wrap\"><table class=\"data-table\" data-jobs-table ")
+                .append("data-jobs-url=\"/api/admin/jobs\" data-jobs-active=\"")
+                .append(jobs.stream().anyMatch(AdminJob::running))
+                .append("\"><thead><tr>")
                 .append("<th>Type</th><th>Status</th><th>Progress</th><th>Started</th>")
                 .append("<th>Message</th><th></th></tr></thead><tbody>\n");
         for (AdminJob job : jobs) {
-            html.append("<tr><td><a href=\"/admin/jobs/")
+            html.append("<tr data-job-id=\"").append(PageChrome.escape(job.id()))
+                    .append("\"><td><a href=\"/admin/jobs/")
                     .append(PageChrome.escape(job.id())).append("\">")
-                    .append(job.type().name()).append("</a></td><td>")
-                    .append(PageChrome.badge(job.status().name())).append("</td><td>")
+                    .append(job.type().name()).append("</a></td><td data-job-status>")
+                    .append(PageChrome.badge(job.status().name())).append("</td>")
+                    .append("<td data-job-progress>")
                     .append(job.total() > 0 ? job.processed() + "/" + job.total() + " ("
                             + job.percent() + "%)" : "-")
-                    .append("</td><td>").append(text(job.startedAt())).append("</td><td>")
+                    .append("</td><td>").append(text(job.startedAt()))
+                    .append("</td><td data-job-message>")
                     .append(PageChrome.escape(job.message())).append("</td><td>");
             if (job.running()) {
                 html.append("<form method=\"post\" action=\"/admin/jobs/")
@@ -245,6 +259,30 @@ final class AdminPageRenderer {
                 .append("\" class=\"inline-form\">");
         hidden(html, csrf);
         html.append("<button type=\"submit\">").append(label).append("</button></form>\n");
+        return html.toString();
+    }
+
+    /**
+     * Metric card with a stable {@code data-job-field} hook so the admin pages
+     * can refresh a running job in place without replacing the whole DOM.
+     */
+    private static String jobMetricCard(String label, String value, String hint, String field) {
+        StringBuilder html = new StringBuilder(256);
+        html.append("<article class=\"metric-card\" data-job-field=\"")
+                .append(field).append("\">\n")
+                .append("<p class=\"metric-label\">").append(PageChrome.escape(label))
+                .append("</p>\n<p class=\"metric-value\" data-job-value>");
+        if (value == null || value.isBlank()) {
+            html.append("<span class=\"text-muted\">unknown</span>");
+        } else {
+            html.append(PageChrome.escape(value));
+        }
+        html.append("</p>\n<p class=\"metric-hint\" data-job-hint");
+        if (hint == null || hint.isBlank()) {
+            html.append(" hidden");
+        }
+        html.append(">").append(hint == null || hint.isBlank()
+                ? "" : PageChrome.escape(hint)).append("</p>\n</article>\n");
         return html.toString();
     }
 

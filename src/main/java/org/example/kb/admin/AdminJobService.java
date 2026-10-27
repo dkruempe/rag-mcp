@@ -452,10 +452,16 @@ public class AdminJobService {
                         ? parsePositive(params.get("previewChunks"), 0) : 0;
         state.message("Inspecting sources");
         PreflightReport report = preflight.inspect(source, limit, previewChunks);
-        state.progress(report.candidatesInspected(), report.candidatesDiscovered(),
-                "documents");
+        // A preflight inspects at most `limit` candidates per source. The
+        // discovered candidates are deliberately not the job's work total:
+        // using them would leave a finished sample at e.g. 5/44 = 11 %.
+        int inspected = report.candidatesInspected();
+        int discovered = report.candidatesDiscovered();
+        state.progress(inspected, inspected, "documents");
+        String sample = discovered > inspected
+                ? " (sample " + inspected + "/" + discovered + ")" : "";
         state.completed(report.documentsOk() + " ok, " + report.documentsErrors()
-                + " errors, " + report.chunks() + " chunks");
+                + " errors, " + report.chunks() + " chunks" + sample);
         String detail = String.join("\n", PreflightPrinter.lines(report, previewChunks > 0));
         state.detail(detail.isBlank()
                 ? "candidates=" + report.candidatesDiscovered()
