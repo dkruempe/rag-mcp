@@ -144,7 +144,7 @@ sowie
 [`questions-spring-batch.yaml`](../src/test/resources/eval/questions-spring-batch.yaml)
 (22 Fragen zur Spring-Batch-6.0-Referenz).
 
-Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,730**, p95 **144 ms**.
+Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,854**, p95 **146 ms**.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \

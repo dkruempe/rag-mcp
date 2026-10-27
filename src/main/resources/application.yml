@@ -35,6 +35,7 @@ kb:
       cics: 5.0
       cobol: 5.0
       zos: 5.0
+      spring-batch: 5.0
     mmr-lambda: ${KB_SEARCH_MMR_LAMBDA:0.9}
     max-chunks-per-doc: 2
     # IBM PDFs: sections span many chunks, so two chunks per document can hide

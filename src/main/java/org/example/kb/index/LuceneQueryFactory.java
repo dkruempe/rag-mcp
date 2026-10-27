@@ -157,6 +157,9 @@ final class LuceneQueryFactory {
         if (isDb2(request.product())) {
             addDb2ReferenceBoosts(query, request);
         }
+        if (isSpringBatch(request.product())) {
+            addSpringBatchBoosts(query, request);
+        }
         if (isZos(request.product())) {
             addZosTermBoosts(query, request);
         }
@@ -260,6 +263,63 @@ final class LuceneQueryFactory {
 
     private static boolean isZos(String product) {
         return product != null && "zos".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    static boolean isSpringBatch(String product) {
+        return product != null
+                && "spring-batch".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Spring Batch concepts collide with generic prose ("custom", "partition",
+     * "late binding"). Anchor the canonical headings so the specific page wins
+     * without excluding semantically related chapters.
+     */
+    private void addSpringBatchBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (lower.contains("chunk-oriented") || lower.contains("chunk oriented")
+                || lower.contains("chunk processing")) {
+            addPhrase(query, LuceneFields.TITLE, "chunk oriented processing", 12.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "chunk oriented processing", 12.0f);
+        }
+        if (lower.contains("commit interval")) {
+            addPhrase(query, LuceneFields.TITLE, "commit interval", 10.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "commit interval", 10.0f);
+        }
+        if (lower.contains("executioncontext") || lower.contains("execution context")) {
+            addTermBoost(query, LuceneFields.HEADING_PATH, "ExecutionContext", 10.0f);
+        }
+        if (lower.contains("skip listener") || lower.contains("skipped items")) {
+            addTermBoost(query, LuceneFields.HEADING_PATH, "SkipListener", 12.0f);
+        }
+        if (lower.contains("jobparametersincrementer")
+                || lower.contains("increment jobparameters")) {
+            addTermBoost(query, LuceneFields.HEADING_PATH, "JobParametersIncrementer", 12.0f);
+        }
+        if (lower.contains("tasklet")) {
+            addTermBoost(query, LuceneFields.TITLE, "TaskletStep", 8.0f);
+            addTermBoost(query, LuceneFields.BODY, "tasklet", 3.0f);
+        }
+        if (lower.contains("step scope") || lower.contains("stepscope")) {
+            addPhrase(query, LuceneFields.HEADING_PATH, "step scope", 12.0f);
+        }
+        if (lower.contains("partition")) {
+            addPhrase(query, LuceneFields.HEADING_PATH, "partitioning", 10.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "partition handler", 8.0f);
+        }
+        if (lower.contains("multi-thread") || lower.contains("multithread")
+                || lower.contains("multiple threads")) {
+            addPhrase(query, LuceneFields.HEADING_PATH, "multi threaded step", 12.0f);
+        }
+    }
+
+    private void addTermBoost(BooleanQuery.Builder query, String field, String text, float boost)
+            throws IOException {
+        Term term = analyzedTerm(field, text);
+        if (term != null) {
+            query.add(new BoostQuery(new TermQuery(term), boost), BooleanClause.Occur.SHOULD);
+        }
     }
 
     /**

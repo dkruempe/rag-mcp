@@ -223,7 +223,33 @@ class LuceneQueryFactoryTest {
         assertThat(identifierTerms(withoutIdentifiers)).isEmpty();
     }
 
+    @Test
+    void springBatchAnchorsCanonicalConceptsOnlyForItsProduct() throws IOException {
+        Query chunk = factory.build(
+                request("How does chunk-oriented processing work?", "spring-batch"),
+                QueryParser.Operator.OR);
+        Query tasklet = factory.build(
+                request("How do I implement a custom Tasklet?", "spring-batch"),
+                QueryParser.Operator.OR);
+        Query springBoot = factory.build(
+                request("How does chunk-oriented processing work?", "spring-boot"),
+                QueryParser.Operator.OR);
+
+        assertThat(phraseBoosts(chunk))
+                .containsEntry(new BoostedTerm(LuceneFields.TITLE, "chunk"),
+                        SPRING_BATCH_CHUNK_BOOST)
+                .containsEntry(new BoostedTerm(LuceneFields.HEADING_PATH, "chunk"),
+                        SPRING_BATCH_CHUNK_BOOST);
+        assertThat(boostedTerms(tasklet))
+                .containsEntry(new BoostedTerm(LuceneFields.TITLE, "taskletstep"),
+                        SPRING_BATCH_TASKLET_TITLE_BOOST);
+        assertThat(phraseBoosts(springBoot))
+                .doesNotContainKey(new BoostedTerm(LuceneFields.TITLE, "chunk"));
+    }
+
     private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
+    private static final float SPRING_BATCH_CHUNK_BOOST = 12.0f;
+    private static final float SPRING_BATCH_TASKLET_TITLE_BOOST = 8.0f;
     private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
     private static final float DB2_SQL_CODES_TITLE_BOOST = 12.0f;
     private static final float DB2_SQL_CODES_HEADING_BOOST = 10.0f;
