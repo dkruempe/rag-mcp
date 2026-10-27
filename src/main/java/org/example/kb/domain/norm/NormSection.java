@@ -8,7 +8,15 @@ public record NormSection(
         String anchor,
         Integer pageFrom,
         Integer pageTo,
-        List<NormBlock> blocks) {
+        List<NormBlock> blocks,
+        List<BlockPage> blockPages) {
+
+    /**
+     * Page range of one block. {@code pageTo} is usually equal to
+     * {@code pageFrom}; it is larger for a table that spans multiple pages.
+     */
+    public record BlockPage(Integer pageFrom, Integer pageTo) {
+    }
 
     public NormSection {
         if (level < 1) {
@@ -19,5 +27,12 @@ public record NormSection(
         }
         heading = heading == null ? "" : heading.strip();
         blocks = List.copyOf(blocks);
+        blockPages = blockPages == null ? List.of() : List.copyOf(blockPages);
+    }
+
+    /** Compatibility constructor for sections without per-block page ranges. */
+    public NormSection(int level, String heading, String anchor, Integer pageFrom, Integer pageTo,
+            List<NormBlock> blocks) {
+        this(level, heading, anchor, pageFrom, pageTo, blocks, List.of());
     }
 }

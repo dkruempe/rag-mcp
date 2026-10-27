@@ -6,6 +6,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
 import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
@@ -23,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -288,6 +291,42 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void attachesPhysicalPagesToEveryBlockOfASectionSpanningPages() throws IOException {
+        byte[] pdf = pdfWithOutline("Manual",
+                List.of(outlineBodyLines("alpha"), outlineBodyLines("beta"),
+                        outlineBodyLines("gamma")),
+                (outline, pages) -> {
+                    PDOutlineItem chapter = new PDOutlineItem();
+                    chapter.setTitle("Chapter");
+                    chapter.setDestination(pages.get(0));
+                    outline.addLast(chapter);
+                });
+
+        NormDoc doc = parser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/manual.pdf"),
+                candidate("Manual"),
+                SourceConfig.defaults());
+
+        NormSection chapter = doc.sections().stream()
+                .filter(section -> "Chapter".equals(section.heading()))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(chapter.pageFrom()).isEqualTo(1);
+        assertThat(chapter.pageTo()).isEqualTo(3);
+        assertThat(chapter.blocks()).hasSize(3);
+        assertThat(chapter.blockPages()).containsExactly(
+                new NormSection.BlockPage(1, 1),
+                new NormSection.BlockPage(2, 2),
+                new NormSection.BlockPage(3, 3));
+
+        List<ChunkDraft> chunks = new StructureAwareChunker(new KbProperties()).chunk(doc);
+        assertThat(chunks).filteredOn(chunk -> chunk.sectionOrdinal() == 0)
+                .isNotEmpty()
+                .allMatch(chunk -> chunk.pageFrom() == 1 && chunk.pageTo() == 3);
+    }
+
+    @Test
     void rejectsPdfWithoutExtractableText() throws IOException {
         byte[] pdf = pdfWithTitle("Scanned", List.of(List.of("Too short")));
 
@@ -323,6 +362,14 @@ class PdfDocumentParserTest {
                 "Another line adds more characters so the page passes the minimum threshold.");
     }
 
+    /** Both lines vary, so header/footer detection never treats one as running text. */
+    private static List<String> outlineBodyLines(String keyword) {
+        return List.of(
+                "Body text for a page mentions " + keyword + " and is long enough to be extracted.",
+                "Another line for " + keyword
+                        + " adds more characters so the page passes the minimum threshold.");
+    }
+
     private static byte[] pdfWithTitle(String infoTitle, List<List<String>> pages) throws IOException {
         try (PDDocument document = new PDDocument()) {
             if (infoTitle != null) {
@@ -340,6 +387,37 @@ class PdfDocumentParserTest {
                     }
                 }
             }
+            return save(document);
+        }
+    }
+
+    private interface OutlineBuilder {
+        void build(PDDocumentOutline outline, List<PDPage> pages) throws IOException;
+    }
+
+    private static byte[] pdfWithOutline(String infoTitle, List<List<String>> pages,
+            OutlineBuilder outlineBuilder) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle(infoTitle);
+            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            List<PDPage> pageList = new ArrayList<>(pages.size());
+            for (List<String> lines : pages) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                document.addPage(page);
+                pageList.add(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    float y = 760;
+                    for (String line : lines) {
+                        drawLine(content, font, line, 50, y);
+                        y -= 18;
+                    }
+                }
+            }
+
+            PDDocumentOutline outline = new PDDocumentOutline();
+            document.getDocumentCatalog().setDocumentOutline(outline);
+            outlineBuilder.build(outline, pageList);
+
             return save(document);
         }
     }
