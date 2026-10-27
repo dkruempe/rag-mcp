@@ -150,20 +150,26 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
-    void buildBoostsDb2SqlReferenceAndSqlcodeForSqlMessageQuestions() throws IOException {
+    void buildBoostsDb2CodesCatalogForConcreteSqlMessageCodes() throws IOException {
         Query query = factory.build(
                 request("What does SQLCODE -803 mean?", "db2"), QueryParser.Operator.OR);
 
         assertThat(phraseQueries(query))
-                .anySatisfy(phrase -> {
-                    assertThat(phrase.getTerms()[0].field()).isEqualTo(LuceneFields.TITLE);
-                    assertThat(phrase.getTerms())
-                            .extracting(term -> term.text())
-                            .containsExactly("sql", "reference");
-                });
+                .noneMatch(phrase -> isSqlReferencePhrase(phrase));
         assertThat(boostedTerms(query))
+                .containsEntry(new BoostedTerm(LuceneFields.TITLE, "codes"),
+                        DB2_SQL_CODES_TITLE_BOOST)
                 .containsEntry(new BoostedTerm(LuceneFields.BODY, "sqlcode"),
                         DB2_SQLCODE_BODY_BOOST);
+    }
+
+    @Test
+    void genericSqlcodeQuestionStillBoostsTheSqlReference() throws IOException {
+        Query query = factory.build(
+                request("How should I interpret SQLCODE values?", "db2"),
+                QueryParser.Operator.OR);
+
+        assertThat(phraseQueries(query)).anyMatch(phrase -> isSqlReferencePhrase(phrase));
         assertThat(phraseBoosts(query))
                 .containsEntry(new BoostedTerm(LuceneFields.TITLE, "sql"),
                         DB2_SQL_REFERENCE_BOOST);
@@ -216,6 +222,7 @@ class LuceneQueryFactoryTest {
 
     private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
     private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
+    private static final float DB2_SQL_CODES_TITLE_BOOST = 12.0f;
 
     private record BoostedTerm(String field, String text) {
     }

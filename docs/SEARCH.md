@@ -42,7 +42,9 @@ Query
   - Db2-SQL-Statements → SQL Reference; Db2-CLP-Kommandos → Command Reference.
   - z/OS-Facility-Begriffe → passende Heading-Phrasen.
   - CICS-Kommandos (`RETURN`, `LINK`, `XCTL`, …) → Heading/Body.
-  - Db2 `SQLCODE`/`SQLSTATE` → SQL Reference.
+  - Db2 `SQLCODE`/`SQLSTATE` ohne konkreten Code → SQL Reference; konkrete Codes
+    (`SQLCODE -803`, `SQLSTATE 42703`) → Title-Anker auf den Code-Katalog
+    „Db2 12 for z/OS: Codes“.
 
 ### Vektoren
 

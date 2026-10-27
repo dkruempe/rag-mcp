@@ -109,6 +109,31 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void dedicatedDb2CodesCatalogOutranksSqlReferenceForConcreteSqlcode() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "IBM Db2 V11.5: SQL Reference",
+                            "Db2 11.5 > SQL Reference > SQLCODE",
+                            "SQLCODE -803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE "
+                                    + "THE INDEX. The SQLCODE field describes the error.",
+                            "db2", 42, 58),
+                    chunk(11L, 2L, "Db2 12 for z/OS: Codes",
+                            "Db2 12 for z/OS: Codes > Part 1. SQL codes > "
+                                    + "Chapter 2. Error (-) SQL codes",
+                            "SQLCODE -803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE "
+                                    + "THE INDEX. Examine the data that was being processed.",
+                            "db2", 8760, 8774)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "What does SQLCODE -803 mean?", 5, "keyword", "db2", "en", null, 200));
+
+            assertThat(result.hits()).isNotEmpty();
+            assertThat(result.hits().get(0).title()).isEqualTo("Db2 12 for z/OS: Codes");
+        }
+    }
+
+    @Test
     void keywordRetriesWithoutIdentifiersWhenTheCodeHasNoPostings() throws Exception {
         try (LuceneSearchIndex index = index()) {
             // The chunk discusses SQLCODE but never emits the exact identifier

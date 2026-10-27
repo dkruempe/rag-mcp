@@ -36,8 +36,17 @@ final class LuceneQueryFactory {
     /** SQLCODE/SQLSTATE questions belong to the SQL Reference, not a random manual page. */
     private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
     private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
+    /**
+     * A concrete SQLCODE/SQLSTATE (SQLCODE -803, SQLSTATE 42703) is documented in
+     * the dedicated "Db2 for z/OS: Codes" catalog, not in the generic SQL
+     * Reference. Its title anchor must beat the SQL Reference boost.
+     */
+    private static final float DB2_SQL_CODES_TITLE_BOOST = 12.0f;
     private static final Pattern SQL_MESSAGE_CODE = Pattern.compile(
             "\\bSQL(?:CODE|STATE)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SQL_MESSAGE_CODE_NUMBER = Pattern.compile(
+            "\\bSQLCODE\\s*-?\\d+\\b|\\bSQLSTATE\\s+[0-9A-Z]{5}\\b",
+            Pattern.CASE_INSENSITIVE);
     private static final float IDENTIFIER_BOOST = 4.0f;
     /**
      * CICS manuals document a command under its own name ("GETMAIN SHARED
@@ -106,9 +115,19 @@ final class LuceneQueryFactory {
 
         // SQLCODE/SQLSTATE are documented in the SQL Reference. A question about
         // one of them should not rank a different Db2 manual by accident; both
-        // clauses are SHOULD so they only lift, never filter.
+        // clauses are SHOULD so they only lift, never filter. A concrete code
+        // (SQLCODE -803) is different: the dedicated "Codes" catalog is the
+        // authoritative document, so it gets the title anchor instead.
         if (isDb2(request.product()) && SQL_MESSAGE_CODE.matcher(request.query()).find()) {
-            addPhrase(query, LuceneFields.TITLE, "sql reference", DB2_SQL_REFERENCE_BOOST);
+            if (SQL_MESSAGE_CODE_NUMBER.matcher(request.query()).find()) {
+                Term codes = analyzedTerm(LuceneFields.TITLE, "codes");
+                if (codes != null) {
+                    query.add(new BoostQuery(new TermQuery(codes),
+                            DB2_SQL_CODES_TITLE_BOOST), BooleanClause.Occur.SHOULD);
+                }
+            } else {
+                addPhrase(query, LuceneFields.TITLE, "sql reference", DB2_SQL_REFERENCE_BOOST);
+            }
             Term sqlcode = analyzedTerm(LuceneFields.BODY, "sqlcode");
             if (sqlcode != null) {
                 query.add(new BoostQuery(new TermQuery(sqlcode), DB2_SQLCODE_BODY_BOOST),
