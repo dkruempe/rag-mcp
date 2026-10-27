@@ -377,4 +377,63 @@ class StructureAwareChunkerTest {
         assertThat(chunks).filteredOn(chunk -> chunk.sectionOrdinal() == 1)
                 .allMatch(chunk -> chunk.pageFrom() == null && chunk.pageTo() == null);
     }
+
+    @Test
+    void usesPerBlockPagesInsideAHugeSection() {
+        NormSection section = new NormSection(1, "Statements", "anchor-statements", 49, 384,
+                List.of(new NormBlock.Heading("Statements"),
+                        prose("alpha ".repeat(60)),
+                        prose("beta ".repeat(60)),
+                        prose("gamma ".repeat(60))),
+                List.of(new NormSection.BlockPage(49, 49),
+                        new NormSection.BlockPage(49, 49),
+                        new NormSection.BlockPage(120, 120),
+                        new NormSection.BlockPage(384, 384)));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("db2", "Db2 Codes", section));
+
+        assertThat(chunks).hasSize(3);
+        assertThat(chunks).extracting(ChunkDraft::text)
+                .allMatch(text -> !text.contains("Statements"));
+        assertThat(chunks.get(0).text()).contains("alpha");
+        assertThat(chunks.get(0).pageFrom()).isEqualTo(49);
+        assertThat(chunks.get(0).pageTo()).isEqualTo(49);
+        assertThat(chunks.get(1).text()).contains("beta");
+        assertThat(chunks.get(1).pageFrom()).isEqualTo(120);
+        assertThat(chunks.get(1).pageTo()).isEqualTo(120);
+        assertThat(chunks.get(2).text()).contains("gamma");
+        assertThat(chunks.get(2).pageFrom()).isEqualTo(384);
+        assertThat(chunks.get(2).pageTo()).isEqualTo(384);
+    }
+
+    @Test
+    void usesMinAndMaxBlockPageForAMixedChunk() {
+        NormSection section = new NormSection(1, "Statements", "anchor-statements", 49, 384,
+                List.of(new NormBlock.Heading("Statements"),
+                        prose("Alpha paragraph about locking."),
+                        prose("Beta paragraph about lock modes.")),
+                List.of(new NormSection.BlockPage(49, 49),
+                        new NormSection.BlockPage(120, 120),
+                        new NormSection.BlockPage(127, 128)));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("Manual", section));
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.get(0).text()).contains("Alpha", "Beta");
+        assertThat(chunks.get(0).pageFrom()).isEqualTo(120);
+        assertThat(chunks.get(0).pageTo()).isEqualTo(128);
+    }
+
+    @Test
+    void fallsBackToSectionPagesWhenBlockPagesAreEmpty() {
+        NormSection section = new NormSection(1, "Locking", "anchor-locking", 412, 415,
+                List.of(prose("Alpha paragraph about locking."),
+                        prose("Beta paragraph about lock modes.")));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("Manual", section));
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.get(0).pageFrom()).isEqualTo(412);
+        assertThat(chunks.get(0).pageTo()).isEqualTo(415);
+    }
 }

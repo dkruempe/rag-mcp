@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -109,7 +110,8 @@ public class PdfDocumentParser implements DocumentParser {
                 }
                 pageBlocks = pageBlocks(pageLines);
             }
-            List<NormSection> sections = buildSections(pdf, title, pageBlocks, pageExtents);
+            List<NormSection> sections = attachBlockPages(
+                    buildSections(pdf, title, pageBlocks, pageExtents), pageBlocks, pageExtents);
 
             if (sections.stream().noneMatch(section -> !section.blocks().isEmpty())) {
                 throw new MalformedDocumentException("PDF contains no extractable text (scanned?)");
@@ -222,6 +224,50 @@ public class PdfDocumentParser implements DocumentParser {
             }
         }
         return pageSections(pageBlocks, pageExtents);
+    }
+
+    /**
+     * Attaches the physical page range of each block to its section.
+     *
+     * <p>Outline sections can span hundreds of pages, so the section page
+     * range is useless for a citation link. The section assembler reuses the
+     * same {@link NormBlock} instances that were placed on a page, therefore an
+     * identity map resolves every block without changing the assembler. Blocks
+     * without a recorded page fall back to the section range.</p>
+     */
+    private static List<NormSection> attachBlockPages(
+            List<NormSection> sections,
+            List<List<NormBlock>> pageBlocks,
+            Map<Integer, Integer> pageExtents) {
+
+        Map<NormBlock, NormSection.BlockPage> pagesByBlock = new IdentityHashMap<>();
+        for (int page = 1; page <= pageBlocks.size(); page++) {
+            NormSection.BlockPage blockPage = new NormSection.BlockPage(
+                    page, pageExtents.getOrDefault(page, page));
+            for (NormBlock block : pageBlocks.get(page - 1)) {
+                pagesByBlock.put(block, blockPage);
+            }
+        }
+
+        List<NormSection> sectionsWithPages = new ArrayList<>(sections.size());
+        for (NormSection section : sections) {
+            List<NormSection.BlockPage> blockPages = new ArrayList<>(section.blocks().size());
+            for (NormBlock block : section.blocks()) {
+                NormSection.BlockPage blockPage = pagesByBlock.get(block);
+                blockPages.add(blockPage != null
+                        ? blockPage
+                        : new NormSection.BlockPage(section.pageFrom(), section.pageTo()));
+            }
+            sectionsWithPages.add(new NormSection(
+                    section.level(),
+                    section.heading(),
+                    section.anchor(),
+                    section.pageFrom(),
+                    section.pageTo(),
+                    section.blocks(),
+                    blockPages));
+        }
+        return List.copyOf(sectionsWithPages);
     }
 
     /** Fallback: one level-1 section per usable page. */
