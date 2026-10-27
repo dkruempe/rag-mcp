@@ -85,7 +85,7 @@ Code-Fragen wäre ein Include-Resolver oder Asciidoctor nötig.
 - PDF: PDFBox 3, `setSortByPosition(true)`; Outline/Bookmarks werden zum Heading-Pfad,
   sonst `Page N`. Scans mit < 100 Zeichen/Seite werden ohne OCR übersprungen.
 - HTML: jsoup mit Selektor `article`, `main`, `[role=main]`; Boilerplate wird entfernt.
-- Optional: Sidecar `<datei>.meta.json` überschreibt `title`, `product`, `version`, `lang`.
+- Optional: Sidecar `<datei>.meta.json` überschreibt `product`, `version`, `lang`; `title` dient als Fallback, wenn PDF-Metadaten bzw. HTML-Heading keinen Titel liefern.
 - `licenseTag` wird gelesen, aber noch nicht auf jeden Kandidaten angewendet.
 
 IBM-PDFs lassen sich mit `scripts/download-ibm-manuals.sh all` (oder `db2`, `cobol`,

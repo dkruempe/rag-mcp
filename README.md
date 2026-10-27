@@ -67,7 +67,7 @@ Der vertikale Pfad steht und ist gemessen:
   Preflight/Preview; **Docker** (non-root, `/data`-Volume, Healthcheck) und
   **Gitea-Actions** für Build/Registry-Push ([docs/DOCKER.md](docs/DOCKER.md)).
 - **Qualität:** IBM 160 nach Multi-Page-Tables und Voll-Re-Ingest Recall@10 **0,994** /
-  MRR@10 **0,862** (strict 0,975/0,847); Spring 30 1,000/0,897;
+  MRR@10 **0,858** (strict 0,975/0,844); Spring 30 1,000/0,897;
   Chunking-Regressionsset (29 Fragen) **1,000**/0,881. Die frühere
   Layout-Messung bleibt 0,881/0,745
   ([docs/PDF-QUALITY.md](docs/PDF-QUALITY.md)).
@@ -77,7 +77,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
   Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
   Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
-- **Tests:** 479, 0 Fehler.
+- **Tests:** 482, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -197,10 +197,10 @@ bei PDFs zusätzlich `pages` mit `from`/`to`, in der UI als `S. 1764-1764`.
 Produktanker und Doc-Cap greifen.
 
 Aktuelle Messung (IBM 160, Hybrid, Top-10, Multi-Page-Tables, Voll-Re-Ingest 2026-10-27):
-**Recall 0,994 / MRR 0,862**, strict 0,975/0,847, p95 138 ms; Spring 30:
+**Recall 0,994 / MRR 0,858**, strict 0,975/0,844, p95 133 ms; Spring 30:
 1,000/0,897. Das Chunking-Regressionsset (29 Fragen zu Tabellen, Code,
 Fehlercodes, mehrseitigen Abschnitten, Syntax und Headings) liegt bei
-**1,000/0,881**, p95 172 ms. Der Spring-Rückgang gegenüber e5-small (0,933)
+**1,000/0,881**, p95 186 ms. Der Spring-Rückgang gegenüber e5-small (0,933)
 ist ein dokumentierter Tradeoff.
 
 Die **reine Layout-Messung** vor der Gold-Hygiene bleibt **0,881/0,745** (strict
@@ -326,7 +326,7 @@ mvn test
 mvn package
 ```
 
-479 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+482 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

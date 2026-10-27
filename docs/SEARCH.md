@@ -178,17 +178,18 @@ Tabellen-Kontext für Nicht-IBM-Dokumente (Hybrid, Top-10):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160 | 160 | **0,994** | **0,862** | 138 ms |
-| IBM 160, strict Substring | 160 | 0,975 | 0,847 | 138 ms |
-| Chunking-Set | 29 | **1,000** | **0,881** | 172 ms |
-| Spring 30 | 30 | **1,000** | **0,897** | 128 ms |
+| IBM 160 | 160 | **0,994** | **0,858** | 133 ms |
+| IBM 160, strict Substring | 160 | 0,975 | 0,844 | 133 ms |
+| Chunking-Set | 29 | **1,000** | **0,881** | 186 ms |
+| Spring 30 | 30 | **1,000** | **0,897** | 142 ms |
 
-Der Re-Ingest hat **113 Dokumente / 35.143 aktive Chunks**. Die IBM-MRR liegt
-0,008 unter dem 2026-10-25-Stand; die Chunking-Recall stieg von 0,966 auf
+Der Re-Ingest hat **113 Dokumente / 35.143 aktive Chunks**, inklusive
+**Db2 12 for z/OS Codes** (Sidecar: `product=db2`, `version=12`). Die IBM-MRR
+liegt 0,012 unter dem 2026-10-25-Stand; die Chunking-Recall stieg von 0,966 auf
 1,000. Spring bleibt bei Recall 1,000; der kleine MRR-Rückgang (0,903 → 0,897)
 kommt aus aktualisierten Upstream-Dokumenten und Rangverschiebungen, nicht aus
 einem Korpusverlust. Eval-Reports:
-`data/eval/final-2026-10-27/{ibm,spring,chunking}` (lokal, `data/` ist gitignored).
+`data/eval/final-2026-10-27-v3/{ibm,spring,chunking}` (lokal, `data/` ist gitignored).
 
 Die frühere 2026-10-25-Baseline (IBM **0,994/0,870**, strict 0,975/0,856,
 Chunking 0,966/0,888, Spring 1,000/0,903, p95 145/216/148 ms) bleibt als

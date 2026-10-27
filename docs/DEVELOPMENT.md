@@ -189,7 +189,7 @@ wenn noch ein `kb`-Prozess auf dem Home läuft. Die Auswertung bleibt lokal
 
 Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
 0,966 Recall / 0,834 MRR, p95 216 ms. Aktuell nach Multi-Page-Tables
-(2026-10-27): **1,000/0,881**, p95 172 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
+(2026-10-27): **1,000/0,881**, p95 186 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
 ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorien,
 Boilerplate-Filter, Layout-Extraktor und die PDF-Analyse:
 [SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),
@@ -283,10 +283,10 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
   0 Fragen entfernt), Duplikat-Report (0 exakte Korpus-Duplikate), optionale H2-Implementierung,
   Docker/Gitea. Details in [PLAN.md Anhang J](../PLAN.md#anhang-j-plattform--und-qualitätsrunde-2026-10-25),
   [QUALITY-REPORT.md](QUALITY-REPORT.md), [PLATFORM-PLAN.md](PLATFORM-PLAN.md).
-- Multi-Page-Tables + Voll-Re-Ingest (2026-10-27): IBM 160 **0,994/0,862**
-  (strict 0,975/0,847), Spring 30 **1,000/0,897**, Chunking **1,000/0,881**;
-  35.143 aktive Chunks, 113 Dokumente inkl. Db2 z/OS Codes. Reports:
-  `data/eval/final-2026-10-27/`.
+- Multi-Page-Tables + Voll-Re-Ingest (2026-10-27): IBM 160 **0,994/0,858**
+  (strict 0,975/0,844), Spring 30 **1,000/0,897**, Chunking **1,000/0,881**;
+  35.143 aktive Chunks, 113 Dokumente inkl. Db2 z/OS Codes (Sidecar `product=db2`).
+  Reports: `data/eval/final-2026-10-27-v3/`.
 
 Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.
 
