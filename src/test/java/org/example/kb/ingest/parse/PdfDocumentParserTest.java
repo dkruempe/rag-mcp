@@ -82,7 +82,7 @@ class PdfDocumentParserTest {
                 null);
 
         assertThat(doc.title()).isEqualTo("Candidate PDF");
-        assertThat(doc.product()).isEqualTo("prod");
+        assertThat(doc.product()).isEqualTo("db2");
         assertThat(doc.productVersion()).isEqualTo("1.0");
         assertThat(doc.lang()).isEqualTo("de");
         assertThat(doc.sections()).hasSize(1);
@@ -298,7 +298,7 @@ class PdfDocumentParserTest {
 
     private IngestCandidate candidate(String title) {
         return new IngestCandidate("ext-1", "https://example.test/spec.pdf",
-                title, "prod", "1.0", "de", "application/pdf");
+                title, "db2", "1.0", "de", "application/pdf");
     }
 
     private static List<String> bodyLines(String keyword) {

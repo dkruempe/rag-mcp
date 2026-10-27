@@ -174,6 +174,27 @@ class DocumentPageControllerTest {
     }
 
     @Test
+    void rendersTablesEmbeddedInProseChunks() throws Exception {
+        SectionRecord tableSection = new SectionRecord(12, 1, null, 3, 3, "Table", "table", 5, 6);
+        ChunkRecord chunk = new ChunkRecord(102, 1, 12L, 3,
+                "Intro before the table.\n\n| Name | Value |\n| --- | --- |\n| A | 1 |\n\nOutro after.",
+                20, "h3", ChunkKind.PROSE, 30, 36);
+        SectionDetail detail = new SectionDetail(tableSection, List.of(chunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<p class=\"prose\">Intro before the table.</p>");
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<td>A</td>");
+        assertThat(html).contains("<p class=\"prose\">Outro after.</p>");
+    }
+
+    @Test
     void rendersPdfColumnTablesAsPreformattedText() throws Exception {
         SectionRecord tableSection = new SectionRecord(12, 1, null, 3, 3, "Table", "table", 5, 6);
         ChunkRecord tableChunk = new ChunkRecord(102, 1, 12L, 3,

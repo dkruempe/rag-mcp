@@ -258,7 +258,7 @@ class StructureAwareChunkerTest {
         assertThat(listChunks.get(0).kind()).isEqualTo(ChunkKind.LIST);
         assertThat(listChunks.get(0).text()).isEqualTo("- one\n- two");
 
-        List<ChunkDraft> codeAndTable = chunker.chunk(doc("Manual",
+        List<ChunkDraft> codeAndTable = chunker.chunk(doc("db2", "Manual",
                 section(1, "Mix", code("code", null), table("| a |\n| - |"))));
         assertThat(codeAndTable).hasSize(2);
         assertThat(codeAndTable.get(0).kind()).isEqualTo(ChunkKind.CODE);
@@ -267,7 +267,7 @@ class StructureAwareChunkerTest {
 
     @Test
     void keepsTablesStandaloneNextToProse() {
-        List<ChunkDraft> chunks = chunker(80).chunk(doc("Manual",
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("db2", "Manual",
                 section(1, "Table", prose("Intro"), table("| A | B |\n| --- | --- |\n| 1 | 2 |"),
                         prose("Outro"))));
 
@@ -276,6 +276,17 @@ class StructureAwareChunkerTest {
         assertThat(chunks.get(1).kind()).isEqualTo(ChunkKind.TABLE);
         assertThat(chunks.get(2).kind()).isEqualTo(ChunkKind.PROSE);
         assertThat(chunks.get(1).text()).contains("| A | B |");
+    }
+
+    @Test
+    void mergesTablesIntoProseForNonIbmDocs() {
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("Manual",
+                section(1, "Table", prose("Intro"), table("| A | B |\n| --- | --- |\n| 1 | 2 |"),
+                        prose("Outro"))));
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.get(0).kind()).isEqualTo(ChunkKind.PROSE);
+        assertThat(chunks.get(0).text()).contains("Intro", "| A | B |", "Outro");
     }
 
     @Test

@@ -113,7 +113,7 @@ public class StructureAwareChunker {
                 continue;
             }
             ordinal = emitSection(segments, sectionIndex, headingPath, section.pageFrom(),
-                    section.pageTo(), chunks, ordinal);
+                    section.pageTo(), chunks, ordinal, isIbmProduct(doc.product()));
         }
 
         return List.copyOf(chunks);
@@ -177,7 +177,8 @@ public class StructureAwareChunker {
             Integer pageFrom,
             Integer pageTo,
             List<ChunkDraft> out,
-            int ordinal) {
+            int ordinal,
+            boolean standaloneTables) {
 
         Accumulator current = null;
         int nextOrdinal = ordinal;
@@ -194,7 +195,7 @@ public class StructureAwareChunker {
                 // prose turns the chunk kind into PROSE and the reader loses
                 // the table. Keep it standalone so the renderer can use a real
                 // <table> (or a preformatted fallback for PDF column text).
-                if (part.kind() == ChunkKind.TABLE) {
+                if (part.kind() == ChunkKind.TABLE && standaloneTables) {
                     if (current != null) {
                         out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath,
                                 pageFrom, pageTo));
@@ -233,6 +234,10 @@ public class StructureAwareChunker {
             out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath, pageFrom, pageTo));
         }
         return nextOrdinal;
+    }
+
+    private static boolean isIbmProduct(String product) {
+        return product != null && IBM_PRODUCTS.contains(product.strip().toLowerCase(java.util.Locale.ROOT));
     }
 
     private ChunkDraft toDraft(

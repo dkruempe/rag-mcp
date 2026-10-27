@@ -271,22 +271,52 @@ public final class DocumentPageRenderer {
             appendTable(html, text);
             return;
         }
+        if (chunk.kind() == ChunkKind.PROSE && appendProseWithTable(html, text)) {
+            return;
+        }
         html.append("<p class=\"prose\">").append(PageChrome.escape(text)).append("</p>\n");
     }
 
-    private static void appendTable(StringBuilder html, String text) {
-        List<List<String>> rows = markdownTable(text);
-        if (rows.isEmpty()) {
-            // PDF layout tables are space-aligned, not Markdown. Try the
-            // column heuristic; when it is not confident, keep the columns
-            // visible in a preformatted block instead of collapsing them.
-            rows = pdfTable(text);
+    /**
+     * Non-IBM documents keep tables in their surrounding prose for retrieval
+     * context. The reader still splits that chunk into prose and a real table.
+     */
+    private static boolean appendProseWithTable(StringBuilder html, String text) {
+        TableBlock block = tableBlock(text);
+        if (block == null) {
+            return false;
         }
+        String[] lines = text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
+        String before = String.join("\n", java.util.Arrays.copyOfRange(lines, 0, block.startLine()))
+                .strip();
+        String after = String.join("\n", java.util.Arrays.copyOfRange(lines, block.endLine() + 1,
+                lines.length)).strip();
+        if (!before.isBlank()) {
+            html.append("<p class=\"prose\">").append(PageChrome.escape(before))
+                    .append("</p>\n");
+        }
+        appendTableRows(html, block.rows());
+        if (!after.isBlank()) {
+            html.append("<p class=\"prose\">").append(PageChrome.escape(after))
+                    .append("</p>\n");
+        }
+        return true;
+    }
+
+    private static void appendTable(StringBuilder html, String text) {
+        TableBlock block = tableBlock(text);
+        List<List<String>> rows = block == null ? pdfTable(text) : block.rows();
         if (rows.isEmpty()) {
+            // PDF layout tables are space-aligned, not Markdown. Keep the
+            // columns visible instead of collapsing them.
             html.append("<pre class=\"table-block\">").append(PageChrome.escape(text))
                     .append("</pre>\n");
             return;
         }
+        appendTableRows(html, rows);
+    }
+
+    private static void appendTableRows(StringBuilder html, List<List<String>> rows) {
         int columns = rows.stream().mapToInt(List::size).max().orElse(1);
         List<String> header = rows.get(0);
         html.append("<div class=\"table-wrap\">\n")
@@ -320,30 +350,56 @@ public final class DocumentPageRenderer {
      * renders as preformatted text.
      */
     private static List<List<String>> markdownTable(String text) {
-        List<String> tableLines = new ArrayList<>();
-        for (String raw : (text == null ? "" : text).replace("\r\n", "\n").replace('\r', '\n')
-                .split("\n")) {
-            String line = raw.strip();
-            if (line.startsWith("|") && line.endsWith("|")) {
-                tableLines.add(line);
-            } else if (!tableLines.isEmpty()) {
-                break;
-            }
-        }
-        if (tableLines.size() < 2) {
-            return List.of();
-        }
-        List<List<String>> rows = new ArrayList<>();
-        boolean separatorSeen = false;
-        for (String line : tableLines) {
-            List<String> cells = splitTableRow(line);
-            if (!cells.isEmpty() && cells.stream().allMatch(DocumentPageRenderer::isSeparator)) {
-                separatorSeen = true;
+        TableBlock block = tableBlock(text);
+        return block == null ? List.of() : block.rows();
+    }
+
+    private record TableBlock(List<List<String>> rows, int startLine, int endLine) {
+    }
+
+    /**
+     * Finds the first contiguous Markdown table in a chunk. Used both for pure
+     * TABLE chunks and for non-IBM prose chunks that keep their table for
+     * retrieval context.
+     */
+    private static TableBlock tableBlock(String text) {
+        String[] lines = (text == null ? "" : text).replace("\r\n", "\n")
+                .replace('\r', '\n').split("\n", -1);
+        for (int start = 0; start < lines.length; start++) {
+            if (!isTableLine(lines[start])) {
                 continue;
             }
-            rows.add(cells);
+            int end = start;
+            List<String> tableLines = new ArrayList<>();
+            while (end < lines.length && isTableLine(lines[end])) {
+                tableLines.add(lines[end].strip());
+                end++;
+            }
+            if (tableLines.size() < 2) {
+                start = end;
+                continue;
+            }
+            List<List<String>> rows = new ArrayList<>();
+            boolean separatorSeen = false;
+            for (String line : tableLines) {
+                List<String> cells = splitTableRow(line);
+                if (!cells.isEmpty() && cells.stream().allMatch(DocumentPageRenderer::isSeparator)) {
+                    separatorSeen = true;
+                    continue;
+                }
+                rows.add(cells);
+            }
+            if (separatorSeen && !rows.isEmpty()) {
+                return new TableBlock(List.copyOf(rows), start, end - 1);
+            }
+            start = end - 1;
         }
-        return separatorSeen && !rows.isEmpty() ? rows : List.of();
+        return null;
+    }
+
+    private static boolean isTableLine(String line) {
+        String value = line == null ? "" : line.strip();
+        return value.startsWith("|") && value.endsWith("|");
     }
 
     /**
