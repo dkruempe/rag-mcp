@@ -3,7 +3,9 @@ package org.example.kb.web;
 import java.util.List;
 import java.util.Optional;
 
+import org.example.kb.domain.ChunkRecord;
 import org.example.kb.search.DocumentService;
+import org.example.kb.search.DocumentService.ChunkFocus;
 import org.example.kb.search.DocumentService.DocumentDetail;
 import org.example.kb.search.DocumentService.SectionDetail;
 import org.springframework.http.HttpStatus;
@@ -38,16 +40,11 @@ public class DocumentPageController {
             @PathVariable("docId") String docId,
             @RequestParam(name = "section", required = false) String section,
             @RequestParam(name = "lines", required = false) String lines,
+            @RequestParam(name = "chunk", required = false) String chunk,
             @RequestParam(name = "max_tokens", required = false) String maxTokens) {
         Long id = parseId(docId);
         if (id == null) {
             return notFound(docId);
-        }
-        Integer selectedSection = parseSection(section);
-        if (selectedSection == null) {
-            selectedSection = parseLines(lines)
-                    .flatMap(range -> documentService.sectionForLines(id, range[0], range[1]))
-                    .orElse(null);
         }
         int budget = parseMaxTokens(maxTokens);
 
@@ -55,15 +52,64 @@ public class DocumentPageController {
         if (full.isEmpty()) {
             return notFound(docId);
         }
-
         DocumentDetail outline = full.get();
-        List<SectionDetail> bodies = selectedSection == null
-                ? outline.sections()
-                : documentService.get(id, selectedSection, budget)
-                        .map(DocumentDetail::sections)
-                        .orElseGet(List::of);
+
+        Long requestedChunk = parseId(chunk);
+        ChunkFocus focus = requestedChunk == null
+                ? null
+                : documentService.getChunkFocus(id, requestedChunk, budget).orElse(null);
+        Long selectedChunkId = null;
+        Integer selectedSection = null;
+        ChunkRecord standaloneChunk = null;
+
+        if (focus != null) {
+            selectedChunkId = focus.chunk().id();
+            if (focus.section() != null) {
+                selectedSection = focus.section().section().ordinal();
+            } else {
+                standaloneChunk = focus.chunk();
+            }
+        } else {
+            selectedSection = parseSection(section);
+            if (selectedSection == null) {
+                Optional<int[]> range = parseLines(lines);
+                if (range.isPresent()) {
+                    int lineStart = range.get()[0];
+                    int lineEnd = range.get()[1];
+                    focus = documentService.chunkForLines(id, lineStart, lineEnd)
+                            .flatMap(legacyChunk -> documentService.getChunkFocus(id,
+                                    legacyChunk.id(), budget))
+                            .orElse(null);
+                    if (focus != null) {
+                        selectedChunkId = focus.chunk().id();
+                        if (focus.section() != null) {
+                            selectedSection = focus.section().section().ordinal();
+                        } else {
+                            standaloneChunk = focus.chunk();
+                        }
+                    } else {
+                        selectedSection = documentService
+                                .sectionForLines(id, lineStart, lineEnd)
+                                .orElse(null);
+                    }
+                }
+            }
+        }
+
+        List<SectionDetail> bodies;
+        if (focus != null && focus.section() != null) {
+            bodies = List.of(focus.section());
+        } else if (standaloneChunk != null) {
+            bodies = List.of();
+        } else if (selectedSection == null) {
+            bodies = outline.sections();
+        } else {
+            bodies = documentService.get(id, selectedSection, budget)
+                    .map(DocumentDetail::sections)
+                    .orElseGet(List::of);
+        }
         String html = DocumentPageRenderer.render(outline.document(), outline.sections(), bodies,
-                selectedSection, budget);
+                selectedSection, budget, selectedChunkId, standaloneChunk);
         return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(html);
     }
 

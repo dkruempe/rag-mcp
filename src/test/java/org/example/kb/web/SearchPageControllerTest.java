@@ -92,6 +92,9 @@ class SearchPageControllerTest {
         assertThat(html).contains("2026-10-25T10:00:00Z");
         assertThat(html).contains("More matches exist than were returned.");
         assertThat(html).contains("lines 10-12 &middot; S. 412-415");
+        assertThat(html).contains("href=\"/document/1/pdf#page=412\"");
+        assertThat(html).contains("Open PDF p. 412");
+        assertThat(html).contains("target=\"_blank\" rel=\"noopener\"");
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(searchService).search(captor.capture());
@@ -155,17 +158,19 @@ class SearchPageControllerTest {
         assertThat(html).contains("data-copy=\"[1:L20-L22]\"");
         assertThat(html).contains("data-copy=\"[2:L1-L4]\"");
 
-        assertThat(html).contains("href=\"/document/1?lines=L10-L12#L10-L12\"");
-        assertThat(html).contains("href=\"/document/1?lines=L20-L22#L20-L22\"");
-        assertThat(html).contains("href=\"/document/2?lines=L1-L4#L1-L4\"");
+        assertThat(html).contains("href=\"/document/1?chunk=10&amp;lines=L10-L12#chunk-10\"");
+        assertThat(html).contains("href=\"/document/1?chunk=11&amp;lines=L20-L22#chunk-11\"");
+        assertThat(html).contains("href=\"/document/2?chunk=12&amp;lines=L1-L4#chunk-12\"");
         assertThat(html).contains("Open exact lines");
+        assertThat(html).doesNotContain("Open PDF p.");
 
         int firstDocument = html.indexOf("id=\"doc-1-title\"");
         int secondDocument = html.indexOf("id=\"doc-2-title\"");
         assertThat(firstDocument).isGreaterThanOrEqualTo(0);
         assertThat(secondDocument).isGreaterThan(firstDocument);
-        assertThat(html.indexOf("href=\"/document/1?lines=L10-L12#L10-L12\""))
-                .isLessThan(html.indexOf("href=\"/document/1?lines=L20-L22#L20-L22\""));
+        assertThat(html.indexOf("href=\"/document/1?chunk=10&amp;lines=L10-L12#chunk-10\""))
+                .isLessThan(html
+                        .indexOf("href=\"/document/1?chunk=11&amp;lines=L20-L22#chunk-11\""));
     }
 
     @Test

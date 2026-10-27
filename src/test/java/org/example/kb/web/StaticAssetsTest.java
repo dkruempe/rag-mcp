@@ -59,6 +59,12 @@ class StaticAssetsTest {
         assertThat(css).contains(".outline-card");
         assertThat(css).contains(".prose");
         assertThat(css).contains(".section-card");
+        assertThat(css).contains(".chunk.is-cited");
+        assertThat(css).contains(".chunk-anchor");
+        assertThat(css).contains(".chunk:target");
+        assertThat(css).contains(".code-block");
+        assertThat(css).contains(".chunk-list");
+        assertThat(css).contains(".pdf-page-link");
         assertThat(css).contains(":not(pre) > code");
         assertThat(css).contains("[data-theme=\"dark\"]");
         assertThat(css).contains("@media (max-width: 820px)");

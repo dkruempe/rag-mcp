@@ -19,6 +19,7 @@ import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.search.DocumentService;
+import org.example.kb.search.DocumentService.ChunkFocus;
 import org.example.kb.search.DocumentService.DocumentDetail;
 import org.example.kb.search.DocumentService.SectionDetail;
 import org.junit.jupiter.api.BeforeEach;
@@ -78,6 +79,162 @@ class DocumentPageControllerTest {
     }
 
     @Test
+    void rendersACitedChunkBeyondTheBudgetAndHighlightsIt() throws Exception {
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, secondSection));
+        ChunkRecord target = secondSection.chunks().get(0);
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(outline));
+        when(documentService.getChunkFocus(1L, 101L, 2000))
+                .thenReturn(Optional.of(new ChunkFocus(document, secondSection, target)));
+
+        MvcResult response = mockMvc.perform(get("/document/1").param("chunk", "101"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("SECOND_BODY_TEXT");
+        assertThat(html).doesNotContain("FIRST_BODY_TEXT");
+        assertThat(html).contains("class=\"chunk is-cited\" id=\"L20-L22\" data-chunk-id=\"101\"");
+        assertThat(html).contains("<span class=\"chunk-anchor\" id=\"chunk-101\"></span>");
+    }
+
+    @Test
+    void explicitChunkWinsOverSectionAndLines() throws Exception {
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, secondSection));
+        ChunkRecord target = secondSection.chunks().get(0);
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(outline));
+        when(documentService.getChunkFocus(1L, 101L, 2000))
+                .thenReturn(Optional.of(new ChunkFocus(document, secondSection, target)));
+
+        MvcResult response = mockMvc.perform(get("/document/1")
+                        .param("chunk", "101")
+                        .param("section", "1")
+                        .param("lines", "L10-L12"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("SECOND_BODY_TEXT");
+        assertThat(html).doesNotContain("FIRST_BODY_TEXT");
+    }
+
+    @Test
+    void unknownChunkFallsBackWithout404() throws Exception {
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, secondSection));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(outline));
+        when(documentService.getChunkFocus(1L, 999L, 2000)).thenReturn(Optional.empty());
+
+        MvcResult response = mockMvc.perform(get("/document/1").param("chunk", "999"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("FIRST_BODY_TEXT");
+        assertThat(html).contains("SECOND_BODY_TEXT");
+        assertThat(html).doesNotContain("is-cited");
+    }
+
+    @Test
+    void sectionlessCitedChunkRendersAStandalonePassage() throws Exception {
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, secondSection));
+        ChunkRecord standalone = new ChunkRecord(102, 1, null, 3,
+                "STANDALONE <script>alert('body')</script>", 8, "h3", ChunkKind.PROSE, 40, 42);
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(outline));
+        when(documentService.getChunkFocus(1L, 102L, 2000))
+                .thenReturn(Optional.of(new ChunkFocus(document, null, standalone)));
+
+        MvcResult response = mockMvc.perform(get("/document/1").param("chunk", "102"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("class=\"card section-card standalone-chunk\"");
+        assertThat(html).contains("<h2 id=\"cited-passage-title\">Cited passage</h2>");
+        assertThat(html).contains("STANDALONE &lt;script&gt;alert(&#39;body&#39;)&lt;/script&gt;");
+        assertThat(html).doesNotContain("<script>alert");
+        assertThat(html).contains("is-cited");
+        assertThat(html).doesNotContain("FIRST_BODY_TEXT");
+        assertThat(html).doesNotContain("SECOND_BODY_TEXT");
+    }
+
+    @Test
+    void legacyLinesLinkResolvesTheChunkAndHighlightsIt() throws Exception {
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, secondSection));
+        ChunkRecord target = secondSection.chunks().get(0);
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(outline));
+        when(documentService.chunkForLines(1L, 20, 22)).thenReturn(Optional.of(target));
+        when(documentService.getChunkFocus(1L, 101L, 2000))
+                .thenReturn(Optional.of(new ChunkFocus(document, secondSection, target)));
+
+        MvcResult response = mockMvc.perform(get("/document/1").param("lines", "L20-L22"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("SECOND_BODY_TEXT");
+        assertThat(html).contains("class=\"chunk is-cited\" id=\"L20-L22\" data-chunk-id=\"101\"");
+        assertThat(html).contains("id=\"chunk-101\"");
+    }
+
+    @Test
+    void rendersListChunksAsListItems() throws Exception {
+        SectionRecord listSection = new SectionRecord(12, 1, null, 3, 3, "List", "list", 5, 6);
+        ChunkRecord listChunk = new ChunkRecord(102, 1, 12L, 3,
+                "- First <b>item</b>\n- Second item", 12, "h3", ChunkKind.LIST, 30, 32);
+        SectionDetail detail = new SectionDetail(listSection, List.of(listChunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<ul class=\"chunk-list\">");
+        assertThat(html).contains("<li>First &lt;b&gt;item&lt;/b&gt;</li>");
+        assertThat(html).contains("<li>Second item</li>");
+    }
+
+    @Test
+    void rendersOriginalPdfLinks() throws Exception {
+        DocumentDetail detail = new DocumentDetail(document, List.of(firstSection, secondSection));
+        when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(detail));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("href=\"/document/1/pdf\"");
+        assertThat(html).contains("Open original PDF");
+        assertThat(html).contains("href=\"/document/1/pdf#page=1\"");
+        assertThat(html).contains("href=\"/document/1/pdf#page=3\"");
+        assertThat(html).contains("PDF page 1");
+    }
+
+    @Test
+    void rendersAChunkLevelPdfPageLink() throws Exception {
+        SectionRecord pdfSection = new SectionRecord(12, 1, null, 3, 3, "Pdf", "pdf", 40, 42);
+        ChunkRecord pdfChunk = new ChunkRecord(102, 1, 12L, 3, "PDF_BODY", 12, "h3",
+                ChunkKind.PROSE, 30, 32, 41, 42);
+        SectionDetail detail = new SectionDetail(pdfSection, List.of(pdfChunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains(">PDF p. 41</a>");
+        assertThat(html).contains("href=\"/document/1/pdf#page=41\"");
+    }
+
+    @Test
     void rendersReaderShellHeaderOutlineSectionsAndCitations() throws Exception {
         DocumentDetail detail = new DocumentDetail(document, List.of(firstSection, secondSection));
         when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(detail));
@@ -130,8 +287,8 @@ class DocumentPageControllerTest {
         assertThat(html).contains("level 1 &middot; lines 10-12 &middot; anchor setup");
         assertThat(html).contains("level 2 &middot; lines 20-22 &middot; anchor advanced");
 
-        assertThat(html).contains("<div class=\"chunk\" id=\"L10-L12\">");
-        assertThat(html).contains("<div class=\"chunk\" id=\"L20-L22\">");
+        assertThat(html).contains("<div class=\"chunk\" id=\"L10-L12\" data-chunk-id=\"100\">");
+        assertThat(html).contains("<div class=\"chunk\" id=\"L20-L22\" data-chunk-id=\"101\">");
         assertThat(html).contains("<code>L10-L12</code>");
         assertThat(html).contains("[1:L10-L12]");
         assertThat(html).contains("[1:L20-L22]");
@@ -139,7 +296,8 @@ class DocumentPageControllerTest {
         assertThat(html).contains("data-copy=\"[1:L20-L22]\"");
         assertThat(html).contains("<p class=\"prose\">FIRST_BODY_TEXT "
                 + "&lt;script&gt;alert(&#39;body&#39;)&lt;/script&gt;\nsecond line</p>");
-        assertThat(html).contains("<p class=\"prose\">SECOND_BODY_TEXT</p>");
+        assertThat(html).contains(
+                "<pre class=\"code-block\"><code>SECOND_BODY_TEXT</code></pre>");
         assertThat(html).contains("<span class=\"chunk-kind\">code</span>");
 
         assertThat(html).contains("?section=2&amp;max_tokens=2000#L20-L22");

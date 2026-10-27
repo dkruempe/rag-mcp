@@ -1874,9 +1874,54 @@ a.action-card:hover {
   margin-top: 0.7rem;
 }
 
-.chunk:target {
+.chunk:target,
+.chunk.is-cited,
+.chunk:has(> .chunk-anchor:target) {
   border-color: var(--brand);
   box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+.chunk.is-cited {
+  background: var(--surface);
+}
+
+.chunk-anchor {
+  display: block;
+  width: 0;
+  height: 0;
+  scroll-margin-top: 5.5rem;
+}
+
+.chunk-anchor:target {
+  scroll-margin-top: 5.5rem;
+}
+
+.code-block {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.chunk-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--text-2);
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.pdf-page-link,
+.hit-pdf {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .chunk-meta {

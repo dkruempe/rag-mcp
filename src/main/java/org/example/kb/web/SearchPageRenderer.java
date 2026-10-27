@@ -283,8 +283,9 @@ public final class SearchPageRenderer {
     private static void appendHit(StringBuilder html, RankedHit ranked) {
         SearchHit hit = ranked.hit();
         String citation = hit.citation();
-        String deepLink = "/document/" + hit.docId() + "?lines=L" + hit.lineStart()
-                + "-L" + hit.lineEnd() + "#L" + hit.lineStart() + "-L" + hit.lineEnd();
+        String deepLink = "/document/" + hit.docId() + "?chunk=" + hit.chunkId()
+                + "&amp;lines=L" + hit.lineStart() + "-L" + hit.lineEnd()
+                + "#chunk-" + hit.chunkId();
         String heading = blankTo(hit.headingPath(), "Document excerpt");
         String snippet = blankTo(hit.snippet(), "(no snippet available)");
 
@@ -310,8 +311,14 @@ public final class SearchPageRenderer {
                 .append(PageChrome.escape(citation))
                 .append("\" title=\"Copy citation\">Copy citation</button></span>\n")
                 .append("<a class=\"hit-open\" href=\"").append(deepLink)
-                .append("\">Open exact lines <span aria-hidden=\"true\">&rarr;</span></a>\n")
-                .append("</div>\n</li>\n");
+                .append("\">Open exact lines <span aria-hidden=\"true\">&rarr;</span></a>\n");
+        if (hit.pageFrom() != null) {
+            html.append("<a class=\"hit-pdf\" href=\"/document/").append(hit.docId())
+                    .append("/pdf#page=").append(hit.pageFrom())
+                    .append("\" target=\"_blank\" rel=\"noopener\">Open PDF p. ")
+                    .append(hit.pageFrom()).append("</a>\n");
+        }
+        html.append("</div>\n</li>\n");
     }
 
     private static String hitCount(int count) {
