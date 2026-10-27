@@ -56,6 +56,20 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void db2RollForwardQuestionAnchorsCommandReference() throws IOException {
+        Query query = factory.build(
+                request("How do I roll forward transaction logs after a restore?", "db2"),
+                QueryParser.Operator.OR);
+
+        assertThat(phraseQueries(query)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("command", "reference"));
+        assertThat(phraseQueries(query)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("rollforward", "database"));
+    }
+
+    @Test
     void cicsCommandIdentifiersAreBoostedButNotRequired() throws IOException {
         Query query = factory.build(
                 request("What is the EXEC CICS GETMAIN SHARED command for?", "cics"),

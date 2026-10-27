@@ -280,13 +280,21 @@ final class LuceneQueryFactory {
             addPhrase(query, LuceneFields.TITLE, "sql reference", 8.0f);
         }
         Set<String> commands = Set.of(
-                "restore database", "rollforward", "reorg", "runstats", "export", "import");
+                "restore database", "rollforward", "roll forward", "reorg", "runstats",
+                "export", "import");
         boolean command = false;
         for (String term : commands) {
             if (lower.contains(term)) {
                 addPhrase(query, LuceneFields.HEADING_PATH, term, 10.0f);
                 command = true;
             }
+        }
+        // The manual spells the command ROLLFORWARD DATABASE; questions often
+        // write "roll forward". The title boost is the reliable anchor because
+        // the heading phrase would not match the joined term.
+        if (lower.contains("roll forward") || lower.contains("rollforward")) {
+            addPhrase(query, LuceneFields.HEADING_PATH, "rollforward database", 10.0f);
+            command = true;
         }
         if (command) {
             addPhrase(query, LuceneFields.TITLE, "command reference", 8.0f);
