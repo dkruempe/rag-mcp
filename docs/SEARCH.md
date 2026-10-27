@@ -87,12 +87,11 @@ Jeder Treffer enthält:
 }
 ```
 
-`kb_get_document` löst den Zeilenbereich auf; die UI nutzt `/document/108#L3583-L3583`.
-Bei PDFs liefert `kb_search` zusätzlich `pages` (`from`/`to` oder `null`) und die Suche
-zeigt den Seitenbereich als `S. 1764-1764`. Im Stand nach dem Layout-Re-Ingest (vor
-Parser-Fix) hatten **26 785 von 27 617** Chunks Seiten; der aktuelle Re-Ingest hat
-**27 497 Chunks, davon 26 665 mit Seitenbereich**. Quellen ohne Seitenmetadaten
-(u. a. HTML) bleiben weiterhin `null`.
+`kb_get_document` löst den Zeilenbereich auf; die UI nutzt für exakte Treffer
+`/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` und markiert den
+zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei PDFs öffnet
+`/document/{docId}/pdf#page=N` die Originalseite mit allen Grafiken und Vektoren;
+`pages` im Suchtreffer ist die physische PDF-Seite.
 
 ## Filter
 

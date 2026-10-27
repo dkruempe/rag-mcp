@@ -187,7 +187,7 @@ class DocumentPageControllerTest {
                 "- First <b>item</b>\n- Second item", 12, "h3", ChunkKind.LIST, 30, 32);
         SectionDetail detail = new SectionDetail(listSection, List.of(listChunk));
         when(documentService.get(eq(1L), isNull(), eq(2000)))
-                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
 
         MvcResult response = mockMvc.perform(get("/document/1"))
                 .andExpect(status().isOk())
@@ -201,7 +201,7 @@ class DocumentPageControllerTest {
 
     @Test
     void rendersOriginalPdfLinks() throws Exception {
-        DocumentDetail detail = new DocumentDetail(document, List.of(firstSection, secondSection));
+        DocumentDetail detail = new DocumentDetail(pdfDocument(), List.of(firstSection, secondSection));
         when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(detail));
 
         MvcResult response = mockMvc.perform(get("/document/1"))
@@ -223,7 +223,7 @@ class DocumentPageControllerTest {
                 ChunkKind.PROSE, 30, 32, 41, 42);
         SectionDetail detail = new SectionDetail(pdfSection, List.of(pdfChunk));
         when(documentService.get(eq(1L), isNull(), eq(2000)))
-                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
 
         MvcResult response = mockMvc.perform(get("/document/1"))
                 .andExpect(status().isOk())
@@ -315,7 +315,7 @@ class DocumentPageControllerTest {
                 ChunkKind.TABLE, 30, 32);
         SectionDetail detail = new SectionDetail(tableSection, List.of(tableChunk));
         when(documentService.get(eq(1L), isNull(), eq(2000)))
-                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
 
         MvcResult response = mockMvc.perform(get("/document/1"))
                 .andExpect(status().isOk())
@@ -339,7 +339,7 @@ class DocumentPageControllerTest {
                 20, "h3", ChunkKind.PROSE, 30, 36);
         SectionDetail detail = new SectionDetail(tableSection, List.of(chunk));
         when(documentService.get(eq(1L), isNull(), eq(2000)))
-                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
 
         MvcResult response = mockMvc.perform(get("/document/1"))
                 .andExpect(status().isOk())
@@ -360,7 +360,7 @@ class DocumentPageControllerTest {
                 ChunkKind.TABLE, 30, 32);
         SectionDetail detail = new SectionDetail(tableSection, List.of(tableChunk));
         when(documentService.get(eq(1L), isNull(), eq(2000)))
-                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
 
         MvcResult response = mockMvc.perform(get("/document/1"))
                 .andExpect(status().isOk())
@@ -380,7 +380,7 @@ class DocumentPageControllerTest {
                 ChunkKind.TABLE, 30, 32);
         SectionDetail detail = new SectionDetail(tableSection, List.of(tableChunk));
         when(documentService.get(eq(1L), isNull(), eq(2000)))
-                .thenReturn(Optional.of(new DocumentDetail(document, List.of(detail))));
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
 
         MvcResult response = mockMvc.perform(get("/document/1"))
                 .andExpect(status().isOk())
@@ -463,5 +463,14 @@ class DocumentPageControllerTest {
         String invalidHtml = invalid.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(invalidHtml).contains("No document with id <code>not-a-number</code>");
         assertThat(invalidHtml).contains("href=\"/search\"");
+    }
+
+    private static DocumentRecord pdfDocument() {
+        return new DocumentRecord(1, 7, "external-1", "https://example.test/doc/1.pdf",
+                "CICS <script>alert('title')</script> Guide", "cics", "6.1", "en",
+                "application/pdf", "IBM_INTERNAL", "hash", "etag", "2026-10-24T09:00:00Z",
+                "ab/hash", 3, DocumentStatus.ACTIVE,
+                Instant.parse("2026-10-24T09:00:00Z"),
+                Instant.parse("2026-10-24T10:00:00Z"));
     }
 }

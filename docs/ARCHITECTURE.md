@@ -159,12 +159,16 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
 - **MCP** (Streamable HTTP oder stdio) liefert fünf Lese-Tools: `kb_search`,
   `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` ist optional
   und nur mit `kb.admin.enabled=true` im `serve`-Modus registriert.
-- Jeder Treffer enthält `doc_id`, Zeilenbereich, `heading_path`, `citation` und bei PDFs
-  `pages` (`from`/`to` oder `null`); die UI zeigt den Bereich als `S. 1764-1764`.
+- Jeder Treffer enthält `doc_id`, Chunk-ID, Zeilenbereich, `heading_path`, `citation` und
+  bei PDFs `pages` (`from`/`to` oder `null`); die UI zeigt den Bereich als `S. 1764-1764`.
+  `pages` wird pro Chunk aus den Blockseiten berechnet, nicht aus der Section-Spanne.
 - **UI** ist eine read-only Website mit gemeinsamer, responsiver Shell: Dashboard als
-  Landeseite (`GET /`, `/dashboard`), Status (`/status`), Suche (`/search`) und
-  Dokumentleser (`/document/{docId}`). `GET /assets/app.css` und `GET /assets/app.js`
-  liefern die lokalen Assets; es gibt keine externen Fonts, kein CDN und keinen Build.
+  Landeseite (`GET /`, `/dashboard`), Status (`/status`), Suche (`/search`),
+  Dokumentleser (`/document/{docId}`) und Original-PDF (`/document/{docId}/pdf#page=N`).
+  Der Reader springt über `?chunk=<id>#chunk-<id>` exakt zum zitierten Chunk; das
+  Original-PDF erhält Layout, Grafiken und Vektoren bytegenau. `GET /assets/app.css`
+  und `GET /assets/app.js` liefern die lokalen Assets; es gibt keine externen Fonts,
+  kein CDN und keinen Build.
   Light/Dark-Theme, Sticky-Header, mobile Navigation, Cards, Badges, Tabellen und
   Copy-Buttons sind progressive Enhancement; die Seiten funktionieren ohne JavaScript.
 - **Admin-UI** (`/admin`) ist optional und nur bei `kb.admin.enabled=true` aktiv. Sie

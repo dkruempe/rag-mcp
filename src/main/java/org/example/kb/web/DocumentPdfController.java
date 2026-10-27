@@ -43,7 +43,7 @@ public class DocumentPdfController {
         this.blobs = blobs;
     }
 
-    @GetMapping(value = "/document/{docId}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @GetMapping("/document/{docId}/pdf")
     public ResponseEntity<Resource> pdf(@PathVariable("docId") String docId, WebRequest request) {
         Long id = parseId(docId);
         if (id == null) {
@@ -81,8 +81,7 @@ public class DocumentPdfController {
         return builder
                 .header(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL)
                 .header("X-Content-Type-Options", "nosniff")
-                .header("Cross-Origin-Resource-Policy", "same-origin")
-                .header("X-Frame-Options", "SAMEORIGIN");
+                .header("Cross-Origin-Resource-Policy", "same-origin");
     }
 
     private static ResponseEntity<Resource> notFound() {

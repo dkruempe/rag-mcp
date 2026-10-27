@@ -139,13 +139,17 @@ public final class DocumentPageRenderer {
                 .append("</header>\n");
     }
 
-    /** True when a raw PDF original can be linked for this document. */
+    /** True when a stored PDF original can be linked for this document. */
     private static boolean hasOriginalPdf(DocumentRecord document) {
+        if (document.rawPath() == null || document.rawPath().isBlank()) {
+            return false;
+        }
         String mime = document.mime() == null ? "" : document.mime().toLowerCase(Locale.ROOT);
         if (mime.contains("pdf")) {
             return true;
         }
-        return document.rawPath() != null && !document.rawPath().isBlank();
+        String uri = document.uri() == null ? "" : document.uri().toLowerCase(Locale.ROOT);
+        return uri.endsWith(".pdf");
     }
 
     private static void metaItem(StringBuilder html, String label, String value, boolean code) {

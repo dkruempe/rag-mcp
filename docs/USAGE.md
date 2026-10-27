@@ -289,7 +289,9 @@ java -jar target/kb.jar
 - Dashboard/Landeseite: `/` und `/dashboard`
 - Status: `/status`
 - Suche: `/search?q=lock%20table&product=db2`
-- Dokument: `/document/108#L3583-L3583` oder `/document/108?lines=L3583-L3583`
+- Dokument: `/document/108#L3583-L3583`, `/document/108?lines=L3583-L3583` oder exakt
+  `/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>`
+- Original-PDF: `/document/108/pdf#page=1764` (physische PDF-Seite; erhält Grafiken/Vektoren)
 
 Alle Seiten nutzen eine gemeinsame responsive Shell mit lokalem `/assets/app.css` und
 `/assets/app.js`, Light/Dark-Theme, Sticky-Header und mobiler Navigation. Die Website ist
@@ -298,10 +300,11 @@ progressive Enhancement (Theme, mobile Navigation, Copy-Buttons).
 
 Die Suche gruppiert Treffer je Dokument, zeigt Rank-Chips und die Query-Transparenz
 (original/expanded/mode/total/truncated) und kopiert die Zitation. Jeder Suchtreffer
-verlinkt auf die exakte Zeilenstelle und zeigt bei PDFs zusätzlich den Seitenbereich als
-`S. 1764-1764`; der Dokumentleser zeigt eine sticky Outline, Abschnitts-Cards und
-Seiten-/Zeilenbereiche, Anker `#Lx-Ly`, Prev/Next und löst `?lines=Lx-Ly` auch für
-Abschnitte jenseits des Token-Budgets auf.
+verlinkt auf den exakten Chunk (`?chunk=…`) und zeigt bei PDFs zusätzlich die physische
+Seite als Link auf das Original-PDF (`/document/{id}/pdf#page=N`). Der Dokumentleser
+zeigt eine sticky Outline, Abschnitts-Cards und Seiten-/Zeilenbereiche; `?lines=` bleibt
+als Fallback erhalten. Für exakte PDF-Seiten ist nach Parser-/Chunk-Änderungen ein
+Full-Rescan nötig.
 
 ## Clients verbinden
 
@@ -437,10 +440,12 @@ Ja, ohne `--kb.source` werden alle aktivierten Quellen verarbeitet. Der Digest s
 Zahlen.
 
 **Woher kommen die Zitate?**
-Aus `doc_id` und Zeilenbereich des Chunks. `kb_get_document` und
-`/document/{docId}#Lx-Ly` lösen sie auf. Bei PDFs liefert `kb_search` zusätzlich `pages`
-(`from`/`to`), die UI zeigt `S. x-y`. Eine v1-Datenbank wird beim Start automatisch auf
-Schema v2 migriert und aus `section` zurückgefüllt.
+Aus `doc_id`, Chunk-ID und Zeilenbereich des Chunks. `kb_get_document` und
+`/document/{docId}?chunk=<chunkId>#chunk-<chunkId>` lösen sie exakt auf; der Ziel-Chunk
+wird markiert. `?lines=` bleibt als Fallback kompatibel. Bei PDFs liefert `kb_search`
+zusätzlich `pages` (`from`/`to`); `/document/{docId}/pdf#page=N` öffnet die physische
+Originalseite mit erhaltener Struktur und Grafik. Eine v1-Datenbank wird beim Start
+automatisch auf Schema v2 migriert und aus `section` zurückgefüllt.
 
 **Kann ich die Suche ohne Server testen?**
 Ja: `--kb.mode=eval` gegen ein Golden-Set, `--kb.mode=preflight`/`preview` für Quellen.

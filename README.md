@@ -127,7 +127,7 @@ java -jar target/kb.jar --kb.mode=probe
 Danach:
 
 - UI: <http://127.0.0.1:8080/> (Dashboard als Landeseite, `/status`, `/dashboard`,
-  `/search`, `/document/{docId}`)
+  `/search`, `/document/{docId}`, Original-PDF unter `/document/{docId}/pdf#page=N`)
 - MCP: `http://127.0.0.1:8080/mcp`
 - Health: `http://127.0.0.1:8080/actuator/health`
 

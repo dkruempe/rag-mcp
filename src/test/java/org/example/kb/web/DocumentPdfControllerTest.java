@@ -67,8 +67,7 @@ class DocumentPdfControllerTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL,
                         "private, max-age=0, must-revalidate"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
-                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"))
-                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"));
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
     }
 
     @Test
