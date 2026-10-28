@@ -248,3 +248,61 @@ Empfohlene Reihenfolge: P0 komplett → P1.1/P1.2 → Messung → P1.3 → Messu
 3. Embedding-Modell: e5-base behalten (Spring-MRR-Tradeoff dokumentiert) oder separates
    Spring-Embedding — erst nach P1 neu bewerten, nicht als Vorabmaßnahme.
 4. Spring-Doku auf Releases pinnen: welche Versionen sind Support-Ziel (4.0.x, 6.0.x)?
+
+---
+
+## 9. Umsetzungsstand (2026-10-28)
+
+Alle Pakete umgesetzt, Tests grün (`mvn -B -ntp test`: **725 Tests**, 1 skipped), Matrix
+neu gemessen. Abweichungen vom ursprünglichen Plan sind begründet und unten aufgeführt.
+
+| Paket | Status | Ergebnis / Abweichung |
+|---|---|---|
+| P0.1 | ✅ | `kb.eval.ignore-product`; `questions-unscoped.yaml` (20 Fragen, beide Ressourcen-Pfade); `off-domain-probes.txt` (10 Sonden) |
+| P0.2 | ✅ | `total_matches` = erreichbare Treffer nach Doc-Cap, fensterunabhängig; neu `candidate_matches`; Paging endet sauber (`next_offset=null`) |
+| P0.3 | ✅ | Tests: `bm25TopHitSurvivesHybridFusion`, `hybridTotalMatchesMatchesReachableHits`, `pagingIsStableAndNonOverlapping` |
+| P1.1 | ✅ (angepasst) | Statt global 3.0: gefiltert 1.0 (IBM/Spring-Batch 5.0), **ungefiltert 3.0**. Global 3.0 drückte Spring-MRR 0,897 → 0,854 |
+| P1.2 | ✅ (angepasst) | Anker nur **ungefiltert** und nur wenn der Vektor-Zweig den BM25-Top-1 **nicht** bestätigt. Anker pro Dokument kostete Chunking-Recall 1,000 → 0,966 |
+| P1.3 | ✅ | `rrf-vector-weight-unscoped: 0.4`; ungefiltertes Spring-Hybrid 0,767/0,630 → **0,933/0,683** |
+| P1.4 | ✅ | `score_kind` + `similarity = 2·score − 1`; SEARCH.md erklärt `(1+cos)/2` |
+| P2.1 | ✅ | `Answerability` (Token-Abdeckung + Identifier-Anker), 10/10 Off-Domain `answerable=false`, MCP-Warnsatz + Vorschläge. Die Docker-Compose-Sonde wurde durch Ansible ersetzt — Docker Compose ist echte Spring-Boot-Doku |
+| P2.2 | ✅ | `deleteOrphans` + Prune in `rebuild-index`, `batch`, `doctor`; Lauf hat **63 614** Waisen entfernt, `orphaned_embeddings=0`, Coverage unverändert 34 791 |
+| P2.3 | ✅ (Config) | Spring-Beispiele auf `v4.0.9`/`v6.0.6`, Tag-Clone/Update getestet, `versions` in `kb_list_sources`/`kb_stats`, SOURCES.md. Re-Ingest bewusst nicht ausgeführt (DB ist autoritativ, Laufzeit-Instanz nutzt eigene Kopie) |
+| P3 | ✅ | SEARCH.md-Matrix (gefiltert/ungefiltert), `kb_search`-Beschreibung (Produkt setzen, `keyword` für Identifier, `answerable` prüfen) |
+
+### Messwerte nach dem Umbau (Top-10, Hybrid)
+
+| Korpus | gefiltert | ungefiltert | Gate |
+|---|---|---|---|
+| IBM 160 | 0,988/0,871 | 0,988/0,871 | ≥ 0,988/0,871 ✅ |
+| IBM Chunking 29 | 1,000/0,909 | 1,000/0,909 | ≥ 1,000/0,909 ✅ |
+| Spring 30 | 1,000/0,897 | 0,933/0,683 | ≥ 1,000/0,897 ✅ |
+| Spring Batch 22 | 1,000/0,854 | 0,864/0,660 | ≥ 1,000/0,854 ✅ |
+| Gemischt 20 | – | 0,850/0,628 | ≥ Keyword 0,750/0,575 ✅ |
+
+p95 Hybrid: IBM 83 ms (vorher 79), Chunking 110 ms (119), Spring 82 ms (81),
+Spring Batch 84 ms. Die MMR-Auswahl bis `MAX_RESULTS` kostet wenige Millisekunden, weil
+die Bodies bereits tokenisiert sind.
+
+### Verifiziert am laufenden MCP (Port 8090, Dev-Index)
+
+- `EXEC CICS LINK COMMAREA program` (ungefiltert): Gold-Chunk 335 378 wieder auf Rang 5,
+  `total_matches=15` / `candidate_matches=69` statt „69 gemeldet, 14 geliefert".
+- Paging `top_k=5`, Offsets 0/5/10 liefern disjunkte Seiten, Offset 30 endet mit
+  `returned=0`, `truncated=false`, `next_offset=null`.
+- `SQLCODE -803 duplicate key` → `answerable=true`, `answerability_reason=identifier_match`
+  (Code-Katalog druckt nur `-803`).
+- Off-Domain: 10/10 `answerable=false`.
+- `mode=vector`: `score_kind=lucene_cosine`, `similarity=0.859` bei `score=0.929`.
+
+### Offene Betriebsschritte (nicht im Repo ausführbar)
+
+1. **Deployment:** Die laufende Instanz nutzt einen eigenen `KB_HOME`-Stand. Neues
+   `target/kb.jar` ausrollen/Container neu starten, damit die Änderungen greifen.
+2. **Spring-Pinning anwenden:** `ref` in der Admin-UI auf `v4.0.9`/`v6.0.6` setzen und
+   `--kb.mode=batch --kb.source=<name> --kb.full-rescan=true` fahren (Befehle in
+   [SOURCES.md](SOURCES.md)).
+3. **IBM-Handbücher:** JCL Reference, CICS Messages & Codes, DB2 Utilities und COBOL
+   Language Reference liegen nicht im Repo und müssen als PDFs beschafft werden.
+4. **Embedding-Cache:** nach dem Deployment einmal `--kb.mode=doctor` laufen lassen
+   (räumt Waisen; auf dem Dev-Stand bereits geschehen).

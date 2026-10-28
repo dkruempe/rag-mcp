@@ -120,6 +120,30 @@ class AnswerabilityTest {
     }
 
     @Test
+    void identifierAnchoringAcceptsTheBareCodeFromACodeCatalogue() {
+        // Db2's code catalogue prints "-803", not "SQLCODE -803".
+        List<SearchHit> hits = List.of(hit(24L, "Db2 12 for z/OS: Codes",
+                "Part 1. SQL codes > Chapter 2. Error (-) SQL codes",
+                "-803  AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE THE INDEX "
+                        + "CONSTRAINS COLUMNS OF THE TABLE SO NO TWO ROWS CAN CONTAIN "
+                        + "DUPLICATE VALUES."));
+
+        Answerability.Verdict verdict = GATE.evaluate("SQLCODE -803 duplicate key", hits);
+
+        assertThat(verdict.identifierAnchored()).isTrue();
+        assertThat(verdict.answerable()).isTrue();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_IDENTIFIER_MATCH);
+    }
+
+    @Test
+    void phraseIdentifiersStillNeedALiteralMatch() {
+        List<SearchHit> hits = List.of(hit(25L, "CICS Guide", "CICS > LINK",
+                "The LINK command transfers control to another program."));
+
+        assertThat(GATE.evaluate("EXEC CICS XCTL COMMAREA", hits).identifierAnchored()).isFalse();
+    }
+
+    @Test
     void identifierAnchoringCollapsesWhitespaceInQueryAndHit() {
         List<SearchHit> hits = List.of(hit(23L, "Db2 Codes", "Db2 > SQL codes",
                 "SQLCODE\n   -803\nmeans duplicate key."));

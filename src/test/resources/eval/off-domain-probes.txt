@@ -12,5 +12,5 @@ How do I tune Postgres autovacuum thresholds per table?
 How does Terraform state locking work with a remote backend?
 How do I set up Apollo Federation across GraphQL subgraphs?
 How do I run blocking code from Python asyncio without stalling the event loop?
-How do I add a healthcheck to a Docker Compose service?
+How do I write an Ansible playbook with roles and handlers?
 How do I create a computed signal in Angular?

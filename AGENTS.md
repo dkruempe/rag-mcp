@@ -13,7 +13,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 675 tests
+mvn -B -ntp test                    # full suite; currently 725 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -41,6 +41,8 @@ mvn -B -ntp -DskipTests package     # jar only
   migration. `AUTO_SERVER=TRUE` fixes DB access only — Lucene still has one writer.
 - Lucene is derived and rebuildable with `--kb.mode=rebuild-index`; it is not a source
   of truth.
+- `doctor`, `rebuild-index` and a completed `batch` prune orphaned embedding-cache rows;
+  `kb_health` reports `orphaned_embeddings` (expected 0 afterwards).
 - `KbApplication` handles `init`, `connect`, `probe`, and `apply-import` before Spring.
   Pass `--kb.home=...` explicitly when using an extra YAML file: pre-Spring lock/log
   setup reads flags/`KB_HOME`, not YAML.
@@ -115,6 +117,14 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   heading/title anchors and BM25 weight.
 - Cross-encoder rerank is **off by default**; it is IBM/Spring-Batch-only, hybrid-only,
   top-N-only. Enabling it raises Spring Batch MRR but adds large latency.
+- Fusion is weighted per scope: product-filtered `rrf-bm25-weight=1.0` (IBM/Spring Batch
+  5.0), unfiltered `3.0` with `rrf-vector-weight-unscoped=0.4`. The lexical anchor only
+  applies unfiltered and only when the vector branch does not corroborate the BM25 top-1.
+- `total_matches` counts hits reachable after the per-document cap and is
+  window-independent; `candidate_matches` is the raw pre-cap count.
+- `kb_search` returns `answerable`/`confidence`/`answerability_reason`; off-corpus
+  questions must come back `answerable=false`. Do not replace it with a score threshold:
+  BM25, RRF and Lucene's `(1+cos)/2` are not comparable.
 - Eval sets exist identically in `src/main/resources/eval/` and
   `src/test/resources/eval/`. Update both when changing gold questions.
 - CLI eval takes a filesystem path and defaults to

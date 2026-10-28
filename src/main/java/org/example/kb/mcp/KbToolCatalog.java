@@ -120,8 +120,14 @@ public class KbToolCatalog {
                 .description("""
                         Search the local technical knowledge base (handbooks, manuals, internal docs).
                         Returns ranked evidence passages with line ranges. %s
-                        Start with one focused query; only call this tool again with a refined query if the
-                        first result set is insufficient. When total_matches exceeds returned, page with
+                        Set product when the question names a product (db2, cics, cobol, zos,
+                        spring-boot, spring-batch): scoped search is markedly more precise. Use
+                        mode=keyword for exact identifiers, error codes and command names; hybrid is
+                        the default for natural-language questions.
+                        Check answerable before trusting hits: when it is false the passages are
+                        unverified and usually belong to a different product. Start with one focused
+                        query; only call this tool again with a refined query if the first result set
+                        is insufficient. When total_matches exceeds returned, page with
                         offset=next_offset instead of rephrasing. Use kb_get_document with chunk_id to
                         read the exact passage behind a citation.
                         """.formatted(CITE))

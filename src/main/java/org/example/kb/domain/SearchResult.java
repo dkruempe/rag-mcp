@@ -65,6 +65,18 @@ public record SearchResult(
                 retrievedAt, totalMatches);
     }
 
+    /**
+     * Compatibility constructor for callers that ran the answerability gate
+     * before {@code candidateMatches} was reported.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, double confidence, boolean answerable,
+            String answerabilityReason) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, totalMatches, confidence, answerable, answerabilityReason);
+    }
+
     public SearchResult {
         hits = List.copyOf(hits);
         mode = mode == null ? "keyword" : mode;

@@ -48,6 +48,8 @@ public final class Answerability {
     private static final Pattern TOKEN_PARTS = Pattern.compile("[._#-]+");
     private static final Pattern WORD_SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    /** Code-like token: {@code -803}, {@code 42703}, {@code DFHAC2206}, {@code CODE-803}. */
+    private static final Pattern CODE_PATTERN = Pattern.compile("[-+]?[A-Za-z]*\\d[A-Za-z0-9]*");
 
     /**
      * Small EN+DE function-word set. Only words that carry no retrieval signal
@@ -248,8 +250,32 @@ public final class Answerability {
             if (!needle.isEmpty() && haystack.contains(needle)) {
                 return true;
             }
+            // Code catalogues print the bare code ("-803") while the question
+            // says "SQLCODE -803"; the generic prefix is not in the passage.
+            String code = distinctiveCode(needle);
+            if (code != null && haystack.contains(code)) {
+                return true;
+            }
         }
         return false;
+    }
+
+    /**
+     * The code part of an identifier: {@code sqlcode -803 -> -803},
+     * {@code sqlstate 42703 -> 42703}, {@code DFHAC2206 -> dfhac2206}. Returns
+     * null for pure phrases such as {@code exec cics link}, so those still need
+     * a literal match.
+     */
+    static String distinctiveCode(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            return null;
+        }
+        for (String token : identifier.split("\\s+")) {
+            if (token.length() >= 3 && CODE_PATTERN.matcher(token).matches()) {
+                return token;
+            }
+        }
+        return null;
     }
 
     private static String normalizeWhitespace(String value) {

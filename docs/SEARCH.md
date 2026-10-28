@@ -57,13 +57,28 @@ Query
 - Query-Präfix `query: `, Passagen `passage: `; Vektoren mean-gepoolt und L2-normalisiert.
 - Cache in Derby, Schlüssel `(chunk_hash, model)`. Heading-Vektoren: `model` mit Suffix
   `#heading`.
+- **Scores:** Lucene meldet COSINE als `(1 + cos) / 2`; ein Wert von 0,92 ist also
+  cos ≈ 0,84. `kb_search` weist deshalb `score_kind` (`bm25`, `rrf`, `lucene_cosine`) und
+  für Vektortreffer zusätzlich `similarity = 2·score − 1` aus. Die Kosinus-Bänder des
+  Korpus liegen bei 0,82–0,86, ein absoluter Schwellwert ist darauf nicht möglich.
+- **Ungefilterte KNN:** Ohne Produktfilter dominieren lange, generische PDF-Chunks die
+  Nachbarschaft (mean-pooled, nahe am Korpus-Zentroid). Der Vektor-Zweig wird dort auf
+  `w=0.4` gedämpft; `mode=vector` bleibt ein Diagnosewerkzeug, kein Default.
 - Ohne Modell bleibt `keyword` die stabile Baseline.
 
 ### Fusion und Reranking
 
-- **RRF:** `score = Σ w_i / (60 + rank_i)`; Default `w=1.0`, BM25 `w=5.0` für IBM.
-  Bei Gleichstand bleibt die BM25-Reihenfolge vor der Vektor-Reihenfolge; Chunk-IDs sind
-  kein Relevanzsignal.
+- **RRF:** `score = Σ w_i / (60 + rank_i)`. Produktgebunden gilt `w_bm25=1.0`
+  (IBM und `spring-batch` 5.0), ungefiltert `w_bm25=3.0` und `w_vector=0.4`. Der Grund:
+  ein Treffer in beiden Listen sammelt zwei Terme und schlägt sonst jeden reinen
+  BM25-Treffer; der lexikalisch beste Chunk verschwände hinter Vektorrauschen. Bei
+  Gleichstand bleibt die BM25-Reihenfolge vor der Vektor-Reihenfolge; Chunk-IDs sind kein
+  Relevanzsignal.
+- **Lexikalischer Anker:** Der BM25-Top-1-Chunk bleibt vom Doc-Cap ausgenommen, aber nur
+  wenn die Anfrage **ungefiltert** ist und der Vektor-Zweig ihn **nicht** bestätigt. Genau
+  dieser Fall (BM25-only, in beiden Listen nicht vorhanden) wurde vorher vom Cap
+  verdrängt. Ein Anker pro Dokument hat die Chunking-Recall von 1,000 auf 0,966 gedrückt
+  und wurde deshalb verworfen.
 - **Heading-Token-Rerank:** `score *= 1 + |Query ∩ Heading| / |Query|`, IBM-only,
   englisch gestemmt, Identifier-Queries unverändert.
 - **Heading-Vektor-Rerank:** Kosinus Query ↔ gespeicherter Heading-Vektor, **pro Dokument**
@@ -77,7 +92,12 @@ Query
   bleiben per BM25 auffindbar, erhalten aber keinen Body-/Heading-Vektor. Ihr Mini-Embedding
   ist sonst zu fast jeder Query ähnlich und verdrängt per RRF den korrekten BM25-Treffer.
 - **MMR:** `λ=0.9`, Relevanz aus dem Fusions-Score, Ähnlichkeit als Jaccard der Body-Token,
-  Doc-Cap 2 (IBM produktbezogen 4). `λ=1.0` schaltet die Diversität ab.
+  Doc-Cap 2 (IBM produktbezogen 4). `λ=1.0` schaltet die Diversität ab. Die Auswahl läuft
+  bis `MAX_RESULTS` (200), damit `total_matches` fensterunabhängig ist; Snippets werden nur
+  für das angeforderte Fenster erzeugt.
+- **Trefferzahlen:** `total_matches` zählt die nach dem Doc-Cap **erreichbaren** Treffer
+  (fensterunabhängig), `candidate_matches` die Rohtreffer vor dem Cap. Nur so bedeutet
+  `offset + returned < total_matches` zuverlässig "es gibt eine weitere Seite".
 
 ### Zitate
 
@@ -102,6 +122,24 @@ markiert den zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei
 `/document/{docId}/pdf/view?page=N` die Originalseite mit allen Grafiken und Vektoren
 im seitenweisen Viewer; das vollständige PDF bleibt unter `/document/{docId}/pdf`
 erreichbar. `pages` im Suchtreffer ist die physische PDF-Seite.
+
+## Antwortbarkeit
+
+`kb_search` liefert `answerable`, `confidence` und `answerability_reason`
+(`no_match`, `identifier_match`, `confident`, `low_coverage`). Das Signal nutzt bewusst
+keine Scores (BM25, RRF und Kosinus sind nicht vergleichbar), sondern die Abdeckung der
+Query-Inhaltstoken in `title + heading_path + snippet`:
+
+```
+confidence = 0.6 · Abdeckung(Top-1) + 0.4 · Abdeckung(Top-5)
+answerable = identifier_anchored || confidence >= 0.55
+```
+
+Ein exakter Identifier im Top-Treffer (`SQLCODE -803`, `DFHAC2206`, `EXEC CICS LINK`)
+überstimmt die Abdeckung; Code-Kataloge, die nur `-803` drucken, zählen ebenfalls als
+Anker. Bei `answerable=false` beginnt der MCP-Text mit einem Warnsatz und nennt
+Korrekturvorschläge. Off-Corpus-Fragen (Kubernetes, Kafka, React, …) werden damit als
+nicht beantwortbar markiert, obwohl BM25 weiterhin Treffer liefert.
 
 ## Filter
 
@@ -208,6 +246,25 @@ enthält zusätzlich `heading-vector-boost=14.0` (vorher 3,0):
 | Chunking-Set | 29 | **1,000** | **0,909** | 81 ms | 118 ms |
 | Spring 30 | 30 | **1,000** | **0,897** | 60 ms | 79 ms |
 | Spring Batch 22 | 22 | **1,000** | **0,854** | 62 ms | 95 ms |
+
+#### Gefiltert vs. ungefiltert (MCP-Default)
+
+Der MCP-Default ruft `kb_search` **ohne** `product` auf. Diese Matrix trennt beide Pfade
+(`--kb.eval.ignore-product=true` misst denselben Fragenkatalog ohne Produktfilter):
+
+| Korpus | Modus | gefiltert | ungefiltert |
+|---|---|---|---|
+| IBM 160 | hybrid | 0,988/0,871 | 0,988/0,871 |
+| IBM Chunking 29 | hybrid | 1,000/0,909 | 1,000/0,909 |
+| Spring 30 | hybrid | 1,000/0,897 | 0,933/0,683 |
+| Spring Batch 22 | hybrid | 1,000/0,854 | 0,864/0,660 |
+| Gemischt 20 (`questions-unscoped`) | hybrid | – | 0,850/0,628 |
+| Gemischt 20 | keyword | – | 0,750/0,575 |
+
+Vor dem Umbau lag ungefiltertes Hybrid bei Spring bei 0,767/0,630 und bei Spring Batch bei
+0,864/0,617; ungefiltertes `vector` bei Spring bei 0,300/0,222. Keyword bleibt für
+Identifier die präziseste Einzelabfrage (IBM 0,906/0,751, Spring 0,967/0,814 gefiltert),
+Hybrid ist aber jetzt auch ungefiltert die bessere Default-Wahl.
 
 Die p50/p95-Werte sind Mediane aus 3 Läufen (IBM/Chunking) bzw. 2 Läufen
 (Spring/Spring Batch) auf demselben Host und derselben Indexkopie, interleaved gegen den

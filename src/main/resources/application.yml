@@ -23,10 +23,13 @@ kb:
     # 0 disables the cache.
     query-cache-size: ${KB_SEARCH_QUERY_CACHE_SIZE:256}
     rrf-k: 60
-    # BM25 dominates the fusion: a BM25-only rank-1 hit must outrank every
-    # vector-only candidate, otherwise hybrid silently drops the lexically
-    # strongest chunk. IBM products override this with 5.0.
-    rrf-bm25-weight: 3.0
+    # BM25 weight for product-scoped requests. IBM products and spring-batch
+    # override this with 5.0.
+    rrf-bm25-weight: 1.0
+    # BM25 weight when no product filter is set: a BM25-only rank-1 hit must
+    # outrank every vector-only candidate, otherwise unscoped hybrid silently
+    # drops the lexically strongest chunk.
+    rrf-bm25-weight-unscoped: 3.0
     # Vector weight for product-scoped requests. Scoping removes the generic
     # PDF neighbourhood, so the semantic branch is trusted as an equal partner.
     rrf-vector-weight: 1.0

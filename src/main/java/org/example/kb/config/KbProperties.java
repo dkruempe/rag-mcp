@@ -297,12 +297,17 @@ public class KbProperties {
         private int queryCacheSize = 256;
         private int rrfK = 60;
         /**
-         * BM25 weight of the reciprocal rank fusion. The default 3.0 keeps the
-         * lexically strongest hits ahead of vector-only candidates: a BM25-only
-         * rank 1 scores higher than any vector-only hit, so the BM25 top-1
-         * survives fusion. IBM products override this with 5.0.
+         * BM25 weight of the reciprocal rank fusion for product-scoped requests.
+         * The default 1.0 keeps the tuned IBM/Spring balance; IBM products and
+         * spring-batch override it with 5.0.
          */
-        private double rrfBm25Weight = 3.0;
+        private double rrfBm25Weight = 1.0;
+        /**
+         * BM25 weight of the fusion when the request has no product filter.
+         * Unscoped fusion must not let a vector-only hit outrank the lexically
+         * strongest chunk, so BM25 is weighted 3.0 there.
+         */
+        private double rrfBm25WeightUnscoped = 3.0;
         /** Vector weight of the fusion for product-scoped requests. */
         private double rrfVectorWeight = 1.0;
         /**
@@ -396,6 +401,14 @@ public class KbProperties {
 
         public void setHeadingVectorBoost(double headingVectorBoost) {
             this.headingVectorBoost = headingVectorBoost;
+        }
+
+        public double getRrfBm25WeightUnscoped() {
+            return rrfBm25WeightUnscoped;
+        }
+
+        public void setRrfBm25WeightUnscoped(double rrfBm25WeightUnscoped) {
+            this.rrfBm25WeightUnscoped = rrfBm25WeightUnscoped;
         }
 
         public Map<String, Double> getRrfBm25Weights() {

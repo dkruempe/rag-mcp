@@ -323,18 +323,10 @@ public class LuceneSearchIndex implements SearchIndex {
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Candidate> byChunkId = new LinkedHashMap<>();
         List<Long> bm25Order = new ArrayList<>();
-        // The best BM25 chunk of a document is its lexical anchor. It must not
-        // be blocked by the per-document cap just because higher-fused sibling
-        // chunks already filled the document's budget.
-        Set<Long> anchorChunks = new HashSet<>();
-        Set<Long> anchoredDocuments = new HashSet<>();
         for (ScoreDoc scoreDoc : bm25.scoreDocs) {
             Candidate candidate = candidate(storedFields, scoreDoc, bm25Query);
             if (byChunkId.putIfAbsent(candidate.chunkId(), candidate) == null) {
                 bm25Order.add(candidate.chunkId());
-                if (anchoredDocuments.add(candidate.docId())) {
-                    anchorChunks.add(candidate.chunkId());
-                }
             }
         }
         List<Long> vectorOrder = new ArrayList<>();
@@ -352,6 +344,20 @@ public class LuceneSearchIndex implements SearchIndex {
             byChunkId.putIfAbsent(candidate.chunkId(), candidate);
             vectorOrder.add(candidate.chunkId());
         }
+
+        // Lexical anchor: the strongest BM25 chunk that the vector branch does
+        // not corroborate. Such a chunk is exactly the one RRF under-rates (it
+        // collects only the BM25 term) and the per-document cap then evicts, so
+        // the lexically best evidence of a query disappears from hybrid. A BM25
+        // top-1 that the vector branch also found needs no protection, and
+        // anchoring every document displaces section hits (chunking 1.000 ->
+        // 0.966), so only this single unconfirmed hit is exempt from the cap.
+        boolean unscoped = request.product() == null || request.product().isBlank();
+        Set<Long> vectorChunks = new HashSet<>(vectorOrder);
+        Set<Long> anchorChunks = unscoped && !bm25Order.isEmpty()
+                && !vectorChunks.contains(bm25Order.get(0))
+                        ? Set.of(bm25Order.get(0))
+                        : Set.of();
 
         // The heading signals were tuned on IBM manuals. Applying them to a
         // mixed-product query gives IBM candidates a boost that Spring pages
@@ -568,14 +574,12 @@ public class LuceneSearchIndex implements SearchIndex {
     }
 
     private double bm25Weight(SearchRequest request) {
-        if (request.product() != null && !request.product().isBlank()) {
-            Double perProduct = properties.getSearch().getRrfBm25Weights()
-                    .get(request.product().strip().toLowerCase(Locale.ROOT));
-            if (perProduct != null) {
-                return perProduct;
-            }
+        if (request.product() == null || request.product().isBlank()) {
+            return properties.getSearch().getRrfBm25WeightUnscoped();
         }
-        return properties.getSearch().getRrfBm25Weight();
+        Double perProduct = properties.getSearch().getRrfBm25Weights()
+                .get(request.product().strip().toLowerCase(Locale.ROOT));
+        return perProduct != null ? perProduct : properties.getSearch().getRrfBm25Weight();
     }
 
     /**
