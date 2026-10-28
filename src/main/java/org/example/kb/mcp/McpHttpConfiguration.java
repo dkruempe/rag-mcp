@@ -67,9 +67,13 @@ public class McpHttpConfiguration {
     private static String instructions() {
         return """
                 Local knowledge base for technical documentation and internal handbooks.
-                Call kb_search before answering a technical question, then verify the best hit with
-                kb_get_document. Base every answer on the returned evidence and cite it as
-                [doc_id:Lx-Ly]. Do not invent identifiers, commands or configuration keys.
+                Call kb_search before answering a technical question. If total_matches exceeds
+                returned, page with offset=next_offset instead of rewording the query.
+                Verify and expand the best hit with kb_get_document using chunk_id (or the
+                citation lines); honor its truncated / next_section_ordinal fields instead of
+                assuming you saw the whole document. Base every answer on the returned evidence
+                and cite it as [doc_id:Lx-Ly]. Do not invent identifiers, commands or
+                configuration keys.
                 """;
     }
 }

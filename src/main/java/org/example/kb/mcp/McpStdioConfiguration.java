@@ -27,7 +27,9 @@ public class McpStdioConfiguration {
                 .serverInfo("kb", "0.1.0")
                 .instructions("""
                         Local knowledge base. Cite every claim as [doc_id:Lx-Ly].
-                        Use kb_search first, then kb_get_document to verify.
+                        Use kb_search first; page with offset=next_offset when total_matches
+                        exceeds returned. Resolve citations with kb_get_document using chunk_id
+                        or lines, and honor truncated / next_section_ordinal.
                         """)
                 .requestTimeout(Duration.ofSeconds(properties.getMcp().getRequestTimeoutSeconds()))
                 .tools(tools.toolSpecifications())

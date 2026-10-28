@@ -2,6 +2,9 @@ package org.example.kb.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -43,17 +46,19 @@ class KbToolCatalogContractTest {
     private static final String SNIPPET_WITHOUT_TERMS = "Unrelated passage without matching words.";
 
     private SearchService searchService;
+    private DocumentService documentService;
     private StatsService statsService;
     private SourceRepository sourceRepository;
+    private RuntimeStatusService runtimeStatus;
     private KbToolCatalog catalog;
 
     @BeforeEach
     void setUp() {
         searchService = mock(SearchService.class);
-        DocumentService documentService = mock(DocumentService.class);
+        documentService = mock(DocumentService.class);
         statsService = mock(StatsService.class);
         sourceRepository = mock(SourceRepository.class);
-        RuntimeStatusService runtimeStatus = mock(RuntimeStatusService.class);
+        runtimeStatus = mock(RuntimeStatusService.class);
 
         when(searchService.search(any())).thenReturn(new SearchResult(
                 "LOCK TABLE",
@@ -66,8 +71,10 @@ class KbToolCatalogContractTest {
                 "keyword",
                 Instant.parse("2026-10-24T10:00:00Z")));
 
-        when(documentService.get(42L, null, 2000)).thenReturn(java.util.Optional.of(documentDetail()));
-        when(documentService.get(999L, null, 2000)).thenReturn(java.util.Optional.empty());
+        when(documentService.read(eq(42L), any(), any(), any(), any(), anyInt(), anyBoolean()))
+                .thenReturn(java.util.Optional.of(documentRead()));
+        when(documentService.read(eq(999L), any(), any(), any(), any(), anyInt(), anyBoolean()))
+                .thenReturn(java.util.Optional.empty());
 
         when(statsService.stats()).thenReturn(new StatsService.KbStats(
                 1, 1, 1, 0, 0, Instant.EPOCH, Instant.EPOCH, 0, 0, "none", false, List.of()));
@@ -101,11 +108,12 @@ class KbToolCatalogContractTest {
         assertThat(structured.get("mode")).isEqualTo("keyword");
         assertThat(asMap(structured.get("filters")))
                 .containsEntry("product", null)
+                .containsEntry("version", null)
                 .containsEntry("lang", null)
                 .containsEntry("license_tag", null);
         assertThat(strings(structured, "matched_identifiers")).isEmpty();
-        // Offset pagination for kb_search is deliberately not implemented (PLAN.md §8).
-        assertThat(structured).doesNotContainKey("next_cursor");
+        assertThat(structured).containsEntry("offset", 0);
+        assertThat(structured).containsEntry("next_offset", null);
         assertThat(structured).doesNotContainKey("zero_hit_reason");
 
         List<?> hits = (List<?>) structured.get("hits");
@@ -152,12 +160,15 @@ class KbToolCatalogContractTest {
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
-        assertThat(structured).containsKeys("doc_id", "title", "uri", "status", "sections");
+        assertThat(structured).containsKeys("doc_id", "title", "uri", "status", "sections",
+                "truncated", "next_section_ordinal", "total_sections", "returned_chunks",
+                "total_chunks");
         assertThat(structured.get("doc_id")).isEqualTo(42L);
+        assertThat(structured.get("truncated")).isEqualTo(false);
         List<?> sections = (List<?>) structured.get("sections");
         assertThat(sections).hasSize(1);
         Map<String, Object> section = asMap(sections.get(0));
-        assertThat(section).containsKeys("ordinal", "level", "heading_path", "chunks");
+        assertThat(section).containsKeys("ordinal", "level", "heading_path", "chunk_ids", "chunks");
         List<?> chunks = (List<?>) section.get("chunks");
         assertThat(chunks).hasSize(1);
         assertThat(asMap(asMap(chunks.get(0)).get("lines")))
@@ -249,9 +260,122 @@ class KbToolCatalogContractTest {
         assertThat(call("kb_get_document", Map.of()).isError()).isTrue();
         assertThat(call("kb_get_document", Map.of("doc_id", 999)).isError()).isTrue();
         assertThat(call("kb_get_document", Map.of("doc_id", "abc")).isError()).isTrue();
+        assertThat(call("kb_get_document", Map.of("doc_id", 42, "lines", "not-lines")).isError())
+                .isTrue();
+        assertThat(call("kb_get_document", Map.of("doc_id", 42, "lines", "L58-L42")).isError())
+                .isTrue();
         assertThat(call("kb_list_sources", Map.of("limit", 0)).isError()).isTrue();
         assertThat(call("kb_list_sources", Map.of("limit", 201)).isError()).isTrue();
         assertThat(call("kb_list_sources", Map.of("cursor", "not-a-cursor")).isError()).isTrue();
+    }
+
+    @Test
+    void searchPageEchoesOffsetAndNextOffset() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(hit(121L, 42L, 42, 58, SNIPPET)),
+                89, 1, true, 20, "keyword", Instant.parse("2026-10-24T10:00:00Z")));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "LOCK TABLE", "mode", "keyword", "top_k", 1, "offset", 20,
+                "version", "11.5"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("offset", 20).containsEntry("next_offset", 21);
+        assertThat(structured).containsEntry("total_matches", 89L);
+        assertThat(asMap(structured.get("filters"))).containsEntry("version", "11.5");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Next offset: 21");
+    }
+
+    @Test
+    void searchWithoutHighlightsOmitsCharacterSpans() {
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "LOCK TABLE", "mode", "keyword", "include_highlights", false));
+
+        assertThat(result.isError()).isFalse();
+        List<?> hits = (List<?>) structured(result).get("hits");
+        assertThat(asMap(hits.get(0))).doesNotContainKey("highlight_spans");
+    }
+
+    @Test
+    void getDocumentResolvesCitedChunkAndReportsTruncation() {
+        DocumentService.DocumentRead focused = documentRead(true, 4);
+        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focused));
+
+        McpSchema.CallToolResult result = call("kb_get_document", Map.of(
+                "doc_id", 42, "chunk_id", 101, "include_neighbors", true, "max_tokens", 400));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("focus_chunk_id", 101L);
+        assertThat(structured).containsEntry("truncated", true);
+        assertThat(structured).containsEntry("next_section_ordinal", 4);
+        List<?> sections = (List<?>) structured.get("sections");
+        assertThat((List<Long>) asMap(sections.get(0)).get("chunk_ids")).containsExactly(101L);
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("TRUNCATED").contains("Next section: 4")
+                .contains("[chunk 101]");
+    }
+
+    @Test
+    void getDocumentResolvesLineRangeWhenChunkIdIsUnknown() {
+        when(documentService.read(eq(42L), any(), eq(null), eq(42), eq(58), anyInt(), eq(false)))
+                .thenReturn(java.util.Optional.of(documentRead(false, null)));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "lines", "L42-L58"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("truncated", false);
+        assertThat(structured).containsEntry("next_section_ordinal", null);
+    }
+
+    @Test
+    void healthShowsEmbeddingCoverageAndStaleRows() {
+        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
+                RuntimeStatus.Status.READY, List.of(), "none",
+                Map.of("chunks", 34791L, "embedded_chunks", 98360L,
+                        "embedded_coverage", 34791L, "orphaned_embeddings", 63569L)));
+
+        McpSchema.CallToolResult result = call("kb_health", Map.of());
+
+        assertThat(result.isError()).isFalse();
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("Embedding cache: 98360 rows")
+                .contains("34791/34791 chunks covered")
+                .contains("63569 stale rows");
+        Map<String, Object> details = asMap(structured(result).get("details"));
+        assertThat(details).containsEntry("embedded_coverage", 34791L);
+    }
+
+    @Test
+    void adminSurfaceAddsReadOnlyIngestStatusTool() {
+        AdminIngestService admin = mock(AdminIngestService.class);
+        when(admin.isEnabled()).thenReturn(true);
+        when(admin.status(null)).thenReturn(new AdminIngestService.IngestStatus(
+                77L, "COMPLETED", "ibm-zos", false,
+                Instant.parse("2026-10-24T10:00:00Z"),
+                Instant.parse("2026-10-24T10:02:00Z"), "COMPLETED", 120, 118, 120_000L));
+        KbToolCatalog adminCatalog = new KbToolCatalog(searchService, documentService,
+                statsService, sourceRepository, mock(RuntimeStatusService.class),
+                Optional.of(admin));
+
+        McpServerFeatures.SyncToolSpecification spec = adminCatalog.toolSpecifications().stream()
+                .filter(candidate -> candidate.tool().name().equals("kb_ingest_status"))
+                .findFirst().orElseThrow();
+        assertThat(spec.tool().annotations().readOnlyHint()).isTrue();
+        assertThat(spec.tool().annotations().idempotentHint()).isTrue();
+
+        McpSchema.CallToolResult result = spec.callHandler().apply(null,
+                new McpSchema.CallToolRequest("kb_ingest_status", Map.of(), null));
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("execution_id", 77L)
+                .containsEntry("status", "COMPLETED")
+                .containsEntry("write_count", 118L);
     }
 
     @Test
@@ -271,7 +395,15 @@ class KbToolCatalogContractTest {
 
         Map<String, Object> searchProperties = asMap(searchSchema.get("properties"));
         assertThat(searchProperties).containsKeys("product", "lang", "license_tag", "mode",
-                "max_snippet_tokens");
+                "version", "offset", "include_highlights", "max_snippet_tokens");
+        assertThat(asMap(searchProperties.get("offset")))
+                .containsEntry("minimum", 0).containsEntry("maximum", 180);
+
+        Map<String, Object> documentSchema = spec("kb_get_document").tool().inputSchema();
+        assertThat(documentSchema.get("required")).isEqualTo(List.of("doc_id"));
+        assertThat(asMap(documentSchema.get("properties")))
+                .containsKeys("chunk_id", "lines", "section_ordinal", "include_neighbors",
+                        "max_tokens");
     }
 
     @Test
@@ -353,6 +485,20 @@ class KbToolCatalogContractTest {
         return new SearchHit(chunkId, docId, "LOCK TABLE", "https://example.test/lock",
                 "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL",
                 0.5, snippet, lineStart, lineEnd, pageFrom, pageTo);
+    }
+
+    private static DocumentService.DocumentRead documentRead() {
+        return documentRead(false, null);
+    }
+
+    private static DocumentService.DocumentRead documentRead(boolean truncated, Integer nextSection) {
+        DocumentService.DocumentDetail detail = documentDetail();
+        SectionRecord section = detail.sections().get(0).section();
+        List<ChunkRecord> chunks = detail.sections().get(0).chunks();
+        int totalChunks = chunks.size();
+        return new DocumentService.DocumentRead(detail.document(), detail.sections(),
+                truncated, nextSection, 1, chunks.size(), totalChunks,
+                truncated ? chunks.get(0) : null, List.of());
     }
 
     private static DocumentService.DocumentDetail documentDetail() {

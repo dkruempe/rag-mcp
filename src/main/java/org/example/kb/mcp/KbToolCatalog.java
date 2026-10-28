@@ -41,6 +41,11 @@ public class KbToolCatalog {
 
     private static final String CITE = "Cite every claim as [doc_id:Lx-Ly].";
 
+    /** Sentinel returned by {@link #parseLines(String)} for malformed input. */
+    private static final Integer[] INVALID_LINES = new Integer[0];
+    private static final java.util.regex.Pattern LINES = java.util.regex.Pattern.compile(
+            "(?i)^\\s*L?(\\d{1,9})\\s*-\\s*L?(\\d{1,9})\\s*$");
+
     private final SearchService searchService;
     private final DocumentService documentService;
     private final StatsService statsService;
@@ -65,6 +70,9 @@ public class KbToolCatalog {
         adminIngest.filter(AdminIngestService::isEnabled)
                 .map(this::ingestTool)
                 .ifPresent(tools::add);
+        adminIngest.filter(AdminIngestService::isEnabled)
+                .map(this::ingestStatusTool)
+                .ifPresent(tools::add);
         return List.copyOf(tools);
     }
 
@@ -85,6 +93,14 @@ public class KbToolCatalog {
                 "enum", List.of("en", "de"))));
         properties.put("license_tag", property("string",
                 "Optional license filter, e.g. APACHE2, IBM_INTERNAL, COMPANY_INTERNAL."));
+        properties.put("version", property("string",
+                "Optional product documentation version filter, e.g. 6.0. Exact match on the "
+                        + "hit's version field."));
+        properties.put("offset", property("integer",
+                "Skip this many ranked hits to page through a large result set. Pass "
+                        + "next_offset from a previous response (0-180).", 0, 180, 0));
+        properties.put("include_highlights", booleanProperty(
+                "Include character-level highlight_spans per hit. Disable to reduce payload.", true));
         properties.put("max_snippet_tokens", property("integer", "Snippet budget per hit.", 40, 1000, 300));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_search", schema(properties, List.of("query")))
@@ -93,7 +109,9 @@ public class KbToolCatalog {
                         Search the local technical knowledge base (handbooks, manuals, internal docs).
                         Returns ranked evidence passages with line ranges. %s
                         Start with one focused query; only call this tool again with a refined query if the
-                        first result set is insufficient. Use kb_get_document to expand a promising hit.
+                        first result set is insufficient. When total_matches exceeds returned, page with
+                        offset=next_offset instead of rephrasing. Use kb_get_document with chunk_id to
+                        read the exact passage behind a citation.
                         """.formatted(CITE))
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -113,10 +131,14 @@ public class KbToolCatalog {
                             stringArg(args, "product"),
                             stringArg(args, "lang"),
                             stringArg(args, "license_tag"),
-                            intArg(args, "max_snippet_tokens", 300));
+                            intArg(args, "max_snippet_tokens", 300),
+                            intArg(args, "offset", 0),
+                            stringArg(args, "version"));
+                    boolean includeHighlights = booleanArg(args, "include_highlights", true);
                     SearchResult result = searchService.search(searchRequest);
                     ZeroHitDiagnosis diagnosis = null;
-                    Map<String, Object> structured = searchStructured(result, searchRequest, query);
+                    Map<String, Object> structured = searchStructured(result, searchRequest, query,
+                            includeHighlights);
                     if (result.hits().isEmpty()) {
                         diagnosis = ZeroHitDiagnosis.diagnose(
                                 statsService.stats().documents(), searchRequest);
@@ -131,14 +153,27 @@ public class KbToolCatalog {
     private McpServerFeatures.SyncToolSpecification getDocumentTool() {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("doc_id", property("integer", "Document id from a kb_search hit."));
+        properties.put("chunk_id", property("integer",
+                "Chunk id from a kb_search hit (the hit id). Returns exactly that cited passage "
+                        + "plus optional neighbours; use this to resolve [doc_id:Lx-Ly]."));
+        properties.put("lines", property("string",
+                "Line range from a citation (\"L10889-L10896\" or \"10889-10896\"). Resolves the "
+                        + "chunk that contains those lines when the chunk id is unknown."));
         properties.put("section_ordinal", property("integer", "Optional section ordinal to narrow the result."));
+        properties.put("include_neighbors", booleanProperty(
+                "With chunk_id/lines: also return adjacent chunks of the same document while the "
+                        + "token budget allows.", false));
         properties.put("max_tokens", property("integer", "Text budget for the returned document.", 100, 20000, 2000));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
                 .title("Read a knowledge base document")
                 .description("""
-                        Return the stored text of a document, with section headings and line ranges.
-                        Use after kb_search to verify a statement before answering. %s
+                        Return stored document text with section headings, chunk ids and line ranges.
+                        Pass chunk_id (or lines) from a kb_search hit to get the exact passage behind a
+                        citation, even when it sits far beyond the token budget. %s
+                        The response always states whether the text was truncated and which section
+                        comes next (next_section_ordinal); follow it instead of assuming the document
+                        ended.
                         """.formatted(CITE))
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -152,11 +187,21 @@ public class KbToolCatalog {
                         return error("doc_id is required");
                     }
                     Integer sectionOrdinal = intArgOrNull(args, "section_ordinal");
+                    Long chunkId = longArg(args, "chunk_id");
+                    Integer[] lines = parseLines(stringArg(args, "lines"));
+                    if (lines == INVALID_LINES) {
+                        return error("lines must look like \"L10889-L10896\" or \"10889-10896\"");
+                    }
                     int maxTokens = intArg(args, "max_tokens", 2000);
-                    Optional<DocumentService.DocumentDetail> detail = documentService.get(
-                            docId, sectionOrdinal, maxTokens);
+                    boolean includeNeighbors = booleanArg(args, "include_neighbors", false);
+                    Optional<DocumentService.DocumentRead> detail = documentService.read(
+                            docId, sectionOrdinal, chunkId,
+                            lines == null ? null : lines[0],
+                            lines == null ? null : lines[1],
+                            maxTokens, includeNeighbors);
                     if (detail.isEmpty()) {
-                        return error("No document with id " + docId);
+                        String reason = chunkId == null ? "" : " or chunk " + chunkId;
+                        return error("No document " + docId + reason + " found");
                     }
                     return success(documentText(detail.get()), documentStructured(detail.get()));
                 })
@@ -243,7 +288,7 @@ public class KbToolCatalog {
                             Derby revision: %d
                             Lucene generation: %d
                             Indexed at: %s
-                            Embeddings: %d (%s, available=%s)
+                            Embedding cache rows: %d (%s, available=%s; coverage in kb_health)
                             Sources: %d
                             """.formatted(stats.documents(), stats.chunks(), stats.indexedChunks(),
                             stats.derbyRev(), stats.luceneGen(), stats.indexedAt(),
@@ -270,8 +315,9 @@ public class KbToolCatalog {
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_health", schema(new LinkedHashMap<>(), List.of()))
                 .title("Knowledge base runtime status")
                 .description("""
-                        Return whether the knowledge base is ready to answer: Derby and Lucene
-                        consistency, index lag, reasons and the next step. Read-only; no query.
+                        Return whether the knowledge base is ready to answer: Derby/Lucene consistency,
+                        embedding-cache consistency, index lag, reasons and the next step.
+                        Read-only; no query.
                         """)
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -289,6 +335,7 @@ public class KbToolCatalog {
                         status.reasons().forEach(reason -> text.append("- ").append(reason).append("\n"));
                     }
                     text.append("Next step: ").append(status.nextStep()).append("\n");
+                    appendEmbeddingSummary(text, status.details());
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("status", status.status().name());
                     structured.put("reasons", status.reasons());
@@ -357,6 +404,99 @@ public class KbToolCatalog {
                 .build();
     }
 
+    /**
+     * Admin-only, read-only companion to {@code kb_ingest}: reports the status of
+     * one execution (or the most recent one) so agents do not have to guess
+     * progress from kb_stats.
+     */
+    private McpServerFeatures.SyncToolSpecification ingestStatusTool(AdminIngestService admin) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("execution_id", property("integer",
+                "Execution id returned by kb_ingest. Omit for the most recent ingest execution."));
+
+        McpSchema.Tool tool = McpSchema.Tool.builder("kb_ingest_status",
+                schema(properties, List.of()))
+                .title("Ingest run status (admin)")
+                .description("""
+                        Admin only. Return Spring Batch status, timings and read/write counts of an
+                        ingest execution. Omit execution_id for the most recent run. Read-only.
+                        Requires kb.admin.enabled=true.
+                        """)
+                .annotations(readOnlyAnnotations())
+                .build();
+
+        return McpServerFeatures.SyncToolSpecification.builder()
+                .tool(tool)
+                .callHandler((exchange, request) -> {
+                    Map<String, Object> args = arguments(request);
+                    Long executionId = longArg(args, "execution_id");
+                    try {
+                        AdminIngestService.IngestStatus status = admin.status(executionId);
+                        StringBuilder text = new StringBuilder()
+                                .append("Execution ").append(status.executionId())
+                                .append(": ").append(status.status()).append("\n");
+                        text.append("Source: ")
+                                .append(status.source() == null ? "all enabled sources" : status.source())
+                                .append(" (full_rescan=").append(status.fullRescan()).append(")\n");
+                        if (status.startTime() != null) {
+                            text.append("Started: ").append(status.startTime()).append("\n");
+                        }
+                        if (status.endTime() != null) {
+                            text.append("Finished: ").append(status.endTime()).append("\n");
+                        }
+                        text.append("Exit code: ").append(status.exitCode()).append("\n");
+                        text.append("Read: ").append(status.readCount())
+                                .append(", written: ").append(status.writeCount()).append("\n");
+                        if (status.durationMs() >= 0) {
+                            text.append("Duration: ").append(status.durationMs()).append(" ms\n");
+                        }
+                        Map<String, Object> structured = new LinkedHashMap<>();
+                        structured.put("execution_id", status.executionId());
+                        structured.put("status", status.status());
+                        structured.put("source", status.source());
+                        structured.put("full_rescan", status.fullRescan());
+                        structured.put("start_time",
+                                status.startTime() == null ? null : status.startTime().toString());
+                        structured.put("end_time",
+                                status.endTime() == null ? null : status.endTime().toString());
+                        structured.put("exit_code", status.exitCode());
+                        structured.put("read_count", status.readCount());
+                        structured.put("write_count", status.writeCount());
+                        structured.put("duration_ms", status.durationMs());
+                        return success(text.toString(), structured);
+                    } catch (AdminIngestException e) {
+                        return error(e.getMessage());
+                    }
+                })
+                .build();
+    }
+
+    /**
+     * One line that makes embedding drift visible without turning stale cache
+     * rows into a failure: rows are the cache size, coverage is what matters.
+     */
+    private static void appendEmbeddingSummary(StringBuilder text, Map<String, Object> details) {
+        Object rows = details.get("embedded_chunks");
+        if (rows == null) {
+            return;
+        }
+        text.append("Embedding cache: ").append(rows).append(" rows");
+        Object covered = details.get("embedded_coverage");
+        Object chunks = details.get("chunks");
+        if (covered != null) {
+            text.append(", ").append(covered);
+            if (chunks != null) {
+                text.append("/").append(chunks);
+            }
+            text.append(" chunks covered");
+        }
+        Object orphaned = details.get("orphaned_embeddings");
+        if (orphaned != null) {
+            text.append(", ").append(orphaned).append(" stale rows");
+        }
+        text.append("\n");
+    }
+
     private static String remoteAddress(McpSyncServerExchange exchange) {
         if (exchange == null) {
             return null;
@@ -382,27 +522,43 @@ public class KbToolCatalog {
         }
         StringBuilder text = new StringBuilder();
         text.append("Matches: ").append(result.totalMatches())
-                .append(" (returned ").append(result.returned()).append(")\n");
-        int index = 1;
+                .append(" (returned ").append(result.returned())
+                .append(" at offset ").append(result.offset()).append(")\n");
+        int index = result.offset() + 1;
         for (SearchHit hit : result.hits()) {
             text.append("\n").append(index++).append(". ").append(hit.title())
                     .append(" ").append(hit.citation());
             if (hit.hasPages()) {
                 text.append(" S. ").append(hit.pageRange());
             }
-            text.append("\n");
+            text.append("\n   chunk_id: ").append(hit.chunkId()).append("\n");
             if (hit.headingPath() != null && !hit.headingPath().isBlank()) {
                 text.append("   ").append(hit.headingPath()).append("\n");
             }
             text.append("   ").append(hit.snippet()).append("\n");
             text.append("   uri: ").append(hit.uri()).append("\n");
         }
+        Integer nextOffset = nextOffset(result);
+        if (nextOffset != null) {
+            text.append("\nNext offset: ").append(nextOffset)
+                    .append(" (call kb_search with the same query and offset=").append(nextOffset)
+                    .append(")\n");
+        }
         text.append("\n").append(CITE);
         return text.toString();
     }
 
+    /** Offset of the next page, or null when this page is the last one. */
+    private static Integer nextOffset(SearchResult result) {
+        int next = result.offset() + result.returned();
+        if (!result.truncated() || result.returned() == 0 || next >= result.totalMatches()) {
+            return null;
+        }
+        return next;
+    }
+
     private static Map<String, Object> searchStructured(SearchResult result, SearchRequest request,
-            String originalQuery) {
+            String originalQuery, boolean includeHighlights) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("query", result.query());
         root.put("original_query", originalQuery);
@@ -411,21 +567,24 @@ public class KbToolCatalog {
         root.put("mode", result.mode());
         Map<String, Object> filters = new LinkedHashMap<>();
         filters.put("product", request.product());
+        filters.put("version", request.version());
         filters.put("lang", request.lang());
         filters.put("license_tag", request.licenseTag());
         root.put("filters", filters);
         root.put("matched_identifiers", List.copyOf(IdentifierExtractor.extractQuery(originalQuery)));
         root.put("hits", result.hits().stream()
-                .map(hit -> hitMap(hit, result.expandedQuery()))
+                .map(hit -> hitMap(hit, result.expandedQuery(), includeHighlights))
                 .toList());
         root.put("total_matches", result.totalMatches());
         root.put("returned", result.returned());
+        root.put("offset", result.offset());
+        root.put("next_offset", nextOffset(result));
         root.put("truncated", result.truncated());
         root.put("retrieved_at", result.retrievedAt().toString());
         return root;
     }
 
-    private static Map<String, Object> hitMap(SearchHit hit, String query) {
+    private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", Long.toString(hit.chunkId()));
         map.put("doc_id", hit.docId());
@@ -442,7 +601,9 @@ public class KbToolCatalog {
         map.put("lines", Map.of("start", hit.lineStart(), "end", hit.lineEnd()));
         map.put("pages", pageRange(hit));
         map.put("citation", hit.citation());
-        map.put("highlight_spans", highlightSpans(hit.snippet(), query));
+        if (includeHighlights) {
+            map.put("highlight_spans", highlightSpans(hit.snippet(), query));
+        }
         return map;
     }
 
@@ -544,7 +705,7 @@ public class KbToolCatalog {
         return map;
     }
 
-    private static String documentText(DocumentService.DocumentDetail detail) {
+    private static String documentText(DocumentService.DocumentRead detail) {
         var document = detail.document();
         StringBuilder text = new StringBuilder();
         text.append("# ").append(document.title()).append("\n");
@@ -557,19 +718,42 @@ public class KbToolCatalog {
             }
             text.append("\n");
         }
+        if (detail.focusChunk() != null) {
+            text.append("focus_chunk_id: ").append(detail.focusChunk().id()).append("\n");
+        }
         for (DocumentService.SectionDetail section : detail.sections()) {
+            if (section.section() == null) {
+                continue;
+            }
             text.append("\n## [").append(section.section().ordinal()).append("] ")
                     .append(section.section().headingPath()).append("\n");
-            for (var chunk : section.chunks()) {
-                text.append("\n[L").append(chunk.lineStart()).append("-L").append(chunk.lineEnd()).append("]\n");
-                text.append(chunk.text()).append("\n");
-            }
+            appendChunks(text, section.chunks());
+        }
+        appendChunks(text, detail.standaloneChunks());
+        text.append("\nChunks: ").append(detail.returnedChunks())
+                .append(" of ").append(detail.totalChunks())
+                .append(" in this document; sections: ").append(detail.totalSections()).append("\n");
+        if (detail.truncated()) {
+            text.append("TRUNCATED: this is not the full document.\n");
+        }
+        if (detail.nextSectionOrdinal() != null) {
+            text.append("Next section: ").append(detail.nextSectionOrdinal())
+                    .append(" (call kb_get_document with section_ordinal=")
+                    .append(detail.nextSectionOrdinal()).append(")\n");
         }
         text.append("\n").append(CITE);
         return text.toString();
     }
 
-    private static Map<String, Object> documentStructured(DocumentService.DocumentDetail detail) {
+    private static void appendChunks(StringBuilder text, List<org.example.kb.domain.ChunkRecord> chunks) {
+        for (var chunk : chunks) {
+            text.append("\n[chunk ").append(chunk.id()).append("] [L")
+                    .append(chunk.lineStart()).append("-L").append(chunk.lineEnd()).append("]\n");
+            text.append(chunk.text()).append("\n");
+        }
+    }
+
+    private static Map<String, Object> documentStructured(DocumentService.DocumentRead detail) {
         var document = detail.document();
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("doc_id", document.id());
@@ -580,19 +764,67 @@ public class KbToolCatalog {
         putIfPresent(root, "lang", document.lang());
         putIfPresent(root, "license_tag", document.licenseTag());
         root.put("status", document.status().name());
-        root.put("sections", detail.sections().stream().map(section -> {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("ordinal", section.section().ordinal());
-            map.put("level", section.section().level());
-            map.put("heading_path", section.section().headingPath());
-            map.put("chunks", section.chunks().stream().map(chunk -> Map.of(
-                    "chunk_id", chunk.id(),
-                    "ordinal", chunk.ordinal(),
-                    "lines", Map.of("start", chunk.lineStart(), "end", chunk.lineEnd()),
-                    "text", chunk.text())).toList());
-            return map;
-        }).toList());
+        if (detail.focusChunk() != null) {
+            root.put("focus_chunk_id", detail.focusChunk().id());
+        }
+        root.put("sections", detail.sections().stream()
+                .filter(section -> section.section() != null)
+                .map(section -> {
+                    Map<String, Object> map = new LinkedHashMap<>();
+                    map.put("ordinal", section.section().ordinal());
+                    map.put("level", section.section().level());
+                    map.put("heading_path", section.section().headingPath());
+                    map.put("chunk_ids", section.chunks().stream()
+                            .map(org.example.kb.domain.ChunkRecord::id).toList());
+                    map.put("chunks", section.chunks().stream()
+                            .map(KbToolCatalog::chunkMap).toList());
+                    return map;
+                }).toList());
+        if (!detail.standaloneChunks().isEmpty()) {
+            root.put("standalone_chunks", detail.standaloneChunks().stream()
+                    .map(KbToolCatalog::chunkMap).toList());
+        }
+        root.put("truncated", detail.truncated());
+        root.put("next_section_ordinal", detail.nextSectionOrdinal());
+        root.put("total_sections", detail.totalSections());
+        root.put("returned_chunks", detail.returnedChunks());
+        root.put("total_chunks", detail.totalChunks());
         return root;
+    }
+
+    private static Map<String, Object> chunkMap(org.example.kb.domain.ChunkRecord chunk) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("chunk_id", chunk.id());
+        map.put("ordinal", chunk.ordinal());
+        map.put("lines", Map.of("start", chunk.lineStart(), "end", chunk.lineEnd()));
+        map.put("text", chunk.text());
+        return map;
+    }
+
+    /**
+     * Parses {@code L10889-L10896} / {@code 10889-10896} into a line range.
+     * Returns null when absent, {@link #INVALID_LINES} when malformed or empty.
+     */
+    static Integer[] parseLines(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        var matcher = LINES.matcher(value);
+        if (!matcher.matches()) {
+            return INVALID_LINES;
+        }
+        int start;
+        int end;
+        try {
+            start = Integer.parseInt(matcher.group(1));
+            end = Integer.parseInt(matcher.group(2));
+        } catch (NumberFormatException e) {
+            return INVALID_LINES;
+        }
+        if (start < 1 || end < start) {
+            return INVALID_LINES;
+        }
+        return new Integer[] {start, end};
     }
 
     private static McpSchema.ToolAnnotations readOnlyAnnotations() {

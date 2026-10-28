@@ -537,8 +537,7 @@ final class LuceneQueryFactory {
             present = true;
         }
         if (request.version() != null && !request.version().isBlank()) {
-            filter.add(new TermQuery(new Term(LuceneFields.PRODUCT_VERSION,
-                    request.version().toLowerCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
+            filter.add(versionFilter(request.version()), BooleanClause.Occur.FILTER);
             present = true;
         }
         if (request.licenseTag() != null && !request.licenseTag().isBlank()) {
@@ -547,5 +546,27 @@ final class LuceneQueryFactory {
             present = true;
         }
         return present ? filter.build() : null;
+    }
+
+    /**
+     * Product versions are stored exactly as the sidecar/database provided them
+     * ({@code LuceneDocumentFactory} does not lowercase), so "11.5" and "RC1"
+     * coexist. Match the value as typed plus its lowercase and uppercase forms,
+     * so a filter is case-insensitive without reindexing old documents.
+     */
+    private static Query versionFilter(String version) {
+        String normalized = version.strip();
+        java.util.LinkedHashSet<String> forms = new java.util.LinkedHashSet<>();
+        forms.add(normalized);
+        forms.add(normalized.toLowerCase(Locale.ROOT));
+        forms.add(normalized.toUpperCase(Locale.ROOT));
+        if (forms.size() == 1) {
+            return new TermQuery(new Term(LuceneFields.PRODUCT_VERSION, normalized));
+        }
+        BooleanQuery.Builder any = new BooleanQuery.Builder();
+        forms.forEach(form -> any.add(
+                new TermQuery(new Term(LuceneFields.PRODUCT_VERSION, form)),
+                BooleanClause.Occur.SHOULD));
+        return any.setMinimumNumberShouldMatch(1).build();
     }
 }

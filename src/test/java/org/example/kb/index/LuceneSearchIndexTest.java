@@ -617,6 +617,24 @@ class LuceneSearchIndexTest {
         }
     }
 
+    @Test
+    void versionFilterIsCaseInsensitiveForMixedCaseVersions() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunkWithVersion(10L, 1L, "LOCK TABLE", "db2", "RC1", 1, 2),
+                    chunkWithVersion(11L, 2L, "LOCK TABLE", "db2", "11.5", 3, 4)));
+            index.commitAndRefresh();
+
+            var lower = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2", null, null, 200, 0, "rc1"));
+            var exact = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2", null, null, 200, 0, "RC1"));
+
+            assertThat(lower.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
+            assertThat(exact.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
+        }
+    }
+
     private IndexedChunk chunkWithVersion(long chunkId, long docId, String title, String product,
             String productVersion, int lineStart, int lineEnd) {
         return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
