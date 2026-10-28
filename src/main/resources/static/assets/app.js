@@ -588,16 +588,22 @@
      ---------------------------------------------------------------------- */
 
   document.querySelectorAll("[data-pdf-viewer]").forEach((viewer) => {
+    const mode = viewer.dataset.renderMode === "pdf" ? "pdf" : "image";
     const frame = viewer.querySelector(".pdf-page-frame");
+    const image = viewer.querySelector("[data-pdf-image]");
     const pageTemplate = viewer.dataset.pageTemplate || "";
+    const imageTemplate = viewer.dataset.imageTemplate || "";
     const viewTemplate = viewer.dataset.viewTemplate || "";
     const label = viewer.querySelector("[data-pdf-page-label]");
     const input = viewer.querySelector("[data-pdf-page-input]");
     const prev = viewer.querySelector("[data-pdf-prev]");
     const next = viewer.querySelector("[data-pdf-next]");
     const form = viewer.querySelector("[data-pdf-page-form]");
+    const zoomLabel = viewer.querySelector("[data-pdf-zoom-label]");
+    const target = mode === "pdf" ? frame : image;
+    const pattern = mode === "pdf" ? pageTemplate : imageTemplate;
 
-    if (!frame || !pageTemplate) {
+    if (!target || !pattern) {
       return;
     }
 
@@ -636,13 +642,44 @@
       }
     };
 
-    const renderPage = (target, updateHistory) => {
-      const current = clamp(target);
+    /* 1 = fit width. The CSS width comes from --pdf-zoom on the viewer. */
+    const MIN_ZOOM = 0.5;
+    const MAX_ZOOM = 4;
+    let zoom = 1;
+
+    const applyZoom = (requested) => {
+      zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, requested));
+      const fit = Math.abs(zoom - 1) < 0.001;
+      viewer.style.setProperty("--pdf-zoom", (zoom * 100).toFixed(0) + "%");
+      viewer.classList.toggle("is-fit", fit);
+      if (zoomLabel) {
+        zoomLabel.textContent = fit ? "Fit" : Math.round(zoom * 100) + "%";
+      }
+    };
+
+    viewer.querySelectorAll("[data-pdf-zoom]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const action = button.dataset.pdfZoom;
+        if (action === "in") {
+          applyZoom(zoom * 1.25);
+        } else if (action === "out") {
+          applyZoom(zoom / 1.25);
+        } else if (action === "fit") {
+          applyZoom(1);
+        }
+      });
+    });
+
+    const renderPage = (targetPage, updateHistory) => {
+      const current = clamp(targetPage);
       if (current !== page) {
         page = current;
-        const src = buildUrl(page, pageTemplate);
+        const src = buildUrl(page, pattern);
         if (src) {
-          frame.setAttribute("src", src);
+          target.setAttribute("src", src);
+        }
+        if (mode === "image" && image) {
+          image.setAttribute("alt", "PDF page " + page);
         }
       }
       viewer.dataset.page = String(page);
@@ -658,6 +695,16 @@
       }
       syncLink(prev, page - 1);
       syncLink(next, page + 1);
+
+      // Preload the next page image so the following step is instant.
+      if (mode === "image" && imageTemplate) {
+        const following = page + 1;
+        if (pageCount === null || following <= pageCount) {
+          const preload = new Image();
+          preload.src = buildUrl(following, imageTemplate);
+        }
+      }
+
       if (updateHistory && viewTemplate) {
         try {
           window.history.replaceState(

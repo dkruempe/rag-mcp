@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +21,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import javax.imageio.ImageIO;
+
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -31,6 +35,7 @@ import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.ingest.fetch.FileBlobStore;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.web.pdf.PdfPageService.PageImage;
 import org.example.kb.web.pdf.PdfPageService.PagePdf;
 import org.example.kb.web.pdf.PdfPageService.PdfPageNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +46,9 @@ class PdfPageServiceTest {
 
     private static final String HASH = "abc123";
     private static final long DOC_ID = 1L;
+    private static final byte[] PNG_MAGIC = {
+            (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A
+    };
 
     @TempDir
     Path home;
@@ -193,6 +201,94 @@ class PdfPageServiceTest {
     }
 
     @Test
+    void rendersTheRequestedPageAsPngAtTheRequestedWidth() throws IOException {
+        stubDocument(document(DOC_ID, rawPath, HASH, "CICS Guide"));
+
+        PageImage image = service.image(DOC_ID, 2, 1600);
+
+        assertThat(image.page()).isEqualTo(2);
+        assertThat(image.pageCount()).isEqualTo(3);
+        assertThat(image.width()).isEqualTo(1600);
+        assertThat(image.etag()).isEqualTo("\"" + HASH + "-p2-w1600\"");
+        assertThat(image.bytes()).startsWith(PNG_MAGIC);
+
+        BufferedImage decoded = decode(image);
+        assertThat(decoded.getWidth()).isEqualTo(1600);
+        assertThat(decoded.getHeight()).isGreaterThan(1600);
+    }
+
+    @Test
+    void imageWidthIsClampedToTheSupportedRange() throws IOException {
+        stubDocument(document(DOC_ID, rawPath, HASH, "CICS Guide"));
+
+        PageImage tiny = service.image(DOC_ID, 1, 100);
+        PageImage huge = service.image(DOC_ID, 1, 99_999);
+
+        assertThat(tiny.width()).isEqualTo(PdfPageService.MIN_IMAGE_WIDTH);
+        assertThat(decode(tiny).getWidth()).isEqualTo(PdfPageService.MIN_IMAGE_WIDTH);
+        assertThat(huge.width()).isEqualTo(PdfPageService.MAX_IMAGE_WIDTH);
+        assertThat(decode(huge).getWidth()).isEqualTo(PdfPageService.MAX_IMAGE_WIDTH);
+    }
+
+    @Test
+    void imagePageCountAndOutOfRangePagesAreNotFound() {
+        stubDocument(document(DOC_ID, rawPath, HASH, "CICS Guide"));
+
+        assertThat(service.image(DOC_ID, 1, 800).pageCount()).isEqualTo(3);
+        for (int page : List.of(0, -1, 4, Integer.MAX_VALUE)) {
+            assertThatThrownBy(() -> service.image(DOC_ID, page, 800))
+                    .isInstanceOf(PdfPageNotFoundException.class);
+        }
+    }
+
+    @Test
+    void unknownDocumentAndMissingBlobAreNotFoundForImages() {
+        when(documents.findById(999L)).thenReturn(Optional.empty());
+        stubDocument(document(DOC_ID, "ff/missing", HASH, "Missing blob"));
+
+        assertThatThrownBy(() -> service.image(999L, 1, 800))
+                .isInstanceOf(PdfPageNotFoundException.class);
+        assertThatThrownBy(() -> service.image(DOC_ID, 1, 800))
+                .isInstanceOf(PdfPageNotFoundException.class);
+    }
+
+    @Test
+    void secondImageCallIsServedFromCacheWithoutTheBlob() throws IOException {
+        stubDocument(document(DOC_ID, rawPath, HASH, "CICS Guide"));
+        PageImage first = service.image(DOC_ID, 2, 1200);
+        Path blobPath = blobs.find(rawPath).orElseThrow().path();
+        Files.delete(blobPath);
+
+        PageImage second = service.image(DOC_ID, 2, 1200);
+
+        // The blob is gone; only the cached image can satisfy this call.
+        assertThat(second).isSameAs(first);
+        assertThat(second.bytes()).isEqualTo(first.bytes());
+        assertThat(service.cachedImageCount()).isEqualTo(1);
+    }
+
+    @Test
+    void imageCacheIsBounded() throws IOException {
+        stubDocument(document(DOC_ID, rawPath, HASH, "CICS Guide"));
+
+        for (int width = PdfPageService.MIN_IMAGE_WIDTH; width < 500; width++) {
+            assertThat(service.image(DOC_ID, 1, width).width()).isEqualTo(width);
+        }
+
+        assertThat(service.cachedImageCount()).isEqualTo(16);
+    }
+
+    @Test
+    void imageEtagIncludesThePageAndWidthAndOnlyUsesSafeHashes() {
+        assertThat(PdfPageService.imageEtag("abc123", 2, 1600))
+                .isEqualTo("\"abc123-p2-w1600\"");
+        assertThat(PdfPageService.imageEtag(null, 1, 800)).isNull();
+        assertThat(PdfPageService.imageEtag("  ", 1, 800)).isNull();
+        assertThat(PdfPageService.imageEtag("bad\"hash", 1, 800)).isNull();
+        assertThat(PdfPageService.imageEtag("bad hash", 1, 800)).isNull();
+    }
+
+    @Test
     void concurrentRequestsForDifferentPagesAreConsistent() throws Exception {
         stubDocument(document(DOC_ID, rawPath, HASH, "CICS Guide"));
         ExecutorService pool = Executors.newFixedThreadPool(8);
@@ -214,6 +310,12 @@ class PdfPageServiceTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private static BufferedImage decode(PageImage image) throws IOException {
+        BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(image.bytes()));
+        assertThat(decoded).isNotNull();
+        return decoded;
     }
 
     private static String textOf(PagePdf pdf) throws IOException {
