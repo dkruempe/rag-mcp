@@ -289,6 +289,23 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void searchPageStopsAtThePagingWindowInsteadOfRepeatingItself() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(hit(101L, 42L, 42, 58, SNIPPET)),
+                500, 1, true, 180, "keyword", Instant.parse("2026-10-24T10:00:00Z")));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "LOCK TABLE", "mode", "keyword", "top_k", 1, "offset", 180));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("next_offset", null).containsEntry("truncated", true);
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("paging window")
+                .doesNotContain("Next offset:");
+    }
+
+    @Test
     void searchWithoutHighlightsOmitsCharacterSpans() {
         McpSchema.CallToolResult result = call("kb_search", Map.of(
                 "query", "LOCK TABLE", "mode", "keyword", "include_highlights", false));

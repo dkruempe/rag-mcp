@@ -153,7 +153,7 @@ Benutzer/Passwort. Details: [docs/H2-SPIKE.md](docs/H2-SPIKE.md).
 
 Spring AI 2.0 koppelt an Spring Boot 4.1, wo Derby bereits als deprecated markiert ist. Das
 offizielle `io.modelcontextprotocol.sdk:mcp:2.1.0` ist unabhängig, MIT-lizenziert und reicht für
-die fünf Lese-Tools (`kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`).
+die fünf öffentlichen Lese-Tools (`kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`).
 Ein zusätzliches Admin-Tool (`kb_ingest`) ist implementiert, aber standardmäßig deaktiviert
 (`kb.admin.enabled=false`) und nur im `serve`-Modus registriert. Wir bleiben auf
 **Spring Boot 3.5.x + Spring Batch 5.2.x** (Derby-Integration dort noch vollständig, inklusive
@@ -1266,7 +1266,7 @@ Textblock (menschenlesbar) **und** `structuredContent`:
 }
 ```
 
-Regeln: `additionalProperties:false`; die fünf Lese-Tools (`kb_search`, `kb_get_document`,
+Regeln: `additionalProperties:false`; die fünf öffentlichen Lese-Tools (`kb_search`, `kb_get_document`,
 `kb_list_sources`, `kb_stats`, `kb_health`) tragen `readOnlyHint:true`, `idempotentHint:true`,
 `openWorldHint:false`, `destructiveHint:false`. `kb_ingest` ist **nicht** read-only und
 **nicht** idempotent (`readOnlyHint:false`, `idempotentHint:false`), aber additiv und damit

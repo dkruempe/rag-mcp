@@ -156,7 +156,7 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
 
 ## 7. MCP und UI
 
-- **MCP** (Streamable HTTP oder stdio) liefert fünf Lese-Tools: `kb_search`,
+- **MCP** (Streamable HTTP oder stdio) liefert fünf öffentliche Lese-Tools: `kb_search`,
   `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` und
   `kb_ingest_status` sind optional und nur mit `kb.admin.enabled=true` im
   `serve`-Modus registriert.

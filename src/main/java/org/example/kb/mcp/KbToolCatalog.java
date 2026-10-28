@@ -543,15 +543,21 @@ public class KbToolCatalog {
             text.append("\nNext offset: ").append(nextOffset)
                     .append(" (call kb_search with the same query and offset=").append(nextOffset)
                     .append(")\n");
+        } else if (result.truncated()) {
+            text.append("\nMore matches exist but the paging window (max offset ")
+                    .append(SearchRequest.MAX_OFFSET)
+                    .append(") is exhausted; refine the query (product, version, exact identifier) ")
+                    .append("to narrow the result set.\n");
         }
         text.append("\n").append(CITE);
         return text.toString();
     }
 
-    /** Offset of the next page, or null when this page is the last one. */
+    /** Offset of the next reachable page, or null when this page is the last one. */
     private static Integer nextOffset(SearchResult result) {
         int next = result.offset() + result.returned();
-        if (!result.truncated() || result.returned() == 0 || next >= result.totalMatches()) {
+        if (!result.truncated() || result.returned() == 0
+                || next >= result.totalMatches() || next > SearchRequest.MAX_OFFSET) {
             return null;
         }
         return next;
