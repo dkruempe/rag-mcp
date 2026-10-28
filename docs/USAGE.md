@@ -425,7 +425,7 @@ Die wichtigsten Werte:
 | `kb.embedding.model` | `multilingual-e5-base` | Cache-Key und Modellname |
 | `kb.embedding.dim` | `768` | muss zur ONNX-Ausgabe passen |
 | `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
-| `kb.search.heading-vector-boost` | `3.0` | IBM-only Heading-Rerank; `0` = aus |
+| `kb.search.heading-vector-boost` | `14.0` | IBM-only Heading-Rerank; `0` = aus |
 | `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
 | `kb.ingest.pdf-layout` | `true` | PDF-Blöcke aus Font-/Positionsdaten; Multi-Heading-Split füllt leere Abschnitte. `false` ist der Rollback (IBM 160 0,994/0,870 mit `true`) |
 | `kb.rerank.enabled` | `false` | optionaler Cross-Encoder (gemessen negativ) |

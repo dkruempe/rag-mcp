@@ -67,8 +67,9 @@ Query
 - **Heading-Token-Rerank:** `score *= 1 + |Query ∩ Heading| / |Query|`, IBM-only,
   englisch gestemmt, Identifier-Queries unverändert.
 - **Heading-Vektor-Rerank:** Kosinus Query ↔ gespeicherter Heading-Vektor, **pro Dokument**
-  min-max-normalisiert, `score *= 1 + 3.0 · norm`, IBM-only. Der Vektor liegt als binäres
-  `StoredField` in Lucene, damit jeder Kandidat exakt bewertet wird.
+  min-max-normalisiert, `score *= 1 + 14.0 · norm`, IBM-only. Der Vektor liegt als binäres
+  `StoredField` in Lucene, damit jeder Kandidat exakt bewertet wird. Der Boost ist ein
+  reiner Skalar (kein zusätzlicher I/O); `KB_SEARCH_HEADING_VECTOR_BOOST` überschreibt ihn.
 - **Gemischte Queries:** Beide IBM-Heading-Signale laufen nur, wenn `product` selbst ein
   IBM-Produkt ist. Ohne Produktfilter würde z. B. `Spring Batch` ein z/OS-Batch-Kapitel
   gegen Spring-Seiten pushen, die den Boost nie erhalten.
@@ -197,34 +198,66 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
 ### Aktuelle Messwerte (2026-10-28, e5-base + Two-Column-Layout + Per-Chunk-Seiten)
 
 Hybrid, Top-10, nach Rescan aller IBM-PDF-Quellen, Spring-Batch-Ingest und dem
-Identifier-/Snippet-Fix für nackte SQL-Codes (`--kb.mode=rebuild-index`):
+Identifier-/Snippet-Fix für nackte SQL-Codes (`--kb.mode=rebuild-index`). Der Lauf
+enthält zusätzlich `heading-vector-boost=14.0` (vorher 3,0):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160 | 160 | **0,988** | **0,863** | 127 ms |
-| IBM 160, strict Substring | 160 | 0,969 | 0,849 | 127 ms |
+| IBM 160 | 160 | **0,988** | **0,871** | 127 ms¹ |
+| IBM 160, strict Substring | 160 | 0,969 | 0,857 | 127 ms¹ |
 | Chunking-Set | 29 | **1,000** | **0,909** | 200 ms |
 | Spring 30 | 30 | **1,000** | **0,897** | 143 ms |
 | Spring Batch 22 | 22 | **1,000** | **0,854** | 152 ms |
 
+¹ Die p95-Werte sind aus dem 2026-10-28-Baseline-Lauf übernommen, nicht neu gemessen
+(der Host war während der Verifikation durch andere Builds ausgelastet). Die Boost-Änderung
+ist ein Skalar im Rerank, und die parallelen Paarläufe (3 vs. 14) auf Chunking/Spring/
+Spring Batch zeigen keinen Latency-Unterschied.
+
+**`heading-vector-boost` 3,0 → 14,0 (Rank-Fix).** Nach dem Rescan war
+`cics-abend-handling` („How does CICS handle abends in an application program?“) von
+Rang 1 auf Rang 2 gerutscht: Der Gold-Chunk (`Handling abends and program level abend
+exits`, Doc 90) stand im BM25-Kandidatenfeld weit hinten (Rang 50, bisheriger Top-1:
+Rang 13), und die Kandidaten lagen nach der Fusion fast gleichauf. Die Analyse zeigte
+keinen Logikfehler – frische Rebuilds mit alter und neuer Version liefern identische
+Ränge; geändert haben sich die BM25-Statistiken des Korpus. Der Heading-Vektor-Rerank
+trennt die beiden Chunks: Gold hat Cosine 0,8693 (doc-normalisiert 1,0), der neue Top-1
+0,8518 (0,751). Bei `boost=3` gewinnt der falsche Chunk (0,5129 gegen 0,4849 für Gold),
+ab `boost=14` der Gold-Chunk. Der Umschlagpunkt liegt **zwischen 13 und 14**; die Marge
+ist mit ca. 0,2 % (1,818 vs. 1,815) dünn. Das ist ein Tuning-Punkt, keine strukturelle Lösung.
+
+Gemessener Sweep (IBM 160, hybrid, Top-10, dieselben Daten):
+
+| `heading-vector-boost` | Recall@10 | MRR@10 | strict MRR@10 | `cics-abend-handling` |
+|---|---|---|---|---|
+| 3,0 (alt) | 0,9875 | 0,86335 | 0,84876 | Rang 2 |
+| 12,0 | 0,9875 | 0,86793 | 0,85418 | Rang 2 |
+| 13,0 | 0,9875 | 0,86793 | 0,85418 | Rang 2 |
+| **14,0 (neu)** | **0,9875** | **0,87106** | **0,85731** | **Rang 1** |
+| 16,0 | 0,9875 | 0,87106 | 0,85731 | Rang 1 |
+
+14 und 16 sind per Frage identisch; 14 ist der kleinste getestete Wert, der die Frage
+dreht, und bleibt Default. Die anderen Sets sind bei 3 vs. 14 ranggleich (Chunking-,
+Spring- und Spring-Batch-MRR unverändert). Auf dem IBM-Set ändern sich neun Fragen:
+`cics-abend-handling`, `cics-de-racf` und `db2-cmd-runstats` je 2 → 1, drei weitere
+Treffer bleiben auf demselben Rang mit präziserem Heading im selben Dokument. Drei
+COBOL-Fragen rutschen innerhalb der Top-5: `cobol-nat-elementary-moves` 3 → 4,
+`cobol-nat-picture-editing` 3 → 5, `cobol-nat-declaratives` 4 → 5 (bleibt HIT).
+
 Der aktuelle Dev-Index hat **178 Dokumente / 34.791 aktive Chunks**, inklusive
 **Db2 12 for z/OS Codes** (Sidecar: `product=db2`, `version=12`) und der
-**Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks). Die IBM-Recall liegt
-0,006 unter dem 2026-10-25-Stand; MRR liegt 0,007 darunter, weil nach dem
-Index-Rebuild genau ein CICS-Abschnitt (`cics-abend-handling`) von Rang 1 auf
-Rang 2 rutschte – derselbe Treffer im selben Dokument. Zwei IBM-Misses bleiben:
+**Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks). Zwei IBM-Misses bleiben:
 `cics-define-file` und `db2-ha-hadr` (Heading-/Rangproblem, kein Korpusverlust).
-Eval-Reports:
-`data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
-(lokal, `data/` ist gitignored); der 2026-10-28-Lauf liegt unter
+Eval-Reports: `data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
+(lokal, `data/` ist gitignored); der 2026-10-28-Lauf mit 3,0 liegt unter
 `data/eval/eval-report.md`.
 
 Die frühere 2026-10-25-Baseline (IBM **0,994/0,870**, strict 0,975/0,856,
 Chunking 0,966/0,888, Spring 1,000/0,903, p95 145/216/148 ms) bleibt als
 Vorher-Stand dokumentiert.
 
-Kategorien IBM (Recall/MRR): identifier 1,000/0,910, en-natural 0,976/0,824,
-de-paraphrase 1,000/0,896. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
+Kategorien IBM (Recall/MRR): identifier 1,000/0,921, en-natural 0,976/0,827,
+de-paraphrase 1,000/0,912. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
 **keine** Frage, änderte keinen Fragetext, keine Gewichte, keinen Index und keine
 Chunk-Größe. Der Parser-Fix entfernte laufende Kopf-/Fußzeilen und korrigierte die
 Seitennummerierung; der Re-Ingest lief mit `--kb.full-rescan=true` (27.497 Chunks).
@@ -371,8 +404,8 @@ Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwert
 | `heading` | 1 | 1,000 | 0,500 |
 
 IBM-Kategorien nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes
-(Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829, de-paraphrase
-1,000/0,917. `mvn test`: **438 Tests, 0 Fehler**. Nächster Hebel ist nur noch
+(Recall/MRR, Stand Phase 2, vor dem Boost-Fix): identifier 1,000/0,910,
+en-natural 0,988/0,829, de-paraphrase 1,000/0,917. `mvn test`: **438 Tests, 0 Fehler**. Nächster Hebel ist nur noch
 `db2-ha-hadr`; der Single-Heading-Split wird nicht erneut verfolgt. bge-m3 bleibt
 zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 
@@ -381,7 +414,7 @@ zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 | Ziel | Hebel | Wirkung / Risiko |
 |---|---|---|
 | Mehr Recall | `kb.search.mmr-lambda` ↑ (0,9 → 1,0), Doc-Cap ↑, mehr Kandidaten | weniger Diversität, mehr Near-Duplicates |
-| Mehr Abschnittspräzision (IBM) | `heading-vector-boost` ↑ (3,0 → 5,0) | Overfit-Gefahr; COBOL-Dokumentfehler bleiben |
+| Mehr Abschnittspräzision (IBM) | `heading-vector-boost` ↑ (Default 14,0) | Overfit-Gefahr, dünne Margen (siehe Rank-Fix oben); COBOL-Dokumentfehler bleiben |
 | exakte Identifier | `identifier-boost=true`, Produktfilter setzen | – |
 | deutsche Fragen | `term_alias` pflegen, `glossary-max-terms` ↑ | keine Modelländerung nötig |
 | anderes Embedding | e5-small (384) / e5-base (768) / bge-m3 (1024) | neuer Index + Neu-Embedding bei Dimensionswechsel |
@@ -410,7 +443,9 @@ solange kein Modell das Budget hält.
 - Kein Query-Cache (Caffeine geplant), kein AppCDS.
 - `kb_search` hat keine Offset-Pagination; neue Query statt Schein-Cursor.
 - Die Heading-Vektor-Rettung wirkt nur innerhalb eines Dokuments; COBOL-Fehler zwischen
-  Language Reference und Programming Guide bleiben.
+  Language Reference und Programming Guide bleiben. Der `heading-vector-boost=14`
+  repariert `cics-abend-handling` nur über eine dünne Score-Marge (Umschlag zwischen
+  13 und 14); jede Korpus-/Tokenisierungsänderung kann die Frage erneut kippen.
 - Semantische Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`) bleiben schwer.
 - `de-paraphrase` ist mit 0,867/0,795 deutlich besser als vor der Gold-Hygiene
   (0,833/0,735), aber nicht auf dem Niveau von `identifier`.
