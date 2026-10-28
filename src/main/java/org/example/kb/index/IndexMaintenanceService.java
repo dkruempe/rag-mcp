@@ -150,9 +150,20 @@ public class IndexMaintenanceService {
         }
         IndexState state = indexState.load();
         indexState.save(new IndexState(maxRev, state.luceneGen() + 1, chunkCount, Instant.now()));
+        pruneEmbeddingCache();
         if (progress != null) {
             progress.complete("Lucene index rebuilt");
         }
         return chunkCount;
+    }
+
+    /**
+     * Best-effort removal of embedding rows whose chunk hash no longer exists.
+     * Only for maintenance paths (rebuild, finished batch, doctor), never for the
+     * per-document catch-up. {@link EmbeddingService#pruneOrphans()} already
+     * swallows failures, so a prune problem cannot fail the calling mode.
+     */
+    public int pruneEmbeddingCache() {
+        return embeddings.pruneOrphans();
     }
 }

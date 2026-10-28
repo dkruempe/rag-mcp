@@ -5,10 +5,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.example.kb.domain.SourceKind;
@@ -25,7 +28,10 @@ import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;
+import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.launch.JobLauncher;
 
 class ModeRunnerTest {
@@ -104,6 +110,38 @@ class ModeRunnerTest {
                 .thenThrow(new IllegalStateException("connector exploded"));
 
         assertThat(runner.run("preview")).isEqualTo(1);
+    }
+
+    @Test
+    void completedBatchPrunesTheEmbeddingCacheOnce() throws Exception {
+        JobExecution execution = new JobExecution(1L, new JobParameters());
+        execution.setStatus(BatchStatus.COMPLETED);
+        when(jobLauncher.run(any(), any())).thenReturn(execution);
+
+        assertThat(runner.run("batch")).isZero();
+
+        verify(maintenance, times(1)).pruneEmbeddingCache();
+    }
+
+    @Test
+    void failedBatchDoesNotPruneAndStillFails() throws Exception {
+        JobExecution execution = new JobExecution(1L, new JobParameters());
+        execution.setStatus(BatchStatus.FAILED);
+        when(jobLauncher.run(any(), any())).thenReturn(execution);
+
+        assertThat(runner.run("batch")).isEqualTo(1);
+
+        verify(maintenance, never()).pruneEmbeddingCache();
+    }
+
+    @Test
+    void doctorPrunesTheEmbeddingCache() {
+        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
+                List.of(), "none", Map.of()));
+
+        assertThat(runner.run("doctor")).isZero();
+
+        verify(maintenance).pruneEmbeddingCache();
     }
 
     private static PreflightReport reportWithoutCandidates() {

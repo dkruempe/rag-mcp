@@ -141,6 +141,11 @@ public class ModeRunner {
     }
 
     private int runStatus(boolean doctor) {
+        if (doctor) {
+            // Doctor is the maintenance entry point: collect garbage in the
+            // embedding cache once so the reported orphan count reflects it.
+            maintenance.pruneEmbeddingCache();
+        }
         RuntimeStatus status = runtimeStatus.status();
         System.out.println("Status: " + status.status().name());
         if (status.reasons().isEmpty()) {
@@ -198,7 +203,13 @@ public class ModeRunner {
             log.info("Job '{}' finished with status {} (exit={})",
                     ingestJob.getName(), execution.getStatus(), execution.getExitStatus().getExitCode());
             printDigest(execution);
-            return execution.getStatus().isUnsuccessful() ? 1 : 0;
+            if (execution.getStatus().isUnsuccessful()) {
+                return 1;
+            }
+            // Finished ingestion is the other moment the chunk table changed
+            // en masse; prune once here instead of per document.
+            maintenance.pruneEmbeddingCache();
+            return 0;
         } finally {
             progressServer.stop();
         }

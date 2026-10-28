@@ -49,6 +49,16 @@ class IndexMaintenanceServiceTest {
         verify(index, never()).indexChunks(any());
     }
 
+    @Test
+    void rebuildPrunesOrphanedEmbeddingsAfterASuccessfulRun() throws Exception {
+        when(indexState.load()).thenReturn(IndexState.empty());
+        when(chunks.findIndexableAfter(0L, 1000)).thenReturn(List.of());
+
+        service.rebuild();
+
+        verify(embeddings).pruneOrphans();
+    }
+
     private static DocumentRecord document(long id, long rev, DocumentStatus status) {
         Instant now = Instant.now();
         return new DocumentRecord(id, 1L, "doc-" + id, "file:/docs/" + id, "Doc " + id,

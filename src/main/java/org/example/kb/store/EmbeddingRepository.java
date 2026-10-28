@@ -13,4 +13,13 @@ public interface EmbeddingRepository {
 
     /** Number of ACTIVE chunks that have a cached vector for this model. */
     long countCovered(String model);
+
+    /**
+     * Deletes cached vectors of this model whose chunk hash is no longer present
+     * in the {@code chunk} table. Idempotent; rows of other models are untouched.
+     *
+     * <p>Only valid for body-vector models: heading vectors are keyed by heading
+     * text and are never referenced by {@code chunk}.</p>
+     */
+    int deleteOrphans(String model);
 }

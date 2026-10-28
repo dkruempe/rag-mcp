@@ -162,6 +162,40 @@ public class EmbeddingService {
     private record QueryVectorKey(String modelId, int dimension, String query) {
     }
 
+    /**
+     * Removes cached body vectors whose chunk hash is no longer in {@code chunk}.
+     * Runs at most once per maintenance mode, never per document or during
+     * ingestion, and is a no-op when the model is unavailable.
+     *
+     * <p>Only the body model is pruned. Heading vectors use a
+     * {@code #heading} model id and are keyed by heading text, so they are never
+     * referenced by {@code chunk}; pruning them would delete the whole heading
+     * cache.</p>
+     *
+     * <p>Never throws: a failed cleanup must not turn a successful maintenance
+     * run into a failure.</p>
+     */
+    public int pruneOrphans() {
+        if (!available()) {
+            return 0;
+        }
+        String model = bodyModelId();
+        if (model == null || model.endsWith(HEADING_MODEL_SUFFIX)) {
+            log.warn("Refusing to prune heading embedding cache '{}'", model);
+            return 0;
+        }
+        try {
+            int removed = repository.deleteOrphans(model);
+            if (removed > 0) {
+                log.info("Pruned {} orphaned embedding rows for model {}", removed, model);
+            }
+            return removed;
+        } catch (RuntimeException e) {
+            log.warn("Embedding cache prune failed for model {}: {}", model, e.getMessage());
+            return 0;
+        }
+    }
+
     /** Access-order map: {@code get} refreshes an entry, insertion evicts the LRU one. */
     private static final class QueryVectorLru extends LinkedHashMap<QueryVectorKey, float[]> {
 

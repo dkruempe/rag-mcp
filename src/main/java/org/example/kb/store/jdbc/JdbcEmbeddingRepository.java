@@ -79,6 +79,20 @@ public class JdbcEmbeddingRepository implements EmbeddingRepository {
     }
 
     @Override
+    public int deleteOrphans(String model) {
+        // Set-based delete: one statement, idempotent, scoped to this model.
+        // chunk.chunk_hash is NOT NULL and indexed, so NOT IN cannot be poisoned
+        // by a NULL and the subquery stays index-backed.
+        return jdbc.sql("""
+                DELETE FROM embedding
+                WHERE model = :model
+                  AND chunk_hash NOT IN (SELECT chunk_hash FROM chunk)
+                """)
+                .param("model", model)
+                .update();
+    }
+
+    @Override
     public long countCovered(String model) {
         Long count = jdbc.sql("""
                 SELECT COUNT(*) FROM chunk c

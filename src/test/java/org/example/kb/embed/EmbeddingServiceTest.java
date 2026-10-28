@@ -115,6 +115,42 @@ class EmbeddingServiceTest {
         assertThat(service.bodyModelId()).isEqualTo("fake#ctx");
     }
 
+    @Test
+    void pruneOrphansIsSkippedWhenModelUnavailable() {
+        FakeModel model = new FakeModel(List.of());
+        model.available = false;
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        EmbeddingService service = new EmbeddingService(model, repository);
+
+        assertThat(service.pruneOrphans()).isZero();
+        verify(repository, never()).deleteOrphans(any());
+    }
+
+    @Test
+    void pruneOrphansDelegatesToTheBodyModelAndSwallowsFailures() {
+        FakeModel model = new FakeModel(List.of());
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        when(repository.deleteOrphans("fake")).thenReturn(3);
+        EmbeddingService service = new EmbeddingService(model, repository);
+
+        assertThat(service.pruneOrphans()).isEqualTo(3);
+        verify(repository).deleteOrphans("fake");
+
+        when(repository.deleteOrphans("fake")).thenThrow(new IllegalStateException("db gone"));
+        assertThat(service.pruneOrphans()).isZero();
+    }
+
+    @Test
+    void pruneOrphansUsesTheHeadingContextBodyModel() {
+        FakeModel model = new FakeModel(List.of());
+        EmbeddingRepository repository = mock(EmbeddingRepository.class);
+        when(repository.deleteOrphans("fake#ctx")).thenReturn(1);
+        EmbeddingService service = new EmbeddingService(model, repository, true);
+
+        assertThat(service.pruneOrphans()).isEqualTo(1);
+        verify(repository, never()).deleteOrphans("fake#heading");
+    }
+
     private static IndexedChunk chunk(long id, String hash) {
         return new IndexedChunk(id, hash, 1L, "uri", "title", "heading", "body", "product", "1.0",
                 "GIT_REPO", "APACHE2", "en", 0, 1, 2, null);
