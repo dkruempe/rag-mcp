@@ -711,7 +711,7 @@ class AdminJobServiceTest {
     }
 
     private static EvalReport evalReport() {
-        return new EvalReport("2026-10-26T00:00:00Z", "questions.yaml", 3, "hybrid",
+        return new EvalReport("2026-10-26T00:00:00Z", "questions.yaml", 3, "hybrid", false,
                 10, 9, 1, 0.9, 0.75, 0.8, 0.7, 5, 12, 0, 10, 9, 4, 3,
                 List.of(), List.of());
     }

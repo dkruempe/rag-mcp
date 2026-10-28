@@ -929,6 +929,7 @@ public class KbProperties {
         private String outputDir;
         private boolean warmup = true;
         private boolean diagnostics = false;
+        private boolean ignoreProduct = false;
 
         public String getFile() {
             return file;
@@ -984,6 +985,14 @@ public class KbProperties {
 
         public void setWarmup(boolean warmup) {
             this.warmup = warmup;
+        }
+
+        public boolean isIgnoreProduct() {
+            return ignoreProduct;
+        }
+
+        public void setIgnoreProduct(boolean ignoreProduct) {
+            this.ignoreProduct = ignoreProduct;
         }
     }
 

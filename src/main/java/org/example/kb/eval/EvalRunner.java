@@ -98,6 +98,10 @@ public class EvalRunner {
         String mode = properties.getEval().getMode() == null
                 ? "keyword"
                 : properties.getEval().getMode().strip().toLowerCase(java.util.Locale.ROOT);
+        boolean ignoreProduct = properties.getEval().isIgnoreProduct();
+        if (ignoreProduct) {
+            log.info("Eval product filter ignored: all questions run with product=null");
+        }
 
         Map<String, Resolution> resolutions = new HashMap<>();
         for (EvalQuestion question : questionSet.questions()) {
@@ -121,7 +125,9 @@ public class EvalRunner {
                     .findFirst()
                     .orElse(null);
             String warmupQuery = warmupQuestion == null ? "warmup" : warmupQuestion.question();
-            String warmupProduct = warmupQuestion == null ? null : warmupQuestion.product();
+            String warmupProduct = warmupQuestion == null || ignoreProduct
+                    ? null
+                    : warmupQuestion.product();
             long warmupStart = System.nanoTime();
             try {
                 searchService.search(new SearchRequest(
@@ -143,7 +149,8 @@ public class EvalRunner {
 
             long start = System.nanoTime();
             SearchResult result = searchService.search(new SearchRequest(
-                    question.question(), topK, mode, question.product(), null, null, snippetTokens));
+                    question.question(), topK, mode, ignoreProduct ? null : question.product(),
+                    null, null, snippetTokens));
             effectiveMode = result.mode();
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
@@ -217,6 +224,7 @@ public class EvalRunner {
                 evalFile.toString(),
                 topK,
                 effectiveMode,
+                ignoreProduct,
                 questionSet.questions().size(),
                 validRanks.size(),
                 invalidCount,

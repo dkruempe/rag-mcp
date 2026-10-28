@@ -12,6 +12,7 @@ public record EvalReport(
         String evalFile,
         int topK,
         String mode,
+        boolean ignoreProduct,
         int totalQuestions,
         int validQuestions,
         int invalidQuestions,
@@ -71,6 +72,9 @@ public record EvalReport(
         out.append("- Eval set: `").append(evalFile).append("`\n");
         out.append("- Top-K: ").append(topK).append('\n');
         out.append("- Mode: ").append(mode).append('\n');
+        out.append("- Product filter: ")
+                .append(ignoreProduct ? "ignored (product=null, MCP default path)" : "scoped per question")
+                .append('\n');
         out.append("- Questions: ").append(totalQuestions)
                 .append(" (valid ").append(validQuestions)
                 .append(", invalid ").append(invalidQuestions).append(")\n\n");

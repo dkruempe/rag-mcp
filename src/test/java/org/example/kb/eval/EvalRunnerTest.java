@@ -32,6 +32,7 @@ import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 
 class EvalRunnerTest {
 
@@ -241,6 +242,51 @@ class EvalRunnerTest {
         assertThat(report.invalidQuestions()).isEqualTo(1);
         assertThat(report.results()).singleElement()
                 .satisfies(result -> assertThat(result.reason()).contains("ambiguous"));
+    }
+
+    @Test
+    void ignoresQuestionProductWhenConfigured() throws Exception {
+        properties.getEval().setIgnoreProduct(true);
+        Path file = write("""
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    product: spring-boot
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                """);
+
+        EvalReport report = runner.runAndWrite(file);
+
+        ArgumentCaptor<SearchRequest> requests = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(search, times(2)).search(requests.capture());
+        assertThat(requests.getAllValues()).extracting(SearchRequest::product)
+                .containsOnlyNulls();
+        assertThat(report.ignoreProduct()).isTrue();
+        assertThat(Files.readString(tempDir.resolve("eval/eval-report.md")))
+                .contains("Product filter: ignored (product=null, MCP default path)");
+    }
+
+    @Test
+    void keepsQuestionProductByDefault() throws Exception {
+        Path file = write("""
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    product: spring-boot
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                """);
+
+        EvalReport report = runner.run(file);
+
+        ArgumentCaptor<SearchRequest> requests = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(search, times(2)).search(requests.capture());
+        assertThat(requests.getAllValues()).extracting(SearchRequest::product)
+                .containsOnly("spring-boot");
+        assertThat(report.ignoreProduct()).isFalse();
     }
 
     private Path write(String yaml) throws Exception {

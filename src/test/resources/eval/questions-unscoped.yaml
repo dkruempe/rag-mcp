@@ -1,0 +1,182 @@
+# Cross-product retrieval checks WITHOUT a product filter.
+#
+# Purpose: measure the MCP default path. `kb_search` has no product filter unless
+# the caller passes `product`, so the published product-scoped baselines do not
+# describe what an agent actually sees. Run this set with ignore-product=true:
+#
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/main/resources/eval/questions-unscoped.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 --kb.eval.ignore-product=true \
+#     --kb.eval.output-dir=data/eval/unscoped-hybrid
+#
+# Provenance: 20 questions copied unchanged (except the `unscoped-` id prefix and
+# the removed `product` field) from the gold sets whose labels were already
+# verified: 5 IBM, 5 IBM chunking, 5 Spring Boot, 5 Spring Batch. Do not edit a
+# question here without fixing the source set first; the duplicate copies under
+# src/main/resources/eval and src/test/resources/eval must stay identical.
+version: 1
+questions:
+  # --- 5 from questions-ibm.yaml -------------------------------------------
+  - id: unscoped-db2-lock-table
+    question: How do I lock a table explicitly?
+    category: en-natural
+    source: ibm-db2
+    title_regex: .*SQL Reference.*
+    heading_contains: LOCK TABLE
+    must_contain_terms:
+    - LOCK TABLE
+
+  - id: unscoped-db2-sqlcode-803
+    question: What does SQLCODE -803 mean?
+    category: identifier
+    source: ibm-zos
+    title_regex: .*Codes.*
+    heading_contains: Error
+    must_contain_terms:
+    - -803
+    - INVALID
+
+  - id: unscoped-cics-return
+    question: How do I return control from a CICS program?
+    category: en-natural
+    source: ibm-cics
+    title_regex: .*Developing CICS Applications.*
+    must_contain_terms:
+    - RETURN
+
+  - id: unscoped-cics-commarea
+    question: How do I pass data with DFHCOMMAREA?
+    category: identifier
+    source: ibm-cics
+    title_regex: .*Developing CICS Applications.*
+    must_contain_terms:
+    - DFHCOMMAREA
+
+  - id: unscoped-cics-de-commarea
+    question: Wie übergebe ich Daten mit einer COMMAREA zwischen CICS-Programmen?
+    category: de-paraphrase
+    source: ibm-cics
+    external_id: application-programming_pdf.pdf
+    heading_contains: Passing data by a COMMAREA
+
+  # --- 5 from questions-ibm-chunking.yaml ----------------------------------
+  - id: unscoped-chunk-db2-lock-table-syntax
+    question: What is the syntax of the Db2 LOCK TABLE statement?
+    category: syntax
+    source: ibm-db2
+    external_id: db2_sql_reference_115.pdf
+    heading_contains: LOCK TABLE
+    must_contain_terms: [LOCK TABLE]
+
+  - id: unscoped-chunk-db2-merge-syntax
+    question: How do I merge rows into a Db2 table with the MERGE statement?
+    category: syntax
+    source: ibm-db2
+    external_id: db2_sql_reference_115.pdf
+    heading_contains: MERGE
+    must_contain_terms: [MERGE]
+
+  - id: unscoped-chunk-cics-file-attributes
+    question: Which attributes does a CICS FILE resource definition support?
+    category: table
+    source: ibm-cics
+    external_id: resource-reference_pdf.pdf
+    heading_contains: FILE attributes
+    must_contain_terms: [DATABUFFERS]
+
+  - id: unscoped-chunk-cics-link-commarea
+    question: How do I pass a COMMAREA with EXEC CICS LINK?
+    category: code
+    source: ibm-cics
+    external_id: application-programming_pdf.pdf
+    heading_contains: Using LINK to pass data
+    must_contain_terms: [LINK, COMMAREA]
+
+  - id: unscoped-chunk-cobol-initialize
+    question: What is the syntax of the COBOL INITIALIZE statement?
+    category: syntax
+    source: ibm-cobol
+    external_id: cobol_language_reference.pdf
+    heading_contains: INITIALIZE statement
+    must_contain_terms: [INITIALIZE]
+
+  # --- 5 from questions.yaml (Spring Boot) ---------------------------------
+  - id: unscoped-config-import
+    question: "How do I load an extra configuration file with spring.config.import?"
+    category: identifier
+    source: spring-boot-docs
+    external_id: features/external-config.adoc
+    heading_contains: "Importing Additional Data"
+    must_contain_terms: ["spring.config.import"]
+
+  - id: unscoped-lazy-init
+    question: "What does spring.main.lazy-initialization do?"
+    category: identifier
+    source: spring-boot-docs
+    external_id: features/spring-application.adoc
+    heading_contains: "Lazy Initialization"
+    must_contain_terms: ["spring.main.lazy-initialization"]
+
+  - id: unscoped-structured-logging
+    question: "How do I enable JSON structured logging in the Elastic Common Schema format?"
+    category: en-natural
+    source: spring-boot-docs
+    external_id: features/logging.adoc
+    heading_contains: "Structured Logging"
+    must_contain_terms: ["logging.structured.format"]
+
+  - id: unscoped-de-placeholders
+    question: "Wie funktionieren Platzhalter wie ${...} in Konfigurationswerten?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    external_id: features/external-config.adoc
+    heading_contains: "Property Placeholders"
+
+  - id: unscoped-de-log-rotation
+    question: "Wie konfiguriere ich die Rotation von Logdateien mit Logback?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    external_id: features/logging.adoc
+    heading_contains: "File Rotation"
+    must_contain_terms: ["logging.logback.rollingpolicy"]
+
+  # --- 5 from questions-spring-batch.yaml ----------------------------------
+  - id: unscoped-sb-chunk-model
+    question: "How does chunk-oriented processing work in Spring Batch?"
+    category: en-natural
+    source: spring-batch-docs
+    external_id: step/chunk-oriented-processing.adoc
+    heading_contains: "Chunk-oriented Processing"
+    must_contain_terms: ["commit interval", "ItemWriter"]
+
+  - id: unscoped-sb-chunk-model-de
+    question: "Wie funktioniert die chunk-orientierte Verarbeitung in Spring Batch?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    external_id: step/chunk-oriented-processing.adoc
+    heading_contains: "Chunk-oriented Processing"
+    must_contain_terms: ["commit interval"]
+
+  - id: unscoped-sb-commit-interval
+    question: "How does the commit interval control chunk processing?"
+    category: identifier
+    source: spring-batch-docs
+    external_id: step/chunk-oriented-processing/commit-interval.adoc
+    heading_contains: "The Commit Interval"
+    must_contain_terms: ["commit interval"]
+
+  - id: unscoped-sb-skip
+    question: "How do I skip failed items during a step?"
+    category: en-natural
+    source: spring-batch-docs
+    external_id: step/chunk-oriented-processing/configuring-skip.adoc
+    heading_contains: "Configuring Skip Logic"
+    must_contain_terms: ["skip"]
+
+  - id: unscoped-sb-jdbc-repository
+    question: "How do I configure a JDBC JobRepository?"
+    category: identifier
+    source: spring-batch-docs
+    external_id: job/configuring-repository.adoc
+    heading_contains: "Configuring a JDBC JobRepository"
+    must_contain_terms: ["JobRepository"]

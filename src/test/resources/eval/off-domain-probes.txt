@@ -1,0 +1,16 @@
+# Off-domain probes for the relevance gate (P2.1).
+# Every line is a plainly out-of-corpus question: none of these technologies is
+# part of the kb documentation corpus (IBM Z manuals + Spring Boot/Batch refs).
+# The later gate test must report answerable=false for all of them.
+# `#` starts a comment; blank lines are ignored.
+
+How do I configure TLS termination for a Kubernetes ingress?
+How does Kafka guarantee exactly-once processing across producers and consumers?
+How do I memoize an expensive computation with React hooks?
+When does the Rust borrow checker reject a mutable reference?
+How do I tune Postgres autovacuum thresholds per table?
+How does Terraform state locking work with a remote backend?
+How do I set up Apollo Federation across GraphQL subgraphs?
+How do I run blocking code from Python asyncio without stalling the event loop?
+How do I add a healthcheck to a Docker Compose service?
+How do I create a computed signal in Angular?

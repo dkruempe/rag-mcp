@@ -41,6 +41,27 @@ class EvalSetLoaderTest {
     }
 
     @Test
+    void loadsUnscopedSetWithoutProduct() throws URISyntaxException {
+        Path file = Path.of(getClass().getResource("/eval/questions-unscoped.yaml").toURI());
+
+        EvalQuestionSet set = loader.load(file);
+
+        assertThat(set.version()).isEqualTo(1);
+        assertThat(set.questions()).hasSize(20);
+        assertThat(set.questions()).extracting(EvalQuestion::id)
+                .doesNotHaveDuplicates()
+                .allMatch(id -> id.startsWith("unscoped-"));
+        assertThat(set.questions()).extracting(EvalQuestion::product).containsOnlyNulls();
+        assertThat(set.questions()).extracting(EvalQuestion::source)
+                .containsOnly("ibm-db2", "ibm-zos", "ibm-cics", "ibm-cobol",
+                        "spring-boot-docs", "spring-batch-docs");
+        assertThat(set.questions()).extracting(EvalQuestion::category).contains(
+                EvalQuestion.Category.IDENTIFIER,
+                EvalQuestion.Category.NATURAL_EN,
+                EvalQuestion.Category.PARAPHRASE_DE);
+    }
+
+    @Test
     void assignsIdsWhenMissing(@TempDir Path tempDir) throws Exception {
         Path file = write(tempDir, """
                 version: 1
