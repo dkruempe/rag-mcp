@@ -356,7 +356,7 @@ keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RP
 |---|---|
 | `kb_search` | Suche mit `query`, `top_k`, `mode`, `product`, `lang`, `license_tag`, `version`, `offset`, `include_highlights` |
 | `kb_get_document` | Dokument/Abschnitt vertiefen, Zitat exakt auflösen (`chunk_id` oder `lines`), Trunkierung und Folgesektion ausweisen |
-| `kb_list_sources` | Quellen und Produkte entdecken |
+| `kb_list_sources` | Quellen, Produkte und deren Versionen entdecken |
 | `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
 | `kb_health` | READY/DEGRADED/DOWN mit Gründen und nächstem Schritt, inkl. Embedding-Konsistenz |
 | `kb_ingest` | Admin-Ingestion, nur bei `kb.admin.enabled=true` im `serve`-Modus |

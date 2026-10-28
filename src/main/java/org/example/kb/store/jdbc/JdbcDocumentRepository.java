@@ -2,7 +2,10 @@ package org.example.kb.store.jdbc;
 
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.example.kb.domain.DocumentRecord;
@@ -325,6 +328,23 @@ public class JdbcDocumentRepository implements DocumentRepository {
     @Override
     public List<String> findDistinctLicenseTags() {
         return findDistinctValues("license_tag");
+    }
+
+    @Override
+    public Map<Long, List<String>> findVersionsBySource() {
+        Map<Long, List<String>> versions = new LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT DISTINCT source_id, product_ver FROM document
+                WHERE status = 'ACTIVE' AND product_ver IS NOT NULL AND TRIM(product_ver) <> ''
+                ORDER BY source_id, product_ver
+                """)
+                .query((rs, rowNum) -> Map.entry(
+                        rs.getLong("source_id"), rs.getString("product_ver")))
+                .list()
+                .forEach(entry -> versions
+                        .computeIfAbsent(entry.getKey(), key -> new ArrayList<>())
+                        .add(entry.getValue()));
+        return versions;
     }
 
     /**

@@ -3,6 +3,8 @@ package org.example.kb.store.jdbc;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -129,6 +131,56 @@ class JdbcDocumentRepositoryTest {
         assertThat(documents.findDistinctLanguages()).containsExactly("de", "en");
         assertThat(documents.findDistinctLicenseTags())
                 .containsExactly("APACHE2", "IBM_COPYRIGHT");
+    }
+
+    @Test
+    void groupsDistinctActiveProductVersionsBySource() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        JdbcSourceRepository sources = new JdbcSourceRepository(jdbc);
+        long db2 = sources.upsert(new SourceRecord(0L, SourceKind.PDF_DIR, "ibm-db2",
+                "/documents/db2", "IBM_COPYRIGHT", "{}", true, null));
+        long batch = sources.upsert(new SourceRecord(0L, SourceKind.GIT_REPO, "spring-batch-docs",
+                "https://example.org/spring-batch.git", "APACHE2", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+
+        activeVersion(documents, db2, "db2-115.pdf", "11.5", now);
+        activeVersion(documents, db2, "db2-12.pdf", "12", now);
+        activeVersion(documents, db2, "db2-12-codes.pdf", "12", now);
+        activeVersion(documents, db2, "db2-blank.pdf", "  ", now);
+        long disabled = documents.createPending(versionedDocument(db2, "db2-13.pdf", "13", now));
+        documents.markActive(disabled, 2L, now);
+        documents.markDisabled(disabled, 3L, now);
+        activeVersion(documents, batch, "spring-batch.adoc", "6.0", now);
+        long unversioned = documents.createPending(
+                versionedDocument(batch, "spring-batch-null.adoc", null, now));
+        documents.markActive(unversioned, 4L, now);
+
+        assertThat(documents.findVersionsBySource()).containsExactlyInAnyOrderEntriesOf(
+                Map.of(db2, List.of("11.5", "12"), batch, List.of("6.0")));
+
+        assertThat(documents.attachVersions(sources.findAllSummaries()))
+                .extracting(org.example.kb.domain.SourceSummary::name,
+                        org.example.kb.domain.SourceSummary::versions)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("ibm-db2", List.of("11.5", "12")),
+                        org.assertj.core.groups.Tuple.tuple("spring-batch-docs", List.of("6.0")));
+    }
+
+    private static void activeVersion(JdbcDocumentRepository documents, long sourceId,
+            String externalId, String productVersion, Instant now) {
+        long id = documents.createPending(
+                versionedDocument(sourceId, externalId, productVersion, now));
+        documents.markActive(id, 2L, now);
+    }
+
+    private static DocumentRecord versionedDocument(long sourceId, String externalId,
+            String productVersion, Instant now) {
+        return new DocumentRecord(0L, sourceId, externalId, "file:/docs/" + externalId,
+                externalId, "db2", productVersion, "en", "application/pdf", "IBM_COPYRIGHT",
+                "hash", null, null, null, 1L, DocumentStatus.PENDING, now, now);
     }
 
     private static void active(JdbcDocumentRepository documents, long sourceId, String externalId,

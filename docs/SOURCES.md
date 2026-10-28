@@ -71,6 +71,83 @@ Der Checkout liegt unter `data/repos/<kind>-<name>`. Bei `update=true` werden ne
 Seitentexte werden vollständig indexiert, eingebundene Code-Snippets fehlen. Für präzise
 Code-Fragen wäre ein Include-Resolver oder Asciidoctor nötig.
 
+## Versionen pinnen
+
+Branch-Refs wie `main` oder `6.0.x` wandern mit jedem Upstream-Commit. Ein Ingest zu einem
+anderen Zeitpunkt liefert damit andere Texte, obwohl sich `version` im `configJson` nicht
+ändert — der Korpus driftet still. Release-Tags sind unveränderlich und machen den Korpus
+reproduzierbar.
+
+Beispiel (Spring, geprüfte Tags in `examples/`):
+
+| Quelle | `ref` | `version` |
+|---|---|---|
+| `spring-boot-docs` | `v4.0.9` | `4.0` |
+| `spring-batch-docs` | `v6.0.6` | `6.0` |
+
+`ref` darf Branch **oder** Tag sein. Der Connector klont shallow direkt auf den Tag
+(leichtgewichtige und annotierte Tags) und aktualisiert vorhandene Checkouts per
+Fetch/Reset; ein verschobener Tag wird dabei überschrieben. `subdir`, `includeGlob` und
+`excludeGlob` bleiben unverändert.
+
+### Neue Quelle / frische Installation
+
+`ref` und `version` im YAML setzen (Vorlage: `examples/spring-boot-docs.yml`) und die
+Quelle normal starten. `SourceRegistrar` legt die Zeile an, weil sie noch nicht existiert:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+  --kb.mode=batch --kb.full-rescan=true
+```
+
+`init` legt nur das Home-Layout und die Config-Vorlage an, keine Quelldatensätze.
+
+### Bestehende Quelle umstellen
+
+`kb.sources[]` ist **Bootstrap-only**: existiert `(kind, name)` bereits in Derby, werden
+YAML-Änderungen an dieser Quelle ignoriert (Log: „keeping the Derby row as authoritative“).
+Zwei Wege:
+
+1. **Admin-UI** (empfohlen): `KB_ADMIN_ENABLED=true`, Quelle bearbeiten, `ref`/`version`
+   im `configJson` ändern. `kind` und `name` sind unveränderlich.
+2. **Neuer Quellenname** (z. B. `spring-boot-docs-409`), wenn die Historie getrennt bleiben
+   soll; die alte Quelle danach deaktivieren oder ihre Dokumente auf `DELETED` setzen.
+
+Danach neu einlesen. Ein Parser-/Chunker-Wechsel ist nicht nötig, aber der Full-Rescan
+umgeht den SHA-256-Skip und schreibt das geänderte `version` in die Dokumente:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+  --kb.mode=batch --kb.source=spring-boot-docs --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+```
+
+Der Lock gilt pro `KB_HOME`: `serve` vorher stoppen.
+
+### Prüfen
+
+- `kb_list_sources` zeigt pro Quelle `versions`, z. B. `["4.0"]`, sortiert. Gemischte
+  Listen wie `["11.5","12"]` sind ein Drift-Hinweis. `kb_stats` enthält dasselbe Feld.
+- `--kb.mode=doctor` prüft Derby/Lucene-Konsistenz (Exit 0 = READY, 1 = DEGRADED,
+  2 = DOWN).
+- `--kb.mode=preview --kb.source=<name> --kb.limit=2` zeigt die ersten Chunks des
+  gepinnten Stands, ohne zu schreiben.
+
+### Fehlende IBM-Handbücher (Operator-Input nötig)
+
+Die PDFs liegen nicht im Repo und werden von hier nicht beschafft. Für einen vollständigen
+IBM-Korpus fehlen laut Korpusabgleich:
+
+- [ ] z/OS JCL Reference
+- [ ] CICS Messages & Codes
+- [ ] DB2 Utilities
+- [ ] COBOL Language Reference (v6.4)
+
+Beschaffung über den lizenzierten IBM-Zugang, Ablage unter `data/ibm/<produkt>/`,
+Registrierung als `PDF_DIR` mit `licenseTag: IBM_COPYRIGHT`; keine Weitergabe.
+
 ## HTML- und PDF-Verzeichnisse
 
 ```yaml

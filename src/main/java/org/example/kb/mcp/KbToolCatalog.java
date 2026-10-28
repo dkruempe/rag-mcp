@@ -24,6 +24,7 @@ import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.search.ZeroHitDiagnosis;
+import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SourceRepository;
 import org.springframework.stereotype.Component;
 
@@ -55,16 +56,18 @@ public class KbToolCatalog {
     private final DocumentService documentService;
     private final StatsService statsService;
     private final SourceRepository sources;
+    private final DocumentRepository documents;
     private final RuntimeStatusService runtimeStatus;
     private final Optional<AdminIngestService> adminIngest;
 
     public KbToolCatalog(SearchService searchService, DocumentService documentService,
-            StatsService statsService, SourceRepository sources, RuntimeStatusService runtimeStatus,
-            Optional<AdminIngestService> adminIngest) {
+            StatsService statsService, SourceRepository sources, DocumentRepository documents,
+            RuntimeStatusService runtimeStatus, Optional<AdminIngestService> adminIngest) {
         this.searchService = searchService;
         this.documentService = documentService;
         this.statsService = statsService;
         this.sources = sources;
+        this.documents = documents;
         this.runtimeStatus = runtimeStatus;
         this.adminIngest = adminIngest;
     }
@@ -223,6 +226,8 @@ public class KbToolCatalog {
                 .title("List knowledge base sources")
                 .description("""
                         List configured sources, their product scope and document counts.
+                        Each source also reports the distinct product versions of its active
+                        documents (sorted), so version drift is visible without a query.
                         Results are ordered by source name and id. Pass next_cursor as cursor to
                         fetch the next page; next_cursor is null on the last page.
                         """)
@@ -246,7 +251,7 @@ public class KbToolCatalog {
                             return error("Invalid cursor");
                         }
                     }
-                    List<SourceSummary> all = sources.findAllSummaries().stream()
+                    List<SourceSummary> all = documents.attachVersions(sources.findAllSummaries()).stream()
                             .sorted(Comparator.comparing(SourceSummary::name, String.CASE_INSENSITIVE_ORDER)
                                     .thenComparingLong(SourceSummary::id))
                             .toList();
@@ -260,7 +265,12 @@ public class KbToolCatalog {
                         text.append("- ").append(source.name())
                                 .append(" (").append(source.kind()).append(", ")
                                 .append(source.documentCount()).append(" docs, ")
-                                .append(source.licenseTag()).append(")\n");
+                                .append(source.licenseTag());
+                        if (!source.versions().isEmpty()) {
+                            text.append(", versions: ")
+                                    .append(String.join(", ", source.versions()));
+                        }
+                        text.append(")\n");
                     }
                     if (nextCursor != null) {
                         text.append("Next cursor: ").append(nextCursor).append("\n");
@@ -743,6 +753,7 @@ public class KbToolCatalog {
         map.put("license_tag", source.licenseTag());
         map.put("enabled", source.enabled());
         map.put("documents", source.documentCount());
+        map.put("versions", source.versions());
         if (source.lastSyncAt() != null) {
             map.put("last_sync_at", source.lastSyncAt().toString());
         }

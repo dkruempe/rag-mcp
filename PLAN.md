@@ -1209,7 +1209,7 @@ Client-Session). Optional stdio.
 |---|---|---|
 | `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector` (Default `hybrid`), `product?`, `lang?`, `license_tag?`, `version?`, `offset`=0 (0–180), `include_highlights`=true, `max_snippet_tokens`=300 (40–1000) | Primäre Suche, paginierbar über `offset`/`next_offset` |
 | `kb_get_document` | `doc_id`*, `chunk_id?`, `lines?` (`L10889-L10896`), `section_ordinal?`, `include_neighbors`=false, `max_tokens`=2000 (100–20000) | Treffer vertiefen, Zitat exakt auflösen; meldet `truncated` und `next_section_ordinal` |
-| `kb_list_sources` | `limit`=50 (1–200), `cursor?` | Verfügbare Quellen/Produkte entdecken; stabile Reihenfolge nach Name/ID, `next_cursor` für die nächste Seite |
+| `kb_list_sources` | `limit`=50 (1–200), `cursor?` | Verfügbare Quellen/Produkte entdecken; stabile Reihenfolge nach Name/ID, `next_cursor` für die nächste Seite; `versions[]` je Quelle (distinkte `product_ver` der aktiven Dokumente, sortiert) |
 | `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
 | `kb_health` | – | `status` (`READY\|DEGRADED\|DOWN`), `reasons[]`, `next_step`, `details{}`; gleiche Sicht wie Health-Endpoint und `--kb.mode=status` |
 | `kb_ingest` | `source?` (Name; ohne Angabe alle aktivierten Quellen), `full_rescan`=false | **Implementiert (Q2.2, gehärtet in Wave 3).** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true` registriert; startet `ingestJob` asynchron auf virtuellen Threads, liefert `executionId`; Audit-Log `kb.admin.audit`; lehnt parallele Läufe und unbekannte Quellnamen mit klarer Meldung ab |

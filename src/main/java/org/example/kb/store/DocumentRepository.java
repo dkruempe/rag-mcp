@@ -2,10 +2,12 @@ package org.example.kb.store;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.SourceSummary;
 
 public interface DocumentRepository {
 
@@ -85,6 +87,21 @@ public interface DocumentRepository {
 
     /** Distinct non-blank {@code license_tag} values of ACTIVE documents. */
     List<String> findDistinctLicenseTags();
+
+    /**
+     * Distinct non-blank {@code product_version} values per source of ACTIVE
+     * documents, sorted by version. Sources without versioned documents are
+     * absent from the map.
+     */
+    Map<Long, List<String>> findVersionsBySource();
+
+    /** Copies of {@code summaries} carrying their distinct product versions. */
+    default List<SourceSummary> attachVersions(List<SourceSummary> summaries) {
+        Map<Long, List<String>> versions = findVersionsBySource();
+        return summaries.stream()
+                .map(summary -> summary.withVersions(versions.getOrDefault(summary.id(), List.of())))
+                .toList();
+    }
 
     long count();
 

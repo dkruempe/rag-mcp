@@ -131,6 +131,86 @@ class GitRepositoryConnectorTest {
                 .containsExactly("docs/zeta.adoc", "docs/alpha.adoc", "docs/middle.adoc");
     }
 
+    @Test
+    void clonesLightweightAndAnnotatedTagsAndKeepsThePin() throws Exception {
+        Path remote = tempDir.resolve("remote-tags");
+        Files.createDirectories(remote.resolve("docs"));
+        Files.writeString(remote.resolve("docs/index.adoc"), "= Release One\n\nPinned text.\n");
+        commitAll(remote);
+        tag(remote, "v1", false);
+
+        Files.writeString(remote.resolve("docs/index.adoc"), "= Release Two\n\nAnnotated text.\n");
+        commitAll(remote);
+        tag(remote, "v2", true);
+
+        // A commit after the tags must not be visible in a tag-pinned checkout.
+        Files.writeString(remote.resolve("docs/index.adoc"), "= Moving Branch\n\nBranch only.\n");
+        commitAll(remote);
+
+        GitRepositoryConnector connector = connectorFor("home-tags");
+
+        assertThat(textOf(connector, source(4L, "tags-docs", remote, "v1")))
+                .contains("Pinned text.").doesNotContain("Annotated text.", "Branch only.");
+        assertThat(textOf(connector, source(4L, "tags-docs", remote, "v2")))
+                .contains("Annotated text.").doesNotContain("Branch only.");
+
+        // Same tag, existing checkout: the pin still wins over the branch tip.
+        assertThat(textOf(connector, source(4L, "tags-docs", remote, "v1")))
+                .contains("Pinned text.").doesNotContain("Branch only.");
+    }
+
+    @Test
+    void updatesAnExistingCheckoutWhenThePinnedTagMoves() throws Exception {
+        Path remote = tempDir.resolve("remote-moved-tag");
+        Files.createDirectories(remote.resolve("docs"));
+        Files.writeString(remote.resolve("docs/index.adoc"), "= First\n\nFirst text.\n");
+        commitAll(remote);
+        tag(remote, "v1", false);
+
+        GitRepositoryConnector connector = connectorFor("home-moved-tag");
+        assertThat(textOf(connector, source(5L, "moved-docs", remote, "v1")))
+                .contains("First text.");
+
+        // Release tag was moved upstream (re-tagged on a new commit).
+        Files.writeString(remote.resolve("docs/index.adoc"), "= Second\n\nSecond text.\n");
+        commitAll(remote);
+        tag(remote, "v1", true);
+
+        assertThat(textOf(connector, source(5L, "moved-docs", remote, "v1")))
+                .contains("Second text.").doesNotContain("First text.");
+    }
+
+    private GitRepositoryConnector connectorFor(String home) throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.resolve(home).toString());
+        return new GitRepositoryConnector(properties, new SourceConfigCodec(new ObjectMapper()));
+    }
+
+    private static SourceRecord source(long id, String name, Path remote, String ref) {
+        return new SourceRecord(id, SourceKind.GIT_REPO, name, remote.toString(), "APACHE2",
+                "{\"ref\":\"" + ref + "\",\"subdir\":\"docs\",\"product\":\"spring-boot\","
+                        + "\"version\":\"4.0\",\"lang\":\"en\",\"shallow\":true}",
+                true, null);
+    }
+
+    private static String textOf(GitRepositoryConnector connector, SourceRecord source)
+            throws Exception {
+        List<IngestCandidate> candidates = connector.discover(source).candidates();
+        assertThat(candidates).hasSize(1);
+        RawDocument raw = connector.fetch(source, candidates.get(0));
+        return new String(raw.content(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private static void tag(Path repository, String name, boolean annotated) throws Exception {
+        try (Git git = Git.open(repository.toFile())) {
+            var command = git.tag().setName(name).setAnnotated(annotated).setForceUpdate(true);
+            if (annotated) {
+                command.setMessage("release " + name);
+            }
+            command.call();
+        }
+    }
+
     private static void commitAll(Path repository) throws Exception {
         Git git;
         if (Files.isDirectory(repository.resolve(".git"))) {

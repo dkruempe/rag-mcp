@@ -29,6 +29,7 @@ import org.example.kb.domain.SourceSummary;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
+import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,7 @@ class KbToolCatalogContractTest {
     private DocumentService documentService;
     private StatsService statsService;
     private SourceRepository sourceRepository;
+    private DocumentRepository documentRepository;
     private RuntimeStatusService runtimeStatus;
     private KbToolCatalog catalog;
 
@@ -58,6 +60,8 @@ class KbToolCatalogContractTest {
         documentService = mock(DocumentService.class);
         statsService = mock(StatsService.class);
         sourceRepository = mock(SourceRepository.class);
+        documentRepository = mock(DocumentRepository.class,
+                org.mockito.Mockito.CALLS_REAL_METHODS);
         runtimeStatus = mock(RuntimeStatusService.class);
 
         when(searchService.search(any())).thenReturn(new SearchResult(
@@ -86,9 +90,12 @@ class KbToolCatalogContractTest {
                 source(3L, "zeta"),
                 source(1L, "Alpha"),
                 source(2L, "beta")));
+        when(documentRepository.findVersionsBySource()).thenReturn(Map.of(
+                1L, List.of("11.5", "12"),
+                3L, List.of("5.6")));
 
         catalog = new KbToolCatalog(searchService, documentService, statsService,
-                sourceRepository, runtimeStatus, Optional.empty());
+                sourceRepository, documentRepository, runtimeStatus, Optional.empty());
     }
 
     @Test
@@ -197,6 +204,24 @@ class KbToolCatalogContractTest {
         assertThat(secondPage.get("next_cursor")).isNull();
 
         assertThat(ids(firstPage).stream().filter(ids(secondPage)::contains)).isEmpty();
+    }
+
+    @Test
+    void listSourcesSurfacesDistinctProductVersions() {
+        McpSchema.CallToolResult result = call("kb_list_sources", Map.of());
+        Map<String, Object> page = structured(result);
+        Map<String, Map<String, Object>> byName = sources(page).stream()
+                .map(KbToolCatalogContractTest::asMap)
+                .collect(Collectors.toMap(source -> (String) source.get("name"),
+                        source -> source));
+
+        assertThat((List<?>) byName.get("Alpha").get("versions"))
+                .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
+                .containsExactly("11.5", "12");
+        assertThat((List<?>) byName.get("beta").get("versions")).isEmpty();
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("versions: 11.5, 12")
+                .doesNotContain("versions: 5.6, 1");
     }
 
     @Test
@@ -408,8 +433,8 @@ class KbToolCatalogContractTest {
                 Instant.parse("2026-10-24T10:00:00Z"),
                 Instant.parse("2026-10-24T10:02:00Z"), "COMPLETED", 120, 118, 120_000L));
         KbToolCatalog adminCatalog = new KbToolCatalog(searchService, documentService,
-                statsService, sourceRepository, mock(RuntimeStatusService.class),
-                Optional.of(admin));
+                statsService, sourceRepository, documentRepository,
+                mock(RuntimeStatusService.class), Optional.of(admin));
 
         McpServerFeatures.SyncToolSpecification spec = adminCatalog.toolSpecifications().stream()
                 .filter(candidate -> candidate.tool().name().equals("kb_ingest_status"))

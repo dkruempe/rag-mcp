@@ -25,6 +25,7 @@ import org.eclipse.jgit.api.ResetCommand.ResetType;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.TagOpt;
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SourceKind;
@@ -157,6 +158,13 @@ public class GitRepositoryConnector implements SourceConnector {
         }
     }
 
+    /**
+     * Clones at {@code config.ref()}, which may be a branch or a tag. JGit's
+     * {@link CloneCommand#setBranch(String)} resolves tag names too (lightweight
+     * and annotated), including with {@code setDepth(1)}, and leaves the
+     * checkout on a detached HEAD at the tagged commit. Tag refs therefore need
+     * no separate checkout step; {@link #updateCheckout} keeps them pinned.
+     */
     private Path cloneCheckout(Path directory, String url, SourceConfig config)
             throws GitAPIException, IOException {
         deleteRecursively(directory);
@@ -196,6 +204,12 @@ public class GitRepositoryConnector implements SourceConnector {
             if (config.shallowEnabled() && isHttp(url)) {
                 fetch.setDepth(1);
             }
+            // TagOpt.FETCH_TAGS only adds new tags; a pinned tag that was moved
+            // upstream would keep the cached commit. Force-mirroring tags (and the
+            // branch tips) makes "the tag stays" and "the tag changed" behave the
+            // same: the remote wins. Exact refspecs are not usable here because
+            // the remote may not advertise the same-named tag/branch.
+            fetch.setRefSpecs(pinnedRefSpecs());
             fetch.call();
             ObjectId target = resolve(repository, config.ref());
             if (target == null) {
@@ -228,6 +242,18 @@ public class GitRepositoryConnector implements SourceConnector {
             }
         }
         return null;
+    }
+
+    /**
+     * Refspecs that make the pinned ref authoritative on an update. The branch
+     * wildcard keeps the normal fetch behaviour; the tag wildcard force-updates
+     * existing tags, so moving a release tag or changing {@code ref} in the
+     * source config is reflected in the checkout.
+     */
+    private static List<RefSpec> pinnedRefSpecs() {
+        return List.of(
+                new RefSpec("+refs/heads/*:refs/remotes/origin/*"),
+                new RefSpec("+refs/tags/*:refs/tags/*"));
     }
 
     private Path checkoutPath(SourceRecord source) {

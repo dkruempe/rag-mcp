@@ -58,7 +58,7 @@ public class StatsService {
                 embeddings.available() ? embeddings.cachedCount() : 0,
                 embeddings.modelId(),
                 embeddings.available(),
-                sources.findAllSummaries());
+                documents.attachVersions(sources.findAllSummaries()));
     }
 
     public record KbStats(

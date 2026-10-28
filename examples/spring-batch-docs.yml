@@ -2,6 +2,12 @@
 # The Spring Boot docs only contain the auto-configuration page; the actual
 # reference lives in the separate spring-batch repository.
 #
+# `ref` must be a branch or tag of the repository; tags keep the corpus stable,
+# branches drift silently with every upstream commit.
+# YAML is bootstrap-only: once the source row exists in Derby, editing `ref`
+# here has no effect. Change the source in the admin UI (or use a new source
+# name), then run --kb.mode=batch --kb.full-rescan=true.
+#
 # Run: --kb.mode=batch --kb.source=spring-batch-docs --kb.full-rescan=true
 kb:
   embedding:
@@ -11,4 +17,4 @@ kb:
       name: spring-batch-docs
       baseUri: https://github.com/spring-projects/spring-batch.git
       licenseTag: APACHE2
-      configJson: '{"ref":"6.0.x","subdir":"spring-batch-docs/modules/ROOT/pages","includeGlob":"**/*.adoc","excludeGlob":"spring-batch-docs/modules/ROOT/pages/{attributes.adoc,header/**}","product":"spring-batch","version":"6.0","lang":"en","shallow":true}'
+      configJson: '{"ref":"v6.0.6","subdir":"spring-batch-docs/modules/ROOT/pages","includeGlob":"**/*.adoc","excludeGlob":"spring-batch-docs/modules/ROOT/pages/{attributes.adoc,header/**}","product":"spring-batch","version":"6.0","lang":"en","shallow":true}'

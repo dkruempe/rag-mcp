@@ -24,6 +24,7 @@ import org.example.kb.domain.SourceRecord;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
+import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -217,7 +218,7 @@ class AdminIngestToolTest {
     private static KbToolCatalog catalog(Optional<AdminIngestService> adminIngest) {
         return new KbToolCatalog(mock(SearchService.class), mock(DocumentService.class),
                 mock(StatsService.class), mock(SourceRepository.class),
-                mock(RuntimeStatusService.class), adminIngest);
+                mock(DocumentRepository.class), mock(RuntimeStatusService.class), adminIngest);
     }
 
     private static Set<String> toolNames(KbToolCatalog catalog) {
