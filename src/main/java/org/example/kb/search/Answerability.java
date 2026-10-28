@@ -1,0 +1,274 @@
+package org.example.kb.search;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.example.kb.domain.SearchHit;
+import org.example.kb.index.IdentifierExtractor;
+
+/**
+ * Explainable answerability gate for a ranked result page.
+ *
+ * <p>No absolute score threshold works here: BM25, RRF and the Lucene COSINE
+ * score live on different scales, and the vector band is only 0.82-0.86 for the
+ * whole corpus. The gate therefore ignores scores and measures a property that
+ * is comparable across modes: how much of the query's content vocabulary the
+ * returned passages actually contain. Off-corpus questions ("Kubernetes ingress
+ * TLS") still produce plausible-looking hits, but their terms do not appear in
+ * those hits, so coverage stays low.
+ *
+ * <p>An exact technical identifier in the top hit overrides coverage, because a
+ * single {@code SQLCODE -803} match is a much stronger signal than prose
+ * overlap.
+ */
+public final class Answerability {
+
+    /** Default confidence needed to call a page answerable. */
+    public static final double DEFAULT_THRESHOLD = 0.55;
+
+    public static final String REASON_NO_MATCH = "no_match";
+    public static final String REASON_IDENTIFIER_MATCH = "identifier_match";
+    public static final String REASON_CONFIDENT = "confident";
+    public static final String REASON_LOW_COVERAGE = "low_coverage";
+
+    /** Weight of the top hit in {@code confidence}; the rest is window coverage. */
+    private static final double TOP1_WEIGHT = 0.6;
+    private static final double TOP5_WEIGHT = 0.4;
+
+    private static final int TOP_WINDOW = 5;
+    private static final int MIN_TOKEN_LENGTH = 3;
+    private static final String IDENTIFIER_PUNCTUATION = "._#-";
+
+    /** Query/hit split: keeps dotted, hyphenated and hashed identifiers whole. */
+    private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}._#-]+");
+    private static final Pattern TOKEN_PARTS = Pattern.compile("[._#-]+");
+    private static final Pattern WORD_SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]+");
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+
+    /**
+     * Small EN+DE function-word set. Only words that carry no retrieval signal
+     * belong here; product names and verbs stay content tokens.
+     */
+    private static final Set<String> STOPWORDS = Set.of(
+            // English
+            "the", "and", "for", "with", "how", "what", "when", "where", "which",
+            "why", "who", "whom", "whose", "does", "did", "are", "was", "were",
+            "been", "being", "not", "can", "could", "should", "would", "will",
+            "may", "might", "must", "shall", "this", "that", "these", "those",
+            "its", "from", "into", "onto", "than", "then", "there", "here",
+            "about", "your", "you", "our", "their", "they", "them", "she", "him",
+            "her", "his", "has", "have", "had", "but", "any", "all", "one",
+            "via", "per", "out", "off", "also", "more", "most", "such", "only",
+            "just", "very", "again", "against", "between", "during", "before",
+            "after", "above", "below", "both", "each", "other", "some", "same",
+            // German
+            "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen",
+            "einem", "einer", "eines", "und", "oder", "aber", "ist", "sind",
+            "war", "waren", "wird", "werden", "wurde", "wurden", "wie", "wann",
+            "warum", "wo", "welche", "welcher", "welches", "wer", "ich",
+            "du", "er", "sie", "es", "man", "kann", "können", "muss", "müssen",
+            "soll", "sollen", "nicht", "kein", "keine", "mit", "von", "für",
+            "auf", "aus", "bei", "nach", "über", "unter", "durch", "zum", "zur",
+            "denn", "auch", "noch", "nur", "schon", "sich", "dass", "ob", "als",
+            "wenn", "dann", "dort", "hier", "sein", "seine", "haben", "hat",
+            "hatte", "bitte", "diese", "dieser", "dieses", "diesen", "diesem");
+
+    private final double threshold;
+
+    public Answerability() {
+        this(DEFAULT_THRESHOLD);
+    }
+
+    public Answerability(double threshold) {
+        if (Double.isNaN(threshold) || threshold < 0.0 || threshold > 1.0) {
+            throw new IllegalArgumentException("threshold must be between 0 and 1: " + threshold);
+        }
+        this.threshold = threshold;
+    }
+
+    public double threshold() {
+        return threshold;
+    }
+
+    /**
+     * One verdict for the whole page. Only the first {@value #TOP_WINDOW} hits
+     * contribute to the window coverage.
+     */
+    public Verdict evaluate(String query, List<SearchHit> hits) {
+        List<SearchHit> ranked = hits == null ? List.of() : hits;
+        if (ranked.isEmpty()) {
+            return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_NO_MATCH);
+        }
+        Set<String> queryTokens = contentTokens(query);
+        if (queryTokens.isEmpty()) {
+            return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_LOW_COVERAGE);
+        }
+        double coverageTop1 = matchedCount(queryTokens, ranked.subList(0, 1))
+                / (double) queryTokens.size();
+        double coverageTop5 = matchedCount(queryTokens,
+                ranked.subList(0, Math.min(TOP_WINDOW, ranked.size())))
+                / (double) queryTokens.size();
+        boolean identifierAnchored = identifierAnchored(query, ranked.get(0));
+        double confidence = clamp(TOP1_WEIGHT * coverageTop1 + TOP5_WEIGHT * coverageTop5);
+        boolean answerable = identifierAnchored || confidence >= threshold;
+        String reason;
+        if (identifierAnchored) {
+            reason = REASON_IDENTIFIER_MATCH;
+        } else if (answerable) {
+            reason = REASON_CONFIDENT;
+        } else {
+            reason = REASON_LOW_COVERAGE;
+        }
+        return new Verdict(answerable, confidence, coverageTop1, coverageTop5,
+                identifierAnchored, reason);
+    }
+
+    /**
+     * Content tokens of a query: lower case, split on non-word separators,
+     * identifiers kept whole plus their sub-tokens ({@code server.port} yields
+     * {@code server.port}, {@code server}, {@code port}). Short tokens and
+     * function words are dropped.
+     */
+    static Set<String> contentTokens(String text) {
+        Set<String> tokens = new LinkedHashSet<>();
+        if (text == null || text.isBlank()) {
+            return tokens;
+        }
+        for (String raw : SEPARATORS.split(text.toLowerCase(Locale.ROOT))) {
+            String token = stripIdentifierPunctuation(raw);
+            if (token.length() < MIN_TOKEN_LENGTH) {
+                continue;
+            }
+            if (!STOPWORDS.contains(token)) {
+                tokens.add(token);
+            }
+            for (String part : TOKEN_PARTS.split(token)) {
+                if (part.length() >= MIN_TOKEN_LENGTH && !STOPWORDS.contains(part)) {
+                    tokens.add(part);
+                }
+            }
+        }
+        return tokens;
+    }
+
+    /** Number of query tokens found in at least one of the given hits. */
+    private static int matchedCount(Set<String> queryTokens, List<SearchHit> hits) {
+        List<String> texts = new ArrayList<>(hits.size());
+        List<Set<String>> words = new ArrayList<>(hits.size());
+        for (SearchHit hit : hits) {
+            String text = haystack(hit);
+            texts.add(text);
+            words.add(wordSet(text));
+        }
+        int matched = 0;
+        for (String token : queryTokens) {
+            for (int i = 0; i < texts.size(); i++) {
+                if (containsToken(token, texts.get(i), words.get(i))) {
+                    matched++;
+                    break;
+                }
+            }
+        }
+        return matched;
+    }
+
+    /**
+     * Whole-word match for plain words ({@code state} must not match
+     * {@code statement}); substring match for compound tokens such as
+     * {@code server.port} or {@code exactly-once}.
+     */
+    private static boolean containsToken(String token, String text, Set<String> words) {
+        if (hasIdentifierSeparator(token)) {
+            return text.contains(token);
+        }
+        return words.contains(token);
+    }
+
+    private static boolean hasIdentifierSeparator(String token) {
+        for (int i = 0; i < token.length(); i++) {
+            if (IDENTIFIER_PUNCTUATION.indexOf(token.charAt(i)) >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String stripIdentifierPunctuation(String token) {
+        int start = 0;
+        int end = token.length();
+        while (start < end && IDENTIFIER_PUNCTUATION.indexOf(token.charAt(start)) >= 0) {
+            start++;
+        }
+        while (end > start && IDENTIFIER_PUNCTUATION.indexOf(token.charAt(end - 1)) >= 0) {
+            end--;
+        }
+        return token.substring(start, end);
+    }
+
+    private static Set<String> wordSet(String text) {
+        Set<String> words = new LinkedHashSet<>();
+        for (String word : WORD_SEPARATORS.split(text)) {
+            if (!word.isEmpty()) {
+                words.add(word);
+            }
+        }
+        return words;
+    }
+
+    /** Lower-case title, heading path and snippet of one hit. */
+    private static String haystack(SearchHit hit) {
+        StringBuilder text = new StringBuilder();
+        append(text, hit.title());
+        append(text, hit.headingPath());
+        append(text, hit.snippet());
+        return text.toString().toLowerCase(Locale.ROOT);
+    }
+
+    private static void append(StringBuilder text, String value) {
+        if (value != null && !value.isBlank()) {
+            if (!text.isEmpty()) {
+                text.append('\n');
+            }
+            text.append(value);
+        }
+    }
+
+    private static boolean identifierAnchored(String query, SearchHit top) {
+        Set<String> identifiers = IdentifierExtractor.extractQuery(query);
+        if (identifiers.isEmpty()) {
+            return false;
+        }
+        String haystack = normalizeWhitespace(haystack(top));
+        for (String identifier : identifiers) {
+            String needle = normalizeWhitespace(identifier);
+            if (!needle.isEmpty() && haystack.contains(needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String normalizeWhitespace(String value) {
+        return WHITESPACE.matcher(value).replaceAll(" ").strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static double clamp(double value) {
+        if (Double.isNaN(value)) {
+            return 0.0;
+        }
+        return Math.max(0.0, Math.min(1.0, value));
+    }
+
+    /**
+     * Result of the gate. {@code reason} is one of {@link #REASON_NO_MATCH},
+     * {@link #REASON_IDENTIFIER_MATCH}, {@link #REASON_CONFIDENT} or
+     * {@link #REASON_LOW_COVERAGE}.
+     */
+    public record Verdict(boolean answerable, double confidence, double coverageTop1,
+            double coverageTop5, boolean identifierAnchored, String reason) {
+    }
+}

@@ -1,0 +1,253 @@
+package org.example.kb.search;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import org.example.kb.domain.SearchHit;
+import org.example.kb.index.IdentifierExtractor;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/**
+ * The gate must be explainable from the query and the returned passages alone:
+ * no index, no scores, no per-query special cases.
+ */
+class AnswerabilityTest {
+
+    private static final Answerability GATE = new Answerability();
+
+    /** A Db2-style passage: on-topic for the corpus, off-topic for all probes. */
+    private static final List<SearchHit> NOISY_HITS = List.of(
+            hit(1L, "Db2 for z/OS Administration Guide",
+                    "Db2 > Utilities > COPY",
+                    "The COPY utility copies data from a table space or index space into a "
+                            + "sequential data set. COPY FULL YES makes a full image copy."),
+            hit(2L, "Db2 for z/OS Administration Guide",
+                    "Db2 > Utilities > REORG",
+                    "REORG rebuilds the index and removes accumulated free space from the table "
+                            + "space. The utility reports the number of unloaded rows."),
+            hit(3L, "CICS Transaction Server Messages",
+                    "CICS > Messages > DFHAC",
+                    "DFHAC2206 explains that a transaction abended and was rolled back. The "
+                            + "message includes the transaction identifier and the abend code."),
+            hit(4L, "Spring Batch Reference",
+                    "Spring Batch > Chunk-oriented Processing",
+                    "A step reads items, processes them and writes them in committed chunks; a "
+                            + "failing item rolls back the current chunk."),
+            hit(5L, "Db2 for z/OS SQL Reference",
+                    "Db2 > SQL > LOCK TABLE",
+                    "The LOCK TABLE statement acquires a lock on the named table and keeps it "
+                            + "until the transaction ends or the lock is released."));
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cases")
+    void computesTheVerdictFromCoverageAndIdentifiers(String name, String query,
+            List<SearchHit> hits, boolean answerable, String reason, double minConfidence,
+            double maxConfidence) {
+        Answerability.Verdict verdict = GATE.evaluate(query, hits);
+
+        assertThat(verdict.answerable()).as(name).isEqualTo(answerable);
+        assertThat(verdict.reason()).as(name).isEqualTo(reason);
+        assertThat(verdict.confidence()).as(name).isBetween(minConfidence, maxConfidence);
+    }
+
+    static Stream<Arguments> cases() {
+        List<SearchHit> sqlcodeHit = List.of(hit(11L, "Db2 Codes",
+                "Db2 > SQL codes > -803",
+                "SQLCODE -803 means that an INSERT or UPDATE tried to create a duplicate key "
+                        + "value in a unique index."));
+        List<SearchHit> springHit = List.of(hit(12L, "Spring Boot Reference",
+                "Spring Boot > Externalized Configuration",
+                "Set server.port in application.properties. Spring Boot applies the configured "
+                        + "HTTP port when the embedded server starts."));
+
+        return Stream.of(
+                // Exact identifier in the top hit wins even with little prose overlap.
+                Arguments.of("identifier query anchored", "SQLCODE -803", sqlcodeHit,
+                        true, Answerability.REASON_IDENTIFIER_MATCH, 0.9, 1.0),
+                // German question, English hit: the loan words and the dotted key carry it.
+                Arguments.of("german question english hit",
+                        "Wie setze ich server.port in Spring Boot?", springHit,
+                        true, Answerability.REASON_CONFIDENT, 0.55, 1.0),
+                // Off-corpus question against corpus passages: hits exist, none is evidence.
+                Arguments.of("pure noise",
+                        "How do I configure TLS termination for a Kubernetes ingress?",
+                        NOISY_HITS, false, Answerability.REASON_LOW_COVERAGE, 0.0, 0.54),
+                Arguments.of("empty hits", "SQLCODE -803", List.of(),
+                        false, Answerability.REASON_NO_MATCH, 0.0, 0.0),
+                // A dotted key is matched whole and as its parts.
+                Arguments.of("dotted identifier normalized", "server.port",
+                        List.of(hit(13L, "Spring Boot Reference",
+                                "Spring Boot > Externalized Configuration",
+                                "The port is configured with the server.port property.")),
+                        true, Answerability.REASON_CONFIDENT, 0.9, 1.0));
+    }
+
+    @Test
+    void emptyHitsYieldNoMatchWithoutTokenWork() {
+        Answerability.Verdict verdict = GATE.evaluate("", List.of());
+
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.confidence()).isZero();
+        assertThat(verdict.coverageTop1()).isZero();
+        assertThat(verdict.coverageTop5()).isZero();
+        assertThat(verdict.identifierAnchored()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_NO_MATCH);
+    }
+
+    @Test
+    void identifierAnchoringOnlyUsesTheTopHit() {
+        List<SearchHit> hits = List.of(
+                hit(21L, "Release notes", "News > Releases", "A release note without the code."),
+                hit(22L, "Db2 Codes", "Db2 > SQL codes > -803",
+                        "SQLCODE -803 means duplicate key."));
+
+        Answerability.Verdict verdict = GATE.evaluate("SQLCODE -803", hits);
+
+        assertThat(verdict.identifierAnchored()).isFalse();
+        assertThat(verdict.reason()).isNotEqualTo(Answerability.REASON_IDENTIFIER_MATCH);
+    }
+
+    @Test
+    void identifierAnchoringCollapsesWhitespaceInQueryAndHit() {
+        List<SearchHit> hits = List.of(hit(23L, "Db2 Codes", "Db2 > SQL codes",
+                "SQLCODE\n   -803\nmeans duplicate key."));
+
+        assertThat(GATE.evaluate("SQLCODE    -803", hits).identifierAnchored()).isTrue();
+    }
+
+    @Test
+    void contentTokensKeepCompoundIdentifiersAndAddSubTokens() {
+        Set<String> tokens = Answerability.contentTokens("server.port and LOGIN#1 batch-job");
+
+        assertThat(tokens).contains("server.port", "server", "port", "batch-job", "batch",
+                "login#1", "login");
+        assertThat(tokens).doesNotContain("and");
+    }
+
+    @Test
+    void plainWordsMatchWholeWordsOnly() {
+        List<SearchHit> hits = List.of(hit(25L, "Db2 for z/OS SQL Reference", "Db2 > SQL",
+                "A statement is prepared, described and executed."));
+
+        // "state" must not match "statement": a substring hit would inflate coverage.
+        assertThat(Answerability.contentTokens("state")).containsExactly("state");
+        assertThat(GATE.evaluate("state", hits).coverageTop1()).isZero();
+        assertThat(GATE.evaluate("statement", hits).coverageTop1()).isEqualTo(1.0);
+    }
+
+    @Test
+    void shortTokensAndFunctionWordsDoNotProduceAFalseConfidentVerdict() {
+        Answerability.Verdict verdict = GATE.evaluate("How do I do that to the", NOISY_HITS);
+
+        assertThat(Answerability.contentTokens("How do I do that to the")).isEmpty();
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_LOW_COVERAGE);
+        assertThat(verdict.confidence()).isZero();
+    }
+
+    @Test
+    void thresholdIsConfigurable() {
+        List<SearchHit> hits = List.of(hit(24L, "Db2 for z/OS Administration Guide",
+                "Db2 > Utilities > COPY",
+                "The COPY utility copies data from a table space into a data set."));
+
+        // Three of four query terms match: confidence is 0.75, so only a strict
+        // threshold rejects the page.
+        Answerability.Verdict lenient = new Answerability(0.2)
+                .evaluate("COPY utility data reorg", hits);
+        Answerability.Verdict strict = new Answerability(1.0)
+                .evaluate("COPY utility data reorg", hits);
+
+        assertThat(lenient.confidence()).isCloseTo(0.75, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(strict.confidence()).isCloseTo(0.75, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(lenient.answerable()).isTrue();
+        assertThat(strict.answerable()).isFalse();
+        assertThat(strict.reason()).isEqualTo(Answerability.REASON_LOW_COVERAGE);
+    }
+
+    @Test
+    void rejectsThresholdOutsideTheUnitInterval() {
+        assertThatThrownBy(() -> new Answerability(-0.1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Answerability(1.1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Answerability(Double.NaN))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void coverageUsesTheTopFiveWindowOnly() {
+        String query = "COPY utility data set";
+        List<SearchHit> hits = List.of(
+                hit(31L, "Release notes", "News", "Nothing relevant here."),
+                hit(32L, "Release notes", "News", "Nothing relevant here either."),
+                hit(33L, "Release notes", "News", "Still nothing."),
+                hit(34L, "Release notes", "News", "No formatting remarks."),
+                hit(35L, "Release notes", "News", "No rows returned."),
+                hit(36L, "Db2 for z/OS Administration Guide", "Db2 > Utilities > COPY",
+                        "The COPY utility copies data into a sequential data set."));
+
+        Answerability.Verdict verdict = GATE.evaluate(query, hits);
+
+        assertThat(verdict.coverageTop1()).isZero();
+        assertThat(verdict.coverageTop5()).isZero();
+        assertThat(verdict.answerable()).isFalse();
+    }
+
+    /**
+     * All ten off-domain probes from the shared probe list must fail the gate
+     * against representative corpus passages. This is a pure metric test: no
+     * index, no scores, no live corpus.
+     */
+    @Test
+    void everyOffDomainProbeIsRejectedAgainstNoisyHits() throws Exception {
+        List<String> probes = loadProbes();
+        assertThat(probes).hasSize(10);
+
+        for (String probe : probes) {
+            Answerability.Verdict verdict = GATE.evaluate(probe, NOISY_HITS);
+            assertThat(IdentifierExtractor.extractQuery(probe))
+                    .as(probe)
+                    .isEmpty();
+            assertThat(verdict.answerable()).as(probe).isFalse();
+            assertThat(verdict.reason()).as(probe).isEqualTo(Answerability.REASON_LOW_COVERAGE);
+            assertThat(verdict.coverageTop1()).as(probe).isLessThan(Answerability.DEFAULT_THRESHOLD);
+            assertThat(verdict.identifierAnchored()).as(probe).isFalse();
+        }
+    }
+
+    private static List<String> loadProbes() throws Exception {
+        try (InputStream in = AnswerabilityTest.class
+                .getResourceAsStream("/eval/off-domain-probes.txt")) {
+            assertThat(in).as("/eval/off-domain-probes.txt on the test classpath").isNotNull();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                List<String> probes = new ArrayList<>();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String trimmed = line.strip();
+                    if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                        continue;
+                    }
+                    probes.add(trimmed);
+                }
+                return probes;
+            }
+        }
+    }
+
+    private static SearchHit hit(long chunkId, String title, String heading, String snippet) {
+        return new SearchHit(chunkId, chunkId * 10, title, "https://example.test/" + chunkId,
+                "db2", "12", "IBM_DOCS", "IBM_INTERNAL", "en", heading, 0.5, snippet, 1, 20);
+    }
+}

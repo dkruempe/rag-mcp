@@ -26,9 +26,17 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
             return new ZeroHitDiagnosis(EMPTY_INDEX, List.of(
                     "Ingest documents before searching (run batch mode for a source)."));
         }
-        boolean filtered = hasFilter(request);
+        return new ZeroHitDiagnosis(hasFilter(request) ? FILTER_MISMATCH : QUERY_TOO_SPECIFIC,
+                suggestionsFor(request));
+    }
+
+    /**
+     * The corpus-independent next steps, also usable when hits exist but the
+     * relevance gate found no reliable match. No statistics call is needed.
+     */
+    public static List<String> suggestionsFor(SearchRequest request) {
         List<String> suggestions = new ArrayList<>();
-        if (filtered) {
+        if (hasFilter(request)) {
             suggestions.add("Remove the product, lang or license_tag filter and search again.");
         }
         if (request.mode() != null && !"keyword".equals(request.mode().strip().toLowerCase(Locale.ROOT))) {
@@ -39,7 +47,7 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
         }
         suggestions.add("Shorten the query to the essential terms or use one exact identifier "
                 + "such as SQLCODE -803.");
-        return new ZeroHitDiagnosis(filtered ? FILTER_MISMATCH : QUERY_TOO_SPECIFIC, suggestions);
+        return List.copyOf(suggestions);
     }
 
     private static boolean hasFilter(SearchRequest request) {

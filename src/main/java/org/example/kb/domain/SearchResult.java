@@ -10,6 +10,11 @@ import java.util.List;
  * and is window-independent, so {@code offset + returned < totalMatches}
  * exactly means "another page exists". {@code candidateMatches} is the raw
  * pre-cap count of the retrieval branch and is informational only.
+ *
+ * <p>{@code confidence}, {@code answerable} and {@code answerabilityReason}
+ * come from the answerability gate; constructors that predate it default to
+ * "answerable, no confidence" so callers never warn about results that were
+ * not evaluated.
  */
 public record SearchResult(
         String query,
@@ -21,14 +26,20 @@ public record SearchResult(
         int offset,
         String mode,
         Instant retrievedAt,
-        long candidateMatches) {
+        long candidateMatches,
+        double confidence,
+        boolean answerable,
+        String answerabilityReason) {
+
+    /** Reason used by constructors that predate the answerability gate. */
+    public static final String UNSPECIFIED_REASON = "unspecified";
 
     /** Compatibility constructor: {@code candidateMatches} defaults to the reachable total. */
     public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
             long totalMatches, int returned, boolean truncated, int offset, String mode,
-            Instant retrievedAt) {
+            Instant retrievedAt, long candidateMatches) {
         this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
-                retrievedAt, totalMatches);
+                retrievedAt, candidateMatches, 0.0, true, UNSPECIFIED_REASON);
     }
 
     /**
@@ -42,10 +53,26 @@ public record SearchResult(
                 retrievedAt, totalMatches);
     }
 
+    /**
+     * Compatibility constructor for callers that page but do not run the
+     * answerability gate: no confidence, and answerable defaults to true so no
+     * caller starts warning about results it never evaluated.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, totalMatches);
+    }
+
     public SearchResult {
         hits = List.copyOf(hits);
         mode = mode == null ? "keyword" : mode;
         expandedQuery = expandedQuery == null || expandedQuery.isBlank() ? query : expandedQuery;
         offset = Math.max(0, offset);
+        confidence = Double.isNaN(confidence) ? 0.0 : Math.max(0.0, Math.min(1.0, confidence));
+        answerabilityReason = answerabilityReason == null || answerabilityReason.isBlank()
+                ? UNSPECIFIED_REASON
+                : answerabilityReason;
     }
 }

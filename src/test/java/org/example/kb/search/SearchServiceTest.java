@@ -95,6 +95,86 @@ class SearchServiceTest {
         assertThat(result.truncated()).isFalse();
     }
 
+    @Test
+    void propagatesTheAnswerabilityVerdictWithoutChangingRetrieval() throws Exception {
+        LuceneSearchIndex index = new LuceneSearchIndex(properties());
+        try (index) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "alpha one", 1, 2),
+                    chunk(11L, 2L, "alpha two", 3, 4),
+                    chunk(12L, 3L, "alpha three", 5, 6),
+                    chunk(13L, 4L, "alpha four", 7, 8),
+                    chunk(14L, 5L, "alpha five", 9, 10)));
+            index.commitAndRefresh();
+            SearchService service = service(index);
+
+            SearchResult result = service.search(request("alpha", 2, 0, null));
+
+            // Retrieval itself is untouched: same page, same counters.
+            assertThat(result.hits()).extracting(SearchHit::chunkId).hasSize(2);
+            assertThat(result.returned()).isEqualTo(2);
+            assertThat(result.totalMatches()).isEqualTo(5);
+            // Every content token of the query is in the returned page.
+            assertThat(result.confidence())
+                    .isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+            assertThat(result.answerable()).isTrue();
+            assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        }
+    }
+
+    @Test
+    void rejectsAnOffCorpusQueryEvenWhenTheScoresLookFine() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(201L, 42L, 1.0, "The COPY utility copies data into a data set."),
+                        hit(202L, 43L, 0.9, "REORG rebuilds the index and removes free space.")),
+                2, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request(
+                "How do I configure TLS termination for a Kubernetes ingress?", 5, 0, null));
+
+        // The hits and their scores are returned unchanged; only the verdict differs.
+        assertThat(result.hits()).hasSize(2);
+        assertThat(result.hits().get(0).score()).isEqualTo(1.0);
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_LOW_COVERAGE);
+        assertThat(result.confidence()).isLessThan(Answerability.DEFAULT_THRESHOLD);
+    }
+
+    @Test
+    void emptyPageStillExplainsTheFullRankedList() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(301L, 42L, 1.0, "LOCK TABLE acquires an exclusive lock.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("lock table", 5, 1, null));
+
+        assertThat(result.hits()).isEmpty();
+        assertThat(result.returned()).isZero();
+        // Nothing left to page, but the query is answerable from the ranked list.
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.confidence())
+                .isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+    }
+
+    @Test
+    void emptyResultIsNotAnswerable() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(), 0, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("kubernetes ingress", 5, 0, null));
+
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.confidence()).isZero();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_NO_MATCH);
+    }
+
     private SearchService service(LuceneSearchIndex index) {
         return service(index, expander());
     }
@@ -138,5 +218,10 @@ class SearchServiceTest {
     private static SearchHit hit(long chunkId, long docId, int lineStart, int lineEnd) {
         return new SearchHit(chunkId, docId, "Title", "uri", "demo", "1.0", "PUBLIC_WEB",
                 "APACHE2", "en", "Manual > Title", 1.0, "snippet", lineStart, lineEnd);
+    }
+
+    private static SearchHit hit(long chunkId, long docId, double score, String snippet) {
+        return new SearchHit(chunkId, docId, "Documentation", "uri", "demo", "1.0", "PUBLIC_WEB",
+                "APACHE2", "en", "Manual > Documentation", score, snippet, 1, 20);
     }
 }

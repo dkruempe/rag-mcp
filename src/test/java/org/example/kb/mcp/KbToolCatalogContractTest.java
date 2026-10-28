@@ -165,6 +165,58 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void searchReportsAnswerabilityInStructuredOutputAndText() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "How do I configure TLS termination for a Kubernetes ingress?",
+                "How do I configure TLS termination for a Kubernetes ingress?",
+                List.of(hit(101L, 42L, 42, 58, "The COPY utility copies data into a data set.")),
+                1, 1, false, 0, "keyword", Instant.parse("2026-10-24T10:00:00Z"),
+                0.0, false, "low_coverage"));
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "How do I configure TLS termination for a Kubernetes ingress?",
+                        "mode", "keyword"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("answerable", false)
+                .containsEntry("confidence", 0.0)
+                .containsEntry("answerability_reason", "low_coverage");
+        assertThat(strings(structured, "suggestions")).isNotEmpty();
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).startsWith("No reliable match in the local knowledge base")
+                .contains("treat any hit as unverified")
+                .contains("Suggestions:")
+                .contains("[42:L42-L58]");
+    }
+
+    @Test
+    void searchWithoutAVerdictKeepsTheExistingContract() {
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "keyword"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        // The compatibility constructor of SearchResult means "not evaluated":
+        // answerable=true, zero confidence, explicit reason.
+        assertThat(structured).containsEntry("answerable", true)
+                .containsEntry("confidence", 0.0)
+                .containsEntry("answerability_reason", "unspecified");
+        assertThat(structured).doesNotContainKey("suggestions");
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).startsWith("Matches:").doesNotContain("No reliable match");
+    }
+
+    @Test
+    void answerabilityFieldsAreNotPartOfTheInputSchema() {
+        Map<String, Object> properties = asMap(spec("kb_search").tool().inputSchema().get("properties"));
+        assertThat(properties).doesNotContainKeys("answerable", "confidence",
+                "answerability_reason");
+    }
+
+    @Test
     void getDocumentContractReturnsSectionsWithLineRanges() {
         McpSchema.CallToolResult result = call("kb_get_document", Map.of("doc_id", 42));
 

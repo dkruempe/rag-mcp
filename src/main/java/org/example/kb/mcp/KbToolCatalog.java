@@ -47,6 +47,10 @@ public class KbToolCatalog {
     private static final String SCORE_KIND_RRF = "rrf";
     private static final String SCORE_KIND_VECTOR = "lucene_cosine";
 
+    /** Shown whenever the relevance gate cannot vouch for the hits. */
+    private static final String NO_RELIABLE_MATCH = "No reliable match in the local knowledge base "
+            + "— treat any hit as unverified.";
+
     /** Sentinel returned by {@link #parseLines(String)} for malformed input. */
     private static final Integer[] INVALID_LINES = new Integer[0];
     private static final java.util.regex.Pattern LINES = java.util.regex.Pattern.compile(
@@ -145,15 +149,20 @@ public class KbToolCatalog {
                     boolean includeHighlights = booleanArg(args, "include_highlights", true);
                     SearchResult result = searchService.search(searchRequest);
                     ZeroHitDiagnosis diagnosis = null;
+                    List<String> suggestions = List.of();
                     Map<String, Object> structured = searchStructured(result, searchRequest, query,
                             includeHighlights);
                     if (result.hits().isEmpty()) {
                         diagnosis = ZeroHitDiagnosis.diagnose(
                                 statsService.stats().documents(), searchRequest);
+                        suggestions = diagnosis.suggestions();
                         structured.put("zero_hit_reason", diagnosis.reason());
-                        structured.put("suggestions", diagnosis.suggestions());
+                        structured.put("suggestions", suggestions);
+                    } else if (!result.answerable()) {
+                        suggestions = ZeroHitDiagnosis.suggestionsFor(searchRequest);
+                        structured.put("suggestions", suggestions);
                     }
-                    return success(searchText(result, diagnosis), structured);
+                    return success(searchText(result, diagnosis, suggestions), structured);
                 })
                 .build();
     }
@@ -524,7 +533,8 @@ public class KbToolCatalog {
         return value == null ? null : value.toString();
     }
 
-    private static String searchText(SearchResult result, ZeroHitDiagnosis diagnosis) {
+    private static String searchText(SearchResult result, ZeroHitDiagnosis diagnosis,
+            List<String> suggestions) {
         if (result.hits().isEmpty()) {
             StringBuilder text = new StringBuilder("No matches for: ").append(result.query()).append("\n");
             if (diagnosis != null) {
@@ -536,6 +546,14 @@ public class KbToolCatalog {
             return text.toString();
         }
         StringBuilder text = new StringBuilder();
+        if (!result.answerable()) {
+            text.append(NO_RELIABLE_MATCH).append("\n");
+            if (!suggestions.isEmpty()) {
+                text.append("Suggestions:\n");
+                suggestions.forEach(suggestion -> text.append("- ").append(suggestion).append("\n"));
+            }
+            text.append("\n");
+        }
         text.append("Matches: ").append(result.totalMatches())
                 .append(" (returned ").append(result.returned())
                 .append(" at offset ").append(result.offset()).append(")\n");
@@ -603,8 +621,16 @@ public class KbToolCatalog {
         root.put("offset", result.offset());
         root.put("next_offset", nextOffset(result));
         root.put("truncated", result.truncated());
+        root.put("answerable", result.answerable());
+        root.put("confidence", roundConfidence(result.confidence()));
+        root.put("answerability_reason", result.answerabilityReason());
         root.put("retrieved_at", result.retrievedAt().toString());
         return root;
+    }
+
+    /** Three decimals are enough to compare verdicts without float noise. */
+    private static double roundConfidence(double value) {
+        return Math.round(value * 1000.0) / 1000.0;
     }
 
     private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights,

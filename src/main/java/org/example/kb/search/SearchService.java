@@ -29,6 +29,7 @@ public class SearchService {
     private final CrossEncoderReranker reranker;
     private final QueryLogRepository queryLog;
     private final KbMetrics metrics;
+    private final Answerability answerability = new Answerability();
 
     public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
             CrossEncoderReranker reranker, QueryLogRepository queryLog, KbMetrics metrics) {
@@ -73,6 +74,10 @@ public class SearchService {
         List<SearchHit> page = List.copyOf(ranked.subList(from, to));
         int returned = page.size();
         boolean truncated = outcome.totalMatches() > (long) from + returned;
+        // One verdict per response. A page without hits (offset past the last
+        // ranked hit) still has to be explained, so fall back to the full list.
+        Answerability.Verdict verdict = answerability.evaluate(request.query(),
+                page.isEmpty() ? ranked : page);
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
         metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
@@ -92,7 +97,10 @@ public class SearchService {
                 request.offset(),
                 outcome.mode(),
                 Instant.now(),
-                outcome.candidateMatches());
+                outcome.candidateMatches(),
+                verdict.confidence(),
+                verdict.answerable(),
+                verdict.reason());
     }
 
     private static boolean needsVector(String mode) {
