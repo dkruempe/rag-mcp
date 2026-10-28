@@ -2,7 +2,15 @@ package org.example.kb.index;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
@@ -56,8 +64,7 @@ class MmrDiversifierTest {
                 candidate(2L, 1L, 0.99, "LOCK TABLE acquires an exclusive table lock"),
                 candidate(3L, 2L, 0.8, "configure the mail sender host and port"));
 
-        assertThat(MmrDiversifier.select(candidates, 1.0, 1, 3))
-                .containsExactly(1L, 3L);
+        assertThat(MmrDiversifier.select(candidates, 1.0, 1, 3)).containsExactly(1L, 3L);
     }
 
     @Test
@@ -69,5 +76,251 @@ class MmrDiversifierTest {
         assertThat(MmrDiversifier.select(candidates, 0.7, 2, 1)).containsExactly(1L);
         assertThat(MmrDiversifier.select(List.of(), 0.7, 2, 5)).isEmpty();
         assertThat(MmrDiversifier.select(candidates, 0.7, 2, 0)).isEmpty();
+    }
+
+    // ------------------------------------------------------------------
+    // Equivalence with the previous greedy implementation
+    // ------------------------------------------------------------------
+
+    private static final double[] LAMBDAS = {0.0, 0.3, 0.7, 0.9, 1.0};
+    private static final int[] CAPS = {1, 2, 4};
+    private static final int[] LIMITS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+            17, 18, 19, 20};
+    private static final String[] SEPARATORS = {" ", ", ", " -- ", "_", "/", "\n", "  ", "\u00a0",
+            ".", "-", ""};
+    private static final String[] VOCABULARY = {
+            "lock", "table", "db2", "z/os", "cics", "cobol", "job", "step", "batch",
+            "\u00c4\u00d6\u00dc", "stra\u00dfe", "na\u00efve", "\u0130stanbul", "\u6570\u636e",
+            "\u30d0\u30c3\u30c1", "\u0663", "\u2167", "\u00bd", "\u2460",
+            "\ud801\udc00\ud801\udc28", "\ud835\udfd8", "UTF8", "x86", "42", "snake_case",
+            "don't", "e-mail", "\u03b1\u03b2\u03b3"
+    };
+
+    @Test
+    void matchesReferenceGreedyOrderOnRandomizedCandidates() {
+        Random random = new Random(20261028L);
+        for (int trial = 0; trial < 3200; trial++) {
+            int count = random.nextInt(81);
+            List<MmrDiversifier.Candidate> candidates = randomCandidates(random, count);
+            double lambda = LAMBDAS[random.nextInt(LAMBDAS.length)];
+            int cap = CAPS[random.nextInt(CAPS.length)];
+            int limit = random.nextInt(21);
+            assertSameSelection(candidates, lambda, cap, limit, "trial " + trial);
+        }
+    }
+
+    @Test
+    void matchesReferenceForEveryLambdaCapLimitCombination() {
+        Random random = new Random(7L);
+        List<List<MmrDiversifier.Candidate>> cases = List.of(
+                randomCandidates(random, 18),
+                // Duplicate chunk ids, duplicate documents, duplicate and tied scores.
+                List.of(
+                        candidate(1L, 1L, 0.5, "alpha beta"),
+                        candidate(1L, 1L, 0.5, "alpha beta"),
+                        candidate(2L, 1L, 0.5, "alpha beta gamma"),
+                        candidate(3L, 2L, 0.5, "gamma delta"),
+                        candidate(4L, 2L, 0.5, "gamma delta"),
+                        candidate(5L, 3L, 0.5, ""),
+                        candidate(6L, 3L, 0.5, null),
+                        candidate(7L, 3L, 0.5, "   "),
+                        candidate(8L, 4L, 0.5, "LOCK TABLE"),
+                        candidate(9L, 4L, 0.5, "lock table")));
+        int checked = 0;
+        for (List<MmrDiversifier.Candidate> candidates : cases) {
+            for (double lambda : LAMBDAS) {
+                for (int cap : CAPS) {
+                    for (int limit : LIMITS) {
+                        assertSameSelection(candidates, lambda, cap, limit,
+                                "grid lambda=" + lambda + " cap=" + cap + " limit=" + limit);
+                        checked++;
+                    }
+                }
+            }
+        }
+        assertThat(checked).isEqualTo(2 * LAMBDAS.length * CAPS.length * LIMITS.length);
+    }
+
+    @Test
+    void matchesReferenceForNonFiniteRelevanceAndEmptyBodies() {
+        List<MmrDiversifier.Candidate> candidates = List.of(
+                candidate(1L, 1L, Double.NaN, "alpha beta"),
+                candidate(2L, 2L, Double.POSITIVE_INFINITY, "beta gamma"),
+                candidate(3L, 3L, Double.NEGATIVE_INFINITY, "gamma delta"),
+                candidate(4L, 4L, 0.0, ""),
+                candidate(5L, 5L, 1.0, null),
+                candidate(6L, 1L, 1.0, "alpha beta"));
+        for (double lambda : LAMBDAS) {
+            for (int cap : CAPS) {
+                for (int limit : LIMITS) {
+                    assertSameSelection(candidates, lambda, cap, limit,
+                            "non-finite lambda=" + lambda);
+                }
+            }
+        }
+    }
+
+    private static void assertSameSelection(List<MmrDiversifier.Candidate> candidates,
+            double lambda, int cap, int limit, String context) {
+        List<Long> expected = referenceSelect(candidates, lambda, cap, limit);
+        List<Long> actual = MmrDiversifier.select(candidates, lambda, cap, limit);
+        assertThat(actual)
+                .as(context + " candidates=" + candidates.size())
+                .containsExactlyElementsOf(expected);
+    }
+
+    private static List<MmrDiversifier.Candidate> randomCandidates(Random random, int count) {
+        List<MmrDiversifier.Candidate> candidates = new ArrayList<>(count);
+        long chunkId = 0;
+        double previousRelevance = 0.5;
+        for (int index = 0; index < count; index++) {
+            chunkId = random.nextInt(12) == 0 && index > 0
+                    ? candidates.get(index - 1).chunkId()
+                    : chunkId + 1 + random.nextInt(3);
+            long docId = 1 + random.nextInt(9);
+            previousRelevance = randomRelevance(random, previousRelevance);
+            candidates.add(new MmrDiversifier.Candidate(chunkId, docId, previousRelevance,
+                    randomText(random)));
+        }
+        return candidates;
+    }
+
+    private static double randomRelevance(Random random, double previous) {
+        return switch (random.nextInt(10)) {
+            case 0 -> 0.0;
+            case 1 -> 1.0;
+            case 2 -> 0.5;
+            case 3 -> previous;
+            case 4 -> -0.25;
+            case 5 -> 0.7;
+            default -> Math.round(random.nextDouble() * 100.0) / 100.0;
+        };
+    }
+
+    private static String randomText(Random random) {
+        int shape = random.nextInt(20);
+        if (shape == 0) {
+            return null;
+        }
+        if (shape == 1) {
+            return random.nextBoolean() ? "" : " \t\n ";
+        }
+        int tokenCount = shape == 2 ? 120 : random.nextInt(8);
+        if (tokenCount == 0) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder();
+        for (int token = 0; token < tokenCount; token++) {
+            if (token > 0) {
+                text.append(SEPARATORS[random.nextInt(SEPARATORS.length)]);
+            }
+            text.append(VOCABULARY[random.nextInt(VOCABULARY.length)]);
+        }
+        return text.toString();
+    }
+
+    /**
+     * Verbatim copy of the greedy algorithm before the incremental-similarity
+     * rewrite, used as the equivalence oracle.
+     */
+    private static List<Long> referenceSelect(List<MmrDiversifier.Candidate> candidates,
+            double lambda, int maxChunksPerDoc, int limit) {
+        final double epsilon = 1e-12;
+        if (candidates == null || candidates.isEmpty() || limit <= 0) {
+            return List.of();
+        }
+        double weight = Math.max(0.0, Math.min(1.0, lambda));
+        int perDoc = Math.max(1, maxChunksPerDoc);
+
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+        for (MmrDiversifier.Candidate candidate : candidates) {
+            min = Math.min(min, candidate.relevance());
+            max = Math.max(max, candidate.relevance());
+        }
+        double range = max - min;
+
+        List<ReferencePrepared> prepared = new ArrayList<>(candidates.size());
+        for (int index = 0; index < candidates.size(); index++) {
+            MmrDiversifier.Candidate candidate = candidates.get(index);
+            double relevance = range <= epsilon
+                    ? 1.0 - (double) index / Math.max(1, candidates.size() - 1)
+                    : (candidate.relevance() - min) / range;
+            prepared.add(new ReferencePrepared(candidate.chunkId(), candidate.docId(), relevance,
+                    referenceTokens(candidate.text()), index));
+        }
+
+        boolean[] taken = new boolean[prepared.size()];
+        Map<Long, Integer> perDocument = new HashMap<>();
+        List<Long> selected = new ArrayList<>();
+        while (selected.size() < limit) {
+            ReferencePrepared best = null;
+            double bestScore = Double.NEGATIVE_INFINITY;
+            for (ReferencePrepared candidate : prepared) {
+                if (taken[candidate.index()]
+                        || perDocument.getOrDefault(candidate.docId(), 0) >= perDoc) {
+                    continue;
+                }
+                double similarity = referenceMaxSimilarity(candidate.tokens(), prepared, taken);
+                double score = weight * candidate.relevance() - (1.0 - weight) * similarity;
+                if (best == null
+                        || score > bestScore + epsilon
+                        || (Math.abs(score - bestScore) <= epsilon
+                                && candidate.relevance() > best.relevance() + epsilon)) {
+                    best = candidate;
+                    bestScore = score;
+                }
+            }
+            if (best == null) {
+                break;
+            }
+            taken[best.index()] = true;
+            perDocument.merge(best.docId(), 1, Integer::sum);
+            selected.add(best.chunkId());
+        }
+        return selected;
+    }
+
+    private static double referenceMaxSimilarity(Set<String> tokens,
+            List<ReferencePrepared> prepared, boolean[] taken) {
+        double maximum = 0.0;
+        for (ReferencePrepared selected : prepared) {
+            if (taken[selected.index()]) {
+                maximum = Math.max(maximum, referenceJaccard(tokens, selected.tokens()));
+                if (maximum >= 1.0) {
+                    return maximum;
+                }
+            }
+        }
+        return maximum;
+    }
+
+    private static double referenceJaccard(Set<String> first, Set<String> second) {
+        if (first.isEmpty() || second.isEmpty()) {
+            return 0.0;
+        }
+        Set<String> smaller = first.size() <= second.size() ? first : second;
+        Set<String> larger = smaller == first ? second : first;
+        int intersection = 0;
+        for (String token : smaller) {
+            if (larger.contains(token)) {
+                intersection++;
+            }
+        }
+        int union = first.size() + second.size() - intersection;
+        return union == 0 ? 0.0 : (double) intersection / union;
+    }
+
+    private static Set<String> referenceTokens(String text) {
+        if (text == null || text.isBlank()) {
+            return Set.of();
+        }
+        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
+                .filter(token -> !token.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private record ReferencePrepared(long chunkId, long docId, double relevance,
+            Set<String> tokens, int index) {
     }
 }

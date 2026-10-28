@@ -1,13 +1,12 @@
 package org.example.kb.index;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Greedy Maximal Marginal Relevance (MMR) over the fused candidate list.
@@ -21,6 +20,12 @@ import java.util.stream.Collectors;
  * <p>The per-document chunk cap is a hard constraint: a candidate whose
  * document already contributed {@code maxChunksPerDoc} hits is never selected,
  * regardless of its relevance.
+ *
+ * <p>Each body is tokenized exactly once. The similarity of an unselected
+ * candidate to the selected set only grows when the set grows, so
+ * {@code bestSimilarity} is kept incrementally and refreshed against the item
+ * that was just taken instead of rescanning every selected candidate on every
+ * step. This is order-equivalent to the naive greedy scan.
  */
 final class MmrDiversifier {
 
@@ -45,6 +50,7 @@ final class MmrDiversifier {
         }
         double weight = Math.max(0.0, Math.min(1.0, lambda));
         int perDoc = Math.max(1, maxChunksPerDoc);
+        int size = candidates.size();
 
         double min = Double.POSITIVE_INFINITY;
         double max = Double.NEGATIVE_INFINITY;
@@ -54,59 +60,77 @@ final class MmrDiversifier {
         }
         double range = max - min;
 
-        List<Prepared> prepared = new ArrayList<>(candidates.size());
-        for (int index = 0; index < candidates.size(); index++) {
+        List<Prepared> prepared = new ArrayList<>(size);
+        for (int index = 0; index < size; index++) {
             Candidate candidate = candidates.get(index);
             double relevance = range <= EPSILON
-                    ? 1.0 - (double) index / Math.max(1, candidates.size() - 1)
+                    ? 1.0 - (double) index / Math.max(1, size - 1)
                     : (candidate.relevance() - min) / range;
             prepared.add(new Prepared(candidate.chunkId(), candidate.docId(), relevance,
-                    tokens(candidate.text()), index));
+                    tokens(candidate.text())));
         }
 
-        boolean[] taken = new boolean[prepared.size()];
+        boolean[] taken = new boolean[size];
+        // Maximum Jaccard similarity of each candidate to the selected set; the
+        // initial value is the similarity to an empty set.
+        double[] bestSimilarity = new double[size];
+        // With lambda=1.0 the similarity is multiplied by zero, so keeping the
+        // cache up to date would only burn cycles without affecting any score.
+        boolean trackSimilarity = weight < 1.0;
         Map<Long, Integer> perDocument = new HashMap<>();
-        List<Long> selected = new ArrayList<>();
+        List<Long> selected = new ArrayList<>(Math.min(limit, size));
         while (selected.size() < limit) {
             Prepared best = null;
+            int bestIndex = -1;
             double bestScore = Double.NEGATIVE_INFINITY;
-            for (Prepared candidate : prepared) {
-                if (taken[candidate.index()]
+            for (int index = 0; index < size; index++) {
+                Prepared candidate = prepared.get(index);
+                if (taken[index]
                         || perDocument.getOrDefault(candidate.docId(), 0) >= perDoc) {
                     continue;
                 }
-                double similarity = maxSimilarity(candidate.tokens(), prepared, taken);
+                double similarity = bestSimilarity[index];
                 double score = weight * candidate.relevance() - (1.0 - weight) * similarity;
                 if (best == null
                         || score > bestScore + EPSILON
                         || (Math.abs(score - bestScore) <= EPSILON
                                 && candidate.relevance() > best.relevance() + EPSILON)) {
                     best = candidate;
+                    bestIndex = index;
                     bestScore = score;
                 }
             }
             if (best == null) {
                 break;
             }
-            taken[best.index()] = true;
+            taken[bestIndex] = true;
             perDocument.merge(best.docId(), 1, Integer::sum);
             selected.add(best.chunkId());
+            if (trackSimilarity) {
+                updateSimilarities(prepared, taken, bestSimilarity, best.tokens());
+            }
         }
         return selected;
     }
 
-    private static double maxSimilarity(Set<String> tokens, List<Prepared> prepared,
-            boolean[] taken) {
-        double maximum = 0.0;
-        for (Prepared selected : prepared) {
-            if (taken[selected.index()]) {
-                maximum = Math.max(maximum, jaccard(tokens, selected.tokens()));
-                if (maximum >= 1.0) {
-                    return maximum;
-                }
+    private static void updateSimilarities(List<Prepared> prepared, boolean[] taken,
+            double[] bestSimilarity, Set<String> selectedTokens) {
+        if (selectedTokens.isEmpty()) {
+            return;
+        }
+        for (int index = 0; index < prepared.size(); index++) {
+            if (taken[index] || bestSimilarity[index] >= 1.0) {
+                continue;
+            }
+            Set<String> tokens = prepared.get(index).tokens();
+            if (tokens.isEmpty()) {
+                continue;
+            }
+            double similarity = jaccard(tokens, selectedTokens);
+            if (similarity > bestSimilarity[index]) {
+                bestSimilarity[index] = similarity;
             }
         }
-        return maximum;
     }
 
     private static double jaccard(Set<String> first, Set<String> second) {
@@ -125,16 +149,55 @@ final class MmrDiversifier {
         return union == 0 ? 0.0 : (double) intersection / union;
     }
 
+    /**
+     * Single-pass equivalent of
+     * {@code text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")} with
+     * empty tokens dropped. Tokens are code point runs whose general category
+     * is a letter ({@code \p{L}}) or a number ({@code \p{N}}).
+     */
     private static Set<String> tokens(String text) {
         if (text == null || text.isBlank()) {
             return Set.of();
         }
-        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
-                .filter(token -> !token.isEmpty())
-                .collect(Collectors.toUnmodifiableSet());
+        String lower = text.toLowerCase(Locale.ROOT);
+        int length = lower.length();
+        Set<String> tokens = new HashSet<>();
+        int start = -1;
+        for (int index = 0; index < length; ) {
+            int codePoint = lower.codePointAt(index);
+            if (isLetterOrNumber(codePoint)) {
+                if (start < 0) {
+                    start = index;
+                }
+            } else if (start >= 0) {
+                tokens.add(lower.substring(start, index));
+                start = -1;
+            }
+            index += Character.charCount(codePoint);
+        }
+        if (start >= 0) {
+            tokens.add(lower.substring(start, length));
+        }
+        if (tokens.isEmpty()) {
+            return Set.of();
+        }
+        return tokens;
     }
 
-    private record Prepared(long chunkId, long docId, double relevance, Set<String> tokens,
-            int index) {
+    private static boolean isLetterOrNumber(int codePoint) {
+        return switch (Character.getType(codePoint)) {
+            case Character.UPPERCASE_LETTER,
+                    Character.LOWERCASE_LETTER,
+                    Character.TITLECASE_LETTER,
+                    Character.MODIFIER_LETTER,
+                    Character.OTHER_LETTER,
+                    Character.DECIMAL_DIGIT_NUMBER,
+                    Character.LETTER_NUMBER,
+                    Character.OTHER_NUMBER -> true;
+            default -> false;
+        };
+    }
+
+    private record Prepared(long chunkId, long docId, double relevance, Set<String> tokens) {
     }
 }
