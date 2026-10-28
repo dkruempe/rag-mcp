@@ -92,9 +92,12 @@ Jeder Treffer enthält:
 }
 ```
 
-`kb_get_document` löst den Zeilenbereich auf; die UI nutzt für exakte Treffer
-`/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` und markiert den
-zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei PDFs öffnet
+`kb_get_document` löst den Zeilenbereich auf und akzeptiert dafür `chunk_id` (Feld `id`
+eines Treffers) oder `lines` (`L3583-L3583`); der Chunk wird auch dann gefunden, wenn er
+hinter dem Standard-Token-Budget liegt. Die Antwort weist `truncated` und
+`next_section_ordinal` aus, damit ein Teil-Dokument nicht als Volltext gilt. Die UI nutzt
+für exakte Treffer `/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` und
+markiert den zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei PDFs öffnet
 `/document/{docId}/pdf/view?page=N` die Originalseite mit allen Grafiken und Vektoren
 im seitenweisen Viewer; das vollständige PDF bleibt unter `/document/{docId}/pdf`
 erreichbar. `pages` im Suchtreffer ist die physische PDF-Seite.

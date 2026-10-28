@@ -226,12 +226,13 @@ Ranking, Filter, Tuning und Eval: [docs/SEARCH.md](docs/SEARCH.md).
 
 | Tool | Zweck |
 |---|---|
-| `kb_search` | Suche mit Query, Top-K, Modus, Produkt/Sprache/Lizenz |
-| `kb_get_document` | Dokument/Abschnitt vertiefen, Zitat auflösen |
+| `kb_search` | Suche mit Query, Top-K, Modus, Produkt/Sprache/Lizenz/Version; `offset`/`next_offset` für Pagination |
+| `kb_get_document` | Dokument lesen oder Zitat exakt über `chunk_id`/`lines` auflösen; meldet `truncated` und `next_section_ordinal` |
 | `kb_list_sources` | Quellen/Produkte entdecken |
 | `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
-| `kb_health` | READY/DEGRADED/DOWN, Gründe, nächster Schritt |
+| `kb_health` | READY/DEGRADED/DOWN, Gründe, nächster Schritt; prüft auch die Embedding-Konsistenz |
 | `kb_ingest` | Laufzeit-Ingestion im `serve`-JVM; nur bei `kb.admin.enabled=true` |
+| `kb_ingest_status` | Admin, read-only: Status, Timings und Zähler eines Ingestion-Laufs |
 
 `kb_ingest` startet den Batch-Job im laufenden `serve`-Prozess: asynchron, serialisiert und
 mit Audit-Log. Damit lassen sich neue Inhalte einlesen, ohne den Dienst zu stoppen. Docker

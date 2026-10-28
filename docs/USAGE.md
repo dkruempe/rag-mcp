@@ -354,16 +354,30 @@ keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RP
 
 | Tool | Zweck |
 |---|---|
-| `kb_search` | Suche mit `query`, `top_k`, `mode`, `product`, `lang`, `license_tag` |
-| `kb_get_document` | Dokument/Abschnitt vertiefen, Zitat auflösen |
+| `kb_search` | Suche mit `query`, `top_k`, `mode`, `product`, `lang`, `license_tag`, `version`, `offset`, `include_highlights` |
+| `kb_get_document` | Dokument/Abschnitt vertiefen, Zitat exakt auflösen (`chunk_id` oder `lines`), Trunkierung und Folgesektion ausweisen |
 | `kb_list_sources` | Quellen und Produkte entdecken |
 | `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
-| `kb_health` | READY/DEGRADED/DOWN mit Gründen und nächstem Schritt |
+| `kb_health` | READY/DEGRADED/DOWN mit Gründen und nächstem Schritt, inkl. Embedding-Konsistenz |
 | `kb_ingest` | Admin-Ingestion, nur bei `kb.admin.enabled=true` im `serve`-Modus |
+| `kb_ingest_status` | Admin, read-only: Status/Timings/Zähler eines Ingestion-Laufs |
 
-Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]` und bei PDFs `pages`
-(`from`/`to` oder `null`). Der Client soll jede Behauptung damit belegen. Details:
-[SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
+Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]`, die Chunk-ID (`id`) und bei PDFs
+`pages` (`from`/`to` oder `null`). Der Client soll jede Behauptung damit belegen.
+
+**Pagination:** `kb_search` liefert `total_matches`, `returned`, `offset` und `next_offset`.
+Solange `next_offset` nicht `null` ist, gibt es weitere Treffer; dieselbe Query mit
+`offset=<next_offset>` liefert die nächste Seite (maximal 200 Treffer tief, `top_k` bleibt
+1–20). `truncated` bedeutet „es gibt mehr Treffer als diese Seite“, nicht „Query war
+schlecht“.
+
+**Zitat auflösen:** `kb_get_document` mit `chunk_id=<id aus dem Treffer>` (oder
+`lines=L10889-L10896`) liefert genau den zitierten Chunk, auch wenn er weit hinter dem
+Standard-Budget liegt. `include_neighbors=true` ergänzt benachbarte Chunks, solange das
+Token-Budget reicht. Die Antwort enthält immer `truncated`, `next_section_ordinal`,
+`returned_chunks` und `total_chunks`; ein `next_section_ordinal` ist die Folgeanfrage für
+den Rest des Dokuments. `include_highlights=false` spart `highlight_spans` im Payload.
+Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 
 ## Modi
 

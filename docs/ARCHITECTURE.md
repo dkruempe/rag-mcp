@@ -157,11 +157,18 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
 ## 7. MCP und UI
 
 - **MCP** (Streamable HTTP oder stdio) liefert fünf Lese-Tools: `kb_search`,
-  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` ist optional
-  und nur mit `kb.admin.enabled=true` im `serve`-Modus registriert.
+  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` und
+  `kb_ingest_status` sind optional und nur mit `kb.admin.enabled=true` im
+  `serve`-Modus registriert.
 - Jeder Treffer enthält `doc_id`, Chunk-ID, Zeilenbereich, `heading_path`, `citation` und
   bei PDFs `pages` (`from`/`to` oder `null`); die UI zeigt den Bereich als `S. 1764-1764`.
   `pages` wird pro Chunk aus den Blockseiten berechnet, nicht aus der Section-Spanne.
+- `kb_search` paginiert über `offset`/`next_offset` und filtert optional nach
+  Produktversion; `kb_get_document` löst eine Zitation über `chunk_id` oder `lines` exakt
+  auf und weist Trunkierung (`truncated`, `next_section_ordinal`) explizit aus.
+- `kb_health` vergleicht zusätzlich die Embedding-Cache-Größe mit den aktiven Chunks und
+  meldet Drift als Grund; `kb_ingest_status` beantwortet Fortschritt eines Laufs ohne
+  Raten über `kb_stats`.
 - **UI** ist eine read-only Website mit gemeinsamer, responsiver Shell: Dashboard als
   Landeseite (`GET /`, `/dashboard`), Status (`/status`), Suche (`/search`),
   Dokumentleser (`/document/{docId}`), seitenweiser PDF-Viewer

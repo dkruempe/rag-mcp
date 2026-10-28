@@ -1207,12 +1207,13 @@ Client-Session). Optional stdio.
 
 | Tool | Argumente | Zweck |
 |---|---|---|
-| `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector` (Default `hybrid`), `product?`, `lang?`, `license_tag?`, `max_snippet_tokens`=300 (40–1000) | Primäre Suche |
-| `kb_get_document` | `doc_id`*, `section_ordinal?`, `max_tokens`=2000 | Treffer vertiefen, Zitatkontext |
+| `kb_search` | `query`*, `top_k`=8 (1–20), `mode`=`hybrid\|keyword\|vector` (Default `hybrid`), `product?`, `lang?`, `license_tag?`, `version?`, `offset`=0 (0–180), `include_highlights`=true, `max_snippet_tokens`=300 (40–1000) | Primäre Suche, paginierbar über `offset`/`next_offset` |
+| `kb_get_document` | `doc_id`*, `chunk_id?`, `lines?` (`L10889-L10896`), `section_ordinal?`, `include_neighbors`=false, `max_tokens`=2000 (100–20000) | Treffer vertiefen, Zitat exakt auflösen; meldet `truncated` und `next_section_ordinal` |
 | `kb_list_sources` | `limit`=50 (1–200), `cursor?` | Verfügbare Quellen/Produkte entdecken; stabile Reihenfolge nach Name/ID, `next_cursor` für die nächste Seite |
 | `kb_stats` | – | `documents`, `chunks`, `indexed_chunks`, `derby_rev`, `lucene_gen`, `indexed_at`, `query_count`, `embedded_chunks`, `embedding_model`, `embedding_available`, `sources[]` |
 | `kb_health` | – | `status` (`READY\|DEGRADED\|DOWN`), `reasons[]`, `next_step`, `details{}`; gleiche Sicht wie Health-Endpoint und `--kb.mode=status` |
 | `kb_ingest` | `source?` (Name; ohne Angabe alle aktivierten Quellen), `full_rescan`=false | **Implementiert (Q2.2, gehärtet in Wave 3).** Admin, nur im `serve`-Modus mit `kb.admin.enabled=true` registriert; startet `ingestJob` asynchron auf virtuellen Threads, liefert `executionId`; Audit-Log `kb.admin.audit`; lehnt parallele Läufe und unbekannte Quellnamen mit klarer Meldung ab |
+| `kb_ingest_status` | `execution_id?` (ohne Angabe der jüngste Lauf) | **Admin, read-only.** Status, Start/Ende, Exit-Code, Read/Write-Zähler und Dauer eines Ingestion-Laufs aus `JobExplorer` |
 
 Bewusst **kein** `ask_kb`: Der Server liefert Belege, die Synthese macht der Client. Das hält
 Latenz, Kosten und Zitierbarkeit unter Kontrolle.
@@ -1230,6 +1231,7 @@ Textblock (menschenlesbar) **und** `structuredContent`:
   "mode": "hybrid",
   "filters": {
     "product": "db2",
+    "version": null,
     "lang": null,
     "license_tag": null
   },
@@ -1257,7 +1259,9 @@ Textblock (menschenlesbar) **und** `structuredContent`:
   }],
   "total_matches": 37,
   "returned": 1,
-  "truncated": false,
+  "offset": 0,
+  "next_offset": 1,
+  "truncated": true,
   "retrieved_at": "2026-10-23T18:04:11Z"
 }
 ```
@@ -1285,11 +1289,19 @@ Identifier lowercase. Bei `hits: []` ergänzt `kb_search` `zero_hit_reason` (`em
 `filter_mismatch`, `query_too_specific`) und eine deterministisch sortierte `suggestions`-Liste;
 bei Treffern fehlen beide Felder.
 
-`kb_search` hat **keinen** `next_cursor`: Offset-Pagination ist nicht implementiert, weil die
-Trefferliste erst nach RRF und Pro-Dokument-Cap im Index entsteht. Sie nachzurüsten erfordert
-einen stabilen Sortierschlüssel und Offset-Unterstützung in `SearchIndex` (nicht nur `top_k`).
-**TODO:** `kb_search`-Pagination erst implementieren, wenn ein Client sie braucht; bis dahin
-lieber neue Query statt Schein-Cursor.
+`kb_search` paginiert über `offset` (0–180) und meldet `next_offset`; `truncated` bedeutet
+„es gibt weitere Treffer jenseits dieser Seite“, `next_offset` ist `null` auf der letzten
+Seite. Die Suche sammelt dafür bis zu `offset + top_k` (maximal 200) Kandidaten nach RRF,
+Rerank und Doc-Cap, schneidet die Seite aber erst nach dem Rerank heraus, damit die Reihenfolge
+über Seiten stabil bleibt. `filters.version` filtert exakt auf die Produktversion des Hits.
+`include_highlights=false` lässt `highlight_spans` weg (Payload-Ersparnis für Agenten).
+
+`kb_get_document` löst eine Zitation über `chunk_id` (Feld `id` eines Treffers) oder
+`lines` (`L10889-L10896`, `10889-10896`) exakt auf, auch wenn der Chunk weit hinter dem
+Standard-Budget einer riesigen Section liegt. Die Antwort enthält immer `truncated`,
+`next_section_ordinal`, `total_sections`, `returned_chunks` und `total_chunks`;
+`next_section_ordinal` ist die Folgeanfrage für den Rest des Dokuments. `include_neighbors`
+ergänzt benachbarte Chunks im Budget; der Fokus-Chunk wird nie verdrängt.
 
 ### 8.3 Client-Konfiguration
 
@@ -1783,8 +1795,9 @@ PDF-Parser zweimal bauen.
    (Flyway/Liquibase oder eigenes Skript) bleibt für künftige Versionen offen.
 8. **Scheduling:** Externer `systemd`-Timer (Ist) oder In-Process-Scheduler (Ziel)? Die
    Entscheidung hängt an der Ein-JVM-Regel und am Admin-Tool.
-9. **`kb_search`-Pagination:** `next_cursor` ist bewusst nicht implementiert (siehe §8.2).
-   Erst mit stabilem Sortierschlüssel und Offset im `SearchIndex` nachrüsten.
+9. **`kb_search`-Pagination:** umgesetzt als `offset`/`next_offset` (maximal 200 Treffer
+   tief, siehe §8.2). Tiefere Pagination bräuchte einen stabilen Sortierschlüssel im
+   `SearchIndex` und ist bewusst nicht Teil des Vertrags.
 10. **Deutsche Paraphrasen:** Das 160er-Set zeigt nach der Gold-Hygiene 0,867 Recall /
     0,795 MRR in `de-paraphrase` (vor der Gold-Hygiene 0,833/0,735). Die Begriffe der 30
     deutschen Fragen sind in `seed-term-alias.sql` abgedeckt; die Datei wird bei jedem Start
