@@ -103,12 +103,18 @@ erreichbar. `pages` im Suchtreffer ist die physische PDF-Seite.
 
 `kb_search` und die UI unterstützen:
 
-- `product`: `db2`, `cics`, `cobol`, `zos`, `spring-boot`, `internal`, …
+- `product`: `db2`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`, `internal`, …
 - `lang`: `en`, `de`
 - `license_tag`: z. B. `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`
 - `top_k`: 1–20 (MCP-Default 8)
 - `mode`: `hybrid`, `keyword`, `vector`
 - `max_snippet_tokens`: 40–1000 (Default 300)
+
+Die Web-UI bietet `product`, `lang` und `license_tag` als Dropdowns an. Die Werte kommen
+aus den `ACTIVE`-Dokumenten (`SELECT DISTINCT`), ergänzt um bekannte Produkte
+(`db2`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`, `internal`) und Sprachen
+(`en`, `de`), damit die Filter auch bei lückenhafter Metadatenlage vollständig sind. Das
+Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zurück.
 
 Bei bekanntem Produkt immer `product` setzen: Es aktiviert die produktspezifischen Gewichte,
 Anker und den Doc-Cap.

@@ -128,7 +128,8 @@ Danach:
 
 - UI: <http://127.0.0.1:8080/> (Dashboard als Landeseite, `/status`, `/dashboard`,
   `/search`, `/document/{docId}`, seitenweiser PDF-Viewer unter
-  `/document/{docId}/pdf/view?page=N`, Original-PDF unter `/document/{docId}/pdf`)
+  `/document/{docId}/pdf/view?page=N` mit Bild-/Vollansicht, Original-PDF unter
+  `/document/{docId}/pdf`; als iOS-Web-App mit Manifest und App-Icon installierbar)
 - MCP: `http://127.0.0.1:8080/mcp`
 - Health: `http://127.0.0.1:8080/actuator/health`
 

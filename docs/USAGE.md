@@ -291,8 +291,11 @@ java -jar target/kb.jar
 - Suche: `/search?q=lock%20table&product=db2`
 - Dokument: `/document/108#L3583-L3583`, `/document/108?lines=L3583-L3583` oder exakt
   `/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>`
-- PDF-Viewer: `/document/108/pdf/view?page=1764` (physische PDF-Seite; erhält
-  Grafiken/Vektoren, bettet genau eine Seite ein)
+- PDF-Viewer: `/document/108/pdf/view?page=1764` (physische PDF-Seite, standardmäßig als
+  gerendertes Seitenbild für gute Lesbarkeit auf iOS)
+  - `?mode=image` (Default): eine Seite als PNG, mit Zoom (Fit/+/−) und Vollansicht
+  - `?mode=pdf`: die extrahierte Einzelseite im browser-nativen PDF-Viewer
+  - `?full=1`: Vollansicht ohne Site-Header/Footer; `?full=0` führt zurück
 - Original-PDF: `/document/108/pdf` (vollständiges PDF für Druck, Zoom oder Download)
 
 Alle Seiten nutzen eine gemeinsame responsive Shell mit lokalem `/assets/app.css` und
@@ -300,13 +303,19 @@ Alle Seiten nutzen eine gemeinsame responsive Shell mit lokalem `/assets/app.css
 read-only, HTML-escaped, ohne externe Fonts/CDN und ohne POST; das JavaScript ist nur
 progressive Enhancement (Theme, mobile Navigation, Copy-Buttons).
 
+Die Shell ist als iOS-Web-App vorbereitet: `apple-mobile-web-app-*`-Meta-Tags,
+`/assets/manifest.webmanifest`, ein 180×180-Apple-Touch-Icon sowie PNG-/SVG-Favicons.
+„Zum Home-Bildschirm hinzufügen“ startet die App im Standalone-Modus; Safe-Area-Insets,
+44px-Touch-Ziele und 16px-Formularfelder verhindern Notch-Überlappungen und iOS-Auto-Zoom.
+
 Die Suche gruppiert Treffer je Dokument, zeigt Rank-Chips und die Query-Transparenz
-(original/expanded/mode/total/truncated) und kopiert die Zitation. Jeder Suchtreffer
-verlinkt auf den exakten Chunk (`?chunk=…`) und zeigt bei PDFs zusätzlich die physische
-Seite als Link auf den PDF-Viewer (`/document/{id}/pdf/view?page=N`). Der Dokumentleser
-zeigt eine sticky Outline, Abschnitts-Cards und Seiten-/Zeilenbereiche; `?lines=` bleibt
-als Fallback erhalten. Für exakte PDF-Seiten ist nach Parser-/Chunk-Änderungen ein
-Full-Rescan nötig.
+(original/expanded/mode/total/truncated) und kopiert die Zitation. Product, Language und
+License Tag sind Dropdowns mit den tatsächlich indizierten Werten (plus bekannten
+Produkten wie Spring Boot/Spring Batch). Jeder Treffer hat „Open document“ und den
+exakten Chunk-Link (`?chunk=…`); bei PDFs zusätzlich die physische Seite
+(`/document/{id}/pdf/view?page=N`). Der Dokumentleser zeigt eine sticky Outline,
+Abschnitts-Cards und Seiten-/Zeilenbereiche; `?lines=` bleibt als Fallback erhalten. Für
+exakte PDF-Seiten ist nach Parser-/Chunk-Änderungen ein Full-Rescan nötig.
 
 ## Clients verbinden
 

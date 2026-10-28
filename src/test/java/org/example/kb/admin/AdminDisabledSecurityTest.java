@@ -4,10 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -35,9 +38,22 @@ class AdminDisabledSecurityTest {
         mvc.perform(get("/")).andExpect(status().isOk());
         mvc.perform(get("/dashboard")).andExpect(status().isOk());
         mvc.perform(get("/status")).andExpect(status().isOk());
-        mvc.perform(get("/search")).andExpect(status().isOk());
+        mvc.perform(get("/search"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"filter-product\"")))
+                .andExpect(content().string(containsString(
+                        "<option value=\"spring-batch\">Spring Batch</option>")))
+                .andExpect(content().string(containsString("rel=\"manifest\"")));
         mvc.perform(get("/assets/app.css")).andExpect(status().isOk());
         mvc.perform(get("/assets/app.js")).andExpect(status().isOk());
+        mvc.perform(get("/assets/icon-180.png"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+        mvc.perform(get("/assets/manifest.webmanifest"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.parseMediaType("application/manifest+json")))
+                .andExpect(content().string(containsString("\"start_url\": \"/\"")));
     }
 
     @Test
