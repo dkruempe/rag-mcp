@@ -21,6 +21,11 @@ class MmrDiversifierTest {
         return new MmrDiversifier.Candidate(chunkId, docId, relevance, text);
     }
 
+    private static MmrDiversifier.Candidate anchored(long chunkId, long docId, double relevance,
+            String text) {
+        return new MmrDiversifier.Candidate(chunkId, docId, relevance, text, true);
+    }
+
     @Test
     void downRanksNearDuplicatesBelowDiverseCandidates() {
         List<MmrDiversifier.Candidate> candidates = List.of(
@@ -65,6 +70,39 @@ class MmrDiversifierTest {
                 candidate(3L, 2L, 0.8, "configure the mail sender host and port"));
 
         assertThat(MmrDiversifier.select(candidates, 1.0, 1, 3)).containsExactly(1L, 3L);
+    }
+
+    @Test
+    void anchorIsNotBlockedByThePerDocumentCap() {
+        // Two higher-fused siblings of the same document would fill a cap of 2
+        // and hide the lexically strongest chunk without the anchor.
+        List<MmrDiversifier.Candidate> candidates = List.of(
+                candidate(11L, 1L, 1.0, "lock table lock table acquires a lock"),
+                candidate(12L, 1L, 0.99, "lock table acquires a lock"),
+                anchored(10L, 1L, 0.5, "lock table"));
+
+        assertThat(MmrDiversifier.select(candidates, 1.0, 2, 3))
+                .containsExactly(11L, 12L, 10L);
+        // Without the anchor the same input is capped.
+        assertThat(MmrDiversifier.select(List.of(
+                candidate(11L, 1L, 1.0, "lock table lock table acquires a lock"),
+                candidate(12L, 1L, 0.99, "lock table acquires a lock"),
+                candidate(10L, 1L, 0.5, "lock table")), 1.0, 2, 3))
+                .containsExactly(11L, 12L);
+    }
+
+    @Test
+    void anchorStillCountsTowardTheCapForNonAnchors() {
+        List<MmrDiversifier.Candidate> candidates = List.of(
+                anchored(1L, 1L, 1.0, "alpha beta"),
+                candidate(2L, 1L, 0.9, "alpha beta"),
+                candidate(3L, 1L, 0.8, "alpha beta"),
+                candidate(4L, 2L, 0.1, "gamma delta"));
+
+        // Anchor 1 uses the first slot of document 1, 2 the second; 3 stays
+        // blocked even though its own slot would be free under a cap of 2.
+        assertThat(MmrDiversifier.select(candidates, 1.0, 2, 4))
+                .containsExactly(1L, 2L, 4L);
     }
 
     @Test
@@ -179,8 +217,10 @@ class MmrDiversifierTest {
                     : chunkId + 1 + random.nextInt(3);
             long docId = 1 + random.nextInt(9);
             previousRelevance = randomRelevance(random, previousRelevance);
+            // Anchors are rare in the real pipeline (one per document).
+            boolean anchor = random.nextInt(5) == 0;
             candidates.add(new MmrDiversifier.Candidate(chunkId, docId, previousRelevance,
-                    randomText(random)));
+                    randomText(random), anchor));
         }
         return candidates;
     }
@@ -247,7 +287,7 @@ class MmrDiversifierTest {
                     ? 1.0 - (double) index / Math.max(1, candidates.size() - 1)
                     : (candidate.relevance() - min) / range;
             prepared.add(new ReferencePrepared(candidate.chunkId(), candidate.docId(), relevance,
-                    referenceTokens(candidate.text()), index));
+                    referenceTokens(candidate.text()), index, candidate.anchor()));
         }
 
         boolean[] taken = new boolean[prepared.size()];
@@ -258,7 +298,8 @@ class MmrDiversifierTest {
             double bestScore = Double.NEGATIVE_INFINITY;
             for (ReferencePrepared candidate : prepared) {
                 if (taken[candidate.index()]
-                        || perDocument.getOrDefault(candidate.docId(), 0) >= perDoc) {
+                        || (!candidate.anchor()
+                                && perDocument.getOrDefault(candidate.docId(), 0) >= perDoc)) {
                     continue;
                 }
                 double similarity = referenceMaxSimilarity(candidate.tokens(), prepared, taken);
@@ -321,6 +362,6 @@ class MmrDiversifierTest {
     }
 
     private record ReferencePrepared(long chunkId, long docId, double relevance,
-            Set<String> tokens, int index) {
+            Set<String> tokens, int index, boolean anchor) {
     }
 }

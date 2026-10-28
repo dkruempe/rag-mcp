@@ -3,6 +3,7 @@ package org.example.kb.index;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.example.kb.config.KbProperties;
@@ -595,6 +596,117 @@ class LuceneSearchIndexTest {
                     .containsExactlyElementsOf(firstWindow.hits().stream()
                             .map(hit -> hit.chunkId()).toList());
             assertThat(firstWindow.totalMatches()).isEqualTo(5);
+        }
+    }
+
+    @Test
+    void bm25TopHitSurvivesHybridFusion() throws Exception {
+        // Lambda 1.0 keeps the fused order visible: the only mechanism that
+        // could hide chunk 10 is the per-document cap, because two chunks of
+        // the same document fuse higher (BM25 siblings + KNN).
+        try (LuceneSearchIndex index = index(1.0, 0.0)) {
+            index.indexChunks(List.of(
+                    // BM25 top-1 and deliberately absent from the vector branch.
+                    chunk(10L, 1L, "LINK", "CICS > LINK",
+                            "alpha beta gamma delta epsilon", "demo", 1, 2),
+                    chunk(11L, 1L, "LINK", "CICS > LINK",
+                            "alpha beta gamma delta epsilon padding words making it longer",
+                            "demo", 3, 4, new float[] {1f, 0f, 0f}),
+                    chunk(12L, 1L, "LINK", "CICS > LINK",
+                            "alpha beta gamma delta epsilon other padding words, more of them",
+                            "demo", 5, 6, new float[] {0.99f, 0.01f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "alpha beta gamma delta epsilon", 5, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.mode()).isEqualTo("hybrid");
+            // The lexical anchor survives even though its document is capped;
+            // without the anchor, chunk 10 would be dropped by the cap of 2.
+            assertThat(result.hits()).extracting(hit -> hit.chunkId())
+                    .containsExactly(11L, 12L, 10L);
+            assertThat(result.totalMatches()).isEqualTo(3);
+        }
+    }
+
+    @Test
+    void hybridTotalMatchesMatchesReachableHits() throws Exception {
+        try (LuceneSearchIndex index = index(1.0, 0.0)) {
+            List<IndexedChunk> chunks = new ArrayList<>();
+            long chunkId = 100L;
+            for (long docId = 1; docId <= 6; docId++) {
+                for (int part = 0; part < 3; part++) {
+                    chunks.add(chunk(chunkId++, docId, "Alpha", "Manual > Alpha",
+                            "alpha beta gamma", "demo", 1, 2, new float[] {1f, 0f, 0f}));
+                }
+            }
+            index.indexChunks(chunks);
+            index.commitAndRefresh();
+
+            var narrow = index.search(new SearchRequest("alpha", 3, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+            var wide = index.search(new SearchRequest("alpha", 10, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+            var deep = index.search(new SearchRequest(
+                    "alpha", 5, "hybrid", null, null, null, 200, 10, null),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(narrow.hits()).hasSize(3);
+            // 18 fused candidates, cap 2 over 6 documents => 12 reachable.
+            assertThat(narrow.totalMatches()).isEqualTo(12);
+            assertThat(narrow.candidateMatches()).isEqualTo(18);
+            // The total is independent of the requested window.
+            assertThat(wide.hits()).hasSize(10);
+            assertThat(wide.totalMatches()).isEqualTo(12);
+            assertThat(wide.candidateMatches()).isEqualTo(18);
+            assertThat(deep.totalMatches()).isEqualTo(12);
+            assertThat(deep.hits()).hasSize(12);
+        }
+    }
+
+    @Test
+    void pagingIsStableAndNonOverlapping() throws Exception {
+        try (LuceneSearchIndex index = index(1.0, 0.0)) {
+            List<IndexedChunk> chunks = new ArrayList<>();
+            long chunkId = 200L;
+            for (long docId = 1; docId <= 8; docId++) {
+                for (int part = 0; part < 2; part++) {
+                    chunks.add(chunk(chunkId++, docId, "Alpha", "Manual > Alpha",
+                            "alpha beta", "demo", 1, 2, new float[] {1f, 0f, 0f}));
+                }
+            }
+            index.indexChunks(chunks);
+            index.commitAndRefresh();
+
+            List<Long> paged = new ArrayList<>();
+            for (int offset : new int[] {0, 5, 10, 15}) {
+                var outcome = index.search(new SearchRequest(
+                        "alpha", 5, "hybrid", null, null, null, 200, offset, null),
+                        new float[] {1f, 0f, 0f});
+                int from = Math.min(offset, outcome.hits().size());
+                List<Long> page = outcome.hits()
+                        .subList(from, Math.min(from + 5, outcome.hits().size())).stream()
+                        .map(hit -> hit.chunkId())
+                        .toList();
+                assertThat(page).as("page at offset %d", offset).isNotEmpty();
+                assertThat(outcome.totalMatches()).as("total at offset %d", offset).isEqualTo(16);
+                paged.addAll(page);
+            }
+            assertThat(paged).hasSize(16).doesNotHaveDuplicates();
+
+            // The reported defect: total_matches claimed hits that no offset
+            // could deliver. Every offset below the total must yield a page.
+            for (int offset = 0; offset <= 15; offset++) {
+                var single = index.search(new SearchRequest(
+                        "alpha", 1, "hybrid", null, null, null, 200, offset, null),
+                        new float[] {1f, 0f, 0f});
+                int from = Math.min(offset, single.hits().size());
+                assertThat(single.hits())
+                        .as("offset %d of %d", offset, single.totalMatches())
+                        .hasSizeGreaterThan(from);
+                assertThat(single.totalMatches()).isEqualTo(16);
+            }
         }
     }
 

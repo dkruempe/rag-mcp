@@ -18,8 +18,12 @@ import java.util.Set;
  * {@code lambda=1} still reproduces the pre-MMR order.
  *
  * <p>The per-document chunk cap is a hard constraint: a candidate whose
- * document already contributed {@code maxChunksPerDoc} hits is never selected,
- * regardless of its relevance.
+ * document already contributed {@code maxChunksPerDoc} hits is normally never
+ * selected, regardless of its relevance. Anchors are the exception: an anchor
+ * (the best BM25 chunk of a document) is never blocked by the cap, so the
+ * lexically strongest chunk of a document always survives fusion even when
+ * higher-fused sibling chunks already filled its budget. Anchors still count
+ * toward the cap for the remaining, non-anchor candidates.
  *
  * <p>Each body is tokenized exactly once. The similarity of an unselected
  * candidate to the selected set only grows when the set grows, so
@@ -31,7 +35,15 @@ final class MmrDiversifier {
 
     private static final double EPSILON = 1e-12;
 
-    record Candidate(long chunkId, long docId, double relevance, String text) {
+    /**
+     * @param anchor the best lexical chunk of its document; exempt from the
+     *               per-document cap
+     */
+    record Candidate(long chunkId, long docId, double relevance, String text, boolean anchor) {
+
+        Candidate(long chunkId, long docId, double relevance, String text) {
+            this(chunkId, docId, relevance, text, false);
+        }
     }
 
     private MmrDiversifier() {
@@ -67,7 +79,7 @@ final class MmrDiversifier {
                     ? 1.0 - (double) index / Math.max(1, size - 1)
                     : (candidate.relevance() - min) / range;
             prepared.add(new Prepared(candidate.chunkId(), candidate.docId(), relevance,
-                    tokens(candidate.text())));
+                    tokens(candidate.text()), candidate.anchor()));
         }
 
         boolean[] taken = new boolean[size];
@@ -86,7 +98,8 @@ final class MmrDiversifier {
             for (int index = 0; index < size; index++) {
                 Prepared candidate = prepared.get(index);
                 if (taken[index]
-                        || perDocument.getOrDefault(candidate.docId(), 0) >= perDoc) {
+                        || (!candidate.anchor()
+                                && perDocument.getOrDefault(candidate.docId(), 0) >= perDoc)) {
                     continue;
                 }
                 double similarity = bestSimilarity[index];
@@ -198,6 +211,7 @@ final class MmrDiversifier {
         };
     }
 
-    private record Prepared(long chunkId, long docId, double relevance, Set<String> tokens) {
+    private record Prepared(long chunkId, long docId, double relevance, Set<String> tokens,
+            boolean anchor) {
     }
 }

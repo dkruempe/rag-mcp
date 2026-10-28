@@ -296,8 +296,21 @@ public class KbProperties {
          */
         private int queryCacheSize = 256;
         private int rrfK = 60;
-        private double rrfBm25Weight = 1.0;
+        /**
+         * BM25 weight of the reciprocal rank fusion. The default 3.0 keeps the
+         * lexically strongest hits ahead of vector-only candidates: a BM25-only
+         * rank 1 scores higher than any vector-only hit, so the BM25 top-1
+         * survives fusion. IBM products override this with 5.0.
+         */
+        private double rrfBm25Weight = 3.0;
+        /** Vector weight of the fusion for product-scoped requests. */
         private double rrfVectorWeight = 1.0;
+        /**
+         * Vector weight of the fusion when the request has no product filter.
+         * Unscoped KNN is dominated by long, generic PDF chunks, so the vector
+         * branch is damped instead of trusted equally.
+         */
+        private double rrfVectorWeightUnscoped = 0.4;
         private double headingVectorBoost = 14.0;
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.9;
@@ -362,6 +375,14 @@ public class KbProperties {
 
         public void setRrfVectorWeight(double rrfVectorWeight) {
             this.rrfVectorWeight = rrfVectorWeight;
+        }
+
+        public double getRrfVectorWeightUnscoped() {
+            return rrfVectorWeightUnscoped;
+        }
+
+        public void setRrfVectorWeightUnscoped(double rrfVectorWeightUnscoped) {
+            this.rrfVectorWeightUnscoped = rrfVectorWeightUnscoped;
         }
 
         /**

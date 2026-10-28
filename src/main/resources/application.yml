@@ -23,8 +23,17 @@ kb:
     # 0 disables the cache.
     query-cache-size: ${KB_SEARCH_QUERY_CACHE_SIZE:256}
     rrf-k: 60
-    rrf-bm25-weight: 1.0
+    # BM25 dominates the fusion: a BM25-only rank-1 hit must outrank every
+    # vector-only candidate, otherwise hybrid silently drops the lexically
+    # strongest chunk. IBM products override this with 5.0.
+    rrf-bm25-weight: 3.0
+    # Vector weight for product-scoped requests. Scoping removes the generic
+    # PDF neighbourhood, so the semantic branch is trusted as an equal partner.
     rrf-vector-weight: 1.0
+    # Vector weight when the request has no product filter. Unscoped KNN is
+    # dominated by long, mean-pooled manual chunks that sit close to the corpus
+    # centroid, so the branch is damped and BM25 carries the ranking.
+    rrf-vector-weight-unscoped: 0.4
     # IBM only: re-rank fused candidates by cosine between the query and the
     # section heading. Similarity is normalised per document, so it fixes
     # "right manual, wrong section" without disturbing cross-document order.
@@ -34,7 +43,7 @@ kb:
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
       # small multilingual embedding; heading rerank and phrase boosts do the
-      # heavy lifting, so the weight stays at the balanced default.
+      # heavy lifting, so these products keep the higher BM25 weight.
       db2: 5.0
       cics: 5.0
       cobol: 5.0

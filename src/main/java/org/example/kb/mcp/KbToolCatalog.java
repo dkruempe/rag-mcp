@@ -41,6 +41,11 @@ public class KbToolCatalog {
 
     private static final String CITE = "Cite every claim as [doc_id:Lx-Ly].";
 
+    /** What the numeric {@code score} of a hit means; RRF and BM25 are not comparable. */
+    private static final String SCORE_KIND_BM25 = "bm25";
+    private static final String SCORE_KIND_RRF = "rrf";
+    private static final String SCORE_KIND_VECTOR = "lucene_cosine";
+
     /** Sentinel returned by {@link #parseLines(String)} for malformed input. */
     private static final Integer[] INVALID_LINES = new Integer[0];
     private static final java.util.regex.Pattern LINES = java.util.regex.Pattern.compile(
@@ -571,6 +576,7 @@ public class KbToolCatalog {
         root.put("expanded_query", result.expandedQuery());
         root.put("requested_mode", request.mode());
         root.put("mode", result.mode());
+        root.put("score_kind", scoreKind(result.mode()));
         Map<String, Object> filters = new LinkedHashMap<>();
         filters.put("product", request.product());
         filters.put("version", request.version());
@@ -579,9 +585,10 @@ public class KbToolCatalog {
         root.put("filters", filters);
         root.put("matched_identifiers", List.copyOf(IdentifierExtractor.extractQuery(originalQuery)));
         root.put("hits", result.hits().stream()
-                .map(hit -> hitMap(hit, result.expandedQuery(), includeHighlights))
+                .map(hit -> hitMap(hit, result.expandedQuery(), includeHighlights, result.mode()))
                 .toList());
         root.put("total_matches", result.totalMatches());
+        root.put("candidate_matches", result.candidateMatches());
         root.put("returned", result.returned());
         root.put("offset", result.offset());
         root.put("next_offset", nextOffset(result));
@@ -590,7 +597,8 @@ public class KbToolCatalog {
         return root;
     }
 
-    private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights) {
+    private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights,
+            String mode) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", Long.toString(hit.chunkId()));
         map.put("doc_id", hit.docId());
@@ -601,7 +609,14 @@ public class KbToolCatalog {
         putIfPresent(map, "source_kind", hit.sourceKind());
         putIfPresent(map, "license_tag", hit.licenseTag());
         putIfPresent(map, "lang", hit.lang());
+        String scoreKind = scoreKind(mode);
         map.put("score", hit.score());
+        map.put("score_kind", scoreKind);
+        if (SCORE_KIND_VECTOR.equals(scoreKind)) {
+            // Lucene reports COSINE similarity as (1 + cos) / 2, so 0.92 is a
+            // cosine of 0.84, not 0.92. Expose the inverted value explicitly.
+            map.put("similarity", cosineSimilarity(hit.score()));
+        }
         map.put("snippet", hit.snippet());
         map.put("heading_path", hit.headingPath());
         map.put("lines", Map.of("start", hit.lineStart(), "end", hit.lineEnd()));
@@ -625,6 +640,29 @@ public class KbToolCatalog {
         pages.put("from", hit.pageFrom());
         pages.put("to", hit.pageTo());
         return pages;
+    }
+
+    /**
+     * The scale of the {@code score} field for this result mode. Clients must
+     * not compare BM25, RRF and cosine scores with each other.
+     */
+    private static String scoreKind(String mode) {
+        if (mode == null) {
+            return SCORE_KIND_BM25;
+        }
+        return switch (mode.strip().toLowerCase(Locale.ROOT)) {
+            case "hybrid" -> SCORE_KIND_RRF;
+            case "vector" -> SCORE_KIND_VECTOR;
+            default -> SCORE_KIND_BM25;
+        };
+    }
+
+    /**
+     * Lucene's COSINE similarity is {@code (1 + cos) / 2} in {@code [0,1]};
+     * invert it so a reported 0.92 is not read as a cosine of 0.92.
+     */
+    private static double cosineSimilarity(double score) {
+        return Math.max(-1.0, Math.min(1.0, 2.0 * score - 1.0));
     }
 
     /**

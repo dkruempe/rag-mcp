@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -248,7 +249,8 @@ public class LuceneSearchIndex implements SearchIndex {
     private SearchOutcome keywordOnly(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
         Bm25Hits bm25 = bm25Search(searcher, request, queries);
-        return new SearchOutcome(hitsFromBm25(searcher, request, bm25.query(), bm25.topDocs()),
+        ReachableHits reachable = bm25Reachable(searcher, request, bm25.query(), bm25.topDocs());
+        return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                 bm25.topDocs().totalHits.value(), "keyword");
     }
 
@@ -266,8 +268,11 @@ public class LuceneSearchIndex implements SearchIndex {
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Integer> perDocument = new HashMap<>();
         List<SearchHit> hits = new ArrayList<>();
+        long reachable = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
-            if (hits.size() >= request.retrievalSize()) {
+            // Count every hit that survives the cap, but only materialise the
+            // requested window; the total must not depend on top_k/offset.
+            if (reachable >= SearchRequest.MAX_RESULTS) {
                 break;
             }
             Document doc = storedFields.document(scoreDoc.doc);
@@ -278,9 +283,13 @@ public class LuceneSearchIndex implements SearchIndex {
             if (capReached(perDocument, docId, request)) {
                 continue;
             }
+            reachable++;
+            if (hits.size() >= request.retrievalSize()) {
+                continue;
+            }
             hits.add(toHit(doc, scoreDoc, snippets.fallback(doc), scoreDoc.score));
         }
-        return new SearchOutcome(hits, topDocs.totalHits.value(), "vector");
+        return new SearchOutcome(hits, reachable, topDocs.totalHits.value(), "vector");
     }
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
@@ -306,17 +315,26 @@ public class LuceneSearchIndex implements SearchIndex {
             vector = searcher.search(knn, vectorK);
         }
         if (vector.scoreDocs.length == 0) {
-            return new SearchOutcome(hitsFromBm25(searcher, request, bm25Query, bm25),
+            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
+            return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                     bm25.totalHits.value(), "keyword");
         }
 
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Candidate> byChunkId = new LinkedHashMap<>();
         List<Long> bm25Order = new ArrayList<>();
+        // The best BM25 chunk of a document is its lexical anchor. It must not
+        // be blocked by the per-document cap just because higher-fused sibling
+        // chunks already filled the document's budget.
+        Set<Long> anchorChunks = new HashSet<>();
+        Set<Long> anchoredDocuments = new HashSet<>();
         for (ScoreDoc scoreDoc : bm25.scoreDocs) {
             Candidate candidate = candidate(storedFields, scoreDoc, bm25Query);
             if (byChunkId.putIfAbsent(candidate.chunkId(), candidate) == null) {
                 bm25Order.add(candidate.chunkId());
+                if (anchoredDocuments.add(candidate.docId())) {
+                    anchorChunks.add(candidate.chunkId());
+                }
             }
         }
         List<Long> vectorOrder = new ArrayList<>();
@@ -379,7 +397,7 @@ public class LuceneSearchIndex implements SearchIndex {
         int rrfK = Math.max(1, properties.getSearch().getRrfK());
         Map<Long, Double> fused = RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
                 bm25Weight(request),
-                properties.getSearch().getRrfVectorWeight());
+                vectorWeight(request));
         // RRF only sees ranks, so an IBM section whose heading repeats the
         // question can lose to prose. Lift by heading token overlap before MMR;
         // scores only grow, so the candidate set and the per-doc cap are intact.
@@ -435,15 +453,23 @@ public class LuceneSearchIndex implements SearchIndex {
             if (candidate != null) {
                 mmrCandidates.add(new MmrDiversifier.Candidate(candidate.chunkId(),
                         candidate.docId(), entry.getValue(),
-                        candidate.document().get(LuceneFields.BODY)));
+                        candidate.document().get(LuceneFields.BODY),
+                        anchorChunks.contains(candidate.chunkId())));
             }
         }
+        // Select the full reachable order (bounded by MAX_RESULTS) so that the
+        // reported total matches what paging can actually deliver; the bodies
+        // are already tokenized, so the extra work is token-free. Only the
+        // requested window gets snippets.
         List<Long> diversified = MmrDiversifier.select(mmrCandidates,
                 properties.getSearch().getMmrLambda(),
                 properties.getSearch().maxChunksPerDoc(request.product()),
-                request.retrievalSize());
-        List<SearchHit> hits = new ArrayList<>(diversified.size());
-        for (Long chunkId : diversified) {
+                SearchRequest.MAX_RESULTS);
+        long totalMatches = diversified.size();
+        int window = (int) Math.min(totalMatches, request.retrievalSize());
+        List<SearchHit> hits = new ArrayList<>(window);
+        for (int index = 0; index < window; index++) {
+            Long chunkId = diversified.get(index);
             Candidate candidate = byChunkId.get(chunkId);
             String snippet = candidate.snippetQuery() == null
                     ? snippets.fallback(candidate.document())
@@ -452,18 +478,23 @@ public class LuceneSearchIndex implements SearchIndex {
             hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet,
                     reranked.get(chunkId)));
         }
-        return new SearchOutcome(hits, reranked.size(), "hybrid");
+        return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid");
     }
 
-    private List<SearchHit> hitsFromBm25(IndexSearcher searcher, SearchRequest request, Query query,
+    /**
+     * Counts cap-passing candidates to produce a window-independent total, but
+     * only extracts snippets for the requested window.
+     */
+    private ReachableHits bm25Reachable(IndexSearcher searcher, SearchRequest request, Query query,
             TopDocs topDocs) throws IOException {
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Integer> perDocument = new HashMap<>();
         List<SearchHit> hits = new ArrayList<>();
+        long reachable = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
-            if (hits.size() >= request.retrievalSize()) {
+            if (reachable >= SearchRequest.MAX_RESULTS) {
                 break;
             }
             Document doc = storedFields.document(scoreDoc.doc);
@@ -471,10 +502,14 @@ public class LuceneSearchIndex implements SearchIndex {
             if (capReached(perDocument, docId, request)) {
                 continue;
             }
+            reachable++;
+            if (hits.size() >= request.retrievalSize()) {
+                continue;
+            }
             String snippet = snippets.extract(doc, scoreDoc, query, identifiers);
             hits.add(toHit(doc, scoreDoc, snippet, scoreDoc.score));
         }
-        return hits;
+        return new ReachableHits(hits, reachable);
     }
 
     private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request) {
@@ -541,6 +576,19 @@ public class LuceneSearchIndex implements SearchIndex {
             }
         }
         return properties.getSearch().getRrfBm25Weight();
+    }
+
+    /**
+     * Unscoped KNN is dominated by long, generic manual chunks whose
+     * mean-pooled embeddings sit close to the corpus centroid. With a product
+     * filter that neighbourhood disappears, so the vector branch keeps its full
+     * weight there and is damped only when no product constrains the query.
+     */
+    private double vectorWeight(SearchRequest request) {
+        if (request.product() == null || request.product().isBlank()) {
+            return properties.getSearch().getRrfVectorWeightUnscoped();
+        }
+        return properties.getSearch().getRrfVectorWeight();
     }
 
     private boolean headingBranchEnabled() {
@@ -680,5 +728,12 @@ public class LuceneSearchIndex implements SearchIndex {
 
     /** The query actually executed (relevant for highlighting) and its hits. */
     private record Bm25Hits(Query query, TopDocs topDocs) {
+    }
+
+    /**
+     * The requested window of hits plus the window-independent number of
+     * candidates that passed the per-document cap.
+     */
+    private record ReachableHits(List<SearchHit> hits, long totalMatches) {
     }
 }

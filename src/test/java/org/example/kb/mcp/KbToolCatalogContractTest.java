@@ -100,7 +100,7 @@ class KbToolCatalogContractTest {
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsKeys("query", "original_query", "expanded_query",
                 "requested_mode", "mode", "filters", "matched_identifiers", "hits",
-                "total_matches", "returned", "truncated", "retrieved_at");
+                "total_matches", "candidate_matches", "returned", "truncated", "retrieved_at");
         assertThat(structured.get("query")).isEqualTo("LOCK TABLE");
         assertThat(structured.get("original_query")).isEqualTo("LOCK TABLE");
         assertThat(structured.get("expanded_query")).isEqualTo("LOCK TABLE lock table");
@@ -113,6 +113,7 @@ class KbToolCatalogContractTest {
                 .containsEntry("license_tag", null);
         assertThat(strings(structured, "matched_identifiers")).isEmpty();
         assertThat(structured).containsEntry("offset", 0);
+        assertThat(structured).containsEntry("candidate_matches", 2L);
         assertThat(structured).containsEntry("next_offset", null);
         assertThat(structured).doesNotContainKey("zero_hit_reason");
 
@@ -122,6 +123,8 @@ class KbToolCatalogContractTest {
         Map<String, Object> first = asMap(hits.get(0));
         assertThat(first).containsKeys("id", "doc_id", "title", "uri", "score", "snippet",
                 "heading_path", "lines", "pages", "citation", "highlight_spans");
+        // Keyword scores are BM25; no cosine inversion is applied.
+        assertThat(first).containsEntry("score_kind", "bm25").doesNotContainKey("similarity");
         assertThat(first.get("doc_id")).isEqualTo(42L);
         assertThat(asMap(first.get("lines"))).containsEntry("start", 42).containsEntry("end", 58);
         assertThat(asMap(first.get("pages")))
@@ -286,6 +289,34 @@ class KbToolCatalogContractTest {
         assertThat(asMap(structured.get("filters"))).containsEntry("version", "11.5");
         assertThat(((McpSchema.TextContent) result.content().get(0)).text())
                 .contains("Next offset: 21");
+    }
+
+    @Test
+    void vectorAndHybridHitsStateWhatTheirScoreMeans() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(hit(101L, 42L, 42, 58, SNIPPET)), 1, 1, false,
+                0, "vector", Instant.parse("2026-10-24T10:00:00Z"), 7));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "vector")));
+        Map<String, Object> first = asMap(((List<?>) structured.get("hits")).get(0));
+
+        assertThat(structured).containsEntry("candidate_matches", 7L);
+        assertThat(first).containsEntry("score_kind", "lucene_cosine");
+        // A Lucene COSINE score of 0.5 is a cosine of 0.0, not 0.5.
+        assertThat((Double) first.get("score")).isEqualTo(0.5);
+        assertThat((Double) first.get("similarity")).isEqualTo(0.0);
+
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(hit(101L, 42L, 42, 58, SNIPPET)), 1, 1, false,
+                0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"), 3));
+
+        Map<String, Object> hybrid = structured(call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "hybrid")));
+        Map<String, Object> hybridHit = asMap(((List<?>) hybrid.get("hits")).get(0));
+
+        assertThat(hybridHit).containsEntry("score_kind", "rrf")
+                .doesNotContainKey("similarity");
     }
 
     @Test

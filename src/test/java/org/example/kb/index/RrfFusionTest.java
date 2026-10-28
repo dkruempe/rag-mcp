@@ -31,4 +31,44 @@ class RrfFusionTest {
     void handlesEmptyRankings() {
         assertThat(RrfFusion.fuse(List.of(), List.of(), 60)).isEmpty();
     }
+
+    @Test
+    void weightKeepsTheLexicalTopHitAheadOfVectorOnlyCandidates() {
+        // Default weights: BM25 3.0, unscoped vector 0.4. A BM25-only rank 1
+        // (3/61) must beat every vector-only candidate and the damping must
+        // still let a shared candidate win.
+        Map<Long, Double> fused = RrfFusion.fuse(List.of(10L, 11L), List.of(20L, 10L), 60, 3.0, 0.4);
+
+        assertThat(fused.keySet()).containsExactly(10L, 11L, 20L);
+        assertThat(fused.get(10L)).isCloseTo(3.0 / 61 + 0.4 / 62,
+                org.assertj.core.data.Offset.offset(1e-12));
+        assertThat(fused.get(11L)).isCloseTo(3.0 / 62,
+                org.assertj.core.data.Offset.offset(1e-12));
+        assertThat(fused.get(20L)).isCloseTo(0.4 / 61,
+                org.assertj.core.data.Offset.offset(1e-12));
+    }
+
+    @Test
+    void bm25OnlyRankOneOutranksADampedVectorTopHit() {
+        Map<Long, Double> fused = RrfFusion.fuse(List.of(1L), List.of(2L), 60, 3.0, 0.4);
+
+        assertThat(fused.keySet()).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void dampedVectorBranchStillLosesToASharedBm25Hit() {
+        // The shared candidate collects both branches; a vector-only hit with a
+        // better vector rank cannot overtake a BM25 hit of the same rank class.
+        Map<Long, Double> fused = RrfFusion.fuse(List.of(1L, 2L), List.of(3L, 1L), 60, 3.0, 0.4);
+
+        assertThat(fused.keySet()).containsExactly(1L, 2L, 3L);
+    }
+
+    @Test
+    void zeroWeightRemovesThatBranchFromTheFusion() {
+        Map<Long, Double> fused = RrfFusion.fuse(List.of(1L), List.of(2L), 60, 1.0, 0.0);
+
+        assertThat(fused.get(2L)).isZero();
+        assertThat(fused.keySet()).containsExactly(1L, 2L);
+    }
 }

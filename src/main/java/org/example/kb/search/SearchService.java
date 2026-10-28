@@ -57,7 +57,7 @@ public class SearchService {
             if ("hybrid".equals(outcome.mode())) {
                 outcome = new SearchOutcome(
                         reranker.rerank(effective.query(), request.product(), outcome.hits()),
-                        outcome.totalMatches(), outcome.mode());
+                        outcome.totalMatches(), outcome.candidateMatches(), outcome.mode());
             }
         } catch (IOException e) {
             metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
@@ -65,6 +65,8 @@ public class SearchService {
         }
         // The index returns up to retrievalSize() ranked candidates; paging is a
         // view over the already-reranked order, so it cannot disturb ranking.
+        // totalMatches counts reachable hits after the per-document cap, so
+        // "truncated" is only true when a non-empty next page exists.
         List<SearchHit> ranked = outcome.hits();
         int from = Math.min(request.offset(), ranked.size());
         int to = Math.min(from + request.topK(), ranked.size());
@@ -89,7 +91,8 @@ public class SearchService {
                 truncated,
                 request.offset(),
                 outcome.mode(),
-                Instant.now());
+                Instant.now(),
+                outcome.candidateMatches());
     }
 
     private static boolean needsVector(String mode) {
