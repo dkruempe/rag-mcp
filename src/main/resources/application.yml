@@ -73,7 +73,9 @@ kb:
     heading-context: ${KB_EMBEDDING_HEADING_CONTEXT:false}
     max-tokens: 512
     batch-size: 16
-    threads: 4
+    # Query embedding is host-dependent; 2 threads measured a better p95 than 4
+    # on the reference host (fewer ONNX thread-pool wakeups for one short query).
+    threads: ${KB_EMBEDDING_THREADS:2}
     pad-token-id: 1
   rerank:
     # Optional cross-encoder for the final top-N of IBM hybrid results. Missing

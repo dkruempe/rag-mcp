@@ -340,6 +340,11 @@ public class LuceneSearchIndex implements SearchIndex {
         // never receive, so "Spring Batch" could rank a z/OS batch chapter
         // above the Spring Batch section. Restrict them to explicit IBM scope.
         boolean ibmScope = LuceneQueryFactory.isIbmProduct(request.product());
+        // Query tokenisation, stemming and identifier detection are the same for
+        // every candidate; do them once, not ~93 times.
+        HeadingTokenRerank.QueryContext headingQuery = ibmScope
+                ? HeadingTokenRerank.prepareQuery(request.query(), !identifiers.isEmpty())
+                : null;
         // Heading signal: exact cosine between the query and the stored heading
         // vector of every fused candidate. Storing the vector instead
         // of a KNN field avoids the global top-K cut, which would silently
@@ -404,10 +409,10 @@ public class LuceneSearchIndex implements SearchIndex {
         for (Map.Entry<Long, Double> entry : fused.entrySet()) {
             Candidate candidate = byChunkId.get(entry.getKey());
             double score = entry.getValue();
-            if (ibmScope && candidate != null) {
+            if (headingQuery != null && candidate != null) {
                 score = HeadingTokenRerank.adjust(score,
                         candidate.document().get(LuceneFields.PRODUCT),
-                        request.query(),
+                        headingQuery,
                         candidate.document().get(LuceneFields.HEADING_PATH),
                         properties.getSearch().isIdentifierBoost());
             }
