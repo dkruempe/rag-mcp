@@ -41,6 +41,18 @@ class KbPropertiesTest {
     }
 
     @Test
+    void embeddingDefaultsKeepTheMeasuredTwoThreadQueryPool() {
+        KbProperties properties = new KbProperties();
+
+        assertThat(properties.getEmbedding().getThreads()).isEqualTo(2);
+        // The measured change is thread count only; model shape stays put.
+        assertThat(properties.getEmbedding().getBatchSize()).isEqualTo(16);
+        assertThat(properties.getEmbedding().getDim()).isEqualTo(768);
+        assertThat(properties.getEmbedding().getModel()).isEqualTo("multilingual-e5-base");
+        assertThat(properties.getEmbedding().isWarmup()).isTrue();
+    }
+
+    @Test
     void preflightDefaultsAndShortAliasesShareTheSameValues() {
         KbProperties properties = new KbProperties();
         assertThat(properties.getPreflight().getLimit()).isEqualTo(5);

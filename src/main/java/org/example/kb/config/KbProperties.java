@@ -590,7 +590,7 @@ public class KbProperties {
         private boolean headingContext = false;
         private int maxTokens = 512;
         private int batchSize = 16;
-        private int threads = 4;
+        private int threads = 2;
         private int padTokenId = 1;
 
         public boolean isEnabled() {
