@@ -1,4 +1,25 @@
-# Latenzmessung 2026-10-26
+# Latenzmessung
+
+## Aktueller Stand 2026-10-28
+
+Hybrid, Top-10, gleiche Indexkopie, interleaved A/B gegen `cdf5bc2` (vor MMR-/Heading-/
+Thread-/Query-Cache-Optimierung). 3 Läufe IBM/Chunking, 2 Läufe Spring/Spring Batch,
+4-Kern-Host. Werte sind Mediane.
+
+| Korpus | p50 vorher | p50 nachher | p95 vorher | p95 nachher | Recall/MRR |
+|---|---|---|---|---|---|
+| IBM 160 | 67 ms | **54 ms** | 149 ms | **77 ms** | 0,988/0,871 |
+| Chunking 29 | 131 ms | **81 ms** | 201 ms | **118 ms** | 1,000/0,909 |
+| Spring 30 | 103 ms | **60 ms** | 164 ms | **79 ms** | 1,000/0,897 |
+| Spring Batch 22 | 92 ms | **62 ms** | 148 ms | **95 ms** | 1,000/0,854 |
+
+Keine Rang-/Metrikdifferenz in den vier Eval-Sets; die Qualitätsänderung kommt
+ausschließlich vom `heading-vector-boost=14` (IBM MRR 0,863 → 0,871).
+Änderungen: MMR mit inkrementeller Similarity, Heading-Query-Kontext + Stem-LRU,
+ONNX-Threads 4 → 2 und ein 256er-Query-Vektor-LRU. Details in
+[SEARCH.md](SEARCH.md#aktuelle-messwerte-2026-10-28-e5-base--two-column-layout--per-chunk-seiten).
+
+## Latenzmessung 2026-10-26
 
 **Ziel:** Vergleichbare Warm-Läufe unter geringer Host-Last, getrennt nach
 IBM 160, Chunking 29 und Spring 30. Keine Code- oder Indexänderung zwischen den

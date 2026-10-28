@@ -201,18 +201,29 @@ Hybrid, Top-10, nach Rescan aller IBM-PDF-Quellen, Spring-Batch-Ingest und dem
 Identifier-/Snippet-Fix für nackte SQL-Codes (`--kb.mode=rebuild-index`). Der Lauf
 enthält zusätzlich `heading-vector-boost=14.0` (vorher 3,0):
 
-| Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
-|---|---|---|---|---|
-| IBM 160 | 160 | **0,988** | **0,871** | 127 ms¹ |
-| IBM 160, strict Substring | 160 | 0,969 | 0,857 | 127 ms¹ |
-| Chunking-Set | 29 | **1,000** | **0,909** | 200 ms |
-| Spring 30 | 30 | **1,000** | **0,897** | 143 ms |
-| Spring Batch 22 | 22 | **1,000** | **0,854** | 152 ms |
+| Korpus | Fragen | Recall@10 | MRR@10 | p50 warm | p95 warm |
+|---|---|---|---|---|---|
+| IBM 160 | 160 | **0,988** | **0,871** | 54 ms | 77 ms |
+| IBM 160, strict Substring | 160 | 0,969 | 0,857 | 54 ms | 77 ms |
+| Chunking-Set | 29 | **1,000** | **0,909** | 81 ms | 118 ms |
+| Spring 30 | 30 | **1,000** | **0,897** | 60 ms | 79 ms |
+| Spring Batch 22 | 22 | **1,000** | **0,854** | 62 ms | 95 ms |
 
-¹ Die p95-Werte sind aus dem 2026-10-28-Baseline-Lauf übernommen, nicht neu gemessen
-(der Host war während der Verifikation durch andere Builds ausgelastet). Die Boost-Änderung
-ist ein Skalar im Rerank, und die parallelen Paarläufe (3 vs. 14) auf Chunking/Spring/
-Spring Batch zeigen keinen Latency-Unterschied.
+Die p50/p95-Werte sind Mediane aus 3 Läufen (IBM/Chunking) bzw. 2 Läufen
+(Spring/Spring Batch) auf demselben Host und derselben Indexkopie, interleaved gegen den
+Vorher-Stand `cdf5bc2`. Vorher: IBM 67/149 ms, Chunking 131/201 ms, Spring 103/164 ms,
+Spring Batch 92/148 ms. Die Qualitätsmetriken sind gegenüber `14,0` unverändert; die
+Performance-Arbeit ist rangneutral (0 Diffs in allen vier Eval-Sets).
+
+**Performance-Änderungen (modellfrei):**
+- **MMR:** inkrementelle `bestSimilarity`-Aktualisierung statt vollständigem Rescan;
+  bodies werden einmal tokenisiert. Exakt dieselbe Auswahl (Property-Test), ~12,5 → ~5 ms.
+- **Heading-Rerank:** Query-Stems einmal pro Suche, Heading-Stems im 4096er-LRU;
+  gleiche Formel, ~3,1 → ~0,2–1 ms.
+- **ONNX:** `kb.embedding.threads` Default 4 → 2 (`KB_EMBEDDING_THREADS` überschreibt);
+  auf dem 4-Kern-Host sinkt der Embedding-p95 von ~138 auf ~83 ms, Ranking unverändert.
+- **Query-Vektor-Cache:** LRU, Default 256 Einträge (`KB_SEARCH_QUERY_CACHE_SIZE`, 0 = aus,
+  ~0,8 MB); wiederholte Fragen sparen ~32 ms, eindeutige Eval-Queries sind unverändert.
 
 **`heading-vector-boost` 3,0 → 14,0 (Rank-Fix).** Nach dem Rescan war
 `cics-abend-handling` („How does CICS handle abends in an application program?“) von
@@ -440,7 +451,8 @@ solange kein Modell das Budget hält.
 
 ## Grenzen
 
-- Kein Query-Cache (Caffeine geplant), kein AppCDS.
+- Kein AppCDS. Query-Vektoren liegen in einem kleinen LRU (Default 256, nur `queryVector`,
+  keine Passage-Vektoren); der Chunk-Embedding-Cache bleibt Derby-basiert.
 - `kb_search` hat keine Offset-Pagination; neue Query statt Schein-Cursor.
 - Die Heading-Vektor-Rettung wirkt nur innerhalb eines Dokuments; COBOL-Fehler zwischen
   Language Reference und Programming Guide bleiben. Der `heading-vector-boost=14`
