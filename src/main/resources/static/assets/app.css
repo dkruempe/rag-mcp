@@ -1992,6 +1992,7 @@ a.action-card:hover {
 }
 
 .pdf-viewer {
+  --pdf-zoom: 100%;
   display: grid;
   gap: 0.7rem;
   min-width: 0;
@@ -2063,10 +2064,60 @@ a.action-card:hover {
   flex: 1 1 auto;
 }
 
+.pdf-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pdf-zoom-button {
+  min-width: 2.4rem;
+  padding-inline: 0.55rem;
+}
+
+.pdf-zoom-label {
+  min-width: 2.8rem;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pdf-stage {
+  overflow: auto;
+  max-height: calc(100vh - 16rem);
+  max-height: calc(100dvh - 16rem);
+  min-height: 420px;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.pdf-page-image {
+  display: block;
+  width: var(--pdf-zoom, 100%);
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 1px 6px rgba(16, 24, 40, 0.22);
+}
+
+/* Zoom === fit: keep the page as wide as the stage. */
+.pdf-viewer.is-fit .pdf-page-image {
+  width: 100%;
+}
+
 .pdf-page-frame {
   display: block;
   width: 100%;
   height: calc(100vh - 16rem);
+  height: calc(100dvh - 16rem);
   min-height: 520px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -2074,9 +2125,65 @@ a.action-card:hover {
   box-shadow: var(--shadow-sm);
 }
 
+/* Full view: fill the viewport, honour iOS safe areas, lock body scroll. */
+.pdf-main.is-full {
+  max-width: none;
+  padding: 0;
+}
+
+.pdf-viewer.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--bg);
+}
+
+.pdf-viewer.is-full .pdf-toolbar {
+  flex: 0 0 auto;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.pdf-viewer.is-full .pdf-stage {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.pdf-viewer.is-full .pdf-page-frame {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Graceful fallback: browsers without :has() simply keep body scrolling. */
+body:has(.pdf-viewer.is-full) {
+  overflow: hidden;
+}
+
 @media (max-width: 760px) {
   .pdf-toolbar {
-    gap: 0.5rem;
+    gap: 0.45rem;
+  }
+
+  .pdf-toolbar .btn,
+  .pdf-zoom-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
   }
 
   .pdf-page-form {
@@ -2087,9 +2194,22 @@ a.action-card:hover {
     display: none;
   }
 
+  .pdf-stage {
+    max-height: calc(100vh - 22rem);
+    max-height: calc(100dvh - 22rem);
+    min-height: 320px;
+  }
+
   .pdf-page-frame {
     height: calc(100vh - 22rem);
-    min-height: 420px;
+    height: calc(100dvh - 22rem);
+    min-height: 320px;
+  }
+
+  .pdf-viewer.is-full .pdf-stage,
+  .pdf-viewer.is-full .pdf-page-frame {
+    max-height: none;
+    height: auto;
   }
 }
 
@@ -2378,6 +2498,16 @@ a.action-card:hover {
   .pdf-page-frame {
     height: auto;
     min-height: 0;
+  }
+
+  .pdf-stage {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .pdf-page-image {
+    width: 100%;
+    box-shadow: none;
   }
 
   .chunk,

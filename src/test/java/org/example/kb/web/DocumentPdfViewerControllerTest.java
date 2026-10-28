@@ -44,7 +44,7 @@ class DocumentPdfViewerControllerTest {
     }
 
     @Test
-    void rendersPageOneByDefaultWithIframeToolbarAndEscapedTitle() throws Exception {
+    void rendersPageOneByDefaultWithImageToolbarAndEscapedTitle() throws Exception {
         stubDocument(pdfDocument(1, "CICS <script>alert('title')</script> Guide"));
         when(chunks.maxPageByDocId(1L)).thenReturn(42);
 
@@ -57,16 +57,30 @@ class DocumentPdfViewerControllerTest {
                 + "&lt;/script&gt; Guide</h1>");
         assertThat(html).contains("<link rel=\"stylesheet\" href=\"/assets/app.css\">");
         assertThat(html).contains("<script defer src=\"/assets/app.js\"></script>");
+        assertThat(html).contains("<header class=\"site-header\">");
+        assertThat(html).contains("<footer class=\"site-footer\">");
 
         assertThat(html).contains("<div class=\"pdf-viewer\" data-pdf-viewer data-page=\"1\""
                 + " data-page-count=\"42\""
                 + " data-page-template=\"/document/1/pdf/page/{page}\""
-                + " data-view-template=\"/document/1/pdf/view?page={page}\">");
+                + " data-image-template=\"/document/1/pdf/page/{page}/image?width=1600\""
+                + " data-view-template=\"/document/1/pdf/view?page={page}\""
+                + " data-render-mode=\"image\" data-full=\"0\">");
         assertThat(html).contains("<div class=\"pdf-toolbar\" role=\"group\""
                 + " aria-label=\"PDF page navigation\">");
-        assertThat(html).contains("<iframe class=\"pdf-page-frame\""
-                + " src=\"/document/1/pdf/page/1\" title=\"PDF page 1\" loading=\"eager\">"
-                + "</iframe>");
+        assertThat(html).contains("<div class=\"pdf-stage\" data-pdf-stage>");
+        assertThat(html).contains("<img class=\"pdf-page-image\" data-pdf-image"
+                + " src=\"/document/1/pdf/page/1/image?width=1600\""
+                + " alt=\"PDF page 1\" loading=\"eager\" decoding=\"async\">");
+        assertThat(html).doesNotContain("pdf-page-frame");
+        assertThat(html).contains("data-pdf-zoom=\"out\"");
+        assertThat(html).contains("data-pdf-zoom=\"in\"");
+        assertThat(html).contains("data-pdf-zoom=\"fit\"");
+        assertThat(html).contains("data-pdf-zoom-label aria-live=\"polite\">Fit</span>");
+        assertThat(html).contains("data-pdf-fullscreen href=\"/document/1/pdf/view?page=1&amp;full=1\""
+                + ">Full view</a>");
+        assertThat(html).contains("data-pdf-mode href=\"/document/1/pdf/view?page=1&amp;mode=pdf\""
+                + ">Original PDF page</a>");
         assertThat(html).contains("Document <code>1</code>");
         assertThat(html).contains("Page 1 of 42");
         assertThat(html).contains("href=\"/document/1/pdf\" target=\"_blank\""
@@ -78,6 +92,84 @@ class DocumentPdfViewerControllerTest {
         assertThat(html).doesNotContain("onload=");
         assertThat(html).doesNotContain("<script>alert");
         assertThat(countOccurrences(html, "<script")).isEqualTo(1);
+    }
+
+    @Test
+    void modePdfKeepsTheSinglePageIframeAndSwitchesBackWithoutJavaScript() throws Exception {
+        stubDocument(pdfDocument(1, "Manual"));
+        when(chunks.maxPageByDocId(1L)).thenReturn(42);
+
+        String html = html(get("/document/1/pdf/view?page=5&mode=pdf"));
+
+        assertThat(html).contains("data-render-mode=\"pdf\"");
+        assertThat(html).contains("data-view-template=\"/document/1/pdf/view?page={page}&amp;mode=pdf\"");
+        assertThat(html).contains("<iframe class=\"pdf-page-frame\""
+                + " src=\"/document/1/pdf/page/5\" title=\"PDF page 5\" loading=\"eager\">"
+                + "</iframe>");
+        assertThat(html).doesNotContain("data-pdf-image");
+        assertThat(html).doesNotContain("data-pdf-zoom=");
+        assertThat(html).contains("data-pdf-mode href=\"/document/1/pdf/view?page=5\""
+                + ">Page image</a>");
+        assertThat(html).contains("<input type=\"hidden\" name=\"mode\" value=\"pdf\">");
+        // Navigation keeps the current mode.
+        assertThat(html).contains("<a class=\"btn pdf-nav\" data-pdf-next"
+                + " href=\"/document/1/pdf/view?page=6&amp;mode=pdf\">Next page &rarr;</a>");
+    }
+
+    @Test
+    void fullOneRendersOnlyTheViewerWithAnExitLink() throws Exception {
+        stubDocument(pdfDocument(1, "Manual"));
+        when(chunks.maxPageByDocId(1L)).thenReturn(42);
+
+        String html = html(get("/document/1/pdf/view?page=5&full=1"));
+
+        assertThat(html).contains("<div class=\"pdf-viewer is-full\" data-pdf-viewer");
+        assertThat(html).contains("data-full=\"1\"");
+        assertThat(html).doesNotContain("<header class=\"site-header\">");
+        assertThat(html).doesNotContain("<footer class=\"site-footer\">");
+        assertThat(html).doesNotContain("doc-header");
+        assertThat(html).contains("data-pdf-fullscreen href=\"/document/1/pdf/view?page=5\""
+                + ">Exit full view</a>");
+        assertThat(html).contains("data-pdf-mode href=\"/document/1/pdf/view?page=5&amp;mode=pdf&amp;full=1\""
+                + ">Original PDF page</a>");
+        // Navigation and the page form keep full view active.
+        assertThat(html).contains("<a class=\"btn pdf-nav\" data-pdf-next"
+                + " href=\"/document/1/pdf/view?page=6&amp;full=1\">Next page &rarr;</a>");
+        assertThat(html).contains("<input type=\"hidden\" name=\"full\" value=\"1\">");
+        assertThat(html).contains("src=\"/document/1/pdf/page/5/image?width=1600\"");
+        // Still a complete, valid document with the shared assets.
+        assertThat(html).startsWith("<!doctype html>");
+        assertThat(html).contains("<script defer src=\"/assets/app.js\"></script>");
+        assertThat(html).endsWith("</body>\n</html>\n");
+    }
+
+    @Test
+    void fullTrueAlsoEnablesFullView() throws Exception {
+        stubDocument(pdfDocument(1, "Manual"));
+        when(chunks.maxPageByDocId(1L)).thenReturn(42);
+
+        String html = html(get("/document/1/pdf/view?full=true"));
+
+        assertThat(html).contains("<div class=\"pdf-viewer is-full\"");
+        assertThat(html).doesNotContain("<header class=\"site-header\">");
+    }
+
+    @Test
+    void modeAndFullSurvivePrevAndNextNavigation() throws Exception {
+        stubDocument(pdfDocument(1, "Manual"));
+        when(chunks.maxPageByDocId(1L)).thenReturn(42);
+
+        String html = html(get("/document/1/pdf/view?page=5&mode=pdf&full=1"));
+
+        assertThat(html).contains("<a class=\"btn pdf-nav\" data-pdf-prev"
+                + " href=\"/document/1/pdf/view?page=4&amp;mode=pdf&amp;full=1\""
+                + ">&larr; Previous page</a>");
+        assertThat(html).contains("<a class=\"btn pdf-nav\" data-pdf-next"
+                + " href=\"/document/1/pdf/view?page=6&amp;mode=pdf&amp;full=1\""
+                + ">Next page &rarr;</a>");
+        assertThat(html).contains("data-pdf-fullscreen href=\"/document/1/pdf/view?page=5&amp;mode=pdf\""
+                + ">Exit full view</a>");
+        assertThat(html).contains("data-view-template=\"/document/1/pdf/view?page={page}&amp;mode=pdf&amp;full=1\"");
     }
 
     @Test
@@ -102,7 +194,7 @@ class DocumentPdfViewerControllerTest {
         String html = html(get("/document/1/pdf/view?page=5"));
 
         assertThat(html).contains("data-page=\"5\"");
-        assertThat(html).contains("src=\"/document/1/pdf/page/5\"");
+        assertThat(html).contains("src=\"/document/1/pdf/page/5/image?width=1600\"");
         assertThat(html).contains("value=\"5\"");
         assertThat(html).contains("max=\"42\"");
         assertThat(html).contains("Page 5 of 42");
@@ -135,7 +227,7 @@ class DocumentPdfViewerControllerTest {
         String html = html(get("/document/1/pdf/view?page=999"));
 
         assertThat(html).contains("data-page=\"42\"");
-        assertThat(html).contains("src=\"/document/1/pdf/page/42\"");
+        assertThat(html).contains("src=\"/document/1/pdf/page/42/image?width=1600\"");
         assertThat(html).contains("Page 42 of 42");
     }
 

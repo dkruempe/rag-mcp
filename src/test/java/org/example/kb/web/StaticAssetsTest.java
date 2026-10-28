@@ -70,6 +70,11 @@ class StaticAssetsTest {
         assertThat(css).contains(".pdf-page-frame");
         assertThat(css).contains(".pdf-page-form");
         assertThat(css).contains(".pdf-page-input");
+        assertThat(css).contains(".pdf-stage");
+        assertThat(css).contains(".pdf-page-image");
+        assertThat(css).contains(".pdf-viewer.is-full");
+        assertThat(css).contains("--pdf-zoom");
+        assertThat(css).contains("env(safe-area-inset-top");
         assertThat(css).contains(":not(pre) > code");
         assertThat(css).contains("[data-theme=\"dark\"]");
         assertThat(css).contains("@media (max-width: 820px)");
@@ -96,6 +101,9 @@ class StaticAssetsTest {
         assertThat(js).contains("data-pdf-viewer");
         assertThat(js).contains("data-pdf-page-form");
         assertThat(js).contains("data-pdf-prev");
+        assertThat(js).contains("data-pdf-image");
+        assertThat(js).contains("data-pdf-zoom");
+        assertThat(js).contains("--pdf-zoom");
         assertThat(js).contains("history.replaceState");
         assertThat(js).doesNotContain("onclick=");
     }
