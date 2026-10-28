@@ -414,7 +414,7 @@ public class KbToolCatalog {
         filters.put("lang", request.lang());
         filters.put("license_tag", request.licenseTag());
         root.put("filters", filters);
-        root.put("matched_identifiers", List.copyOf(IdentifierExtractor.extract(originalQuery)));
+        root.put("matched_identifiers", List.copyOf(IdentifierExtractor.extractQuery(originalQuery)));
         root.put("hits", result.hits().stream()
                 .map(hit -> hitMap(hit, result.expandedQuery()))
                 .toList());

@@ -134,6 +134,73 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void bareSqlCodeQueryFindsTheCatalogRowAndShowsItInTheSnippet() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    codesChunkWithLateRow(10L),
+                    chunk(11L, 1L, "Db2 12 for z/OS: Codes", CODES_HEADING,
+                            "BIND PACKAGE FAILED because the package name is not valid. "
+                                    + "Check the package name and the BIND options.",
+                            "db2", 8796, 8804)));
+            index.commitAndRefresh();
+
+            var bare = index.search(new SearchRequest(
+                    "-917", 5, "keyword", "db2", "en", null, 200));
+            assertThat(bare.hits()).isNotEmpty();
+            assertThat(bare.hits().get(0).chunkId()).isEqualTo(10L);
+            assertThat(bare.hits().get(0).snippet())
+                    .contains("-917", "BIND PACKAGE FAILED");
+
+            var phrase = index.search(new SearchRequest(
+                    "sql code -917", 5, "keyword", "db2", "en", null, 200));
+            assertThat(phrase.hits()).isNotEmpty();
+            assertThat(phrase.hits().get(0).chunkId()).isEqualTo(10L);
+            assertThat(phrase.hits().get(0).snippet()).contains("-917");
+        }
+    }
+
+    @Test
+    void unrelatedNineSeventeenTableNoiseRanksBelowTheExactCatalogRow() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    codesChunkWithLateRow(10L),
+                    chunk(20L, 2L, "SQLDA", "Db2 11.5 > SQL Reference > SQLDA",
+                            "The SQLDA contains a table of fields 916 and 917 that describe "
+                                    + "the host variables.",
+                            "db2", 1, 2),
+                    chunk(21L, 3L, "Packed decimal conversion", "Db2 11.5 > Conversion",
+                            "Convert values 916 and 917 between packed decimal and binary.",
+                            "db2", 3, 4)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "-917", 5, "keyword", "db2", "en", null, 200));
+
+            assertThat(result.hits()).isNotEmpty();
+            assertThat(result.hits().get(0).chunkId()).isEqualTo(10L);
+            assertThat(result.hits()).extracting(hit -> hit.chunkId())
+                    .doesNotContain(20L, 21L);
+        }
+    }
+
+    private static final String CODES_HEADING =
+            "Db2 12 for z/OS: Codes > Part 1. SQL codes > Chapter 2. Error (-) SQL codes";
+
+    /**
+     * Mirrors the failing shape: the -917 row sits late in the long -911 chunk,
+     * while the follow-up chunk explains the error without repeating its code.
+     */
+    private static IndexedChunk codesChunkWithLateRow(long chunkId) {
+        String body = "-911 THE CURRENT UNIT OF WORK WAS ROLLED BACK BECAUSE OF A DEADLOCK.\n"
+                + "Examine the application logic and the locks held by the transaction. "
+                        .repeat(16)
+                + "\n-917 BIND PACKAGE FAILED BECAUSE THE PACKAGE NAME IS NOT VALID.\n";
+        return new IndexedChunk(chunkId, "hash-" + chunkId, 1L,
+                "https://example.test/1", "Db2 12 for z/OS: Codes", CODES_HEADING, body,
+                "db2", "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 8760, 8795, null);
+    }
+
+    @Test
     void keywordRetriesWithoutIdentifiersWhenTheCodeHasNoPostings() throws Exception {
         try (LuceneSearchIndex index = index()) {
             // The chunk discusses SQLCODE but never emits the exact identifier

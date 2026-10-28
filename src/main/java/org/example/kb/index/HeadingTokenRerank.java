@@ -95,7 +95,7 @@ final class HeadingTokenRerank {
     static double adjust(double fusedScore, String product, String query, String headingPath,
             boolean identifierBoost) {
         if (!appliesTo(product)
-                || (identifierBoost && !IdentifierExtractor.extract(query).isEmpty())) {
+                || (identifierBoost && !IdentifierExtractor.extractQuery(query).isEmpty())) {
             // Identifier queries are already anchored by the exact-match field;
             // heading overlap must not reshuffle them.
             return fusedScore;
