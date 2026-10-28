@@ -8,6 +8,8 @@ import java.util.Map;
 
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchResult;
+import org.example.kb.search.SearchFilterOptions;
+import org.example.kb.search.SearchFilterOptions.FilterOption;
 
 /**
  * Server-rendered HTML for the read-only search page.
@@ -23,20 +25,24 @@ public final class SearchPageRenderer {
     }
 
     /**
-     * @param result nullable; when null the page shows the start state (blank
-     *               query) or the escaped error message
-     * @param error  nullable; a search failure that should still keep the form usable
+     * @param result  nullable; when null the page shows the start state (blank
+     *                query) or the escaped error message
+     * @param options filter dropdown values; null falls back to the defaults so
+     *                the form is always usable
+     * @param error   nullable; a search failure that should still keep the form usable
      */
     public static String render(String query, String requestedMode, String product, String lang,
-            String licenseTag, int topK, SearchResult result, String error) {
+            String licenseTag, int topK, SearchFilterOptions options, SearchResult result,
+            String error) {
         String q = query == null ? "" : query;
         String mode = requestedMode == null || requestedMode.isBlank() ? "hybrid" : requestedMode;
+        SearchFilterOptions filters = options == null ? SearchFilterOptions.defaults() : options;
         StringBuilder html = new StringBuilder(12288);
         html.append(PageChrome.head("kb search"));
         html.append(PageChrome.header("search"));
         html.append("<main id=\"main\" class=\"site-main\">\n");
 
-        appendHero(html, q, mode, product, lang, licenseTag, topK);
+        appendHero(html, q, mode, product, lang, licenseTag, topK, filters);
 
         if (error != null && !error.isBlank()) {
             appendError(html, error);
@@ -60,7 +66,7 @@ public final class SearchPageRenderer {
     }
 
     private static void appendHero(StringBuilder html, String query, String mode, String product,
-            String lang, String licenseTag, int topK) {
+            String lang, String licenseTag, int topK, SearchFilterOptions options) {
         html.append("<section class=\"hero hero-search\" aria-labelledby=\"search-title\">\n")
                 .append("<div class=\"hero-copy\">\n")
                 .append("<p class=\"eyebrow\">Search</p>\n")
@@ -78,9 +84,10 @@ public final class SearchPageRenderer {
                 .append("</div>\n")
                 .append("<div class=\"filter-toolbar\" role=\"group\" aria-label=\"Search filters\">\n");
 
-        filterTextInput(html, "product", "Product", product, "Any product");
-        filterTextInput(html, "lang", "Language", lang, "Any language");
-        filterTextInput(html, "license_tag", "License tag", licenseTag, "Any license");
+        filterSelect(html, "product", "Product", "Any product", options.products(), product);
+        filterSelect(html, "lang", "Language", "Any language", options.languages(), lang);
+        filterSelect(html, "license_tag", "License tag", "Any license", options.licenseTags(),
+                licenseTag);
 
         html.append("<label class=\"field field-compact\" for=\"filter-mode\">Mode\n")
                 .append("<select id=\"filter-mode\" name=\"mode\">\n");
@@ -97,13 +104,38 @@ public final class SearchPageRenderer {
                 .append("</section>\n");
     }
 
-    private static void filterTextInput(StringBuilder html, String name, String label, String value,
-            String placeholder) {
+    /**
+     * Renders one filter dropdown. The empty option clears the filter; a value
+     * that is no longer in the option list (old bookmark, deleted document) is
+     * kept as an extra selected option so the link still round-trips.
+     */
+    private static void filterSelect(StringBuilder html, String name, String label, String emptyLabel,
+            List<FilterOption> options, String selected) {
+        String current = selected == null ? "" : selected.strip();
         html.append("<label class=\"field field-compact\" for=\"filter-").append(name).append("\">")
-                .append(label).append("\n<input id=\"filter-").append(name)
-                .append("\" type=\"text\" name=\"").append(name).append("\" value=\"")
-                .append(PageChrome.escape(value)).append("\" placeholder=\"")
-                .append(PageChrome.escape(placeholder)).append("\" autocomplete=\"off\">\n</label>\n");
+                .append(label).append("\n<select id=\"filter-").append(name).append("\" name=\"")
+                .append(name).append("\">\n")
+                .append("<option value=\"\">").append(PageChrome.escape(emptyLabel))
+                .append("</option>\n");
+        boolean matched = false;
+        for (FilterOption option : options) {
+            boolean isSelected = !matched && !current.isEmpty()
+                    && current.equalsIgnoreCase(option.value());
+            if (isSelected) {
+                matched = true;
+            }
+            html.append("<option value=\"").append(PageChrome.escape(option.value())).append('"');
+            if (isSelected) {
+                html.append(" selected");
+            }
+            html.append('>').append(PageChrome.escape(option.label())).append("</option>\n");
+        }
+        if (!current.isEmpty() && !matched) {
+            html.append("<option value=\"").append(PageChrome.escape(current))
+                    .append("\" selected>").append(PageChrome.escape(current))
+                    .append("</option>\n");
+        }
+        html.append("</select>\n</label>\n");
     }
 
     private static void modeOption(StringBuilder html, String value, String label, String selected) {
@@ -269,7 +301,15 @@ public final class SearchPageRenderer {
                 html.append(PageChrome.escape(details.get(i)));
             }
         }
-        html.append("</p>\n</div>\n")
+        html.append("</p>\n")
+                .append("<div class=\"result-doc-actions\">\n")
+                .append("<a class=\"result-doc-action\" href=\"").append(documentPath)
+                .append("\">Open document</a>\n");
+        if (first.pageFrom() != null) {
+            appendPdfPageLink(html, docId, first.pageFrom(), "result-doc-action result-doc-pdf");
+        }
+        html.append("</div>\n")
+                .append("</div>\n")
                 .append("<span class=\"badge badge-neutral result-count\">")
                 .append(hitCount(rankedHits.size())).append("</span>\n")
                 .append("</header>\n")
@@ -310,15 +350,25 @@ public final class SearchPageRenderer {
                 .append("</code> <button class=\"copy-button\" type=\"button\" data-copy=\"")
                 .append(PageChrome.escape(citation))
                 .append("\" title=\"Copy citation\">Copy citation</button></span>\n")
+                .append("<a class=\"hit-doc\" href=\"/document/").append(hit.docId())
+                .append("\">Open document</a>\n")
                 .append("<a class=\"hit-open\" href=\"").append(deepLink)
                 .append("\">Open exact lines <span aria-hidden=\"true\">&rarr;</span></a>\n");
         if (hit.pageFrom() != null) {
-            html.append("<a class=\"hit-pdf\" href=\"/document/").append(hit.docId())
-                    .append("/pdf/view?page=").append(hit.pageFrom())
-                    .append("\" target=\"_blank\" rel=\"noopener\">Open PDF page ")
-                    .append(hit.pageFrom()).append("</a>\n");
+            appendPdfPageLink(html, hit.docId(), hit.pageFrom(), "hit-pdf");
         }
         html.append("</div>\n</li>\n");
+    }
+
+    /**
+     * Links to the page-wise PDF viewer, never the full original PDF. The page
+     * is rendered in a new tab so the search results stay in place.
+     */
+    private static void appendPdfPageLink(StringBuilder html, long docId, int page, String cssClass) {
+        html.append("<a class=\"").append(cssClass).append("\" href=\"/document/").append(docId)
+                .append("/pdf/view?page=").append(page)
+                .append("\" target=\"_blank\" rel=\"noopener\">Open PDF page ")
+                .append(page).append("</a>\n");
     }
 
     private static String hitCount(int count) {

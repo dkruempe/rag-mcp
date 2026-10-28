@@ -97,10 +97,56 @@ class JdbcDocumentRepositoryTest {
                 .isEqualTo(DocumentStatus.ACTIVE);
     }
 
+    @Test
+    void findsDistinctSortedFilterValuesOfActiveDocuments() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "filters", "/documents/filters",
+                "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+
+        active(documents, sourceId, "cics-a.pdf", "cics", "en", "IBM_COPYRIGHT", now);
+        active(documents, sourceId, "cics-b.pdf", "cics", "de", "APACHE2", now);
+        active(documents, sourceId, "db2.pdf", "db2", "en", "APACHE2", now);
+        active(documents, sourceId, "batch.pdf", "spring-batch", "en", "APACHE2", now);
+
+        long disabled = documents.createPending(document(sourceId, "disabled.pdf", "Disabled",
+                "zos", "fr", "MIT", now));
+        documents.markActive(disabled, 2L, now);
+        documents.markDisabled(disabled, 3L, now);
+        long deleted = documents.createPending(document(sourceId, "deleted.pdf", "Deleted",
+                "cobol", "en", "MIT", now));
+        documents.markActive(deleted, 4L, now);
+        documents.markDeleted(deleted, 5L, now);
+        long blank = documents.createPending(document(sourceId, "blank.pdf", "Blank",
+                null, "  ", "", now));
+        documents.markActive(blank, 6L, now);
+
+        assertThat(documents.findDistinctProducts()).containsExactly("cics", "db2", "spring-batch");
+        assertThat(documents.findDistinctLanguages()).containsExactly("de", "en");
+        assertThat(documents.findDistinctLicenseTags())
+                .containsExactly("APACHE2", "IBM_COPYRIGHT");
+    }
+
+    private static void active(JdbcDocumentRepository documents, long sourceId, String externalId,
+            String product, String lang, String licenseTag, Instant now) {
+        long id = documents.createPending(document(sourceId, externalId, externalId, product, lang,
+                licenseTag, now));
+        documents.markActive(id, 2L, now);
+    }
+
     private static DocumentRecord document(long sourceId, String externalId, String title,
             Instant now) {
+        return document(sourceId, externalId, title, "db2", "en", "IBM_COPYRIGHT", now);
+    }
+
+    private static DocumentRecord document(long sourceId, String externalId, String title,
+            String product, String lang, String licenseTag, Instant now) {
         return new DocumentRecord(0L, sourceId, externalId, "file:/docs/" + externalId, title,
-                "db2", "11.5", "en", "application/pdf", "IBM_COPYRIGHT", "hash",
+                product, "11.5", lang, "application/pdf", licenseTag, "hash",
                 null, null, null, 1L, DocumentStatus.PENDING, now, now);
     }
 

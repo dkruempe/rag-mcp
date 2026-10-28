@@ -52,6 +52,8 @@ class StaticAssetsTest {
         assertThat(css).contains(".btn-primary");
         assertThat(css).contains(".hero-search");
         assertThat(css).contains(".filter-toolbar");
+        assertThat(css).contains(".filter-toolbar select");
+        assertThat(css).contains(".result-doc-actions");
         assertThat(css).contains(".query-grid");
         assertThat(css).contains(".rank-chip");
         assertThat(css).contains(".result-doc");
