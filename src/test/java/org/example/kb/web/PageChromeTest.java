@@ -24,6 +24,34 @@ class PageChromeTest {
     }
 
     @Test
+    void headDeclaresIosWebAppAndPwaMetadata() {
+        String html = PageChrome.head("kb");
+
+        assertThat(html).contains(
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">");
+        assertThat(html).doesNotContain("user-scalable=no");
+        assertThat(html).doesNotContain("maximum-scale");
+        assertThat(html).contains(
+                "<meta name=\"theme-color\" content=\"#1d4ed8\" media=\"(prefers-color-scheme: light)\">");
+        assertThat(html).contains(
+                "<meta name=\"theme-color\" content=\"#0b1220\" media=\"(prefers-color-scheme: dark)\">");
+        assertThat(html).contains("<meta name=\"format-detection\" content=\"telephone=no\">");
+        assertThat(html).contains("<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">");
+        assertThat(html).contains(
+                "<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">");
+        assertThat(html).contains("<meta name=\"apple-mobile-web-app-title\" content=\"kb\">");
+        assertThat(html).contains("<meta name=\"mobile-web-app-capable\" content=\"yes\">");
+        assertThat(html).contains(
+                "<link rel=\"manifest\" href=\"/assets/manifest.webmanifest\">");
+        assertThat(html).contains(
+                "<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/assets/icon-180.png\">");
+        assertThat(html).contains(
+                "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/assets/favicon.svg\">");
+        assertThat(html).contains(
+                "<link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/assets/icon-192.png\">");
+    }
+
+    @Test
     void headerMarksExactlyTheActiveNavigationItem() {
         String dashboard = PageChrome.header("dashboard");
 

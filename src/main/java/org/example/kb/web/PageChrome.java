@@ -66,10 +66,21 @@ public final class PageChrome {
                 <html lang="en">
                 <head>
                 <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
                 <meta name="robots" content="noindex">
                 <meta name="color-scheme" content="light dark">
+                <meta name="theme-color" content="#1d4ed8" media="(prefers-color-scheme: light)">
+                <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+                <meta name="format-detection" content="telephone=no">
+                <meta name="apple-mobile-web-app-capable" content="yes">
+                <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+                <meta name="apple-mobile-web-app-title" content="kb">
+                <meta name="mobile-web-app-capable" content="yes">
                 <title>%s</title>
+                <link rel="manifest" href="/assets/manifest.webmanifest">
+                <link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png">
+                <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+                <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
                 <link rel="stylesheet" href="/assets/app.css">
                 <script defer src="/assets/app.js"></script>
                 </head>
