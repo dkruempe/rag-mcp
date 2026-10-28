@@ -25,10 +25,30 @@ public final class IdentifierExtractor {
             "\\bSQL\\s+CODES?\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern SQL_CODE_NUMBER = Pattern.compile(
             "(?<![\\w-])-(\\d{3,5})\\b");
+    /**
+     * A catalog row such as {@code -917 BIND PACKAGE FAILED}. Only matches a
+     * code at the start of a line followed by an upper-case/description token,
+     * so prose like "-917 was returned" is not tagged as a SQL code.
+     */
+    private static final Pattern SQL_CODE_ROW = Pattern.compile(
+            "(?m)^\\s*-(\\d{3,5})[ \\t]+[A-Z0-9(]");
+    /**
+     * A query that is (or names) one bare code, e.g. "-917" or "  -917 ".
+     * The lookarounds require the code to stand on its own, so date ranges
+     * ("2020-2024") and hyphenated words do not become SQL codes.
+     */
+    private static final Pattern BARE_SQL_CODE_QUERY = Pattern.compile(
+            "(?<!\\S)-(\\d{3,5})(?!\\S)");
 
     private IdentifierExtractor() {
     }
 
+    /**
+     * Identifiers for indexing a chunk. Code-catalog rows are recognized even
+     * when the surrounding chunk does not repeat "SQL codes" in its heading.
+     * A bare negative number in prose is still not an identifier; use
+     * {@link #extractQuery(String)} for user queries.
+     */
     public static Set<String> extract(String text) {
         Set<String> identifiers = new LinkedHashSet<>();
         if (text == null || text.isBlank()) {
@@ -49,10 +69,43 @@ public final class IdentifierExtractor {
         if (SQL_CODES_CONTEXT.matcher(text).find()) {
             Matcher codes = SQL_CODE_NUMBER.matcher(text);
             while (codes.find()) {
-                identifiers.add("sqlcode -" + codes.group(1));
-                identifiers.add("sqlcode " + codes.group(1));
+                addSqlCode(identifiers, codes.group(1));
+            }
+        }
+        // Row-anchored recovery for chunks whose heading path is not part of the
+        // Codes chapter (e.g. a page split that starts mid-catalog).
+        Matcher rows = SQL_CODE_ROW.matcher(text);
+        while (rows.find()) {
+            addSqlCode(identifiers, rows.group(1));
+        }
+        return identifiers;
+    }
+
+    /**
+     * Identifiers for a user query. Behaves like {@link #extract(String)} but
+     * additionally recognizes a bare SQL code ("-917"), which is how users
+     * copy an error code out of a message without naming SQLCODE.
+     */
+    public static Set<String> extractQuery(String query) {
+        Set<String> identifiers = extract(query);
+        if (query == null || query.isBlank()) {
+            return identifiers;
+        }
+        Matcher bare = BARE_SQL_CODE_QUERY.matcher(query);
+        while (bare.find()) {
+            String digits = bare.group(1);
+            // "SQLCODE -803" / "sql code -803" already produced their exact
+            // identifiers above; only a code the phrase patterns missed needs
+            // the bare-code treatment.
+            if (!identifiers.contains("sqlcode -" + digits)) {
+                addSqlCode(identifiers, digits);
             }
         }
         return identifiers;
+    }
+
+    private static void addSqlCode(Set<String> identifiers, String digits) {
+        identifiers.add("sqlcode -" + digits);
+        identifiers.add("sqlcode " + digits);
     }
 }

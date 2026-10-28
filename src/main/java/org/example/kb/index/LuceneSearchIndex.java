@@ -220,7 +220,7 @@ public class LuceneSearchIndex implements SearchIndex {
         QueryParser.Operator fallback = primary == QueryParser.Operator.AND
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
-        Set<String> identifiers = IdentifierExtractor.extract(request.query());
+        Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         boolean hasIdentifiers = !identifiers.isEmpty();
 
         Query query = queries.build(request, primary);
@@ -290,7 +290,7 @@ public class LuceneSearchIndex implements SearchIndex {
         TopDocs bm25 = bm25Hits.topDocs();
 
         int vectorK = vectorK(request);
-        Set<String> identifiers = IdentifierExtractor.extract(request.query());
+        Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         Query vectorFilter = queries.vectorFilter(request, identifiers);
         KnnFloatVectorQuery knn = new KnnFloatVectorQuery(
                 LuceneFields.VECTOR, queryVector, vectorK, vectorFilter);
@@ -442,7 +442,8 @@ public class LuceneSearchIndex implements SearchIndex {
             Candidate candidate = byChunkId.get(chunkId);
             String snippet = candidate.snippetQuery() == null
                     ? snippets.fallback(candidate.document())
-                    : snippets.extract(candidate.document(), candidate.scoreDoc(), candidate.snippetQuery());
+                    : snippets.extract(candidate.document(), candidate.scoreDoc(),
+                            candidate.snippetQuery(), identifiers);
             hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet,
                     reranked.get(chunkId)));
         }
@@ -452,6 +453,7 @@ public class LuceneSearchIndex implements SearchIndex {
     private List<SearchHit> hitsFromBm25(IndexSearcher searcher, SearchRequest request, Query query,
             TopDocs topDocs) throws IOException {
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
+        Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Integer> perDocument = new HashMap<>();
         List<SearchHit> hits = new ArrayList<>();
@@ -464,7 +466,7 @@ public class LuceneSearchIndex implements SearchIndex {
             if (capReached(perDocument, docId, request)) {
                 continue;
             }
-            String snippet = snippets.extract(doc, scoreDoc, query);
+            String snippet = snippets.extract(doc, scoreDoc, query, identifiers);
             hits.add(toHit(doc, scoreDoc, snippet, scoreDoc.score));
         }
         return hits;

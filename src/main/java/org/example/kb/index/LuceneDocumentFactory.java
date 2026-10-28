@@ -42,8 +42,10 @@ final class LuceneDocumentFactory {
             doc.add(new StoredField(LuceneFields.PAGE_TO, chunk.pageTo()));
         }
 
+        // Newlines keep line-anchored catalog rows ("-917 BIND PACKAGE ...") at
+        // the start of the body recognizable as rows, not as prose.
         Set<String> identifiers = IdentifierExtractor.extract(
-                safe(chunk.title()) + " " + safe(chunk.headingPath()) + " " + body);
+                safe(chunk.title()) + "\n" + safe(chunk.headingPath()) + "\n" + body);
         for (String identifier : identifiers) {
             doc.add(new StringField(LuceneFields.IDENTIFIERS, identifier, Field.Store.NO));
         }

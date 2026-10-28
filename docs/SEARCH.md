@@ -37,6 +37,11 @@ Query
   Spring/andere nutzen AND.
 - Identifier werden als exakte Terme erkannt und als MUST verwendet; bei 0 BM25-Treffern
   gibt es einen einmaligen Retry ohne Identifier.
+- Nackte SQL-Codes (`-917`) werden ebenfalls erkannt: Katalogzeilen
+  (`-917 BIND PACKAGE FAILED …`) erzeugen index-seitig `sqlcode -917`/`sqlcode 917`,
+  query-seitig zählt auch ein alleinstehender Code. Wenn der Highlighter den Code nicht
+  zeigt, zentriert der Snippet-Extraktor das Fenster auf die Katalogzeile. Nach Änderungen
+  an den Identifier-Feldern genügt `--kb.mode=rebuild-index` (kein Re-Parse/Re-Chunking).
 - Produktanker (reine Query-Boosts):
   - COBOL-Statement-Namen → `<verb> statement`-Heading + `title:"language reference"`.
   - Db2-SQL-Statements → SQL Reference; Db2-CLP-Kommandos → Command Reference.

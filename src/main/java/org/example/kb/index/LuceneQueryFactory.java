@@ -85,7 +85,7 @@ final class LuceneQueryFactory {
     Query build(SearchRequest request, QueryParser.Operator operator, boolean allowIdentifiers)
             throws IOException {
         Set<String> identifiers = identifierBoost && allowIdentifiers
-                ? IdentifierExtractor.extract(request.query())
+                ? IdentifierExtractor.extractQuery(request.query())
                 : Set.of();
         // Natural-language questions benefit from section headings; identifier
         // queries are already anchored by the exact-match field and must not be
