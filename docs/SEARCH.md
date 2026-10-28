@@ -191,14 +191,15 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-27, e5-base + Two-Column-Layout + Per-Chunk-Seiten)
+### Aktuelle Messwerte (2026-10-28, e5-base + Two-Column-Layout + Per-Chunk-Seiten)
 
-Hybrid, Top-10, nach Rescan aller IBM-PDF-Quellen und Spring-Batch-Ingest:
+Hybrid, Top-10, nach Rescan aller IBM-PDF-Quellen, Spring-Batch-Ingest und dem
+Identifier-/Snippet-Fix für nackte SQL-Codes (`--kb.mode=rebuild-index`):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160 | 160 | **0,988** | **0,866** | 133 ms |
-| IBM 160, strict Substring | 160 | 0,969 | 0,852 | 133 ms |
+| IBM 160 | 160 | **0,988** | **0,863** | 127 ms |
+| IBM 160, strict Substring | 160 | 0,969 | 0,849 | 127 ms |
 | Chunking-Set | 29 | **1,000** | **0,909** | 200 ms |
 | Spring 30 | 30 | **1,000** | **0,897** | 143 ms |
 | Spring Batch 22 | 22 | **1,000** | **0,854** | 152 ms |
@@ -206,18 +207,21 @@ Hybrid, Top-10, nach Rescan aller IBM-PDF-Quellen und Spring-Batch-Ingest:
 Der aktuelle Dev-Index hat **178 Dokumente / 34.791 aktive Chunks**, inklusive
 **Db2 12 for z/OS Codes** (Sidecar: `product=db2`, `version=12`) und der
 **Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks). Die IBM-Recall liegt
-0,006 unter dem 2026-10-25-Stand; MRR stieg um 0,008. Zwei IBM-Misses bleiben:
+0,006 unter dem 2026-10-25-Stand; MRR liegt 0,007 darunter, weil nach dem
+Index-Rebuild genau ein CICS-Abschnitt (`cics-abend-handling`) von Rang 1 auf
+Rang 2 rutschte – derselbe Treffer im selben Dokument. Zwei IBM-Misses bleiben:
 `cics-define-file` und `db2-ha-hadr` (Heading-/Rangproblem, kein Korpusverlust).
 Eval-Reports:
 `data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
-(lokal, `data/` ist gitignored).
+(lokal, `data/` ist gitignored); der 2026-10-28-Lauf liegt unter
+`data/eval/eval-report.md`.
 
 Die frühere 2026-10-25-Baseline (IBM **0,994/0,870**, strict 0,975/0,856,
 Chunking 0,966/0,888, Spring 1,000/0,903, p95 145/216/148 ms) bleibt als
 Vorher-Stand dokumentiert.
 
-Kategorien IBM (Recall/MRR): identifier 1,000/0,910, en-natural 0,988/0,829,
-de-paraphrase 1,000/0,917. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
+Kategorien IBM (Recall/MRR): identifier 1,000/0,910, en-natural 0,976/0,824,
+de-paraphrase 1,000/0,896. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
 **keine** Frage, änderte keinen Fragetext, keine Gewichte, keinen Index und keine
 Chunk-Größe. Der Parser-Fix entfernte laufende Kopf-/Fußzeilen und korrigierte die
 Seitennummerierung; der Re-Ingest lief mit `--kb.full-rescan=true` (27.497 Chunks).

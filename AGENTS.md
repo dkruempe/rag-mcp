@@ -13,7 +13,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 577 tests
+mvn -B -ntp test                    # full suite; currently 617 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -120,8 +120,8 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - CLI eval takes a filesystem path and defaults to
   `src/test/resources/eval/questions.yaml`; default mode is `keyword`, so pass
   `--kb.eval.mode=hybrid` for the documented metrics.
-- Current baseline is in `docs/SEARCH.md` (2026-10-27): IBM 160 `0.988/0.866`,
-  strict `0.969/0.852`; chunking 29 `1.000/0.909`; Spring 30 `1.000/0.897`;
+- Current baseline is in `docs/SEARCH.md` (2026-10-28): IBM 160 `0.988/0.863`,
+  strict `0.969/0.849`; chunking 29 `1.000/0.909`; Spring 30 `1.000/0.897`;
   Spring Batch 22 `1.000/0.854` (rerank `0.938`).
 
 ```bash
