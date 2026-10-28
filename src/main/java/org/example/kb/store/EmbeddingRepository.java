@@ -10,4 +10,7 @@ public interface EmbeddingRepository {
     void save(String chunkHash, String model, float[] vector);
 
     long count(String model);
+
+    /** Number of ACTIVE chunks that have a cached vector for this model. */
+    long countCovered(String model);
 }

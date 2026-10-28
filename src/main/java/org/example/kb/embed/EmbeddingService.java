@@ -70,6 +70,11 @@ public class EmbeddingService {
         return repository.count(bodyModelId());
     }
 
+    /** Active chunks whose body vector is already in the cache for this model. */
+    public long coveredCount() {
+        return available() ? repository.countCovered(bodyModelId()) : 0L;
+    }
+
     /** Query embedding; empty means keyword-only fallback. */
     public Optional<float[]> queryVector(String query) {
         if (!available()) {

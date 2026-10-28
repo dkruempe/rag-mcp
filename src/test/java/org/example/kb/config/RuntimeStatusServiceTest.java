@@ -18,9 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Embedding-cache consistency of the runtime status: an incomplete cache counts as
- * index lag, a bloated cache is stale and needs a rebuild, unavailable embeddings are
- * reported as zero without degrading the status.
+ * Embedding-cache consistency of the runtime status: missing coverage of active chunks
+ * is actionable index lag, stale cache rows left behind by re-chunking are informational
+ * only, and unavailable embeddings are reported as zero without degrading the status.
  */
 class RuntimeStatusServiceTest {
 
@@ -49,9 +49,10 @@ class RuntimeStatusServiceTest {
     }
 
     @Test
-    void reportsReadyWhenEmbeddingCacheMatchesActiveChunks() {
+    void reportsReadyWhenEmbeddingCacheCoversActiveChunks() {
         when(embeddings.available()).thenReturn(true);
         when(embeddings.cachedCount()).thenReturn(10L);
+        when(embeddings.coveredCount()).thenReturn(10L);
 
         RuntimeStatus status = service.status();
 
@@ -59,46 +60,45 @@ class RuntimeStatusServiceTest {
         assertThat(status.reasons()).isEmpty();
         assertThat(status.details())
                 .containsEntry("embedded_chunks", 10L)
+                .containsEntry("embedded_coverage", 10L)
+                .containsEntry("orphaned_embeddings", 0L)
                 .containsEntry("embedding_model", "multilingual-e5-small")
                 .doesNotContainKey("embedding_lag");
     }
 
     @Test
-    void incompleteEmbeddingCacheDegradesAndCountsAsIndexLag() {
+    void missingCoverageDegradesAndCountsAsIndexLag() {
         when(embeddings.available()).thenReturn(true);
         when(embeddings.cachedCount()).thenReturn(8L);
+        when(embeddings.coveredCount()).thenReturn(8L);
 
         RuntimeStatus status = service.status();
 
         assertThat(status.status()).isEqualTo(RuntimeStatus.Status.DEGRADED);
         assertThat(status.reasons())
-                .containsExactly("Embedding cache is incomplete: embedded=8, chunks=10");
-        assertThat(status.details()).containsEntry("embedding_lag", true);
+                .containsExactly("Embedding cache is incomplete: covered=8, chunks=10");
+        assertThat(status.details())
+                .containsEntry("embedding_lag", true)
+                .containsEntry("embedded_chunks", 8L)
+                .containsEntry("embedded_coverage", 8L);
         assertThat(status.nextStep()).contains("--kb.mode=rebuild-index");
     }
 
     @Test
-    void staleEmbeddingCacheDegradesAndNeedsRebuild() {
+    void staleCacheRowsAreInformationalAndKeepStatusReady() {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(1011L);
-
-        RuntimeStatus status = service.status();
-
-        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.DEGRADED);
-        assertThat(status.reasons()).containsExactly(
-                "Embedding cache has more rows than active chunks: embedded=1011, chunks=10");
-        assertThat(status.nextStep()).contains("--kb.mode=rebuild-index");
-    }
-
-    @Test
-    void embeddingCacheAtStaleThresholdIsStillAccepted() {
-        when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(1010L);
+        when(embeddings.cachedCount()).thenReturn(98_000L);
+        when(embeddings.coveredCount()).thenReturn(10L);
 
         RuntimeStatus status = service.status();
 
         assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
         assertThat(status.reasons()).isEmpty();
+        assertThat(status.details())
+                .containsEntry("embedded_chunks", 98_000L)
+                .containsEntry("embedded_coverage", 10L)
+                .containsEntry("orphaned_embeddings", 97_990L)
+                .doesNotContainKey("embedding_lag");
     }
 
     @Test
@@ -109,6 +109,9 @@ class RuntimeStatusServiceTest {
 
         assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
         assertThat(status.reasons()).isEmpty();
-        assertThat(status.details()).containsEntry("embedded_chunks", 0L);
+        assertThat(status.details())
+                .containsEntry("embedded_chunks", 0L)
+                .containsEntry("embedded_coverage", 0L)
+                .containsEntry("orphaned_embeddings", 0L);
     }
 }

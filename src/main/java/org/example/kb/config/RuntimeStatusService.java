@@ -124,15 +124,17 @@ public class RuntimeStatusService {
         details.put("indexed_at", state.updatedAt() == null ? "" : state.updatedAt().toString());
 
         long embeddedChunks = 0L;
+        long embeddedCoverage = 0L;
         boolean embeddingAvailable = embeddings.available();
         if (embeddingAvailable) {
             embeddedChunks = embeddings.cachedCount();
+            embeddedCoverage = embeddings.coveredCount();
             String modelId = embeddings.modelId();
-            details.put("embedded_chunks", embeddedChunks);
             details.put("embedding_model", modelId == null ? "" : modelId);
-        } else {
-            details.put("embedded_chunks", 0L);
         }
+        details.put("embedded_chunks", embeddedChunks);
+        details.put("embedded_coverage", embeddedCoverage);
+        details.put("orphaned_embeddings", Math.max(0L, embeddedChunks - dbChunks));
 
         List<String> reasons = new ArrayList<>();
         boolean indexLag = false;
@@ -148,18 +150,11 @@ public class RuntimeStatusService {
             indexLag = true;
         }
         boolean embeddingNeedsRebuild = false;
-        if (embeddingAvailable) {
-            if (embeddedChunks < dbChunks) {
-                details.put("embedding_lag", true);
-                reasons.add("Embedding cache is incomplete: embedded=" + embeddedChunks
-                        + ", chunks=" + dbChunks);
-                embeddingNeedsRebuild = true;
-            } else if (embeddedChunks > dbChunks + Math.max(1000L, dbChunks / 100)) {
-                // Far more cache rows than active chunks means stale or duplicated vectors.
-                reasons.add("Embedding cache has more rows than active chunks: embedded="
-                        + embeddedChunks + ", chunks=" + dbChunks);
-                embeddingNeedsRebuild = true;
-            }
+        if (embeddingAvailable && embeddedCoverage < dbChunks) {
+            details.put("embedding_lag", true);
+            reasons.add("Embedding cache is incomplete: covered=" + embeddedCoverage
+                    + ", chunks=" + dbChunks);
+            embeddingNeedsRebuild = true;
         }
         boolean attention = failedDocuments > 0 || unresolvedSkipped > 0;
         if (attention) {

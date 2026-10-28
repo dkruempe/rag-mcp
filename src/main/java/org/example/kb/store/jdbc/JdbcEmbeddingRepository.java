@@ -77,4 +77,18 @@ public class JdbcEmbeddingRepository implements EmbeddingRepository {
                 .single();
         return count == null ? 0 : count;
     }
+
+    @Override
+    public long countCovered(String model) {
+        Long count = jdbc.sql("""
+                SELECT COUNT(*) FROM chunk c
+                JOIN document d ON d.id = c.doc_id
+                JOIN embedding e ON e.chunk_hash = c.chunk_hash AND e.model = :model
+                WHERE d.status = 'ACTIVE'
+                """)
+                .param("model", model)
+                .query(Long.class)
+                .single();
+        return count == null ? 0 : count;
+    }
 }
