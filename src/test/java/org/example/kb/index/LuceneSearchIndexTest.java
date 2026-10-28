@@ -570,4 +570,59 @@ class LuceneSearchIndexTest {
             assertThat(result.hits()).extracting(hit -> hit.docId()).containsExactly(8L);
         }
     }
+
+    @Test
+    void returnsTheWholeRetrievalWindowForPaging() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "Alpha one", "m > one", "alpha beta gamma", "demo", 1, 2),
+                    chunk(11L, 2L, "Alpha two", "m > two", "alpha beta gamma", "demo", 3, 4),
+                    chunk(12L, 3L, "Alpha three", "m > three", "alpha beta gamma", "demo", 5, 6),
+                    chunk(13L, 4L, "Alpha four", "m > four", "alpha beta gamma", "demo", 7, 8),
+                    chunk(14L, 5L, "Alpha five", "m > five", "alpha beta gamma", "demo", 9, 10)));
+            index.commitAndRefresh();
+
+            var firstWindow = index.search(new SearchRequest(
+                    "alpha", 2, "keyword", null, null, null, 200, 0, null));
+            var deepWindow = index.search(new SearchRequest(
+                    "alpha", 2, "keyword", null, null, null, 200, 2, null));
+
+            // retrievalSize() = offset + topK; the index returns that window and
+            // never slices pages itself.
+            assertThat(firstWindow.hits()).hasSize(2);
+            assertThat(deepWindow.hits()).hasSize(4);
+            assertThat(deepWindow.hits().stream().map(hit -> hit.chunkId()).limit(2).toList())
+                    .containsExactlyElementsOf(firstWindow.hits().stream()
+                            .map(hit -> hit.chunkId()).toList());
+            assertThat(firstWindow.totalMatches()).isEqualTo(5);
+        }
+    }
+
+    @Test
+    void filtersByProductVersion() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunkWithVersion(10L, 1L, "LOCK TABLE", "db2", "11.5", 1, 2),
+                    chunkWithVersion(11L, 2L, "LOCK TABLE", "db2", "12", 3, 4)));
+            index.commitAndRefresh();
+
+            var v115 = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2", null, null, 200, 0, "11.5"));
+
+            assertThat(v115.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
+
+            var unfiltered = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2", null, null, 200));
+            assertThat(unfiltered.hits()).hasSize(2);
+        }
+    }
+
+    private IndexedChunk chunkWithVersion(long chunkId, long docId, String title, String product,
+            String productVersion, int lineStart, int lineEnd) {
+        return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
+                "https://example.test/" + docId, title, "Manual > " + title,
+                "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive table lock.",
+                product, productVersion, "PUBLIC_WEB", "APACHE2", "en", 0, lineStart, lineEnd,
+                null);
+    }
 }

@@ -267,7 +267,7 @@ public class LuceneSearchIndex implements SearchIndex {
         Map<Long, Integer> perDocument = new HashMap<>();
         List<SearchHit> hits = new ArrayList<>();
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
-            if (hits.size() >= request.topK()) {
+            if (hits.size() >= request.retrievalSize()) {
                 break;
             }
             Document doc = storedFields.document(scoreDoc.doc);
@@ -436,7 +436,7 @@ public class LuceneSearchIndex implements SearchIndex {
         List<Long> diversified = MmrDiversifier.select(mmrCandidates,
                 properties.getSearch().getMmrLambda(),
                 properties.getSearch().maxChunksPerDoc(request.product()),
-                request.topK());
+                request.retrievalSize());
         List<SearchHit> hits = new ArrayList<>(diversified.size());
         for (Long chunkId : diversified) {
             Candidate candidate = byChunkId.get(chunkId);
@@ -458,7 +458,7 @@ public class LuceneSearchIndex implements SearchIndex {
         Map<Long, Integer> perDocument = new HashMap<>();
         List<SearchHit> hits = new ArrayList<>();
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
-            if (hits.size() >= request.topK()) {
+            if (hits.size() >= request.retrievalSize()) {
                 break;
             }
             Document doc = storedFields.document(scoreDoc.doc);
@@ -518,11 +518,12 @@ public class LuceneSearchIndex implements SearchIndex {
     }
 
     private int candidatePool(SearchRequest request) {
-        return Math.min(200, Math.max(request.topK() * 6, properties.getSearch().getBm25TopK()));
+        return Math.min(200, Math.max(request.retrievalSize() * 6,
+                properties.getSearch().getBm25TopK()));
     }
 
     private int vectorK(SearchRequest request) {
-        return Math.min(1000, Math.max(request.topK(),
+        return Math.min(1000, Math.max(request.retrievalSize(),
                 Math.max(1, properties.getSearch().getVectorTopK())));
     }
 

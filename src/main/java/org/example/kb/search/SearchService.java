@@ -2,8 +2,10 @@ package org.example.kb.search;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
+import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.embed.EmbeddingService;
@@ -44,7 +46,8 @@ public class SearchService {
         SearchRequest effective = expanded.equals(request.query())
                 ? request
                 : new SearchRequest(expanded, request.topK(), request.mode(), request.product(),
-                        request.lang(), request.licenseTag(), request.maxSnippetTokens());
+                        request.lang(), request.licenseTag(), request.maxSnippetTokens(),
+                        request.offset(), request.version());
         SearchOutcome outcome;
         try {
             float[] queryVector = needsVector(request.mode())
@@ -60,22 +63,31 @@ public class SearchService {
             metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
             throw new SearchException("Search failed: " + e.getMessage(), e);
         }
+        // The index returns up to retrievalSize() ranked candidates; paging is a
+        // view over the already-reranked order, so it cannot disturb ranking.
+        List<SearchHit> ranked = outcome.hits();
+        int from = Math.min(request.offset(), ranked.size());
+        int to = Math.min(from + request.topK(), ranked.size());
+        List<SearchHit> page = List.copyOf(ranked.subList(from, to));
+        int returned = page.size();
+        boolean truncated = outcome.totalMatches() > (long) from + returned;
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
-        metrics.search(outcome.mode(), "ok", elapsedNanos, outcome.hits().size());
-        Long topDocId = outcome.hits().isEmpty() ? null : outcome.hits().get(0).docId();
+        metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
+        Long topDocId = page.isEmpty() ? null : page.get(0).docId();
         try {
-            queryLog.log(request.query(), outcome.mode(), topDocId, outcome.hits().size(), (int) latencyMs);
+            queryLog.log(request.query(), outcome.mode(), topDocId, returned, (int) latencyMs);
         } catch (RuntimeException e) {
             log.warn("Could not write query log: {}", e.getMessage());
         }
         return new SearchResult(
                 request.query(),
                 effective.query(),
-                outcome.hits(),
+                page,
                 outcome.totalMatches(),
-                outcome.hits().size(),
-                outcome.totalMatches() > outcome.hits().size(),
+                returned,
+                truncated,
+                request.offset(),
                 outcome.mode(),
                 Instant.now());
     }

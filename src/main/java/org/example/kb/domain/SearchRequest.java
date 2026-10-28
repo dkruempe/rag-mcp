@@ -10,10 +10,26 @@ public record SearchRequest(
         String product,
         String lang,
         String licenseTag,
-        int maxSnippetTokens) {
+        int maxSnippetTokens,
+        int offset,
+        String version) {
 
     public static final int MAX_QUERY_LENGTH = 512;
     public static final int MAX_TOP_K = 20;
+    /** Deepest offset the API accepts; keeps paging bounded for agent callers. */
+    public static final int MAX_OFFSET = 180;
+    /** Deepest reachable result window: {@code MAX_OFFSET + MAX_TOP_K}. */
+    public static final int MAX_RESULTS = 200;
+    public static final int MAX_VERSION_LENGTH = 64;
+
+    /**
+     * Compatibility constructor for callers that do not page or filter by
+     * product version.
+     */
+    public SearchRequest(String query, int topK, String mode, String product, String lang,
+            String licenseTag, int maxSnippetTokens) {
+        this(query, topK, mode, product, lang, licenseTag, maxSnippetTokens, 0, null);
+    }
 
     public SearchRequest {
         if (query == null || query.isBlank()) {
@@ -41,6 +57,23 @@ public record SearchRequest(
                 licenseTag = null;
             }
         }
+        offset = Math.max(0, Math.min(offset, MAX_OFFSET));
+        if (version != null) {
+            version = version.strip();
+            if (version.isEmpty()) {
+                version = null;
+            } else if (version.length() > MAX_VERSION_LENGTH) {
+                version = version.substring(0, MAX_VERSION_LENGTH);
+            }
+        }
+    }
+
+    /**
+     * Number of ranked candidates the index must produce so that the requested
+     * page can be sliced out of them. Never exceeds {@link #MAX_RESULTS}.
+     */
+    public int retrievalSize() {
+        return Math.min(MAX_RESULTS, offset + topK);
     }
 
     /**
