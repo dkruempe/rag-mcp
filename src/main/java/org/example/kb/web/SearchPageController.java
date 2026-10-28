@@ -4,6 +4,8 @@ import java.util.Locale;
 
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
+import org.example.kb.search.SearchFilterOptions;
+import org.example.kb.search.SearchFilterService;
 import org.example.kb.search.SearchService;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -24,9 +26,11 @@ public class SearchPageController {
     private static final String DEFAULT_MODE = "hybrid";
 
     private final SearchService searchService;
+    private final SearchFilterService filterService;
 
-    public SearchPageController(SearchService searchService) {
+    public SearchPageController(SearchService searchService, SearchFilterService filterService) {
         this.searchService = searchService;
+        this.filterService = filterService;
     }
 
     @GetMapping(value = "/search", produces = MediaType.TEXT_HTML_VALUE)
@@ -44,10 +48,11 @@ public class SearchPageController {
         String requestedLicense = blankToNull(licenseTag);
         int requestedTopK = parseTopK(topK);
         String query = q == null ? "" : q;
+        SearchFilterOptions options = filterOptions();
 
         if (query.isBlank()) {
             return SearchPageRenderer.render(query, requestedMode, requestedProduct, requestedLang,
-                    requestedLicense, requestedTopK, null, null);
+                    requestedLicense, requestedTopK, options, null, null);
         }
 
         SearchResult result = null;
@@ -59,7 +64,23 @@ public class SearchPageController {
             error = message(e);
         }
         return SearchPageRenderer.render(query, requestedMode, requestedProduct, requestedLang,
-                requestedLicense, requestedTopK, result, error);
+                requestedLicense, requestedTopK, options, result, error);
+    }
+
+    /**
+     * Filter options are cosmetic: an unavailable database must not turn the
+     * search page into an error page, so the defaults are the fallback.
+     */
+    private SearchFilterOptions filterOptions() {
+        if (filterService == null) {
+            return SearchFilterOptions.defaults();
+        }
+        try {
+            SearchFilterOptions options = filterService.options();
+            return options == null ? SearchFilterOptions.defaults() : options;
+        } catch (RuntimeException e) {
+            return SearchFilterOptions.defaults();
+        }
     }
 
     private static String normalizeMode(String mode) {

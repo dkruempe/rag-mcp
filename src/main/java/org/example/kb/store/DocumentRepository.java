@@ -74,6 +74,18 @@ public interface DocumentRepository {
 
     List<String> findExternalIdsBySource(long sourceId);
 
+    /**
+     * Distinct non-blank {@code product} values of ACTIVE documents, ordered by
+     * the database's collation. Used to build the read-only search filters.
+     */
+    List<String> findDistinctProducts();
+
+    /** Distinct non-blank {@code lang} values of ACTIVE documents. */
+    List<String> findDistinctLanguages();
+
+    /** Distinct non-blank {@code license_tag} values of ACTIVE documents. */
+    List<String> findDistinctLicenseTags();
+
     long count();
 
     long countByStatus(DocumentStatus status);

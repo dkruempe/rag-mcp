@@ -16,6 +16,8 @@ import java.util.List;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
+import org.example.kb.search.SearchFilterOptions;
+import org.example.kb.search.SearchFilterService;
 import org.example.kb.search.SearchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,12 +29,19 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class SearchPageControllerTest {
 
     private SearchService searchService;
+    private SearchFilterService filterService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         searchService = mock(SearchService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new SearchPageController(searchService)).build();
+        filterService = mock(SearchFilterService.class);
+        when(filterService.options()).thenReturn(SearchFilterOptions.merge(
+                List.of("cics", "db2", "internal"), List.of("en", "de"),
+                List.of("IBM_INTERNAL", "PUBLIC_WEB")));
+        mockMvc = MockMvcBuilders
+                .standaloneSetup(new SearchPageController(searchService, filterService))
+                .build();
     }
 
     @Test
@@ -71,9 +80,12 @@ class SearchPageControllerTest {
         assertThat(html).contains("id=\"filter-product\"");
         assertThat(html).contains(
                 "<div class=\"filter-toolbar\" role=\"group\" aria-label=\"Search filters\">");
-        assertThat(html).contains("name=\"product\" value=\"cics\"");
-        assertThat(html).contains("name=\"lang\" value=\"en\"");
-        assertThat(html).contains("name=\"license_tag\" value=\"IBM_INTERNAL\"");
+        assertThat(html).contains("<select id=\"filter-product\" name=\"product\">");
+        assertThat(html).contains("<select id=\"filter-lang\" name=\"lang\">");
+        assertThat(html).contains("<select id=\"filter-license_tag\" name=\"license_tag\">");
+        assertThat(html).contains("<option value=\"cics\" selected>CICS</option>");
+        assertThat(html).contains("<option value=\"en\" selected>English</option>");
+        assertThat(html).contains("<option value=\"IBM_INTERNAL\" selected>IBM_INTERNAL</option>");
         assertThat(html).contains("<option value=\"hybrid\" selected>Hybrid</option>");
         assertThat(html).contains("name=\"top_k\" min=\"1\" max=\"20\" value=\"4\"");
         assertThat(html).contains("href=\"/search\">Reset filters</a>");
@@ -95,6 +107,8 @@ class SearchPageControllerTest {
         assertThat(html).contains("href=\"/document/1/pdf/view?page=412\"");
         assertThat(html).contains("Open PDF page 412");
         assertThat(html).contains("target=\"_blank\" rel=\"noopener\"");
+        assertThat(html).contains(
+                "<a class=\"result-doc-action result-doc-pdf\" href=\"/document/1/pdf/view?page=412\"");
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(searchService).search(captor.capture());
@@ -104,6 +118,70 @@ class SearchPageControllerTest {
         assertThat(captor.getValue().lang()).isEqualTo("en");
         assertThat(captor.getValue().licenseTag()).isEqualTo("IBM_INTERNAL");
         assertThat(captor.getValue().maxSnippetTokens()).isEqualTo(300);
+    }
+
+    @Test
+    void rendersExcelLikeFilterDropdownsWithDefaultsAndAnyOptions() throws Exception {
+        MvcResult response = mockMvc.perform(get("/search"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<option value=\"\">Any product</option>");
+        assertThat(html).contains("<option value=\"\">Any language</option>");
+        assertThat(html).contains("<option value=\"\">Any license</option>");
+
+        // Built-in products appear even when the database metadata is sparse.
+        assertThat(html).contains("<option value=\"spring-boot\">Spring Boot</option>");
+        assertThat(html).contains("<option value=\"spring-batch\">Spring Batch</option>");
+        assertThat(html).contains("<option value=\"db2\">Db2</option>");
+        assertThat(html).contains("<option value=\"cics\">CICS</option>");
+        assertThat(html).contains("<option value=\"cobol\">COBOL</option>");
+        assertThat(html).contains("<option value=\"zos\">z/OS</option>");
+        assertThat(html).contains("<option value=\"internal\">Internal</option>");
+        assertThat(html).contains("<option value=\"en\">English</option>");
+        assertThat(html).contains("<option value=\"de\">Deutsch</option>");
+
+        // Database-only values are merged in and keep their raw value as label.
+        assertThat(html).contains("<option value=\"IBM_INTERNAL\">IBM_INTERNAL</option>");
+        assertThat(html).contains("<option value=\"PUBLIC_WEB\">PUBLIC_WEB</option>");
+
+        int products = html.indexOf("id=\"filter-product\"");
+        int languages = html.indexOf("id=\"filter-lang\"");
+        assertThat(html.substring(products, languages))
+                .containsSubsequence("value=\"cics\"", "value=\"db2\"",
+                        "value=\"internal\"", "value=\"spring-batch\"", "value=\"spring-boot\"");
+        assertThat(html).doesNotContain("<input id=\"filter-product\"");
+        verify(filterService).options();
+    }
+
+    @Test
+    void keepsSelectedFilterValueThatIsMissingFromTheOptionList() throws Exception {
+        when(filterService.options()).thenReturn(SearchFilterOptions.merge(
+                List.of("cics"), List.of("en"), List.of("IBM_COPYRIGHT")));
+
+        MvcResult response = mockMvc.perform(get("/search")
+                        .param("q", "legacy")
+                        .param("product", "legacy-product")
+                        .param("lang", "fr")
+                        .param("license_tag", "OLD_LICENSE"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains(
+                "<option value=\"legacy-product\" selected>legacy-product</option>");
+        assertThat(html).contains("<option value=\"fr\" selected>fr</option>");
+        assertThat(html).contains("<option value=\"OLD_LICENSE\" selected>OLD_LICENSE</option>");
+        assertThat(html).contains("<option value=\"\">Any product</option>");
+        assertThat(html).contains("<option value=\"spring-batch\">Spring Batch</option>");
+        assertThat(html).doesNotContain("<option value=\"cics\" selected>");
+
+        ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(searchService).search(captor.capture());
+        assertThat(captor.getValue().product()).isEqualTo("legacy-product");
+        assertThat(captor.getValue().lang()).isEqualTo("fr");
+        assertThat(captor.getValue().licenseTag()).isEqualTo("OLD_LICENSE");
     }
 
     @Test
@@ -164,6 +242,18 @@ class SearchPageControllerTest {
         assertThat(html).contains("Open exact lines");
         assertThat(html).doesNotContain("Open PDF page ");
 
+        // Every hit keeps an explicit Open document link, also for HTML documents
+        // that have no PDF page metadata.
+        assertThat(count(html, "<a class=\"hit-doc\" href=\"/document/1\">Open document</a>"))
+                .isEqualTo(2);
+        assertThat(count(html, "<a class=\"hit-doc\" href=\"/document/2\">Open document</a>"))
+                .isEqualTo(1);
+        assertThat(count(html, "<a class=\"result-doc-action\" href=\"/document/1\">Open document</a>"))
+                .isEqualTo(1);
+        assertThat(count(html, "<a class=\"result-doc-action\" href=\"/document/2\">Open document</a>"))
+                .isEqualTo(1);
+        assertThat(html).doesNotContain("result-doc-pdf");
+
         int firstDocument = html.indexOf("id=\"doc-1-title\"");
         int secondDocument = html.indexOf("id=\"doc-2-title\"");
         assertThat(firstDocument).isGreaterThanOrEqualTo(0);
@@ -171,6 +261,37 @@ class SearchPageControllerTest {
         assertThat(html.indexOf("href=\"/document/1?chunk=10&amp;lines=L10-L12#chunk-10\""))
                 .isLessThan(html
                         .indexOf("href=\"/document/1?chunk=11&amp;lines=L20-L22#chunk-11\""));
+    }
+
+    @Test
+    void groupHeaderOffersDocumentAndPdfPageActions() throws Exception {
+        SearchHit hit = new SearchHit(10, 7, "Db2 Codes", "https://example.test/db2",
+                "db2", "12", "PDF_DIR", "IBM_COPYRIGHT", "en", "Codes", 0.9,
+                "A code sample.", 5, 9, 21, 22);
+        when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
+                "db2 codes", "db2 codes", List.of(hit), 1, 1, false, "hybrid",
+                Instant.parse("2026-10-25T10:00:00Z")));
+
+        MvcResult response = mockMvc.perform(get("/search").param("q", "db2 codes"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<div class=\"result-doc-actions\">");
+        assertThat(html).contains(
+                "<a class=\"result-doc-action\" href=\"/document/7\">Open document</a>");
+        assertThat(html).contains(
+                "<a class=\"result-doc-action result-doc-pdf\" "
+                        + "href=\"/document/7/pdf/view?page=21\" target=\"_blank\" "
+                        + "rel=\"noopener\">Open PDF page 21</a>");
+        assertThat(html).contains(
+                "<a class=\"hit-pdf\" href=\"/document/7/pdf/view?page=21\" target=\"_blank\" "
+                        + "rel=\"noopener\">Open PDF page 21</a>");
+
+        int actions = html.indexOf("result-doc-actions");
+        int firstHit = html.indexOf("class=\"result-hit\"");
+        assertThat(actions).isGreaterThanOrEqualTo(0);
+        assertThat(actions).isLessThan(firstHit);
     }
 
     @Test
@@ -215,6 +336,7 @@ class SearchPageControllerTest {
         assertThat(html).contains("id=\"search-q\"");
         assertThat(html).contains("value=\"   \"");
         assertThat(html).contains("Getting started");
+        assertThat(html).contains("<option value=\"spring-batch\">Spring Batch</option>");
         verify(searchService, never()).search(any(SearchRequest.class));
     }
 
@@ -237,5 +359,15 @@ class SearchPageControllerTest {
         assertThat(html).contains("<code>mode=keyword</code>");
         assertThat(html).doesNotContain("index <offline>");
         assertThat(html).contains("Search the knowledge base");
+    }
+
+    private static int count(String haystack, String needle) {
+        int found = 0;
+        int index = haystack.indexOf(needle);
+        while (index >= 0) {
+            found++;
+            index = haystack.indexOf(needle, index + needle.length());
+        }
+        return found;
     }
 }

@@ -313,6 +313,36 @@ public class JdbcDocumentRepository implements DocumentRepository {
     }
 
     @Override
+    public List<String> findDistinctProducts() {
+        return findDistinctValues("product");
+    }
+
+    @Override
+    public List<String> findDistinctLanguages() {
+        return findDistinctValues("lang");
+    }
+
+    @Override
+    public List<String> findDistinctLicenseTags() {
+        return findDistinctValues("license_tag");
+    }
+
+    /**
+     * Shared DISTINCT query for the filter dropdowns. {@code column} is a fixed
+     * identifier supplied by the callers above, never user input; JdbcClient
+     * cannot bind identifiers.
+     */
+    private List<String> findDistinctValues(String column) {
+        return jdbc.sql("""
+                SELECT DISTINCT %s AS filter_value FROM document
+                WHERE status = 'ACTIVE' AND %s IS NOT NULL AND TRIM(%s) <> ''
+                ORDER BY filter_value
+                """.formatted(column, column, column))
+                .query(String.class)
+                .list();
+    }
+
+    @Override
     public long count() {
         Long count = jdbc.sql("SELECT COUNT(*) FROM document").query(Long.class).single();
         return count == null ? 0 : count;

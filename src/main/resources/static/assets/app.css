@@ -1426,6 +1426,31 @@ a.action-card:hover {
   text-transform: none;
 }
 
+/* Excel-like filter dropdowns: compact, full-width and never clipped. */
+.filter-toolbar select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.filter-toolbar select:hover {
+  border-color: var(--brand);
+}
+
+.filter-toolbar select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--brand);
+}
+
 .filter-reset {
   align-self: end;
   justify-self: start;
@@ -1635,6 +1660,36 @@ a.action-card:hover {
 }
 
 .hit-open:hover {
+  text-decoration: underline;
+}
+
+.hit-doc {
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hit-doc:hover {
+  text-decoration: underline;
+}
+
+.result-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.35rem;
+}
+
+.result-doc-action {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.result-doc-action:hover {
   text-decoration: underline;
 }
 
@@ -2137,6 +2192,15 @@ a.action-card:hover {
     width: 100%;
   }
 
+  .filter-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* 16px avoids the iOS zoom-on-focus jump for dropdowns. */
+  .filter-toolbar select {
+    font-size: 16px;
+  }
+
   .query-fact-wide {
     grid-column: span 1;
   }
@@ -2367,7 +2431,9 @@ a.action-card:hover {
   .search-form,
   .filter-toolbar,
   .copy-button,
-  .hit-open {
+  .hit-open,
+  .hit-doc,
+  .result-doc-actions {
     display: none !important;
   }
 
