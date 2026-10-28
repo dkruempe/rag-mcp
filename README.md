@@ -284,7 +284,7 @@ kb:
     dim: 768
   search:
     mmr-lambda: 0.9
-    heading-vector-boost: 3.0   # IBM-only; 0 = aus
+    heading-vector-boost: 14.0   # IBM-only; 0 = aus
   ingest:
     chunk-tokens: 350
     drop-boilerplate: true      # IBM-TOC/Notices/Index/Preface auslassen

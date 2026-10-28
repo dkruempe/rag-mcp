@@ -120,8 +120,8 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - CLI eval takes a filesystem path and defaults to
   `src/test/resources/eval/questions.yaml`; default mode is `keyword`, so pass
   `--kb.eval.mode=hybrid` for the documented metrics.
-- Current baseline is in `docs/SEARCH.md` (2026-10-28): IBM 160 `0.988/0.863`,
-  strict `0.969/0.849`; chunking 29 `1.000/0.909`; Spring 30 `1.000/0.897`;
+- Current baseline is in `docs/SEARCH.md` (2026-10-28, `heading-vector-boost=14`): IBM 160 `0.988/0.871`,
+  strict `0.969/0.857`; chunking 29 `1.000/0.909`; Spring 30 `1.000/0.897`;
   Spring Batch 22 `1.000/0.854` (rerank `0.938`).
 
 ```bash

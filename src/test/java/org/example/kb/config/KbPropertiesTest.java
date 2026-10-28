@@ -41,6 +41,18 @@ class KbPropertiesTest {
     }
 
     @Test
+    void headingVectorBoostDefaultsToTheMeasuredIbmOptimum() {
+        KbProperties properties = new KbProperties();
+
+        assertThat(properties.getSearch().getHeadingVectorBoost()).isEqualTo(14.0);
+
+        properties.getSearch().setHeadingVectorBoost(3.0);
+        assertThat(properties.getSearch().getHeadingVectorBoost()).isEqualTo(3.0);
+        properties.getSearch().setHeadingVectorBoost(0);
+        assertThat(properties.getSearch().getHeadingVectorBoost()).isZero();
+    }
+
+    @Test
     void preflightDefaultsAndShortAliasesShareTheSameValues() {
         KbProperties properties = new KbProperties();
         assertThat(properties.getPreflight().getLimit()).isEqualTo(5);
