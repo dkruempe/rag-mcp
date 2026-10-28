@@ -453,6 +453,12 @@ class AdminJobServiceTest {
         AdminJob finished = awaitFinished(service, started.id(), 5_000);
         assertThat(finished.status()).isEqualTo(AdminJobStatus.COMPLETED);
         assertThat(finished.message()).contains("5 chunks");
+
+        // A stale running snapshot after completion must not overwrite the
+        // terminal message or resurrect progress (regression: CI flake).
+        AdminJob reread = service.get(started.id());
+        assertThat(reread.message()).contains("5 chunks");
+        assertThat(reread.status()).isEqualTo(AdminJobStatus.COMPLETED);
     }
 
     @Test

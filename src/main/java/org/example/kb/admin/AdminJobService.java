@@ -504,6 +504,11 @@ public class AdminJobService {
         if (state.type != AdminJobType.INGEST && state.type != AdminJobType.REBUILD_INDEX) {
             return;
         }
+        // A late snapshot must never overwrite the terminal message/status: the
+        // tracker can still report RUNNING for a moment after the job returned.
+        if (!state.isRunning()) {
+            return;
+        }
         IngestProgressTracker.Snapshot snapshot = progress.snapshot();
         if (snapshot == null || !snapshot.running()) {
             return;
@@ -661,6 +666,11 @@ public class AdminJobService {
 
         private synchronized boolean hasCancelRequested() {
             return cancelRequested;
+        }
+
+        /** True while the job may still accept progress updates. */
+        private synchronized boolean isRunning() {
+            return status.running();
         }
 
         private synchronized Future<?> future() {
