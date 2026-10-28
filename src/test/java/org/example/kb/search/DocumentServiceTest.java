@@ -15,6 +15,8 @@ import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.search.DocumentService.ChunkFocus;
+import org.example.kb.search.DocumentService.DocumentDetail;
+import org.example.kb.search.DocumentService.DocumentRead;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
@@ -162,6 +164,196 @@ class DocumentServiceTest {
 
         assertThat(service.chunkForLines(1L, 90, 95)).isEmpty();
         assertThat(service.chunkForLines(2L, 10, 12)).isEmpty();
+    }
+
+    @Test
+    void readResolvesAnExactChunkId() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 9);
+        ChunkRecord before = chunk(100, 1, 10L, 1, "before", 10, 12);
+        ChunkRecord target = chunk(101, 1, 10L, 2, "target", 20, 22);
+        ChunkRecord after = chunk(102, 1, 10L, 3, "after", 30, 32);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(before, target, after));
+        when(chunks.findById(101L)).thenReturn(Optional.of(target));
+
+        Optional<DocumentRead> read = service.read(1L, null, 101L, null, null, 2000, false);
+
+        assertThat(read).isPresent();
+        assertThat(read.get().document()).isEqualTo(document);
+        assertThat(read.get().focusChunk()).isEqualTo(target);
+        assertThat(read.get().sections()).hasSize(1);
+        assertThat(read.get().sections().get(0).section()).isEqualTo(section);
+        assertThat(read.get().sections().get(0).chunks()).containsExactly(target);
+        assertThat(read.get().standaloneChunks()).isEmpty();
+        assertThat(read.get().truncated()).isFalse();
+        assertThat(read.get().nextSectionOrdinal()).isNull();
+        assertThat(read.get().totalSections()).isEqualTo(1);
+        assertThat(read.get().totalChunks()).isEqualTo(3);
+        assertThat(read.get().returnedChunks()).isEqualTo(1);
+    }
+
+    @Test
+    void readResolvesALineRangeToItsChunk() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 30);
+        ChunkRecord small = chunk(100, 1, 10L, 1, "small", 10, 12);
+        ChunkRecord best = chunk(101, 1, 10L, 2, "best", 14, 30);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(small, best));
+
+        Optional<DocumentRead> read = service.read(1L, null, null, 18, 25, 2000, false);
+
+        assertThat(read).isPresent();
+        assertThat(read.get().focusChunk()).isEqualTo(best);
+        assertThat(read.get().sections().get(0).chunks()).containsExactly(best);
+    }
+
+    @Test
+    void readAddsAdjacentChunksWhenNeighboursAreRequested() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 32);
+        ChunkRecord before = chunk(100, 1, 10L, 1, "before", 10, 12);
+        ChunkRecord target = chunk(101, 1, 10L, 2, "target", 20, 22);
+        ChunkRecord after = chunk(102, 1, 10L, 3, "after", 30, 32);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(before, target, after));
+        when(chunks.findById(101L)).thenReturn(Optional.of(target));
+
+        Optional<DocumentRead> read = service.read(1L, null, 101L, null, null, 2000, true);
+
+        assertThat(read).isPresent();
+        assertThat(read.get().sections().get(0).chunks()).containsExactly(before, target, after);
+        assertThat(read.get().returnedChunks()).isEqualTo(3);
+        assertThat(read.get().truncated()).isFalse();
+    }
+
+    @Test
+    void readFlagsTruncationWhenANeighbourDoesNotFitTheBudget() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 32);
+        ChunkRecord big = chunk(100, 1, 10L, 1, "x ".repeat(2000), 10, 12);
+        ChunkRecord target = chunk(101, 1, 10L, 2, "target", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(big, target));
+        when(chunks.findById(101L)).thenReturn(Optional.of(target));
+
+        Optional<DocumentRead> read = service.read(1L, null, 101L, null, null, 100, true);
+
+        assertThat(read).isPresent();
+        assertThat(read.get().focusChunk()).isEqualTo(target);
+        assertThat(read.get().sections().get(0).chunks()).containsExactly(target);
+        assertThat(read.get().returnedChunks()).isEqualTo(1);
+        assertThat(read.get().truncated()).isTrue();
+    }
+
+    @Test
+    void readKeepsTheFocusChunkEvenWhenItAloneExceedsTheBudget() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 1);
+        ChunkRecord target = chunk(101, 1, 10L, 1, "x ".repeat(5000), 100, 120);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(target));
+        when(chunks.findById(101L)).thenReturn(Optional.of(target));
+
+        Optional<DocumentRead> read = service.read(1L, null, 101L, null, null, 100, false);
+
+        assertThat(read).isPresent();
+        assertThat(read.get().focusChunk()).isEqualTo(target);
+        assertThat(read.get().sections().get(0).chunks()).containsExactly(target);
+        assertThat(read.get().truncated()).isFalse();
+    }
+
+    @Test
+    void readReturnsSectionlessChunksAsStandalone() {
+        DocumentRecord document = document(1);
+        ChunkRecord target = chunk(101, 1, null, 1, "standalone", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(target));
+        when(chunks.findById(101L)).thenReturn(Optional.of(target));
+
+        Optional<DocumentRead> read = service.read(1L, null, 101L, null, null, 2000, true);
+
+        assertThat(read).isPresent();
+        assertThat(read.get().focusChunk()).isEqualTo(target);
+        assertThat(read.get().sections()).isEmpty();
+        assertThat(read.get().standaloneChunks()).containsExactly(target);
+        assertThat(read.get().returnedChunks()).isEqualTo(1);
+        assertThat(read.get().totalChunks()).isEqualTo(1);
+    }
+
+    @Test
+    void readReportsTheNextSectionOrdinalWhenTheBudgetRunsOut() {
+        DocumentRecord document = document(1);
+        SectionRecord first = new SectionRecord(10, 1, null, 1, 1, "First", "first", 1, 1);
+        SectionRecord second = new SectionRecord(11, 1, null, 2, 1, "Second", "second", 2, 2);
+        ChunkRecord firstChunk = chunk(100, 1, 10L, 1, "x ".repeat(2000), 10, 12);
+        ChunkRecord secondChunk = chunk(101, 1, 11L, 2, "y ".repeat(2000), 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(first, second));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(firstChunk, secondChunk));
+
+        Optional<DocumentRead> read = service.read(1L, null, null, null, null, 100, true);
+
+        assertThat(read).isPresent();
+        assertThat(read.get().sections()).hasSize(1);
+        assertThat(read.get().truncated()).isTrue();
+        assertThat(read.get().nextSectionOrdinal()).isEqualTo(2);
+        assertThat(read.get().totalSections()).isEqualTo(2);
+        assertThat(read.get().returnedChunks()).isEqualTo(1);
+        assertThat(read.get().totalChunks()).isEqualTo(2);
+        assertThat(read.get().focusChunk()).isNull();
+        assertThat(read.get().standaloneChunks()).isEmpty();
+    }
+
+    @Test
+    void readRejectsAForeignChunkAndAnUnknownDocument() {
+        DocumentRecord document = document(1);
+        ChunkRecord foreign = chunk(101, 2, null, 1, "other doc", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(chunks.findByDocId(1L)).thenReturn(List.of());
+        when(chunks.findById(101L)).thenReturn(Optional.of(foreign));
+        when(chunks.findById(999L)).thenReturn(Optional.empty());
+
+        assertThat(service.read(1L, null, 101L, null, null, 2000, true)).isEmpty();
+        assertThat(service.read(1L, null, 999L, null, null, 2000, true)).isEmpty();
+        assertThat(service.read(99L, null, null, null, null, 2000, true)).isEmpty();
+    }
+
+    @Test
+    void getKeepsTheWebReaderShape() {
+        DocumentRecord document = document(1);
+        SectionRecord first = new SectionRecord(10, 1, null, 1, 1, "First", "first", 1, 1);
+        SectionRecord second = new SectionRecord(11, 1, null, 2, 1, "Second", "second", 2, 2);
+        ChunkRecord firstChunk = chunk(100, 1, 10L, 1, "x ".repeat(2000), 10, 12);
+        ChunkRecord secondChunk = chunk(101, 1, 11L, 2, "y ".repeat(2000), 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(first, second));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(firstChunk, secondChunk));
+
+        Optional<DocumentDetail> detail = service.get(1L, null, 100);
+
+        assertThat(detail).isPresent();
+        assertThat(detail.get().document()).isEqualTo(document);
+        assertThat(detail.get().sections()).hasSize(1);
+        assertThat(detail.get().sections().get(0).section()).isEqualTo(first);
+        assertThat(detail.get().sections().get(0).chunks()).containsExactly(firstChunk);
+        assertThat(service.get(1L, 2, 100).orElseThrow().sections()).singleElement()
+                .satisfies(sectionDetail -> assertThat(sectionDetail.section()).isEqualTo(second));
     }
 
     private static DocumentRecord document(long id) {
