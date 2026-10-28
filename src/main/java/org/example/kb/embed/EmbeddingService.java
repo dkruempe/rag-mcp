@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.LongAdder;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.IndexedChunk;
@@ -29,29 +30,49 @@ public class EmbeddingService {
      */
     static final String HEADING_MODEL_SUFFIX = "#heading";
 
+    /** Matches {@code kb.search.query-cache-size}; 0 disables the cache. */
+    static final int DEFAULT_QUERY_CACHE_SIZE = 256;
+
     private static final Logger log = LoggerFactory.getLogger(EmbeddingService.class);
 
     private final EmbeddingModel model;
     private final EmbeddingRepository repository;
     private final boolean headingContext;
+    private final int queryCacheSize;
+    private final Map<QueryVectorKey, float[]> queryCache;
+    private final LongAdder queryCacheHits = new LongAdder();
+    private final LongAdder queryCacheMisses = new LongAdder();
     private volatile boolean queryFailureLogged;
 
     public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository) {
-        this(model, repository, false);
+        this(model, repository, false, DEFAULT_QUERY_CACHE_SIZE);
     }
 
     public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository,
             boolean headingContext) {
-        this.model = model;
-        this.repository = repository;
-        this.headingContext = headingContext;
+        this(model, repository, headingContext, DEFAULT_QUERY_CACHE_SIZE);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository,
             KbProperties properties) {
-        this(model, repository, properties != null && properties.getEmbedding() != null
-                && properties.getEmbedding().isHeadingContext());
+        this(model, repository,
+                properties != null && properties.getEmbedding() != null
+                        && properties.getEmbedding().isHeadingContext(),
+                properties != null && properties.getSearch() != null
+                        ? properties.getSearch().getQueryCacheSize()
+                        : DEFAULT_QUERY_CACHE_SIZE);
+    }
+
+    EmbeddingService(EmbeddingModel model, EmbeddingRepository repository, boolean headingContext,
+            int queryCacheSize) {
+        this.model = model;
+        this.repository = repository;
+        this.headingContext = headingContext;
+        this.queryCacheSize = Math.max(0, queryCacheSize);
+        this.queryCache = this.queryCacheSize == 0
+                ? null
+                : new QueryVectorLru(this.queryCacheSize);
     }
 
     public boolean available() {
@@ -75,19 +96,85 @@ public class EmbeddingService {
         return available() ? repository.countCovered(bodyModelId()) : 0L;
     }
 
-    /** Query embedding; empty means keyword-only fallback. */
+    /**
+     * Query embedding; empty means keyword-only fallback.
+     *
+     * <p>Successful non-empty vectors are kept in a bounded LRU keyed by model
+     * id, dimension and the exact query, so repeated questions skip ONNX
+     * inference. The returned array is cache-owned and must not be modified by
+     * callers; the search path only reads it.</p>
+     */
     public Optional<float[]> queryVector(String query) {
         if (!available()) {
             return Optional.empty();
         }
+        QueryVectorKey key = queryCache == null
+                ? null
+                : new QueryVectorKey(model.modelId(), model.dimension(), query);
+        if (key != null) {
+            synchronized (queryCache) {
+                float[] cached = queryCache.get(key);
+                if (cached != null) {
+                    queryCacheHits.increment();
+                    return Optional.of(cached);
+                }
+            }
+            queryCacheMisses.increment();
+        }
+        float[] vector;
         try {
-            return Optional.of(model.embedQuery(query));
+            vector = model.embedQuery(query);
         } catch (RuntimeException e) {
             if (!queryFailureLogged) {
                 queryFailureLogged = true;
                 log.warn("Query embedding failed, falling back to keyword: {}", e.getMessage());
             }
             return Optional.empty();
+        }
+        // Never cache failures or empty vectors: they would turn a transient
+        // model problem into a permanent keyword-only result for that query.
+        if (vector == null || vector.length == 0) {
+            return Optional.empty();
+        }
+        if (key != null) {
+            synchronized (queryCache) {
+                queryCache.put(key, vector);
+            }
+        }
+        return Optional.of(vector);
+    }
+
+    /** Cache counters for tests and diagnostics. */
+    QueryCacheStats queryCacheStats() {
+        int size = 0;
+        if (queryCache != null) {
+            synchronized (queryCache) {
+                size = queryCache.size();
+            }
+        }
+        return new QueryCacheStats(queryCacheHits.sum(), queryCacheMisses.sum(), size,
+                queryCacheSize);
+    }
+
+    record QueryCacheStats(long hits, long misses, int size, int capacity) {
+    }
+
+    private record QueryVectorKey(String modelId, int dimension, String query) {
+    }
+
+    /** Access-order map: {@code get} refreshes an entry, insertion evicts the LRU one. */
+    private static final class QueryVectorLru extends LinkedHashMap<QueryVectorKey, float[]> {
+
+        private final int capacity;
+
+        private QueryVectorLru(int capacity) {
+            super(Math.min(capacity, 1024) + 1, 0.75f, true);
+            this.capacity = capacity;
+        }
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<QueryVectorKey, float[]> eldest) {
+            return size() > capacity;
         }
     }
 

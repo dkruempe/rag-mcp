@@ -289,6 +289,12 @@ public class KbProperties {
     public static class Search {
         private int bm25TopK = 50;
         private int vectorTopK = 50;
+        /**
+         * Bounded LRU for query embeddings; repeated questions skip ONNX
+         * inference. Only query vectors are cached, never passage vectors.
+         * 0 disables the cache.
+         */
+        private int queryCacheSize = 256;
         private int rrfK = 60;
         private double rrfBm25Weight = 1.0;
         private double rrfVectorWeight = 1.0;
@@ -324,6 +330,14 @@ public class KbProperties {
 
         public void setVectorTopK(int vectorTopK) {
             this.vectorTopK = vectorTopK;
+        }
+
+        public int getQueryCacheSize() {
+            return queryCacheSize;
+        }
+
+        public void setQueryCacheSize(int queryCacheSize) {
+            this.queryCacheSize = queryCacheSize;
         }
 
         public int getRrfK() {
