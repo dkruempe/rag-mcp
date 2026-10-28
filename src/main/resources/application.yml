@@ -18,6 +18,10 @@ kb:
   search:
     bm25-top-k: 50
     vector-top-k: 50
+    # Bounded LRU for query embeddings: repeated questions skip ONNX
+    # inference. Only query vectors are cached, never passage vectors.
+    # 0 disables the cache.
+    query-cache-size: ${KB_SEARCH_QUERY_CACHE_SIZE:256}
     rrf-k: 60
     rrf-bm25-weight: 1.0
     rrf-vector-weight: 1.0
