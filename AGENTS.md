@@ -13,7 +13,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 653 tests
+mvn -B -ntp test                    # full suite; currently 656 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar

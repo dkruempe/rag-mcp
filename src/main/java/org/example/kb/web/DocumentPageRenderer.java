@@ -244,8 +244,22 @@ public final class DocumentPageRenderer {
                     .append("document.</p>\n</section>\n");
             return;
         }
+        boolean renderedAny = false;
         for (SectionDetail detail : bodies) {
+            // Parent headings, cover pages and tables of contents own no chunks:
+            // their text belongs to descendant sections. Rendering them as empty
+            // cards makes a healthy document look truncated.
+            if (detail.chunks().isEmpty() && selectedSection == null) {
+                continue;
+            }
             appendSection(html, document, outline, detail, maxTokens, selectedChunkId);
+            renderedAny = true;
+        }
+        if (!renderedAny && standaloneChunk == null) {
+            html.append("<section class=\"card\">\n")
+                    .append("<h2>No chunks indexed</h2>\n")
+                    .append("<p class=\"empty-state\">No chunks are indexed for this ")
+                    .append("document.</p>\n</section>\n");
         }
     }
 
@@ -303,8 +317,8 @@ public final class DocumentPageRenderer {
                 .append(PageChrome.escape(String.join(" · ", meta))).append("</p>\n");
 
         if (detail.chunks().isEmpty()) {
-            html.append("<p class=\"empty-state\">No chunks are available for this section ")
-                    .append("within the token budget.</p>\n");
+            html.append("<p class=\"empty-state\">No chunks are indexed for this section. ")
+                    .append("Its text may belong to subsections.</p>\n");
         } else {
             List<ChunkRecord> chunks = new ArrayList<>(detail.chunks());
             chunks.sort(Comparator.comparingInt(ChunkRecord::ordinal));

@@ -437,6 +437,57 @@ class DocumentPageControllerTest {
     }
 
     @Test
+    void fullDocumentViewSkipsChunklessParentSections() throws Exception {
+        SectionRecord parent = new SectionRecord(9, 1, null, 3, 1, "Chapter 1", "chapter-1", 1, 9);
+        SectionDetail chunkless = new SectionDetail(parent, List.of());
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, chunkless, secondSection));
+        when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(outline));
+
+        String html = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("FIRST_BODY_TEXT");
+        assertThat(html).contains("SECOND_BODY_TEXT");
+        assertThat(html).doesNotContain("aria-labelledby=\"section-3\"");
+        assertThat(html).doesNotContain("No chunks are indexed for this section");
+        assertThat(html).doesNotContain("token budget");
+    }
+
+    @Test
+    void selectedChunklessSectionExplainsMissingChunksWithoutBlamingTheBudget() throws Exception {
+        SectionRecord parent = new SectionRecord(9, 1, null, 3, 1, "Chapter 1", "chapter-1", 1, 9);
+        SectionDetail chunkless = new SectionDetail(parent, List.of());
+        DocumentDetail outline = new DocumentDetail(document, List.of(firstSection, chunkless));
+        when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(outline));
+        when(documentService.get(eq(1L), eq(3), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(document, List.of(chunkless))));
+
+        String html = mockMvc.perform(get("/document/1").param("section", "3"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("aria-labelledby=\"section-3\"");
+        assertThat(html).contains("No chunks are indexed for this section.");
+        assertThat(html).doesNotContain("token budget");
+    }
+
+    @Test
+    void documentWithoutAnyChunksSaysSoOnce() throws Exception {
+        SectionRecord parent = new SectionRecord(9, 1, null, 3, 1, "Chapter 1", "chapter-1", 1, 9);
+        SectionDetail chunkless = new SectionDetail(parent, List.of());
+        DocumentDetail outline = new DocumentDetail(document, List.of(chunkless));
+        when(documentService.get(eq(1L), isNull(), eq(2000))).thenReturn(Optional.of(outline));
+
+        String html = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("No chunks are indexed for this document.");
+        assertThat(html).doesNotContain("token budget");
+    }
+
+    @Test
     void returnsTheSharedNotFoundPage() throws Exception {
         when(documentService.get(eq(99L), isNull(), eq(2000))).thenReturn(Optional.empty());
 
