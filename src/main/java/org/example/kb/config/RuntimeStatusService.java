@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
+import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
@@ -38,15 +39,18 @@ public class RuntimeStatusService {
     private final ChunkRepository chunks;
     private final DocumentRepository documents;
     private final SkippedItemRepository skippedItems;
+    private final EmbeddingService embeddings;
 
     public RuntimeStatusService(JdbcTemplate jdbc, SearchIndex index, IndexStateRepository indexState,
-            ChunkRepository chunks, DocumentRepository documents, SkippedItemRepository skippedItems) {
+            ChunkRepository chunks, DocumentRepository documents, SkippedItemRepository skippedItems,
+            EmbeddingService embeddings) {
         this.jdbc = jdbc;
         this.index = index;
         this.indexState = indexState;
         this.chunks = chunks;
         this.documents = documents;
         this.skippedItems = skippedItems;
+        this.embeddings = embeddings;
     }
 
     public RuntimeStatus status() {
@@ -119,6 +123,17 @@ public class RuntimeStatusService {
         details.put("max_document_rev", maxRev);
         details.put("indexed_at", state.updatedAt() == null ? "" : state.updatedAt().toString());
 
+        long embeddedChunks = 0L;
+        boolean embeddingAvailable = embeddings.available();
+        if (embeddingAvailable) {
+            embeddedChunks = embeddings.cachedCount();
+            String modelId = embeddings.modelId();
+            details.put("embedded_chunks", embeddedChunks);
+            details.put("embedding_model", modelId == null ? "" : modelId);
+        } else {
+            details.put("embedded_chunks", 0L);
+        }
+
         List<String> reasons = new ArrayList<>();
         boolean indexLag = false;
         if (dbChunks != luceneChunks) {
@@ -132,6 +147,20 @@ public class RuntimeStatusService {
                     + ", max_document_rev=" + maxRev);
             indexLag = true;
         }
+        boolean embeddingNeedsRebuild = false;
+        if (embeddingAvailable) {
+            if (embeddedChunks < dbChunks) {
+                details.put("embedding_lag", true);
+                reasons.add("Embedding cache is incomplete: embedded=" + embeddedChunks
+                        + ", chunks=" + dbChunks);
+                embeddingNeedsRebuild = true;
+            } else if (embeddedChunks > dbChunks + Math.max(1000L, dbChunks / 100)) {
+                // Far more cache rows than active chunks means stale or duplicated vectors.
+                reasons.add("Embedding cache has more rows than active chunks: embedded="
+                        + embeddedChunks + ", chunks=" + dbChunks);
+                embeddingNeedsRebuild = true;
+            }
+        }
         boolean attention = failedDocuments > 0 || unresolvedSkipped > 0;
         if (attention) {
             reasons.add(failedDocuments + " failed documents / " + unresolvedSkipped
@@ -142,10 +171,11 @@ public class RuntimeStatusService {
             return new RuntimeStatus(RuntimeStatus.Status.READY, List.of(),
                     "No action required; Derby and Lucene are consistent.", details);
         }
+        boolean rebuild = indexLag || embeddingNeedsRebuild;
         String nextStep;
-        if (indexLag && attention) {
+        if (rebuild && attention) {
             nextStep = REBUILD_AND_RETRY_HINT;
-        } else if (indexLag) {
+        } else if (rebuild) {
             nextStep = REBUILD_HINT;
         } else {
             nextStep = RETRY_HINT;

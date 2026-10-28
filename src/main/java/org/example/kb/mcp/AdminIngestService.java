@@ -1,5 +1,8 @@
 package org.example.kb.mcp;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.example.kb.config.KbProperties;
@@ -8,8 +11,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.JobInstance;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.StepExecution;
 import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
 
@@ -107,6 +112,74 @@ public class AdminIngestService {
         }
     }
 
+    /**
+     * Status of one ingest execution, or of the most recent ingest execution when
+     * {@code executionId} is null.
+     *
+     * @param executionId execution id, or null for the latest execution
+     */
+    public IngestStatus status(Long executionId) {
+        if (!isEnabled()) {
+            throw new AdminIngestException("admin disabled: kb_ingest is not available");
+        }
+        JobExecution execution = executionId == null
+                ? latestExecution()
+                : jobExplorer.getJobExecution(executionId);
+        if (execution == null) {
+            throw new AdminIngestException("Unknown execution id: " + executionId);
+        }
+        JobParameters parameters = execution.getJobParameters();
+        var supplied = parameters.getParameters();
+        String source = supplied.containsKey("source") ? parameters.getString("source") : "";
+        boolean fullRescan = supplied.containsKey("fullRescan")
+                && Boolean.parseBoolean(parameters.getString("fullRescan"));
+        long readCount = 0L;
+        long writeCount = 0L;
+        for (StepExecution step : execution.getStepExecutions()) {
+            readCount += step.getReadCount();
+            writeCount += step.getWriteCount();
+        }
+        Instant startTime = toInstant(execution.getStartTime());
+        Instant endTime = toInstant(execution.getEndTime());
+        long durationMs = startTime == null || endTime == null
+                ? 0L
+                : Duration.between(startTime, endTime).toMillis();
+        return new IngestStatus(execution.getId(), execution.getStatus().name(),
+                source == null || source.isBlank() ? null : source, fullRescan, startTime, endTime,
+                execution.getExitStatus().getExitCode(), readCount, writeCount, durationMs);
+    }
+
+    /** Newest execution of the newest ingest job instance. */
+    private JobExecution latestExecution() {
+        List<JobInstance> instances = jobExplorer.getJobInstances(ingestJob.getName(), 0, 1);
+        JobExecution newest = null;
+        for (JobInstance instance : instances) {
+            for (JobExecution execution : jobExplorer.getJobExecutions(instance)) {
+                if (newest == null || isNewer(execution, newest)) {
+                    newest = execution;
+                }
+            }
+        }
+        if (newest == null) {
+            throw new AdminIngestException("No ingest execution found");
+        }
+        return newest;
+    }
+
+    private static boolean isNewer(JobExecution candidate, JobExecution current) {
+        var candidateTime = candidate.getCreateTime();
+        var currentTime = current.getCreateTime();
+        if (candidateTime != null && currentTime != null && !candidateTime.equals(currentTime)) {
+            return candidateTime.isAfter(currentTime);
+        }
+        return candidate.getId() != null && current.getId() != null
+                && candidate.getId() > current.getId();
+    }
+
+    private static Instant toInstant(java.time.LocalDateTime dateTime) {
+        return dateTime == null ? null : dateTime.atZone(java.time.ZoneId.systemDefault()).toInstant();
+    }
+
     private static String normalizeSource(String source) {
         if (source == null) {
             return null;
@@ -141,5 +214,11 @@ public class AdminIngestService {
     }
 
     public record IngestLaunch(long executionId, String status, String source) {
+    }
+
+    /** Snapshot of one ingest execution. */
+    public record IngestStatus(long executionId, String status, String source,
+            boolean fullRescan, Instant startTime, Instant endTime, String exitCode,
+            long readCount, long writeCount, long durationMs) {
     }
 }

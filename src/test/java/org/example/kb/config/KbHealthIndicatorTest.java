@@ -9,6 +9,7 @@ import java.time.Instant;
 
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
+import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
@@ -27,13 +28,14 @@ class KbHealthIndicatorTest {
     private final ChunkRepository chunks = mock(ChunkRepository.class);
     private final DocumentRepository documents = mock(DocumentRepository.class);
     private final SkippedItemRepository skippedItems = mock(SkippedItemRepository.class);
+    private final EmbeddingService embeddings = mock(EmbeddingService.class);
 
     private KbHealthIndicator healthIndicator;
 
     @BeforeEach
     void setUp() {
         healthIndicator = new KbHealthIndicator(new RuntimeStatusService(
-                jdbc, index, indexState, chunks, documents, skippedItems));
+                jdbc, index, indexState, chunks, documents, skippedItems, embeddings));
     }
 
     @Test
