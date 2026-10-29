@@ -729,6 +729,74 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void getDocumentIncludesNeighboursByDefaultForAChunkRead() {
+        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedReadWithNeighbours(false, null)));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        Map<String, Object> section = asMap(((List<?>) structured.get("sections")).get(0));
+        assertThat((List<Long>) section.get("chunk_ids")).containsExactly(100L, 101L);
+        assertThat(structured).containsEntry("focus_chunk_id", 101L)
+                .containsEntry("next_chunk_id", null);
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("Note: includes adjacent chunks")
+                .contains("pass include_neighbors=false for the bare chunk")
+                .contains("[chunk 100]")
+                .contains("[chunk 101]");
+    }
+
+    @Test
+    void getDocumentExplicitFalseReturnsTheBareChunk() {
+        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(false)))
+                .thenReturn(java.util.Optional.of(focusedRead(101L, false, null)));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101, "include_neighbors", false));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        Map<String, Object> section = asMap(((List<?>) structured.get("sections")).get(0));
+        assertThat((List<Long>) section.get("chunk_ids")).containsExactly(101L);
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .doesNotContain("Note: includes adjacent chunks");
+    }
+
+    @Test
+    void getDocumentSectionReadKeepsNeighboursOff() {
+        when(documentService.read(eq(42L), eq(0), any(), any(), any(), anyInt(), eq(false)))
+                .thenReturn(java.util.Optional.of(documentRead()));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "section_ordinal", 0));
+
+        assertThat(result.isError()).isFalse();
+        verify(documentService).read(eq(42L), eq(0), any(), any(), any(), eq(2000), eq(false));
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .doesNotContain("Note: includes adjacent chunks");
+    }
+
+    @Test
+    void getDocumentDefaultChunkReadStillReportsTheNextChunkWhenTruncated() {
+        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedReadWithNeighbours(true, 102L)));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101, "max_tokens", 300));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("focus_chunk_id", 101L)
+                .containsEntry("truncated", true)
+                .containsEntry("next_chunk_id", 102L);
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Continue with chunk_id=102");
+    }
+
+    @Test
     void getDocumentReportsAnUnknownSectionOrdinalAsStructuredError() {
         when(documentService.read(eq(42L), eq(999), any(), any(), any(), anyInt(), anyBoolean()))
                 .thenThrow(new DocumentService.UnknownSectionException(42L, 999, 3));
@@ -772,7 +840,7 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentResolvesLineRangeWhenChunkIdIsUnknown() {
-        when(documentService.read(eq(42L), any(), eq(null), eq(42), eq(58), anyInt(), eq(false)))
+        when(documentService.read(eq(42L), any(), eq(null), eq(42), eq(58), anyInt(), eq(true)))
                 .thenReturn(java.util.Optional.of(documentRead(false, null)));
 
         McpSchema.CallToolResult result = call("kb_get_document",
@@ -1226,6 +1294,20 @@ class KbToolCatalogContractTest {
         return new DocumentService.DocumentRead(detail.document(),
                 List.of(new DocumentService.SectionDetail(section, List.of(focus))),
                 truncated, null, 1, 1, 3, focus, List.of(), nextChunkId);
+    }
+
+    /** Chunk-mode read with a focus chunk plus one earlier neighbour. */
+    private static DocumentService.DocumentRead focusedReadWithNeighbours(boolean truncated,
+            Long nextChunkId) {
+        DocumentService.DocumentDetail detail = documentDetail();
+        SectionRecord section = detail.sections().get(0).section();
+        ChunkRecord before = new ChunkRecord(100L, 42L, 7L, 1, "LOCK TABLE text", 3,
+                "chunk-hash", ChunkKind.PROSE, 42, 58);
+        ChunkRecord focus = new ChunkRecord(101L, 42L, 7L, 2, "LOCK TABLE text", 4,
+                "chunk-hash", ChunkKind.PROSE, 59, 70);
+        return new DocumentService.DocumentRead(detail.document(),
+                List.of(new DocumentService.SectionDetail(section, List.of(before, focus))),
+                truncated, null, 1, 2, 3, focus, List.of(), nextChunkId);
     }
 
     /** Section-mode read of a section row that has no chunks. */

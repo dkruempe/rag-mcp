@@ -154,10 +154,15 @@ hinter dem Standard-Token-Budget liegt. Ohne Budget-Abbruch liefert es den
 Duplikate und Chunk-Inhalt; das `snippet` aus `kb_search` ist dafür zu kurz. Die Antwort
 weist `truncated` und `next_section_ordinal` aus, damit ein Teil-Dokument nicht als
 Volltext gilt.
-Bei einem fokussierten Read (`chunk_id`/`lines`, ggf. `include_neighbors`) liefert sie
-stattdessen `next_chunk_id`; `kb_get_document(chunk_id=<next_chunk_id>)` setzt exakt an
-der Abbruchstelle fort. Ein `section_ordinal` außerhalb `0..total_sections-1` ist ein
-strukturierter `unknown_section`-Fehler mit gültigem Bereich; Sektionen ohne Chunks werden
+Bei einem fokussierten Read (`chunk_id`/`lines`) sind benachbarte Chunks des Dokuments
+standardmäßig enthalten (`include_neighbors` Default `true`; `include_neighbors=false`
+liefert den nackten Chunk). Der Fokus-Chunk kommt immer, Nachbarn nur solange das
+Token-Budget reicht; statt `next_section_ordinal` liefert die Antwort dann `next_chunk_id`;
+`kb_get_document(chunk_id=<next_chunk_id>)` setzt exakt an der Abbruchstelle fort. Ein
+`section_ordinal`-Read bleibt unverändert: dort ist `include_neighbors` Default `false`,
+weil die Sektion bereits den Kontext liefert. Ein `section_ordinal` außerhalb
+`0..total_sections-1` ist ein strukturierter `unknown_section`-Fehler mit gültigem
+Bereich; Sektionen ohne Chunks werden
 mit `empty: true` markiert und beim Lesen ohne Ordinal übersprungen. Die UI nutzt
 für exakte Treffer `/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` und
 markiert den zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei PDFs öffnet

@@ -381,11 +381,13 @@ listet jeden Status). `limit` ist 1–50, `offset` 0–5000; solange `truncated`
 den Text liefert `kb_get_document(doc_id=...)`.
 
 **Zitat auflösen:** `kb_get_document` mit `chunk_id=<id aus dem Treffer>` (oder
-`lines=L10889-L10896`) liefert genau den zitierten Chunk, auch wenn er weit hinter dem
-Standard-Budget liegt. `include_neighbors=true` ergänzt benachbarte Chunks, solange das
-Token-Budget reicht. Die Antwort enthält immer `truncated`, `next_section_ordinal`,
-`returned_chunks` und `total_chunks`; ein `next_section_ordinal` ist die Folgeanfrage für
-den Rest des Dokuments. `include_highlights=false` spart `highlight_spans` im Payload.
+`lines=L10889-L10896`) liefert den zitierten Chunk, auch wenn er weit hinter dem
+Standard-Budget liegt, plus standardmäßig die benachbarten Chunks (solange das
+Token-Budget reicht); `include_neighbors=false` liefert den nackten Chunk, ein
+`section_ordinal`-Read bleibt ohne Nachbarn. Die Antwort enthält immer `truncated`,
+`next_section_ordinal` bzw. `next_chunk_id`, `returned_chunks` und `total_chunks`; ein
+`next_section_ordinal` ist die Folgeanfrage für den Rest des Dokuments.
+`include_highlights=false` spart `highlight_spans` im Payload.
 Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 
 ## Modi

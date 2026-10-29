@@ -364,12 +364,13 @@ public class KbToolCatalog {
                 "Optional 0-based section ordinal (0..total_sections-1). Out-of-range values "
                         + "return an unknown_section error. Sections without chunks are reported "
                         + "with empty=true; the default read skips them."));
-        properties.put("include_neighbors", booleanProperty(
+        properties.put("include_neighbors", property("boolean",
                 "With chunk_id/lines: also return adjacent chunks of the same document in "
                         + "ordinal order, interleaved before and after the focus chunk, while the "
-                        + "token budget allows. When the budget truncates the window, "
-                        + "next_chunk_id names the first omitted chunk after the focus (or the "
-                        + "first omitted chunk when none follows).", false));
+                        + "token budget allows. Defaults to true for chunk/lines reads and to "
+                        + "false for section reads; pass false to get the bare cited chunk. When "
+                        + "the budget truncates the window, next_chunk_id names the first omitted "
+                        + "chunk after the focus (or the first omitted chunk when none follows)."));
         properties.put("max_tokens", property("integer", "Text budget for the returned document.", 100, 20000, 2000));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
@@ -381,11 +382,14 @@ public class KbToolCatalog {
                         snippets are only excerpts and must not be used for those claims. %s
                         Pass chunk_id (or lines) from a kb_search hit to get the exact passage behind a
                         citation, even when it sits far beyond the token budget.
+                        Chunk reads include the cited chunk plus adjacent chunks by default
+                        (include_neighbors=false returns the bare chunk); the focus chunk is always
+                        returned, neighbours only while the token budget allows.
                         The response always states whether the text was truncated. Section reads name
-                        the next section (next_section_ordinal); chunk reads with include_neighbors
-                        name the next chunk (next_chunk_id) when the budget cut the window — continue
-                        with kb_get_document(chunk_id=<next_chunk_id>) instead of assuming the
-                        document ended. An unknown section_ordinal returns an unknown_section error
+                        the next section (next_section_ordinal); chunk reads name the next chunk
+                        (next_chunk_id) when the budget cut the window — continue with
+                        kb_get_document(chunk_id=<next_chunk_id>) instead of assuming the document
+                        ended. An unknown section_ordinal returns an unknown_section error
                         with the valid range; a section without chunks is marked empty.
                         """.formatted(CITE))
                 .annotations(readOnlyAnnotations())
@@ -406,7 +410,10 @@ public class KbToolCatalog {
                         return error("lines must look like \"L10889-L10896\" or \"10889-10896\"");
                     }
                     int maxTokens = intArg(args, "max_tokens", 2000);
-                    boolean includeNeighbors = booleanArg(args, "include_neighbors", false);
+                    boolean chunkFocus = chunkId != null || lines != null;
+                    boolean neighborsByDefault = chunkFocus
+                            && !args.containsKey("include_neighbors");
+                    boolean includeNeighbors = booleanArg(args, "include_neighbors", chunkFocus);
                     Optional<DocumentService.DocumentRead> detail;
                     try {
                         detail = documentService.read(
@@ -421,7 +428,8 @@ public class KbToolCatalog {
                         String reason = chunkId == null ? "" : " or chunk " + chunkId;
                         return error("No document " + docId + reason + " found");
                     }
-                    return success(documentText(detail.get()), documentStructured(detail.get()));
+                    return success(documentText(detail.get(), neighborsByDefault),
+                            documentStructured(detail.get()));
                 })
                 .build();
     }
@@ -1258,7 +1266,8 @@ public class KbToolCatalog {
         return map;
     }
 
-    private static String documentText(DocumentService.DocumentRead detail) {
+    private static String documentText(DocumentService.DocumentRead detail,
+            boolean neighborsByDefault) {
         var document = detail.document();
         StringBuilder text = new StringBuilder();
         text.append("# ").append(document.title()).append("\n");
@@ -1273,6 +1282,10 @@ public class KbToolCatalog {
         }
         if (detail.focusChunk() != null) {
             text.append("focus_chunk_id: ").append(detail.focusChunk().id()).append("\n");
+        }
+        if (neighborsByDefault && detail.focusChunk() != null && detail.returnedChunks() > 1) {
+            text.append("Note: includes adjacent chunks; pass include_neighbors=false for the "
+                    + "bare chunk.\n");
         }
         for (DocumentService.SectionDetail section : detail.sections()) {
             if (section.section() == null) {
