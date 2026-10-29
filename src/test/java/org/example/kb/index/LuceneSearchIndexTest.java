@@ -198,17 +198,17 @@ class LuceneSearchIndexTest {
             index.indexChunks(List.of(
                     new IndexedChunk(10L, "hash-10", 1L, "https://example.test/1",
                             "LOCK TABLE", "Db2 11.5 > SQL Reference > Statements > LOCK TABLE",
-                            "LOCK TABLE acquires an exclusive lock on the table.", "db2",
+                            "LOCK TABLE acquires an exclusive lock on the table.", "db2-luw",
                             "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 42, 58, null, null,
                             412, 415, ChunkKind.TABLE, 7),
                     new IndexedChunk(11L, "hash-11", 2L, "https://example.test/2",
                             "Notes", "", "LOCK TABLE notes without a section heading.",
-                            "db2", "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 1, 2, null,
+                            "db2-luw", "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 1, 2, null,
                             null, null, null, ChunkKind.PROSE, null)));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "LOCK TABLE", 5, "keyword", "db2", "en", null, 200));
+                    "LOCK TABLE", 5, "keyword", "db2-luw", "en", null, 200));
 
             SearchHit table = result.hits().stream()
                     .filter(hit -> hit.chunkId() == 10L).findFirst().orElseThrow();
