@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.DocumentSummary;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
@@ -901,7 +903,8 @@ class KbToolCatalogContractTest {
                 .map(spec -> spec.tool().name())
                 .collect(Collectors.toSet());
         assertThat(names).containsExactlyInAnyOrder(
-                "kb_search", "kb_get_document", "kb_list_sources", "kb_stats", "kb_health");
+                "kb_search", "kb_get_document", "kb_list_documents", "kb_list_sources",
+                "kb_stats", "kb_health");
         assertThat(names).doesNotContain("kb_ingest", "kb_ingest_status");
 
         for (McpServerFeatures.SyncToolSpecification spec : catalog.toolSpecifications()) {
@@ -912,6 +915,166 @@ class KbToolCatalogContractTest {
             assertThat(annotations.openWorldHint()).as(spec.tool().name()).isFalse();
             assertThat(annotations.destructiveHint()).as(spec.tool().name()).isFalse();
         }
+    }
+
+    @Test
+    void listDocumentsSchemaDeclaresOptionalFiltersAndBounds() {
+        McpServerFeatures.SyncToolSpecification spec = spec("kb_list_documents");
+        Map<String, Object> schema = spec.tool().inputSchema();
+
+        assertThat(schema.get("required")).isEqualTo(List.of());
+        assertThat(schema.get("additionalProperties")).isEqualTo(false);
+        Map<String, Object> properties = asMap(schema.get("properties"));
+        assertThat(properties).containsKeys("source", "product", "lang", "status", "limit",
+                "offset");
+        assertThat(asMap(properties.get("limit")))
+                .containsEntry("minimum", 1)
+                .containsEntry("maximum", 50)
+                .containsEntry("default", 20);
+        assertThat(asMap(properties.get("offset")))
+                .containsEntry("minimum", 0)
+                .containsEntry("maximum", 5000)
+                .containsEntry("default", 0);
+        assertThat(asMap(properties.get("status"))).containsEntry("default", "ACTIVE");
+        assertThat(spec.tool().annotations().readOnlyHint()).isTrue();
+    }
+
+    @Test
+    void listDocumentsReturnsMetadataWithoutTextOrSnippets() {
+        when(documentRepository.countSummaries(any(), any(), any(), any())).thenReturn(1L);
+        when(documentRepository.findSummaries(any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(List.of(summary(42L, "LOCK TABLE", "db2", "en",
+                        DocumentStatus.ACTIVE, 3L, "ibm-db2")));
+
+        McpSchema.CallToolResult result = call("kb_list_documents", Map.of());
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsOnlyKeys("total_matches", "returned", "offset",
+                "next_offset", "truncated", "documents");
+        assertThat(structured).containsEntry("total_matches", 1L)
+                .containsEntry("returned", 1)
+                .containsEntry("offset", 0)
+                .containsEntry("next_offset", null)
+                .containsEntry("truncated", false);
+
+        Map<String, Object> document = asMap(((List<?>) structured.get("documents")).get(0));
+        assertThat(document).containsOnlyKeys("doc_id", "title", "uri", "product", "version",
+                "lang", "status", "chunks", "source");
+        assertThat(document).doesNotContainKeys("snippet", "text", "body", "content", "chunks_text");
+        assertThat(document)
+                .containsEntry("doc_id", 42L)
+                .containsEntry("title", "LOCK TABLE")
+                .containsEntry("uri", "https://example.test/42")
+                .containsEntry("product", "db2")
+                .containsEntry("version", "11.5")
+                .containsEntry("lang", "en")
+                .containsEntry("status", "ACTIVE")
+                .containsEntry("chunks", 3L)
+                .containsEntry("source", "ibm-db2");
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).startsWith("1 documents")
+                .contains("- [42] LOCK TABLE (db2 11.5, en, ACTIVE, 3 chunks, ibm-db2)")
+                .doesNotContain(SNIPPET, SNIPPET_WITHOUT_TERMS);
+    }
+
+    @Test
+    void listDocumentsExpandsDb2AliasAndPassesFilters() {
+        call("kb_list_documents", Map.of("source", "IBM-DB2", "product", "DB2", "lang", "DE",
+                "status", "disabled", "limit", 5, "offset", 10));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<String>> products = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<String> source = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> lang = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<DocumentStatus> status = ArgumentCaptor.forClass(DocumentStatus.class);
+        ArgumentCaptor<Integer> limit = ArgumentCaptor.forClass(Integer.class);
+        ArgumentCaptor<Integer> offset = ArgumentCaptor.forClass(Integer.class);
+
+        verify(documentRepository).findSummaries(source.capture(), products.capture(),
+                lang.capture(), status.capture(), limit.capture(), offset.capture());
+        verify(documentRepository).countSummaries(source.getValue(), products.getValue(),
+                lang.getValue(), status.getValue());
+
+        assertThat(source.getValue()).isEqualTo("IBM-DB2");
+        assertThat(products.getValue()).containsExactly("db2-luw", "db2-zos");
+        assertThat(lang.getValue()).isEqualTo("DE");
+        assertThat(status.getValue()).isEqualTo(DocumentStatus.DISABLED);
+        assertThat(limit.getValue()).isEqualTo(5);
+        assertThat(offset.getValue()).isEqualTo(10);
+    }
+
+    @Test
+    void listDocumentsTreatsStatusAllAndBlankFiltersAsUnset() {
+        call("kb_list_documents", Map.of("status", "ALL", "source", "  ", "product", "",
+                "lang", ""));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<String>> products = ArgumentCaptor.forClass(List.class);
+        verify(documentRepository).countSummaries(isNull(), products.capture(), isNull(),
+                isNull());
+        assertThat(products.getValue()).isEmpty();
+    }
+
+    @Test
+    void listDocumentsPaginatesWithNextOffset() {
+        when(documentRepository.countSummaries(any(), any(), any(), any())).thenReturn(3L);
+        when(documentRepository.findSummaries(any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenAnswer(invocation -> {
+                    int offset = invocation.getArgument(5);
+                    if (offset == 0) {
+                        return List.of(
+                                summary(1L, "Alpha", "db2-luw", "en", DocumentStatus.ACTIVE, 2L,
+                                        "ibm-db2"),
+                                summary(2L, "Beta", "db2-zos", "en", DocumentStatus.ACTIVE, 1L,
+                                        "ibm-db2"));
+                    }
+                    return List.of(summary(3L, "Gamma", "cics", "de", DocumentStatus.ACTIVE, 0L,
+                            "ibm-cics"));
+                });
+
+        Map<String, Object> first = structured(call("kb_list_documents",
+                Map.of("limit", 2, "offset", 0)));
+        assertThat(first).containsEntry("returned", 2)
+                .containsEntry("total_matches", 3L)
+                .containsEntry("next_offset", 2)
+                .containsEntry("truncated", true);
+
+        Map<String, Object> last = structured(call("kb_list_documents",
+                Map.of("limit", 2, "offset", 2)));
+        assertThat(last).containsEntry("returned", 1)
+                .containsEntry("next_offset", null)
+                .containsEntry("truncated", false);
+    }
+
+    @Test
+    void listDocumentsEmptyResultHasNoNextOffset() {
+        when(documentRepository.countSummaries(any(), any(), any(), any())).thenReturn(0L);
+        when(documentRepository.findSummaries(any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(List.of());
+
+        McpSchema.CallToolResult result = call("kb_list_documents",
+                Map.of("product", "cobol", "source", "missing"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("total_matches", 0L)
+                .containsEntry("returned", 0)
+                .containsEntry("next_offset", null)
+                .containsEntry("truncated", false);
+        assertThat((List<?>) structured.get("documents")).isEmpty();
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .startsWith("0 documents");
+    }
+
+    @Test
+    void listDocumentsRejectsInvalidArguments() {
+        assertThat(call("kb_list_documents", Map.of("limit", 0)).isError()).isTrue();
+        assertThat(call("kb_list_documents", Map.of("limit", 51)).isError()).isTrue();
+        assertThat(call("kb_list_documents", Map.of("offset", -1)).isError()).isTrue();
+        assertThat(call("kb_list_documents", Map.of("offset", 5001)).isError()).isTrue();
+        assertThat(call("kb_list_documents", Map.of("status", "bogus")).isError()).isTrue();
     }
 
     private McpSchema.CallToolResult call(String name, Map<String, Object> arguments) {
@@ -950,6 +1113,12 @@ class KbToolCatalogContractTest {
 
     private static List<String> strings(Map<String, Object> structured, String key) {
         return ((List<?>) structured.get(key)).stream().map(String::valueOf).toList();
+    }
+
+    private static DocumentSummary summary(long id, String title, String product, String lang,
+            DocumentStatus status, long chunks, String source) {
+        return new DocumentSummary(id, title, "https://example.test/" + id, product, "11.5",
+                lang, status, chunks, source);
     }
 
     private static SourceSummary source(long id, String name) {

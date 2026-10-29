@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.DocumentSummary;
 import org.example.kb.domain.SourceSummary;
 
 public interface DocumentRepository {
@@ -65,6 +66,22 @@ public interface DocumentRepository {
      * URI case-insensitively; blank/null means no text filter.
      */
     List<DocumentRecord> findRecent(String query, DocumentStatus status, int limit);
+
+    /**
+     * Read-only, paged corpus listing ordered by title then id. Every filter is
+     * optional: {@code sourceName} is a case-insensitive exact source name,
+     * {@code products} is a set of concrete product values (callers expand
+     * aliases such as {@code db2} before calling), {@code lang} is a
+     * case-insensitive language code and {@code status == null} means every
+     * status. Each row carries its chunk count; documents without chunks are
+     * listed with zero.
+     */
+    List<DocumentSummary> findSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status, int limit, int offset);
+
+    /** Count matching the filters of {@link #findSummaries} without paging. */
+    long countSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status);
 
     List<Long> findPendingIds();
 

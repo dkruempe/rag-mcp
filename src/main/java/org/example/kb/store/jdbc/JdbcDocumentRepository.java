@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.DocumentSummary;
 import org.example.kb.store.DocumentRepository;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -268,6 +269,98 @@ public class JdbcDocumentRepository implements DocumentRepository {
             statement = statement.param("status", status.name());
         }
         return statement.query(DOCUMENT_MAPPER).list();
+    }
+
+    @Override
+    public List<DocumentSummary> findSummaries(String sourceName, List<String> products,
+            String lang, DocumentStatus status, int limit, int offset) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT d.id, d.title, d.uri, d.product, d.product_ver, d.lang, d.status,
+                       s.name AS source_name, COUNT(c.id) AS chunk_count
+                FROM document d
+                JOIN source s ON s.id = d.source_id
+                LEFT JOIN chunk c ON c.doc_id = d.id
+                WHERE 1 = 1
+                """);
+        Map<String, Object> params = new LinkedHashMap<>();
+        appendSummaryFilters(sql, params, sourceName, products, lang, status);
+        sql.append(" GROUP BY d.id, d.title, d.uri, d.product, d.product_ver, d.lang, d.status, ")
+                .append("s.name ORDER BY d.title ASC, d.id ASC OFFSET ")
+                .append(Math.max(0, Math.min(5000, offset)))
+                .append(" ROWS FETCH NEXT ")
+                .append(Math.max(1, Math.min(50, limit)))
+                .append(" ROWS ONLY");
+
+        var statement = jdbc.sql(sql.toString());
+        for (Map.Entry<String, Object> param : params.entrySet()) {
+            statement = statement.param(param.getKey(), param.getValue());
+        }
+        return statement.query((rs, rowNum) -> new DocumentSummary(
+                rs.getLong("id"),
+                rs.getString("title"),
+                rs.getString("uri"),
+                rs.getString("product"),
+                rs.getString("product_ver"),
+                rs.getString("lang"),
+                DocumentStatus.valueOf(rs.getString("status")),
+                rs.getLong("chunk_count"),
+                rs.getString("source_name")))
+                .list();
+    }
+
+    @Override
+    public long countSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT COUNT(*) FROM document d
+                JOIN source s ON s.id = d.source_id
+                WHERE 1 = 1
+                """);
+        Map<String, Object> params = new LinkedHashMap<>();
+        appendSummaryFilters(sql, params, sourceName, products, lang, status);
+
+        var statement = jdbc.sql(sql.toString());
+        for (Map.Entry<String, Object> param : params.entrySet()) {
+            statement = statement.param(param.getKey(), param.getValue());
+        }
+        Long count = statement.query(Long.class).single();
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * Shared WHERE fragments for {@link #findSummaries} and
+     * {@link #countSummaries}. Product values are bound one by one so the SQL
+     * stays portable between Derby and H2.
+     */
+    private static void appendSummaryFilters(StringBuilder sql, Map<String, Object> params,
+            String sourceName, List<String> products, String lang, DocumentStatus status) {
+        if (sourceName != null && !sourceName.isBlank()) {
+            sql.append(" AND LOWER(s.name) = LOWER(:sourceName)");
+            params.put("sourceName", sourceName.strip());
+        }
+        if (products != null) {
+            List<String> values = products.stream()
+                    .filter(product -> product != null && !product.isBlank())
+                    .map(String::strip)
+                    .distinct()
+                    .toList();
+            if (!values.isEmpty()) {
+                List<String> placeholders = new ArrayList<>();
+                for (int i = 0; i < values.size(); i++) {
+                    placeholders.add(":product" + i);
+                    params.put("product" + i, values.get(i));
+                }
+                sql.append(" AND d.product IN (").append(String.join(", ", placeholders)).append(")");
+            }
+        }
+        if (lang != null && !lang.isBlank()) {
+            sql.append(" AND LOWER(d.lang) = LOWER(:lang)");
+            params.put("lang", lang.strip());
+        }
+        if (status != null) {
+            sql.append(" AND d.status = :status");
+            params.put("status", status.name());
+        }
     }
 
     @Override

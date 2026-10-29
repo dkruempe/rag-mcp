@@ -201,6 +201,105 @@ class JdbcDocumentRepositoryTest {
                         org.assertj.core.groups.Tuple.tuple("spring-batch-docs", List.of("6.0")));
     }
 
+    @Test
+    void listsPagedDocumentSummariesWithChunkCounts() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "ibm-db2", "/documents/db2",
+                "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+
+        long alpha = activeTitled(documents, sourceId, "alpha.pdf", "Alpha", "db2-zos", "en", now);
+        long beta = activeTitled(documents, sourceId, "beta.pdf", "Beta", "db2-luw", "de", now);
+        long gamma = activeTitled(documents, sourceId, "gamma.pdf", "Gamma", "cics", "en", now);
+        addChunks(jdbc, alpha, 2);
+        addChunks(jdbc, gamma, 1);
+
+        List<org.example.kb.domain.DocumentSummary> first = documents.findSummaries(
+                null, List.of(), null, DocumentStatus.ACTIVE, 2, 0);
+
+        assertThat(first).extracting(org.example.kb.domain.DocumentSummary::title)
+                .containsExactly("Alpha", "Beta");
+        assertThat(first.get(0).chunks()).isEqualTo(2L);
+        assertThat(first.get(0).source()).isEqualTo("ibm-db2");
+        assertThat(first.get(0).product()).isEqualTo("db2-zos");
+        assertThat(first.get(0).productVersion()).isEqualTo("11.5");
+        // LEFT JOIN: a document without chunks is listed with zero, not dropped.
+        assertThat(first.get(1).id()).isEqualTo(beta);
+        assertThat(first.get(1).chunks()).isZero();
+        assertThat(documents.countSummaries(null, List.of(), null, DocumentStatus.ACTIVE))
+                .isEqualTo(3);
+
+        List<org.example.kb.domain.DocumentSummary> second = documents.findSummaries(
+                null, List.of(), null, DocumentStatus.ACTIVE, 2, 2);
+        assertThat(second).extracting(org.example.kb.domain.DocumentSummary::id)
+                .containsExactly(gamma);
+        assertThat(second.get(0).chunks()).isEqualTo(1L);
+        assertThat(documents.findSummaries(null, List.of(), null, DocumentStatus.ACTIVE, 2, 99))
+                .isEmpty();
+    }
+
+    @Test
+    void filtersSummariesBySourceProductLanguageAndStatus() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        JdbcSourceRepository sources = new JdbcSourceRepository(jdbc);
+        long db2 = sources.upsert(new SourceRecord(0L, SourceKind.PDF_DIR, "ibm-db2",
+                "/documents/db2", "IBM_COPYRIGHT", "{}", true, null));
+        long cics = sources.upsert(new SourceRecord(0L, SourceKind.PDF_DIR, "ibm-cics",
+                "/documents/cics", "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+
+        long luw = activeTitled(documents, db2, "luw.pdf", "Db2 LUW", "db2-luw", "en", now);
+        long zos = activeTitled(documents, db2, "zos.pdf", "Db2 z/OS", "db2-zos", "de", now);
+        long disabled = activeTitled(documents, db2, "disabled.pdf", "Db2 Disabled", "db2-luw", "en",
+                now);
+        documents.markDisabled(disabled, 9L, now.plusSeconds(60));
+        activeTitled(documents, cics, "cics.pdf", "CICS", "cics", "en", now);
+
+        assertThat(documents.findSummaries("IBM-DB2", List.of(), null, DocumentStatus.ACTIVE,
+                10, 0)).extracting(org.example.kb.domain.DocumentSummary::id)
+                .containsExactly(luw, zos);
+        assertThat(documents.findSummaries(null, List.of("db2-luw"), null,
+                DocumentStatus.ACTIVE, 10, 0))
+                .extracting(org.example.kb.domain.DocumentSummary::id)
+                .containsExactly(luw);
+        assertThat(documents.findSummaries(null, List.of(), "DE", DocumentStatus.ACTIVE, 10, 0))
+                .extracting(org.example.kb.domain.DocumentSummary::id)
+                .containsExactly(zos);
+        assertThat(documents.findSummaries(null, List.of(), null, DocumentStatus.DISABLED, 10, 0))
+                .extracting(org.example.kb.domain.DocumentSummary::id)
+                .containsExactly(disabled);
+        assertThat(documents.countSummaries("ibm-db2", List.of("db2-luw", "db2-zos"), "en",
+                DocumentStatus.ACTIVE)).isEqualTo(1);
+        assertThat(documents.countSummaries(null, List.of(), null, null)).isEqualTo(4);
+        assertThat(documents.findSummaries(null, List.of("cobol"), null, DocumentStatus.ACTIVE,
+                10, 0)).isEmpty();
+    }
+
+    private static long activeTitled(JdbcDocumentRepository documents, long sourceId,
+            String externalId, String title, String product, String lang, Instant now) {
+        long id = documents.createPending(document(sourceId, externalId, title, product, lang,
+                "IBM_COPYRIGHT", now));
+        documents.markActive(id, 2L, now);
+        return id;
+    }
+
+    private static void addChunks(JdbcClient jdbc, long docId, int count) {
+        long sectionId = new JdbcSectionRepository(jdbc).insert(new SectionRecord(0L, docId, null,
+                0, 1, "Section", null, 1, 1));
+        JdbcChunkRepository chunks = new JdbcChunkRepository(jdbc);
+        for (int ordinal = 1; ordinal <= count; ordinal++) {
+            chunks.insert(new ChunkRecord(0L, docId, sectionId, ordinal, "text " + ordinal, 1,
+                    "hash-" + docId + "-" + ordinal, ChunkKind.PROSE, ordinal, ordinal));
+        }
+    }
+
     private static void activeVersion(JdbcDocumentRepository documents, long sourceId,
             String externalId, String productVersion, Instant now) {
         long id = documents.createPending(

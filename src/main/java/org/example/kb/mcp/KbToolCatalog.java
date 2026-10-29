@@ -20,6 +20,8 @@ import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
+import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.DocumentSummary;
 import org.example.kb.domain.SourceSummary;
 import org.example.kb.index.IdentifierExtractor;
 import org.example.kb.search.Answerability;
@@ -103,7 +105,8 @@ public class KbToolCatalog {
 
     public List<McpServerFeatures.SyncToolSpecification> toolSpecifications() {
         List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>(
-                List.of(searchTool(), getDocumentTool(), listSourcesTool(), statsTool(), healthTool()));
+                List.of(searchTool(), getDocumentTool(), listDocumentsTool(), listSourcesTool(),
+                        statsTool(), healthTool()));
         if (ingestToolsEnabled()) {
             adminIngest.filter(AdminIngestService::isEnabled)
                     .map(this::ingestTool)
@@ -372,6 +375,136 @@ public class KbToolCatalog {
                     return success(documentText(detail.get()), documentStructured(detail.get()));
                 })
                 .build();
+    }
+
+    /**
+     * Read-only corpus browsing: document metadata only, never text. Callers
+     * use {@code doc_id} with {@link #getDocumentTool()} to read a document.
+     */
+    private McpServerFeatures.SyncToolSpecification listDocumentsTool() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("source", property("string",
+                "Optional source name from kb_list_sources, e.g. ibm-db2."));
+        properties.put("product", property("string",
+                "Optional product filter; db2 covers db2-luw and db2-zos."));
+        properties.put("lang", property("string",
+                "Optional document language, e.g. en or de."));
+        properties.put("status", new LinkedHashMap<>(Map.of(
+                "type", "string",
+                "description", "Document status filter; ALL lists every status.",
+                "enum", List.of("ACTIVE", "PENDING", "FAILED", "DISABLED", "DELETED", "ALL"),
+                "default", "ACTIVE")));
+        properties.put("limit", property("integer", "Maximum documents per page (1-50).",
+                1, 50, 20));
+        properties.put("offset", property("integer",
+                "Skip this many documents; pass next_offset from a previous response (0-5000).",
+                0, 5000, 0));
+
+        McpSchema.Tool tool = McpSchema.Tool.builder("kb_list_documents",
+                schema(properties, List.of()))
+                .title("Browse knowledge base documents")
+                .description("""
+                        List document metadata without a query, ordered by title. Filters: source
+                        name, product (db2 covers both platforms), language and status (default
+                        ACTIVE). Returns no text or snippets; use doc_id with kb_get_document to
+                        read a document. Page with offset=next_offset while truncated is true.
+                        """)
+                .annotations(readOnlyAnnotations())
+                .build();
+
+        return McpServerFeatures.SyncToolSpecification.builder()
+                .tool(tool)
+                .callHandler((exchange, request) -> {
+                    Map<String, Object> args = arguments(request);
+                    int limit = intArg(args, "limit", 20);
+                    if (limit < 1 || limit > 50) {
+                        return error("limit must be between 1 and 50");
+                    }
+                    int offset = intArg(args, "offset", 0);
+                    if (offset < 0 || offset > 5000) {
+                        return error("offset must be between 0 and 5000");
+                    }
+                    String statusArg = stringArgOrDefault(args, "status", "ACTIVE").strip();
+                    DocumentStatus status;
+                    if ("ALL".equalsIgnoreCase(statusArg)) {
+                        status = null;
+                    } else {
+                        try {
+                            status = DocumentStatus.valueOf(statusArg.toUpperCase(Locale.ROOT));
+                        } catch (IllegalArgumentException e) {
+                            return error("status must be ACTIVE, PENDING, FAILED, DISABLED, "
+                                    + "DELETED or ALL");
+                        }
+                    }
+                    String source = blankToNull(stringArg(args, "source"));
+                    String lang = blankToNull(stringArg(args, "lang"));
+                    List<String> products = ProductScope.filterValues(stringArg(args, "product"));
+
+                    long total = documents.countSummaries(source, products, lang, status);
+                    List<DocumentSummary> selected = documents.findSummaries(source, products,
+                            lang, status, limit, offset);
+                    long next = (long) offset + selected.size();
+                    // Keep the returned cursor inside the documented offset range.
+                    Integer nextOffset = next < total && next <= 5000 ? (int) next : null;
+
+                    StringBuilder text = new StringBuilder()
+                            .append(selected.size())
+                            .append(" documents\n");
+                    for (DocumentSummary document : selected) {
+                        text.append(summaryLine(document)).append("\n");
+                    }
+                    if (nextOffset != null) {
+                        text.append("Next offset: ").append(nextOffset).append("\n");
+                    }
+                    Map<String, Object> structured = new LinkedHashMap<>();
+                    structured.put("total_matches", total);
+                    structured.put("returned", selected.size());
+                    structured.put("offset", offset);
+                    structured.put("next_offset", nextOffset);
+                    structured.put("truncated", nextOffset != null);
+                    structured.put("documents", selected.stream()
+                            .map(KbToolCatalog::documentSummaryMap).toList());
+                    return success(text.toString(), structured);
+                })
+                .build();
+    }
+
+    /** One metadata line per document; carries no document text. */
+    private static String summaryLine(DocumentSummary document) {
+        StringBuilder line = new StringBuilder("- [").append(document.id()).append("] ")
+                .append(document.title()).append(" (");
+        List<String> details = new ArrayList<>();
+        if (document.product() != null && !document.product().isBlank()) {
+            String product = document.product();
+            if (document.productVersion() != null && !document.productVersion().isBlank()) {
+                product += " " + document.productVersion();
+            }
+            details.add(product);
+        }
+        details.add(document.lang());
+        details.add(document.status().name());
+        details.add(document.chunks() + " chunks");
+        details.add(document.source());
+        line.append(String.join(", ", details)).append(")");
+        return line.toString();
+    }
+
+    private static Map<String, Object> documentSummaryMap(DocumentSummary document) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("doc_id", document.id());
+        map.put("title", document.title());
+        map.put("uri", document.uri());
+        map.put("product", document.product());
+        map.put("version", document.productVersion());
+        map.put("lang", document.lang());
+        map.put("status", document.status().name());
+        map.put("chunks", document.chunks());
+        map.put("source", document.source());
+        return map;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     /**

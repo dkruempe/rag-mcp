@@ -75,7 +75,8 @@ class AdminIngestToolTest {
 
         assertThat(toolNames(catalog)).doesNotContain("kb_ingest", "kb_ingest_status");
         assertThat(toolNames(catalog)).containsExactlyInAnyOrder(
-                "kb_search", "kb_get_document", "kb_list_sources", "kb_stats", "kb_health");
+                "kb_search", "kb_get_document", "kb_list_documents", "kb_list_sources",
+                "kb_stats", "kb_health");
 
         assertThatThrownBy(() -> adminIngest.launch("db2", false, "127.0.0.1"))
                 .isInstanceOf(AdminIngestException.class)
@@ -89,7 +90,7 @@ class AdminIngestToolTest {
 
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
 
-        assertThat(catalog.toolSpecifications()).hasSize(5);
+        assertThat(catalog.toolSpecifications()).hasSize(6);
         assertThat(toolNames(catalog)).doesNotContain("kb_ingest", "kb_ingest_status");
         // The admin subsystem itself is still on; only the MCP ingest pair is gated.
         assertThat(adminIngest.isEnabled()).isTrue();
@@ -102,7 +103,7 @@ class AdminIngestToolTest {
 
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
 
-        assertThat(catalog.toolSpecifications()).hasSize(7);
+        assertThat(catalog.toolSpecifications()).hasSize(8);
         assertThat(toolNames(catalog)).contains("kb_ingest", "kb_ingest_status");
     }
 

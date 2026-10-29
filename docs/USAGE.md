@@ -356,6 +356,7 @@ keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RP
 |---|---|
 | `kb_search` | Suche mit `query`, `top_k`, `mode`, `product`, `lang`, `license_tag`, `version`, `offset`, `include_highlights` |
 | `kb_get_document` | Dokument/Abschnitt vertiefen, Zitat exakt auflösen (`chunk_id` oder `lines`), Trunkierung und Folgesektion ausweisen |
+| `kb_list_documents` | Korpus ohne Query browsen (`source`, `product`, `lang`, `status`, `limit`, `offset`); nur Metadaten, kein Text |
 | `kb_list_sources` | Quellen, Produkte und deren Versionen entdecken |
 | `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
 | `kb_health` | READY/DEGRADED/DOWN mit Gründen und nächstem Schritt, inkl. Embedding-Konsistenz |
@@ -370,6 +371,14 @@ Solange `next_offset` nicht `null` ist, gibt es weitere Treffer; dieselbe Query 
 `offset=<next_offset>` liefert die nächste Seite (maximal 200 Treffer tief, `top_k` bleibt
 1–20). `truncated` bedeutet „es gibt mehr Treffer als diese Seite“, nicht „Query war
 schlecht“.
+
+**Korpus browsen:** `kb_list_documents` listet Dokumente ohne Suchquery, sortiert nach
+Titel. Alle Filter sind optional: `source` (Name aus `kb_list_sources`), `product`
+(`db2` umfasst `db2-luw` und `db2-zos`), `lang` und `status` (Default `ACTIVE`, `ALL`
+listet jeden Status). `limit` ist 1–50, `offset` 0–5000; solange `truncated` gilt, führt
+`offset=next_offset` zur nächsten Seite. Die Antwort enthält nur Metadaten
+(`doc_id`, `title`, `uri`, `product`, `version`, `lang`, `status`, `chunks`, `source`);
+den Text liefert `kb_get_document(doc_id=...)`.
 
 **Zitat auflösen:** `kb_get_document` mit `chunk_id=<id aus dem Treffer>` (oder
 `lines=L10889-L10896`) liefert genau den zitierten Chunk, auch wenn er weit hinter dem

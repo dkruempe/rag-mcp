@@ -54,7 +54,7 @@ Der vertikale Pfad steht und ist gemessen:
   `ingest-digest`.
 - **Suche:** BM25 + HNSW (`multilingual-e5-base`, 768 dim), RRF, Heading-Vektor-Rerank,
   MMR, Produktanker; Cross-Encoder optional, standardmäßig **aus** (gemessen negativ).
-- **MCP:** `kb_search`, `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`;
+- **MCP:** `kb_search`, `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`;
   `kb_ingest` für Laufzeit-Ingestion im `serve`-JVM, standardmäßig deaktiviert.
 - **Belege:** Zeilenbereich plus bei PDFs `pages` (`from`/`to`), in der UI `S. 1764-1764`;
   Schema v3 migriert bestehende v1/v2-Datenbanken automatisch.
@@ -228,6 +228,7 @@ Ranking, Filter, Tuning und Eval: [docs/SEARCH.md](docs/SEARCH.md).
 |---|---|
 | `kb_search` | Suche mit Query, Top-K, Modus, Produkt/Sprache/Lizenz/Version; `offset`/`next_offset` für Pagination |
 | `kb_get_document` | Dokument lesen oder Zitat exakt über `chunk_id`/`lines` auflösen; meldet `truncated` und `next_section_ordinal` |
+| `kb_list_documents` | Dokument-Metadaten ohne Query browsen (`source`, `product`, `lang`, `status`, `limit`, `offset`) |
 | `kb_list_sources` | Quellen/Produkte entdecken |
 | `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
 | `kb_health` | READY/DEGRADED/DOWN, Gründe, nächster Schritt; prüft auch die Embedding-Konsistenz |
