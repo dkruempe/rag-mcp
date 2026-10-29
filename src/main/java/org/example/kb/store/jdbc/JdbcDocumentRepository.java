@@ -347,6 +347,21 @@ public class JdbcDocumentRepository implements DocumentRepository {
         return versions;
     }
 
+    @Override
+    public Map<Long, Long> countChunksBySource() {
+        Map<Long, Long> counts = new LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT d.source_id, COUNT(c.id) AS chunk_count
+                FROM chunk c JOIN document d ON d.id = c.doc_id
+                GROUP BY d.source_id
+                """)
+                .query((rs, rowNum) -> Map.entry(
+                        rs.getLong("source_id"), rs.getLong("chunk_count")))
+                .list()
+                .forEach(entry -> counts.put(entry.getKey(), entry.getValue()));
+        return counts;
+    }
+
     /**
      * Shared DISTINCT query for the filter dropdowns. {@code column} is a fixed
      * identifier supplied by the callers above, never user input; JdbcClient

@@ -21,6 +21,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Embedding-cache consistency of the runtime status: missing coverage of active chunks
  * is actionable index lag, stale cache rows left behind by re-chunking are informational
  * only, and unavailable embeddings are reported as zero without degrading the status.
+ *
+ * <p>Vectors and covered chunks are distinct: identical chunk text shares one cached
+ * vector, so fewer vectors than chunks is normal and must not look like missing
+ * coverage.</p>
  */
 class RuntimeStatusServiceTest {
 
@@ -53,16 +57,40 @@ class RuntimeStatusServiceTest {
         when(embeddings.available()).thenReturn(true);
         when(embeddings.cachedCount()).thenReturn(10L);
         when(embeddings.coveredCount()).thenReturn(10L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
 
         RuntimeStatus status = service.status();
 
         assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
         assertThat(status.reasons()).isEmpty();
         assertThat(status.details())
-                .containsEntry("embedded_chunks", 10L)
-                .containsEntry("embedded_coverage", 10L)
+                .containsEntry("embedded_vectors", 10L)
+                .containsEntry("covered_chunks", 10L)
+                .containsEntry("embedding_coverage_ratio", 1.0)
                 .containsEntry("orphaned_embeddings", 0L)
                 .containsEntry("embedding_model", "multilingual-e5-small")
+                .doesNotContainKey("embedding_lag");
+    }
+
+    @Test
+    void fewerVectorsThanChunksIsNotMissingCoverage() throws Exception {
+        // 34791 chunks, but only 34746 distinct vectors because identical chunk text
+        // shares one cache row. Coverage is still complete.
+        when(chunks.countActive()).thenReturn(34_791L);
+        when(index.stats()).thenReturn(new SearchIndex.IndexStats(34_791L, 1));
+        when(embeddings.available()).thenReturn(true);
+        when(embeddings.cachedCount()).thenReturn(34_746L);
+        when(embeddings.coveredCount()).thenReturn(34_791L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
+
+        RuntimeStatus status = service.status();
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
+        assertThat(status.reasons()).isEmpty();
+        assertThat(status.details())
+                .containsEntry("embedded_vectors", 34_746L)
+                .containsEntry("covered_chunks", 34_791L)
+                .containsEntry("embedding_coverage_ratio", 1.0)
                 .doesNotContainKey("embedding_lag");
     }
 
@@ -71,16 +99,18 @@ class RuntimeStatusServiceTest {
         when(embeddings.available()).thenReturn(true);
         when(embeddings.cachedCount()).thenReturn(8L);
         when(embeddings.coveredCount()).thenReturn(8L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
 
         RuntimeStatus status = service.status();
 
         assertThat(status.status()).isEqualTo(RuntimeStatus.Status.DEGRADED);
-        assertThat(status.reasons())
-                .containsExactly("Embedding cache is incomplete: covered=8, chunks=10");
+        assertThat(status.reasons()).containsExactly(
+                "Embedding coverage is incomplete: covered_chunks=8 of chunks=10 (coverage 0.8)");
         assertThat(status.details())
                 .containsEntry("embedding_lag", true)
-                .containsEntry("embedded_chunks", 8L)
-                .containsEntry("embedded_coverage", 8L);
+                .containsEntry("embedded_vectors", 8L)
+                .containsEntry("covered_chunks", 8L)
+                .containsEntry("embedding_coverage_ratio", 0.8);
         assertThat(status.nextStep()).contains("--kb.mode=rebuild-index");
     }
 
@@ -89,16 +119,32 @@ class RuntimeStatusServiceTest {
         when(embeddings.available()).thenReturn(true);
         when(embeddings.cachedCount()).thenReturn(98_000L);
         when(embeddings.coveredCount()).thenReturn(10L);
+        when(embeddings.orphanedCount()).thenReturn(97_990L);
 
         RuntimeStatus status = service.status();
 
         assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
         assertThat(status.reasons()).isEmpty();
         assertThat(status.details())
-                .containsEntry("embedded_chunks", 98_000L)
-                .containsEntry("embedded_coverage", 10L)
+                .containsEntry("embedded_vectors", 98_000L)
+                .containsEntry("covered_chunks", 10L)
                 .containsEntry("orphaned_embeddings", 97_990L)
                 .doesNotContainKey("embedding_lag");
+    }
+
+    @Test
+    void deprecatedAliasesKeepTheirOldMeaningForOneRelease() {
+        when(embeddings.available()).thenReturn(true);
+        when(embeddings.cachedCount()).thenReturn(9L);
+        when(embeddings.coveredCount()).thenReturn(10L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
+
+        RuntimeStatus status = service.status();
+
+        // embedded_chunks always meant cache rows/vectors, embedded_coverage chunks.
+        assertThat(status.details())
+                .containsEntry("embedded_chunks", 9L)
+                .containsEntry("embedded_coverage", 10L);
     }
 
     @Test
@@ -110,8 +156,9 @@ class RuntimeStatusServiceTest {
         assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
         assertThat(status.reasons()).isEmpty();
         assertThat(status.details())
-                .containsEntry("embedded_chunks", 0L)
-                .containsEntry("embedded_coverage", 0L)
+                .containsEntry("embedded_vectors", 0L)
+                .containsEntry("covered_chunks", 0L)
+                .containsEntry("embedding_coverage_ratio", 0.0)
                 .containsEntry("orphaned_embeddings", 0L);
     }
 }

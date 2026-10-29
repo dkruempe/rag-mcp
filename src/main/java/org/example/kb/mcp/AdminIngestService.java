@@ -135,9 +135,19 @@ public class AdminIngestService {
                 && Boolean.parseBoolean(parameters.getString("fullRescan"));
         long readCount = 0L;
         long writeCount = 0L;
+        long commitCount = 0L;
+        long readSkipCount = 0L;
+        long writeSkipCount = 0L;
+        long filterCount = 0L;
+        long failedCount = 0L;
         for (StepExecution step : execution.getStepExecutions()) {
             readCount += step.getReadCount();
             writeCount += step.getWriteCount();
+            commitCount += step.getCommitCount();
+            readSkipCount += step.getReadSkipCount();
+            writeSkipCount += step.getWriteSkipCount();
+            filterCount += step.getFilterCount();
+            failedCount += step.getFailureExceptions().size();
         }
         Instant startTime = toInstant(execution.getStartTime());
         Instant endTime = toInstant(execution.getEndTime());
@@ -146,7 +156,8 @@ public class AdminIngestService {
                 : Duration.between(startTime, endTime).toMillis();
         return new IngestStatus(execution.getId(), execution.getStatus().name(),
                 source == null || source.isBlank() ? null : source, fullRescan, startTime, endTime,
-                execution.getExitStatus().getExitCode(), readCount, writeCount, durationMs);
+                execution.getExitStatus().getExitCode(), readCount, writeCount, durationMs,
+                commitCount, readSkipCount, writeSkipCount, filterCount, failedCount);
     }
 
     /** Newest execution of the newest ingest job instance. */
@@ -216,9 +227,22 @@ public class AdminIngestService {
     public record IngestLaunch(long executionId, String status, String source) {
     }
 
-    /** Snapshot of one ingest execution. */
+    /**
+     * Snapshot of one ingest execution. The detail counters are what Spring Batch
+     * stores per {@link StepExecution}; empty steps contribute zero.
+     */
     public record IngestStatus(long executionId, String status, String source,
             boolean fullRescan, Instant startTime, Instant endTime, String exitCode,
-            long readCount, long writeCount, long durationMs) {
+            long readCount, long writeCount, long durationMs,
+            long commitCount, long readSkipCount, long writeSkipCount, long filterCount,
+            long failedCount) {
+
+        /** Compatibility constructor without the step detail counters. */
+        public IngestStatus(long executionId, String status, String source, boolean fullRescan,
+                Instant startTime, Instant endTime, String exitCode, long readCount,
+                long writeCount, long durationMs) {
+            this(executionId, status, source, fullRescan, startTime, endTime, exitCode,
+                    readCount, writeCount, durationMs, 0L, 0L, 0L, 0L, 0L);
+        }
     }
 }

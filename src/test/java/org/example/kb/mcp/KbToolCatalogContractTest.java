@@ -280,6 +280,23 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void listSourcesReportsChunksPerSource() {
+        when(documentRepository.countChunksBySource())
+                .thenReturn(Map.of(1L, 40L, 2L, 3L, 3L, 7L));
+
+        McpSchema.CallToolResult result = call("kb_list_sources", Map.of());
+
+        Map<String, Map<String, Object>> byName = sources(structured(result)).stream()
+                .map(KbToolCatalogContractTest::asMap)
+                .collect(Collectors.toMap(source -> (String) source.get("name"),
+                        source -> source));
+        assertThat(byName.get("Alpha")).containsEntry("chunks", 40L);
+        assertThat(byName.get("beta")).containsEntry("chunks", 3L);
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Alpha (HTML_DIR, 2 docs, 40 chunks, TEST");
+    }
+
+    @Test
     void searchEchoesOriginalQueryExpandedQueryFiltersAndIdentifiers() {
         when(searchService.search(any())).thenReturn(new SearchResult(
                 "SQLCODE -803", "SQLCODE -803 duplicate key", List.of(), 0, 0, false,
@@ -536,21 +553,96 @@ class KbToolCatalogContractTest {
     }
 
     @Test
-    void healthShowsEmbeddingCoverageAndStaleRows() {
+    void healthShowsVectorsCoveredChunksAndStaleRows() {
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
                 RuntimeStatus.Status.READY, List.of(), "none",
-                Map.of("chunks", 34791L, "embedded_chunks", 98360L,
-                        "embedded_coverage", 34791L, "orphaned_embeddings", 63569L)));
+                Map.of("chunks", 34791L, "embedded_vectors", 34746L,
+                        "covered_chunks", 34791L, "embedding_coverage_ratio", 1.0,
+                        "embedded_chunks", 34746L, "embedded_coverage", 34791L,
+                        "orphaned_embeddings", 63569L)));
 
         McpSchema.CallToolResult result = call("kb_health", Map.of());
 
         assertThat(result.isError()).isFalse();
         String text = ((McpSchema.TextContent) result.content().get(0)).text();
-        assertThat(text).contains("Embedding cache: 98360 rows")
-                .contains("34791/34791 chunks covered")
-                .contains("63569 stale rows");
+        assertThat(text).contains("Embedding: 34746 vectors")
+                .contains("34791/34791 covered chunks")
+                .contains("coverage 1.0")
+                .contains("63569 stale rows")
+                .doesNotContain("34746/34791 coverage");
         Map<String, Object> details = asMap(structured(result).get("details"));
-        assertThat(details).containsEntry("embedded_coverage", 34791L);
+        assertThat(details)
+                .containsEntry("embedded_vectors", 34746L)
+                .containsEntry("covered_chunks", 34791L)
+                .containsEntry("embedding_coverage_ratio", 1.0)
+                // Deprecated aliases.
+                .containsEntry("embedded_chunks", 34746L)
+                .containsEntry("embedded_coverage", 34791L);
+    }
+
+    @Test
+    void healthReportsIncompleteCoverageAsReason() {
+        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
+                RuntimeStatus.Status.DEGRADED,
+                List.of("Embedding coverage is incomplete: covered_chunks=8 of chunks=10 "
+                        + "(coverage 0.8)"),
+                "Run --kb.mode=rebuild-index",
+                Map.of("chunks", 10L, "covered_chunks", 8L,
+                        "embedding_coverage_ratio", 0.8, "embedded_vectors", 8L)));
+
+        McpSchema.CallToolResult result = call("kb_health", Map.of());
+
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("status", "DEGRADED");
+        assertThat((List<?>) structured.get("reasons"))
+                .anySatisfy(reason -> assertThat(reason.toString())
+                        .contains("covered_chunks=8 of chunks=10"));
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("8/10 covered chunks").contains("coverage 0.8");
+    }
+
+    @Test
+    void statsAggregatesDocumentsChunksEmbeddingsFailuresAndSources() {
+        when(statsService.stats()).thenReturn(new StatsService.KbStats(
+                178, 34_791, 34_791, 12, 7, Instant.EPOCH, Instant.EPOCH, 42,
+                34_746, "multilingual-e5-small", true,
+                List.of(source(1L, "Alpha"), source(3L, "zeta")),
+                3, 5, 34_791, 1.0));
+        when(documentRepository.countChunksBySource())
+                .thenReturn(Map.of(1L, 1_000L, 3L, 33_791L));
+
+        McpSchema.CallToolResult result = call("kb_stats", Map.of());
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured)
+                .containsEntry("documents", 178L)
+                .containsEntry("chunks", 34_791L)
+                .containsEntry("indexed_chunks", 34_791L)
+                .containsEntry("embedded_vectors", 34_746L)
+                .containsEntry("covered_chunks", 34_791L)
+                .containsEntry("embedding_coverage_ratio", 1.0)
+                .containsEntry("failed_documents", 3L)
+                .containsEntry("unresolved_skipped_items", 5L)
+                .containsEntry("query_count", 42L)
+                // Deprecated alias for one release.
+                .containsEntry("embedded_chunks", 34_746L);
+
+        Map<String, Map<String, Object>> byName = sources(structured).stream()
+                .map(KbToolCatalogContractTest::asMap)
+                .collect(Collectors.toMap(source -> (String) source.get("name"),
+                        source -> source));
+        assertThat(byName.get("Alpha"))
+                .containsEntry("documents", 2L)
+                .containsEntry("chunks", 1_000L);
+        assertThat(byName.get("zeta")).containsEntry("chunks", 33_791L);
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("Embedded vectors: 34746")
+                .contains("Embedding coverage: 1.0 (34791/34791 chunks)")
+                .contains("Failed documents: 3")
+                .contains("Unresolved skipped items: 5")
+                .contains("Queries logged: 42");
     }
 
     @Test
@@ -560,7 +652,8 @@ class KbToolCatalogContractTest {
         when(admin.status(null)).thenReturn(new AdminIngestService.IngestStatus(
                 77L, "COMPLETED", "ibm-zos", false,
                 Instant.parse("2026-10-24T10:00:00Z"),
-                Instant.parse("2026-10-24T10:02:00Z"), "COMPLETED", 120, 118, 120_000L));
+                Instant.parse("2026-10-24T10:02:00Z"), "COMPLETED", 120, 118, 120_000L,
+                12, 2, 1, 4, 3));
         KbToolCatalog adminCatalog = new KbToolCatalog(searchService, documentService,
                 statsService, sourceRepository, documentRepository,
                 mock(RuntimeStatusService.class), Optional.of(admin));
@@ -577,7 +670,17 @@ class KbToolCatalogContractTest {
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsEntry("execution_id", 77L)
                 .containsEntry("status", "COMPLETED")
-                .containsEntry("write_count", 118L);
+                .containsEntry("write_count", 118L)
+                .containsEntry("commit_count", 12L)
+                .containsEntry("read_skip_count", 2L)
+                .containsEntry("write_skip_count", 1L)
+                .containsEntry("filter_count", 4L)
+                .containsEntry("failed_count", 3L);
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("committed: 12")
+                .contains("Skips: read=2, write=1, filtered=4")
+                .contains("Failed items: 3");
     }
 
     @Test

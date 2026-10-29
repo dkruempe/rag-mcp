@@ -93,6 +93,19 @@ public class JdbcEmbeddingRepository implements EmbeddingRepository {
     }
 
     @Override
+    public long countOrphans(String model) {
+        Long count = jdbc.sql("""
+                SELECT COUNT(*) FROM embedding
+                WHERE model = :model
+                  AND chunk_hash NOT IN (SELECT chunk_hash FROM chunk)
+                """)
+                .param("model", model)
+                .query(Long.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+
+    @Override
     public long countCovered(String model) {
         Long count = jdbc.sql("""
                 SELECT COUNT(*) FROM chunk c

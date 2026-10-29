@@ -9,8 +9,11 @@ import java.util.Map;
 import javax.sql.DataSource;
 
 import org.example.kb.config.DatabaseBootstrap;
+import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.SectionRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.junit.jupiter.api.Test;
@@ -43,6 +46,35 @@ class JdbcDocumentRepositoryTest {
         assertThat(stored.lastModified()).isEqualTo("Fri, 23 Oct 2026 07:28:00 GMT");
         assertThat(stored.rev()).isEqualTo(2L);
         assertThat(stored.status()).isEqualTo(DocumentStatus.ACTIVE);
+    }
+
+    @Test
+    void countsChunksPerSourceWithOneGroupedQuery() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long firstSource = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.IBM_DOCS, "ibm-db2", "https://www.ibm.com/docs/en/db2",
+                "IBM_COPYRIGHT", "{}", true, null));
+        long secondSource = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "ibm-zos", "/documents/zos",
+                "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+        long docId = documents.createPending(document(firstSource, "a.pdf", "Alpha", now));
+        long sectionId = new JdbcSectionRepository(jdbc).insert(new SectionRecord(0L, docId, null,
+                0, 1, "Db2 > SQL", null, 1, 2));
+        JdbcChunkRepository chunks = new JdbcChunkRepository(jdbc);
+        chunks.insert(new ChunkRecord(0L, docId, sectionId, 1, "one", 1, "hash-1",
+                ChunkKind.PROSE, 1, 1));
+        chunks.insert(new ChunkRecord(0L, docId, sectionId, 2, "two", 1, "hash-2",
+                ChunkKind.PROSE, 2, 2));
+
+        Map<Long, Long> counts = documents.countChunksBySource();
+
+        assertThat(counts).containsEntry(firstSource, 2L);
+        // Sources without chunks are absent, not zero.
+        assertThat(counts).doesNotContainKey(secondSource);
     }
 
     @Test

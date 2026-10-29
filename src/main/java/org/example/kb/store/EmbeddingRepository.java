@@ -14,6 +14,9 @@ public interface EmbeddingRepository {
     /** Number of ACTIVE chunks that have a cached vector for this model. */
     long countCovered(String model);
 
+    /** Cached rows of this model whose chunk hash no longer exists in {@code chunk}. */
+    long countOrphans(String model);
+
     /**
      * Deletes cached vectors of this model whose chunk hash is no longer present
      * in the {@code chunk} table. Idempotent; rows of other models are untouched.

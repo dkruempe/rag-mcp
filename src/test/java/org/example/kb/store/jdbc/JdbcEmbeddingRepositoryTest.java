@@ -76,8 +76,26 @@ class JdbcEmbeddingRepositoryTest {
         assertThat(embeddings.find(orphanHash, MODEL + "#heading")).isPresent();
         assertThat(embeddings.count(MODEL)).isEqualTo(1);
 
+        assertThat(embeddings.countOrphans(MODEL)).isZero();
         assertThat(embeddings.deleteOrphans(MODEL)).isZero();
         assertThat(embeddings.count(MODEL)).isEqualTo(1);
+    }
+
+    @Test
+    void countsOnlyModelScopedOrphansWithoutDeletingThem() {
+        float[] vector = {1f, 0f, 0f};
+        embeddings.save(bodyHash, MODEL, vector);
+        embeddings.save(orphanHash, MODEL, vector);
+        embeddings.save(orphanHash, "other", vector);
+        embeddings.save(orphanHash, MODEL + "#heading", vector);
+
+        assertThat(embeddings.countOrphans(MODEL)).isEqualTo(1);
+        // Scoped by model: the other model's copy is also orphaned but not counted.
+        assertThat(embeddings.countOrphans("other")).isEqualTo(1);
+
+        // Counting is read-only; a subsequent prune still finds the row.
+        assertThat(embeddings.count(MODEL)).isEqualTo(2);
+        assertThat(embeddings.deleteOrphans(MODEL)).isEqualTo(1);
     }
 
     @Test

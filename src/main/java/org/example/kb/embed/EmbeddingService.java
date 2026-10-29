@@ -97,6 +97,15 @@ public class EmbeddingService {
     }
 
     /**
+     * Cached body vectors whose chunk hash is no longer referenced. Informational
+     * only: stale rows cost disk, not search quality, and are pruned by
+     * {@link #pruneOrphans()}.
+     */
+    public long orphanedCount() {
+        return available() ? repository.countOrphans(bodyModelId()) : 0L;
+    }
+
+    /**
      * Query embedding; empty means keyword-only fallback.
      *
      * <p>Successful non-empty vectors are kept in a bounded LRU keyed by model

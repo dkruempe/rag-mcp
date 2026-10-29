@@ -123,18 +123,27 @@ public class RuntimeStatusService {
         details.put("max_document_rev", maxRev);
         details.put("indexed_at", state.updatedAt() == null ? "" : state.updatedAt().toString());
 
-        long embeddedChunks = 0L;
-        long embeddedCoverage = 0L;
+        long embeddedVectors = 0L;
+        long coveredChunks = 0L;
+        long orphanedEmbeddings = 0L;
         boolean embeddingAvailable = embeddings.available();
         if (embeddingAvailable) {
-            embeddedChunks = embeddings.cachedCount();
-            embeddedCoverage = embeddings.coveredCount();
+            // Distinct cache rows, not chunks: identical chunk text shares one hash,
+            // so this is usually smaller than the chunk count by design.
+            embeddedVectors = embeddings.cachedCount();
+            coveredChunks = embeddings.coveredCount();
+            orphanedEmbeddings = embeddings.orphanedCount();
             String modelId = embeddings.modelId();
             details.put("embedding_model", modelId == null ? "" : modelId);
         }
-        details.put("embedded_chunks", embeddedChunks);
-        details.put("embedded_coverage", embeddedCoverage);
-        details.put("orphaned_embeddings", Math.max(0L, embeddedChunks - dbChunks));
+        details.put("embedded_vectors", embeddedVectors);
+        details.put("covered_chunks", coveredChunks);
+        details.put("embedding_coverage_ratio", coverageRatio(coveredChunks, dbChunks));
+        // Deprecated aliases, kept for one release: embedded_chunks always meant
+        // cache rows (vectors), embedded_coverage always meant covered chunks.
+        details.put("embedded_chunks", embeddedVectors);
+        details.put("embedded_coverage", coveredChunks);
+        details.put("orphaned_embeddings", orphanedEmbeddings);
 
         List<String> reasons = new ArrayList<>();
         boolean indexLag = false;
@@ -150,10 +159,11 @@ public class RuntimeStatusService {
             indexLag = true;
         }
         boolean embeddingNeedsRebuild = false;
-        if (embeddingAvailable && embeddedCoverage < dbChunks) {
+        if (embeddingAvailable && coveredChunks < dbChunks) {
             details.put("embedding_lag", true);
-            reasons.add("Embedding cache is incomplete: covered=" + embeddedCoverage
-                    + ", chunks=" + dbChunks);
+            reasons.add("Embedding coverage is incomplete: covered_chunks=" + coveredChunks
+                    + " of chunks=" + dbChunks + " (coverage "
+                    + coverageRatio(coveredChunks, dbChunks) + ")");
             embeddingNeedsRebuild = true;
         }
         boolean attention = failedDocuments > 0 || unresolvedSkipped > 0;
@@ -176,6 +186,15 @@ public class RuntimeStatusService {
             nextStep = RETRY_HINT;
         }
         return new RuntimeStatus(RuntimeStatus.Status.DEGRADED, reasons, nextStep, details);
+    }
+
+    /** Covered chunks divided by active chunks, rounded to four decimals (0..1). */
+    static double coverageRatio(long coveredChunks, long chunks) {
+        if (chunks <= 0) {
+            return coveredChunks <= 0 ? 1.0 : 0.0;
+        }
+        double ratio = Math.min(1.0, Math.max(0.0, (double) coveredChunks / chunks));
+        return Math.round(ratio * 10_000.0) / 10_000.0;
     }
 
     private static String message(Exception e) {

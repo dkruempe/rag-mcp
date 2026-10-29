@@ -272,9 +272,9 @@ public class KbToolCatalog {
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_list_sources", schema(properties, List.of()))
                 .title("List knowledge base sources")
                 .description("""
-                        List configured sources, their product scope and document counts.
-                        Each source also reports the distinct product versions of its active
-                        documents (sorted), so version drift is visible without a query.
+                        List configured sources, their product scope, document counts and chunk
+                        counts. Each source also reports the distinct product versions of its
+                        active documents (sorted), so version drift is visible without a query.
                         Results are ordered by source name and id. Pass next_cursor as cursor to
                         fetch the next page; next_cursor is null on the last page.
                         """)
@@ -298,6 +298,7 @@ public class KbToolCatalog {
                             return error("Invalid cursor");
                         }
                     }
+                    Map<Long, Long> chunksBySource = documents.countChunksBySource();
                     List<SourceSummary> all = documents.attachVersions(sources.findAllSummaries()).stream()
                             .sorted(Comparator.comparing(SourceSummary::name, String.CASE_INSENSITIVE_ORDER)
                                     .thenComparingLong(SourceSummary::id))
@@ -312,6 +313,8 @@ public class KbToolCatalog {
                         text.append("- ").append(source.name())
                                 .append(" (").append(source.kind()).append(", ")
                                 .append(source.documentCount()).append(" docs, ")
+                                .append(chunksBySource.getOrDefault(source.id(), 0L))
+                                .append(" chunks, ")
                                 .append(source.licenseTag());
                         if (!source.versions().isEmpty()) {
                             text.append(", versions: ")
@@ -323,7 +326,8 @@ public class KbToolCatalog {
                         text.append("Next cursor: ").append(nextCursor).append("\n");
                     }
                     Map<String, Object> structured = new LinkedHashMap<>();
-                    structured.put("sources", selected.stream().map(KbToolCatalog::sourceMap).toList());
+                    structured.put("sources", selected.stream()
+                            .map(source -> sourceMap(source, chunksBySource)).toList());
                     structured.put("returned", selected.size());
                     structured.put("total", all.size());
                     structured.put("next_cursor", nextCursor);
@@ -335,7 +339,12 @@ public class KbToolCatalog {
     private McpServerFeatures.SyncToolSpecification statsTool() {
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_stats", schema(new LinkedHashMap<>(), List.of()))
                 .title("Knowledge base statistics")
-                .description("Return document, chunk, index and source statistics.")
+                .description("""
+                        Return the single aggregate view of the knowledge base: documents, active
+                        chunks, indexed chunks, embedding vectors and coverage, failed documents,
+                        unresolved skipped items, logged queries and one row per source (documents,
+                        chunks, versions). Read-only; no query.
+                        """)
                 .annotations(readOnlyAnnotations())
                 .build();
 
@@ -343,31 +352,46 @@ public class KbToolCatalog {
                 .tool(tool)
                 .callHandler((exchange, request) -> {
                     StatsService.KbStats stats = statsService.stats();
+                    Map<Long, Long> chunksBySource = documents.countChunksBySource();
                     String text = """
                             Documents: %d
                             Chunks in Derby: %d
                             Chunks in Lucene: %d
+                            Embedded vectors: %d (%s, available=%s)
+                            Embedding coverage: %s (%d/%d chunks)
+                            Failed documents: %d
+                            Unresolved skipped items: %d
+                            Queries logged: %d
                             Derby revision: %d
                             Lucene generation: %d
                             Indexed at: %s
-                            Embedding cache rows: %d (%s, available=%s; coverage in kb_health)
                             Sources: %d
                             """.formatted(stats.documents(), stats.chunks(), stats.indexedChunks(),
-                            stats.derbyRev(), stats.luceneGen(), stats.indexedAt(),
-                            stats.embeddedChunks(), stats.embeddingModel(), stats.embeddingAvailable(),
-                            stats.sources().size());
+                            stats.embeddedVectors(), stats.embeddingModel(),
+                            stats.embeddingAvailable(),
+                            stats.embeddingCoverageRatio(), stats.coveredChunks(), stats.chunks(),
+                            stats.failedDocuments(), stats.unresolvedSkippedItems(),
+                            stats.queryCount(), stats.derbyRev(), stats.luceneGen(),
+                            stats.indexedAt(), stats.sources().size());
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("documents", stats.documents());
                     structured.put("chunks", stats.chunks());
                     structured.put("indexed_chunks", stats.indexedChunks());
+                    structured.put("embedded_vectors", stats.embeddedVectors());
+                    structured.put("covered_chunks", stats.coveredChunks());
+                    structured.put("embedding_coverage_ratio", stats.embeddingCoverageRatio());
+                    structured.put("failed_documents", stats.failedDocuments());
+                    structured.put("unresolved_skipped_items", stats.unresolvedSkippedItems());
+                    structured.put("query_count", stats.queryCount());
                     structured.put("derby_rev", stats.derbyRev());
                     structured.put("lucene_gen", stats.luceneGen());
                     structured.put("indexed_at", stats.indexedAt().toString());
-                    structured.put("query_count", stats.queryCount());
-                    structured.put("embedded_chunks", stats.embeddedChunks());
                     structured.put("embedding_model", stats.embeddingModel());
                     structured.put("embedding_available", stats.embeddingAvailable());
-                    structured.put("sources", stats.sources().stream().map(KbToolCatalog::sourceMap).toList());
+                    // Deprecated alias, kept for one release.
+                    structured.put("embedded_chunks", stats.embeddedVectors());
+                    structured.put("sources", stats.sources().stream()
+                            .map(source -> sourceMap(source, chunksBySource)).toList());
                     return success(text, structured);
                 })
                 .build();
@@ -378,8 +402,9 @@ public class KbToolCatalog {
                 .title("Knowledge base runtime status")
                 .description("""
                         Return whether the knowledge base is ready to answer: Derby/Lucene consistency,
-                        embedding-cache consistency, index lag, reasons and the next step.
-                        Read-only; no query.
+                        embedding coverage (covered_chunks vs chunks; distinct vectors are reported
+                        separately), index lag, reasons and the next step. Stale cache rows are
+                        informational only. Read-only; no query.
                         """)
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -508,7 +533,12 @@ public class KbToolCatalog {
                         }
                         text.append("Exit code: ").append(status.exitCode()).append("\n");
                         text.append("Read: ").append(status.readCount())
-                                .append(", written: ").append(status.writeCount()).append("\n");
+                                .append(", written: ").append(status.writeCount())
+                                .append(", committed: ").append(status.commitCount()).append("\n");
+                        text.append("Skips: read=").append(status.readSkipCount())
+                                .append(", write=").append(status.writeSkipCount())
+                                .append(", filtered=").append(status.filterCount()).append("\n");
+                        text.append("Failed items: ").append(status.failedCount()).append("\n");
                         if (status.durationMs() >= 0) {
                             text.append("Duration: ").append(status.durationMs()).append(" ms\n");
                         }
@@ -525,6 +555,11 @@ public class KbToolCatalog {
                         structured.put("read_count", status.readCount());
                         structured.put("write_count", status.writeCount());
                         structured.put("duration_ms", status.durationMs());
+                        structured.put("commit_count", status.commitCount());
+                        structured.put("read_skip_count", status.readSkipCount());
+                        structured.put("write_skip_count", status.writeSkipCount());
+                        structured.put("filter_count", status.filterCount());
+                        structured.put("failed_count", status.failedCount());
                         return success(text.toString(), structured);
                     } catch (AdminIngestException e) {
                         return error(e.getMessage());
@@ -535,22 +570,34 @@ public class KbToolCatalog {
 
     /**
      * One line that makes embedding drift visible without turning stale cache
-     * rows into a failure: rows are the cache size, coverage is what matters.
+     * rows into a failure: vectors are the cache size, covered chunks are what
+     * matters, stale rows are unused.
      */
     private static void appendEmbeddingSummary(StringBuilder text, Map<String, Object> details) {
-        Object rows = details.get("embedded_chunks");
-        if (rows == null) {
+        Object vectors = details.get("embedded_vectors");
+        if (vectors == null) {
+            // Deprecated aliases of the pre-2026-10 field names.
+            vectors = details.get("embedded_chunks");
+        }
+        if (vectors == null) {
             return;
         }
-        text.append("Embedding cache: ").append(rows).append(" rows");
-        Object covered = details.get("embedded_coverage");
+        text.append("Embedding: ").append(vectors).append(" vectors");
+        Object covered = details.get("covered_chunks");
+        if (covered == null) {
+            covered = details.get("embedded_coverage");
+        }
         Object chunks = details.get("chunks");
         if (covered != null) {
             text.append(", ").append(covered);
             if (chunks != null) {
                 text.append("/").append(chunks);
             }
-            text.append(" chunks covered");
+            text.append(" covered chunks");
+        }
+        Object ratio = details.get("embedding_coverage_ratio");
+        if (ratio != null) {
+            text.append(" (coverage ").append(ratio).append(")");
         }
         Object orphaned = details.get("orphaned_embeddings");
         if (orphaned != null) {
@@ -808,7 +855,8 @@ public class KbToolCatalog {
     private record Highlight(int start, int end, String term) {
     }
 
-    private static Map<String, Object> sourceMap(SourceSummary source) {
+    private static Map<String, Object> sourceMap(SourceSummary source,
+            Map<Long, Long> chunksBySource) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", source.id());
         map.put("name", source.name());
@@ -817,6 +865,7 @@ public class KbToolCatalog {
         map.put("license_tag", source.licenseTag());
         map.put("enabled", source.enabled());
         map.put("documents", source.documentCount());
+        map.put("chunks", chunksBySource.getOrDefault(source.id(), 0L));
         map.put("versions", source.versions());
         if (source.lastSyncAt() != null) {
             map.put("last_sync_at", source.lastSyncAt().toString());

@@ -95,6 +95,14 @@ public interface DocumentRepository {
      */
     Map<Long, List<String>> findVersionsBySource();
 
+    /**
+     * Chunk count per source ({@code chunk JOIN document GROUP BY source_id}).
+     * Sources without chunks are absent from the map.
+     */
+    default Map<Long, Long> countChunksBySource() {
+        return Map.of();
+    }
+
     /** Copies of {@code summaries} carrying their distinct product versions. */
     default List<SourceSummary> attachVersions(List<SourceSummary> summaries) {
         Map<Long, List<String>> versions = findVersionsBySource();

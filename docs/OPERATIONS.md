@@ -49,6 +49,36 @@ $KB_HOME/
   `DEGRADED` bedeutet Index-Drift; `DOWN` bedeutet Datenbank (Derby/H2) oder Lucene nicht
   erreichbar. Die Details enthalten `index_lag`, `reasons`, `derby`, `documents`, `chunks`,
   `indexed_chunks`, `derby_rev`, `max_document_rev` und `next_step`.
+
+### Embedding-Kennzahlen (seit 2026-10)
+
+`kb_health` (und `/actuator/health`) unterscheidet **Vektoren** von **abgedeckten
+Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cache-Eintrag
+(SHA-256), deshalb ist `embedded_vectors` normalerweise kleiner als `chunks`.
+
+| Feld | Bedeutung |
+|---|---|
+| `embedded_vectors` | distinkte Zeilen im Embedding-Cache (Body-Modell) |
+| `covered_chunks` | aktive Chunks, für die ein Vektor im Cache liegt |
+| `embedding_coverage_ratio` | `covered_chunks / chunks`, 0…1, auf 4 Stellen gerundet |
+| `orphaned_embeddings` | Cache-Zeilen ohne zugehörigen Chunk; nur Information, kein Fehler |
+| `embedding_lag` | wird nur gesetzt, wenn `covered_chunks < chunks` |
+
+- **Bewertung:** `DEGRADED` mit Grund `Embedding coverage is incomplete: …` nur bei
+  fehlender Abdeckung. Waisen allein (`orphaned_embeddings > 0`) lassen den Status
+  `READY`; sie kosten nur Platz und werden von `doctor`/`rebuild-index`/`batch`
+  aufgeräumt.
+- **Abgekündigt (eine Release):** `embedded_chunks` = Alias für `embedded_vectors`,
+  `embedded_coverage` = Alias für `covered_chunks`. Nicht mehr für neue Auswertungen
+  verwenden.
+- `kb_stats` ist die eine Aggregat-Sicht: `documents`, `chunks`, `indexed_chunks`,
+  `embedded_vectors`, `embedding_coverage_ratio`, `covered_chunks`, `failed_documents`,
+  `unresolved_skipped_items`, `query_count` und pro Quelle `documents`/`chunks`/`versions`.
+  `kb_list_sources` bleibt die paging-fähige Quellenliste, `kb_health` die
+  Zustandsampel.
+- `kb_ingest_status` liefert zusätzlich zu Status/Timings die Spring-Batch-Zähler
+  `read_count`, `write_count`, `commit_count`, `read_skip_count`, `write_skip_count`,
+  `filter_count`, `failed_count`, `exit_code`, `start_time` und `end_time`.
 - Dieselbe Sicht ohne HTTP:
 
   ```bash
