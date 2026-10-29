@@ -1,6 +1,7 @@
 package org.example.kb.index;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -508,6 +509,55 @@ class LuceneSearchIndexTest {
             assertThat(result.mode()).isEqualTo("hybrid");
             assertThat(result.hits()).extracting(hit -> hit.chunkId())
                     .startsWith(11L);
+        }
+    }
+
+    @Test
+    void hybridExposesUnboostedRawScoreAndHeadingBoost() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunkWithHeadingVector(10L, 1L, "LOCK TABLE statement",
+                            "Db2 > SQL Reference > LOCK TABLE",
+                            "lock table lock table acquires an exclusive lock", "db2-luw",
+                            new float[] {0f, 0f, 1f}, new float[] {0f, 1f, 0f}),
+                    chunkWithHeadingVector(11L, 1L, "Table lock overview",
+                            "Db2 > Locking > Table lock",
+                            "table lock overview for readers", "db2-luw",
+                            new float[] {0f, 0f, 1f}, new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 5, "hybrid", "db2-luw", null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            SearchHit top = result.hits().get(0);
+            // The heading match (token overlap + heading vector) multiplies the
+            // fused RRF value, so the final score is larger than its raw value.
+            assertThat(top.chunkId()).isEqualTo(11L);
+            assertThat(top.rawScore()).isNotNull().isLessThan(top.score());
+            assertThat(top.scoreBoost()).isGreaterThan(1.0);
+            assertThat(top.score())
+                    .isCloseTo(top.rawScore() * top.scoreBoost(), within(1e-9));
+        }
+    }
+
+    @Test
+    void keywordScoresCarryNoBoost() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "LOCK TABLE statement",
+                            "Db2 > SQL Reference > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive lock.", "db2-luw", 1, 2)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2-luw", null, null, 200));
+
+            assertThat(result.mode()).isEqualTo("keyword");
+            assertThat(result.hits()).isNotEmpty().allSatisfy(hit -> {
+                assertThat(hit.rawScore()).isEqualTo(hit.score());
+                assertThat(hit.scoreBoost()).isEqualTo(1.0);
+            });
         }
     }
 

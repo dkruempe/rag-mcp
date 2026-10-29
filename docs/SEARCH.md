@@ -88,6 +88,12 @@ Query
   min-max-normalisiert, `score *= 1 + 14.0 · norm`, IBM-only. Der Vektor liegt als binäres
   `StoredField` in Lucene, damit jeder Kandidat exakt bewertet wird. Der Boost ist ein
   reiner Skalar (kein zusätzlicher I/O); `KB_SEARCH_HEADING_VECTOR_BOOST` überschreibt ihn.
+- **Score-Transparenz:** Jeder Treffer trägt `score_raw` (Fusionswert **vor** den
+  Heading-Reranks) und `score_boost` (`score / score_raw`, `1.0` ohne Boost). Der
+  Heading-Vektor-Boost ist ein reiner Multiplikator (×1…15), deshalb erreichen IBM-Treffer
+  mit Heading-Match typisch 1–2, während ungebuffte Spring-Treffer bei ~0.03 bleiben. Beide
+  Werte sind RRF; verglichen wird `score_raw` **innerhalb einer Query**, nicht `score` über
+  Produkte hinweg. `keyword`/`vector` setzen `score_raw = score` und `score_boost = 1.0`.
 - **Gemischte Queries:** Beide IBM-Heading-Signale laufen nur, wenn `product` selbst ein
   IBM-Produkt ist. Ohne Produktfilter würde z. B. `Spring Batch` ein z/OS-Batch-Kapitel
   gegen Spring-Seiten pushen, die den Boost nie erhalten.
@@ -302,7 +308,13 @@ Anker und den Doc-Cap.
   nie der Chunk: Parser-, Duplikat- und Inhaltsurteile erst nach `kb_get_document`.
 - **Score:** `score` ist nur innerhalb desselben `score_kind` vergleichbar. RRF-Werte
   liegen konstruktionsbedingt bei ~0.02–0.1 (`1/(60+rank)`), BM25- und Kosinus-Werte auf
-  anderen Skalen; siehe „Fusion und Reranking".
+  anderen Skalen; siehe „Fusion und Reranking". Zusätzlich nennt jeder Treffer `score_raw`
+  (4 Nachkommastellen, Fusionswert vor dem produktbezogenen Heading-Boost) und
+  `score_boost` (2 Nachkommastellen, `score / score_raw`). Root-`score_note` weist darauf
+  hin. Beispiel aus einer Messung: `deadlock…` (db2) 1.832 und `actuator…`
+  (spring-boot) 0.033 sind dieselbe RRF-Skala — der erste Wert ist geboostet
+  (`score_boost` > 1), der zweite nicht (`score_boost` = 1.0).
+  Vergleiche daher `score_raw` innerhalb einer Query, nicht `score` über Produkte hinweg.
 - **Health:** `embedded_vectors` (distinct Cache-Zeilen), `covered_chunks`,
   `embedding_coverage_ratio`. `embedded_chunks`/`embedded_coverage` bleiben als
   veraltete Aliase. READY wird nur bei `covered_chunks == chunks` gemeldet; Waisen sind

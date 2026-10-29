@@ -470,7 +470,10 @@ public class LuceneSearchIndex implements SearchIndex {
         }
         for (Map.Entry<Long, Double> entry : fused.entrySet()) {
             Candidate candidate = byChunkId.get(entry.getKey());
-            double score = entry.getValue();
+            // Keep the unboosted fusion value: the UI/MCP expose it as score_raw
+            // so a boosted IBM hit is not mistaken for a different scale.
+            double rawScore = entry.getValue();
+            double score = rawScore;
             if (headingQuery != null && candidate != null) {
                 score = HeadingTokenRerank.adjust(score,
                         candidate.document().get(LuceneFields.PRODUCT),
@@ -521,8 +524,12 @@ public class LuceneSearchIndex implements SearchIndex {
                     ? snippets.fallback(candidate.document())
                     : snippets.extract(candidate.document(), candidate.scoreDoc(),
                             candidate.snippetQuery(), identifiers);
+            double finalScore = reranked.get(chunkId);
+            double rawScore = fused.get(chunkId);
+            double scoreBoost = rawScore > 0.0 ? finalScore / rawScore : 1.0;
             hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet,
-                    reranked.get(chunkId), bm25Ranks.get(chunkId), vectorRanks.get(chunkId)));
+                    finalScore, bm25Ranks.get(chunkId), vectorRanks.get(chunkId),
+                    rawScore, scoreBoost));
         }
         return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid",
                 evidence(evidence));
@@ -587,6 +594,13 @@ public class LuceneSearchIndex implements SearchIndex {
 
     private SearchHit toHit(Document doc, ScoreDoc scoreDoc, String snippet, double score,
             Integer keywordRank, Integer vectorRank) {
+        // Keyword/vector scores are not boosted, so the final value is also the
+        // raw value.
+        return toHit(doc, scoreDoc, snippet, score, keywordRank, vectorRank, score, 1.0);
+    }
+
+    private SearchHit toHit(Document doc, ScoreDoc scoreDoc, String snippet, double score,
+            Integer keywordRank, Integer vectorRank, double rawScore, double scoreBoost) {
         return new SearchHit(
                 Long.parseLong(doc.get(LuceneFields.ID)),
                 Long.parseLong(doc.get(LuceneFields.DOC_ID)),
@@ -607,7 +621,9 @@ public class LuceneSearchIndex implements SearchIndex {
                 keywordRank,
                 vectorRank,
                 doc.get(LuceneFields.CHUNK_KIND),
-                intOrNull(doc, LuceneFields.SECTION_ORDINAL));
+                intOrNull(doc, LuceneFields.SECTION_ORDINAL),
+                rawScore,
+                scoreBoost);
     }
 
     /** Number of query content tokens that also occur in the passage body. */

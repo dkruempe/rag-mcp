@@ -141,7 +141,7 @@ class KbToolCatalogContractTest {
                 "requested_mode", "mode", "filters", "matched_identifiers", "hits",
                 "total_matches", "candidate_matches", "returned", "truncated", "retrieved_at",
                 "snippets_are_excerpts", "answerability_method", "index_generation",
-                "indexed_at");
+                "indexed_at", "score_note");
         assertThat(structured).containsEntry("snippets_are_excerpts", true);
         assertThat(structured).containsEntry("answerability_method", "term_coverage_v1");
         assertThat(structured).containsEntry("index_generation", 0L);
@@ -169,9 +169,11 @@ class KbToolCatalogContractTest {
         Map<String, Object> first = asMap(hits.get(0));
         assertThat(first).containsKeys("id", "doc_id", "title", "uri", "score", "snippet",
                 "heading_path", "lines", "pages", "citation", "highlight_spans",
-                "chunk_kind", "section_ordinal");
+                "chunk_kind", "section_ordinal", "score_raw", "score_boost");
         assertThat(first).containsEntry("chunk_kind", "table");
         assertThat(first).containsEntry("section_ordinal", 4);
+        // The compat fixture carries no boost: raw equals final.
+        assertThat(first).containsEntry("score_raw", 0.5).containsEntry("score_boost", 1.0);
         // Keyword scores are BM25; no cosine inversion is applied.
         assertThat(first).containsEntry("score_kind", "bm25").doesNotContainKey("similarity");
         assertThat(first.get("doc_id")).isEqualTo(42L);
@@ -538,6 +540,26 @@ class KbToolCatalogContractTest {
         Map<String, Object> hit = asMap(((List<?>) structured.get("hits")).get(0));
 
         assertThat(hit).containsEntry("keyword_rank", 2).containsEntry("vector_rank", null);
+    }
+
+    @Test
+    void exposesPerHitRawScoreAndBoost() {
+        SearchHit boosted = new SearchHit(101L, 42L, "LOCK TABLE", "https://example.test/lock",
+                "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL",
+                1.5, SNIPPET, 42, 58, null, null, 1, 1, "prose", 0, 0.05, 30.0);
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(boosted), 1, 1, false, 0, "hybrid",
+                Instant.parse("2026-10-24T10:00:00Z"), 1));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "hybrid")));
+        Map<String, Object> hit = asMap(((List<?>) structured.get("hits")).get(0));
+
+        assertThat(structured).containsEntry("score_note",
+                "score is boosted per product (IBM heading boost); compare score_raw within one query");
+        assertThat(hit).containsEntry("score", 1.5)
+                .containsEntry("score_raw", 0.05)
+                .containsEntry("score_boost", 30.0);
     }
 
     @Test

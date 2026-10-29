@@ -24,11 +24,37 @@ public record SearchHit(
         /** Lower-case chunk shape ({@code prose}, {@code code}, {@code table}, {@code list}). */
         String chunkKind,
         /** 0-based ordinal of the owning section; null when the chunk has no section. */
-        Integer sectionOrdinal) {
+        Integer sectionOrdinal,
+        /**
+         * Pre-boost fusion value. In hybrid mode this is the RRF score before the
+         * heading reranks; for keyword/vector hits it equals {@link #score}. Null
+         * only for hits built by callers that predate the field.
+         */
+        Double rawScore,
+        /**
+         * Effective multiplier that produced {@link #score}: {@code score / rawScore},
+         * 1.0 when no boost was applied.
+         */
+        double scoreBoost) {
+
+    /**
+     * Compatibility constructor for callers that only carry chunk provenance
+     * (no raw score/boost): the score stands for both, unboosted.
+     */
+    public SearchHit(long chunkId, long docId, String title, String uri, String product,
+            String productVersion, String sourceKind, String licenseTag, String lang,
+            String headingPath, double score, String snippet, int lineStart, int lineEnd,
+            Integer pageFrom, Integer pageTo, Integer keywordRank, Integer vectorRank,
+            String chunkKind, Integer sectionOrdinal) {
+        this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
+                headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, keywordRank,
+                vectorRank, chunkKind, sectionOrdinal, score, 1.0);
+    }
 
     /**
      * Compatibility constructor for hits that do not carry fusion provenance
-     * (keyword-only/vector-only callers and older code).
+     * (keyword-only/vector-only callers and older code). The score is its own
+     * raw value and carries no boost.
      */
     public SearchHit(long chunkId, long docId, String title, String uri, String product,
             String productVersion, String sourceKind, String licenseTag, String lang,
@@ -36,7 +62,7 @@ public record SearchHit(
             Integer pageFrom, Integer pageTo, Integer keywordRank, Integer vectorRank) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
                 headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, keywordRank,
-                vectorRank, null, null);
+                vectorRank, null, null, score, 1.0);
     }
 
     /**
@@ -49,7 +75,7 @@ public record SearchHit(
             Integer pageFrom, Integer pageTo) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
                 headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, null, null,
-                null, null);
+                null, null, score, 1.0);
     }
 
     /** Compatibility constructor for hits without page information. */
@@ -57,7 +83,13 @@ public record SearchHit(
             String productVersion, String sourceKind, String licenseTag, String lang,
             String headingPath, double score, String snippet, int lineStart, int lineEnd) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
-                headingPath, score, snippet, lineStart, lineEnd, null, null, null, null, null, null);
+                headingPath, score, snippet, lineStart, lineEnd, null, null, null, null, null, null,
+                score, 1.0);
+    }
+
+    /** Raw score for display: the pre-boost value, or the final score when unknown. */
+    public double effectiveRawScore() {
+        return rawScore == null ? score : rawScore;
     }
 
     /** Stable, verifiable citation token: [docId:Lx-Ly]. */

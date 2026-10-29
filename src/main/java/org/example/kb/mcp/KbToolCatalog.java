@@ -1018,6 +1018,10 @@ public class KbToolCatalog {
         root.put("requested_mode", request.mode());
         root.put("mode", result.mode());
         root.put("score_kind", scoreKind(result.mode()));
+        // Product-scoped heading boosts multiply the RRF value; say it once at
+        // the root instead of repeating it on every hit.
+        root.put("score_note",
+                "score is boosted per product (IBM heading boost); compare score_raw within one query");
         // A snippet is a bounded excerpt of the chunk body, never the full
         // chunk. State it explicitly so callers do not judge parser quality,
         // duplication or content from the snippet alone.
@@ -1101,6 +1105,16 @@ public class KbToolCatalog {
         return Math.round(value * 1000.0) / 1000.0;
     }
 
+    /** Four decimals keep the ~0.02–0.1 RRF band readable. */
+    private static double round4(double value) {
+        return Math.round(value * 10000.0) / 10000.0;
+    }
+
+    /** Two decimals: the heading boost is a coarse multiplier. */
+    private static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
     private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights,
             String mode) {
         Map<String, Object> map = new LinkedHashMap<>();
@@ -1117,6 +1131,11 @@ public class KbToolCatalog {
         String scoreKind = scoreKind(mode);
         map.put("score", hit.score());
         map.put("score_kind", scoreKind);
+        // The heading boost multiplies the fused RRF value (IBM only), so a
+        // final score of 1.8 and an unboosted 0.03 are not different scales.
+        // score_raw is comparable within one query; score_boost explains the gap.
+        map.put("score_raw", round4(hit.effectiveRawScore()));
+        map.put("score_boost", round2(hit.scoreBoost()));
         if (SCORE_KIND_VECTOR.equals(scoreKind)) {
             // Lucene reports COSINE similarity as (1 + cos) / 2, so 0.92 is a
             // cosine of 0.84, not 0.92. Expose the inverted value explicitly.
