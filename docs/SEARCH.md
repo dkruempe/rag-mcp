@@ -786,3 +786,21 @@ solange kein Modell das Budget hält.
    p95-Risiko > 150 ms).
 5. Spring-MRR zurück auf 0,933: eigenes Embedding oder Dual-Vektor-Index; derzeit bewusst
    offen.
+
+## Messinvarianten (2026-10-29)
+
+Audit und Reproduktionen: `docs/AUDIT-2026-10-29-KB-MCP.md`. Diese Eigenschaften
+sind jetzt Test-verankert und dürfen nicht wieder aufgeweicht werden:
+
+1. `total_matches` ist unabhängig von `top_k` und `offset`: fester BM25-Kandidatenpool
+   (60 = historisches 6×-Fenster bei `top_k=10`, per `bm25-top-k` nur anhebbar) und
+   feste KNN-Breite (`vector-top-k`). Ranking-Parität: IBM-Hybrid 0,988/0,858.
+2. Ein Produktfilter kann `total_matches` erhöhen, weil der Per-Dokument-Cap
+   produktabhängig ist (`max-chunks-per-doc-by-product`) — dokumentiert, kein Bug.
+3. Das Answerability-Fenster ist auf die ersten fünf *reachable* Chunks fixiert;
+   `confidence` und `answerable` dürfen nicht mit `top_k`, `offset` oder `mode` kippen.
+4. `include_neighbors` liefert höchstens zwei Chunks vor und zwei nach dem Fokus und
+   beschriftet jeden Nachbarn mit seiner eigenen Sektion.
+5. Ein abgeschnittener Section-Read setzt `next_chunk_id`.
+6. `embedding_coverage_ratio = covered_chunks / chunks`; `embedded_vectors` sind
+   distinkte Vektoren (Content-Hash-Dedup), `dedup_factor = covered/vectors ≥ 1`.

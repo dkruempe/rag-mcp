@@ -457,6 +457,100 @@ class DocumentServiceTest {
     }
 
     @Test
+    void neighbourWindowIsBounded() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 200);
+        List<ChunkRecord> sectionChunks = new ArrayList<>();
+        for (int ordinal = 1; ordinal <= 20; ordinal++) {
+            sectionChunks.add(chunk(100L + ordinal, 1, 10L, ordinal, "body " + ordinal,
+                    ordinal * 10, ordinal * 10 + 8));
+        }
+        ChunkRecord focus = sectionChunks.get(9);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(sectionChunks);
+        when(chunks.findById(focus.id())).thenReturn(Optional.of(focus));
+
+        DocumentRead read = service.read(1L, null, focus.id(), null, null, 20000, true)
+                .orElseThrow();
+
+        assertThat(read.focusChunk()).isEqualTo(focus);
+        assertThat(read.sections()).singleElement().satisfies(detail -> {
+            assertThat(detail.chunks()).hasSizeLessThanOrEqualTo(5);
+            assertThat(detail.chunks()).allSatisfy(candidate ->
+                    assertThat(Math.abs(candidate.ordinal() - focus.ordinal()))
+                            .isLessThanOrEqualTo(2));
+        });
+        assertThat(read.returnedChunks()).isLessThanOrEqualTo(5);
+        assertThat(read.truncated()).isFalse();
+    }
+
+    @Test
+    void neighboursKeepTheirOwnSection() {
+        DocumentRecord document = document(1);
+        SectionRecord first = new SectionRecord(10, 1, null, 1, 1, "First", "first", 1, 20);
+        SectionRecord second = new SectionRecord(11, 1, null, 2, 1, "Second", "second", 21, 40);
+        SectionRecord third = new SectionRecord(12, 1, null, 3, 1, "Third", "third", 41, 60);
+        ChunkRecord firstA = chunk(100, 1, 10L, 1, "first a", 1, 9);
+        ChunkRecord firstB = chunk(101, 1, 10L, 2, "first b", 10, 19);
+        ChunkRecord secondA = chunk(102, 1, 11L, 3, "second a", 21, 29);
+        ChunkRecord focus = chunk(103, 1, 11L, 4, "second b", 30, 39);
+        ChunkRecord thirdA = chunk(104, 1, 12L, 5, "third a", 41, 49);
+        ChunkRecord thirdB = chunk(105, 1, 12L, 6, "third b", 50, 59);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(first, second, third));
+        when(chunks.findByDocId(1L)).thenReturn(
+                List.of(firstA, firstB, secondA, focus, thirdA, thirdB));
+        when(chunks.findById(focus.id())).thenReturn(Optional.of(focus));
+
+        DocumentRead read = service.read(1L, null, focus.id(), null, null, 20000, true)
+                .orElseThrow();
+
+        assertThat(read.sections()).hasSize(3);
+        assertThat(read.sections()).extracting(detail -> detail.section().ordinal())
+                .containsExactly(1, 2, 3);
+        assertThat(read.sections().get(0).chunks()).containsExactly(firstB);
+        assertThat(read.sections().get(1).section()).isEqualTo(second);
+        assertThat(read.sections().get(1).chunks()).containsExactly(secondA, focus);
+        assertThat(read.sections().get(2).chunks()).containsExactly(thirdA, thirdB);
+        assertThat(read.standaloneChunks()).isEmpty();
+    }
+
+    @Test
+    void sectionTruncationHasContinuation() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 90);
+        List<ChunkRecord> sectionChunks = new ArrayList<>();
+        for (int ordinal = 1; ordinal <= 10; ordinal++) {
+            sectionChunks.add(chunk(100L + ordinal, 1, 10L, ordinal, "a".repeat(400),
+                    ordinal * 10, ordinal * 10 + 8));
+        }
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(sectionChunks);
+
+        DocumentRead read = service.read(1L, 1, null, null, null, 250, false).orElseThrow();
+
+        assertThat(read.truncated()).isTrue();
+        assertThat(read.nextChunkId()).isNotNull();
+        List<Long> returned = read.sections().stream()
+                .flatMap(detail -> detail.chunks().stream())
+                .map(ChunkRecord::id)
+                .toList();
+        assertThat(returned).doesNotContain(read.nextChunkId());
+        assertThat(read.returnedChunks()).isLessThan(sectionChunks.size());
+
+        when(chunks.findById(read.nextChunkId())).thenReturn(Optional.of(sectionChunks.get(3)));
+        DocumentRead chained = service.read(1L, 1, read.nextChunkId(), null, null, 250, false)
+                .orElseThrow();
+
+        assertThat(chained.focusChunk().id()).isEqualTo(read.nextChunkId());
+    }
+
+    @Test
     void getStillFallsBackForAnUnknownSectionOrdinal() {
         DocumentRecord document = document(1);
         SectionRecord first = new SectionRecord(10, 1, null, 1, 1, "First", "first", 1, 1);

@@ -779,6 +779,103 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void totalMatchesIsIndependentOfTopKAndOffset() throws Exception {
+        try (LuceneSearchIndex index = index(1.0, 0.0)) {
+            List<IndexedChunk> chunks = new ArrayList<>();
+            long chunkId = 300L;
+            for (long docId = 1; docId <= 8; docId++) {
+                for (int part = 0; part < 3; part++) {
+                    chunks.add(chunk(chunkId++, docId, "Alpha", "Manual > Alpha",
+                            "alpha beta gamma", "demo", 1, 2, new float[] {1f, 0f, 0f}));
+                }
+            }
+            index.indexChunks(chunks);
+            index.commitAndRefresh();
+
+            // 24 candidates, cap 2 over 8 documents => 16 reachable. The fixed
+            // candidate pool is larger than every requested window here.
+            long keywordTotal = -1;
+            long keywordCandidates = -1;
+            long hybridTotal = -1;
+            long hybridCandidates = -1;
+            for (int topK : new int[] {1, 5, 20}) {
+                for (int offset : new int[] {0, 5}) {
+                    String where = "topK=" + topK + ", offset=" + offset;
+                    var keyword = index.search(new SearchRequest(
+                            "alpha", topK, "keyword", null, null, null, 200, offset, null));
+                    var hybrid = index.search(new SearchRequest(
+                            "alpha", topK, "hybrid", null, null, null, 200, offset, null),
+                            new float[] {1f, 0f, 0f});
+
+                    if (keywordTotal < 0) {
+                        keywordTotal = keyword.totalMatches();
+                        keywordCandidates = keyword.candidateMatches();
+                        hybridTotal = hybrid.totalMatches();
+                        hybridCandidates = hybrid.candidateMatches();
+                        assertThat(keywordTotal).isEqualTo(16);
+                        assertThat(keywordCandidates).isEqualTo(24);
+                        assertThat(hybridTotal).isEqualTo(16);
+                        assertThat(hybridCandidates).isEqualTo(24);
+                    }
+                    assertThat(keyword.totalMatches()).as("keyword total at %s", where)
+                            .isEqualTo(keywordTotal);
+                    assertThat(keyword.candidateMatches()).as("keyword candidates at %s", where)
+                            .isEqualTo(keywordCandidates);
+                    assertThat(hybrid.totalMatches()).as("hybrid total at %s", where)
+                            .isEqualTo(hybridTotal);
+                    assertThat(hybrid.candidateMatches()).as("hybrid candidates at %s", where)
+                            .isEqualTo(hybridCandidates);
+                }
+            }
+        }
+    }
+
+    @Test
+    void evidenceWindowIsIndependentOfTopK() throws Exception {
+        try (LuceneSearchIndex index = index(1.0, 0.0)) {
+            List<IndexedChunk> chunks = new ArrayList<>();
+            long chunkId = 400L;
+            for (long docId = 1; docId <= 3; docId++) {
+                for (int part = 0; part < 3; part++) {
+                    chunks.add(chunk(chunkId, docId, "Alpha", "Manual > Alpha",
+                            "alpha beta gamma chunk " + chunkId, "demo", 1, 2,
+                            new float[] {1f, 0f, 0f}));
+                    chunkId++;
+                }
+            }
+            index.indexChunks(chunks);
+            index.commitAndRefresh();
+
+            // 9 candidates, cap 2 over 3 documents => 6 reachable, so the first
+            // five hits are always available to the answerability gate.
+            for (String mode : new String[] {"keyword", "vector", "hybrid"}) {
+                var narrow = index.search(new SearchRequest(
+                        "alpha", 1, mode, null, null, null, 200), new float[] {1f, 0f, 0f});
+                var wide = index.search(new SearchRequest(
+                        "alpha", 10, mode, null, null, null, 200), new float[] {1f, 0f, 0f});
+
+                assertThat(narrow.totalMatches()).as("%s total", mode).isEqualTo(6);
+                assertThat(wide.totalMatches()).as("%s total", mode).isEqualTo(6);
+                assertThat(narrow.evidence()).as("%s evidence", mode).isNotNull();
+                assertThat(wide.evidence()).as("%s evidence", mode).isNotNull();
+                assertThat(narrow.evidence().window()).as("%s window", mode)
+                        .isEqualTo(wide.evidence().window());
+                assertThat(narrow.evidence().topHit()).as("%s focus", mode)
+                        .isEqualTo(wide.evidence().topHit());
+                // top_k=1 only materialises one hit, but the gate still sees five.
+                assertThat(narrow.hits()).as("%s page", mode).hasSize(1);
+                assertThat(narrow.evidence().window().split("\n", -1))
+                        .as("%s evidence bodies", mode).hasSize(5);
+                // The focus is the rank-1 chunk, not a body from the page tail.
+                assertThat(narrow.evidence().topHit())
+                        .as("%s rank-1 focus", mode)
+                        .isEqualTo("alpha beta gamma chunk "
+                                + narrow.hits().get(0).chunkId());
+            }
+        }
+    }
+
+    @Test
     void pagingIsStableAndNonOverlapping() throws Exception {
         try (LuceneSearchIndex index = index(1.0, 0.0)) {
             List<IndexedChunk> chunks = new ArrayList<>();

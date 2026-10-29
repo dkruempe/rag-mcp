@@ -880,6 +880,7 @@ class KbToolCatalogContractTest {
                 RuntimeStatus.Status.READY, List.of(), "none",
                 Map.of("chunks", 34791L, "embedded_vectors", 34746L,
                         "covered_chunks", 34791L, "embedding_coverage_ratio", 1.0,
+                        "dedup_factor", 1.001,
                         "embedded_chunks", 34746L, "embedded_coverage", 34791L,
                         "orphaned_embeddings", 63569L)));
 
@@ -887,7 +888,7 @@ class KbToolCatalogContractTest {
 
         assertThat(result.isError()).isFalse();
         String text = ((McpSchema.TextContent) result.content().get(0)).text();
-        assertThat(text).contains("Embedding: 34746 vectors")
+        assertThat(text).contains("Embedding: 34746 distinct vectors")
                 .contains("34791/34791 covered chunks")
                 .contains("coverage 1.0")
                 .contains("63569 stale rows")
@@ -897,6 +898,7 @@ class KbToolCatalogContractTest {
                 .containsEntry("embedded_vectors", 34746L)
                 .containsEntry("covered_chunks", 34791L)
                 .containsEntry("embedding_coverage_ratio", 1.0)
+                .containsEntry("dedup_factor", 1.001)
                 // Deprecated aliases.
                 .containsEntry("embedded_chunks", 34746L)
                 .containsEntry("embedded_coverage", 34791L);
@@ -960,8 +962,8 @@ class KbToolCatalogContractTest {
         assertThat(byName.get("zeta")).containsEntry("chunks", 33_791L);
 
         String text = ((McpSchema.TextContent) result.content().get(0)).text();
-        assertThat(text).contains("Embedded vectors: 34746")
-                .contains("Embedding coverage: 1.0 (34791/34791 chunks)")
+        assertThat(text).contains("Distinct embedding vectors: 34746")
+                .contains("Embedding coverage: 1.0 (34791/34791 chunks, 1.001 chunks per vector)")
                 .contains("Failed documents: 3")
                 .contains("Unresolved skipped items: 5")
                 .contains("Queries logged: 42");

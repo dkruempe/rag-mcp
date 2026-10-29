@@ -183,9 +183,12 @@ public class KbToolCatalog {
                         before citing them — usually the query needs the English technical term or a
                         product filter. Start with one focused
                         query; only call this tool again with a refined query if the first result set
-                        is insufficient. When total_matches exceeds returned, page with
-                        offset=next_offset instead of rephrasing. Use kb_get_document with chunk_id to
-                        read the exact passage behind a citation.
+                        is insufficient. total_matches counts hits reachable within a fixed candidate
+                        pool after the per-document cap; it is independent of top_k and offset, and a
+                        product filter can raise it because the per-document cap differs. When
+                        total_matches exceeds returned, page with offset=next_offset instead of
+                        rephrasing. Use kb_get_document with chunk_id to read the exact passage behind
+                        a citation.
 
                         Snippets are verbatim excerpts, not the chunk. Do not judge parser quality,
                         duplication or full chunk content from a snippet; call kb_get_document with
@@ -365,12 +368,13 @@ public class KbToolCatalog {
                         + "return an unknown_section error. Sections without chunks are reported "
                         + "with empty=true; the default read skips them."));
         properties.put("include_neighbors", property("boolean",
-                "With chunk_id/lines: also return adjacent chunks of the same document in "
-                        + "ordinal order, interleaved before and after the focus chunk, while the "
-                        + "token budget allows. Defaults to true for chunk/lines reads and to "
-                        + "false for section reads; pass false to get the bare cited chunk. When "
-                        + "the budget truncates the window, next_chunk_id names the first omitted "
-                        + "chunk after the focus (or the first omitted chunk when none follows)."));
+                "With chunk_id/lines: also return up to two chunks before and two after the "
+                        + "focus chunk in ordinal order, interleaved, while the token budget "
+                        + "allows. Defaults to true for chunk/lines reads and to false for section "
+                        + "reads; pass false to get the bare cited chunk. Neighbours keep their own "
+                        + "section headings. When the budget truncates the window, next_chunk_id "
+                        + "names the first omitted chunk after the focus (or the first omitted "
+                        + "chunk when none follows)."));
         properties.put("max_tokens", property("integer", "Text budget for the returned document.", 100, 20000, 2000));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
@@ -382,9 +386,10 @@ public class KbToolCatalog {
                         snippets are only excerpts and must not be used for those claims. %s
                         Pass chunk_id (or lines) from a kb_search hit to get the exact passage behind a
                         citation, even when it sits far beyond the token budget.
-                        Chunk reads include the cited chunk plus adjacent chunks by default
-                        (include_neighbors=false returns the bare chunk); the focus chunk is always
-                        returned, neighbours only while the token budget allows.
+                        Chunk reads include the cited chunk plus up to two neighbours before and
+                        two after by default (include_neighbors=false returns the bare chunk); the
+                        focus chunk is always returned, neighbours only while the token budget
+                        allows. Each neighbour is reported under its own section heading.
                         The response always states whether the text was truncated. Section reads name
                         the next section (next_section_ordinal); chunk reads name the next chunk
                         (next_chunk_id) when the budget cut the window — continue with
@@ -674,8 +679,8 @@ public class KbToolCatalog {
                             Documents: %d
                             Chunks in Derby: %d
                             Chunks in Lucene: %d
-                            Embedded vectors: %d (%s, available=%s)
-                            Embedding coverage: %s (%d/%d chunks)
+                            Distinct embedding vectors: %d (%s, available=%s)
+                            Embedding coverage: %s (%d/%d chunks, %s chunks per vector)
                             Failed documents: %d
                             Unresolved skipped items: %d
                             Queries logged: %d
@@ -687,6 +692,7 @@ public class KbToolCatalog {
                             stats.embeddedVectors(), stats.embeddingModel(),
                             stats.embeddingAvailable(),
                             stats.embeddingCoverageRatio(), stats.coveredChunks(), stats.chunks(),
+                            formatDedup(dedupFactor(stats.coveredChunks(), stats.embeddedVectors())),
                             stats.failedDocuments(), stats.unresolvedSkippedItems(),
                             stats.queryCount(), stats.derbyRev(), stats.luceneGen(),
                             stats.indexedAt(), stats.sources().size());
@@ -697,6 +703,8 @@ public class KbToolCatalog {
                     structured.put("embedded_vectors", stats.embeddedVectors());
                     structured.put("covered_chunks", stats.coveredChunks());
                     structured.put("embedding_coverage_ratio", stats.embeddingCoverageRatio());
+                    structured.put("dedup_factor",
+                            dedupFactor(stats.coveredChunks(), stats.embeddedVectors()));
                     structured.put("failed_documents", stats.failedDocuments());
                     structured.put("unresolved_skipped_items", stats.unresolvedSkippedItems());
                     structured.put("query_count", stats.queryCount());
@@ -901,7 +909,11 @@ public class KbToolCatalog {
         if (vectors == null) {
             return;
         }
-        text.append("Embedding: ").append(vectors).append(" vectors");
+        text.append("Embedding: ").append(vectors).append(" distinct vectors");
+        Object dedup = details.get("dedup_factor");
+        if (dedup instanceof Number factor && factor.doubleValue() > 1.0) {
+            text.append(" (").append(factor).append(" chunks per vector)");
+        }
         Object covered = details.get("covered_chunks");
         if (covered == null) {
             covered = details.get("embedded_coverage");
@@ -923,6 +935,23 @@ public class KbToolCatalog {
             text.append(", ").append(orphaned).append(" stale rows");
         }
         text.append("\n");
+    }
+
+    /**
+     * Covered chunks per distinct vector. Identical chunk text shares one
+     * content-hashed cache row, so a value above 1.0 is deduplication, never a
+     * coverage gap; coverage itself is {@code covered_chunks / chunks}.
+     */
+    /** Locale-independent rendering; the MCP text must not become "1,001". */
+    private static String formatDedup(double factor) {
+        return String.format(java.util.Locale.ROOT, "%.3f", factor);
+    }
+
+    static double dedupFactor(long coveredChunks, long embeddedVectors) {
+        if (embeddedVectors <= 0) {
+            return coveredChunks <= 0 ? 1.0 : (double) coveredChunks;
+        }
+        return Math.round((double) coveredChunks / embeddedVectors * 1000.0) / 1000.0;
     }
 
     private static String remoteAddress(McpSyncServerExchange exchange) {

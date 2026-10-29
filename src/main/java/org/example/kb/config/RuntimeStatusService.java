@@ -139,6 +139,10 @@ public class RuntimeStatusService {
         details.put("embedded_vectors", embeddedVectors);
         details.put("covered_chunks", coveredChunks);
         details.put("embedding_coverage_ratio", coverageRatio(coveredChunks, dbChunks));
+        // Chunks per distinct vector: identical chunk text shares one cache row
+        // (primary key is chunk_hash + model), so embedded_vectors is normally
+        // smaller than covered_chunks by design, not a coverage gap.
+        details.put("dedup_factor", dedupFactor(coveredChunks, embeddedVectors));
         // Deprecated aliases, kept for one release: embedded_chunks always meant
         // cache rows (vectors), embedded_coverage always meant covered chunks.
         details.put("embedded_chunks", embeddedVectors);
@@ -189,6 +193,14 @@ public class RuntimeStatusService {
     }
 
     /** Covered chunks divided by active chunks, rounded to four decimals (0..1). */
+    /** Covered chunks per distinct vector; 1.0 when there is nothing to dedupe. */
+    static double dedupFactor(long coveredChunks, long embeddedVectors) {
+        if (embeddedVectors <= 0) {
+            return coveredChunks <= 0 ? 1.0 : (double) coveredChunks;
+        }
+        return Math.round((double) coveredChunks / embeddedVectors * 1000.0) / 1000.0;
+    }
+
     static double coverageRatio(long coveredChunks, long chunks) {
         if (chunks <= 0) {
             return coveredChunks <= 0 ? 1.0 : 0.0;

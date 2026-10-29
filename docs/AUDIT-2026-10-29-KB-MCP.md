@@ -1,0 +1,189 @@
+# KB MCP audit — 2026-10-29
+
+Two independent black-box evaluations of the `kb.intern` MCP produced 12 defect
+claims. All were re-tested against source and the live instance. Six hold, four
+are false, two are misdiagnosed. This document records the verified result, the
+root causes and the invariants that should have caught them.
+
+## Method
+
+- Live MCP (`kb.intern`), 178 documents (176 ACTIVE, 2 DELETED), 35 371 chunks,
+  `multilingual-e5-base`, Lucene generation 121.
+- Each claim was reproduced or falsified, then traced to the code path.
+- Claims that could not be reproduced are listed as rejected, not as "unclear".
+- No claim in this document rests on a single call unless it is deterministic
+  (verified by repetition).
+
+## Environment facts (verified)
+
+| Fact | Value | Note |
+|---|---|---|
+| Documents | 178 total, 176 ACTIVE, 2 DELETED | `stats.documents` counts DELETED |
+| Chunks | 35 371 | Derby = Lucene |
+| Distinct vectors | 35 326 | 45 chunks share identical text (content-hash dedup) |
+| `embedding_coverage_ratio` | 1.0 | correct: `covered_chunks / chunks` |
+| Embedding table key | `(chunk_hash, model)` | `schema.sql:78` |
+| `platform_ambiguous` | fires only for `product=db2` alias | `KbToolCatalog.platformAmbiguous` |
+
+## Verified defects
+
+### D1 — `total_matches` is a function of `top_k` and `offset`
+
+```
+buffer pool          k=5 → 11   k=20 → 12
+buffer pool + db2    k=5 → 15   k=20 → 16
+the                  offset 0 → 37   offset 180 → 49 (0 hits, no error)
+```
+
+Root cause:
+
+```java
+retrievalSize = min(180, offset + topK);                       // SearchRequest
+candidatePool = min(200, max(retrievalSize * 6, bm25TopK));    // LuceneSearchIndex
+total = |cap-passing hits in candidatePool|
+```
+
+`next_offset` therefore cannot be trusted for deep paging.
+
+The filter direction (11 → 15) is a separate, intended effect:
+`max-chunks-per-doc-by-product` raises the per-document cap for db2 to 4.
+It is undocumented at the API surface.
+
+### D2 — `answerable` is not invariant under `top_k` or `mode`
+
+```
+mode     top_k   answerable   confidence
+hybrid   1..10   true         1.000
+vector   1       false        0.500
+vector   3..10   true         0.700
+```
+
+Root cause: `SearchOutcome.Evidence` is built from the materialised window
+(`min(totalMatches, retrievalSize)`), and `evidence(List)` joins every body it
+receives. `Answerability` documents "first five hits" but receives `top_k`
+bodies. The verdict is a property of the request, not of the query.
+
+### D3 — Domain false positives on the answerability gate
+
+```
+prime number theorem   → answerable=true, conf 0.80, top hit COBOL 99
+matrix rank            → answerable=true, conf 0.70, top hit COBOL 99
+What is a normal distribution? → true (k≥3), academic statistics hit on Db2 tuning
+```
+
+`term_coverage_v1` is unweighted token presence over long passages, so frequent
+tokens saturate the numerator and passage length saturates the denominator.
+Confidence is anti-correlated with correctness for config-key lookups
+(1 of 3 top-1 correct, mean confidence 0.8).
+
+### D4 — `include_neighbors` mislabels chunks (default path)
+
+`get_document(doc_id=108, chunk_id=441964)` (section 522, 2 chunks) with default
+budget returns 14 chunks spanning lines 26 650–29 737, all reported under
+section 522. Chunk 440 773 verifiably belongs to section 100.
+
+Root cause: neighbours are selected by ordinal, alternating outward until the
+budget is full (no ±N window), and `focusRead` wraps every selected chunk in
+`new SectionDetail(focusSection, selected)`.
+
+### D5 — Section read truncation is a dead end
+
+`doc_id=108, section_ordinal=523, max_tokens=200` returns `truncated=true`,
+`next_chunk_id=null`, `next_section_ordinal=null`.
+
+### D6 — Two-column PDF extraction fails for Db2 z/OS messages
+
+`113:L10926-L10938` interleaves both columns line-wise. Codes remain findable
+(BM25 on identifiers), but the explanation text is unusable. Parser-side issue,
+tracked separately from the API surface.
+
+## Rejected findings
+
+| Claim | Why it is wrong |
+|---|---|
+| `embedded_chunks` 35 326 < `chunks` 35 371 means 45 missing vectors | Content-hash dedup. `covered_chunks == chunks == 35 371`. Ratio 1.0 is correct. Third repetition of this misread. |
+| `platform_ambiguous` is a dead field | False by construction without a product filter. With `product=db2` and mixed hits it returns `true` (verified). |
+| `include_neighbors` returns non-adjacent, arbitrary chunks | Selection is ordinal-adjacent; the defects are the unbounded window and the section labelling. |
+| e5 prefixes missing | `query-prefix: "query: "` and `passage-prefix: "passage: "` are defaults (`KbProperties:663/664`). |
+| `vector_rank` is null in hybrid | All five hits carried `vector_rank`; `keyword_rank` is the field that is often null. |
+| Lucene "cosine band" 0.9078–0.9221 is too flat | That is Lucene's `(1+cos)/2` map. Raw cosine is 0.8156–0.8442, the documented 0.82–0.86 band. |
+| Character doubling in doc 110 | Not reproducible at the cited lines. |
+
+## Invariants
+
+These are the properties the API must satisfy; each becomes a test.
+
+```
+1  T(top_k) = T(offset) = const,                    T = total_matches
+2  T(filter) <= T(no filter)
+3  conf(q, k) non-decreasing in k
+4  verdict(q, k) = verdict(q, k')  for all k, k'
+5  neighbors(q) subset of {ordinal(focus) ± N}
+6  sectionRead.truncated  =>  next_chunk_id != null
+7  coverage = covered_chunks / chunks;  distinct_vectors reported separately
+8  platform_ambiguous = true  iff  product is the db2 alias  and  hits span platforms
+```
+
+## Implementation
+
+P0 (this change, no re-embed, no ranking change):
+
+- fixed candidate pool and fixed vector K, independent of `offset`/`top_k` (D1);
+- evidence built from the first five *reachable* chunks, independent of the
+  request window (D2);
+- neighbour window ±2 and per-chunk section labelling (D4);
+- `next_chunk_id` on section truncation (D5);
+- health/stats wording: `embedded_vectors` is distinct, `dedup_factor` exposed,
+  `total_matches` documented as "reachable within a fixed candidate pool" (D1).
+
+P1 (needs labels, not in this change): IDF-weighted coverage, length-matched
+null model, logistic calibration, split-conformal threshold.
+
+P2: Spring ingest completion (`application-properties.adoc`, how-to guides),
+two-column re-parse for doc 113.
+
+### Status after implementation
+
+| Item | Where | Test |
+|---|---|---|
+| fixed candidate pool / vector K | `LuceneSearchIndex.candidatePool()` (60, independent of the request window), `vectorK()` (configured width) | `totalMatchesIsIndependentOfTopKAndOffset` |
+| evidence window fixed at 5 | `LuceneSearchIndex.EVIDENCE_WINDOW` | `evidenceWindowIsIndependentOfTopK` |
+| neighbour window ±2, own section | `DocumentService.focusRead` | `neighbourWindowIsBounded`, `neighboursKeepTheirOwnSection` |
+| section truncation continuation | `DocumentService.sectionRead` | `sectionTruncationHasContinuation` |
+| distinct-vector wording, `dedup_factor` | `KbToolCatalog`, `RuntimeStatusService` | `statsAggregates...`, `fewerVectorsThanChunksIsNotMissingCoverage` |
+| contract wording for `total_matches`, neighbours | `kb_search` / `kb_get_document` descriptions | `KbToolCatalogContractTest` |
+
+Full suite: 877 tests, 0 failures, 1 skipped (`PdfFooterAuditTest`, opt-in).
+
+Ranking parity was verified, not assumed. The first implementation used a
+200-document pool and dropped IBM hybrid recall from 0.988 to 0.975
+(MRR 0.858 → 0.847) on `questions-ibm.yaml`. The pool is now fixed at 60
+(the historical 6× window at `top_k=10`, independent of the request), which
+restores 0.988 / 0.858 exactly at p95 88 ms.
+
+```bash
+# baseline worktree vs this change, same data
+Eval (hybrid): 162 questions, Recall@10=0.988, MRR@10=0.858   # both
+```
+
+The running `serve` instance keeps the old behaviour until `target/kb.jar` is
+rebuilt and the container restarted; the fixes are source-level only.
+
+## Repro appendix
+
+```bash
+# D1
+kb_search {query: "buffer pool", top_k: 5}                 # total 11
+kb_search {query: "buffer pool", top_k: 20}                # total 12
+kb_search {query: "the", top_k: 5, offset: 180}            # total 49, 0 hits
+
+# D2
+kb_search {query: "What is a normal distribution?", top_k: 1, mode: "vector"}
+kb_search {query: "What is a normal distribution?", top_k: 5, mode: "vector"}
+
+# D4
+kb_get_document {doc_id: 108, chunk_id: 441964}            # 14 chunks, all "section 522"
+
+# D5
+kb_get_document {doc_id: 108, section_ordinal: 523, max_tokens: 200}
+```

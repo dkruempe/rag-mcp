@@ -91,6 +91,7 @@ class RuntimeStatusServiceTest {
                 .containsEntry("embedded_vectors", 34_746L)
                 .containsEntry("covered_chunks", 34_791L)
                 .containsEntry("embedding_coverage_ratio", 1.0)
+                .containsEntry("dedup_factor", 1.001)
                 .doesNotContainKey("embedding_lag");
     }
 

@@ -73,6 +73,13 @@ public class LuceneSearchIndex implements SearchIndex {
     private static final Set<String> IBM_PRODUCTS = Set.of(
             "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos");
 
+    /**
+     * Number of ranked chunks whose full text feeds the answerability gate.
+     * Answerability documents "the first five hits"; the evidence window must
+     * therefore not shrink with a small {@code top_k}.
+     */
+    private static final int EVIDENCE_WINDOW = 5;
+
     private final Path path;
     private final KbProperties properties;
     private final Analyzer analyzer;
@@ -228,22 +235,22 @@ public class LuceneSearchIndex implements SearchIndex {
         boolean hasIdentifiers = !identifiers.isEmpty();
 
         Query query = queries.build(request, primary);
-        TopDocs topDocs = searcher.search(query, candidatePool(request));
+        TopDocs topDocs = searcher.search(query, candidatePool());
         if (topDocs.scoreDocs.length == 0 && hasIdentifiers) {
             log.debug("BM25 found no postings for identifier(s) {} in '{}'; "
                     + "retrying without the identifier restriction", identifiers, request.query());
             query = queries.build(request, primary, false);
-            topDocs = searcher.search(query, candidatePool(request));
+            topDocs = searcher.search(query, candidatePool());
         }
         if (topDocs.scoreDocs.length == 0) {
             query = queries.build(request, fallback);
-            topDocs = searcher.search(query, candidatePool(request));
+            topDocs = searcher.search(query, candidatePool());
             if (topDocs.scoreDocs.length == 0 && hasIdentifiers) {
                 log.debug("BM25 fallback operator still empty for identifier(s) {} in '{}'; "
                         + "retrying without the identifier restriction", identifiers,
                         request.query());
                 query = queries.build(request, fallback, false);
-                topDocs = searcher.search(query, candidatePool(request));
+                topDocs = searcher.search(query, candidatePool());
             }
         }
         return new Bm25Hits(query, topDocs);
@@ -259,7 +266,7 @@ public class LuceneSearchIndex implements SearchIndex {
 
     private SearchOutcome vectorOnly(IndexSearcher searcher, SearchRequest request,
             float[] queryVector, LuceneQueryFactory queries) throws IOException {
-        int k = vectorK(request);
+        int k = vectorK();
         KnnFloatVectorQuery knn = new KnnFloatVectorQuery(
                 LuceneFields.VECTOR, queryVector, k, queries.filter(request));
         TopDocs topDocs = searcher.search(knn, k);
@@ -270,15 +277,14 @@ public class LuceneSearchIndex implements SearchIndex {
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Integer> perDocument = new HashMap<>();
-        List<SearchHit> hits = new ArrayList<>();
-        List<String> evidence = new ArrayList<>();
-        long reachable = 0;
+        // Count every hit that survives the cap, up to MAX_RESULTS, and keep the
+        // reachable order before cutting the requested page. Both the total and
+        // the evidence therefore stay independent of top_k/offset.
+        List<RankedDoc> reachableOrder = new ArrayList<>();
         int rank = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
             rank++;
-            // Count every hit that survives the cap, but only materialise the
-            // requested window; the total must not depend on top_k/offset.
-            if (reachable >= SearchRequest.MAX_RESULTS) {
+            if (reachableOrder.size() >= SearchRequest.MAX_RESULTS) {
                 break;
             }
             Document doc = storedFields.document(scoreDoc.doc);
@@ -289,15 +295,18 @@ public class LuceneSearchIndex implements SearchIndex {
             if (capReached(perDocument, docId, request)) {
                 continue;
             }
-            reachable++;
-            if (hits.size() >= request.retrievalSize()) {
-                continue;
-            }
-            hits.add(toHit(doc, scoreDoc, snippets.fallback(doc), scoreDoc.score, null, rank));
-            addEvidence(evidence, doc);
+            reachableOrder.add(new RankedDoc(doc, scoreDoc, rank));
         }
-        return new SearchOutcome(hits, reachable, topDocs.totalHits.value(), "vector",
-                evidence(evidence));
+        int window = (int) Math.min(reachableOrder.size(), request.retrievalSize());
+        List<SearchHit> hits = new ArrayList<>(window);
+        for (int index = 0; index < window; index++) {
+            RankedDoc ranked = reachableOrder.get(index);
+            hits.add(toHit(ranked.document(), ranked.scoreDoc(),
+                    snippets.fallback(ranked.document()), ranked.scoreDoc().score,
+                    null, ranked.rank()));
+        }
+        return new SearchOutcome(hits, reachableOrder.size(), topDocs.totalHits.value(), "vector",
+                evidence(headBodies(reachableOrder)));
     }
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
@@ -306,7 +315,7 @@ public class LuceneSearchIndex implements SearchIndex {
         Query bm25Query = bm25Hits.query();
         TopDocs bm25 = bm25Hits.topDocs();
 
-        int vectorK = vectorK(request);
+        int vectorK = vectorK();
         Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         Query vectorFilter = queries.vectorFilter(request, identifiers);
         KnnFloatVectorQuery knn = new KnnFloatVectorQuery(
@@ -515,11 +524,9 @@ public class LuceneSearchIndex implements SearchIndex {
         long totalMatches = diversified.size();
         int window = (int) Math.min(totalMatches, request.retrievalSize());
         List<SearchHit> hits = new ArrayList<>(window);
-        List<String> evidence = new ArrayList<>();
         for (int index = 0; index < window; index++) {
             Long chunkId = diversified.get(index);
             Candidate candidate = byChunkId.get(chunkId);
-            addEvidence(evidence, candidate.document());
             String snippet = candidate.snippetQuery() == null
                     ? snippets.fallback(candidate.document())
                     : snippets.extract(candidate.document(), candidate.scoreDoc(),
@@ -532,7 +539,7 @@ public class LuceneSearchIndex implements SearchIndex {
                     rawScore, scoreBoost));
         }
         return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid",
-                evidence(evidence));
+                evidence(headBodies(byChunkId, diversified)));
     }
 
     /**
@@ -545,13 +552,14 @@ public class LuceneSearchIndex implements SearchIndex {
         Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Integer> perDocument = new HashMap<>();
-        List<SearchHit> hits = new ArrayList<>();
-        List<String> evidence = new ArrayList<>();
-        long reachable = 0;
+        // Resolve the reachable order first, then materialise the requested
+        // page from it. The count and the evidence head are therefore fixed by
+        // the query, not by top_k/offset.
+        List<RankedDoc> reachableOrder = new ArrayList<>();
         int rank = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
             rank++;
-            if (reachable >= SearchRequest.MAX_RESULTS) {
+            if (reachableOrder.size() >= SearchRequest.MAX_RESULTS) {
                 break;
             }
             Document doc = storedFields.document(scoreDoc.doc);
@@ -559,15 +567,18 @@ public class LuceneSearchIndex implements SearchIndex {
             if (capReached(perDocument, docId, request)) {
                 continue;
             }
-            reachable++;
-            if (hits.size() >= request.retrievalSize()) {
-                continue;
-            }
-            String snippet = snippets.extract(doc, scoreDoc, query, identifiers);
-            hits.add(toHit(doc, scoreDoc, snippet, scoreDoc.score, rank, null));
-            addEvidence(evidence, doc);
+            reachableOrder.add(new RankedDoc(doc, scoreDoc, rank));
         }
-        return new ReachableHits(hits, reachable, evidence(evidence));
+        int window = (int) Math.min(reachableOrder.size(), request.retrievalSize());
+        List<SearchHit> hits = new ArrayList<>(window);
+        for (int index = 0; index < window; index++) {
+            RankedDoc ranked = reachableOrder.get(index);
+            String snippet = snippets.extract(ranked.document(), ranked.scoreDoc(), query,
+                    identifiers);
+            hits.add(toHit(ranked.document(), ranked.scoreDoc(), snippet,
+                    ranked.scoreDoc().score, ranked.rank(), null));
+        }
+        return new ReachableHits(hits, reachableOrder.size(), evidence(headBodies(reachableOrder)));
     }
 
     private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request) {
@@ -648,14 +659,24 @@ public class LuceneSearchIndex implements SearchIndex {
                 : number.numericValue().intValue();
     }
 
-    private int candidatePool(SearchRequest request) {
-        return Math.min(200, Math.max(request.retrievalSize() * 6,
-                properties.getSearch().getBm25TopK()));
+    /**
+     * Fixed BM25 candidate pool, independent of {@code top_k}/{@code offset}.
+     * The pool is the configured branch width, not the request window: a
+     * request-dependent pool made {@code total_matches} a property of the page
+     * and silently changed the fused ranking between two calls. 60 is the
+     * historical 6x window at the default top_k=10, so the documented eval
+     * baseline stays reproducible while the request window no longer matters.
+     */
+    private int candidatePool() {
+        return Math.max(60, properties.getSearch().getBm25TopK());
     }
 
-    private int vectorK(SearchRequest request) {
-        return Math.min(1000, Math.max(request.retrievalSize(),
-                Math.max(1, properties.getSearch().getVectorTopK())));
+    /**
+     * Fixed KNN candidate count, independent of {@code top_k}/{@code offset},
+     * for the same reason: the vector branch keeps its configured width.
+     */
+    private int vectorK() {
+        return Math.min(1000, Math.max(1, properties.getSearch().getVectorTopK()));
     }
 
     private double bm25Weight(SearchRequest request) {
@@ -820,13 +841,35 @@ public class LuceneSearchIndex implements SearchIndex {
             Query snippetQuery) {
     }
 
-    /** Keeps the full text of the first five hits for the answerability gate. */
-    private static void addEvidence(List<String> evidence, Document doc) {
-        if (evidence.size() < 5) {
-            evidence.add(doc.get(LuceneFields.BODY));
-        }
+    /** A cap-passing candidate in final rank order, before the page is cut. */
+    private record RankedDoc(Document document, ScoreDoc scoreDoc, int rank) {
     }
 
+    /** Full chunk texts of the first {@link #EVIDENCE_WINDOW} ranked entries. */
+    private static List<String> headBodies(List<RankedDoc> ranked) {
+        int window = Math.min(EVIDENCE_WINDOW, ranked.size());
+        List<String> bodies = new ArrayList<>(window);
+        for (int index = 0; index < window; index++) {
+            bodies.add(ranked.get(index).document().get(LuceneFields.BODY));
+        }
+        return bodies;
+    }
+
+    /** Same head-of-rank evidence over the fused, cap-filtered chunk order. */
+    private static List<String> headBodies(Map<Long, Candidate> byChunkId, List<Long> chunkOrder) {
+        int window = Math.min(EVIDENCE_WINDOW, chunkOrder.size());
+        List<String> bodies = new ArrayList<>(window);
+        for (int index = 0; index < window; index++) {
+            bodies.add(byChunkId.get(chunkOrder.get(index)).document().get(LuceneFields.BODY));
+        }
+        return bodies;
+    }
+
+    /**
+     * Joins the ranks 1..5 full texts for the answerability gate. Callers pass
+     * at most {@link #EVIDENCE_WINDOW} bodies taken from the head of the final
+     * ranked order, so the gate never sees the request window.
+     */
     private static SearchOutcome.Evidence evidence(List<String> bodies) {
         if (bodies.isEmpty()) {
             return null;
