@@ -197,6 +197,32 @@ Deutsche Fragen haben eine eigene Schwelle (0,40 statt 0,55), weil die Belege en
 sind und die Wortabdeckung dadurch systematisch niedriger liegt; die Off-Domain-Sonden
 bleiben auch damit unter der Schwelle.
 
+### Wie eine deutsche Frage erkannt wird
+
+`ZeroHitDiagnosis.looksGerman` entscheidet, ob die deutsche Schwelle (0,40) gilt, ob
+`SearchService` zusätzlich die expandierte Form bewertet und ob der Funktionswort-Filter
+läuft. Eine Query gilt als deutsch, wenn **eines** der drei Merkmale zutrifft:
+
+- **Funktionswort** (ganzes Wort): `der`, `die`, `das`, `und`, `oder`, `mit`, `für`,
+  `ich`, `wie`, `was`, `warum`, `zwischen`, `einen`, `eine`, `einer`, `nicht`, `wird`,
+  `sind`.
+- **Deutscher Buchstabe** irgendwo in der Query: `ä`, `ö`, `ü`, `ß`
+  (case-insensitiv, also auch `Ä`, `Ö`, `Ü`, `ẞ`).
+- **Eindeutiges deutsches Fachnomen** als ganzes Wort: `datenbank`, `sperre`, `sperren`,
+  `tabelle`, `speicher`, `zeitüberschreitung`, `verriegelung`, `fehler`, `spalte`,
+  `zeile`, `datensatz`, `berechtigung`, `konfiguration`, `verarbeitung`,
+  `protokollierung`, `wiederaufnahme`, `neustart`.
+
+Die Nomenliste ist bewusst klein und enthält keine Doppelbedeutungen: `index`, `host`,
+`job` oder `batch` sind auch Englisch und würden englische Fragen fälschlich als deutsch
+markieren. Eine nomen-only Frage wie `Datenbank Sperre Zeitüberschreitung` hat kein
+Funktionswort; ohne die Nomenliste bliebe sie englisch, es gälte 0,55 statt 0,40 und der
+korrekte Db2-Treffer wäre `answerable=false`. `database lock timeout` bleibt englisch.
+
+Der Funktionswort-Filter läuft damit auch für nomen-only deutsche Fragen, hat dort aber
+nichts zu entfernen; Identifier (`SQLCODE -911`, `server.port`) und Phrasen in
+Anführungszeichen bleiben unverändert.
+
 Gemessene Wirkung (20 gemischte Fragen, Top-5): **10/10** englische und **5/5** deutsche
 Off-Domain-Sonden `answerable=false` (höchste Confidence 0,36 bzw. 0,34). In-Domain
 **gefiltert 18/20** (englisch 15/15, deutsch 3/5), ungefiltert 16/20. Die zwei restlichen

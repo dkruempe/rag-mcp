@@ -3,6 +3,7 @@ package org.example.kb.search;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import org.example.kb.domain.SearchRequest;
 
@@ -135,17 +136,35 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
     }
 
     /**
-     * German function words. The corpus is English, so a German question can
-     * have low lexical overlap with a perfectly correct passage; the hint tells
-     * the caller to use the English term instead of doubting the hit.
+     * German detection: function words, German-specific letters and a short
+     * list of unambiguous German technical nouns.
+     *
+     * <p>Function words alone miss noun-only questions such as
+     * {@code Datenbank Sperre Zeitüberschreitung}: they contain no article or
+     * verb, so the query was classified as English, the German answerability
+     * threshold did not apply, and the function-word filter stayed off. An
+     * umlaut or {@code ß} is a cheap standalone signal (case-insensitive,
+     * anywhere in the query); the noun list covers the remaining plain-ASCII
+     * German terms.
      */
     static boolean looksGerman(String query) {
         if (query == null) {
             return false;
         }
-        String q = " " + query.toLowerCase(Locale.ROOT) + " ";
+        String lowered = query.toLowerCase(Locale.ROOT);
+        for (int i = 0; i < lowered.length(); i++) {
+            if (GERMAN_LETTERS.indexOf(lowered.charAt(i)) >= 0) {
+                return true;
+            }
+        }
+        String q = " " + lowered + " ";
         for (String token : GERMAN_MARKERS) {
             if (q.contains(" " + token + " ")) {
+                return true;
+            }
+        }
+        for (Pattern noun : GERMAN_NOUNS) {
+            if (noun.matcher(lowered).find()) {
                 return true;
             }
         }
@@ -155,6 +174,25 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
     private static final List<String> GERMAN_MARKERS = List.of(
             "der", "die", "das", "und", "oder", "mit", "für", "ich", "wie", "was",
             "warum", "zwischen", "einen", "eine", "einer", "nicht", "wird", "sind");
+
+    /** Letters that only German uses; case-insensitive via the lowered query. */
+    private static final String GERMAN_LETTERS = "äöüß";
+
+    /**
+     * Unambiguous German technical nouns for noun-only questions, matched as
+     * whole words. Deliberately excluding German/English homographs such as
+     * {@code index}, {@code host}, {@code job} or {@code batch}: they would
+     * classify English questions as German.
+     */
+    private static final List<Pattern> GERMAN_NOUNS = List.of(
+            "datenbank", "sperre", "sperren", "tabelle", "speicher",
+            "zeitüberschreitung", "verriegelung", "fehler", "spalte", "zeile",
+            "datensatz", "berechtigung", "konfiguration", "verarbeitung",
+            "protokollierung", "wiederaufnahme", "neustart")
+            .stream()
+            .map(noun -> Pattern.compile(
+                    "(?<![\\p{L}\\p{N}])" + Pattern.quote(noun) + "(?![\\p{L}\\p{N}])"))
+            .toList();
 
     private static boolean hasFilter(SearchRequest request) {
         return (request.product() != null && !request.product().isBlank())

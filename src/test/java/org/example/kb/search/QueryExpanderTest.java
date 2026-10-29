@@ -391,6 +391,19 @@ class QueryExpanderTest {
         assertThat(expander(List.of()).filterFunctionWords("lock table")).isEqualTo("lock table");
     }
 
+    @Test
+    void leavesNounOnlyGermanQueriesIntact() {
+        // German is detected from the nouns alone, but there is no function
+        // word to drop: identifiers and quoted phrases stay verbatim.
+        QueryExpander expander = expander(List.of());
+
+        assertThat(expander.filterFunctionWords("Datenbank Sperre Zeitüberschreitung"))
+                .isEqualTo("Datenbank Sperre Zeitüberschreitung");
+        assertThat(expander.filterFunctionWords(
+                "Datenbank Sperre \"lock timeout\" SQLCODE -911"))
+                .isEqualTo("Datenbank Sperre \"lock timeout\" SQLCODE -911");
+    }
+
     private QueryExpander expander(List<TermAlias> aliases) {
         TermAliasRepository repository = new TermAliasRepository() {
             @Override

@@ -123,6 +123,32 @@ class SearchServiceTest {
     }
 
     @Test
+    void nounOnlyGermanQuestionFlipsToAnswerableAtTheGermanThreshold() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        QueryExpander expander = mock(QueryExpander.class);
+        // The glossary expands the noun-only question before retrieval.
+        when(expander.expand(anyString(), any())).thenReturn(
+                "Datenbank Sperre Zeitüberschreitung timeout database lock");
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(501L, 42L, 1.0,
+                        "The database manager holds a lock on the table until the lock timeout "
+                                + "expires; a longer wait raises SQLCODE -911.")),
+                1, "keyword"));
+        SearchService service = service(index, expander);
+
+        SearchResult result = service.search(
+                request("Datenbank Sperre Zeitüberschreitung", 5, 0, null));
+
+        // Three of six expanded query tokens in the English evidence: 0.5 is
+        // below the English threshold but above the German one.
+        assertThat(result.confidence())
+                .isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD_GERMAN)
+                .isLessThan(Answerability.DEFAULT_THRESHOLD);
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+    }
+
+    @Test
     void rejectsAnOffCorpusQueryEvenWhenTheScoresLookFine() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(

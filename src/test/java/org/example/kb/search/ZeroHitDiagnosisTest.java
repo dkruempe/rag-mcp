@@ -3,9 +3,13 @@ package org.example.kb.search;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.example.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ZeroHitDiagnosisTest {
 
@@ -53,6 +57,40 @@ class ZeroHitDiagnosisTest {
 
         ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.diagnose(10,
                 request("Wie funktionieren Platzhalter in Konfigurationswerten?", null, "hybrid"));
+        assertThat(diagnosis.suggestions())
+                .contains("The indexed manuals are English; query with the English technical term "
+                        + "(for example \"placeholder\" instead of \"Platzhalter\").");
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @MethodSource("germanDetectionCases")
+    void detectsGermanFromFunctionWordsUmlautsAndNouns(String query, boolean german) {
+        assertThat(ZeroHitDiagnosis.looksGerman(query)).as(query).isEqualTo(german);
+    }
+
+    static Stream<Arguments> germanDetectionCases() {
+        return Stream.of(
+                // Function word, the original signal.
+                Arguments.of("Wie sperre ich eine Tabelle?", true),
+                // Umlaut anywhere in the query, no function word needed.
+                Arguments.of("Prüfsumme vergleichen", true),
+                // ß is German-only, and "großspeicher" is not a listed noun
+                // (the noun matcher would not match inside the compound).
+                Arguments.of("Großspeicher anlegen", true),
+                // Noun-only German: no article, no verb, no umlaut.
+                Arguments.of("Datenbank Sperre Zeitüberschreitung", true),
+                // Mixed German noun plus English loan word.
+                Arguments.of("Datenbank deadlock", true),
+                // The same technical topic in English stays English.
+                Arguments.of("database lock timeout", false),
+                Arguments.of("How do I rotate log files?", false));
+    }
+
+    @Test
+    void hintAppliesToNounOnlyGermanQuestions() {
+        ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.diagnose(10,
+                request("Datenbank Sperre Zeitüberschreitung", null, "hybrid"));
+
         assertThat(diagnosis.suggestions())
                 .contains("The indexed manuals are English; query with the English technical term "
                         + "(for example \"placeholder\" instead of \"Platzhalter\").");

@@ -137,6 +137,37 @@ class AnswerabilityTest {
     }
 
     @Test
+    void nounOnlyGermanQuestionUsesTheGermanThresholdOnExpandedEvidence() {
+        // The question has no function word at all ("Datenbank Sperre
+        // Zeitüberschreitung"); only the noun list marks it as German.
+        // SearchService scores the glossary-expanded form, so the English
+        // evidence covers three of six content tokens: confidence 0.5.
+        String question = "Datenbank Sperre Zeitüberschreitung";
+        String expanded = question + " timeout database lock";
+        List<SearchHit> hits = List.of(hit(33L, "Db2 for z/OS SQL Reference",
+                "Db2 > SQL > LOCK TABLE",
+                "The database manager holds a lock on the table until the lock timeout "
+                        + "expires; a longer wait raises SQLCODE -911."));
+
+        assertThat(ZeroHitDiagnosis.looksGerman(question)).isTrue();
+
+        Answerability.Verdict german = GATE.evaluate(expanded, hits);
+        Answerability.Verdict englishThreshold = GATE.evaluate(expanded, hits, null, null,
+                Answerability.DEFAULT_THRESHOLD);
+
+        assertThat(german.confidence()).isCloseTo(0.5,
+                org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(german.confidence())
+                .isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD_GERMAN)
+                .isLessThan(Answerability.DEFAULT_THRESHOLD);
+        assertThat(german.answerable()).isTrue();
+        assertThat(german.reason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        // Same page, same coverage: only the cross-lingual threshold decides.
+        assertThat(englishThreshold.answerable()).isFalse();
+        assertThat(englishThreshold.reason()).isEqualTo(Answerability.REASON_LOW_COVERAGE);
+    }
+
+    @Test
     void fullTextEvidenceMakesTheVerdictIndependentOfSnippetBudget() {
         SearchHit shortSnippet = hit(30L, "Reactive Web Applications",
                 "Spring Boot > Reactive Web Applications",
