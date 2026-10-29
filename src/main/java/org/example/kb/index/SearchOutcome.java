@@ -17,15 +17,28 @@ import org.example.kb.domain.SearchHit;
  * so callers can still see how much the cap removed.
  */
 public record SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
-        String mode) {
+        String mode, Evidence evidence) {
+
+    /**
+     * Full chunk text of the best hit and of the first five hits. The
+     * answerability gate uses it instead of the display snippet, so the verdict
+     * does not change with {@code max_snippet_tokens}.
+     */
+    public record Evidence(String topHit, String window) {
+    }
 
     public SearchOutcome {
         hits = List.copyOf(hits);
         mode = mode == null ? "keyword" : mode;
     }
 
+    public SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
+            String mode) {
+        this(hits, totalMatches, candidateMatches, mode, null);
+    }
+
     /** Compatibility constructor: no separate raw count is available. */
     public SearchOutcome(List<SearchHit> hits, long totalMatches, String mode) {
-        this(hits, totalMatches, totalMatches, mode);
+        this(hits, totalMatches, totalMatches, mode, null);
     }
 }

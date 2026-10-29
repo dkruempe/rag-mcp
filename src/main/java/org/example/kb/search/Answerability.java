@@ -30,6 +30,15 @@ public final class Answerability {
     /** Default confidence needed to call a page answerable. */
     public static final double DEFAULT_THRESHOLD = 0.55;
 
+    /**
+     * Threshold for questions phrased in German. The corpus is English, so a
+     * correct passage necessarily covers fewer question words; using the
+     * English threshold would flag almost every German question. Measured
+     * German off-corpus questions stay at or below 0.36, in-domain German
+     * questions at 0.43-0.50.
+     */
+    public static final double DEFAULT_THRESHOLD_GERMAN = 0.40;
+
     public static final String REASON_NO_MATCH = "no_match";
     public static final String REASON_IDENTIFIER_MATCH = "identifier_match";
     public static final String REASON_CONFIDENT = "confident";
@@ -101,6 +110,17 @@ public final class Answerability {
      * contribute to the window coverage.
      */
     public Verdict evaluate(String query, List<SearchHit> hits) {
+        return evaluate(query, hits, null, null);
+    }
+
+    /**
+     * @param topHitText full text of the best hit, or null to fall back to its
+     *                   display snippet
+     * @param windowText full text of the first five hits, or null to fall back
+     *                   to their snippets
+     */
+    public Verdict evaluate(String query, List<SearchHit> hits, String topHitText,
+            String windowText) {
         List<SearchHit> ranked = hits == null ? List.of() : hits;
         if (ranked.isEmpty()) {
             return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_NO_MATCH);
@@ -109,14 +129,19 @@ public final class Answerability {
         if (queryTokens.isEmpty()) {
             return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_LOW_COVERAGE);
         }
-        double coverageTop1 = matchedCount(queryTokens, ranked.subList(0, 1))
-                / (double) queryTokens.size();
-        double coverageTop5 = matchedCount(queryTokens,
-                ranked.subList(0, Math.min(TOP_WINDOW, ranked.size())))
-                / (double) queryTokens.size();
-        boolean identifierAnchored = identifierAnchored(query, ranked.get(0));
+        double coverageTop1 = topHitText != null
+                ? coverage(queryTokens, topHitText)
+                : matchedCount(queryTokens, ranked.subList(0, 1))
+                        / (double) queryTokens.size();
+        double coverageTop5 = windowText != null
+                ? coverage(queryTokens, windowText)
+                : matchedCount(queryTokens, ranked.subList(0, Math.min(TOP_WINDOW, ranked.size())))
+                        / (double) queryTokens.size();
+        boolean identifierAnchored = topHitText != null
+                ? identifierAnchoredIn(query, topHitText)
+                : identifierAnchored(query, ranked.get(0));
         double confidence = clamp(TOP1_WEIGHT * coverageTop1 + TOP5_WEIGHT * coverageTop5);
-        boolean answerable = identifierAnchored || confidence >= threshold;
+        boolean answerable = identifierAnchored || confidence >= effectiveThreshold(query);
         String reason;
         if (identifierAnchored) {
             reason = REASON_IDENTIFIER_MATCH;
@@ -135,6 +160,32 @@ public final class Answerability {
      * {@code server.port}, {@code server}, {@code port}). Short tokens and
      * function words are dropped.
      */
+    /**
+     * German questions use a lower bar unless the caller set an explicit
+     * threshold, because the evidence is English.
+     */
+    private double effectiveThreshold(String query) {
+        if (threshold != DEFAULT_THRESHOLD) {
+            return threshold;
+        }
+        return ZeroHitDiagnosis.looksGerman(query) ? DEFAULT_THRESHOLD_GERMAN : threshold;
+    }
+
+    /** Fraction of query tokens that occur anywhere in the text. */
+    static double coverage(Set<String> queryTokens, String text) {
+        if (queryTokens.isEmpty()) {
+            return 0.0;
+        }
+        Set<String> textTokens = contentTokens(text);
+        int matched = 0;
+        for (String token : queryTokens) {
+            if (textTokens.contains(token)) {
+                matched++;
+            }
+        }
+        return matched / (double) queryTokens.size();
+    }
+
     static Set<String> contentTokens(String text) {
         Set<String> tokens = new LinkedHashSet<>();
         if (text == null || text.isBlank()) {
@@ -240,11 +291,16 @@ public final class Answerability {
     }
 
     private static boolean identifierAnchored(String query, SearchHit top) {
+        return identifierAnchoredIn(query, haystack(top));
+    }
+
+    /** {@code text} must already be lower case. */
+    private static boolean identifierAnchoredIn(String query, String text) {
         Set<String> identifiers = IdentifierExtractor.extractQuery(query);
         if (identifiers.isEmpty()) {
             return false;
         }
-        String haystack = normalizeWhitespace(haystack(top));
+        String haystack = normalizeWhitespace(text.toLowerCase(Locale.ROOT));
         for (String identifier : identifiers) {
             String needle = normalizeWhitespace(identifier);
             if (!needle.isEmpty() && haystack.contains(needle)) {

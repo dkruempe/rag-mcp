@@ -120,6 +120,44 @@ class AnswerabilityTest {
     }
 
     @Test
+    void germanQuestionsUseTheCrossLingualThreshold() {
+        // English evidence, German question: 0.5 confidence is below the English
+        // threshold but above the German one.
+        List<SearchHit> hits = List.of(hit(31L, "Logging",
+                "Spring Boot > Logging > Configure Logback for logging",
+                "You can configure log rotation in Logback, rotation settings are applied"));
+
+        assertThat(new Answerability().evaluate("Wie konfiguriere ich die Rotation von "
+                + "Logdateien mit Logback?", hits).answerable()).isTrue();
+
+        List<SearchHit> noise = List.of(hit(32L, "Introduction to z/OS",
+                "z/OS > Jobs", "The initiator selects jobs from the input queue"));
+        assertThat(new Answerability().evaluate("Wie funktioniert State-Locking in Terraform "
+                + "mit S3?", noise).answerable()).isFalse();
+    }
+
+    @Test
+    void fullTextEvidenceMakesTheVerdictIndependentOfSnippetBudget() {
+        SearchHit shortSnippet = hit(30L, "Reactive Web Applications",
+                "Spring Boot > Reactive Web Applications",
+                "Common reactive web server settings can be configured by using Spring");
+
+        // A 40-token snippet does not show the property name, so the snippet-only
+        // verdict is (correctly) cautious.
+        assertThat(GATE.evaluate("Spring Boot server.port property",
+                List.of(shortSnippet)).answerable()).isFalse();
+
+        String body = "Common server settings include network settings: the listen port for "
+                + "incoming HTTP requests is configured with the server.port property in "
+                + "application.properties. Spring Boot applies it to the embedded server.";
+        Answerability.Verdict verdict = GATE.evaluate("Spring Boot server.port property",
+                List.of(shortSnippet), body, body);
+
+        assertThat(verdict.answerable()).isTrue();
+        assertThat(verdict.coverageTop1()).isEqualTo(1.0);
+    }
+
+    @Test
     void identifierAnchoringAcceptsTheBareCodeFromACodeCatalogue() {
         // Db2's code catalogue prints "-803", not "SQLCODE -803".
         List<SearchHit> hits = List.of(hit(24L, "Db2 12 for z/OS: Codes",

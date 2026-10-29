@@ -141,13 +141,18 @@ Anker. Bei `answerable=false` beginnt der MCP-Text mit einem Warnsatz und nennt
 Korrekturvorschläge. Off-Corpus-Fragen (Kubernetes, Kafka, React, …) werden damit als
 nicht beantwortbar markiert, obwohl BM25 weiterhin Treffer liefert.
 
-Gemessene Wirkung (20 gemischte Fragen, Top-5): **10/10** Off-Domain-Sonden
-`answerable=false`, höchste Off-Domain-Confidence 0,36. In-Domain **gefiltert 15/20**,
-davon englische Fragen **14/15**; die vier deutschen Fragen bleiben unter der Schwelle,
-weil die Belegstellen englisch sind. Das ist bewusst konservativ: der Treffer bleibt
-sichtbar, der Text warnt nur und schlägt den englischen Fachbegriff plus Produktfilter vor
-(`suggestions`). Die Schwelle bewusst nicht abgesenkt — sie würde Off-Domain-Fragen wieder
-durchlassen.
+Die Abdeckung wird aus dem **vollen Chunk-Text** berechnet, nicht aus dem Anzeige-Snippet:
+`max_snippet_tokens` ändert das Urteil nicht (40 und 300 Token liefern denselben Wert).
+Deutsche Fragen haben eine eigene Schwelle (0,40 statt 0,55), weil die Belege englisch
+sind und die Wortabdeckung dadurch systematisch niedriger liegt; die Off-Domain-Sonden
+bleiben auch damit unter der Schwelle.
+
+Gemessene Wirkung (20 gemischte Fragen, Top-5): **10/10** englische und **5/5** deutsche
+Off-Domain-Sonden `answerable=false` (höchste Confidence 0,36 bzw. 0,34). In-Domain
+**gefiltert 18/20** (englisch 15/15, deutsch 3/5), ungefiltert 16/20. Die zwei restlichen
+deutschen Fragen scheitern an Wortpaaren, die das Glossar nicht übersetzt
+(`übergebe … Daten`, `Platzhalter`); der Treffer bleibt sichtbar, der Text warnt und nennt
+den englischen Fachbegriff plus Produktfilter.
 
 ## Filter
 

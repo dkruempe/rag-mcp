@@ -251,7 +251,7 @@ public class LuceneSearchIndex implements SearchIndex {
         Bm25Hits bm25 = bm25Search(searcher, request, queries);
         ReachableHits reachable = bm25Reachable(searcher, request, bm25.query(), bm25.topDocs());
         return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
-                bm25.topDocs().totalHits.value(), "keyword");
+                bm25.topDocs().totalHits.value(), "keyword", reachable.evidence());
     }
 
     private SearchOutcome vectorOnly(IndexSearcher searcher, SearchRequest request,
@@ -268,6 +268,7 @@ public class LuceneSearchIndex implements SearchIndex {
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Integer> perDocument = new HashMap<>();
         List<SearchHit> hits = new ArrayList<>();
+        List<String> evidence = new ArrayList<>();
         long reachable = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
             // Count every hit that survives the cap, but only materialise the
@@ -288,8 +289,10 @@ public class LuceneSearchIndex implements SearchIndex {
                 continue;
             }
             hits.add(toHit(doc, scoreDoc, snippets.fallback(doc), scoreDoc.score));
+            addEvidence(evidence, doc);
         }
-        return new SearchOutcome(hits, reachable, topDocs.totalHits.value(), "vector");
+        return new SearchOutcome(hits, reachable, topDocs.totalHits.value(), "vector",
+                evidence(evidence));
     }
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
@@ -317,7 +320,7 @@ public class LuceneSearchIndex implements SearchIndex {
         if (vector.scoreDocs.length == 0) {
             ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
             return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
-                    bm25.totalHits.value(), "keyword");
+                    bm25.totalHits.value(), "keyword", reachable.evidence());
         }
 
         StoredFields storedFields = searcher.storedFields();
@@ -474,9 +477,11 @@ public class LuceneSearchIndex implements SearchIndex {
         long totalMatches = diversified.size();
         int window = (int) Math.min(totalMatches, request.retrievalSize());
         List<SearchHit> hits = new ArrayList<>(window);
+        List<String> evidence = new ArrayList<>();
         for (int index = 0; index < window; index++) {
             Long chunkId = diversified.get(index);
             Candidate candidate = byChunkId.get(chunkId);
+            addEvidence(evidence, candidate.document());
             String snippet = candidate.snippetQuery() == null
                     ? snippets.fallback(candidate.document())
                     : snippets.extract(candidate.document(), candidate.scoreDoc(),
@@ -484,7 +489,8 @@ public class LuceneSearchIndex implements SearchIndex {
             hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet,
                     reranked.get(chunkId)));
         }
-        return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid");
+        return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid",
+                evidence(evidence));
     }
 
     /**
@@ -498,6 +504,7 @@ public class LuceneSearchIndex implements SearchIndex {
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Integer> perDocument = new HashMap<>();
         List<SearchHit> hits = new ArrayList<>();
+        List<String> evidence = new ArrayList<>();
         long reachable = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
             if (reachable >= SearchRequest.MAX_RESULTS) {
@@ -514,8 +521,9 @@ public class LuceneSearchIndex implements SearchIndex {
             }
             String snippet = snippets.extract(doc, scoreDoc, query, identifiers);
             hits.add(toHit(doc, scoreDoc, snippet, scoreDoc.score));
+            addEvidence(evidence, doc);
         }
-        return new ReachableHits(hits, reachable);
+        return new ReachableHits(hits, reachable, evidence(evidence));
     }
 
     private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request) {
@@ -730,6 +738,22 @@ public class LuceneSearchIndex implements SearchIndex {
             Query snippetQuery) {
     }
 
+    /** Keeps the full text of the first five hits for the answerability gate. */
+    private static void addEvidence(List<String> evidence, Document doc) {
+        if (evidence.size() < 5) {
+            evidence.add(doc.get(LuceneFields.BODY));
+        }
+    }
+
+    private static SearchOutcome.Evidence evidence(List<String> bodies) {
+        if (bodies.isEmpty()) {
+            return null;
+        }
+        return new SearchOutcome.Evidence(bodies.get(0),
+                bodies.stream().filter(java.util.Objects::nonNull)
+                        .collect(java.util.stream.Collectors.joining("\n")));
+    }
+
     /** The query actually executed (relevant for highlighting) and its hits. */
     private record Bm25Hits(Query query, TopDocs topDocs) {
     }
@@ -738,6 +762,7 @@ public class LuceneSearchIndex implements SearchIndex {
      * The requested window of hits plus the window-independent number of
      * candidates that passed the per-document cap.
      */
-    private record ReachableHits(List<SearchHit> hits, long totalMatches) {
+    private record ReachableHits(List<SearchHit> hits, long totalMatches,
+            SearchOutcome.Evidence evidence) {
     }
 }

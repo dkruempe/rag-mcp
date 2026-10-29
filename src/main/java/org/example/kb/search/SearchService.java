@@ -58,7 +58,8 @@ public class SearchService {
             if ("hybrid".equals(outcome.mode())) {
                 outcome = new SearchOutcome(
                         reranker.rerank(effective.query(), request.product(), outcome.hits()),
-                        outcome.totalMatches(), outcome.candidateMatches(), outcome.mode());
+                        outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
+                        outcome.evidence());
             }
         } catch (IOException e) {
             metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
@@ -76,8 +77,11 @@ public class SearchService {
         boolean truncated = outcome.totalMatches() > (long) from + returned;
         // One verdict per response. A page without hits (offset past the last
         // ranked hit) still has to be explained, so fall back to the full list.
+        SearchOutcome.Evidence evidence = outcome.evidence();
         Answerability.Verdict verdict = answerability.evaluate(request.query(),
-                page.isEmpty() ? ranked : page);
+                page.isEmpty() ? ranked : page,
+                evidence == null ? null : evidence.topHit(),
+                evidence == null ? null : evidence.window());
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
         metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
