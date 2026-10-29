@@ -25,11 +25,15 @@ public class McpHttpConfiguration {
 
     @Bean
     public HttpServletStreamableServerTransportProvider mcpTransportProvider(KbProperties properties) {
+        // The SDK treats a null duration as "disabled"; passing null explicitly is
+        // required because the builder defaults to 30-minute schedulers.
         return HttpServletStreamableServerTransportProvider.builder()
                 .mcpEndpoint(properties.getMcp().getPath())
                 .contextExtractor(request -> McpTransportContext.create(Map.of(
                         AdminIngestService.TRANSPORT_REMOTE_ADDRESS,
                         String.valueOf(request.getRemoteAddr()))))
+                .keepAliveInterval(properties.getMcp().keepAliveInterval())
+                .sessionSweepInterval(properties.getMcp().sessionSweepInterval())
                 .build();
     }
 
@@ -50,6 +54,19 @@ public class McpHttpConfiguration {
                 new FilterRegistrationBean<>(new McpTokenFilter(properties.getMcp().getToken()));
         registration.addUrlPatterns(properties.getMcp().getPath());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        return registration;
+    }
+
+    /**
+     * Adds a client-actionable hint to the SDK's 404 for an unknown/expired session. The
+     * response status, content type and JSON-RPC body stay untouched.
+     */
+    @Bean
+    public FilterRegistrationBean<McpSessionHintFilter> mcpSessionHintFilter(KbProperties properties) {
+        FilterRegistrationBean<McpSessionHintFilter> registration =
+                new FilterRegistrationBean<>(new McpSessionHintFilter());
+        registration.addUrlPatterns(properties.getMcp().getPath());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
         return registration;
     }
 

@@ -1,5 +1,6 @@
 package org.example.kb.config;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -897,6 +898,16 @@ public class KbProperties {
         private String path = "/mcp";
         private String token = "";
         private int requestTimeoutSeconds = 30;
+        /**
+         * Ping interval for streamable-http sessions. Keeps an idle but healthy client
+         * inside the sweep window and detects dead sockets; {@code 0} disables pings.
+         */
+        private int keepAliveSeconds = 30;
+        /**
+         * Interval for evicting sessions without traffic or an open stream;
+         * {@code 0} disables the sweeper, leaving sessions until process shutdown.
+         */
+        private int sessionSweepSeconds = 300;
 
         public String getTransport() {
             return transport;
@@ -944,6 +955,38 @@ public class KbProperties {
 
         public void setRequestTimeoutSeconds(int requestTimeoutSeconds) {
             this.requestTimeoutSeconds = requestTimeoutSeconds;
+        }
+
+        public int getKeepAliveSeconds() {
+            return keepAliveSeconds;
+        }
+
+        public void setKeepAliveSeconds(int keepAliveSeconds) {
+            this.keepAliveSeconds = keepAliveSeconds;
+        }
+
+        public int getSessionSweepSeconds() {
+            return sessionSweepSeconds;
+        }
+
+        public void setSessionSweepSeconds(int sessionSweepSeconds) {
+            this.sessionSweepSeconds = sessionSweepSeconds;
+        }
+
+        /**
+         * SDK keep-alive interval; {@code null} disables the scheduler. Non-positive values
+         * are treated as "off" so a typo cannot create a zero-delay ping loop.
+         */
+        public Duration keepAliveInterval() {
+            return keepAliveSeconds > 0 ? Duration.ofSeconds(keepAliveSeconds) : null;
+        }
+
+        /**
+         * SDK session-sweep interval; {@code null} disables the sweeper. Non-positive values
+         * are treated as "off" so a typo cannot reap every session immediately.
+         */
+        public Duration sessionSweepInterval() {
+            return sessionSweepSeconds > 0 ? Duration.ofSeconds(sessionSweepSeconds) : null;
         }
     }
 

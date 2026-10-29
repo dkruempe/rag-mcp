@@ -88,6 +88,73 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
 
   Exit-Codes: `0` = READY, `1` = DEGRADED, `2` = DOWN/Fehler.
 
+## MCP-Sessions
+
+Streamable-HTTP-Sessions liegen **nur im Speicher** des `serve`-Prozesses
+(`HttpServletStreamableServerTransportProvider`). Nach einem Neustart – Deployment,
+Upgrade, Crash – ist jede vom Client gehaltene `Mcp-Session-Id` ungültig. Der Server
+antwortet dann mit HTTP **404**; die Meldung lautet (JSON-RPC-Code `-32603`):
+
+```
+Session not found: <alte-session-id>
+```
+
+Das ist kein Routing- und kein Auth-Fehler. Der Body ist das serialisierte `McpError`
+(Feld `jsonRpcError` mit Code `-32603`, dazu Stacktrace); der Client erkennt den Fall an
+HTTP 404 **und** der Meldung `Session not found: <alte-session-id>`. Ein Retry mit
+derselben ID kann nicht gelingen; der Client muss **neu `initialize`** senden und den
+ursprünglichen Aufruf **einmal** wiederholen. Bei gesetztem `KB_MCP_TOKEN` gilt der
+Bearer-Token auch für das neue `initialize`. Alte IDs müssen nicht aufgeräumt werden.
+
+| Property | Env | Default | Bedeutung |
+|---|---|---|---|
+| `kb.mcp.keep-alive-seconds` | `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Ping-Intervall pro Session; hält gesunde, aber idle Clients im Sweep-Fenster. `0` = aus |
+| `kb.mcp.session-sweep-seconds` | `KB_MCP_SESSION_SWEEP_SECONDS` | `300` | Sessions ohne Request und ohne offenen Stream werden nach diesem Fenster verworfen. `0` = aus |
+
+Der Sweep ist reine Speicherhygiene; er ersetzt keinen Client-Reconnect. Bei einem 404 mit
+gesendeter `Mcp-Session-Id` setzt ein Filter zusätzlich `Mcp-Session-Invalid: true` und
+`Retry-After: 0` – Status, Content-Type und Body bleiben unverändert.
+
+Retry-Muster für einen einfachen HTTP-Client:
+
+```js
+// Pseudocode: initialize liefert die neue ID im Response-Header.
+async function call(url, token, sessionId, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 404 && res.headers.get("Mcp-Session-Invalid") === "true") {
+    return reconnectAndRetry(url, token, payload); // genau einmal
+  }
+  return res;
+}
+// reconnect: POST initialize ohne Mcp-Session-Id, neue ID aus dem Header lesen,
+// dann notifications/initialized und den fehlgeschlagenen Aufruf mit der neuen ID senden.
+```
+
+```bash
+# Neue Session (ohne Mcp-Session-Id); ID aus dem Response-Header übernehmen.
+SID=$(curl -si -X POST http://127.0.0.1:8080/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}' \
+  | tr -d '\r' | awk -F': ' 'tolower($1)=="mcp-session-id"{print $2}')
+
+# Der zuvor fehlgeschlagene Aufruf, jetzt mit der neuen ID.
+curl -sS -X POST http://127.0.0.1:8080/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H "Mcp-Session-Id: $SID" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+```
+
 ## Metriken
 
 Micrometer ist über Actuator vorhanden; keine zusätzliche Abhängigkeit. Abrufbar unter

@@ -155,6 +155,11 @@ kb:
     path: /mcp
     token: ${KB_MCP_TOKEN:}
     request-timeout-seconds: 30
+    # Sessions are in memory: a restart invalidates every client's Mcp-Session-Id.
+    # Ping interval keeps idle-but-alive clients inside the sweep window; 0 disables.
+    keep-alive-seconds: ${KB_MCP_KEEP_ALIVE_SECONDS:30}
+    # Evict sessions without traffic or an open stream; 0 keeps them until shutdown.
+    session-sweep-seconds: ${KB_MCP_SESSION_SWEEP_SECONDS:300}
   admin:
     enabled: ${KB_ADMIN_ENABLED:false}
     # Second switch for the MCP ingest tools: kb_ingest/kb_ingest_status are
