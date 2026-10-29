@@ -22,6 +22,7 @@ Query
   ├─ Identifier erkennen (SQLCODE, SQLSTATE, EXEC CICS, DFH*, CODE-803-Muster)
   ├─ User-Text für Lucene escapen (AND/OR/NOT, Klammern, Quotes, Wildcards)
   ├─ Glossar expandieren (Deutsch → Englisch, term_alias)
+  ├─ Funktionswörter entfernen (DE+EN; Identifier, Quotes und Lucene-Syntax bleiben)
   ├─ BM25: title, heading_path, body, body_stemmed + Identifier/Phrasen/Produktanker
   ├─ Body-KNN: multilingual-e5-base, Top 50
   ├─ RRF: score = Σ w_i / (60 + rank_i)
@@ -272,7 +273,7 @@ Anker und den Doc-Cap.
 Deutsche Fragen über englischen Handbüchern werden vor BM25 **und** Embedding um englische
 Fachbegriffe erweitert. Quelle ist `term_alias`; die Seed-Datei
 `src/main/resources/db/seed-term-alias.sql` wird bei jedem Start idempotent nachgezogen
-(aktuell ~140 Begriffe). Eigene Synonyme als zusätzliche Zeilen anlegen, nicht Seed-Zeilen
+(aktuell rund 170 Begriffe). Eigene Synonyme als zusätzliche Zeilen anlegen, nicht Seed-Zeilen
 löschen – sie werden beim nächsten Start wieder ergänzt.
 
 ```sql
@@ -296,8 +297,41 @@ beschränkt (ein `db2`-Request deckt beide ab).
 
 | Feld | Default | Bedeutung |
 |---|---|---|
-| `kb.search.glossary-enabled` | `true` | Expansion an/aus |
+| `kb.search.glossary-enabled` | `true` | Expansion **und** Funktionswort-Filter an/aus |
 | `kb.search.glossary-max-terms` | `12` | Obergrenze der Ergänzungen |
+
+### Funktionswörter (Query-Filter)
+
+Nach der Expansion entfernt `QueryExpander` deutsche und englische Funktionswörter aus
+der Query. BM25 und Embedding sehen dieselbe gefilterte Form; `query_log` und die
+MCP-Antwort zeigen weiterhin die Originalfrage, nur `expandedQuery` ist gefiltert.
+
+Regeln (bewusst konservativ, damit der Filter nichts zerstört):
+
+- Nie entfernt werden Tokens mit Ziffer (`SQLCODE -803`, `DFHAC2206`, `v12`), Tokens mit
+  internem Identifier-Trennzeichen (`server.port`, `LOGIN#1`, `exactly-once`) und Tokens
+  mit Lucene-Syntax (`(`, `)`, `*`, `:`, `+`, `[1 TO 5]`, `AND`/`OR`/`NOT`). Kleingeschriebene
+  `and`/`or` sind normale Wörter und werden gefiltert, Großbuchstaben sind Syntax.
+- Text in doppelten Anführungszeichen (Phrasen) bleibt unverändert, inklusive der
+  Leerzeichen innerhalb der Phrase.
+- Besteht die Query nur aus Funktionswörtern, bleibt sie unverändert; es entsteht nie eine
+  leere Query.
+- Die Wortliste liegt einmal in `Answerability` (`isStopword`) und wird von Coverage-Gate
+  und Filter gemeinsam genutzt, damit Retrieval und Antwortbarkeit nicht auseinanderlaufen.
+
+Beispiel: `Tabelle ist gesperrt, was tun?` wird nach Expansion und Filter zu
+`Tabelle gesperrt, locked table`; `ist`, `was` und `tun` erzeugen keine BM25-Treffer und
+keine Highlight-Spans mehr.
+
+Neue Alias-Zeilen (2026-10-29, global außer den bereits vorhandenen): `speicher`→`memory`,
+`bufferpool`→`buffer pool`, `verriegelung`→`lock`, `zeitüberschreitung`→`timeout`,
+`berechtigung`→`authorization`, `zeile`→`row`, `datensatz`→`record`. `tabelle`, `spalte`,
+`sperre`/`sperren`, `gesperrt` und `fehler` existierten bereits; `index` wird bewusst nicht
+ergänzt, weil das Wort in beiden Sprachen identisch ist. `speicher` hat zusätzlich den
+z/OS-Alias `storage`; bei `product=zos` greifen beide, was wegen OR-BM25 unkritisch ist.
+
+Der Alias-Cache wird **einmalig** beim Start geladen: geänderte Seed-Zeilen wirken erst
+nach einem **Neustart** von `serve`.
 
 ## Evaluation
 

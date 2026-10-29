@@ -67,10 +67,14 @@ public final class Answerability {
 
     /**
      * Small EN+DE function-word set. Only words that carry no retrieval signal
-     * belong here; product names and verbs stay content tokens.
+     * belong here; product names and verbs stay content tokens. Two-letter
+     * English words are listed for the query-side filter even though
+     * {@link #contentTokens} already drops them by length.
      */
     private static final Set<String> STOPWORDS = Set.of(
             // English
+            "a", "an", "as", "at", "by", "be", "do", "he", "i", "if", "in", "is",
+            "it", "of", "on", "or", "so", "to", "up", "us", "we", "no", "my", "me",
             "the", "and", "for", "with", "how", "what", "when", "where", "which",
             "why", "who", "whom", "whose", "does", "did", "are", "was", "were",
             "been", "being", "not", "can", "could", "should", "would", "will",
@@ -85,13 +89,26 @@ public final class Answerability {
             "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen",
             "einem", "einer", "eines", "und", "oder", "aber", "ist", "sind",
             "war", "waren", "wird", "werden", "wurde", "wurden", "wie", "wann",
-            "warum", "wo", "welche", "welcher", "welches", "wer", "ich",
+            "warum", "wo", "wieso", "weshalb", "welche", "welcher",
+            "welches", "welchen", "welchem", "wer", "ich",
             "du", "er", "sie", "es", "man", "kann", "können", "muss", "müssen",
             "soll", "sollen", "nicht", "kein", "keine", "mit", "von", "für",
             "auf", "aus", "bei", "nach", "über", "unter", "durch", "zum", "zur",
             "denn", "auch", "noch", "nur", "schon", "sich", "dass", "ob", "als",
             "wenn", "dann", "dort", "hier", "sein", "seine", "haben", "hat",
-            "hatte", "bitte", "diese", "dieser", "dieses", "diesen", "diesem");
+            "hatte", "bitte", "diese", "dieser", "dieses", "diesen", "diesem",
+            "tun");
+
+    /**
+     * True for a word in the shared EN/DE function-word set. Public so the
+     * query-side filter in {@link QueryExpander} uses exactly the vocabulary of
+     * this gate; two drifting lists would let retrieval and answerability
+     * disagree about what counts as a content word.
+     */
+    public static boolean isStopword(String word) {
+        return word != null && !word.isEmpty()
+                && STOPWORDS.contains(word.toLowerCase(Locale.ROOT));
+    }
 
     private final double threshold;
 

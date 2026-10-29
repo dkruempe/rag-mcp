@@ -3,11 +3,15 @@ package org.example.kb.search;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.TermAlias;
 import org.example.kb.store.TermAliasRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class QueryExpanderTest {
 
@@ -175,7 +179,10 @@ class QueryExpanderTest {
         QueryExpander expander = expander(List.of());
         String question = "How do I concatenate multiple rows with LISTAGG?";
 
-        assertThat(expander.expand(question, "db2")).isEqualTo(question);
+        String expanded = expander.expand(question, "db2");
+
+        assertThat(expanded).contains("LISTAGG").doesNotContain("truncate");
+        assertThat(expanded).doesNotContainPattern("(?iu)\\b(?:how|do|i|with)\\b");
     }
 
     @Test
@@ -282,6 +289,101 @@ class QueryExpanderTest {
                         + "zum Überspringen?", null);
 
         assertThat(expanded).contains(" monitoring", " deployment", " policy", " skip");
+    }
+
+    // --- German operator questions: alias + function-word filter ---------------
+
+    /** Alias rows from seed-term-alias.sql that the regression questions rely on. */
+    private static final List<TermAlias> OPERATOR_ALIASES = List.of(
+            new TermAlias("tabelle", "table", null),
+            new TermAlias("gesperrt", "locked", null),
+            new TermAlias("sperre", "lock", null),
+            new TermAlias("sperren", "lock", null),
+            new TermAlias("verriegelung", "lock", null),
+            new TermAlias("speicher", "memory", null),
+            new TermAlias("bufferpool", "buffer pool", null),
+            new TermAlias("zeitüberschreitung", "timeout", null),
+            new TermAlias("berechtigung", "authorization", null),
+            new TermAlias("fehler", "error", null),
+            new TermAlias("spalte", "column", null),
+            new TermAlias("zeile", "row", null),
+            new TermAlias("datensatz", "record", null));
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("germanOperatorQuestions")
+    void expandsGermanOperatorQuestionsAndDropsFunctionWords(String question,
+            List<String> expectedTerms) {
+        String expanded = expander(OPERATOR_ALIASES).expand(question, null);
+
+        assertThat(expanded).contains(expectedTerms.toArray(String[]::new));
+        assertThat(expanded).doesNotContainPattern(
+                "(?iu)\\b(?:wie|was|warum|wieso|ist|sind|den|dem|der|die|das|ein|eine|einen"
+                        + "|einer|mit|und|für|auf|ich|welche|welchen|bei|aus|tun)\\b");
+    }
+
+    static Stream<Arguments> germanOperatorQuestions() {
+        return Stream.of(
+                Arguments.of("Wie sperre ich eine Tabelle?", List.of("table", "lock")),
+                Arguments.of("Warum ist die Tabelle gesperrt, was tun?",
+                        List.of("table", "locked")),
+                Arguments.of("Wie erhöhe ich den Speicher für den Bufferpool?",
+                        List.of("memory", "buffer pool")),
+                Arguments.of("Wie lese ich eine Spalte aus einer Zeile?",
+                        List.of("column", "row")),
+                Arguments.of("Was bedeutet SQLCODE -803 und wie behebe ich den Fehler?",
+                        List.of("error", "SQLCODE -803")),
+                Arguments.of("Wie funktioniert die Verriegelung bei einer Tabelle?",
+                        List.of("lock", "table")),
+                Arguments.of("Was passiert bei einer Zeitüberschreitung der Verbindung?",
+                        List.of("timeout")),
+                Arguments.of("Welche Berechtigung brauche ich für einen Datensatz?",
+                        List.of("authorization", "record")),
+                Arguments.of("Wie prüfe ich den Datensatz mit SQLCODE -904?",
+                        List.of("record", "SQLCODE -904")),
+                Arguments.of("Wie ändere ich den Index für die Tabelle?", List.of("table")));
+    }
+
+    @Test
+    void filtersFunctionWordsButKeepsIdentifiersAndQuotedPhrases() {
+        QueryExpander expander = expander(OPERATOR_ALIASES);
+
+        String expanded = expander.expand(
+                "Wie ist die Tabelle gesperrt und was tun mit SQLCODE -803?", null);
+
+        assertThat(expanded).contains("Tabelle", "gesperrt", "SQLCODE -803");
+        assertThat(expanded).doesNotContainPattern("(?iu)\\b(?:wie|ist|die|und|was|mit|tun)\\b");
+    }
+
+    @Test
+    void preservesDoubleQuotedPhrasesVerbatim() {
+        String filtered = expander(List.of()).filterFunctionWords(
+                "Was bedeutet \"lock und table\" und wie geht das?");
+
+        assertThat(filtered).contains("\"lock und table\"");
+        assertThat(filtered).startsWith("bedeutet");
+        assertThat(filtered).doesNotContainPattern("(?iu)\\b(?:was|wie|das)\\b");
+    }
+
+    @Test
+    void keepsDottedKeysCodesAndBooleanOperators() {
+        String filtered = expander(List.of()).filterFunctionWords(
+                "How to use server.port and SQLCODE -803 with DFHAC2206 or [1 TO 5]?");
+
+        assertThat(filtered).contains("server.port", "SQLCODE -803", "DFHAC2206",
+                "[1 TO 5]");
+        assertThat(filtered).doesNotContainPattern("\\b(?:How|how|and|with|or)\\b");
+    }
+
+    @Test
+    void fallsBackToTheOriginalWhenEveryTokenIsAFunctionWord() {
+        String query = "Wie ist das?";
+
+        assertThat(expander(List.of()).filterFunctionWords(query)).isEqualTo(query);
+    }
+
+    @Test
+    void leavesQueriesWithoutFunctionWordsVerbatim() {
+        assertThat(expander(List.of()).filterFunctionWords("lock table")).isEqualTo("lock table");
     }
 
     private QueryExpander expander(List<TermAlias> aliases) {

@@ -174,3 +174,18 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'überwachung', 'monit
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'bereitstellung', 'deployment', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='bereitstellung' AND term_en='deployment' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'überspringen', 'skip', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='überspringen' AND term_en='skip' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'richtlinie', 'policy', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='richtlinie' AND term_en='policy' AND product IS NULL);
+
+-- Everyday German nouns and verbs that appear in operator questions
+-- (2026-10-29). `tabelle`, `spalte`, `sperren`, `sperre` and `fehler` already
+-- exist above and are not repeated. These stay product-neutral: the English
+-- term ("table", "memory", "lock") is what every manual uses, and a scoped
+-- alias would not fire on an unfiltered question such as the bufferpool one.
+-- `speicher` has a z/OS-scoped sibling (`storage`); both apply to z/OS queries,
+-- which is harmless because IBM BM25 combines terms with OR.
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'speicher', 'memory', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='speicher' AND term_en='memory' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'bufferpool', 'buffer pool', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='bufferpool' AND term_en='buffer pool' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'verriegelung', 'lock', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='verriegelung' AND term_en='lock' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'zeitüberschreitung', 'timeout', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='zeitüberschreitung' AND term_en='timeout' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'berechtigung', 'authorization', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='berechtigung' AND term_en='authorization' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'zeile', 'row', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='zeile' AND term_en='row' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'datensatz', 'record', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='datensatz' AND term_en='record' AND product IS NULL);

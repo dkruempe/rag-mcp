@@ -29,6 +29,14 @@ import org.springframework.stereotype.Service;
  * product-scoped concept rules bridges that gap (for example "delete every row"
  * to {@code truncate table}). Rules require all trigger concepts, never fire
  * without a known product, and only append a term that is not already present.
+ *
+ * <p>After expansion, German and English function words are removed from the
+ * query ({@link #filterFunctionWords(String)}). The corpus is English, so German
+ * question words ("ist", "was", "den") only add BM25 noise and useless highlight
+ * spans. Identifiers ({@code SQLCODE}, {@code DFHAC2206}, {@code -803},
+ * {@code server.port}), Lucene syntax and anything inside double quotes are
+ * never touched, and a query that consists only of function words is returned
+ * unchanged.
  */
 @Service
 public class QueryExpander {
@@ -81,6 +89,23 @@ public class QueryExpander {
                             Pattern.compile("\\bmount\\w*\\b"),
                             Pattern.compile("\\bfile\\s*systems?\\b")),
                     null));
+
+    /**
+     * Lucene query syntax. A token that contains any of these characters is
+     * never treated as a function word: dropping half a boolean group or a
+     * wildcard would turn a valid query into a parse error.
+     */
+    private static final String QUERY_SYNTAX = "()[]{}^~\\/*:+";
+
+    /** Identifier punctuation; only protects a token when it is internal. */
+    private static final String IDENTIFIER_SEPARATORS = "._#-";
+
+    /**
+     * Upper-case boolean/range operators of the Lucene query parser. Lower-case
+     * "and"/"or" are ordinary words and are filtered; the upper-case forms are
+     * syntax and stay.
+     */
+    private static final Set<String> LUCENE_OPERATORS = Set.of("AND", "OR", "NOT", "TO");
 
     private final TermAliasRepository repository;
     private final KbProperties properties;
@@ -147,11 +172,134 @@ public class QueryExpander {
         }
 
         if (additions.isEmpty()) {
+            String filtered = filterFunctionWords(query);
+            if (!filtered.equals(query)) {
+                log.debug("Filtered query '{}' to '{}'", query, filtered);
+            }
+            return filtered;
+        }
+        String filtered = filterFunctionWords(query + additions);
+        if (!filtered.equals(query)) {
+            log.debug("Expanded query '{}' to '{}'", query, filtered);
+        }
+        return filtered;
+    }
+
+    /**
+     * Removes German and English function words from an already expanded query.
+     *
+     * <p>The filter runs before BM25 and embedding, so both branches see the
+     * same tokens. It is deliberately conservative:
+     * <ul>
+     *   <li>tokens with a digit ({@code -803}, {@code DFHAC2206}, {@code v12}) and
+     *       tokens with an internal identifier separator ({@code server.port},
+     *       {@code LOGIN#1}, {@code exactly-once}) are kept;</li>
+     *   <li>tokens carrying Lucene syntax ({@code AND}, {@code (}, {@code *},
+     *       {@code :}) are kept, so filtering cannot unbalance a query;</li>
+     *   <li>everything inside double quotes is preserved verbatim, including
+     *       the whitespace of a multi-word phrase;</li>
+     *   <li>when every token would be dropped, the original query wins.</li>
+     * </ul>
+     *
+     * <p>Package-private for unit tests.
+     *
+     * @return the query without function words, or the input when nothing can
+     *         be removed
+     */
+    String filterFunctionWords(String query) {
+        if (query == null || query.isBlank()) {
             return query;
         }
-        String expanded = query + additions;
-        log.debug("Expanded query '{}' to '{}'", query, expanded);
-        return expanded;
+        StringBuilder out = new StringBuilder(query.length());
+        StringBuilder spacing = new StringBuilder();
+        boolean inQuote = false;
+        boolean dropped = false;
+        int kept = 0;
+        int i = 0;
+        while (i < query.length()) {
+            char c = query.charAt(i);
+            if (c == '"') {
+                inQuote = !inQuote;
+                if (!out.isEmpty()) {
+                    out.append(spacing);
+                }
+                out.append(c);
+                spacing.setLength(0);
+                kept++;
+                i++;
+                continue;
+            }
+            if (Character.isWhitespace(c)) {
+                spacing.append(c);
+                i++;
+                continue;
+            }
+            int start = i;
+            boolean quotedAtStart = inQuote;
+            while (i < query.length() && !Character.isWhitespace(query.charAt(i))) {
+                if (query.charAt(i) == '"') {
+                    inQuote = !inQuote;
+                }
+                i++;
+            }
+            String token = query.substring(start, i);
+            if (quotedAtStart || token.indexOf('"') >= 0 || !isFunctionWord(token)) {
+                if (!out.isEmpty()) {
+                    out.append(spacing);
+                }
+                out.append(token);
+                spacing.setLength(0);
+                kept++;
+            } else {
+                // Drop the separating whitespace with the token; the run after
+                // it becomes the separator to the next kept token.
+                spacing.setLength(0);
+                dropped = true;
+            }
+        }
+        if (kept == 0) {
+            return query;
+        }
+        return dropped ? out.toString() : query;
+    }
+
+    /**
+     * True for a plain function word. Code-like and syntax-bearing tokens are
+     * never function words, whatever their letters say.
+     */
+    private static boolean isFunctionWord(String token) {
+        if (isProtectedToken(token)) {
+            return false;
+        }
+        int start = 0;
+        int end = token.length();
+        while (start < end && isEdgePunctuation(token.charAt(start))) {
+            start++;
+        }
+        while (end > start && isEdgePunctuation(token.charAt(end - 1))) {
+            end--;
+        }
+        return Answerability.isStopword(token.substring(start, end));
+    }
+
+    private static boolean isProtectedToken(String token) {
+        if (LUCENE_OPERATORS.contains(token)) {
+            return true;
+        }
+        for (int i = 0; i < token.length(); i++) {
+            char c = token.charAt(i);
+            if (Character.isDigit(c) || QUERY_SYNTAX.indexOf(c) >= 0) {
+                return true;
+            }
+            if (i > 0 && i < token.length() - 1 && IDENTIFIER_SEPARATORS.indexOf(c) >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isEdgePunctuation(char c) {
+        return !Character.isLetterOrDigit(c) && IDENTIFIER_SEPARATORS.indexOf(c) < 0;
     }
 
     private List<AliasPattern> aliases() {
