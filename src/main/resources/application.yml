@@ -103,9 +103,11 @@ kb:
     threads: ${KB_EMBEDDING_THREADS:2}
     pad-token-id: 1
   rerank:
-    # Optional cross-encoder for the final top-N of IBM hybrid results. Missing
-    # model files disable the step; retrieval order is kept. ~118 MB int8 ONNX.
-    enabled: ${KB_RERANK_ENABLED:false}
+    # Cross-encoder for the final top-N. Measured 2026-10-29: Spring Batch MRR
+    # 0.854 -> 0.941, IBM 0.858 -> 0.843 at ~4x latency, so it is enabled only
+    # for `products`. Missing model files disable the step; order is kept.
+    enabled: ${KB_RERANK_ENABLED:true}
+    products: ${KB_RERANK_PRODUCTS:spring-batch}
     warmup: ${KB_RERANK_WARMUP:true}
     model: mmarco-mMiniLMv2-L12-H384-v1
     model-path: ${kb.home}/models/mmarco-mMiniLMv2-L12-H384-v1.onnx

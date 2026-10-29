@@ -16,6 +16,7 @@ class CrossEncoderRerankerTest {
     void reordersTheTopNAndKeepsTheRest() {
         KbProperties properties = new KbProperties();
         properties.getRerank().setEnabled(true);
+        properties.getRerank().setProducts(List.of("db2"));
         properties.getRerank().setTopN(3);
         FakeModel model = new FakeModel(new double[] {0.1, 3.0, -1.0});
         CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
@@ -26,6 +27,19 @@ class CrossEncoderRerankerTest {
         assertThat(result).extracting(SearchHit::chunkId).containsExactly(2L, 1L, 3L, 4L);
         assertThat(result.get(0).score()).isGreaterThan(result.get(1).score());
         assertThat(result.get(3).score()).isEqualTo(hits.get(3).score());
+    }
+
+    @Test
+    void skipsProductsOutsideTheConfiguredScope() {
+        KbProperties properties = new KbProperties();
+        FakeModel model = new FakeModel(new double[] {3.0, 0.1});
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L));
+        List<SearchHit> result = reranker.rerank("lock table", "db2", hits);
+
+        assertThat(result).isSameAs(hits);
+        assertThat(model.calls).isZero();
     }
 
     @Test

@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SearchHit;
@@ -23,8 +22,6 @@ import org.springframework.stereotype.Service;
 public class CrossEncoderReranker {
 
     private static final Logger log = LoggerFactory.getLogger(CrossEncoderReranker.class);
-    private static final Set<String> RERANK_PRODUCTS = Set.of(
-            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "spring-batch");
 
     private final CrossEncoderModel model;
     private final KbProperties.Rerank config;
@@ -125,8 +122,20 @@ public class CrossEncoderReranker {
         }
     }
 
-    private static boolean isRerankProduct(String product) {
-        return product != null
-                && RERANK_PRODUCTS.contains(product.strip().toLowerCase(Locale.ROOT));
+    private boolean isRerankProduct(String product) {
+        if (product == null || product.isBlank()) {
+            return false;
+        }
+        String value = product.strip().toLowerCase(Locale.ROOT);
+        for (String configured : config.getProducts()) {
+            if (configured == null || configured.isBlank()) {
+                continue;
+            }
+            String scope = configured.strip().toLowerCase(Locale.ROOT);
+            if (scope.equals(value) || ("db2".equals(scope) && value.startsWith("db2-"))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -782,7 +782,13 @@ public class KbProperties {
      * only touches the top-N results; the retrieval pipeline stays unchanged.
      */
     public static class Rerank {
-        private boolean enabled = false;
+        /**
+         * Measured 2026-10-29: rerank lifts Spring Batch MRR 0.854 -> 0.941 but
+         * lowers IBM 0.858 -> 0.843 and costs ~4x latency (p95 370 ms). It is
+         * therefore enabled only for the products in {@link #products}.
+         */
+        private boolean enabled = true;
+        private List<String> products = new ArrayList<>(List.of("spring-batch"));
         private boolean warmup = true;
         private String model = "mmarco-mMiniLMv2-L12-H384-v1";
         private String modelPath = "./data/models/mmarco-mMiniLMv2-L12-H384-v1.onnx";
@@ -799,6 +805,16 @@ public class KbProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+
+        public List<String> getProducts() {
+            return products;
+        }
+
+        public void setProducts(List<String> products) {
+            this.products = products == null || products.isEmpty()
+                    ? new ArrayList<>(List.of("spring-batch"))
+                    : new ArrayList<>(products);
         }
 
         public boolean isWarmup() {
