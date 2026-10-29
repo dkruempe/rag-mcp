@@ -6,7 +6,10 @@ package org.example.kb.domain;
  * attached one. {@code headingVector} is the cached embedding of the section
  * heading path and feeds the semantic heading branch of the hybrid search.
  * {@code pageFrom}/{@code pageTo} are the PDF page range of the containing
- * section and stay null for non-paginated sources.
+ * section and stay null for non-paginated sources. {@code kind} is the chunk
+ * shape (prose/code/table/list) and {@code sectionOrdinal} the 0-based ordinal
+ * of the owning section; both are stored in the index so a hit can describe
+ * itself without a second database lookup.
  */
 public record IndexedChunk(
         long chunkId,
@@ -27,7 +30,9 @@ public record IndexedChunk(
         float[] vector,
         float[] headingVector,
         Integer pageFrom,
-        Integer pageTo) {
+        Integer pageTo,
+        ChunkKind kind,
+        Integer sectionOrdinal) {
 
     /** Compatibility constructor for callers that only carry the body vector. */
     public IndexedChunk(long chunkId, String chunkHash, long docId, String uri, String title,
@@ -35,7 +40,8 @@ public record IndexedChunk(
             String sourceKind, String licenseTag, String lang, int ordinal, int lineStart,
             int lineEnd, float[] vector) {
         this(chunkId, chunkHash, docId, uri, title, headingPath, body, product, productVersion,
-                sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, null, null, null);
+                sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, null, null, null,
+                null, null);
     }
 
     /** Compatibility constructor for callers with both vectors but no pages. */
@@ -45,19 +51,30 @@ public record IndexedChunk(
             int lineEnd, float[] vector, float[] headingVector) {
         this(chunkId, chunkHash, docId, uri, title, headingPath, body, product, productVersion,
                 sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, headingVector,
-                null, null);
+                null, null, null, null);
+    }
+
+    /** Compatibility constructor for callers with pages but no provenance fields. */
+    public IndexedChunk(long chunkId, String chunkHash, long docId, String uri, String title,
+            String headingPath, String body, String product, String productVersion,
+            String sourceKind, String licenseTag, String lang, int ordinal, int lineStart,
+            int lineEnd, float[] vector, float[] headingVector, Integer pageFrom,
+            Integer pageTo) {
+        this(chunkId, chunkHash, docId, uri, title, headingPath, body, product, productVersion,
+                sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, headingVector,
+                pageFrom, pageTo, null, null);
     }
 
     public IndexedChunk withVector(float[] newVector) {
         return new IndexedChunk(chunkId, chunkHash, docId, uri, title, headingPath, body, product,
                 productVersion, sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd,
-                newVector, headingVector, pageFrom, pageTo);
+                newVector, headingVector, pageFrom, pageTo, kind, sectionOrdinal);
     }
 
     public IndexedChunk withHeadingVector(float[] newHeadingVector) {
         return new IndexedChunk(chunkId, chunkHash, docId, uri, title, headingPath, body, product,
                 productVersion, sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd,
-                vector, newHeadingVector, pageFrom, pageTo);
+                vector, newHeadingVector, pageFrom, pageTo, kind, sectionOrdinal);
     }
 
     public boolean hasVector() {

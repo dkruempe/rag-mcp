@@ -101,12 +101,35 @@ Query
   `offset + returned < total_matches` zuverlässig "es gibt eine weitere Seite".
 - **Herkunft pro Treffer:** `keyword_rank` und `vector_rank` (1-basiert, `null` wenn der
   Treffer im jeweiligen Zweig fehlt) machen die RRF-Reihenfolge nachvollziehbar.
+- **Score-Skala:** `score_kind` sagt, was `score` bedeutet. `rrf` ist ein Fusionswert,
+  kein Ähnlichkeitsmaß: ein Zweig bei Rang *r* trägt `w/(60+r)` bei, also ~0.016 bei
+  Rang 1 und ~0.014 bei Rang 10 (produktgebunden, `w=1.0`); mit beiden Zweigen und
+  höheren Gewichten liegen typische Werte bei **0.02–0.1**. Ein RRF-Score von 0.03 ist
+  daher normal und kein Qualitätsmangel. BM25-, RRF- und Kosinus-Werte sind
+  untereinander nicht vergleichbar.
 - **Lexik-Guard:** `kb.search.min-lexical-overlap` (Default 0 = aus) entfernt im Hybrid
   **vektor-only** Kandidaten, deren Body weniger als N Query-Inhaltstoken enthält.
   BM25-Treffer bleiben immer. Auf allen Eval-Sets (232 Fragen) ist `1` rangneutral, aber
   eine rein semantische Frage kann null lexikalische Überlappung mit allen Passagen haben —
   dann würde der Vektor-Zweig leer und Hybrid fiele auf Keyword zurück. Deshalb bleibt der
   Guard opt-in; die Herkunft jedes Treffers zeigen stattdessen `keyword_rank`/`vector_rank`.
+
+### Treffer-Provenienz
+
+Jeder Treffer beschreibt sich selbst; die Felder liegen im Lucene-Index und im MCP-Hit:
+
+| Feld | Bedeutung |
+|---|---|
+| `chunk_kind` | `prose`, `code`, `table` oder `list` (aus `chunk.kind`). |
+| `section_ordinal` | 0-basierter Ordinal der Sektion; `null`, wenn der Chunk zu keiner Sektion gehört. Zwei Treffer mit gleichem `doc_id` und gleicher `section_ordinal` sind Geschwister einer Sektion (z. B. Katalogzeile + Prosa-Erklärung), keine Duplikate. |
+| `snippets_are_excerpts` | Root-Feld `true`: `snippet` ist ein Ausschnitt des Chunk-Bodys, nie der Volltext. |
+| `index_generation`, `indexed_at` | `lucene_gen`/`updated_at` aus `kb_stats`; machen veraltete Chunk-IDs sichtbar. Rein informativ, kein Ersatz für `kb_health`. |
+
+`chunk_kind` und `section_ordinal` werden beim Indexieren geschrieben: `IndexedChunk`
+trägt beide, `section_ordinal` stammt aus `section.ordinal` (Join in
+`JdbcChunkRepository`, **keine** Schemaänderung). Ein Index ohne diese Felder liefert
+`null`; `--kb.mode=rebuild-index` reicht, um sie nachzuziehen (kein Re-Parse). Parser-,
+Chunker- oder Seitenänderungen brauchen weiterhin `--kb.full-rescan=true`.
 
 ### Zitate
 
@@ -124,8 +147,11 @@ Jeder Treffer enthält:
 
 `kb_get_document` löst den Zeilenbereich auf und akzeptiert dafür `chunk_id` (Feld `id`
 eines Treffers) oder `lines` (`L3583-L3583`); der Chunk wird auch dann gefunden, wenn er
-hinter dem Standard-Token-Budget liegt. Die Antwort weist `truncated` und
-`next_section_ordinal` aus, damit ein Teil-Dokument nicht als Volltext gilt.
+hinter dem Standard-Token-Budget liegt. Ohne Budget-Abbruch liefert es den
+**vollständigen Chunk-Text** und ist damit die Grundlage für Urteile über Parserqualität,
+Duplikate und Chunk-Inhalt; das `snippet` aus `kb_search` ist dafür zu kurz. Die Antwort
+weist `truncated` und `next_section_ordinal` aus, damit ein Teil-Dokument nicht als
+Volltext gilt.
 Bei einem fokussierten Read (`chunk_id`/`lines`, ggf. `include_neighbors`) liefert sie
 stattdessen `next_chunk_id`; `kb_get_document(chunk_id=<next_chunk_id>)` setzt exakt an
 der Abbruchstelle fort. Ein `section_ordinal` außerhalb `0..total_sections-1` ist ein
@@ -171,6 +197,20 @@ deutschen Fragen scheitern an Wortpaaren, die das Glossar nicht übersetzt
 (`übergebe … Daten`, `Platzhalter`); der Treffer bleibt sichtbar, der Text warnt und nennt
 den englischen Fachbegriff plus Produktfilter.
 
+### Was `confidence` nicht ist
+
+`confidence` ist **Wortabdeckung** der Query-Inhaltstoken in `title + heading_path +
+snippet` (`answerability_method: "term_coverage_v1"`, im strukturierten Ergebnis
+ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
+
+- Ein hoher Wert heißt nur, dass die Fragewörter im Treffer vorkommen — nicht, dass die
+  Passage die Frage beantwortet. Ein falsches Top-1 kann 0,7–0,88 erreichen.
+- Niedrige Werte bei korrekten deutschen Treffern sind erwartbar: der Korpus ist
+  englisch, die Abdeckung sinkt systematisch.
+- Werte sind **nicht query-übergreifend** und nicht zwischen Modi vergleichbar.
+- `confidence` ersetzt keinen Volltext-Blick: Parserqualität und Duplikate beurteilt nur
+  `kb_get_document`, nicht der Score.
+
 ## Filter
 
 `kb_search` und die UI unterstützen:
@@ -204,6 +244,13 @@ Anker und den Doc-Cap.
   Produkte; ein Tippfehler führt nicht mehr still zu null Treffern.
 - **Sprachfilter:** `lang` filtert die **Dokument**sprache. Ein leerer Treffer mit
   `lang=de` nennt das ausdrücklich, weil der Korpus englisch ist.
+- **Selbstbeschreibung:** Jeder Hit trägt `chunk_kind` und `section_ordinal`; auf
+  Root-Ebene stehen `snippets_are_excerpts: true`, `answerability_method` sowie
+  `index_generation`/`indexed_at` (aus `kb_stats`). `snippet` ist immer ein Ausschnitt,
+  nie der Chunk: Parser-, Duplikat- und Inhaltsurteile erst nach `kb_get_document`.
+- **Score:** `score` ist nur innerhalb desselben `score_kind` vergleichbar. RRF-Werte
+  liegen konstruktionsbedingt bei ~0.02–0.1 (`1/(60+rank)`), BM25- und Kosinus-Werte auf
+  anderen Skalen; siehe „Fusion und Reranking".
 - **Health:** `embedded_vectors` (distinct Cache-Zeilen), `covered_chunks`,
   `embedding_coverage_ratio`. `embedded_chunks`/`embedded_coverage` bleiben als
   veraltete Aliase. READY wird nur bei `covered_chunks == chunks` gemeldet; Waisen sind

@@ -117,6 +117,17 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void searchDescriptionExplainsSnippetsAndScoreScale() {
+        String description = spec("kb_search").tool().description();
+        assertThat(description)
+                .contains("Snippets are verbatim excerpts, not the chunk")
+                .contains("Do not judge parser quality")
+                .contains("kb_get_document with")
+                .contains("comparable within one `score_kind`")
+                .contains("RRF values are ~1/(60+rank)");
+    }
+
+    @Test
     void searchContractHasRequiredFieldsCitationLinesAndHighlightSpans() {
         McpSchema.CallToolResult result = call("kb_search",
                 Map.of("query", "LOCK TABLE", "mode", "keyword", "top_k", 5));
@@ -125,7 +136,13 @@ class KbToolCatalogContractTest {
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsKeys("query", "original_query", "expanded_query",
                 "requested_mode", "mode", "filters", "matched_identifiers", "hits",
-                "total_matches", "candidate_matches", "returned", "truncated", "retrieved_at");
+                "total_matches", "candidate_matches", "returned", "truncated", "retrieved_at",
+                "snippets_are_excerpts", "answerability_method", "index_generation",
+                "indexed_at");
+        assertThat(structured).containsEntry("snippets_are_excerpts", true);
+        assertThat(structured).containsEntry("answerability_method", "term_coverage_v1");
+        assertThat(structured).containsEntry("index_generation", 0L);
+        assertThat(structured).containsEntry("indexed_at", Instant.EPOCH.toString());
         assertThat(structured.get("query")).isEqualTo("LOCK TABLE");
         assertThat(structured.get("original_query")).isEqualTo("LOCK TABLE");
         assertThat(structured.get("expanded_query")).isEqualTo("LOCK TABLE lock table");
@@ -148,7 +165,10 @@ class KbToolCatalogContractTest {
 
         Map<String, Object> first = asMap(hits.get(0));
         assertThat(first).containsKeys("id", "doc_id", "title", "uri", "score", "snippet",
-                "heading_path", "lines", "pages", "citation", "highlight_spans");
+                "heading_path", "lines", "pages", "citation", "highlight_spans",
+                "chunk_kind", "section_ordinal");
+        assertThat(first).containsEntry("chunk_kind", "table");
+        assertThat(first).containsEntry("section_ordinal", 4);
         // Keyword scores are BM25; no cosine inversion is applied.
         assertThat(first).containsEntry("score_kind", "bm25").doesNotContainKey("similarity");
         assertThat(first.get("doc_id")).isEqualTo(42L);
@@ -924,9 +944,12 @@ class KbToolCatalogContractTest {
             String snippet) {
         Integer pageFrom = docId == 42L ? 412 : null;
         Integer pageTo = docId == 42L ? 415 : null;
+        String chunkKind = docId == 42L ? "table" : null;
+        Integer sectionOrdinal = docId == 42L ? 4 : null;
         return new SearchHit(chunkId, docId, "LOCK TABLE", "https://example.test/lock",
                 "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL",
-                0.5, snippet, lineStart, lineEnd, pageFrom, pageTo);
+                0.5, snippet, lineStart, lineEnd, pageFrom, pageTo, null, null,
+                chunkKind, sectionOrdinal);
     }
 
     private static DocumentService.DocumentRead documentRead() {

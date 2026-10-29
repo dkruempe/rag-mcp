@@ -51,6 +51,9 @@ public class KbToolCatalog {
     private static final String SCORE_KIND_RRF = "rrf";
     private static final String SCORE_KIND_VECTOR = "lucene_cosine";
 
+    /** How {@code confidence} is computed. Exposed so clients do not read it as correctness. */
+    private static final String ANSWERABILITY_METHOD = "term_coverage_v1";
+
     /** Shown whenever the relevance gate cannot vouch for the hits. */
     private static final String NO_RELIABLE_MATCH = "No reliably matching passage in the local "
             + "knowledge base — verify the hits before citing them.";
@@ -175,6 +178,14 @@ public class KbToolCatalog {
                         is insufficient. When total_matches exceeds returned, page with
                         offset=next_offset instead of rephrasing. Use kb_get_document with chunk_id to
                         read the exact passage behind a citation.
+
+                        Snippets are verbatim excerpts, not the chunk. Do not judge parser quality,
+                        duplication or full chunk content from a snippet; call kb_get_document with
+                        the chunk id first. Each hit states chunk_kind (prose, code, table or list)
+                        and section_ordinal (two hits in one section are siblings, not duplicates);
+                        section_ordinal is null for chunks without a section. `score` is only
+                        comparable within one `score_kind`; RRF values are ~1/(60+rank), typically
+                        0.02-0.1.
                         """.formatted(CITE))
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -781,7 +792,7 @@ public class KbToolCatalog {
         return next;
     }
 
-    private static Map<String, Object> searchStructured(SearchResult result, SearchRequest request,
+    private Map<String, Object> searchStructured(SearchResult result, SearchRequest request,
             String originalQuery, boolean includeHighlights, boolean queryTruncated) {
         Map<String, Object> root = new LinkedHashMap<>();
         // Echo the normalized, truncated forms that actually drove retrieval,
@@ -794,6 +805,10 @@ public class KbToolCatalog {
         root.put("requested_mode", request.mode());
         root.put("mode", result.mode());
         root.put("score_kind", scoreKind(result.mode()));
+        // A snippet is a bounded excerpt of the chunk body, never the full
+        // chunk. State it explicitly so callers do not judge parser quality,
+        // duplication or content from the snippet alone.
+        root.put("snippets_are_excerpts", true);
         Map<String, Object> filters = new LinkedHashMap<>();
         filters.put("product", request.product());
         filters.put("version", request.version());
@@ -812,9 +827,31 @@ public class KbToolCatalog {
         root.put("truncated", result.truncated());
         root.put("answerable", result.answerable());
         root.put("confidence", roundConfidence(result.confidence()));
+        root.put("answerability_method", ANSWERABILITY_METHOD);
         root.put("answerability_reason", result.answerabilityReason());
         root.put("retrieved_at", result.retrievedAt().toString());
+        putIndexProvenance(root);
         return root;
+    }
+
+    /**
+     * Index generation and timestamp make stale chunk ids visible. They are only
+     * a convenience copy of what {@code kb_stats} already reports; when the
+     * stats lookup is unavailable the search result stays valid without them.
+     */
+    private void putIndexProvenance(Map<String, Object> root) {
+        try {
+            StatsService.KbStats stats = statsService.stats();
+            if (stats == null) {
+                return;
+            }
+            root.put("index_generation", stats.luceneGen());
+            if (stats.indexedAt() != null) {
+                root.put("indexed_at", stats.indexedAt().toString());
+            }
+        } catch (RuntimeException e) {
+            // Provenance is informative; never fail a search because of it.
+        }
     }
 
     /** Same bound {@link SearchRequest} applies internally. */
@@ -856,6 +893,11 @@ public class KbToolCatalog {
         }
         map.put("snippet", hit.snippet());
         map.put("heading_path", hit.headingPath());
+        // The snippet is an excerpt; chunk_kind and section_ordinal describe
+        // what the full chunk actually is. Null means the field is missing from
+        // the index (a pre-B1 index needs --kb.mode=rebuild-index).
+        map.put("chunk_kind", hit.chunkKind());
+        map.put("section_ordinal", hit.sectionOrdinal());
         // Fusion provenance: which branch returned the hit and at what rank.
         // Null means the branch did not contain it (for example vector-only).
         map.put("keyword_rank", hit.keywordRank());

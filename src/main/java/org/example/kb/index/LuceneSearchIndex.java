@@ -603,7 +603,9 @@ public class LuceneSearchIndex implements SearchIndex {
                 intOrNull(doc, LuceneFields.PAGE_FROM),
                 intOrNull(doc, LuceneFields.PAGE_TO),
                 keywordRank,
-                vectorRank);
+                vectorRank,
+                doc.get(LuceneFields.CHUNK_KIND),
+                intOrNull(doc, LuceneFields.SECTION_ORDINAL));
     }
 
     /** Number of query content tokens that also occur in the passage body. */

@@ -32,7 +32,8 @@ public class JdbcChunkRepository implements ChunkRepository {
     private static final String INDEXABLE_SELECT = """
             SELECT c.id AS chunk_id, c.chunk_hash, c.doc_id, d.uri, d.title, s.heading_path, c.text AS body,
                    d.product, d.product_ver, src.kind AS source_kind, d.license_tag, d.lang,
-                   c.ordinal, c.line_start, c.line_end, c.page_from, c.page_to
+                   c.ordinal, c.kind, s.ordinal AS section_ordinal,
+                   c.line_start, c.line_end, c.page_from, c.page_to
             FROM chunk c
             JOIN document d ON d.id = c.doc_id
             JOIN source src ON src.id = d.source_id
@@ -58,12 +59,19 @@ public class JdbcChunkRepository implements ChunkRepository {
             null,
             null,
             (Integer) rs.getObject("page_from", Integer.class),
-            (Integer) rs.getObject("page_to", Integer.class));
+            (Integer) rs.getObject("page_to", Integer.class),
+            chunkKindOrNull(rs.getString("kind")),
+            (Integer) rs.getObject("section_ordinal", Integer.class));
 
     private final JdbcClient jdbc;
 
     public JdbcChunkRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    /** Legacy rows predate the {@code kind} column; treat them as unknown, not PROSE. */
+    private static ChunkKind chunkKindOrNull(String value) {
+        return value == null || value.isBlank() ? null : ChunkKind.valueOf(value);
     }
 
     @Override

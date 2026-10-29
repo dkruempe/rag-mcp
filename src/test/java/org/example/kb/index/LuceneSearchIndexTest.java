@@ -7,7 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.IndexedChunk;
+import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -157,6 +159,37 @@ class LuceneSearchIndexTest {
             assertThat(phrase.hits()).isNotEmpty();
             assertThat(phrase.hits().get(0).chunkId()).isEqualTo(10L);
             assertThat(phrase.hits().get(0).snippet()).contains("-917");
+        }
+    }
+
+    @Test
+    void hitsCarryChunkKindAndSectionOrdinal() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    new IndexedChunk(10L, "hash-10", 1L, "https://example.test/1",
+                            "LOCK TABLE", "Db2 11.5 > SQL Reference > Statements > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive lock on the table.", "db2",
+                            "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 42, 58, null, null,
+                            412, 415, ChunkKind.TABLE, 7),
+                    new IndexedChunk(11L, "hash-11", 2L, "https://example.test/2",
+                            "Notes", "", "LOCK TABLE notes without a section heading.",
+                            "db2", "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 1, 2, null,
+                            null, null, null, ChunkKind.PROSE, null)));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "LOCK TABLE", 5, "keyword", "db2", "en", null, 200));
+
+            SearchHit table = result.hits().stream()
+                    .filter(hit -> hit.chunkId() == 10L).findFirst().orElseThrow();
+            assertThat(table.chunkKind()).isEqualTo("table");
+            assertThat(table.sectionOrdinal()).isEqualTo(7);
+
+            SearchHit sectionless = result.hits().stream()
+                    .filter(hit -> hit.chunkId() == 11L).findFirst().orElseThrow();
+            assertThat(sectionless.chunkKind()).isEqualTo("prose");
+            // No section is "unknown", not section ordinal 0.
+            assertThat(sectionless.sectionOrdinal()).isNull();
         }
     }
 

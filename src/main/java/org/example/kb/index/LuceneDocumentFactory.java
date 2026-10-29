@@ -33,6 +33,16 @@ final class LuceneDocumentFactory {
         doc.add(new StringField(LuceneFields.LICENSE_TAG, safe(chunk.licenseTag()), Field.Store.YES));
         doc.add(new StringField(LuceneFields.LANG, lower(chunk.lang()), Field.Store.YES));
         doc.add(new StoredField(LuceneFields.ORDINAL, chunk.ordinal()));
+        if (chunk.kind() != null) {
+            // Lower-case so MCP/UI clients can compare "prose"/"code"/"table"/"list".
+            doc.add(new StringField(LuceneFields.CHUNK_KIND, lower(chunk.kind().name()),
+                    Field.Store.YES));
+        }
+        if (chunk.sectionOrdinal() != null) {
+            // Absent field means "no section", which must stay distinguishable
+            // from section ordinal 0.
+            doc.add(new StoredField(LuceneFields.SECTION_ORDINAL, chunk.sectionOrdinal()));
+        }
         doc.add(new StoredField(LuceneFields.LINE_START, chunk.lineStart()));
         doc.add(new StoredField(LuceneFields.LINE_END, chunk.lineEnd()));
         if (chunk.pageFrom() != null) {

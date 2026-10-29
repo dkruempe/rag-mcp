@@ -105,7 +105,8 @@ public class CrossEncoderReranker {
         return new SearchHit(hit.chunkId(), hit.docId(), hit.title(), hit.uri(), hit.product(),
                 hit.productVersion(), hit.sourceKind(), hit.licenseTag(), hit.lang(),
                 hit.headingPath(), score, hit.snippet(), hit.lineStart(), hit.lineEnd(),
-                hit.pageFrom(), hit.pageTo(), hit.keywordRank(), hit.vectorRank());
+                hit.pageFrom(), hit.pageTo(), hit.keywordRank(), hit.vectorRank(),
+                hit.chunkKind(), hit.sectionOrdinal());
     }
 
     /** Bounded display score; ordering uses the raw logit. */

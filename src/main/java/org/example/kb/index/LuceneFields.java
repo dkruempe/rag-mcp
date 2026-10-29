@@ -19,6 +19,10 @@ final class LuceneFields {
     static final String VECTOR = "vec";
     static final String HEADING_VECTOR = "heading_vec";
     static final String ORDINAL = "ord";
+    /** Lower-case {@code ChunkKind} name; stored so every hit can describe itself. */
+    static final String CHUNK_KIND = "chunk_kind";
+    /** 0-based ordinal of the owning section; absent when the chunk has no section. */
+    static final String SECTION_ORDINAL = "section_ordinal";
     static final String LINE_START = "line_start";
     static final String LINE_END = "line_end";
     static final String PAGE_FROM = "page_from";
