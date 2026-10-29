@@ -215,3 +215,35 @@ Zusätzlich drei **Agenten-Proben** (manuell, im Plan dokumentiert):
    MCP-Token freigeben?
 4. **Sektion im Treffer:** `section_ordinal` als Indexfeld (Rebuild nötig) oder nur
    `section_id` plus Nachschlag im `kb_get_document`?
+
+---
+
+## 8. Umsetzungsstand (2026-10-29)
+
+Alle Pakete umgesetzt. Entscheidungen: `db2` bleibt Alias für beide Plattformen (+ Warnung),
+Parser-Heuristik gehärtet, Admin-Ingest per eigenem Flag (Default false),
+`section_ordinal` als Indexfeld (kein DB-Schema).
+
+| Paket | Ergebnis |
+|---|---|
+| A1 | `db2-luw` (9 Sidecars) / `db2-zos` (Codes-Book), Alias `db2` + `platform_ambiguous` + Hinweis; Filter, Glossar, Gewichte, Eval (162 Fragen), Docs |
+| A2 | Gutter im Whitespace-Korridor statt am Indent; Seite-477-Test grün; Lint im Doctor (`fused=0`, `duplicated=145`, Ein-Buchstaben-Variablen/Assembly ausgeschlossen) |
+| A3 | Drei Spring-NL-Goldfragen; Titel-/Heading-Anker „Externalized Configuration"; alle drei Rang 1, Spring 33 = 1,000/0,902 |
+| A4 | `kb.admin.ingest-enabled` (Default false), 5 statt 7 Tools; Server-Instructions; `clean-dev-artifacts.sh` |
+| A5 | `answerability_method: term_coverage_v1`; Doku „confidence ist Abdeckung, nicht Korrektheit" |
+| B1 | `chunk_kind`, `section_ordinal`, `snippets_are_excerpts`, `index_generation`/`indexed_at`; Treffer-`id` numerisch (direkt als `chunk_id` nutzbar) |
+| B2 | Such-/Dokument-Beschreibungen: Snippets sind Ausschnitte, Volltext via `kb_get_document`, RRF-Skala erklärt; Server-Scope „Wissensbasis, nicht Repo" |
+| C1 | 4 Crash-Logs gelöscht, eines archiviert; Root-`derby.log` entfernt; Cleanup-Script |
+
+**Verifikation:** 805 Tests grün. Full-Rescan 176 Kandidaten, 0 Fehler, 35 804 Chunks,
+Coverage 100 %, Waisen 0, 1 Segment. Live: `db2-luw`/`db2-zos` trennen sauber, `db2` warnt;
+Seite 477 ohne Fusion; Provenance-Felder in jedem Treffer; `kb_get_document` nimmt die
+numerische Treffer-`id` direkt.
+
+**Gates:** IBM 162 0,994/0,867 (strict 0,975/0,853) ✅ · Chunking 1,000/0,899
+(eine Frage 1 → 5) ⚠️ · Spring 33 1,000/0,902 ✅ · Spring Batch 1,000/0,854 ✅ ·
+gemischt 0,850/0,650 ✅.
+
+**Offen:** Deployment (Jar + `data/`, `KB_ADMIN_INGEST_ENABLED=false` auf geteilter Instanz);
+IBM-Handbücher (JCL Reference, CICS Messages & Codes, DB2 Utilities); ungefilterter
+Vektormodus bleibt durch die Korpusgröße begrenzt.

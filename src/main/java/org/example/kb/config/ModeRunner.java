@@ -208,7 +208,9 @@ public class ModeRunner {
                 properties.getDoctor().getTextLintExamples(),
                 properties.getDoctor().getTextLintMaxChunks());
         System.out.println("Text lint (read-only):");
-        System.out.println("  suspicious_text_chunks: " + report.suspicious()
+        System.out.println("  suspicious_text: fused=" + report.fusedFunctionWords()
+                + " duplicated=" + report.duplicatedFunctionWords()
+                + " total=" + report.suspicious()
                 + " of " + report.scanned() + " scanned (" + report.elapsedMs() + " ms)");
         for (SuspiciousTextLint.Example example : report.examples()) {
             StringBuilder line = new StringBuilder("  - doc ").append(example.docId())

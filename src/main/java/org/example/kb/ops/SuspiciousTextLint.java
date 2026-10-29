@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.ingest.parse.TextNormalizer;
 import org.example.kb.store.ChunkRepository;
@@ -42,14 +43,14 @@ public class SuspiciousTextLint {
     static final Pattern FUSED_FUNCTION_WORD = Pattern.compile(
             "\\b(?:An|The|A)\\s+[A-Za-z]{1,5}\\s+en\\b");
 
-    /** Adjacent duplicate function words: {@code "the the"}, {@code "of of"}. */
+    /**
+     * Adjacent duplicate lowercase function words: {@code "the the"},
+     * {@code "of of"}. Case-sensitive on purpose: assembly listings contain
+     * operand sequences such as {@code "A A"}, which are not prose damage.
+     */
     static final Pattern DUPLICATED_FUNCTION_WORD = Pattern.compile(
-            "(?i)\\b(the|a|an|of|to|in|on|at|is|are|was|were|and|or|for|with|by|as|be|it"
+            "\\b(the|a|an|of|to|in|on|at|is|are|was|were|and|or|for|with|by|as|be|it"
                     + "|this|that)\\s+\\1\\b");
-
-    /** A lone lowercase letter embedded between ordinary words: {@code "the x of"}. */
-    static final Pattern STRAY_LETTER = Pattern.compile(
-            "\\b[a-z]{3,}\\s[b-hj-z]\\s[a-z]{3,}\\b");
 
     private final ChunkRepository chunks;
 
@@ -69,6 +70,8 @@ public class SuspiciousTextLint {
         long started = System.nanoTime();
         long scanned = 0;
         long suspicious = 0;
+        long fused = 0;
+        long duplicated = 0;
         List<Example> examples = new ArrayList<>();
 
         long after = 0;
@@ -83,11 +86,21 @@ public class SuspiciousTextLint {
                 }
                 after = chunk.chunkId();
                 scanned++;
+                // Code and table blocks legitimately repeat single-letter tokens
+                // (assembly operands, matrix columns); only prose is linted.
+                if (chunk.kind() != null && chunk.kind() != ChunkKind.PROSE) {
+                    continue;
+                }
                 Optional<Match> match = firstMatch(chunk.body());
                 if (match.isEmpty()) {
                     continue;
                 }
                 suspicious++;
+                if ("fused_function_word".equals(match.get().pattern())) {
+                    fused++;
+                } else {
+                    duplicated++;
+                }
                 if (examples.size() < exampleLimit) {
                     examples.add(new Example(
                             chunk.docId(),
@@ -100,7 +113,7 @@ public class SuspiciousTextLint {
             }
         }
         long elapsedMs = (System.nanoTime() - started) / 1_000_000L;
-        return new Report(scanned, suspicious, elapsedMs, examples);
+        return new Report(scanned, suspicious, fused, duplicated, elapsedMs, examples);
     }
 
     /** @return the first matching hint for {@code text}, if any */
@@ -116,10 +129,6 @@ public class SuspiciousTextLint {
         if (duplicated.find()) {
             return Optional.of(new Match("duplicated_function_word",
                     duplicated.start(), duplicated.end()));
-        }
-        Matcher stray = STRAY_LETTER.matcher(text);
-        if (stray.find()) {
-            return Optional.of(new Match("stray_letter", stray.start(), stray.end()));
         }
         return Optional.empty();
     }
@@ -148,7 +157,8 @@ public class SuspiciousTextLint {
      * @param elapsedMs   wall-clock duration of the scan
      * @param examples    first hits, at most the requested number
      */
-    public record Report(long scanned, long suspicious, long elapsedMs, List<Example> examples) {
+    public record Report(long scanned, long suspicious, long fusedFunctionWords,
+            long duplicatedFunctionWords, long elapsedMs, List<Example> examples) {
 
         public Report {
             examples = examples == null ? List.of() : List.copyOf(examples);

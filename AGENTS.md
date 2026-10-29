@@ -122,6 +122,9 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   applies unfiltered and only when the vector branch does not corroborate the BM25 top-1.
 - `total_matches` counts hits reachable after the per-document cap and is
   window-independent; `candidate_matches` is the raw pre-cap count.
+- `product=db2` is an alias for `db2-luw` and `db2-zos`; a page that mixes both sets
+  `platform_ambiguous`. Hits carry `chunk_kind`/`section_ordinal`; `kb_search` marks
+  `snippets_are_excerpts` — parser/duplicate judgments require `kb_get_document`.
 - `kb_search` returns `answerable`/`confidence`/`answerability_reason`; off-corpus
   questions must come back `answerable=false`. Do not replace it with a score threshold:
   BM25, RRF and Lucene's `(1+cos)/2` are not comparable. The verdict is page-bound:
@@ -137,10 +140,10 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - CLI eval takes a filesystem path and defaults to
   `src/test/resources/eval/questions.yaml`; default mode is `keyword`, so pass
   `--kb.eval.mode=hybrid` for the documented metrics.
-- Current baseline is in `docs/SEARCH.md` (2026-10-29, full rescan + rebuild):
-  IBM 160 `0.988/0.865`, strict `0.969/0.851`; chunking 29 `1.000/0.909`;
-  Spring 30 `1.000/0.892` (unfiltered `0.967/0.704`); Spring Batch 22 `1.000/0.854`
-  (unfiltered `0.955/0.683`); mixed unscoped `0.900/0.636`.
+- Current baseline is in `docs/SEARCH.md` (2026-10-29, parser + db2 split, 35 804 chunks):
+  IBM 162 `0.994/0.867`, strict `0.975/0.853`; chunking 29 `1.000/0.899`;
+  Spring 33 `1.000/0.902` (30 unscoped `0.967/0.651`); Spring Batch 22 `1.000/0.854`
+  (unscoped `0.909/0.675`); mixed unscoped `0.850/0.650`.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \

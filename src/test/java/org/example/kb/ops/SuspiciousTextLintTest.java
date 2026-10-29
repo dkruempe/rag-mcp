@@ -25,13 +25,14 @@ class SuspiciousTextLintTest {
     }
 
     @Test
-    void flagsDuplicatedFunctionWordAndStrayLetter() {
+    void flagsDuplicatedFunctionWordButNotSingleLetterVariables() {
         assertThat(SuspiciousTextLint.firstMatch("The lock is held in in the table space."))
                 .hasValueSatisfying(match ->
                         assertThat(match.pattern()).isEqualTo("duplicated_function_word"));
-        assertThat(SuspiciousTextLint.firstMatch("The object x remains identified by its DBD name."))
-                .hasValueSatisfying(match ->
-                        assertThat(match.pattern()).isEqualTo("stray_letter"));
+        // Single-letter variables (m, n, c, b) are normal in IBM manuals and must
+        // not be reported; the lint targets parser damage, not prose style.
+        assertThat(SuspiciousTextLint.firstMatch(
+                "The object x remains identified by its DBD name.")).isEmpty();
     }
 
     @Test
@@ -60,6 +61,8 @@ class SuspiciousTextLintTest {
 
         assertThat(report.scanned()).isEqualTo(3);
         assertThat(report.suspicious()).isEqualTo(2);
+        assertThat(report.fusedFunctionWords()).isEqualTo(1);
+        assertThat(report.duplicatedFunctionWords()).isEqualTo(1);
         assertThat(report.examples()).hasSize(2);
         SuspiciousTextLint.Example first = report.examples().get(0);
         assertThat(first.docId()).isEqualTo(7);
@@ -73,7 +76,7 @@ class SuspiciousTextLintTest {
     @Test
     void scanStopsAtTheChunkBound() {
         when(chunks.findIndexableAfter(0L, SuspiciousTextLint.PAGE_SIZE)).thenReturn(List.of(
-                chunk(201L, 1L, null, 10, "The object x remains identified by its DBD name."),
+                chunk(201L, 1L, null, 10, "The lock is held in in the table space."),
                 chunk(202L, 1L, null, 20, "The object y remains identified by its DBD name.")));
 
         SuspiciousTextLint.Report report = lint.scan(3, 1);

@@ -347,33 +347,38 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-29, e5-base, Full-Rescan + `rebuild-index`)
+### Aktuelle Messwerte (2026-10-29, Runde 3: Parser + Plattform-Split)
 
-Hybrid, Top-10, nach `--kb.mode=batch --kb.full-rescan=true` (Mini-Prose-Merge,
-keine leeren Sektionen) und `--kb.mode=rebuild-index` (1 Segment, 34 728 Chunks):
+Hybrid, Top-10, nach `--kb.mode=batch --kb.full-rescan=true` (Gutter-Fix, Mini-Prose-Merge,
+keine leeren Sektionen, Db2-Split) und `--kb.mode=rebuild-index`
+(1 Segment, **35 804 Chunks**, Coverage 100 %, Waisen 0):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 160 | 160 | **0,988** | 0,865 | 98 ms |
-| IBM 160, strict Substring | 160 | 0,969 | 0,851 | 98 ms |
-| Chunking-Set | 29 | **1,000** | **0,909** | 123 ms |
-| Spring 30 | 30 | **1,000** | 0,892 | 87 ms |
-| Spring Batch 22 | 22 | **1,000** | **0,854** | 115 ms |
+| IBM 162 (Split) | 162 | **0,994** | **0,867** | 90 ms |
+| IBM 162, strict Substring | 162 | 0,975 | 0,853 | 90 ms |
+| Chunking-Set | 29 | **1,000** | 0,899 | 109 ms |
+| Spring 33 | 33 | **1,000** | **0,902** | 87 ms |
+| Spring Batch 22 | 22 | **1,000** | **0,854** | 87 ms |
 
-**Plattform-Split (2026-10-29).** `questions-ibm.yaml` hat jetzt **162** Fragen: alle
-Db2-Fragen außer den Code-Katalog-Fragen tragen `product=db2-luw`, `db2-sqlcode-803` und
-die neue `db2-sqlcode-911-zos` tragen `product=db2-zos`; neu ist außerdem
-`db2-sqlcode-911-luw` gegen das Performance-Tuning-Handbuch. Die 160er-Werte in der
-Tabelle oben sind **vor** dem Split gemessen und bleiben als Vorher-Stand dokumentiert;
-nach Full-Rescan und Eval muss die IBM-Zeile auf 162 Fragen neu ausgewiesen werden.
-
-Gegenüber dem 2026-10-28-Stand (0,988/0,871, 1,000/0,909, 1,000/0,897, 1,000/0,854) sind
-das drei Rangverschiebungen innerhalb der Top-3: `cics-abend-handling` und `cics-de-racf`
-(1 → 2, gleicher Abschnitt, gleiche Doku) sowie `application-arguments` (2 → 3). Ursache ist
-der geänderte Chunk-Zuschnitt (Mini-Prose-Merge), nicht ein Ranking-Fehler; Recall bleibt
-unverändert. Vektor-Modus hat sich durch den sauberen Neuaufbau deutlich verbessert:
-IBM 0,750/0,495 (vorher 0,731/0,480), Spring ungefiltert 0,733/0,603 (vorher 0,300/0,222),
-Spring Batch ungefiltert 0,818/0,519 (vorher 0,591/0,326).
+**Was Runde 3 geändert hat:**
+- **Db2-Split:** `questions-ibm.yaml` hat 162 Fragen; alle Db2-Fragen außer den
+  Code-Katalog-Fragen tragen `db2-luw`, `db2-sqlcode-803`/`-911-zos` tragen `db2-zos`.
+  `product=db2` bleibt Alias für beide und setzt `platform_ambiguous`, sobald eine Seite
+  beide Plattformen mischt.
+- **Parser:** Der Gutter-Fix (Seite 477) erzeugt 1 076 zusätzliche, korrekte Chunks. Das
+  verbessert IBM (0,994 Recall) und beseitigt die „An The en"-Fusion
+  (`suspicious_text: fused=0`); es erhöht aber die Zahl der Distraktoren im ungefilterten
+  Pfad.
+- **Spring-Anker:** Drei neue NL-Fragen (`application.properties`, HTTP-Port, Profile)
+  treffen mit dem Titel-/Heading-Anker „Externalized Configuration" alle Rang 1;
+  Spring-MRR 0,892 → 0,902.
+- **Bekannte Verschiebung:** `chunk-db2-lock-modes` fällt durch den neuen Zuschnitt von
+  Rang 1 auf 5 (Chunking-MRR 0,909 → 0,899). Eine Frage, kein systematischer Fehler.
+- **Ungefiltert:** Spring 30 Hybrid 0,967/0,651, Spring Batch 22 0,909/0,675, gemischt 20
+  0,850/0,650. Der Vektormodus verliert ungefiltert (Spring 0,533/0,428), weil der Korpus
+  um 1 076 PDF-Chunks gewachsen ist; ein Test mit `rrf-vector-weight-unscoped=0.25` brachte
+  nur +0,015 Spring-MRR und −0,004 bei Spring Batch, deshalb bleibt 0,4.
 
 #### Gefiltert vs. ungefiltert (MCP-Default)
 
@@ -382,12 +387,12 @@ Der MCP-Default ruft `kb_search` **ohne** `product` auf. Diese Matrix trennt bei
 
 | Korpus | Modus | gefiltert | ungefiltert |
 |---|---|---|---|
-| IBM 160 | hybrid | 0,988/0,865 | 0,988/0,865 |
-| IBM Chunking 29 | hybrid | 1,000/0,909 | 1,000/0,909 |
-| Spring 30 | hybrid | 1,000/0,892 | 0,967/0,704 |
-| Spring Batch 22 | hybrid | 1,000/0,854 | 0,955/0,683 |
-| Gemischt 20 (`questions-unscoped`) | hybrid | – | 0,900/0,636 |
-| Gemischt 20 | keyword | – | 0,750/0,575 |
+| IBM 162 | hybrid | 0,994/0,867 | 0,994/0,865 (160) |
+| IBM Chunking 29 | hybrid | 1,000/0,899 | 1,000/0,899 |
+| Spring 33 | hybrid | 1,000/0,902 | 0,967/0,651 (30) |
+| Spring Batch 22 | hybrid | 1,000/0,854 | 0,909/0,675 |
+| Gemischt 20 (`questions-unscoped`) | hybrid | – | 0,850/0,650 |
+| Gemischt 20 | keyword | – | 0,750/0,571 |
 
 Vor dem Umbau lag ungefiltertes Hybrid bei Spring bei 0,767/0,630 und bei Spring Batch bei
 0,864/0,617; ungefiltertes `vector` bei Spring bei 0,300/0,222 (nach dem Full-Rescan

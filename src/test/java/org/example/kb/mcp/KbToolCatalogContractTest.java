@@ -173,6 +173,8 @@ class KbToolCatalogContractTest {
         // Keyword scores are BM25; no cosine inversion is applied.
         assertThat(first).containsEntry("score_kind", "bm25").doesNotContainKey("similarity");
         assertThat(first.get("doc_id")).isEqualTo(42L);
+        // The hit id is numeric so it can be fed back as kb_get_document.chunk_id.
+        assertThat(first.get("id")).isInstanceOf(Long.class);
         assertThat(asMap(first.get("lines"))).containsEntry("start", 42).containsEntry("end", 58);
         assertThat(asMap(first.get("pages")))
                 .containsEntry("from", 412)

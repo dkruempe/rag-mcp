@@ -914,7 +914,8 @@ public class KbToolCatalog {
     private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights,
             String mode) {
         Map<String, Object> map = new LinkedHashMap<>();
-        map.put("id", Long.toString(hit.chunkId()));
+        // Numeric so it can be passed back as chunk_id without client coercion.
+        map.put("id", hit.chunkId());
         map.put("doc_id", hit.docId());
         map.put("title", hit.title());
         map.put("uri", hit.uri());
