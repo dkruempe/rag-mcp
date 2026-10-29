@@ -117,6 +117,15 @@ public final class PdfLayoutExtractor {
     /** Resolution of the horizontal glyph-coverage scan used for the gutter. */
     private static final float COLUMN_COVERAGE_STEP = 0.5f;
 
+    /**
+     * Glyphs of the candidate column start at the gutter x, but PDFBox returns
+     * slightly different x values for them (311.99 vs 312.0). Their first
+     * coverage bin therefore lands one step left of the candidate. That bin
+     * belongs to the column itself and must not close the corridor, so the scan
+     * starts a little further left; the strip is still far below a real gutter.
+     */
+    private static final float COLUMN_START_EPSILON = 2 * COLUMN_COVERAGE_STEP;
+
     /** Wider runs of spaces are treated as a cell boundary. */
     private static final Pattern CELL_SEPARATOR = Pattern.compile("\\s{2,}");
 
@@ -397,9 +406,10 @@ public final class PdfLayoutExtractor {
             return null;
         }
 
-        boolean[] covered = glyphCoverage(positions, left, right);
         float from = left + span * COLUMN_MARGIN_FRACTION;
         float to = left + span * (1f - COLUMN_MARGIN_FRACTION);
+        int bins = Math.max(1, (int) Math.ceil((right - left) / COLUMN_COVERAGE_STEP) + 1);
+        Map<Float, Float> gapByStart = new HashMap<>();
         float bestX = 0f;
         float bestGap = -1f;
         int bestCount = 0;
@@ -417,7 +427,12 @@ public final class PdfLayoutExtractor {
             if (count < MIN_COLUMN_STARTS) {
                 continue;
             }
-            float gap = emptyRunLeft(covered, left, x);
+            Float cached = gapByStart.get(x);
+            if (cached == null) {
+                cached = corridorWidth(lines, positions, left, right, bins, x, from);
+                gapByStart.put(x, cached);
+            }
+            float gap = cached;
             if (gap < MIN_COLUMN_GUTTER_WIDTH) {
                 continue;
             }
@@ -450,11 +465,43 @@ public final class PdfLayoutExtractor {
     }
 
     /**
-     * Rasterises the horizontal glyph coverage of a page. Whitespace glyphs do
-     * not mark a column; only visible ink closes a corridor.
+     * Width of the glyph-free corridor immediately left of a candidate column
+     * start, measured next to the body of the second column.
+     *
+     * <p>Only ink between the first and last line of the mid-page zone counts.
+     * That zone contains the whole right column, while running headers and
+     * footers start at the left page margin. On page 142 of the Db2 z/OS codes
+     * book the footer reaches into the gutter band and would otherwise hide a
+     * 28 pt corridor that is empty for the whole body of the page. Measuring
+     * against the zone, not against each candidate's own lines, keeps the
+     * page-477 rule intact: bullets at the column start still sit in the strip
+     * left of an indent candidate.</p>
      */
-    private static boolean[] glyphCoverage(List<TextPosition> positions, float left, float right) {
-        int bins = Math.max(1, (int) Math.ceil((right - left) / COLUMN_COVERAGE_STEP) + 1);
+    private static float corridorWidth(List<PdfLine> lines, List<TextPosition> positions,
+            float left, float right, int bins, float x, float zoneStart) {
+        float yFrom = Float.MAX_VALUE;
+        float yTo = Float.NEGATIVE_INFINITY;
+        for (PdfLine line : lines) {
+            if (line.x() >= zoneStart) {
+                yFrom = Math.min(yFrom, line.y());
+                yTo = Math.max(yTo, line.y());
+            }
+        }
+        if (yFrom > yTo) {
+            return 0f;
+        }
+        boolean[] covered = glyphCoverage(positions, left, right, bins,
+                yFrom - LINE_Y_TOLERANCE, yTo + LINE_Y_TOLERANCE);
+        return emptyRunLeft(covered, left, x);
+    }
+
+    /**
+     * Rasterises the horizontal glyph coverage of a page between two
+     * baselines. Whitespace glyphs do not mark a column; only visible ink
+     * closes a corridor.
+     */
+    private static boolean[] glyphCoverage(List<TextPosition> positions, float left, float right,
+            int bins, float yFrom, float yTo) {
         boolean[] covered = new boolean[bins];
         for (TextPosition glyph : positions) {
             if (glyph == null) {
@@ -462,6 +509,10 @@ public final class PdfLayoutExtractor {
             }
             String unicode = glyph.getUnicode();
             if (unicode == null || unicode.isBlank()) {
+                continue;
+            }
+            double y = glyph.getYDirAdj();
+            if (y < yFrom || y > yTo) {
                 continue;
             }
             double start = glyph.getXDirAdj();
@@ -482,10 +533,11 @@ public final class PdfLayoutExtractor {
 
     /**
      * Width of the glyph-free corridor immediately to the left of {@code x}.
-     * Glyphs that start at {@code x} belong to the column and are ignored.
+     * Glyphs that start at {@code x} belong to the column and are ignored, even
+     * when PDFBox rounds their x a fraction below the candidate.
      */
     private static float emptyRunLeft(boolean[] covered, float left, float x) {
-        int index = (int) Math.floor((x - left) / COLUMN_COVERAGE_STEP) - 1;
+        int index = (int) Math.floor((x - COLUMN_START_EPSILON - left) / COLUMN_COVERAGE_STEP);
         while (index >= 0 && !covered[index]) {
             index--;
         }

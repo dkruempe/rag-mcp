@@ -48,6 +48,43 @@ class SuspiciousTextLintTest {
     }
 
     @Test
+    void flagsErrorCodeColumnLabelFusedIntoProse() {
+        assertThat(SuspiciousTextLint.firstMatch(
+                "Correct the logic of the application program to ensure System action "
+                        + "that it does not attempt to execute an OPEN statement."))
+                .hasValueSatisfying(match ->
+                        assertThat(match.pattern()).isEqualTo("fused_column_label"));
+        assertThat(SuspiciousTextLint.firstMatch(
+                "following situations. Programmer response Correct the application program."))
+                .as("a label after a period is not matched by the same-line rule")
+                .isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "The statement cannot be processed. any Explanation The cursor was open."))
+                .hasValueSatisfying(match ->
+                        assertThat(match.pattern()).isEqualTo("fused_column_label"));
+        assertThat(SuspiciousTextLint.firstMatch(
+                "System action System action\nThe statement cannot be processed."))
+                .as("a repeated label is a duplicate column, not a mid-sentence label")
+                .isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "See the Explanation above.")).isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "The numbers in each Explanation column refer to the notes.")).isEmpty();
+    }
+
+    @Test
+    void ignoresLegitimateColumnLabelHeadings() {
+        assertThat(SuspiciousTextLint.firstMatch(
+                "System action\nThe statement cannot be processed.")).isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "Programmer response:\nCorrect the application program.")).isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "Explanation\n\nThe statement cannot be processed.")).isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "The application program attempted to execute an OPEN statement.")).isEmpty();
+    }
+
+    @Test
     void scanCountsSuspiciousChunksAndKeepsCitationExamples() {
         when(chunks.findIndexableAfter(0L, SuspiciousTextLint.PAGE_SIZE)).thenReturn(List.of(
                 chunk(101L, 7L, 477, 23560,
@@ -62,6 +99,7 @@ class SuspiciousTextLintTest {
         assertThat(report.scanned()).isEqualTo(3);
         assertThat(report.suspicious()).isEqualTo(2);
         assertThat(report.fusedFunctionWords()).isEqualTo(1);
+        assertThat(report.fusedColumnLabels()).isZero();
         assertThat(report.duplicatedFunctionWords()).isEqualTo(1);
         assertThat(report.examples()).hasSize(2);
         SuspiciousTextLint.Example first = report.examples().get(0);
@@ -71,6 +109,27 @@ class SuspiciousTextLintTest {
         assertThat(first.lineStart()).isEqualTo(23560);
         assertThat(first.pattern()).isEqualTo("fused_function_word");
         assertThat(first.snippet()).contains("An The en SQLCODE");
+    }
+
+    @Test
+    void scanCountsFusedColumnLabelsSeparately() {
+        when(chunks.findIndexableAfter(0L, SuspiciousTextLint.PAGE_SIZE)).thenReturn(List.of(
+                chunk(301L, 113L, 142, 6272,
+                        "Correct the logic of the application program to ensure System action "
+                                + "that it does not attempt to execute an OPEN statement.")));
+
+        SuspiciousTextLint.Report report = lint.scan(3, 50_000);
+
+        assertThat(report.scanned()).isEqualTo(1);
+        assertThat(report.suspicious()).isEqualTo(1);
+        assertThat(report.fusedColumnLabels()).isEqualTo(1);
+        assertThat(report.fusedFunctionWords()).isZero();
+        assertThat(report.duplicatedFunctionWords()).isZero();
+        assertThat(report.examples()).singleElement().satisfies(example -> {
+            assertThat(example.pattern()).isEqualTo("fused_column_label");
+            assertThat(example.pageFrom()).isEqualTo(142);
+            assertThat(example.snippet()).contains("ensure System action");
+        });
     }
 
     @Test

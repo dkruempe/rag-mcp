@@ -209,6 +209,7 @@ public class ModeRunner {
                 properties.getDoctor().getTextLintMaxChunks());
         System.out.println("Text lint (read-only):");
         System.out.println("  suspicious_text: fused=" + report.fusedFunctionWords()
+                + " labels=" + report.fusedColumnLabels()
                 + " duplicated=" + report.duplicatedFunctionWords()
                 + " total=" + report.suspicious()
                 + " of " + report.scanned() + " scanned (" + report.elapsedMs() + " ms)");

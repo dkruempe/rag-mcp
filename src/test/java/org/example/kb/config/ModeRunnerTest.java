@@ -141,7 +141,7 @@ class ModeRunnerTest {
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "none", Map.of()));
         when(textLint.scan(anyInt(), anyInt()))
-                .thenReturn(new SuspiciousTextLint.Report(0, 0, 0, 0, 0, List.of()));
+                .thenReturn(new SuspiciousTextLint.Report(0, 0, 0, 0, 0, 0, List.of()));
 
         assertThat(runner.run("doctor")).isZero();
 

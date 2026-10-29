@@ -485,7 +485,7 @@ Absätze eingerückt sind, wird jetzt an ihrem ersten (linkesten) Start getrennt
 
 ```
 Text lint (read-only):
-  suspicious_text_chunks: 0 of 27497 scanned (… ms)
+  suspicious_text: fused=0 labels=0 duplicated=145 total=145 of 35804 scanned (… ms)
 ```
 
 Bei Treffern folgen bis zu drei Beispiele mit Doc-ID, Chunk-ID, Seite,
@@ -494,8 +494,8 @@ Zeilenbereich, Muster und Textausschnitt. Muster:
 | Muster | Beispiel |
 |---|---|
 | `fused_function_word` | `\b(An|The|A)\s+[A-Za-z]{1,5}\s+en\b` → `An The en` |
+| `fused_column_label` | Kleingeschriebenes Wort + `System action`/`Programmer response` mitten in der Zeile; `Explanation` nur mit folgendem Großbuchstaben → `ensure System action that` |
 | `duplicated_function_word` | `the the`, `in in`, `of of` |
-| `stray_letter` | einzelner Kleinbuchstabe zwischen Wörtern: `the x of` |
 
 Der Scan ist auf `kb.doctor.text-lint-max-chunks` (Default 50 000) begrenzt,
 behält höchstens `kb.doctor.text-lint-examples` (Default 3) Beispiele und lässt
@@ -520,9 +520,8 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
 ```
 
-Der Doctor-Lauf muss `suspicious_text_chunks: 0` (oder dokumentierte Restfälle)
-melden. Seite 477 ohne Datenbank prüfen – im Main-Checkout mit vorhandenem
-`data/`:
+Der Doctor-Lauf muss `fused=0 labels=0` (oder dokumentierte Restfälle) melden. Seite 477
+ohne Datenbank prüfen – im Main-Checkout mit vorhandenem `data/`:
 
 ```bash
 mvn -B -ntp -Dtest='PdfLayoutExtractorTest#keepsIndentedRightColumnParagraphOnRealCodesbookPage' test
@@ -533,3 +532,103 @@ Erwartung: 1 Test, 0 Fehler; der Test schlägt mit dem alten Extraktor fehl
 
 Danach die Chunking- und IBM-Eval wie in §10.4 fahren; die Akzeptanz aus
 [MCP-TRUST-PLAN.md](MCP-TRUST-PLAN.md) Paket A2 verlangt Chunking ≥ 1,000/0,909.
+
+## Spaltenfusion in Fehlercode-Einträgen (`db2z_12_codesbook.pdf`, Seite 142, 2026-10-29)
+
+**Befund:** Chunk 413844 (normalisierte Zeilen 6272–6301) enthielt
+`Correct the logic of the application program to ensure System action that it does not
+attempt to execute an OPEN statement ... 24502 ... -503 A COLUMN CANNOT BE UPDATED ...`.
+Die Labels `Explanation`, `System action` und `Programmer response` standen mitten im
+Satz, und zwei Fehlercodes waren zeilenweise verschränkt. Der Chunk 6332–6347 derselben
+Sektion war sauber; der Schaden war auf Seite 142 lokalisiert.
+
+### Zweite Ursache (kein Tabellenfall)
+
+Seite 142 ist eine **Zweispalterseite**. `Explanation`, `System action` und
+`Programmer response` sind keine Tabellenspalten, sondern Definitionszeilen *innerhalb*
+jeder Spalte; die rechte Spalte beginnt bei x = 312, die linke ist rechtsbündig bis
+x ≈ 284. Es gibt keinen `TABLE`-Block und keine Zelle im Sinne von
+`PdfTableMerger` – der Merger hätte hier nichts zu tun. Die Verschränkung entstand, weil
+`detectColumnGutter` die Seite als einspaltig einstufte. Zwei Geometrieeffekte blockierten
+den Korridor:
+
+1. **PDFBox-Rundung:** Ein Teil der Glyphen der rechten Spalte startet bei x = 311,99,
+   andere bei 312,0. Das Kandidatenraster (`COLUMN_COVERAGE_STEP` = 0,5 pt) markiert
+   dadurch das Bin *links* vom Gutter als Tinte. `emptyRunLeft` fand dort 0 pt Korridor.
+2. **Laufender Footer:** Die Fußzeile
+   `132  Db2 12 for z/OS: Codes (Last updated: 2026-03-31)` endet bei x ≈ 310 und reicht
+   damit in das 6-pt-Gutterband. Die seitenweite Glyphenabdeckung schloss den Korridor
+   auch dann noch, als die Rundung bereits toleriert wurde. Header/Footer sind keine
+   Spalten und dürfen den Gutter nicht definieren.
+
+### Fix (in `PdfLayoutExtractor`)
+
+- `emptyRunLeft` startet den Korridor-Scan um `COLUMN_START_EPSILON` (2 Rasterschritte
+  = 1 pt) links vom Kandidaten. Glyphen, die zur Kandidatenspalte selbst gehören, können
+  den Korridor damit nicht mehr schließen; echte Tinte, die bis an den Gutter reicht,
+  ergibt weiterhin ≈ 0 pt.
+- `corridorWidth` rastert nur den vertikalen Bereich der mittigen Spaltenzone (erste bis
+  letzte Zeile mit Start rechts vom 25-%-Punkt). Die Fußzeile beginnt am linken Rand und
+  liegt außerhalb dieser Zone; sie zählt nicht mehr. Die Zone umfasst die komplette
+  rechte Spalte, daher bleibt die Seiten-477-Regel intakt: Aufzählungspunkte bei x = 312
+  liegen weiterhin im Streifen links von einem Einrückungs-Kandidaten bei x = 342 und
+  verhindern dessen Wahl.
+- Die bisherigen Gates (`MIN_COLUMN_STARTS`, `leftOnly`, `crossing`, Mindestkorridor)
+  bleiben unverändert. Das ist eine Geometrieregel, kein Seiten-Sonderfall.
+
+### Tests
+
+- Synthetischer Fixture-Test
+  `keepsJustifiedErrorCodeColumnsAndFooterOutOfTheGutter`: zwei Fehlercode-Einträge mit
+  gemeinsamen Grundlinien, rechter Spalte bei 312 (eine Zeile bei 311,99), Fußzeile bis
+  x ≈ 310. Der alte Extraktor verschränkt beide Programmer-response-Texte zu
+  `... to Correct the application program ... ensure that it does not attempt to
+  execute an is identified ...`; der neue Code trennt beide Spalten und hält
+  `ensure that it does not attempt ...` zusammen.
+- Echter PDF-Test
+  `splitsJustifiedErrorCodeColumnsOnRealCodesbookPage` (übersprungen, wenn
+  `data/ibm/zos/db2z_12_codesbook.pdf` fehlt): extrahiert nur Seite 142 und prüft, dass
+  `System action` nicht mehr mitten im Satz steht, der `-502`-Eintrag eine eigene Zeile
+  beginnt und die Erklärungssätze vollständig sind.
+- `keepsIndentedRightColumnParagraphOnRealCodesbookPage` (Seite 477) bleibt unverändert
+  grün; `PdfTableMergerTest` und `PdfDocumentParserTest` bleiben unverändert.
+
+### Lint
+
+`suspicious_text` im Doctor zählt jetzt zusätzlich `labels=` (Muster
+`fused_column_label`). Es meldet ein kleingeschriebenes Wort direkt vor
+`System action`/`Programmer response` bzw. vor `Explanation` mit folgendem
+Großbuchstaben. Zeilenanfänge und `Label:`-Überschriften bleiben still, ebenso
+`System action System action` (doppelte Spalte) und legitime Prosa wie
+`see the Explanation above` oder `each Explanation column`.
+
+Bekannte Restfälle im IBM-Korpus, die der Lint weiterhin meldet: Seite 772
+(`An alert ... System action`), Seiten mit doppelter Spalte (720, 826, 827, 866, 975,
+1076, 1077; dort steht derselbe Text zweimal nebeneinander) sowie einzelne
+Prosa-Treffer. Sie sind älter als dieser Fix und nicht Teil der Seiten-142-Klasse.
+
+### Re-Ingest und Verifikation
+
+Der Fix ändert den Parser. **`--kb.mode=rebuild-index` reicht nicht**, weil es
+gespeicherte Chunks wiederverwendet. Pflicht (serve vorher stoppen):
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
+```
+
+Seite 142 deterministisch ohne Datenbank prüfen (Main-Checkout mit `data/`):
+
+```bash
+mvn -B -ntp -Dtest='PdfLayoutExtractorTest#splitsJustifiedErrorCodeColumnsOnRealCodesbookPage' test
+```
+
+Erwartung: 1 Test, 0 Fehler; der Test schlägt mit dem alten Extraktor fehl. Danach im
+Live-Index `kb_get_document` für Doc 113 mit `lines=6272-6301` aufrufen und prüfen, dass
+`ensure System action` nicht mehr vorkommt. Die Zeilennummern können sich durch das
+Neu-Chunking verschieben; der Test auf Seite 142 bleibt die stabile Referenz.

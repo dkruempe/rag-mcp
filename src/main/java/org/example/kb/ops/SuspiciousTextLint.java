@@ -52,6 +52,22 @@ public class SuspiciousTextLint {
             "\\b(the|a|an|of|to|in|on|at|is|are|was|were|and|or|for|with|by|as|be|it"
                     + "|this|that)\\s+\\1\\b");
 
+    /**
+     * A column label that ended up in the middle of a prose line. In IBM error
+     * code tables the labels {@code Explanation}, {@code System action} and
+     * {@code Programmer response} start their own row; a parser that reads two
+     * page columns as one puts them between two half-sentences, as in
+     * {@code "Correct the logic ... to ensure System action that it does not"}.
+     * A label at the start of a line, or followed by a colon, is a normal
+     * heading and stays silent. {@code Explanation} additionally needs a
+     * capitalized continuation, because prose legitimately says
+     * {@code "see the Explanation above"} or {@code "each Explanation column"}.
+     */
+    static final Pattern FUSED_COLUMN_LABEL = Pattern.compile(
+            "(?<![\\p{L}\\n])(?<!System )(?<!Programmer )[a-z]{2,}[ \\t]+"
+                    + "(?:System action|Programmer response)\\b(?!\\s*:)"
+                    + "|(?<![\\p{L}\\n])[a-z]{2,}[ \\t]+Explanation[ \\t]+(?=\\p{Lu})");
+
     private final ChunkRepository chunks;
 
     public SuspiciousTextLint(ChunkRepository chunks) {
@@ -71,6 +87,7 @@ public class SuspiciousTextLint {
         long scanned = 0;
         long suspicious = 0;
         long fused = 0;
+        long labels = 0;
         long duplicated = 0;
         List<Example> examples = new ArrayList<>();
 
@@ -96,10 +113,10 @@ public class SuspiciousTextLint {
                     continue;
                 }
                 suspicious++;
-                if ("fused_function_word".equals(match.get().pattern())) {
-                    fused++;
-                } else {
-                    duplicated++;
+                switch (match.get().pattern()) {
+                    case "fused_function_word" -> fused++;
+                    case "fused_column_label" -> labels++;
+                    default -> duplicated++;
                 }
                 if (examples.size() < exampleLimit) {
                     examples.add(new Example(
@@ -113,7 +130,8 @@ public class SuspiciousTextLint {
             }
         }
         long elapsedMs = (System.nanoTime() - started) / 1_000_000L;
-        return new Report(scanned, suspicious, fused, duplicated, elapsedMs, examples);
+        return new Report(scanned, suspicious, fused, labels, duplicated,
+                elapsedMs, examples);
     }
 
     /** @return the first matching hint for {@code text}, if any */
@@ -124,6 +142,10 @@ public class SuspiciousTextLint {
         Matcher fused = FUSED_FUNCTION_WORD.matcher(text);
         if (fused.find()) {
             return Optional.of(new Match("fused_function_word", fused.start(), fused.end()));
+        }
+        Matcher label = FUSED_COLUMN_LABEL.matcher(text);
+        if (label.find()) {
+            return Optional.of(new Match("fused_column_label", label.start(), label.end()));
         }
         Matcher duplicated = DUPLICATED_FUNCTION_WORD.matcher(text);
         if (duplicated.find()) {
@@ -158,7 +180,8 @@ public class SuspiciousTextLint {
      * @param examples    first hits, at most the requested number
      */
     public record Report(long scanned, long suspicious, long fusedFunctionWords,
-            long duplicatedFunctionWords, long elapsedMs, List<Example> examples) {
+            long fusedColumnLabels, long duplicatedFunctionWords, long elapsedMs,
+            List<Example> examples) {
 
         public Report {
             examples = examples == null ? List.of() : List.copyOf(examples);

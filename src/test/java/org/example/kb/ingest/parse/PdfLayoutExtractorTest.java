@@ -450,6 +450,130 @@ class PdfLayoutExtractorTest {
     }
 
     @Test
+    void keepsJustifiedErrorCodeColumnsAndFooterOutOfTheGutter() throws IOException {
+        // Reproduces page 142 of the z/OS codes book: two error entries share
+        // baselines, the left column is justified close to the gutter, one
+        // right-column glyph starts at 311.99 instead of 312, and the running
+        // footer reaches into the gutter band at x=306..310.
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 760,
+                    "SQLSTATE");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 742,
+                    "-501 THE CURSOR IDENTIFIED IN A FETCH OR");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 54, 724,
+                    "CLOSE STATEMENT IS NOT OPEN");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 736,
+                    "-502 THE CURSOR IDENTIFIED IN AN");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 312, 718,
+                    "OPEN STATEMENT IS ALREADY OPEN");
+
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 54, 706,
+                    "Explanation");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 688,
+                    "The application program attempted either to fetch");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 670,
+                    "using a cursor or to close a cursor at a time when");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 700,
+                    "Explanation");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 682,
+                    "The application program attempted to execute an");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 664,
+                    "OPEN statement for a cursor that was already open.");
+
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 54, 652,
+                    "System action");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 634,
+                    "The statement cannot be processed.");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 312, 646,
+                    "System action");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 628,
+                    "The statement cannot be processed. No data was updated.");
+
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 54, 616,
+                    "Programmer response");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 598,
+                    "Correct the logic of the application program to");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 580,
+                    "ensure that it does not attempt to execute an");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 562,
+                    "OPEN statement for a cursor that is already open.");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 312, 610,
+                    "Programmer response");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 592,
+                    "Correct the application program so that the column");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 580,
+                    "is identified in the FOR UPDATE clause.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 562,
+                    "No data was updated in the object table.");
+
+            // Right-column-only rows for the next entry; one line starts a
+            // hundredth of a point left of the gutter (PDFBox rounding).
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 502,
+                    "-503 THE TABLE IDENTIFIED IN THE UPDATE");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 484,
+                    "OR DELETE STATEMENT IS NOT THE SAME TABLE");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 448,
+                    "Explanation");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 311.99f, 472,
+                    "-904 RESOURCE UNAVAILABLE");
+
+            // Running footer; its ink reaches x=306..310, inside the gutter.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 54, 40,
+                    "132  Db2 12 for z/OS: Codes (Last updated: 2026-03-31)");
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(lines).extracting(PdfLine::text)
+                .contains("System action")
+                .contains("-503 THE TABLE IDENTIFIED IN THE UPDATE")
+                .noneMatch(text -> text.matches(".*[a-z] (?:System action|Programmer response"
+                        + "|Explanation).*"))
+                .noneMatch(text -> text.contains("does not attempt to execute an is identified"));
+        assertThat(blocks).extracting(PdfBlock::text)
+                .noneMatch(text -> text.matches("(?s).*[a-z] (?:System action|Programmer response"
+                        + "|Explanation).*"))
+                .noneMatch(text -> text.contains("does not attempt to execute an is identified"))
+                .anyMatch(text -> text.contains(
+                        "ensure that it does not attempt to execute an OPEN statement "
+                                + "for a cursor that is already open."))
+                .anyMatch(text -> text.contains(
+                        "Correct the application program so that the column is identified "
+                                + "in the FOR UPDATE clause."));
+    }
+
+    @Test
+    void splitsJustifiedErrorCodeColumnsOnRealCodesbookPage() throws IOException {
+        Path realPdf = Path.of("data/ibm/zos/db2z_12_codesbook.pdf");
+        assumeTrue(Files.isRegularFile(realPdf),
+                "Db2 z/OS codes book PDF not available");
+
+        // Page 142 produced chunk 413844 (normalized lines 6272-6301):
+        // "Correct the logic ... to ensure System action that it does not ...".
+        // The three labels Explanation / System action / Programmer response are
+        // rows inside each page column, not table columns.
+        List<PdfPage> pages;
+        try (PDDocument document = Loader.loadPDF(realPdf.toFile())) {
+            pages = extractor.extract(document, 142, 142);
+        }
+
+        assertThat(pages).hasSize(1);
+        List<PdfBlock> blocks = extractor.classify(pages);
+        assertThat(blocks).extracting(PdfBlock::text)
+                .noneMatch(text -> text.matches("(?s).*[a-z] System action.*"))
+                .noneMatch(text -> text.contains("ensure System action"))
+                .noneMatch(text -> text.contains("Explanation The statement"))
+                .anyMatch(text -> text.contains(
+                        "The application program attempted to execute an OPEN statement "
+                                + "for a cursor that was already open."))
+                .anyMatch(text -> text.contains("The statement cannot be processed."));
+        assertThat(pages.get(0).lines()).extracting(PdfLine::text)
+                .anyMatch(text -> text.contains("-502")
+                        && text.contains("THE CURSOR IDENTIFIED IN AN"));
+    }
+
+    @Test
     void extractsLockTablePageFromRealPdf() throws IOException {
         Path realPdf = Path.of("data/ibm/db2/db2_sql_reference_115.pdf");
         assumeTrue(Files.isRegularFile(realPdf), "IBM Db2 SQL Reference PDF not available");
