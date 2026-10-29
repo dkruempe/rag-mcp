@@ -21,7 +21,7 @@ class EvalSetLoaderTest {
         EvalQuestionSet set = loader.load(file);
 
         assertThat(set.version()).isEqualTo(1);
-        assertThat(set.questions()).hasSize(30);
+        assertThat(set.questions()).hasSize(33);
         assertThat(set.questions()).extracting(EvalQuestion::id).doesNotHaveDuplicates();
         assertThat(set.questions()).extracting(EvalQuestion::category)
                 .containsOnly(EvalQuestion.Category.IDENTIFIER,
@@ -36,7 +36,7 @@ class EvalSetLoaderTest {
                 .collect(java.util.stream.Collectors.groupingBy(
                         EvalQuestion::category, java.util.stream.Collectors.counting())))
                 .containsEntry(EvalQuestion.Category.IDENTIFIER, 10L)
-                .containsEntry(EvalQuestion.Category.NATURAL_EN, 10L)
+                .containsEntry(EvalQuestion.Category.NATURAL_EN, 13L)
                 .containsEntry(EvalQuestion.Category.PARAPHRASE_DE, 10L);
     }
 

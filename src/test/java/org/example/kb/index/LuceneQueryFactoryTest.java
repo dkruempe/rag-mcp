@@ -248,9 +248,34 @@ class LuceneQueryFactoryTest {
                 .doesNotContainKey(new BoostedTerm(LuceneFields.TITLE, "chunk"));
     }
 
+    @Test
+    void springConfigurationQuestionsAnchorExternalizedConfiguration() throws IOException {
+        Query properties = factory.build(
+                request("How do I configure application.properties in Spring Boot?", "spring-boot"),
+                QueryParser.Operator.AND);
+        Query port = factory.build(
+                request("How do I change the HTTP port of a Spring Boot application?", "spring-boot"),
+                QueryParser.Operator.AND);
+        Query unrelated = factory.build(
+                request("How do I use Caffeine as the cache provider?", "spring-boot"),
+                QueryParser.Operator.AND);
+
+        BoostedTerm titleAnchor = new BoostedTerm(LuceneFields.TITLE, "externalized");
+        BoostedTerm headingAnchor = new BoostedTerm(LuceneFields.HEADING_PATH, "externalized");
+        assertThat(phraseBoosts(properties))
+                .containsEntry(titleAnchor, SPRING_CONFIG_TITLE_BOOST)
+                .containsEntry(headingAnchor, SPRING_CONFIG_HEADING_BOOST);
+        assertThat(phraseBoosts(port)).containsKey(titleAnchor);
+        assertThat(phraseBoosts(unrelated))
+                .doesNotContainKey(titleAnchor)
+                .doesNotContainKey(headingAnchor);
+    }
+
     private static final float DB2_SQL_REFERENCE_BOOST = 8.0f;
     private static final float SPRING_BATCH_CHUNK_BOOST = 12.0f;
     private static final float SPRING_BATCH_TASKLET_TITLE_BOOST = 8.0f;
+    private static final float SPRING_CONFIG_TITLE_BOOST = 12.0f;
+    private static final float SPRING_CONFIG_HEADING_BOOST = 10.0f;
     private static final float DB2_SQLCODE_BODY_BOOST = 4.0f;
     private static final float DB2_SQL_CODES_TITLE_BOOST = 12.0f;
     private static final float DB2_SQL_CODES_HEADING_BOOST = 10.0f;

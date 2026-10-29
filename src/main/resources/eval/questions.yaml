@@ -194,6 +194,30 @@ questions:
     heading_contains: "Getting Started"
     must_contain_terms: ["MeterRegistry"]
 
+  - id: spring-nl-application-properties
+    question: "How do I configure application.properties in Spring Boot?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/external-config.adoc
+    heading_contains: "Externalized Configuration"
+
+  - id: spring-nl-server-port
+    question: "How do I change the HTTP port of a Spring Boot application?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/external-config.adoc
+    heading_contains: "Externalized Configuration"
+
+  - id: spring-nl-profiles
+    question: "How do I activate a Spring profile?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/profiles.adoc
+    heading_contains: "Profiles"
+
   # --- de-paraphrase: German question over the English corpus ----------------
   - id: de-placeholders
     question: "Wie funktionieren Platzhalter wie ${...} in Konfigurationswerten?"

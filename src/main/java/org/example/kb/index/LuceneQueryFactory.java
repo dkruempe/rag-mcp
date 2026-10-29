@@ -57,6 +57,24 @@ final class LuceneQueryFactory {
      */
     private static final Pattern CICS_COMMAND_IDENTIFIER =
             Pattern.compile("^exec\\s+cics\\s+\\S", Pattern.CASE_INSENSITIVE);
+    /**
+     * Spring Boot configuration questions name a config file or annotation
+     * ("application.properties", "@ConfigurationProperties") or ask for
+     * "externalized configuration"/"configuration properties"; the HTTP-port
+     * question names no key but every Spring Boot port is a configuration
+     * property. All of them belong to the "Externalized Configuration"
+     * chapter, whose chunks are otherwise beaten by focused how-to pages that
+     * repeat the same key once (SQL Databases, testing). The boost is a pure
+     * SHOULD anchor on the page title/heading, so it lifts the chapter without
+     * excluding semantically related pages.
+     */
+    private static final float SPRING_CONFIG_TITLE_BOOST = 12.0f;
+    private static final float SPRING_CONFIG_HEADING_BOOST = 10.0f;
+    private static final Pattern SPRING_CONFIG_SIGNAL = Pattern.compile(
+            "application\\.(?:properties|ya?ml)|@?configurationproperties"
+                    + "|externalized configuration|configuration properties"
+                    + "|\\bserver\\.port\\b|\\b(?:http|server) port\\b",
+            Pattern.CASE_INSENSITIVE);
 
     /** Option after a command, e.g. RETURN IMMEDIATE, in any letter case. */
     private static final Pattern CICS_OPTION_IDENTIFIER =
@@ -182,6 +200,9 @@ final class LuceneQueryFactory {
         if (isSpringBatch(request.product())) {
             addSpringBatchBoosts(query, request);
         }
+        if (isSpringBoot(request.product())) {
+            addSpringBootBoosts(query, request);
+        }
         if (isZos(request.product())) {
             addZosTermBoosts(query, request);
         }
@@ -301,6 +322,29 @@ final class LuceneQueryFactory {
     static boolean isSpringBatch(String product) {
         return product != null
                 && "spring-batch".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isSpringBoot(String product) {
+        return product != null
+                && "spring-boot".equals(product.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Spring Boot configuration questions ("application.properties",
+     * "server.port", "@ConfigurationProperties") are answered by the
+     * "Externalized Configuration" chapter, not by the focused page that
+     * happens to repeat the key once. Anchor the chapter title and heading;
+     * unrelated Spring Boot questions keep their ranking.
+     */
+    private void addSpringBootBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        if (!SPRING_CONFIG_SIGNAL.matcher(request.query()).find()) {
+            return;
+        }
+        addPhrase(query, LuceneFields.TITLE, "externalized configuration",
+                SPRING_CONFIG_TITLE_BOOST);
+        addPhrase(query, LuceneFields.HEADING_PATH, "externalized configuration",
+                SPRING_CONFIG_HEADING_BOOST);
     }
 
     /**
