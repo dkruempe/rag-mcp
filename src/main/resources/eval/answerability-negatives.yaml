@@ -1,0 +1,677 @@
+# Negative probes for the answerability gate.
+#
+# Every entry is a question that the corpus (IBM Z manuals + Spring Boot 4.0 /
+# Spring Batch 6.0 reference) cannot answer. The gate must return
+# answerable=false for all of them.
+#
+# Label definition: a probe is negative when no passage in the corpus states the
+# asked fact. `anchor_terms` are the tokens that would prove coverage; all
+# entries below were checked against a live index and no anchor appeared in the
+# top-5 snippets, titles or heading paths.
+#
+# kind:
+#   off-corpus  - the subject is outside the corpus entirely
+#   near-miss   - the vocabulary is in the corpus, the specific entity is not
+#                 (absent property, command, code or statement)
+#
+# lang is the language the question is phrased in. The corpus is English; German
+# probes exercise the glossary expansion and must not be penalised for it.
+#
+# Do not weaken a probe by adding an anchor that already appears in the corpus.
+# If an anchor starts matching, the corpus grew: replace the probe, do not
+# relabel it.
+version: 1
+probes:
+  # --- off-corpus, English ------------------------------------------------
+  - id: off-en-01
+    question: "How do I tune PostgreSQL autovacuum thresholds per table?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["autovacuum"]
+    why: "PostgreSQL storage maintenance is not part of the corpus"
+  - id: off-en-02
+    question: "How do I size the Oracle SGA and PGA for an OLTP workload?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["SGA", "PGA_AGGREGATE_TARGET"]
+    why: "Oracle memory architecture is not documented here"
+  - id: off-en-03
+    question: "When does SQL Server use a heap instead of a clustered index?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["clustered index", "heap"]
+    why: "SQL Server storage structures are absent; Db2 uses different terms"
+  - id: off-en-04
+    question: "How do I choose a MongoDB shard key?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["shard key"]
+    why: "MongoDB sharding; the corpus only mentions NoSQL in passing"
+  - id: off-en-05
+    question: "Which Redis AOF fsync policy survives a power loss?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["AOF", "fsync"]
+    why: "Redis persistence is not covered"
+  - id: off-en-06
+    question: "How does Terraform state locking work with a DynamoDB backend?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["state locking", "DynamoDB"]
+    why: "Terraform is not part of the corpus"
+  - id: off-en-07
+    question: "How do I enforce mTLS with Istio peer authentication?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["peer authentication", "Istio"]
+    why: "Service-mesh mTLS is not documented"
+  - id: off-en-08
+    question: "How do Helm chart hooks run before an install?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["helm hook", "pre-install"]
+    why: "Helm lifecycle hooks are absent"
+  - id: off-en-09
+    question: "How do ArgoCD sync waves order Kubernetes resources?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["sync waves", "ArgoCD"]
+    why: "GitOps tooling is not in the corpus"
+  - id: off-en-10
+    question: "How do Flink checkpoint barriers align across operators?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["checkpoint barrier", "Flink"]
+    why: "Stream processing internals are absent"
+  - id: off-en-11
+    question: "How many shuffle partitions should a Spark job use?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["shuffle partition", "Spark"]
+    why: "Spark tuning is not documented"
+  - id: off-en-12
+    question: "How do I configure Airflow DAG retries and retry_delay?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["retry_delay", "Airflow"]
+    why: "Airflow is absent"
+  - id: off-en-13
+    question: "Why must an Ansible handler be idempotent?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Ansible", "handler"]
+    why: "Configuration management tooling is not covered"
+  - id: off-en-14
+    question: "How does nginx upstream keepalive reuse backend connections?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["upstream keepalive"]
+    why: "nginx proxy tuning is absent"
+  - id: off-en-15
+    question: "What does a HAProxy stick table store?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["stick table"]
+    why: "HAProxy internals are not documented"
+  - id: off-en-16
+    question: "How does Envoy outlier detection eject unhealthy hosts?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["outlier detection", "Envoy"]
+    why: "Envoy is absent"
+  - id: off-en-17
+    question: "How do I set Grafana Loki retention per tenant?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Loki"]
+    why: "Log aggregation backends are not covered"
+  - id: off-en-18
+    question: "What is an OpenTelemetry span link used for?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["span link"]
+    why: "Tracing API details are outside the corpus"
+  - id: off-en-19
+    question: "How do I clean up a React useEffect subscription?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["useEffect"]
+    why: "Frontend frameworks are absent"
+  - id: off-en-20
+    question: "How do TypeScript conditional types distribute over unions?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["conditional types"]
+    why: "TypeScript is not documented"
+  - id: off-en-21
+    question: "How does CSS grid auto-fit differ from auto-fill?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["auto-fit", "auto-fill"]
+    why: "CSS layout is absent"
+  - id: off-en-22
+    question: "How does Webpack tree shaking eliminate unused exports?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["tree shaking"]
+    why: "Bundlers are not covered"
+  - id: off-en-23
+    question: "When should I use ref instead of reactive in Vue?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Vue"]
+    why: "Vue is absent"
+  - id: off-en-24
+    question: "How do I run rootless Podman containers with slirp4netns?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["slirp4netns", "Podman"]
+    why: "Container runtime internals are not documented"
+  - id: off-en-25
+    question: "How do I write a systemd timer with OnCalendar syntax?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["OnCalendar"]
+    why: "systemd units are absent"
+  - id: off-en-26
+    question: "How do I persist a SELinux boolean with semanage?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["semanage"]
+    why: "SELinux administration is not covered"
+  - id: off-en-27
+    question: "How does iptables MASQUERADE rewrite source addresses?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["MASQUERADE"]
+    why: "Packet filtering is absent"
+  - id: off-en-28
+    question: "What does a BGP route reflector do?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["route reflector"]
+    why: "Routing protocols are not documented"
+  - id: off-en-29
+    question: "How does WireGuard PersistentKeepalive traverse NAT?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["PersistentKeepalive", "WireGuard"]
+    why: "VPN protocols are absent"
+  - id: off-en-30
+    question: "How do I cap the ZFS ARC size at runtime?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["ARC", "zfs_arc_max"]
+    why: "ZFS tuning is not covered"
+  - id: off-en-31
+    question: "How do I roll back a Btrfs subvolume snapshot?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Btrfs", "subvolume"]
+    why: "Btrfs is absent"
+  - id: off-en-32
+    question: "Which LUKS2 argon2id parameters are safe on a laptop?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["argon2id", "LUKS2"]
+    why: "Disk encryption is not documented"
+  - id: off-en-33
+    question: "How do I rotate a DKIM signing key without breaking mail?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["DKIM"]
+    why: "Mail authentication is absent"
+  - id: off-en-34
+    question: "How does NATS JetStream retention differ from work-queue retention?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["JetStream", "NATS"]
+    why: "NATS is not covered"
+  - id: off-en-35
+    question: "How does WebRTC gather ICE candidates behind a symmetric NAT?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["ICE candidate", "WebRTC"]
+    why: "Real-time media is absent"
+  - id: off-en-36
+    question: "Which FFmpeg x264 CRF value keeps a 1080p stream small?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["CRF", "x264"]
+    why: "Video encoding is not documented"
+  - id: off-en-37
+    question: "How do I build a repository with Quarkus Hibernate Panache?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Panache", "Quarkus"]
+    why: "Quarkus is a different framework"
+  - id: off-en-38
+    question: "How does Micronaut Data generate repository queries at compile time?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Micronaut"]
+    why: "Micronaut is not part of the corpus"
+  - id: off-en-39
+    question: "How does the Vert.x event bus route messages between verticles?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Vert.x", "verticle"]
+    why: "Vert.x is absent"
+  - id: off-en-40
+    question: "How do I activate a Helidon configuration profile?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Helidon"]
+    why: "Helidon is absent"
+
+  # --- off-corpus, German -------------------------------------------------
+  - id: off-de-01
+    question: "Wie berechne ich einen Eigenwert einer Matrix?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Eigenwert"]
+    why: "Lineare Algebra ist nicht im Korpus"
+  - id: off-de-02
+    question: "Was besagt der Satz von Bayes?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Bayes"]
+    why: "Wahrscheinlichkeitstheorie fehlt"
+  - id: off-de-03
+    question: "Wie koche ich ein Risotto ohne Wein?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Risotto"]
+    why: "Kochen ist fachfremd"
+  - id: off-de-04
+    question: "Welche Steuerklasse gilt für Verheiratete?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Steuerklasse"]
+    why: "Steuerrecht ist nicht dokumentiert"
+  - id: off-de-05
+    question: "Wie funktioniert eine mRNA-Impfung?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["mRNA"]
+    why: "Medizin ist fachfremd"
+  - id: off-de-06
+    question: "Was ist die Hauptstadt von Australien?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Canberra"]
+    why: "Allgemeinwissen, nicht im Korpus"
+  - id: off-de-07
+    question: "Wie führe ich einen Sauerteig?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Sauerteig"]
+    why: "Backen ist fachfremd"
+  - id: off-de-08
+    question: "Welche Noten hat die C-Dur-Tonleiter?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["C-Dur"]
+    why: "Musiktheorie fehlt"
+  - id: off-de-09
+    question: "Wie wird die Mehrwertsteuer aus einem Bruttobetrag herausgerechnet?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Mehrwertsteuer"]
+    why: "Buchhaltung ist nicht dokumentiert"
+  - id: off-de-10
+    question: "Was ist der Unterschied zwischen Aktie und Anleihe?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Anleihe"]
+    why: "Finanzwissen fehlt"
+  - id: off-de-11
+    question: "Wie trainiere ich für einen Marathon in zwölf Wochen?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Marathon"]
+    why: "Sport ist fachfremd"
+  - id: off-de-12
+    question: "Was regelt Artikel 17 der DSGVO?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["DSGVO"]
+    why: "Datenschutzrecht ist nicht im Korpus"
+  - id: off-de-13
+    question: "Wie flicke ich einen Fahrradschlauch?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Fahrradschlauch"]
+    why: "Reparaturanleitung fehlt"
+  - id: off-de-14
+    question: "Was ist ein Photon?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Photon"]
+    why: "Physik ist fachfremd"
+  - id: off-de-15
+    question: "Wie läuft die Photosynthese ab?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Photosynthese"]
+    why: "Biologie ist fachfremd"
+  - id: off-de-16
+    question: "Welche Regeln gelten beim Schach für die Rochade?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Rochade"]
+    why: "Schach ist fachfremd"
+  - id: off-de-17
+    question: "Wie prüfe ich einen Anspruch nach Paragraf 823 BGB?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["823 BGB"]
+    why: "Zivilrecht ist nicht dokumentiert"
+  - id: off-de-18
+    question: "Wie interpretiere ich ein Konfidenzintervall?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Konfidenzintervall"]
+    why: "Statistik ist nicht im Korpus"
+  - id: off-de-19
+    question: "Wie berechne ich Zinseszins über zehn Jahre?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Zinseszins"]
+    why: "Finanzmathematik fehlt"
+  - id: off-de-20
+    question: "Welche Sprache spricht man in Brasilien?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Portugiesisch"]
+    why: "Allgemeinwissen, nicht im Korpus"
+
+  # --- near-miss, Spring ------------------------------------------------
+  - id: nm-sb-01
+    question: "How do I set spring.datasource.maximumPoolSize?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["maximumPoolSize"]
+    why: "the property is kebab-case (spring.datasource.hikari.maximum-pool-size)"
+  - id: nm-sb-02
+    question: "What does spring.jpa.ddl-auto do?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["spring.jpa.ddl-auto"]
+    why: "the real key is spring.jpa.hibernate.ddl-auto"
+  - id: nm-sb-03
+    question: "How do I set server.servlet.session.cookie.samesite?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["cookie.samesite"]
+    why: "the real key is cookie.same-site"
+  - id: nm-sb-04
+    question: "What does spring.datasource.initialization-mode configure?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["initialization-mode"]
+    why: "removed property, not in the 4.0 reference"
+  - id: nm-sb-05
+    question: "How do I enable spring.mvc.contentnegotiation.favorPathExtension?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["favorPathExtension"]
+    why: "the setting was removed with the path-extension strategy"
+  - id: nm-sb-06
+    question: "How do I raise spring.rabbitmq.listener.simple.maxConcurrency?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["maxConcurrency"]
+    why: "camelCase variant does not exist; the key is max-concurrency"
+  - id: nm-sb-07
+    question: "What is the default of spring.kafka.consumer.autoOffsetReset?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["autoOffsetReset"]
+    why: "camelCase variant does not exist"
+  - id: nm-sb-08
+    question: "How do I set a password encoder with spring.security.user.passwordEncoder?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["passwordEncoder"]
+    why: "no such property; encoders are defined as beans"
+  - id: nm-sb-09
+    question: "What does spring.main.lazyInitialization change?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["lazyInitialization"]
+    why: "camelCase variant; the key is lazy-initialization"
+  - id: nm-sb-10
+    question: "How do I limit jobs with spring.batch.job.names.split?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["job.names.split"]
+    why: "invented suffix; spring.batch.job.name exists"
+  - id: nm-sb-11
+    question: "How do I register Spring Boot Admin with spring.boot.admin.client.url?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["boot.admin.client"]
+    why: "Spring Boot Admin is a separate project, not in the reference"
+  - id: nm-sb-12
+    question: "How do I point the client at spring.cloud.config.uri?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["cloud.config.uri"]
+    why: "Spring Cloud Config is not part of the corpus"
+  - id: nm-sb-13
+    question: "How do I cap uploads with spring.servlet.multipart.maxFileSize?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["maxFileSize"]
+    why: "camelCase variant; the key is max-file-size"
+  - id: nm-sb-14
+    question: "How do I choose a session store with spring.session.store-type?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["store-type"]
+    why: "removed in 3.x; the 4.0 reference does not document it"
+  - id: nm-sb-15
+    question: "How do I set spring.mvc.view.prefix for JSP views?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["mvc.view.prefix"]
+    why: "not documented for the current version"
+  - id: nm-sb-16
+    question: "How do I change spring.batch.job.repository.table-prefix?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["table-prefix"]
+    why: "invented key; the prefix is configured on the JobRepository"
+  - id: nm-sb-17
+    question: "How do I set spring.datasource.driverClassName?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["driverClassName"]
+    why: "camelCase variant; the key is driver-class-name"
+  - id: nm-sb-18
+    question: "What does spring.jpa.showSql enable?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["showSql"]
+    why: "camelCase variant; the key is show-sql"
+  - id: nm-sb-19
+    question: "How do I disable spring.mvc.static-path-pattern.enabled?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["static-path-pattern.enabled"]
+    why: "invented key; static-path-pattern has no enabled flag"
+
+  # --- near-miss, Db2 ---------------------------------------------------
+  - id: nm-db2-01
+    question: "What does SQLCODE -9999 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-9999"]
+    why: "no such code in the message reference"
+  - id: nm-db2-02
+    question: "What does SQLSTATE 40P01 report?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["40P01"]
+    why: "PostgreSQL deadlock class, not a Db2 SQLSTATE"
+  - id: nm-db2-03
+    question: "What does SQLCODE -40502 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-40502"]
+    why: "invented code"
+  - id: nm-db2-04
+    question: "What does SQLCODE -77777 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-77777"]
+    why: "invented code"
+
+  # --- near-miss, CICS --------------------------------------------------
+  - id: nm-cics-01
+    question: "How do I issue EXEC CICS COMMIT?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS COMMIT"]
+    why: "CICS uses SYNCPOINT, there is no COMMIT command"
+  - id: nm-cics-02
+    question: "How do I issue EXEC CICS ROLLBACK?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS ROLLBACK"]
+    why: "CICS uses SYNCPOINT ROLLBACK"
+  - id: nm-cics-03
+    question: "How do I issue EXEC CICS SET TRANSACTION?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS SET TRANSACTION"]
+    why: "no such command"
+  - id: nm-cics-04
+    question: "What causes abend DFHZX9999?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["DFHZX9999"]
+    why: "invented abend code"
+  - id: nm-cics-05
+    question: "How do I use EXEC CICS WRITE FILE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS WRITE FILE"]
+    why: "file writes use WRITEQ/REWRITE, not WRITE FILE"
+  - id: nm-cics-06
+    question: "How do I use EXEC CICS DELETE FILE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS DELETE FILE"]
+    why: "DELETEQ applies to queues, not files"
+  - id: nm-cics-07
+    question: "How do I run CEMT SET TRANSACTION?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["CEMT SET TRANSACTION"]
+    why: "CEMT SET applies to other resources"
+  - id: nm-cics-08
+    question: "How do I code EXEC CICS START TRANSID ABEND?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["START TRANSID ABEND"]
+    why: "START takes TRANSID but has no ABEND option"
+
+  # --- near-miss, COBOL -------------------------------------------------
+  - id: nm-cob-01
+    question: "What does EVALUATE ALWAYS do in COBOL?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["EVALUATE ALWAYS"]
+    why: "EVALUATE TRUE exists, ALWAYS does not"
+  - id: nm-cob-02
+    question: "How does STRING DELIMITED BY NULL work?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["DELIMITED BY NULL"]
+    why: "delimiters are SIZE or a literal, not NULL"
+  - id: nm-cob-03
+    question: "How do I use COMPUTE ROUNDED MODE?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["ROUNDED MODE"]
+    why: "ROUNDED exists, MODE does not"
+  - id: nm-cob-04
+    question: "How do I MOVE CORRESPONDING SPACES in COBOL?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["MOVE CORRESPONDING SPACES"]
+    why: "MOVE CORRESPONDING takes a group item, not SPACES"
+
+  # --- near-miss, z/OS --------------------------------------------------
+  - id: nm-zos-01
+    question: "What is SMF record type 999?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["type 999"]
+    why: "no such record type"
+  - id: nm-zos-02
+    question: "What does JCL DISP=HOLD do?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["DISP=HOLD"]
+    why: "DISP takes NEW, OLD, SHR, MOD"
+  - id: nm-zos-03
+    question: "How do I use RACF RACDCERT GENREQ?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["GENREQ"]
+    why: "invented operand"
+  - id: nm-zos-04
+    question: "How do I run IEBCOPY SELECT MEMBER?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["IEBCOPY SELECT"]
+    why: "IEBCOPY uses SELECT with MEMBER=, not SELECT MEMBER as a keyword"
+  - id: nm-zos-05
+    question: "What does the z/OS command SETPROG APF HOLD do?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["SETPROG APF HOLD"]
+    why: "invented operand combination"

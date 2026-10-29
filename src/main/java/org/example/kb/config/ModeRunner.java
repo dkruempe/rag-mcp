@@ -321,6 +321,21 @@ public class ModeRunner {
                 report.topK(), String.format(java.util.Locale.ROOT, "%.3f", report.recallAtK()),
                 report.topK(), String.format(java.util.Locale.ROOT, "%.3f", report.mrrAtK()),
                 report.p95LatencyMs());
+        String negatives = properties.getEval().getNegatives();
+        if (negatives != null && !negatives.isBlank()) {
+            EvalRunner.NegativeReport audit = evalRunner.runNegatives(
+                    Path.of(negatives).toAbsolutePath().normalize());
+            log.info("Answerability: negatives {}/{} rejected, FPR={}; positives {}/{} answerable, "
+                            + "TPR@hit {}={}",
+                    audit.rejected(), audit.total(),
+                    String.format(java.util.Locale.ROOT, "%.3f", audit.falsePositiveRate()),
+                    audit.positives().answerable(), audit.positives().positives(),
+                    report.topK(),
+                    String.format(java.util.Locale.ROOT, "%.3f", audit.truePositiveRate()));
+            audit.falsePositives().forEach(line -> log.info("  false positive: {}", line));
+            evalRunner.lastFalseNegatives().stream().limit(20)
+                    .forEach(line -> log.info("  false negative: {}", line));
+        }
         return report.invalidQuestions() > 0 ? 2 : 0;
     }
 }

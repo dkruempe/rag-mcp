@@ -734,6 +734,46 @@ public class LuceneSearchIndex implements SearchIndex {
         }
     }
 
+    /**
+     * Document frequency per token in the stored body field. The body analyzer
+     * lowercases and ASCII-folds, so the term is folded the same way before the
+     * lookup; a token that analyzer never produces has frequency 0.
+     */
+    @Override
+    public TermStats termStats(java.util.Collection<String> tokens) throws IOException {
+        if (tokens == null || tokens.isEmpty()) {
+            return TermStats.UNAVAILABLE;
+        }
+        IndexSearcher searcher = searcherManager.acquire();
+        try {
+            int docCount = searcher.getIndexReader().numDocs();
+            Map<String, Integer> frequencies = new LinkedHashMap<>();
+            for (String token : tokens) {
+                if (token == null || token.isBlank()) {
+                    continue;
+                }
+                String term = bodyTerm(token);
+                if (term.isEmpty()
+                        || term.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) {
+                    frequencies.put(token, 0);
+                    continue;
+                }
+                frequencies.put(token,
+                        searcher.getIndexReader().docFreq(new Term(LuceneFields.BODY, term)));
+            }
+            return new TermStats(docCount, frequencies);
+        } finally {
+            searcherManager.release(searcher);
+        }
+    }
+
+    /** Matches the body analyzer: ASCII folding, then lower case. */
+    private static String bodyTerm(String token) {
+        String folded = java.text.Normalizer.normalize(token, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+        return folded.toLowerCase(Locale.ROOT);
+    }
+
     @Override
     public synchronized void rebuild(BatchChunkSource source) throws IOException {
         Path newPath = path.resolveSibling(path.getFileName() + ".new");

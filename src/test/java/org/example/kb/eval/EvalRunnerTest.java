@@ -62,7 +62,7 @@ class EvalRunnerTest {
         properties = new KbProperties();
         properties.getEval().setOutputDir(tempDir.resolve("eval").toString());
         runner = new EvalRunner(new EvalSetLoader(), sources, documents, chunks, search,
-                documentService, properties);
+                documentService, properties, new AnswerabilityProbeLoader());
 
         when(sources.findByName("docs")).thenReturn(Optional.of(source));
         when(documents.findBySourceAndExternalId(1L, "a.adoc")).thenReturn(Optional.of(lockDoc));

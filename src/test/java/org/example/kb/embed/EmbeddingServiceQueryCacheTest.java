@@ -222,7 +222,7 @@ class EmbeddingServiceQueryCacheTest {
         when(reranker.rerank(anyString(), any(), anyList())).thenAnswer(
                 invocation -> invocation.getArgument(2));
         return new SearchService(index, embeddings, expander, reranker,
-                mock(QueryLogRepository.class), mock(KbMetrics.class));
+                mock(QueryLogRepository.class), mock(KbMetrics.class), new KbProperties());
     }
 
     private static IndexedChunk chunk(long chunkId, long docId, String title, String heading,

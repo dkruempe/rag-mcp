@@ -2,15 +2,19 @@ package org.example.kb.search;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
+import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.IdentifierExtractor;
 import org.example.kb.index.SearchIndex;
+import org.example.kb.index.SearchIndex.TermStats;
 import org.example.kb.index.SearchOutcome;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
@@ -24,6 +28,30 @@ public class SearchService {
 
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
+    /**
+     * Corpus statistics for every token of the query variants, or
+     * {@link TermStats#UNAVAILABLE} when v2 is off, the index cannot answer, or
+     * the call fails. A statistics failure must never fail the search.
+     */
+    private TermStats termStats(String... queries) {
+        if (!properties.getSearch().isAnswerabilityV2()) {
+            return TermStats.UNAVAILABLE;
+        }
+        Set<String> tokens = new LinkedHashSet<>();
+        for (String query : queries) {
+            tokens.addAll(Answerability.contentTokens(query));
+        }
+        if (tokens.isEmpty()) {
+            return TermStats.UNAVAILABLE;
+        }
+        try {
+            return index.termStats(tokens);
+        } catch (IOException e) {
+            log.debug("Term statistics unavailable, keeping answerability v1: {}", e.getMessage());
+            return TermStats.UNAVAILABLE;
+        }
+    }
+
     /** Caller-facing mode that picks keyword for identifiers and hybrid otherwise. */
     public static final String MODE_AUTO = "auto";
 
@@ -33,16 +61,19 @@ public class SearchService {
     private final CrossEncoderReranker reranker;
     private final QueryLogRepository queryLog;
     private final KbMetrics metrics;
+    private final KbProperties properties;
     private final Answerability answerability = new Answerability();
 
     public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
-            CrossEncoderReranker reranker, QueryLogRepository queryLog, KbMetrics metrics) {
+            CrossEncoderReranker reranker, QueryLogRepository queryLog, KbMetrics metrics,
+            KbProperties properties) {
         this.index = index;
         this.embeddings = embeddings;
         this.expander = expander;
         this.reranker = reranker;
         this.queryLog = queryLog;
         this.metrics = metrics;
+        this.properties = properties;
     }
 
     public SearchResult search(SearchRequest original) {
@@ -102,21 +133,28 @@ public class SearchService {
             // not an answerability problem: say so instead of blaming filters.
             verdict = Answerability.offsetExhausted();
         } else {
-            verdict = answerability.evaluate(request.query(), page,
-                    evidence == null ? null : evidence.topHit(),
-                    evidence == null ? null : evidence.window());
+            String topHit = evidence == null ? null : evidence.topHit();
+            String window = evidence == null ? null : evidence.window();
+            TermStats stats = termStats(request.query(), effective.query());
+            if (properties.getSearch().isAnswerabilityV2() && stats.available()) {
+                verdict = answerability.evaluateRanked(request.query(), page, topHit, window, stats);
+            } else {
+                verdict = answerability.evaluate(request.query(), page, topHit, window);
+            }
             // German questions are expanded to English before retrieval. When
             // the expansion produced new terms, score them too and keep the
             // better supported verdict: the evidence is English, the question
             // is not.
             if (!expanded.equals(request.query())) {
-                Answerability.Verdict expandedVerdict = answerability.evaluate(effective.query(),
-                        page,
-                        evidence == null ? null : evidence.topHit(),
-                        evidence == null ? null : evidence.window(),
-                        ZeroHitDiagnosis.looksGerman(request.query())
-                                ? Answerability.DEFAULT_THRESHOLD_GERMAN
-                                : answerability.threshold());
+                double expandedThreshold = ZeroHitDiagnosis.looksGerman(request.query())
+                        ? Answerability.DEFAULT_THRESHOLD_GERMAN
+                        : answerability.threshold();
+                Answerability.Verdict expandedVerdict = properties.getSearch().isAnswerabilityV2()
+                        && stats.available()
+                                ? answerability.evaluateRanked(effective.query(), page, topHit,
+                                        window, expandedThreshold, stats)
+                                : answerability.evaluate(effective.query(), page, topHit, window,
+                                        expandedThreshold);
                 if (expandedVerdict.confidence() > verdict.confidence()) {
                     verdict = expandedVerdict;
                 }

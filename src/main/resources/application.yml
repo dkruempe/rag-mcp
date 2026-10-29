@@ -71,6 +71,11 @@ kb:
     # have zero lexical overlap with every passage, which would empty the vector
     # branch. Rank-neutral on all eval sets when set to 1.
     min-lexical-overlap: 0
+    # Answerability gate v2: IDF-weighted coverage plus a hard identifier
+    # constraint (an identifier-shaped query whose identifier is absent from the
+    # evidence is unanswerable). Off until the negative probe set meets the
+    # false-positive target; set KB_SEARCH_ANSWERABILITY_V2=true to enable.
+    answerability-v2: ${KB_SEARCH_ANSWERABILITY_V2:false}
     snippet-tokens: 300
     identifier-boost: true
     # Field weights measured against the 160-question IBM set; the stemmed
@@ -180,6 +185,10 @@ kb:
     snippet-tokens: 1000
     mode: ${KB_EVAL_MODE:keyword}
     warmup: ${KB_EVAL_WARMUP:true}
+    # Optional negative probe set for the answerability gate. When set, the eval
+    # run also reports false positives on the probes and true positives on the
+    # gold questions.
+    negatives: ${KB_EVAL_NEGATIVES:}
     # output-dir defaults to ${kb.home}/eval
   sources: []
 

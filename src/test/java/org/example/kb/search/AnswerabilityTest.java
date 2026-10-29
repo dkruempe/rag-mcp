@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import org.example.kb.domain.SearchHit;
 import org.example.kb.index.IdentifierExtractor;
+import org.example.kb.index.SearchIndex;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -364,6 +365,85 @@ class AnswerabilityTest {
                 return probes;
             }
         }
+    }
+
+    // --- v2: corpus statistics -------------------------------------------
+
+    private static SearchIndex.TermStats stats(int docCount, java.util.Map<String, Integer> df) {
+        return new SearchIndex.TermStats(docCount, df);
+    }
+
+    @Test
+    void v2RejectsAnIdentifierShapedCommandThatDoesNotExist() {
+        // The passage explains SYNCPOINT; CICS has no COMMIT command. Bag of
+        // words cannot tell the difference, the contiguous phrase can.
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: RACF Security Guide",
+                "CICS > Security",
+                "EXEC CICS SYNCPOINT commits the current unit of work."));
+        Answerability.Verdict verdict = GATE.evaluateRanked(
+                "How do I issue EXEC CICS COMMIT?", hits, null, null,
+                stats(1000, java.util.Map.of("exec", 400, "cics", 700, "commit", 60)));
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_IDENTIFIER_ABSENT);
+    }
+
+    @Test
+    void v2AcceptsTheCommandWhenTheExactPhraseIsPresent() {
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: Developing CICS Applications",
+                "CICS > Commands",
+                "EXEC CICS LINK PROGRAM(SUBPROG) passes control to another program."));
+        Answerability.Verdict verdict = GATE.evaluateRanked(
+                "How do I use EXEC CICS LINK?", hits, null, null,
+                stats(1000, java.util.Map.of("exec", 400, "cics", 700, "link", 300)));
+        assertThat(verdict.answerable()).isTrue();
+    }
+
+    @Test
+    void v2RejectsASpringPropertyThatDoesNotExist() {
+        List<SearchHit> hits = List.of(hit(1L, "Spring Boot Reference",
+                "Data > SQL Databases",
+                "Configure the pool with spring.datasource.hikari.maximum-pool-size."));
+        Answerability.Verdict verdict = GATE.evaluateRanked(
+                "How do I set spring.datasource.maximumPoolSize?", hits, null, null,
+                stats(1000, java.util.Map.of("spring.datasource.maximumpoolsize", 0,
+                        "datasource", 300, "pool", 400, "set", 900)));
+        assertThat(verdict.answerable()).isFalse();
+        // The camel-case property is not extracted as a code identifier, so the
+        // rare-token path rejects it rather than the phrase path.
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_LOW_COVERAGE);
+    }
+
+    @Test
+    void v2WeightsRareTokensAndRejectsPassagesThatOnlyMatchFrequentWords() {
+        // "connection" and "pool" occur everywhere; HikariCP does not occur at
+        // all. Unweighted coverage would score 2/3 and accept.
+        List<SearchHit> hits = List.of(hit(1L, "Db2 V11.5: Performance Tuning",
+                "Db2 > Connections",
+                "Configure the connection pool sizing for concurrent users."));
+        java.util.Map<String, Integer> df = java.util.Map.of(
+                "hikaricp", 4, "connection", 900, "pool", 850, "configure", 700);
+        Answerability v1 = new Answerability();
+        Answerability.Verdict old = v1.evaluate("How do I configure a hikaricp connection pool?",
+                hits, null, null);
+        Answerability.Verdict verdict = GATE.evaluateRanked(
+                "How do I configure a hikaricp connection pool?", hits, null, null,
+                stats(1000, df));
+        assertThat(old.answerable()).isTrue();
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.confidence()).isLessThan(old.confidence());
+    }
+
+    @Test
+    void v2FallsBackToV1WithoutStatistics() {
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: RACF Security Guide",
+                "CICS > Security", "EXEC CICS SYNCPOINT commits the unit of work."));
+        Answerability.Verdict v1 = GATE.evaluate("How do I issue EXEC CICS COMMIT?", hits,
+                null, null);
+        Answerability.Verdict v2 = GATE.evaluateRanked("How do I issue EXEC CICS COMMIT?", hits,
+                null, null, SearchIndex.TermStats.UNAVAILABLE);
+        assertThat(v2.answerable()).isEqualTo(v1.answerable());
+        assertThat(v2.confidence()).isEqualTo(v1.confidence());
+        assertThat(v2.reason()).isEqualTo(v1.reason());
     }
 
     private static SearchHit hit(long chunkId, String title, String heading, String snippet) {

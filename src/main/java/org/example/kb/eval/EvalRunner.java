@@ -56,11 +56,14 @@ public class EvalRunner {
     private final SearchService searchService;
     private final DocumentService documentService;
     private final KbProperties properties;
+    private final AnswerabilityProbeLoader probeLoader;
     private volatile List<QuestionDiagnostic> lastDiagnostics = List.of();
+    private volatile AnswerabilityCounts lastAnswerability = new AnswerabilityCounts(0, 0, 0, 0);
+    private volatile java.util.List<String> lastFalseNegatives = java.util.List.of();
 
     public EvalRunner(EvalSetLoader loader, SourceRepository sources, DocumentRepository documents,
             ChunkRepository chunks, SearchService searchService, DocumentService documentService,
-            KbProperties properties) {
+            KbProperties properties, AnswerabilityProbeLoader probeLoader) {
         this.loader = loader;
         this.sources = sources;
         this.documents = documents;
@@ -68,6 +71,7 @@ public class EvalRunner {
         this.searchService = searchService;
         this.documentService = documentService;
         this.properties = properties;
+        this.probeLoader = probeLoader;
     }
 
     public EvalReport runAndWrite(Path evalFile) throws IOException {
@@ -112,6 +116,11 @@ public class EvalRunner {
         List<Integer> validRanks = new ArrayList<>();
         List<Integer> strictRanks = new ArrayList<>();
         List<Long> latencies = new ArrayList<>();
+        int positives = 0;
+        int positivesAnswerable = 0;
+        int positivesWithHit = 0;
+        int positiveHitsAnswerable = 0;
+        java.util.List<String> falseNegatives = new ArrayList<>();
         long citationChecked = 0;
         long citationResolvable = 0;
         long termChecked = 0;
@@ -154,10 +163,24 @@ public class EvalRunner {
             effectiveMode = result.mode();
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
+            positives++;
+            if (result.answerable()) {
+                positivesAnswerable++;
+            }
             int rank = HitMatcher.firstMatchingRank(
                     result.hits(), resolution.docIds(), question.headingContains());
             int strictRank = HitMatcher.firstMatchingRankStrict(
                     result.hits(), resolution.docIds(), question.headingContains());
+            if (rank > 0) {
+                positivesWithHit++;
+                if (result.answerable()) {
+                    positiveHitsAnswerable++;
+                } else {
+                    falseNegatives.add(question.id() + " (" + result.answerabilityReason()
+                            + ", " + String.format(java.util.Locale.ROOT, "%.2f",
+                                    result.confidence()) + ")");
+                }
+            }
             SearchHit matched = rank > 0 ? result.hits().get(rank - 1) : null;
             String top1Title = result.hits().isEmpty() ? null : result.hits().get(0).title();
 
@@ -219,6 +242,9 @@ public class EvalRunner {
 
         int invalidCount = results.size() - validRanks.size();
         lastDiagnostics = List.copyOf(diagnostics);
+        lastAnswerability = new AnswerabilityCounts(positives, positivesAnswerable,
+                positivesWithHit, positiveHitsAnswerable);
+        lastFalseNegatives = java.util.List.copyOf(falseNegatives);
         return new EvalReport(
                 Instant.now().toString(),
                 evalFile.toString(),
@@ -241,6 +267,58 @@ public class EvalRunner {
                 termMatched,
                 categoryMetrics(results),
                 List.copyOf(results));
+    }
+
+    /**
+     * Runs the negative probe set through the same search path the MCP uses and
+     * reports how many probes the answerability gate wrongly accepts. Gold-set
+     * true positives are taken from the last {@link #run} call, so the two
+     * numbers always describe the same configuration.
+     */
+    public java.util.List<String> lastFalseNegatives() {
+        return lastFalseNegatives;
+    }
+
+    public NegativeReport runNegatives(Path probeFile) {
+        AnswerabilityProbeSet probeSet = probeLoader.load(probeFile);
+        int rejected = 0;
+        List<String> falsePositives = new ArrayList<>();
+        for (AnswerabilityProbe probe : probeSet.probes()) {
+            SearchResult result = searchService.search(new SearchRequest(
+                    probe.question(), 5, "auto", probe.product(), null, null, 300));
+            if (result.answerable()) {
+                String top = result.hits().isEmpty() ? "-" : result.hits().get(0).title();
+                falsePositives.add(probe.id() + " (" + result.confidence() + ", " + top + ")");
+            } else {
+                rejected++;
+            }
+        }
+        return new NegativeReport(probeSet.probes().size(), rejected, List.copyOf(falsePositives),
+                lastAnswerability);
+    }
+
+    /** True-positive counts from the most recent gold run. */
+    public record AnswerabilityCounts(int positives, int answerable, int withHit,
+            int withHitAnswerable) {
+    }
+
+    /**
+     * @param total          probes evaluated
+     * @param rejected       probes the gate correctly called unanswerable
+     * @param falsePositives human-readable id, confidence and top title
+     */
+    public record NegativeReport(int total, int rejected, List<String> falsePositives,
+            AnswerabilityCounts positives) {
+
+        public double falsePositiveRate() {
+            return total == 0 ? 0.0 : (double) (total - rejected) / total;
+        }
+
+        public double truePositiveRate() {
+            return positives.withHit() == 0
+                    ? 0.0
+                    : (double) positives.withHitAnswerable() / positives.withHit();
+        }
     }
 
     private String renderDiagnostics() {

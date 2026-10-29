@@ -338,6 +338,13 @@ public class KbProperties {
          * available for scoped deployments that want the stricter behaviour.
          */
         private int minLexicalOverlap = 0;
+        /**
+         * Answerability gate v2: IDF-weighted coverage plus a hard identifier
+         * constraint. Requires the index to expose document frequencies; falls
+         * back to v1 when it does not. Off by default until the negative probe
+         * set shows a false-positive rate at or below the target.
+         */
+        private boolean answerabilityV2 = false;
         private Map<String, Integer> maxChunksPerDocByProduct = new LinkedHashMap<>();
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
@@ -461,6 +468,14 @@ public class KbProperties {
 
         public void setMinLexicalOverlap(int minLexicalOverlap) {
             this.minLexicalOverlap = Math.max(0, minLexicalOverlap);
+        }
+
+        public boolean isAnswerabilityV2() {
+            return answerabilityV2;
+        }
+
+        public void setAnswerabilityV2(boolean answerabilityV2) {
+            this.answerabilityV2 = answerabilityV2;
         }
 
         public Map<String, Integer> getMaxChunksPerDocByProduct() {
@@ -1063,6 +1078,12 @@ public class KbProperties {
         private boolean warmup = true;
         private boolean diagnostics = false;
         private boolean ignoreProduct = false;
+        /**
+         * Optional negative probe set. When set, the eval run also measures the
+         * answerability gate: false positives on these probes and true positives
+         * on the gold questions.
+         */
+        private String negatives;
 
         public String getFile() {
             return file;
@@ -1122,6 +1143,14 @@ public class KbProperties {
 
         public boolean isIgnoreProduct() {
             return ignoreProduct;
+        }
+
+        public String getNegatives() {
+            return negatives;
+        }
+
+        public void setNegatives(String negatives) {
+            this.negatives = negatives;
         }
 
         public void setIgnoreProduct(boolean ignoreProduct) {

@@ -804,3 +804,20 @@ sind jetzt Test-verankert und dürfen nicht wieder aufgeweicht werden:
 5. Ein abgeschnittener Section-Read setzt `next_chunk_id`.
 6. `embedding_coverage_ratio = covered_chunks / chunks`; `embedded_vectors` sind
    distinkte Vektoren (Content-Hash-Dedup), `dedup_factor = covered/vectors ≥ 1`.
+
+### Answerability-Messung
+
+Negativ-Sonden: `src/main/resources/eval/answerability-negatives.yaml` (100:
+60 off-corpus inkl. 20 deutsch, 40 near-miss). Messung in einem Lauf:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
+  --kb.eval.file=src/main/resources/eval/questions-ibm.yaml \
+  --kb.eval.mode=hybrid \
+  --kb.eval.negatives=src/main/resources/eval/answerability-negatives.yaml
+```
+
+Gemessen (IBM 162): v1 FPR 21,0 % / TPR 91,3 %; v2 `--kb.search.answerability-v2=true`
+FPR 8,0 % / TPR 75,0 %. Ziel war FPR ≤ 5 % bei TPR ≥ 90 %; keine Variante
+erreicht es, deshalb bleibt v2 opt-in. Details in
+`docs/AUDIT-2026-10-29-KB-MCP.md`.

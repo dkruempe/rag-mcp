@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 
 import org.example.kb.domain.SearchHit;
 import org.example.kb.index.IdentifierExtractor;
+import org.example.kb.index.SearchIndex.TermStats;
 
 /**
  * Explainable answerability gate for a ranked result page.
@@ -43,6 +44,12 @@ public final class Answerability {
     public static final String REASON_IDENTIFIER_MATCH = "identifier_match";
     public static final String REASON_CONFIDENT = "confident";
     public static final String REASON_LOW_COVERAGE = "low_coverage";
+    /**
+     * The question names a specific identifier (code, property, command) that
+     * does not occur in the retrieved evidence. Coverage alone cannot catch
+     * this: the surrounding words are present, the entity is not.
+     */
+    public static final String REASON_IDENTIFIER_ABSENT = "identifier_absent";
     /**
      * The query has hits, but the requested page starts past the last one. No
      * filter or relevance judgement applies; lowering the offset is the fix.
@@ -181,6 +188,174 @@ public final class Answerability {
         }
         return new Verdict(answerable, confidence, coverageTop1, coverageTop5,
                 identifierAnchored, reason);
+    }
+
+    /**
+     * v2 gate: same verdict as v1, plus corpus statistics.
+     *
+     * <p>Two failure modes of the unweighted coverage are addressed:
+     * <ul>
+     *   <li>a query that names a specific identifier which is absent from the
+     *       evidence is unanswerable, however well the surrounding words match
+     *       ({@code EXEC CICS COMMIT}, {@code SQLCODE -9999});</li>
+     *   <li>coverage is IDF-weighted, so a passage that only repeats frequent
+     *       words cannot reach the threshold, and at least one rare query token
+     *       must actually occur when the query has rare tokens at all.</li>
+     * </ul>
+     *
+     * <p>Falls back to v1 when the index cannot supply statistics.
+     */
+    public Verdict evaluateRanked(String query, List<SearchHit> hits, String topHitText,
+            String windowText, TermStats stats) {
+        return evaluateRanked(query, hits, topHitText, windowText, effectiveThreshold(query), stats);
+    }
+
+    public Verdict evaluateRanked(String query, List<SearchHit> hits, String topHitText,
+            String windowText, double thresholdOverride, TermStats stats) {
+        Verdict v1 = evaluate(query, hits, topHitText, windowText, thresholdOverride);
+        if (stats == null || !stats.available() || hits == null || hits.isEmpty()) {
+            return v1;
+        }
+        Set<String> queryTokens = contentTokens(query);
+        if (queryTokens.isEmpty()) {
+            return v1;
+        }
+        String top1 = topHitText != null
+                ? topHitText.toLowerCase(Locale.ROOT)
+                : haystack(hits.get(0));
+        String window = windowText != null
+                ? windowText.toLowerCase(Locale.ROOT)
+                : windowHaystack(hits);
+
+        // 1. An identifier the corpus never spells is the strongest negative
+        //    signal there is: the answer would have to invent it.
+        Set<String> identifiers = IdentifierExtractor.extractQuery(query);
+        if (!identifiers.isEmpty() && identifiers.stream()
+                .noneMatch(identifier -> top1.contains(identifier)
+                        || window.contains(identifier))) {
+            return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+        }
+
+        // 2. Identifier-shaped phrases ("EXEC CICS COMMIT", "COMPUTE ROUNDED
+        //    MODE") must appear contiguously. Bag-of-words coverage cannot tell
+        //    a real command from a plausible-looking variant.
+        List<String> run = uppercaseRun(query);
+        if (identifiers.isEmpty() && run.size() >= 2
+                && !containsPhrase(top1, run) && !containsPhrase(window, run)) {
+            return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+        }
+
+        int docCount = Math.max(1, stats.docCount());
+        int rareThreshold = Math.max(1, (int) Math.ceil(docCount * 0.01));
+        double totalWeight = 0.0;
+        double top1Weight = 0.0;
+        double windowWeight = 0.0;
+        int rareTokens = 0;
+        int rareMatched = 0;
+        Set<String> top1Words = wordSet(top1);
+        Set<String> windowWords = wordSet(window);
+        for (String token : queryTokens) {
+            int df = Math.min(docCount, Math.max(0, stats.df(token)));
+            double idf = Math.log(1.0 + (docCount - df + 0.5) / (df + 0.5));
+            totalWeight += idf;
+            boolean inTop1 = containsToken(token, top1, top1Words);
+            boolean inWindow = containsToken(token, window, windowWords);
+            if (inTop1) {
+                top1Weight += idf;
+            }
+            if (inWindow) {
+                windowWeight += idf;
+            }
+            if (df <= rareThreshold) {
+                rareTokens++;
+                if (inWindow) {
+                    rareMatched++;
+                }
+            }
+        }
+        if (totalWeight <= 0.0) {
+            // Every query token is out of vocabulary: no corpus evidence exists,
+            // but coverage cannot express that. Keep the v1 verdict.
+            return v1;
+        }
+        double coverageTop1 = totalWeight > 0.0 ? top1Weight / totalWeight : 0.0;
+        double coverageTop5 = totalWeight > 0.0 ? windowWeight / totalWeight : 0.0;
+        double confidence = clamp(TOP1_WEIGHT * coverageTop1 + TOP5_WEIGHT * coverageTop5);
+        boolean rareSupported = rareTokens == 0 || rareMatched > 0;
+        boolean answerable = v1.identifierAnchored()
+                || (rareSupported && confidence >= thresholdOverride);
+        String reason;
+        if (v1.identifierAnchored()) {
+            reason = REASON_IDENTIFIER_MATCH;
+        } else if (answerable) {
+            reason = REASON_CONFIDENT;
+        } else {
+            reason = REASON_LOW_COVERAGE;
+        }
+        return new Verdict(answerable, confidence, coverageTop1, coverageTop5,
+                v1.identifierAnchored(), reason);
+    }
+
+    /** Maximal run of at least two consecutive all-caps words, in query order. */
+    private static List<String> uppercaseRun(String query) {
+        List<String> best = new ArrayList<>();
+        List<String> current = new ArrayList<>();
+        for (String raw : WORD_SEPARATORS.split(query == null ? "" : query)) {
+            if (raw.isBlank()) {
+                continue;
+            }
+            boolean caps = raw.length() >= 2
+                    && raw.equals(raw.toUpperCase(Locale.ROOT))
+                    && raw.chars().anyMatch(Character::isLetter);
+            if (caps) {
+                current.add(raw.toLowerCase(Locale.ROOT));
+            } else {
+                if (current.size() > best.size()) {
+                    best = new ArrayList<>(current);
+                }
+                current.clear();
+            }
+        }
+        if (current.size() > best.size()) {
+            best = current;
+        }
+        return best;
+    }
+
+    private static boolean containsPhrase(String lowerText, List<String> words) {
+        if (words.isEmpty()) {
+            return true;
+        }
+        return normalize(lowerText).contains(String.join(" ", words));
+    }
+
+    private static String normalize(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        boolean space = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isLetterOrDigit(c)) {
+                out.append(Character.toLowerCase(c));
+                space = false;
+            } else if (!space) {
+                out.append(' ');
+                space = true;
+            }
+        }
+        return out.toString().strip();
+    }
+
+    private static String windowHaystack(List<SearchHit> hits) {
+        StringBuilder text = new StringBuilder();
+        for (SearchHit hit : hits.subList(0, Math.min(TOP_WINDOW, hits.size()))) {
+            append(text, haystack(hit));
+        }
+        return text.toString();
+    }
+
+    private static Verdict verdict(boolean answerable, double confidence, double top1,
+            double top5, boolean identifierAnchored, String reason) {
+        return new Verdict(answerable, confidence, top1, top5, identifierAnchored, reason);
     }
 
     /**

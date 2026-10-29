@@ -131,6 +131,10 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   questions must come back `answerable=false`. Do not replace it with a score threshold:
   BM25, RRF and Lucene's `(1+cos)/2` are not comparable. The verdict is page-bound:
   an empty page past the last hit is `offset_exhausted`, never `answerable=true`.
+- Gate quality is measured, not assumed: `eval/answerability-negatives.yaml` (100
+  probes) plus `--kb.eval.negatives=<file>` reports FPR and TPR in the same eval
+  run. `--kb.search.answerability-v2=true` is an opt-in precision mode; it does
+  not meet the 5 %/90 % target yet, so v1 stays the default.
 - Query text is escaped before it reaches Lucene; malformed operator runs return
   `invalid_query` instead of a provider error. Per hit, `keyword_rank`/`vector_rank`
   explain the fusion order; `min-lexical-overlap` (default 0; 1 drops vector-only hits

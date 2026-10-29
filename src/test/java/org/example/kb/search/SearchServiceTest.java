@@ -326,7 +326,7 @@ class SearchServiceTest {
     private SearchService service(SearchIndex index, QueryExpander expander) {
         return new SearchService(index, mock(EmbeddingService.class), expander,
                 mock(CrossEncoderReranker.class), mock(QueryLogRepository.class),
-                mock(KbMetrics.class));
+                mock(KbMetrics.class), new KbProperties());
     }
 
     private static QueryExpander expander() {

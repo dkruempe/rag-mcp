@@ -187,3 +187,44 @@ kb_get_document {doc_id: 108, chunk_id: 441964}            # 14 chunks, all "sec
 # D5
 kb_get_document {doc_id: 108, section_ordinal: 523, max_tokens: 200}
 ```
+
+## P1 outcome — answerability calibration (2026-10-29, second pass)
+
+The negative probe set now exists: `eval/answerability-negatives.yaml`
+(60 off-corpus incl. 20 German, 40 near-miss; every probe verified against the
+live index so that its `anchor_terms` do not occur in the top-5). The eval CLI
+measures both error rates in one run:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
+  --kb.eval.file=src/main/resources/eval/questions-ibm.yaml \
+  --kb.eval.mode=hybrid \
+  --kb.eval.negatives=src/main/resources/eval/answerability-negatives.yaml
+```
+
+Measured on the IBM set (162 gold questions) and the 100 probes:
+
+| Gate | FPR (negatives) | TPR (gold, hit@10) |
+|---|---|---|
+| v1 `term_coverage_v1` (default) | **21.0 %** | **91.3 %** |
+| v2 strict (IDF + identifier/phrase) | **8.0 %** | 75.0 % |
+| v2 permissive (unknown tokens ignored) | 27.0 % | 90.6 % |
+
+The pre-registered criterion was `FPR ≤ 5 % at TPR ≥ 90 %`. **No configuration
+meets it**, so v2 stays behind `kb.search.answerability-v2=false`. The strict
+variant buys 13 points of precision for 16 points of recall, which is the wrong
+trade for an agent that must not discard real answers; the permissive variant is
+barely better than v1.
+
+Why the rule approach plateaus: the remaining false positives are lexical
+look-alikes that no threshold separates — a camel-case property
+(`spring.datasource.maximumPoolSize`) is one token away from the real key, and a
+German off-corpus question ("Eigenwert") still matches one common word after
+glossary expansion. Separating those needs a fitted model on features the rule
+does not have (max cosine, rank agreement, per-product prior), not another
+hand-set constant.
+
+What ships from this pass: the 100-probe set, the loader, the audit metrics in
+`--kb.mode=eval`, and the v2 gate as an opt-in precision mode. Calibration
+itself remains open and is blocked on: (a) ~300 labelled negatives for a
+fitted/isotonic model, (b) a cost ratio decision, (c) a holdout split.
