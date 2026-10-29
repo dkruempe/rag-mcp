@@ -3,10 +3,10 @@ package org.example.kb.config;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import org.example.kb.domain.SourceKind;
+import org.example.kb.search.ProductScope;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "kb")
@@ -469,11 +469,12 @@ public class KbProperties {
          * result set keeps the conservative default to preserve diversity.
          */
         public int maxChunksPerDoc(String product) {
-            if (product != null && !product.isBlank() && maxChunksPerDocByProduct != null) {
-                Integer override = maxChunksPerDocByProduct.get(
-                        product.strip().toLowerCase(Locale.ROOT));
-                if (override != null && override > 0) {
-                    return override;
+            if (maxChunksPerDocByProduct != null) {
+                for (String key : ProductScope.lookupKeys(product)) {
+                    Integer override = maxChunksPerDocByProduct.get(key);
+                    if (override != null && override > 0) {
+                        return override;
+                    }
                 }
             }
             return maxChunksPerDoc;

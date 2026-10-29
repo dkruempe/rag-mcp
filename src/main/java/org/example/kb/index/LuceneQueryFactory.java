@@ -23,6 +23,7 @@ import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermQuery;
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SearchRequest;
+import org.example.kb.search.ProductScope;
 
 /**
  * Builds the BM25 query. Technical identifiers get an exact-match boost; short
@@ -276,13 +277,13 @@ final class LuceneQueryFactory {
             return false;
         }
         return switch (product.strip().toLowerCase(Locale.ROOT)) {
-            case "db2", "cics", "cobol", "zos" -> true;
+            case "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos" -> true;
             default -> false;
         };
     }
 
     private static boolean isDb2(String product) {
-        return product != null && "db2".equals(product.strip().toLowerCase(Locale.ROOT));
+        return ProductScope.isDb2(product);
     }
 
     private static boolean isCics(String product) {
@@ -559,8 +560,7 @@ final class LuceneQueryFactory {
         BooleanQuery.Builder filter = new BooleanQuery.Builder();
         boolean present = false;
         if (request.product() != null && !request.product().isBlank()) {
-            filter.add(new TermQuery(new Term(LuceneFields.PRODUCT,
-                    request.product().toLowerCase(Locale.ROOT))), BooleanClause.Occur.FILTER);
+            filter.add(productFilter(request.product()), BooleanClause.Occur.FILTER);
             present = true;
         }
         if (request.lang() != null && !request.lang().isBlank()) {
@@ -578,6 +578,24 @@ final class LuceneQueryFactory {
             present = true;
         }
         return present ? filter.build() : null;
+    }
+
+    /**
+     * Product filter with {@code db2} as a compatibility alias for both Db2
+     * platforms. {@code db2-luw} and {@code db2-zos} stay exact matches, so a
+     * caller that names a platform can no longer receive the other one.
+     */
+    private static Query productFilter(String product) {
+        List<String> values = ProductScope.filterValues(product);
+        if (values.size() == 1) {
+            return new TermQuery(new Term(LuceneFields.PRODUCT, values.get(0)));
+        }
+        BooleanQuery.Builder any = new BooleanQuery.Builder();
+        for (String value : values) {
+            any.add(new TermQuery(new Term(LuceneFields.PRODUCT, value)),
+                    BooleanClause.Occur.SHOULD);
+        }
+        return any.setMinimumNumberShouldMatch(1).build();
     }
 
     /**

@@ -34,14 +34,16 @@ class SearchFilterServiceTest {
         SearchFilterOptions options = service().options();
 
         assertThat(options.products()).extracting(FilterOption::value).containsExactly(
-                "cics", "cobol", "db2", "internal", "spring-batch", "spring-boot", "zos");
+                "cics", "cobol", "db2-luw", "db2-zos", "internal", "spring-batch",
+                "spring-boot", "zos");
         assertThat(options.languages()).extracting(FilterOption::value)
                 .containsExactly("de", "en");
         assertThat(options.licenseTags()).isEmpty();
         assertThat(options.products()).contains(
                 new FilterOption("spring-batch", "Spring Batch"),
                 new FilterOption("spring-boot", "Spring Boot"),
-                new FilterOption("db2", "Db2"),
+                new FilterOption("db2-luw", "Db2 LUW"),
+                new FilterOption("db2-zos", "Db2 for z/OS"),
                 new FilterOption("zos", "z/OS"),
                 new FilterOption("internal", "Internal"));
         assertThat(options.languages()).contains(
@@ -58,13 +60,15 @@ class SearchFilterServiceTest {
 
         SearchFilterOptions options = service().options();
 
-        // Sorted case-insensitively; "DB2"/"spring-batch" do not duplicate defaults.
+        // Sorted case-insensitively; stored "DB2" is still a legacy value and
+        // does not duplicate the split platform defaults.
         assertThat(options.products()).extracting(FilterOption::value).containsExactly(
-                "ACME", "cics", "cobol", "db2", "internal", "spring-batch", "spring-boot", "zos");
+                "ACME", "cics", "cobol", "DB2", "db2-luw", "db2-zos", "internal",
+                "spring-batch", "spring-boot", "zos");
         assertThat(options.products()).contains(
                 new FilterOption("ACME", "ACME"),
                 new FilterOption("cobol", "COBOL"),
-                new FilterOption("db2", "Db2"));
+                new FilterOption("DB2", "Db2"));
         assertThat(options.languages()).extracting(FilterOption::value)
                 .containsExactly("de", "en", "fr");
         assertThat(options.languages()).contains(new FilterOption("fr", "fr"));

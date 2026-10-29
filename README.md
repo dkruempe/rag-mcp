@@ -171,7 +171,7 @@ kb:
       name: ibm-db2
       baseUri: ./data/ibm/db2
       licenseTag: IBM_COPYRIGHT
-      configJson: '{"product":"db2","version":"11.5","lang":"en","recursive":true}'
+      configJson: '{"product":"db2-luw","version":"11.5","lang":"en","recursive":true}'
 ```
 
 ```bash

@@ -62,6 +62,40 @@ class EvalSetLoaderTest {
     }
 
     @Test
+    void loadsIbmSetsWithSplitDb2Platforms() throws URISyntaxException {
+        Path ibm = Path.of(getClass().getResource("/eval/questions-ibm.yaml").toURI());
+        EvalQuestionSet set = loader.load(ibm);
+
+        assertThat(set.questions()).hasSize(162);
+        assertThat(set.questions()).extracting(EvalQuestion::id).doesNotHaveDuplicates();
+        assertThat(set.questions()).extracting(EvalQuestion::product)
+                .contains("db2-luw", "db2-zos")
+                .doesNotContain("db2");
+        assertThat(set.questions())
+                .filteredOn(question -> "db2-sqlcode-911-luw".equals(question.id()))
+                .singleElement()
+                .satisfies(question -> {
+                    assertThat(question.product()).isEqualTo("db2-luw");
+                    assertThat(question.externalId()).isEqualTo("db2_perf_tune_115.pdf");
+                    assertThat(question.mustContainTerms()).contains("-911");
+                });
+        assertThat(set.questions())
+                .filteredOn(question -> "db2-sqlcode-911-zos".equals(question.id()))
+                .singleElement()
+                .satisfies(question -> {
+                    assertThat(question.product()).isEqualTo("db2-zos");
+                    assertThat(question.externalId()).isEqualTo("db2z_12_codesbook.pdf");
+                    assertThat(question.mustContainTerms()).contains("-911");
+                });
+
+        Path chunking = Path.of(
+                getClass().getResource("/eval/questions-ibm-chunking.yaml").toURI());
+        assertThat(loader.load(chunking).questions()).hasSize(29)
+                .extracting(EvalQuestion::product)
+                .containsOnly("db2-luw", "cics", "cobol", "zos");
+    }
+
+    @Test
     void assignsIdsWhenMissing(@TempDir Path tempDir) throws Exception {
         Path file = write(tempDir, """
                 version: 1

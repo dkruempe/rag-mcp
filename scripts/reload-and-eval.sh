@@ -81,7 +81,7 @@ cat > "$EVAL_ROOT/README.md" <<EOF
 
 ## Reports
 
-- IBM 160: [ibm/eval-report.md](ibm/eval-report.md)
+- IBM 162: [ibm/eval-report.md](ibm/eval-report.md)
 - Spring: [spring/eval-report.md](spring/eval-report.md)
 - Chunking: [chunking/eval-report.md](chunking/eval-report.md)
 - Doctor: [doctor.txt](doctor.txt)

@@ -7,7 +7,7 @@ questions:
   question: What is the syntax of the Db2 LOCK TABLE statement?
   category: syntax
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: LOCK TABLE
   must_contain_terms: [LOCK TABLE]
@@ -15,7 +15,7 @@ questions:
   question: Which lock modes can LOCK TABLE request and what do they mean?
   category: table
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: LOCK TABLE
   must_contain_terms: [EXCLUSIVE]
@@ -23,7 +23,7 @@ questions:
   question: How do I merge rows into a Db2 table with the MERGE statement?
   category: syntax
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: MERGE
   must_contain_terms: [MERGE]
@@ -31,7 +31,7 @@ questions:
   question: How do I rename a Db2 table with the RENAME statement?
   category: syntax
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: RENAME
   must_contain_terms: [RENAME]
@@ -39,7 +39,7 @@ questions:
   question: Which columns are in the EXPLAIN_OPERATOR table?
   category: table
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: EXPLAIN_OPERATOR
   must_contain_terms: [EXPLAIN_OPERATOR]
@@ -47,7 +47,7 @@ questions:
   question: Which EXPLAIN tables does Db2 provide for access-plan analysis?
   category: table
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: Explain tables
   must_contain_terms: [EXPLAIN_]
@@ -55,7 +55,7 @@ questions:
   question: How do I delete all rows from a table with TRUNCATE?
   category: syntax
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: TRUNCATE
   must_contain_terms: [TRUNCATE]
@@ -63,7 +63,7 @@ questions:
   question: What is the syntax and required options of RESTORE DATABASE?
   category: multi-page
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: RESTORE DATABASE
   must_contain_terms: [RESTORE DATABASE]
@@ -71,7 +71,7 @@ questions:
   question: How do I roll forward transaction logs after a restore?
   category: multi-page
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: ROLLFORWARD DATABASE
   must_contain_terms: [ROLLFORWARD DATABASE]
@@ -79,7 +79,7 @@ questions:
   question: How do I reorganize a table and reclaim space with REORG TABLE?
   category: multi-page
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: REORG TABLE
   must_contain_terms: [REORG TABLE]

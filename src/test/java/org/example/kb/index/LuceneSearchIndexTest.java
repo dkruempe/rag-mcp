@@ -73,6 +73,10 @@ class LuceneSearchIndexTest {
     void usesOrForIbmPdfsAndAndForSpringPages() {
         assertThat(LuceneSearchIndex.bm25Operator(request("db2", "How do I lock a table?")))
                 .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
+        assertThat(LuceneSearchIndex.bm25Operator(request("db2-luw", "How do I lock a table?")))
+                .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
+        assertThat(LuceneSearchIndex.bm25Operator(request("db2-zos", "How do I lock a table?")))
+                .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
         assertThat(LuceneSearchIndex.bm25Operator(request("cics", "How does EXEC CICS LINK work?")))
                 .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
         assertThat(LuceneSearchIndex.bm25Operator(request("spring-boot", "How do profiles work?")))
@@ -84,11 +88,37 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void db2AliasMatchesBothPlatformsWhileExactProductsStayPlatformScoped() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "LOCK TABLE statement",
+                            "Db2 11.5 > SQL Reference > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive lock in Db2 LUW.", "db2-luw", 1, 2),
+                    chunk(11L, 2L, "LOCK TABLE statement",
+                            "Db2 12 for z/OS > Codes > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive lock in Db2 for z/OS.", "db2-zos", 3, 4)));
+            index.commitAndRefresh();
+
+            var alias = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2", null, null, 200));
+            assertThat(alias.hits()).extracting(hit -> hit.docId()).containsExactlyInAnyOrder(1L, 2L);
+
+            var luw = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2-luw", null, null, 200));
+            assertThat(luw.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
+
+            var zos = index.search(new SearchRequest(
+                    "lock table", 5, "keyword", "db2-zos", null, null, 200));
+            assertThat(zos.hits()).extracting(hit -> hit.docId()).containsExactly(2L);
+        }
+    }
+
+    @Test
     void searchesIdentifiersAndFiltersByProduct() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "LOCK TABLE statement", "Db2 11.5 > SQL Reference > LOCK TABLE",
-                            "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive lock.", "db2", 42, 58),
+                            "LOCK TABLE table-name IN EXCLUSIVE MODE acquires an exclusive lock.", "db2-luw", 42, 58),
                     chunk(11L, 2L, "JdbcTemplate", "Spring Boot > Data > JdbcTemplate",
                             "JdbcTemplate simplifies JDBC access and exception translation.", "spring-boot", 7, 20)));
             index.commitAndRefresh();
@@ -119,17 +149,17 @@ class LuceneSearchIndexTest {
                             "Db2 11.5 > SQL Reference > SQLCODE",
                             "SQLCODE -803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE "
                                     + "THE INDEX. The SQLCODE field describes the error.",
-                            "db2", 42, 58),
+                            "db2-luw", 42, 58),
                     chunk(11L, 2L, "Db2 12 for z/OS: Codes",
                             "Db2 12 for z/OS: Codes > Part 1. SQL codes > "
                                     + "Chapter 2. Error (-) SQL codes",
                             "-803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE "
                                     + "THE INDEX. Examine the data that was being processed.",
-                            "db2", 8760, 8774)));
+                            "db2-luw", 8760, 8774)));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "What does SQLCODE -803 mean?", 5, "keyword", "db2", "en", null, 200));
+                    "What does SQLCODE -803 mean?", 5, "keyword", "db2-luw", "en", null, 200));
 
             assertThat(result.hits()).isNotEmpty();
             assertThat(result.hits().get(0).title()).isEqualTo("Db2 12 for z/OS: Codes");
@@ -144,18 +174,18 @@ class LuceneSearchIndexTest {
                     chunk(11L, 1L, "Db2 12 for z/OS: Codes", CODES_HEADING,
                             "BIND PACKAGE FAILED because the package name is not valid. "
                                     + "Check the package name and the BIND options.",
-                            "db2", 8796, 8804)));
+                            "db2-luw", 8796, 8804)));
             index.commitAndRefresh();
 
             var bare = index.search(new SearchRequest(
-                    "-917", 5, "keyword", "db2", "en", null, 200));
+                    "-917", 5, "keyword", "db2-luw", "en", null, 200));
             assertThat(bare.hits()).isNotEmpty();
             assertThat(bare.hits().get(0).chunkId()).isEqualTo(10L);
             assertThat(bare.hits().get(0).snippet())
                     .contains("-917", "BIND PACKAGE FAILED");
 
             var phrase = index.search(new SearchRequest(
-                    "sql code -917", 5, "keyword", "db2", "en", null, 200));
+                    "sql code -917", 5, "keyword", "db2-luw", "en", null, 200));
             assertThat(phrase.hits()).isNotEmpty();
             assertThat(phrase.hits().get(0).chunkId()).isEqualTo(10L);
             assertThat(phrase.hits().get(0).snippet()).contains("-917");
@@ -201,14 +231,14 @@ class LuceneSearchIndexTest {
                     chunk(20L, 2L, "SQLDA", "Db2 11.5 > SQL Reference > SQLDA",
                             "The SQLDA contains a table of fields 916 and 917 that describe "
                                     + "the host variables.",
-                            "db2", 1, 2),
+                            "db2-luw", 1, 2),
                     chunk(21L, 3L, "Packed decimal conversion", "Db2 11.5 > Conversion",
                             "Convert values 916 and 917 between packed decimal and binary.",
-                            "db2", 3, 4)));
+                            "db2-luw", 3, 4)));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "-917", 5, "keyword", "db2", "en", null, 200));
+                    "-917", 5, "keyword", "db2-luw", "en", null, 200));
 
             assertThat(result.hits()).isNotEmpty();
             assertThat(result.hits().get(0).chunkId()).isEqualTo(10L);
@@ -231,7 +261,7 @@ class LuceneSearchIndexTest {
                 + "\n-917 BIND PACKAGE FAILED BECAUSE THE PACKAGE NAME IS NOT VALID.\n";
         return new IndexedChunk(chunkId, "hash-" + chunkId, 1L,
                 "https://example.test/1", "Db2 12 for z/OS: Codes", CODES_HEADING, body,
-                "db2", "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 8760, 8795, null);
+                "db2-luw", "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 8760, 8795, null);
     }
 
     @Test
@@ -242,14 +272,14 @@ class LuceneSearchIndexTest {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "SQLCODE messages", "Db2 11.5 > SQL Reference > SQLCODE",
                             "The SQLCODE field means the insert violates a unique index.",
-                            "db2", 42, 58),
+                            "db2-luw", 42, 58),
                     chunk(11L, 2L, "Command Reference", "Db2 11.5 > Command Reference > CLP options",
                             "Command line processor options control connection output.",
-                            "db2", 60, 70)));
+                            "db2-luw", 60, 70)));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "What does SQLCODE -803 mean?", 5, "keyword", "db2", "en", null, 200));
+                    "What does SQLCODE -803 mean?", 5, "keyword", "db2-luw", "en", null, 200));
 
             assertThat(result.hits()).isNotEmpty();
             assertThat(result.hits().get(0).docId()).isEqualTo(1L);
@@ -286,15 +316,15 @@ class LuceneSearchIndexTest {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
                     chunkWithLicense(10L, 1L, "LOCK TABLE statement", "Db2 > LOCK TABLE",
-                            "LOCK TABLE acquires an exclusive lock.", "db2", "APACHE2", 1, 2),
+                            "LOCK TABLE acquires an exclusive lock.", "db2-luw", "APACHE2", 1, 2),
                     chunkWithLicense(11L, 2L, "Internal locking", "Db2 > Locking",
-                            "Internal guidance about LOCK TABLE.", "db2", "IBM_INTERNAL", 3, 4),
+                            "Internal guidance about LOCK TABLE.", "db2-luw", "IBM_INTERNAL", 3, 4),
                     chunkWithLicense(12L, 3L, "Spring locking", "Spring > Locking",
                             "LOCK TABLE does not exist in Spring.", "spring-boot", "APACHE2", 5, 6)));
             index.commitAndRefresh();
 
             var internal = index.search(new SearchRequest(
-                    "lock table", 5, "keyword", "db2", "en", "ibm_internal", 200));
+                    "lock table", 5, "keyword", "db2-luw", "en", "ibm_internal", 200));
             assertThat(internal.hits()).hasSize(1);
             assertThat(internal.hits().get(0).licenseTag()).isEqualTo("IBM_INTERNAL");
 
@@ -315,7 +345,7 @@ class LuceneSearchIndexTest {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
-                            "acquire an exclusive table lock", "db2", 1, 2,
+                            "acquire an exclusive table lock", "db2-luw", 1, 2,
                             new float[] {1f, 0f, 0f}),
                     chunk(11L, 2L, "Email", "Manual > Email",
                             "configure the mail sender", "spring-boot", 1, 2,
@@ -338,15 +368,15 @@ class LuceneSearchIndexTest {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
-                            "LOCK TABLE acquires an exclusive lock", "db2", 1, 2,
+                            "LOCK TABLE acquires an exclusive lock", "db2-luw", 1, 2,
                             new float[] {1f, 0f, 0f}),
                     chunk(11L, 2L, "Table lock", "Manual > Locking",
-                            "another page about locking tables", "db2", 3, 4,
+                            "another page about locking tables", "db2-luw", 3, 4,
                             new float[] {0f, 1f, 0f})));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "hybrid", "db2", null, null, 200),
+                    "lock table", 5, "hybrid", "db2-luw", null, null, 200),
                     new float[] {0f, 1f, 0f});
 
             assertThat(result.mode()).isEqualTo("hybrid");
@@ -361,10 +391,10 @@ class LuceneSearchIndexTest {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "SQLCODE -803", "Db2 11.5 > SQL Reference > SQLCODE",
                             "What does SQLCODE -803 mean? It means a duplicate key was supplied.",
-                            "db2", 1, 2, new float[] {0f, 0f, 1f}),
+                            "db2-luw", 1, 2, new float[] {0f, 0f, 1f}),
                     chunk(11L, 2L, "Command Reference", "Db2 11.5 > Command Reference > CLP options",
                             "Command line processor options control connection and output format.",
-                            "db2", 3, 4, new float[] {1f, 0f, 0f})));
+                            "db2-luw", 3, 4, new float[] {1f, 0f, 0f})));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
@@ -383,7 +413,7 @@ class LuceneSearchIndexTest {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "CLP options", "Db2 11.5 > Command Reference > CLP options",
                             "Command line processor options control connection and output format.",
-                            "db2", 1, 2, new float[] {1f, 0f, 0f})));
+                            "db2-luw", 1, 2, new float[] {1f, 0f, 0f})));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
@@ -400,13 +430,13 @@ class LuceneSearchIndexTest {
         try (LuceneSearchIndex index = index(0.5)) {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
-                            "LOCK TABLE acquires an exclusive table lock", "db2", 1, 2,
+                            "LOCK TABLE acquires an exclusive table lock", "db2-luw", 1, 2,
                             new float[] {1f, 0f, 0f}),
                     chunk(11L, 2L, "LOCK TABLE", "Manual > LOCK TABLE",
-                            "LOCK TABLE acquires an exclusive table lock", "db2", 3, 4,
+                            "LOCK TABLE acquires an exclusive table lock", "db2-luw", 3, 4,
                             new float[] {0.99f, 0.01f, 0f}),
                     chunk(12L, 3L, "Email", "Manual > Email",
-                            "configure the mail sender host and port", "db2", 5, 6,
+                            "configure the mail sender host and port", "db2-luw", 5, 6,
                             new float[] {0f, 0f, 1f})));
             index.commitAndRefresh();
 
@@ -424,13 +454,13 @@ class LuceneSearchIndexTest {
         try (LuceneSearchIndex index = index(1.0)) {
             index.indexChunks(List.of(
                     chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
-                            "LOCK TABLE acquires an exclusive table lock", "db2", 1, 2,
+                            "LOCK TABLE acquires an exclusive table lock", "db2-luw", 1, 2,
                             new float[] {1f, 0f, 0f}),
                     chunk(11L, 2L, "LOCK TABLE", "Manual > LOCK TABLE",
-                            "LOCK TABLE acquires an exclusive table lock", "db2", 3, 4,
+                            "LOCK TABLE acquires an exclusive table lock", "db2-luw", 3, 4,
                             new float[] {0.99f, 0.01f, 0f}),
                     chunk(12L, 3L, "Email", "Manual > Email",
-                            "configure the mail sender host and port", "db2", 5, 6,
+                            "configure the mail sender host and port", "db2-luw", 5, 6,
                             new float[] {0f, 0f, 1f})));
             index.commitAndRefresh();
 
@@ -462,16 +492,16 @@ class LuceneSearchIndexTest {
             index.indexChunks(List.of(
                     chunkWithHeadingVector(10L, 1L, "LOCK TABLE statement",
                             "Db2 > SQL Reference > LOCK TABLE",
-                            "lock table lock table acquires an exclusive lock", "db2",
+                            "lock table lock table acquires an exclusive lock", "db2-luw",
                             new float[] {0f, 0f, 1f}, new float[] {0f, 1f, 0f}),
                     chunkWithHeadingVector(11L, 1L, "Table lock overview",
                             "Db2 > Locking > Table lock",
-                            "table lock overview for readers", "db2",
+                            "table lock overview for readers", "db2-luw",
                             new float[] {0f, 0f, 1f}, new float[] {1f, 0f, 0f})));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "hybrid", "db2", null, null, 200),
+                    "lock table", 5, "hybrid", "db2-luw", null, null, 200),
                     new float[] {1f, 0f, 0f});
 
             // Chunk 10 wins BM25, but chunk 11 is the semantic heading match.
@@ -511,16 +541,16 @@ class LuceneSearchIndexTest {
             index.indexChunks(List.of(
                     chunkWithHeadingVector(10L, 1L, "LOCK TABLE statement",
                             "Db2 > SQL Reference > LOCK TABLE",
-                            "lock table lock table acquires an exclusive lock", "db2",
+                            "lock table lock table acquires an exclusive lock", "db2-luw",
                             new float[] {0f, 0f, 1f}, new float[] {0f, 1f, 0f}),
                     chunkWithHeadingVector(11L, 1L, "Table lock overview",
                             "Db2 > Locking > Table lock",
-                            "table lock overview for readers", "db2",
+                            "table lock overview for readers", "db2-luw",
                             new float[] {0f, 0f, 1f}, new float[] {1f, 0f, 0f})));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "hybrid", "db2", null, null, 200),
+                    "lock table", 5, "hybrid", "db2-luw", null, null, 200),
                     new float[] {1f, 0f, 0f});
 
             assertThat(result.hits()).extracting(hit -> hit.chunkId())
@@ -561,7 +591,7 @@ class LuceneSearchIndexTest {
                     new IndexedChunk(10L, "hash-10", 1L, "https://example.test/1", "LOCK TABLE",
                             "Db2 > SQL > LOCK TABLE",
                             "LOCK TABLE table-name IN EXCLUSIVE MODE acquires a table lock.",
-                            "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", 0, 42, 58, null,
+                            "db2-luw", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", 0, 42, 58, null,
                             null, 412, 415),
                     new IndexedChunk(11L, "hash-11", 2L, "https://example.test/2", "JdbcTemplate",
                             "Spring Boot > Data > JdbcTemplate",
@@ -571,7 +601,7 @@ class LuceneSearchIndexTest {
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "lock table", 5, "keyword", "db2", null, null, 200));
+                    "lock table", 5, "keyword", "db2-luw", null, null, 200));
 
             assertThat(result.hits()).hasSize(1);
             assertThat(result.hits().get(0).pageFrom()).isEqualTo(412);
@@ -749,15 +779,15 @@ class LuceneSearchIndexTest {
             index.indexChunks(List.of(
                     // BM25 only: no vector stored, so KNN cannot return it.
                     chunk(10L, 1L, "Alpha", "Manual > Alpha",
-                            "alpha beta gamma", "db2", 1, 2),
+                            "alpha beta gamma", "db2-luw", 1, 2),
                     // Vector only: no query term in the body.
                     chunk(11L, 2L, "Metadata", "Manual > Metadata",
-                            "delta epsilon zeta", "db2", 3, 4,
+                            "delta epsilon zeta", "db2-luw", 3, 4,
                             new float[] {1f, 0f, 0f})));
             index.commitAndRefresh();
 
             var result = index.search(new SearchRequest(
-                    "alpha beta", 5, "hybrid", "db2", null, null, 200),
+                    "alpha beta", 5, "hybrid", "db2-luw", null, null, 200),
                     new float[] {1f, 0f, 0f});
 
             assertThat(result.mode()).isEqualTo("hybrid");
@@ -842,17 +872,17 @@ class LuceneSearchIndexTest {
     void filtersByProductVersion() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
-                    chunkWithVersion(10L, 1L, "LOCK TABLE", "db2", "11.5", 1, 2),
-                    chunkWithVersion(11L, 2L, "LOCK TABLE", "db2", "12", 3, 4)));
+                    chunkWithVersion(10L, 1L, "LOCK TABLE", "db2-luw", "11.5", 1, 2),
+                    chunkWithVersion(11L, 2L, "LOCK TABLE", "db2-luw", "12", 3, 4)));
             index.commitAndRefresh();
 
             var v115 = index.search(new SearchRequest(
-                    "lock table", 5, "keyword", "db2", null, null, 200, 0, "11.5"));
+                    "lock table", 5, "keyword", "db2-luw", null, null, 200, 0, "11.5"));
 
             assertThat(v115.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
 
             var unfiltered = index.search(new SearchRequest(
-                    "lock table", 5, "keyword", "db2", null, null, 200));
+                    "lock table", 5, "keyword", "db2-luw", null, null, 200));
             assertThat(unfiltered.hits()).hasSize(2);
         }
     }
@@ -861,14 +891,14 @@ class LuceneSearchIndexTest {
     void versionFilterIsCaseInsensitiveForMixedCaseVersions() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
-                    chunkWithVersion(10L, 1L, "LOCK TABLE", "db2", "RC1", 1, 2),
-                    chunkWithVersion(11L, 2L, "LOCK TABLE", "db2", "11.5", 3, 4)));
+                    chunkWithVersion(10L, 1L, "LOCK TABLE", "db2-luw", "RC1", 1, 2),
+                    chunkWithVersion(11L, 2L, "LOCK TABLE", "db2-luw", "11.5", 3, 4)));
             index.commitAndRefresh();
 
             var lower = index.search(new SearchRequest(
-                    "lock table", 5, "keyword", "db2", null, null, 200, 0, "rc1"));
+                    "lock table", 5, "keyword", "db2-luw", null, null, 200, 0, "rc1"));
             var exact = index.search(new SearchRequest(
-                    "lock table", 5, "keyword", "db2", null, null, 200, 0, "RC1"));
+                    "lock table", 5, "keyword", "db2-luw", null, null, 200, 0, "RC1"));
 
             assertThat(lower.hits()).extracting(hit -> hit.docId()).containsExactly(1L);
             assertThat(exact.hits()).extracting(hit -> hit.docId()).containsExactly(1L);

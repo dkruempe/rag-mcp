@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.core.LowerCaseFilterFactory;
@@ -407,6 +408,30 @@ class LuceneQueryFactoryTest {
         assertThat(terms(cics, LuceneFields.BODY)).contains("exec", "cics", "link");
     }
 
+    @Test
+    void db2AliasExpandsTheProductFilterToBothPlatforms() throws IOException {
+        Query alias = factory.build(
+                request("lock table", "db2"), QueryParser.Operator.OR);
+        assertThat(filterProductTerms(alias))
+                .containsExactlyInAnyOrder("db2-luw", "db2-zos");
+
+        Query luw = factory.build(
+                request("lock table", "db2-luw"), QueryParser.Operator.OR);
+        assertThat(filterProductTerms(luw)).containsExactly("db2-luw");
+
+        Query zos = factory.build(
+                request("lock table", "db2-zos"), QueryParser.Operator.OR);
+        assertThat(filterProductTerms(zos)).containsExactly("db2-zos");
+
+        // The vector branch uses the same filter helper.
+        assertThat(filterProductTerms(factory.vectorFilter(
+                request("lock table", "db2"), Set.of())))
+                .containsExactlyInAnyOrder("db2-luw", "db2-zos");
+        assertThat(filterProductTerms(factory.vectorFilter(
+                request("lock table", "db2-zos"), Set.of())))
+                .containsExactly("db2-zos");
+    }
+
     private static SearchRequest request(String query) {
         return request(query, "db2");
     }
@@ -445,6 +470,27 @@ class LuceneQueryFactoryTest {
             collectBoosts(boost.getQuery(), boosts);
         } else if (query instanceof BooleanQuery booleanQuery) {
             booleanQuery.clauses().forEach(clause -> collectBoosts(clause.query(), boosts));
+        }
+    }
+
+    /**
+     * Product terms reachable from FILTER clauses (direct term or the alias'
+     * SHOULD-of-platforms group).
+     */
+    private static List<String> filterProductTerms(Query query) {
+        List<String> terms = new ArrayList<>();
+        collectProductTerms(query, terms, false);
+        return terms;
+    }
+
+    private static void collectProductTerms(Query query, List<String> terms, boolean inFilter) {
+        if (query instanceof BooleanQuery booleanQuery) {
+            booleanQuery.clauses().forEach(clause -> collectProductTerms(
+                    clause.query(), terms, inFilter || BooleanClause.Occur.FILTER.equals(
+                            clause.occur())));
+        } else if (query instanceof TermQuery termQuery && inFilter
+                && LuceneFields.PRODUCT.equals(termQuery.getTerm().field())) {
+            terms.add(termQuery.getTerm().text());
         }
     }
 

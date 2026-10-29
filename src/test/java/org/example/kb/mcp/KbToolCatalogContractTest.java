@@ -30,6 +30,7 @@ import org.example.kb.domain.SectionRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceSummary;
 import org.example.kb.search.DocumentService;
+import org.example.kb.search.ProductScope;
 import org.example.kb.search.SearchException;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
@@ -360,6 +361,30 @@ class KbToolCatalogContractTest {
                 .containsEntry("license_tag", "IBM_INTERNAL");
         assertThat(structured.get("zero_hit_reason")).isEqualTo("filter_mismatch");
         assertThat(strings(structured, "suggestions")).isNotEmpty();
+    }
+
+    @Test
+    void db2AliasWarnsWhenThePageMixesBothPlatforms() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "SQLCODE -911", "SQLCODE -911", List.of(
+                        hitWithProduct(201L, 42L, 42, 58, SNIPPET, "db2-luw"),
+                        hitWithProduct(202L, 43L, 7, 9, SNIPPET, "db2-zos")),
+                2, 2, false, "keyword", Instant.parse("2026-10-29T10:00:00Z")));
+
+        McpSchema.CallToolResult alias = call("kb_search", Map.of(
+                "query", "SQLCODE -911", "mode", "keyword", "product", "db2"));
+
+        Map<String, Object> aliasStructured = structured(alias);
+        assertThat(aliasStructured).containsEntry("platform_ambiguous", true);
+        assertThat(strings(aliasStructured, "suggestions"))
+                .containsExactly(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION);
+        assertThat(((McpSchema.TextContent) alias.content().get(0)).text())
+                .contains(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION);
+
+        McpSchema.CallToolResult exact = call("kb_search", Map.of(
+                "query", "SQLCODE -911", "mode", "keyword", "product", "db2-luw"));
+
+        assertThat(structured(exact)).containsEntry("platform_ambiguous", false);
     }
 
     @Test
@@ -942,12 +967,17 @@ class KbToolCatalogContractTest {
 
     private static SearchHit hit(long chunkId, long docId, int lineStart, int lineEnd,
             String snippet) {
+        return hitWithProduct(chunkId, docId, lineStart, lineEnd, snippet, "db2");
+    }
+
+    private static SearchHit hitWithProduct(long chunkId, long docId, int lineStart, int lineEnd,
+            String snippet, String product) {
         Integer pageFrom = docId == 42L ? 412 : null;
         Integer pageTo = docId == 42L ? 415 : null;
         String chunkKind = docId == 42L ? "table" : null;
         Integer sectionOrdinal = docId == 42L ? 4 : null;
         return new SearchHit(chunkId, docId, "LOCK TABLE", "https://example.test/lock",
-                "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL",
+                product, "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL",
                 0.5, snippet, lineStart, lineEnd, pageFrom, pageTo, null, null,
                 chunkKind, sectionOrdinal);
     }

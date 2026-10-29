@@ -20,13 +20,16 @@ public record SearchFilterOptions(
 
     /** Products that are always offered, in canonical order before sorting. */
     static final List<String> DEFAULT_PRODUCTS = List.of(
-            "db2", "cics", "cobol", "zos", "spring-boot", "spring-batch", "internal");
+            "db2-luw", "db2-zos", "cics", "cobol", "zos", "spring-boot", "spring-batch",
+            "internal");
 
     /** Languages that are always offered. */
     static final List<String> DEFAULT_LANGUAGES = List.of("en", "de");
 
     static final Map<String, String> PRODUCT_LABELS = Map.of(
             "db2", "Db2",
+            "db2-luw", "Db2 LUW",
+            "db2-zos", "Db2 for z/OS",
             "cics", "CICS",
             "cobol", "COBOL",
             "zos", "z/OS",

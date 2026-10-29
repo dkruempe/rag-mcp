@@ -34,8 +34,8 @@ Query
 ### BM25
 
 - Felder und Defaults: `title^3.0`, `heading_path^2.0`, `body^1.0`, `body_stemmed^1.5`.
-- IBM-Produkte (`db2`, `cics`, `cobol`, `zos`) nutzen OR plus technische Phrase-Boosts;
-  Spring/andere nutzen AND.
+- IBM-Produkte (`db2-luw`, `db2-zos`, `db2` als Alias für beide, `cics`, `cobol`, `zos`)
+  nutzen OR plus technische Phrase-Boosts; Spring/andere nutzen AND.
 - Identifier werden als exakte Terme erkannt und als MUST verwendet; bei 0 BM25-Treffern
   gibt es einen einmaligen Retry ohne Identifier.
 - Nackte SQL-Codes (`-917`) werden ebenfalls erkannt: Katalogzeilen
@@ -50,7 +50,8 @@ Query
   - CICS-Kommandos (`RETURN`, `LINK`, `XCTL`, …) → Heading/Body.
   - Db2 `SQLCODE`/`SQLSTATE` ohne konkreten Code → SQL Reference; konkrete Codes
     (`SQLCODE -803`, `SQLSTATE 42703`) → Title-Anker auf den Code-Katalog
-    „Db2 12 for z/OS: Codes“.
+    „Db2 12 for z/OS: Codes“. Der Anker läuft für beide Db2-Plattformen; bei
+    `product=db2-luw` filtert die Produktklausel das z/OS-Codes-Book vorher aus.
 
 ### Vektoren
 
@@ -215,18 +216,28 @@ ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
 
 `kb_search` und die UI unterstützen:
 
-- `product`: `db2`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`, `internal`, …
+- `product`: `db2-luw`, `db2-zos`, `db2` (Alias für beide), `cics`, `cobol`, `zos`,
+  `spring-boot`, `spring-batch`, `internal`, …
 - `lang`: `en`, `de`
 - `license_tag`: z. B. `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`
 - `top_k`: 1–20 (MCP-Default 8)
 - `mode`: `hybrid`, `keyword`, `vector`
 - `max_snippet_tokens`: 40–1000 (Default 300)
 
+**Db2-Plattform-Alias.** `db2-luw` (Db2 V11.5 LUW) und `db2-zos` (Db2 12 for z/OS)
+sind getrennte Produkte; ein exakter Filter liefert nur die jeweilige Plattform.
+`product=db2` bleibt als Kompatibilitätsalias gültig und filtert auf
+`product in (db2-luw, db2-zos)`. Liefert eine so gefilterte Seite Treffer aus **beiden**
+Plattformen, setzt `kb_search` `platform_ambiguous=true` und schlägt
+`product=db2-luw` bzw. `product=db2-zos` vor. Glossar-Aliase und kanonische Regeln, die
+mit `product='db2'` gespeichert sind, gelten für beide Plattformen.
+
 Die Web-UI bietet `product`, `lang` und `license_tag` als Dropdowns an. Die Werte kommen
 aus den `ACTIVE`-Dokumenten (`SELECT DISTINCT`), ergänzt um bekannte Produkte
-(`db2`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`, `internal`) und Sprachen
-(`en`, `de`), damit die Filter auch bei lückenhafter Metadatenlage vollständig sind. Das
-Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zurück.
+(`db2-luw`, `db2-zos`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`, `internal`)
+und Sprachen (`en`, `de`), damit die Filter auch bei lückenhafter Metadatenlage
+vollständig sind. `db2` erscheint bewusst nicht im Dropdown; es ist nur ein Alias.
+Das Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zurück.
 
 Bei bekanntem Produkt immer `product` setzen: Es aktiviert die produktspezifischen Gewichte,
 Anker und den Doc-Cap.
@@ -279,7 +290,9 @@ Originalfrage. Neue Aliase werden beim nächsten Prozessstart geladen.
 Der Seed wird bei jedem Start idempotent nachgezogen, eine Änderung an
 `seed-term-alias.sql` (oder an `term_alias`) wirkt also erst nach einem **Neustart**
 des `serve`-Prozesses. Produktgebundene Aliase greifen nur, wenn `product` gesetzt ist;
-für fremde Produkte werden sie ignoriert.
+für fremde Produkte werden sie ignoriert. Ein mit `product='db2'` gespeicherter Alias gilt
+für `db2`, `db2-luw` und `db2-zos`; plattformspezifische Aliase bleiben auf ihre Plattform
+beschränkt (ein `db2`-Request deckt beide ab).
 
 | Feld | Default | Bedeutung |
 |---|---|---|
@@ -346,6 +359,13 @@ keine leeren Sektionen) und `--kb.mode=rebuild-index` (1 Segment, 34 728 Chunks)
 | Chunking-Set | 29 | **1,000** | **0,909** | 123 ms |
 | Spring 30 | 30 | **1,000** | 0,892 | 87 ms |
 | Spring Batch 22 | 22 | **1,000** | **0,854** | 115 ms |
+
+**Plattform-Split (2026-10-29).** `questions-ibm.yaml` hat jetzt **162** Fragen: alle
+Db2-Fragen außer den Code-Katalog-Fragen tragen `product=db2-luw`, `db2-sqlcode-803` und
+die neue `db2-sqlcode-911-zos` tragen `product=db2-zos`; neu ist außerdem
+`db2-sqlcode-911-luw` gegen das Performance-Tuning-Handbuch. Die 160er-Werte in der
+Tabelle oben sind **vor** dem Split gemessen und bleiben als Vorher-Stand dokumentiert;
+nach Full-Rescan und Eval muss die IBM-Zeile auf 162 Fragen neu ausgewiesen werden.
 
 Gegenüber dem 2026-10-28-Stand (0,988/0,871, 1,000/0,909, 1,000/0,897, 1,000/0,854) sind
 das drei Rangverschiebungen innerhalb der Top-3: `cics-abend-handling` und `cics-de-racf`
@@ -422,7 +442,7 @@ COBOL-Fragen rutschen innerhalb der Top-5: `cobol-nat-elementary-moves` 3 → 4,
 `cobol-nat-picture-editing` 3 → 5, `cobol-nat-declaratives` 4 → 5 (bleibt HIT).
 
 Der aktuelle Dev-Index hat **178 Dokumente / 34.791 aktive Chunks**, inklusive
-**Db2 12 for z/OS Codes** (Sidecar: `product=db2`, `version=12`) und der
+**Db2 12 for z/OS Codes** (Sidecar: `product=db2-zos`, `version=12`) und der
 **Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks). Zwei IBM-Misses bleiben:
 `cics-define-file` und `db2-ha-hadr` (Heading-/Rangproblem, kein Korpusverlust).
 Eval-Reports: `data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
@@ -498,9 +518,9 @@ Boilerplate-Filter, e5-base, Hybrid):
 Die schwächsten Stellen waren `error` (Recall), mehrseitige Abschnitte (MRR) und die
 einzelne `heading`-Frage. Die aktuellen Werte nach dem Multi-Heading-Split stehen unten.
 
-**IBM-Boilerplate-Filter.** Der Chunker verwirft für IBM-Produkte (`db2`, `cics`, `cobol`,
-`zos`) die Abschnitte Contents, Notices, Trademarks, Index, Preface, About this book,
-Bibliography sowie TOC-artige Abschnitte. Diese Kapitel enthalten viele Suchbegriffe, aber
+**IBM-Boilerplate-Filter.** Der Chunker verwirft für IBM-Produkte (`db2-luw`,
+`db2-zos`, `db2` als Alias, `cics`, `cobol`, `zos`) die Abschnitte Contents, Notices,
+Trademarks, Index, Preface, About this book, Bibliography sowie TOC-artige Abschnitte. Diese Kapitel enthalten viele Suchbegriffe, aber
 keine Antworten.
 
 - Chunks **30 382 → 28 613** in Phase 1 (Index ca. 6 % kleiner); nach dem vollständigen

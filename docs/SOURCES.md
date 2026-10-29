@@ -27,7 +27,7 @@ kb:
       licenseTag: IBM_COPYRIGHT
       enabled: true
       configJson: >-
-        {"product":"db2","version":"11.5","lang":"en","recursive":true}
+        {"product":"db2-luw","version":"11.5","lang":"en","recursive":true}
 ```
 
 | Feld | Pflicht | Bedeutung |
@@ -175,8 +175,11 @@ KB_HOME=./documents scripts/download-ibm-manuals.sh all
 
 Das `zos`-Set enthält jetzt auch **Db2 12 for z/OS Codes** (SQLCODE-Katalog mit
 `-904`, `-911`, `-913`, …). Ein Sidecar
-`db2z_12_codesbook.pdf.meta.json` taggt es als `product=db2`, `version=12`, damit
-die Suche mit `product=db2` es findet; der Titel bleibt „Db2 12 for z/OS Codes“.
+`db2z_12_codesbook.pdf.meta.json` taggt es als `product=db2-zos`, `version=12`; der Titel
+bleibt „Db2 12 for z/OS Codes“. Die neun Db2-V11.5-Manuals unter `data/ibm/db2/` tragen in
+ihren `*.pdf.meta.json` `product=db2-luw`, `version=11.5`. Die Plattformtrennung lebt also
+in den Sidecars; `product=db2` bleibt nur als Suchalias für beide Plattformen gültig
+(siehe [SEARCH.md](SEARCH.md#filter)).
 
 **Docker:** Host-Ordner read-only einbinden und den **Containerpfad** als `baseUri`
 verwenden:
@@ -191,7 +194,7 @@ volumes:
   name: ibm-db2
   baseUri: /documents/ibm/db2
   licenseTag: IBM_COPYRIGHT
-  configJson: '{"product":"db2","version":"11.5","lang":"en","recursive":true}'
+  configJson: '{"product":"db2-luw","version":"11.5","lang":"en","recursive":true}'
 ```
 
 Vorlage: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-docker.yml).
@@ -256,7 +259,7 @@ KB_HOME=./data java -jar target/kb.jar \
   licenseTag: IBM_COPYRIGHT
   configJson: >-
     {"sitemap":"https://www.ibm.com/docs/en/SSEPGG_11.5.0/0/sitemap.xml",
-     "product":"db2","version":"11.5","lang":"en",
+     "product":"db2-luw","version":"11.5","lang":"en",
      "maxPages":0,"requestDelayMs":1000,"incremental":true,
      "userAgent":"kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"}
 ```

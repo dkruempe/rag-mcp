@@ -97,7 +97,7 @@ Die Quelle zeigt dann auf den **Containerpfad**, nicht auf den Host-Pfad:
   name: ibm-db2
   baseUri: /documents/ibm/db2
   licenseTag: IBM_COPYRIGHT
-  configJson: '{"product":"db2","version":"11.5","lang":"en","recursive":true}'
+  configJson: '{"product":"db2-luw","version":"11.5","lang":"en","recursive":true}'
 ```
 
 Fertige Vorlage: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-docker.yml).
@@ -117,7 +117,7 @@ KB_HOME=./documents scripts/download-ibm-manuals.sh all
 ```
 
 Das `zos`-Set enthält den SQLCODE-Katalog **Db2 12 for z/OS Codes**; das
-Sidecar taggt ihn als `product=db2`, damit `product=db2` ihn findet.
+Sidecar taggt ihn als `product=db2-zos`; `product=db2` bleibt nur Alias für beide Plattformen.
 
 Der Entrypoint legt `derby/`, `h2/`, `lucene/`, `raw/`, `logs/`, `backup/` und `models/`
 unter `KB_HOME` an, setzt `KB_MODE` auf `serve`, gibt einmal die effektive DB-URL auf

@@ -23,8 +23,8 @@ import org.springframework.stereotype.Service;
 public class CrossEncoderReranker {
 
     private static final Logger log = LoggerFactory.getLogger(CrossEncoderReranker.class);
-    private static final Set<String> RERANK_PRODUCTS = Set.of("db2", "cics", "cobol", "zos",
-            "spring-batch");
+    private static final Set<String> RERANK_PRODUCTS = Set.of(
+            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "spring-batch");
 
     private final CrossEncoderModel model;
     private final KbProperties.Rerank config;

@@ -56,7 +56,8 @@ public class StructureAwareChunker {
     private static final Pattern SENTENCE_SEPARATOR = Pattern.compile("(?<=[.!?])\\s+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
-    private static final Set<String> IBM_PRODUCTS = Set.of("db2", "cics", "cobol", "zos");
+    private static final Set<String> IBM_PRODUCTS = Set.of(
+            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos");
     private static final Set<String> BOILERPLATE_HEADINGS = Set.of(
             "contents", "notices", "trademarks", "index", "preface",
             "about this book", "bibliography");

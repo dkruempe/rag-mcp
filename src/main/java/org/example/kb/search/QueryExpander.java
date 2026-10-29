@@ -108,10 +108,12 @@ public class QueryExpander {
             }
             TermAlias alias = entry.alias();
             if (alias.product() != null && !alias.product().isBlank()
-                    && (product == null || !alias.product().equalsIgnoreCase(product))) {
+                    && !ProductScope.appliesToScope(alias.product(), product)) {
                 // Product-scoped aliases only apply when that product is known:
                 // otherwise "kopiere" would expand to both CICS "copy" and
                 // COBOL "move" and turn a mixed AND query into a contradiction.
+                // A Db2 alias stored as "db2" covers both platforms, so the
+                // glossary keeps working after the LUW/z/OS split.
                 continue;
             }
             if (!entry.germanPattern().matcher(normalized).find()) {
@@ -189,7 +191,7 @@ public class QueryExpander {
 
         boolean appliesTo(String queryProduct, String text) {
             if (queryProduct == null || queryProduct.isBlank()
-                    || !product.equalsIgnoreCase(queryProduct.strip())) {
+                    || !ProductScope.appliesToScope(product, queryProduct)) {
                 return false;
             }
             if (pattern(canonicalTerm).matcher(text).find()) {

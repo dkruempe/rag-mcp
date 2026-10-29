@@ -291,7 +291,7 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
   [QUALITY-REPORT.md](QUALITY-REPORT.md), [PLATFORM-PLAN.md](PLATFORM-PLAN.md).
 - Multi-Page-Tables + Voll-Re-Ingest (2026-10-27): IBM 160 **0,994/0,858**
   (strict 0,975/0,844), Spring 30 **1,000/0,897**, Chunking **1,000/0,881**;
-  35.143 aktive Chunks, 113 Dokumente inkl. Db2 z/OS Codes (Sidecar `product=db2`).
+  35.143 aktive Chunks, 113 Dokumente inkl. Db2 z/OS Codes (Sidecar `product=db2-zos`).
   Reports: `data/eval/final-2026-10-27-v3/`.
 
 Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.

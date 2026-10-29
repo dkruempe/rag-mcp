@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.config.RuntimeStatus;
@@ -23,6 +24,7 @@ import org.example.kb.domain.SourceSummary;
 import org.example.kb.index.IdentifierExtractor;
 import org.example.kb.search.Answerability;
 import org.example.kb.search.DocumentService;
+import org.example.kb.search.ProductScope;
 import org.example.kb.search.SearchException;
 import org.example.kb.search.SearchFilterOptions;
 import org.example.kb.search.SearchService;
@@ -142,7 +144,9 @@ public class KbToolCatalog {
                         + "Falls back to keyword when no embedding model is installed.",
                 "enum", List.of("keyword", "hybrid", "vector"),
                 "default", "hybrid")));
-        properties.put("product", property("string", "Optional product filter, e.g. db2, cics, spring-boot."));
+        properties.put("product", property("string",
+                "Optional product filter, e.g. db2 (both Db2 platforms), db2-luw, db2-zos, "
+                        + "cics, spring-boot."));
         properties.put("lang", new LinkedHashMap<>(Map.of(
                 "type", "string",
                 "description", "Optional document language filter.",
@@ -236,7 +240,15 @@ public class KbToolCatalog {
                         suggestions = ZeroHitDiagnosis.suggestionsFor(searchRequest);
                         structured.put("suggestions", suggestions);
                     }
-                    return success(searchText(result, zeroHitReason, suggestions), structured);
+                    boolean platformAmbiguous = platformAmbiguous(searchRequest, result);
+                    if (platformAmbiguous) {
+                        List<String> merged = new ArrayList<>(suggestions);
+                        merged.add(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION);
+                        suggestions = List.copyOf(merged);
+                        structured.put("suggestions", suggestions);
+                    }
+                    return success(searchText(result, zeroHitReason, suggestions, platformAmbiguous),
+                            structured);
                 })
                 .build();
     }
@@ -272,6 +284,11 @@ public class KbToolCatalog {
             return false;
         }
         String normalized = product.strip().toLowerCase(Locale.ROOT);
+        if (ProductScope.isDb2Alias(normalized)) {
+            // The compatibility alias stays valid even though the dropdown
+            // lists the two concrete platforms.
+            return false;
+        }
         return knownProducts().stream()
                 .map(value -> value.toLowerCase(Locale.ROOT))
                 .noneMatch(normalized::equals);
@@ -728,7 +745,7 @@ public class KbToolCatalog {
     }
 
     private static String searchText(SearchResult result, String zeroHitReason,
-            List<String> suggestions) {
+            List<String> suggestions, boolean platformAmbiguous) {
         if (result.hits().isEmpty()) {
             StringBuilder text = new StringBuilder("No matches for: ").append(result.query()).append("\n");
             if (zeroHitReason != null) {
@@ -777,6 +794,9 @@ public class KbToolCatalog {
                     .append(SearchRequest.MAX_OFFSET)
                     .append(") is exhausted; refine the query (product, version, exact identifier) ")
                     .append("to narrow the result set.\n");
+        }
+        if (platformAmbiguous) {
+            text.append("\n").append(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION).append("\n");
         }
         text.append("\n").append(CITE);
         return text.toString();
@@ -829,6 +849,7 @@ public class KbToolCatalog {
         root.put("confidence", roundConfidence(result.confidence()));
         root.put("answerability_method", ANSWERABILITY_METHOD);
         root.put("answerability_reason", result.answerabilityReason());
+        root.put("platform_ambiguous", platformAmbiguous(request, result));
         root.put("retrieved_at", result.retrievedAt().toString());
         putIndexProvenance(root);
         return root;
@@ -852,6 +873,22 @@ public class KbToolCatalog {
         } catch (RuntimeException e) {
             // Provenance is informative; never fail a search because of it.
         }
+    }
+
+    /**
+     * An aliased {@code db2} request intentionally covers both platforms. When
+     * the returned page mixes them, say so instead of letting the caller read
+     * the z/OS catalogue and the LUW manual as one answer.
+     */
+    static boolean platformAmbiguous(SearchRequest request, SearchResult result) {
+        if (!ProductScope.isDb2Alias(request.product()) || result.hits().isEmpty()) {
+            return false;
+        }
+        Set<String> products = result.hits().stream()
+                .map(SearchHit::product)
+                .filter(product -> product != null && !product.isBlank())
+                .collect(Collectors.toUnmodifiableSet());
+        return ProductScope.spansPlatforms(products);
     }
 
     /** Same bound {@link SearchRequest} applies internally. */

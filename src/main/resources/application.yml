@@ -48,6 +48,8 @@ kb:
       # small multilingual embedding; heading rerank and phrase boosts do the
       # heavy lifting, so these products keep the higher BM25 weight.
       db2: 5.0
+      db2-luw: 5.0
+      db2-zos: 5.0
       cics: 5.0
       cobol: 5.0
       zos: 5.0
@@ -59,6 +61,8 @@ kb:
     # is product-scoped; mixed result sets keep the conservative default.
     max-chunks-per-doc-by-product:
       db2: 4
+      db2-luw: 4
+      db2-zos: 4
       cics: 4
       cobol: 4
       zos: 4

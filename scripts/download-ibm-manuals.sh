@@ -54,6 +54,10 @@ case "$SET" in
       db2_api_guide_115.pdf
     do
       fetch db2 "$f" "https://public.dhe.ibm.com/ps/products/db2/info/vr115/pdf/en_US/$f"
+      # Db2 LUW and Db2 for z/OS are separate products; db2 stays a search
+      # alias only. The sidecar is authoritative over configJson.
+      meta db2 "$f" \
+        '{"product":"db2-luw","version":"11.5","lang":"en"}'
     done
     ;;&
   all|cobol)
@@ -84,7 +88,7 @@ case "$SET" in
     fetch zos db2z_12_codesbook.pdf \
       "https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_codesbook.pdf"
     meta zos db2z_12_codesbook.pdf \
-      '{"title":"Db2 12 for z/OS Codes","product":"db2","version":"12","lang":"en"}'
+      '{"title":"Db2 12 for z/OS Codes","product":"db2-zos","version":"12","lang":"en"}'
     fetch zos zos_program_management_advanced.pdf \
       "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab200_v3r1.pdf"
     fetch zos zos_basics.pdf \

@@ -45,6 +45,7 @@ import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.embed.VectorCodec;
 import org.example.kb.search.Answerability;
+import org.example.kb.search.ProductScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -69,7 +70,8 @@ import org.springframework.stereotype.Component;
 public class LuceneSearchIndex implements SearchIndex {
 
     private static final Logger log = LoggerFactory.getLogger(LuceneSearchIndex.class);
-    private static final Set<String> IBM_PRODUCTS = Set.of("db2", "cics", "cobol", "zos");
+    private static final Set<String> IBM_PRODUCTS = Set.of(
+            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos");
 
     private final Path path;
     private final KbProperties properties;
@@ -205,7 +207,7 @@ public class LuceneSearchIndex implements SearchIndex {
         String product = request.product() == null
                 ? ""
                 : request.product().strip().toLowerCase(Locale.ROOT);
-        return Set.of("db2", "cics", "cobol", "zos").contains(product)
+        return Set.of("db2", "db2-luw", "db2-zos", "cics", "cobol", "zos").contains(product)
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
     }
@@ -644,9 +646,14 @@ public class LuceneSearchIndex implements SearchIndex {
         if (request.product() == null || request.product().isBlank()) {
             return properties.getSearch().getRrfBm25WeightUnscoped();
         }
-        Double perProduct = properties.getSearch().getRrfBm25Weights()
-                .get(request.product().strip().toLowerCase(Locale.ROOT));
-        return perProduct != null ? perProduct : properties.getSearch().getRrfBm25Weight();
+        Map<String, Double> weights = properties.getSearch().getRrfBm25Weights();
+        for (String key : ProductScope.lookupKeys(request.product())) {
+            Double perProduct = weights.get(key);
+            if (perProduct != null) {
+                return perProduct;
+            }
+        }
+        return properties.getSearch().getRrfBm25Weight();
     }
 
     /**

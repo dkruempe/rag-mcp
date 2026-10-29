@@ -48,6 +48,37 @@ class QueryExpanderTest {
     }
 
     @Test
+    void db2ScopedAliasAppliesToBothSplitPlatforms() {
+        QueryExpander expander = expander(List.of(new TermAlias("sperre", "lock", "db2")));
+
+        assertThat(expander.expand("Sperre", "db2-luw")).contains(" lock");
+        assertThat(expander.expand("Sperre", "db2-zos")).contains(" lock");
+        assertThat(expander.expand("Sperre", "cobol")).isEqualTo("Sperre");
+    }
+
+    @Test
+    void platformScopedAliasDoesNotLeakToTheOtherPlatform() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("sperre", "lock", "db2-luw"),
+                new TermAlias("sperre", "quiesce", "db2-zos")));
+
+        assertThat(expander.expand("Sperre", "db2-luw")).contains(" lock").doesNotContain("quiesce");
+        assertThat(expander.expand("Sperre", "db2-zos")).contains("quiesce").doesNotContain(" lock");
+        // The compatibility alias covers both platforms.
+        assertThat(expander.expand("Sperre", "db2")).contains(" lock", "quiesce");
+    }
+
+    @Test
+    void db2CanonicalRulesApplyToBothSplitPlatforms() {
+        QueryExpander expander = expander(List.of());
+        String question =
+                "How do I delete every row from a table without dropping the table definition?";
+
+        assertThat(expander.expand(question, "db2-luw")).endsWith(" truncate table");
+        assertThat(expander.expand(question, "db2-zos")).endsWith(" truncate table");
+    }
+
+    @Test
     void doesNotApplyProductSpecificTermsWithoutAProduct() {
         QueryExpander expander = expander(List.of(
                 new TermAlias("kopiere", "copy", "cics"),

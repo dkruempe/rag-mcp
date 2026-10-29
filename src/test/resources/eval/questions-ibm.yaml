@@ -1,13 +1,13 @@
 # Cross-product retrieval checks for the public IBM PDF corpus.
 # Run with: --kb.eval.file=src/test/resources/eval/questions-ibm.yaml
-# 160 questions: 10 seed + 50 Db2 + 40 CICS + 30 COBOL + 30 z/OS.
+# 162 questions: 10 seed + 52 Db2 + 40 CICS + 30 COBOL + 30 z/OS.
 version: 1
 questions:
 - id: db2-lock-table
   question: How do I lock a table explicitly?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   title_regex: .*SQL Reference.*
   heading_contains: LOCK TABLE
   must_contain_terms:
@@ -16,17 +16,35 @@ questions:
   question: What does SQLCODE -803 mean?
   category: identifier
   source: ibm-zos
-  product: db2
+  product: db2-zos
   title_regex: .*Codes.*
   heading_contains: Error
   must_contain_terms:
   - -803
   - INVALID
+- id: db2-sqlcode-911-luw
+  question: What does SQLCODE -911 mean when a transaction waits for a lock?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: Lock management
+  must_contain_terms:
+  - -911
+- id: db2-sqlcode-911-zos
+  question: What does SQLCODE -911 mean in Db2 for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Error
+  must_contain_terms:
+  - -911
 - id: db2-merge
   question: How do I merge rows into a table?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   title_regex: .*SQL Reference.*
   heading_contains: MERGE
   must_contain_terms:
@@ -584,350 +602,350 @@ questions:
   question: How do I delete every row from a table without dropping the table definition?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: TRUNCATE
 - id: db2-sql-create-index
   question: How do I create an index on one or more columns of a table?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: CREATE INDEX
 - id: db2-sql-savepoint
   question: How do I mark a point inside a transaction so that I can roll back to it later?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: SAVEPOINT
 - id: db2-sql-grant-table
   question: Which privileges can be granted on a table, view, or nickname with the GRANT statement?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: GRANT (table, view, or nickname privileges)
 - id: db2-sql-get-diagnostics
   question: How do I retrieve SQLSTATE and message text after a statement with GET DIAGNOSTICS?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: GET DIAGNOSTICS
 - id: db2-sql-declare-global-temp-table
   question: How do I declare a global temporary table with DECLARE GLOBAL TEMPORARY TABLE?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: DECLARE GLOBAL TEMPORARY TABLE
 - id: db2-sql-explain
   question: How do I capture the access plan that the optimizer chooses for a query with EXPLAIN?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: EXPLAIN
 - id: db2-sql-create-sequence
   question: How do I generate sequential numbers automatically with CREATE SEQUENCE?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: CREATE SEQUENCE
 - id: db2-sql-json-value
   question: How do I extract a scalar value from a JSON document with JSON_VALUE?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: JSON_VALUE
 - id: db2-sql-listagg
   question: Wie verkette ich Werte aus mehreren Zeilen zu einer einzigen Liste?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: LISTAGG
 - id: db2-sql-rename
   question: How do I rename an existing table or index?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_reference_115.pdf
   heading_contains: RENAME
 - id: db2-cfg-locktimeout
   question: What does the locktimeout database configuration parameter control?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_config_param_115.pdf
   heading_contains: locktimeout - Lock timeout
 - id: db2-cfg-self-tuning-mem
   question: How does self_tuning_mem change the memory configuration of a database?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_config_param_115.pdf
   heading_contains: self_tuning_mem - Self-tuning memory
 - id: db2-cfg-applheapsz
   question: How do I size the application heap with applheapsz?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_config_param_115.pdf
   heading_contains: applheapsz - Application heap size
 - id: db2-cfg-pckcachesz
   question: What is the package cache and how is its size set with pckcachesz?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_config_param_115.pdf
   heading_contains: pckcachesz - Package cache size
 - id: db2-cfg-sortheap
   question: Wie beeinflusst sortheap die Größe des Sortier-Heaps?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_config_param_115.pdf
   heading_contains: sortheap - Sort heap size
 - id: db2-cfg-maxlocks
   question: What percentage does maxlocks specify before lock escalation occurs?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_config_param_115.pdf
   heading_contains: maxlocks - Maximum percent of lock list before escalation
 - id: db2-cfg-logprimary
   question: Wie viele primäre Logdateien lege ich mit logprimary fest?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_config_param_115.pdf
   heading_contains: logprimary - Number of primary log files
 - id: db2-cmd-backup
   question: How do I take an offline backup of a database?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: BACKUP DATABASE
 - id: db2-cmd-restore
   question: How do I restore a database from a backup image?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: RESTORE DATABASE
 - id: db2-cmd-rollforward
   question: How do I roll forward transaction logs after a restore with ROLLFORWARD DATABASE?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: ROLLFORWARD DATABASE
 - id: db2-cmd-reorg-table
   question: How do I reorganize a table to reclaim space and rebuild its data?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: REORG TABLE
 - id: db2-cmd-runstats
   question: How do I collect table and index statistics with RUNSTATS?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: RUNSTATS
 - id: db2-cmd-load
   question: Wie lade ich Daten mit dem LOAD-Kommando in eine Tabelle?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_commands_115.pdf
   heading_contains: LOAD
 - id: db2-api-backup
   question: Which Db2 API backs up a database or a table space?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_api_guide_115.pdf
   heading_contains: db2Backup - Back up a database or table space
 - id: db2-api-cfgset
   question: How do I set database manager or database configuration parameters with db2CfgSet?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_api_guide_115.pdf
   heading_contains: db2CfgSet - Set the database manager or database configuration parameters
 - id: db2-api-snapshot
   question: How do I take a snapshot of the database manager operational status with db2GetSnapshot?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_api_guide_115.pdf
   heading_contains: db2GetSnapshot - Get a snapshot of the database manager operational status
 - id: db2-api-load
   question: How do I load data into a table through the db2Load API?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_api_guide_115.pdf
   heading_contains: db2Load - Load data into a table
 - id: db2-api-export
   question: How do I export data from a database with the db2Export API?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_api_guide_115.pdf
   heading_contains: db2Export - Export data from a database
 - id: db2-api-ping
   question: Wie prüfe ich die Netzwerkantwortzeit mit db2DatabasePing?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_api_guide_115.pdf
   heading_contains: db2DatabasePing - Ping the database to test network response time
 - id: db2-routine-admin-cmd
   question: How do I run a Db2 command from SQL with the ADMIN_CMD procedure?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_built-in_routines_and_views_115.pdf
   heading_contains: ADMIN_CMD - run administrative commands
 - id: db2-routine-mon-get-activity
   question: How do I list the activities that are currently running with MON_GET_ACTIVITY?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_built-in_routines_and_views_115.pdf
   heading_contains: MON_GET_ACTIVITY - return a list of activities
 - id: db2-routine-mon-get-locks
   question: How do I list all locks in the currently connected database with MON_GET_LOCKS?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_built-in_routines_and_views_115.pdf
   heading_contains: MON_GET_LOCKS table function - List all locks in the currently connected database
 - id: db2-routine-get-message
   question: Wie rufe ich den Text einer Db2-Meldung mit der GET_MESSAGE-Prozedur ab?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_built-in_routines_and_views_115.pdf
   heading_contains: GET_MESSAGE procedure - get message text
 - id: db2-ha-hadr
   question: How does HADR keep a standby database synchronized with the primary database?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_data_recov_ha_115.pdf
   heading_contains: High availability disaster recovery (HADR)
 - id: db2-ha-redirected-restore
   question: How do I restore a backup into a different path with a redirected restore operation?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_data_recov_ha_115.pdf
   heading_contains: Performing a redirected restore operation
 - id: db2-ha-incremental
   question: How do incremental backup and recovery work in Db2?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_data_recov_ha_115.pdf
   heading_contains: Incremental backup and recovery
 - id: db2-ha-history-status
   question: What do the status values in the recovery history file mean?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_data_recov_ha_115.pdf
   heading_contains: Recovery history file entry status
 - id: db2-ha-hadr-reads
   question: Wie kann ich von einer HADR-Standby-Datenbank lesen?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_data_recov_ha_115.pdf
   heading_contains: HADR reads on standby feature
 - id: db2-perf-lock-management
   question: How do I diagnose and reduce lock waits and lock timeouts?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_perf_tune_115.pdf
   heading_contains: Lock management
 - id: db2-perf-db2pd
   question: How do I monitor Db2 with the db2pd tool?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   title_regex: .*(Performance Tuning|Command Reference).*
   heading_contains: db2pd
 - id: db2-perf-design-advisor
   question: How does the Design Advisor recommend indexes for a workload?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_perf_tune_115.pdf
   heading_contains: The Design Advisor
 - id: db2-perf-db2look
   question: Wie extrahiere ich die DDL-Definitionen einer Datenbank mit db2look?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   title_regex: .*(Performance Tuning|Command Reference).*
   heading_contains: statistics and DDL extraction tool
 - id: db2-sec-rcac-rules
   question: How do row permissions and column masks work in row and column access control?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sec_guide_115.pdf
   heading_contains: Row and column access control (RCAC) rules
 - id: db2-sec-lbac-policies
   question: How do I create and apply an LBAC security policy?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sec_guide_115.pdf
   heading_contains: LBAC security policies
 - id: db2-sec-trusted-context
   question: How do trusted contexts allow a connection to switch to another user ID?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sec_guide_115.pdf
   heading_contains: Trusted contexts and trusted connections
 - id: db2-sec-audit
   question: Wie aktiviere ich die Auditierung von Datenbankaktivitäten in Db2?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sec_guide_115.pdf
   heading_contains: Auditing DB2 activities
 - id: db2-plsql-anonymous-block
   question: How do I write an anonymous PL/SQL block in Db2?
   category: identifier
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_procedural_lang_115.pdf
   heading_contains: Anonymous block statement (PL/SQL)
 - id: db2-plsql-exception
   question: Wie behandle ich Ausnahmen in einem PL/SQL-Block?
   category: de-paraphrase
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_procedural_lang_115.pdf
   heading_contains: Exception handling (PL/SQL)
 - id: db2-plsql-cursor
   question: How do I open an explicit PL/SQL cursor and fetch rows from it?
   category: en-natural
   source: ibm-db2
-  product: db2
+  product: db2-luw
   external_id: db2_sql_procedural_lang_115.pdf
   heading_contains: Opening a cursor (PL/SQL)
 - id: zos-jcl-disp
