@@ -61,6 +61,24 @@ final class LuceneQueryFactory {
     private static final Pattern CICS_OPTION_IDENTIFIER =
             Pattern.compile("\\bEXEC\\s+CICS\\s+[A-Z]+\\s+[A-Z]+\\b",
                     Pattern.CASE_INSENSITIVE);
+    /**
+     * Bare Boolean keywords the query parser would otherwise interpret as
+     * operators. {@link QueryParser#escape(String)} cannot neutralise them
+     * because they contain no special character, so {@code job OR AND NOT}
+     * reaches the parser as broken syntax. Only user text is escaped; the
+     * clauses, phrases and identifiers this factory builds are never parsed.
+     */
+    private static final Pattern BOOLEAN_KEYWORD = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])(AND|OR|NOT|TO)(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE);
+    /**
+     * A run of two {@code AND}/{@code OR} keywords (or a dangling one at either
+     * end) has no literal reading: it is broken Boolean syntax, not a question.
+     * {@code "or not"} and {@code "and not"} stay valid English and are only
+     * escaped, never rejected.
+     */
+    private static final Pattern MALFORMED_BOOLEAN = Pattern.compile(
+            "\\b(?:AND|OR)\\b\\s+\\b(?:AND|OR)\\b|^\\s*(?:AND|OR)\\b|\\b(?:AND|OR)\\s*$");
 
     private final Analyzer analyzer;
     private final KbProperties.Search config;
@@ -106,7 +124,10 @@ final class LuceneQueryFactory {
 
         Query parsed;
         try {
-            parsed = parser.parse(QueryParser.escape(request.query()));
+            if (MALFORMED_BOOLEAN.matcher(request.query()).find()) {
+                throw new ParseException("malformed Boolean operator sequence");
+            }
+            parsed = parser.parse(escapeUserQuery(request.query()));
         } catch (ParseException e) {
             throw new IOException("Cannot parse query: " + request.query(), e);
         }
@@ -172,6 +193,17 @@ final class LuceneQueryFactory {
             query.add(filter, BooleanClause.Occur.FILTER);
         }
         return query.build();
+    }
+
+    /**
+     * Escapes the user's text only: Lucene meta characters plus bare Boolean
+     * keywords. Identifiers such as {@code -803}, {@code server.port} or
+     * {@code EXEC CICS LINK} keep their exact form because the escape characters
+     * are consumed by the parser before analysis; the identifier extraction that
+     * drives the exact-match clause works on the raw request, not on this text.
+     */
+    static String escapeUserQuery(String query) {
+        return BOOLEAN_KEYWORD.matcher(QueryParser.escape(query)).replaceAll("\\\\$1");
     }
 
     /**

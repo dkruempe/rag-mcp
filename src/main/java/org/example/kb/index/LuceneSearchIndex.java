@@ -44,6 +44,7 @@ import org.example.kb.domain.IndexedChunk;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.embed.VectorCodec;
+import org.example.kb.search.Answerability;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -270,7 +271,9 @@ public class LuceneSearchIndex implements SearchIndex {
         List<SearchHit> hits = new ArrayList<>();
         List<String> evidence = new ArrayList<>();
         long reachable = 0;
+        int rank = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
+            rank++;
             // Count every hit that survives the cap, but only materialise the
             // requested window; the total must not depend on top_k/offset.
             if (reachable >= SearchRequest.MAX_RESULTS) {
@@ -288,7 +291,7 @@ public class LuceneSearchIndex implements SearchIndex {
             if (hits.size() >= request.retrievalSize()) {
                 continue;
             }
-            hits.add(toHit(doc, scoreDoc, snippets.fallback(doc), scoreDoc.score));
+            hits.add(toHit(doc, scoreDoc, snippets.fallback(doc), scoreDoc.score, null, rank));
             addEvidence(evidence, doc);
         }
         return new SearchOutcome(hits, reachable, topDocs.totalHits.value(), "vector",
@@ -326,14 +329,26 @@ public class LuceneSearchIndex implements SearchIndex {
         StoredFields storedFields = searcher.storedFields();
         Map<Long, Candidate> byChunkId = new LinkedHashMap<>();
         List<Long> bm25Order = new ArrayList<>();
+        Map<Long, Integer> bm25Ranks = new HashMap<>();
+        int bm25Rank = 0;
         for (ScoreDoc scoreDoc : bm25.scoreDocs) {
+            bm25Rank++;
             Candidate candidate = candidate(storedFields, scoreDoc, bm25Query);
             if (byChunkId.putIfAbsent(candidate.chunkId(), candidate) == null) {
                 bm25Order.add(candidate.chunkId());
             }
+            bm25Ranks.putIfAbsent(candidate.chunkId(), bm25Rank);
         }
+        Set<Long> bm25ChunkIds = new HashSet<>(bm25Order);
+        int minOverlap = properties.getSearch().getMinLexicalOverlap();
+        Set<String> queryTokens = minOverlap > 0
+                ? Answerability.contentTokens(request.query())
+                : Set.of();
         List<Long> vectorOrder = new ArrayList<>();
+        Map<Long, Integer> vectorRanks = new HashMap<>();
+        int vectorRank = 0;
         for (ScoreDoc scoreDoc : vector.scoreDocs) {
+            vectorRank++;
             Candidate candidate = candidate(storedFields, scoreDoc, null);
             // A handful of PDF layout artefacts are one character long ("©") or
             // contain only a date/number. Their tiny embedding is close to every
@@ -343,9 +358,27 @@ public class LuceneSearchIndex implements SearchIndex {
                     candidate.document().get(LuceneFields.BODY))) {
                 continue;
             }
+            // Explainability gate: a vector-only hit whose passage shares no
+            // vocabulary with the question cannot be justified to the caller.
+            // BM25 candidates are never removed here: the lexical branch is
+            // itself the evidence.
+            if (minOverlap > 0 && !bm25ChunkIds.contains(candidate.chunkId())
+                    && lexicalOverlap(candidate.document().get(LuceneFields.BODY), queryTokens)
+                            < minOverlap) {
+                continue;
+            }
             // Keep the BM25 candidate for snippets (it has query terms).
             byChunkId.putIfAbsent(candidate.chunkId(), candidate);
             vectorOrder.add(candidate.chunkId());
+            vectorRanks.putIfAbsent(candidate.chunkId(), vectorRank);
+        }
+        if (vectorOrder.isEmpty()) {
+            // The lexical-overlap gate removed every vector candidate. There is
+            // no semantic evidence left to fuse, so answer with BM25 instead of
+            // an empty hybrid result.
+            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
+            return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
+                    bm25.totalHits.value(), "keyword", reachable.evidence());
         }
 
         // Lexical anchor: the strongest BM25 chunk that the vector branch does
@@ -487,7 +520,7 @@ public class LuceneSearchIndex implements SearchIndex {
                     : snippets.extract(candidate.document(), candidate.scoreDoc(),
                             candidate.snippetQuery(), identifiers);
             hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet,
-                    reranked.get(chunkId)));
+                    reranked.get(chunkId), bm25Ranks.get(chunkId), vectorRanks.get(chunkId)));
         }
         return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid",
                 evidence(evidence));
@@ -506,7 +539,9 @@ public class LuceneSearchIndex implements SearchIndex {
         List<SearchHit> hits = new ArrayList<>();
         List<String> evidence = new ArrayList<>();
         long reachable = 0;
+        int rank = 0;
         for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
+            rank++;
             if (reachable >= SearchRequest.MAX_RESULTS) {
                 break;
             }
@@ -520,7 +555,7 @@ public class LuceneSearchIndex implements SearchIndex {
                 continue;
             }
             String snippet = snippets.extract(doc, scoreDoc, query, identifiers);
-            hits.add(toHit(doc, scoreDoc, snippet, scoreDoc.score));
+            hits.add(toHit(doc, scoreDoc, snippet, scoreDoc.score, rank, null));
             addEvidence(evidence, doc);
         }
         return new ReachableHits(hits, reachable, evidence(evidence));
@@ -545,6 +580,11 @@ public class LuceneSearchIndex implements SearchIndex {
     }
 
     private SearchHit toHit(Document doc, ScoreDoc scoreDoc, String snippet, double score) {
+        return toHit(doc, scoreDoc, snippet, score, null, null);
+    }
+
+    private SearchHit toHit(Document doc, ScoreDoc scoreDoc, String snippet, double score,
+            Integer keywordRank, Integer vectorRank) {
         return new SearchHit(
                 Long.parseLong(doc.get(LuceneFields.ID)),
                 Long.parseLong(doc.get(LuceneFields.DOC_ID)),
@@ -561,7 +601,24 @@ public class LuceneSearchIndex implements SearchIndex {
                 intField(doc, LuceneFields.LINE_START),
                 intField(doc, LuceneFields.LINE_END),
                 intOrNull(doc, LuceneFields.PAGE_FROM),
-                intOrNull(doc, LuceneFields.PAGE_TO));
+                intOrNull(doc, LuceneFields.PAGE_TO),
+                keywordRank,
+                vectorRank);
+    }
+
+    /** Number of query content tokens that also occur in the passage body. */
+    private static int lexicalOverlap(String body, Set<String> queryTokens) {
+        if (body == null || body.isBlank() || queryTokens.isEmpty()) {
+            return 0;
+        }
+        Set<String> bodyTokens = Answerability.contentTokens(body);
+        int overlap = 0;
+        for (String token : queryTokens) {
+            if (bodyTokens.contains(token)) {
+                overlap++;
+            }
+        }
+        return overlap;
     }
 
     private static Integer intOrNull(Document doc, String field) {

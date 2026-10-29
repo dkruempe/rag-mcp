@@ -43,6 +43,11 @@ public final class Answerability {
     public static final String REASON_IDENTIFIER_MATCH = "identifier_match";
     public static final String REASON_CONFIDENT = "confident";
     public static final String REASON_LOW_COVERAGE = "low_coverage";
+    /**
+     * The query has hits, but the requested page starts past the last one. No
+     * filter or relevance judgement applies; lowering the offset is the fix.
+     */
+    public static final String REASON_OFFSET_EXHAUSTED = "offset_exhausted";
 
     /** Weight of the top hit in {@code confidence}; the rest is window coverage. */
     private static final double TOP1_WEIGHT = 0.6;
@@ -155,11 +160,14 @@ public final class Answerability {
     }
 
     /**
-     * Content tokens of a query: lower case, split on non-word separators,
-     * identifiers kept whole plus their sub-tokens ({@code server.port} yields
-     * {@code server.port}, {@code server}, {@code port}). Short tokens and
-     * function words are dropped.
+     * Verdict for a page that is empty only because {@code offset} is past the
+     * last reachable hit. It is deliberately not a relevance judgement: the
+     * query itself has hits, so filter-removal advice would be misleading.
      */
+    public static Verdict offsetExhausted() {
+        return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_OFFSET_EXHAUSTED);
+    }
+
     /**
      * German questions use a lower bar unless the caller set an explicit
      * threshold, because the evidence is English.
@@ -186,7 +194,16 @@ public final class Answerability {
         return matched / (double) queryTokens.size();
     }
 
-    static Set<String> contentTokens(String text) {
+    /**
+     * Content tokens of a query or passage: lower case, split on non-word
+     * separators, identifiers kept whole plus their sub-tokens
+     * ({@code server.port} yields {@code server.port}, {@code server},
+     * {@code port}). Short tokens and function words are dropped.
+     *
+     * <p>Public so the hybrid lexical-overlap gate uses exactly the same
+     * vocabulary as the answerability gate.
+     */
+    public static Set<String> contentTokens(String text) {
         Set<String> tokens = new LinkedHashSet<>();
         if (text == null || text.isBlank()) {
             return tokens;

@@ -12,7 +12,8 @@ public record SearchRequest(
         String licenseTag,
         int maxSnippetTokens,
         int offset,
-        String version) {
+        String version,
+        boolean expand) {
 
     public static final int MAX_QUERY_LENGTH = 512;
     public static final int MAX_TOP_K = 20;
@@ -28,7 +29,16 @@ public record SearchRequest(
      */
     public SearchRequest(String query, int topK, String mode, String product, String lang,
             String licenseTag, int maxSnippetTokens) {
-        this(query, topK, mode, product, lang, licenseTag, maxSnippetTokens, 0, null);
+        this(query, topK, mode, product, lang, licenseTag, maxSnippetTokens, 0, null, true);
+    }
+
+    /**
+     * Compatibility constructor for callers that predate {@code expand}.
+     * Query expansion stays enabled, which is the historical behaviour.
+     */
+    public SearchRequest(String query, int topK, String mode, String product, String lang,
+            String licenseTag, int maxSnippetTokens, int offset, String version) {
+        this(query, topK, mode, product, lang, licenseTag, maxSnippetTokens, offset, version, true);
     }
 
     public SearchRequest {

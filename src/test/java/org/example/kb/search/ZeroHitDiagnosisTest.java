@@ -2,6 +2,8 @@ package org.example.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.example.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 
@@ -74,6 +76,22 @@ class ZeroHitDiagnosisTest {
 
         assertThat(ZeroHitDiagnosis.diagnose(10, request))
                 .isEqualTo(ZeroHitDiagnosis.diagnose(10, request));
+    }
+
+    @Test
+    void unknownProductListsTheKnownProducts() {
+        ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.unknownProduct(
+                "springboot", List.of("db2", "spring-boot"));
+
+        assertThat(diagnosis.reason()).isEqualTo(ZeroHitDiagnosis.UNKNOWN_PRODUCT);
+        assertThat(diagnosis.suggestions()).containsExactly(
+                "Unknown product \"springboot\". Known products: db2, spring-boot.");
+    }
+
+    @Test
+    void offsetExhaustionHasExactlyOneActionableSuggestion() {
+        assertThat(ZeroHitDiagnosis.offsetExhaustedSuggestions())
+                .containsExactly("Offset is past the last hit; start at offset 0 or lower the offset.");
     }
 
     private static SearchRequest request(String query, String licenseTag, String mode) {

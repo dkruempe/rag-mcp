@@ -43,12 +43,14 @@ public class SearchService {
 
     public SearchResult search(SearchRequest request) {
         long start = System.nanoTime();
-        String expanded = expander.expand(request.query(), request.product());
+        String expanded = request.expand()
+                ? expander.expand(request.query(), request.product())
+                : request.query();
         SearchRequest effective = expanded.equals(request.query())
                 ? request
                 : new SearchRequest(expanded, request.topK(), request.mode(), request.product(),
                         request.lang(), request.licenseTag(), request.maxSnippetTokens(),
-                        request.offset(), request.version());
+                        request.offset(), request.version(), request.expand());
         SearchOutcome outcome;
         try {
             float[] queryVector = needsVector(request.mode())
@@ -63,7 +65,12 @@ public class SearchService {
             }
         } catch (IOException e) {
             metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
-            throw new SearchException("Search failed: " + e.getMessage(), e);
+            if (e.getCause() instanceof org.apache.lucene.queryparser.classic.ParseException) {
+                throw new SearchException(SearchException.INVALID_QUERY,
+                        "The query could not be parsed as a search expression.", e);
+            }
+            throw new SearchException(SearchException.BACKEND_ERROR,
+                    "Search backend error: " + e.getMessage(), e);
         }
         // The index returns up to retrievalSize() ranked candidates; paging is a
         // view over the already-reranked order, so it cannot disturb ranking.
@@ -75,13 +82,20 @@ public class SearchService {
         List<SearchHit> page = List.copyOf(ranked.subList(from, to));
         int returned = page.size();
         boolean truncated = outcome.totalMatches() > (long) from + returned;
-        // One verdict per response. A page without hits (offset past the last
-        // ranked hit) still has to be explained, so fall back to the full list.
-        SearchOutcome.Evidence evidence = outcome.evidence();
-        Answerability.Verdict verdict = answerability.evaluate(request.query(),
-                page.isEmpty() ? ranked : page,
-                evidence == null ? null : evidence.topHit(),
-                evidence == null ? null : evidence.window());
+        // The verdict is a property of the page the caller receives. Only the
+        // first page can reuse the full-text evidence (which always describes
+        // ranked hits 1-5); deeper pages fall back to their own snippets.
+        SearchOutcome.Evidence evidence = from == 0 ? outcome.evidence() : null;
+        Answerability.Verdict verdict;
+        if (page.isEmpty() && !ranked.isEmpty()) {
+            // The query has hits, but this offset is past the last one. That is
+            // not an answerability problem: say so instead of blaming filters.
+            verdict = Answerability.offsetExhausted();
+        } else {
+            verdict = answerability.evaluate(request.query(), page,
+                    evidence == null ? null : evidence.topHit(),
+                    evidence == null ? null : evidence.window());
+        }
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
         metrics.search(outcome.mode(), "ok", elapsedNanos, returned);

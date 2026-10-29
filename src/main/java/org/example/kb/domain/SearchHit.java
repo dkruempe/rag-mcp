@@ -16,14 +16,30 @@ public record SearchHit(
         int lineStart,
         int lineEnd,
         Integer pageFrom,
-        Integer pageTo) {
+        Integer pageTo,
+        /** 1-based rank in the BM25 branch; null when that branch did not return the hit. */
+        Integer keywordRank,
+        /** 1-based rank in the KNN branch; null when that branch did not return the hit. */
+        Integer vectorRank) {
+
+    /**
+     * Compatibility constructor for hits that do not carry fusion provenance
+     * (keyword-only/vector-only callers and older code).
+     */
+    public SearchHit(long chunkId, long docId, String title, String uri, String product,
+            String productVersion, String sourceKind, String licenseTag, String lang,
+            String headingPath, double score, String snippet, int lineStart, int lineEnd,
+            Integer pageFrom, Integer pageTo) {
+        this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
+                headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, null, null);
+    }
 
     /** Compatibility constructor for hits without page information. */
     public SearchHit(long chunkId, long docId, String title, String uri, String product,
             String productVersion, String sourceKind, String licenseTag, String lang,
             String headingPath, double score, String snippet, int lineStart, int lineEnd) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
-                headingPath, score, snippet, lineStart, lineEnd, null, null);
+                headingPath, score, snippet, lineStart, lineEnd, null, null, null, null);
     }
 
     /** Stable, verifiable citation token: [docId:Lx-Ly]. */

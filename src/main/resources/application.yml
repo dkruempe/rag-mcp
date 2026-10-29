@@ -62,6 +62,10 @@ kb:
       cics: 4
       cobol: 4
       zos: 4
+    # Hybrid only: drop vector-only candidates whose body shares fewer than N
+    # content tokens with the query. 0 keeps every vector candidate; raise it to
+    # suppress unexplainable "semantic" hits once the effect is measured.
+    min-lexical-overlap: 0
     snippet-tokens: 300
     identifier-boost: true
     # Field weights measured against the 160-question IBM set; the stemmed

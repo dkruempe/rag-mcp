@@ -312,4 +312,14 @@ class AnswerabilityTest {
         return new SearchHit(chunkId, chunkId * 10, title, "https://example.test/" + chunkId,
                 "db2", "12", "IBM_DOCS", "IBM_INTERNAL", "en", heading, 0.5, snippet, 1, 20);
     }
+
+    @Test
+    void offsetExhaustionIsNotARelevanceVerdict() {
+        Answerability.Verdict verdict = Answerability.offsetExhausted();
+
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.confidence()).isZero();
+        assertThat(verdict.identifierAnchored()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_OFFSET_EXHAUSTED);
+    }
 }

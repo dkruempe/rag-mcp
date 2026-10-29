@@ -16,9 +16,34 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
     public static final String EMPTY_INDEX = "empty_index";
     public static final String FILTER_MISMATCH = "filter_mismatch";
     public static final String QUERY_TOO_SPECIFIC = "query_too_specific";
+    /** The product filter is not one the corpus knows; every other filter will also be empty. */
+    public static final String UNKNOWN_PRODUCT = "unknown_product";
+    /** The page is empty because the offset is past the last reachable hit. */
+    public static final String OFFSET_EXHAUSTED = "offset_exhausted";
+
+    /**
+     * Documents are indexed by their own language, so a German question does not
+     * need {@code lang=de}; filtering by the query language hides English hits.
+     */
+    public static final String LANG_FILTER_HINT = "Documents are indexed in en; lang filters "
+            + "the document language, not the query language.";
+    public static final String OFFSET_EXHAUSTED_HINT = "Offset is past the last hit; start at "
+            + "offset 0 or lower the offset.";
 
     public ZeroHitDiagnosis {
         suggestions = List.copyOf(suggestions);
+    }
+
+    /** Diagnosis for a product filter value the corpus does not define. */
+    public static ZeroHitDiagnosis unknownProduct(String product, List<String> knownProducts) {
+        return new ZeroHitDiagnosis(UNKNOWN_PRODUCT, List.of(
+                "Unknown product \"" + product + "\". Known products: "
+                        + String.join(", ", knownProducts) + "."));
+    }
+
+    /** The only next step for an offset past the last hit. */
+    public static List<String> offsetExhaustedSuggestions() {
+        return List.of(OFFSET_EXHAUSTED_HINT);
     }
 
     public static ZeroHitDiagnosis diagnose(long documentCount, SearchRequest request) {

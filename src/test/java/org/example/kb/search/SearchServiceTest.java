@@ -143,7 +143,7 @@ class SearchServiceTest {
     }
 
     @Test
-    void emptyPageStillExplainsTheFullRankedList() throws Exception {
+    void emptyPagePastTheLastHitIsOffsetExhaustedNotUnanswerable() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
                 List.of(hit(301L, 42L, 1.0, "LOCK TABLE acquires an exclusive lock.")),
@@ -154,11 +154,84 @@ class SearchServiceTest {
 
         assertThat(result.hits()).isEmpty();
         assertThat(result.returned()).isZero();
-        // Nothing left to page, but the query is answerable from the ranked list.
-        assertThat(result.answerable()).isTrue();
-        assertThat(result.confidence())
-                .isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
-        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        // The verdict describes the returned page, not the hidden ranked list:
+        // the query has hits, the caller simply paged past them.
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.confidence()).isZero();
+        assertThat(result.answerabilityReason())
+                .isEqualTo(Answerability.REASON_OFFSET_EXHAUSTED);
+    }
+
+    @Test
+    void truncatesLongQueriesBeforeRetrievalAndEcho() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(), 0, "keyword"));
+        SearchService service = service(index, expander());
+        String longQuery = "x".repeat(2400);
+
+        SearchResult result = service.search(new SearchRequest(
+                longQuery, 5, "keyword", null, null, null, 200));
+
+        assertThat(result.query()).hasSize(SearchRequest.MAX_QUERY_LENGTH);
+        assertThat(result.expandedQuery()).hasSize(SearchRequest.MAX_QUERY_LENGTH);
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().query()).hasSize(SearchRequest.MAX_QUERY_LENGTH);
+    }
+
+    @Test
+    void canSkipGlossaryExpansion() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        QueryExpander expander = mock(QueryExpander.class);
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(), 0, "keyword"));
+        SearchService service = service(index, expander);
+
+        SearchRequest literal = new SearchRequest(
+                "sperren tabelle", 5, "keyword", null, null, null, 200, 0, null, false);
+        SearchResult result = service.search(literal);
+
+        verify(expander, org.mockito.Mockito.never()).expand(anyString(), any());
+        assertThat(result.query()).isEqualTo("sperren tabelle");
+        assertThat(result.expandedQuery()).isEqualTo("sperren tabelle");
+    }
+
+    @Test
+    void hostileBooleanSyntaxBecomesAStructuredInvalidQuery() throws Exception {
+        try (LuceneSearchIndex index = new LuceneSearchIndex(properties())) {
+            index.indexChunks(List.of(chunk(10L, 1L, "job queue processing", 1, 2)));
+            index.commitAndRefresh();
+            SearchService service = service(index);
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                    () -> service.search(request("job OR AND NOT", 5, 0, null)))
+                    .isInstanceOf(SearchException.class)
+                    .satisfies(error -> {
+                        SearchException searchError = (SearchException) error;
+                        assertThat(searchError.code()).isEqualTo(SearchException.INVALID_QUERY);
+                        assertThat(searchError.getMessage()).doesNotContain("Search failed");
+                    });
+        }
+    }
+
+    @Test
+    void parseFailuresBecomeInvalidQueryWithoutASearchFailedPrefix() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenThrow(new java.io.IOException(
+                "Cannot parse query: job OR",
+                new org.apache.lucene.queryparser.classic.ParseException("job OR")));
+        SearchService service = service(index, expander());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> service.search(request("job OR", 5, 0, null)))
+                .isInstanceOf(SearchException.class)
+                .satisfies(error -> {
+                    SearchException searchError = (SearchException) error;
+                    assertThat(searchError.code()).isEqualTo(SearchException.INVALID_QUERY);
+                    assertThat(searchError.getMessage()).doesNotContain("Search failed");
+                });
     }
 
     @Test

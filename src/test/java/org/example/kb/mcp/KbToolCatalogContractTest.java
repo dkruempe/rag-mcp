@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -22,17 +23,21 @@ import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SearchHit;
+import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceSummary;
 import org.example.kb.search.DocumentService;
+import org.example.kb.search.SearchException;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
+import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -111,6 +116,7 @@ class KbToolCatalogContractTest {
         assertThat(structured.get("query")).isEqualTo("LOCK TABLE");
         assertThat(structured.get("original_query")).isEqualTo("LOCK TABLE");
         assertThat(structured.get("expanded_query")).isEqualTo("LOCK TABLE lock table");
+        assertThat(structured).containsEntry("query_truncated", false);
         assertThat(structured.get("requested_mode")).isEqualTo("keyword");
         assertThat(structured.get("mode")).isEqualTo("keyword");
         assertThat(asMap(structured.get("filters")))
@@ -355,6 +361,119 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void offsetPastTheLastHitIsReportedAsOffsetExhaustedWithoutFilterAdvice() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "Spring Boot server.port property", "Spring Boot server.port property",
+                List.of(), 84, 0, false, 150, "hybrid",
+                Instant.parse("2026-10-24T10:00:00Z"), 84, 0.0, false,
+                "offset_exhausted"));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "Spring Boot server.port property", "mode", "hybrid",
+                "offset", 150));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("zero_hit_reason", "offset_exhausted")
+                .containsEntry("answerable", false)
+                .containsEntry("confidence", 0.0)
+                .containsEntry("answerability_reason", "offset_exhausted");
+        assertThat(strings(structured, "suggestions"))
+                .containsExactly(ZeroHitDiagnosis.OFFSET_EXHAUSTED_HINT)
+                .noneMatch(suggestion -> suggestion.toLowerCase(java.util.Locale.ROOT)
+                        .contains("remove the product"));
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Reason: offset_exhausted")
+                .contains(ZeroHitDiagnosis.OFFSET_EXHAUSTED_HINT);
+    }
+
+    @Test
+    void unknownProductIsNamedInsteadOfSilentlyReturningNothing() {
+        when(searchService.search(any())).thenReturn(emptyResult("server port"));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "server port", "mode", "keyword", "product", "springboot"));
+
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("zero_hit_reason", "unknown_product");
+        assertThat(strings(structured, "suggestions"))
+                .anySatisfy(suggestion -> assertThat(suggestion)
+                        .contains("springboot", "db2", "spring-boot", "spring-batch"));
+    }
+
+    @Test
+    void emptyResultWithLangFilterExplainsWhatLangActuallyFilters() {
+        when(searchService.search(any())).thenReturn(emptyResult("Spring Boot server.port"));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "Spring Boot server.port", "mode", "keyword",
+                "product", "spring-boot", "lang", "de"));
+
+        assertThat(strings(structured(result), "suggestions"))
+                .contains(ZeroHitDiagnosis.LANG_FILTER_HINT);
+    }
+
+    @Test
+    void exposesPerHitBranchRanksForHybridResults() {
+        SearchHit ranked = new SearchHit(101L, 42L, "LOCK TABLE", "https://example.test/lock",
+                "db2", "11.5", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL",
+                0.5, SNIPPET, 42, 58, null, null, 2, null);
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(ranked), 1, 1, false, 0, "hybrid",
+                Instant.parse("2026-10-24T10:00:00Z"), 1));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "hybrid")));
+        Map<String, Object> hit = asMap(((List<?>) structured.get("hits")).get(0));
+
+        assertThat(hit).containsEntry("keyword_rank", 2).containsEntry("vector_rank", null);
+    }
+
+    @Test
+    void truncatesAndFlagsOverlongQueryEchoes() {
+        when(searchService.search(any())).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            return new SearchResult(request.query(), request.query(), List.of(), 0, 0, false,
+                    "keyword", Instant.parse("2026-10-24T10:00:00Z"));
+        });
+        String longQuery = "x".repeat(2400);
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", longQuery, "mode", "keyword")));
+
+        assertThat((String) structured.get("query")).hasSize(SearchRequest.MAX_QUERY_LENGTH);
+        assertThat((String) structured.get("original_query")).hasSize(SearchRequest.MAX_QUERY_LENGTH);
+        assertThat((String) structured.get("expanded_query")).hasSize(SearchRequest.MAX_QUERY_LENGTH);
+        assertThat(structured).containsEntry("query_truncated", true);
+    }
+
+    @Test
+    void searchErrorsCarryAMachineReadableCodeAndNoSearchFailedPrefix() {
+        when(searchService.search(any())).thenThrow(new SearchException(
+                SearchException.INVALID_QUERY,
+                "The query could not be parsed as a search expression."));
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "job OR AND NOT", "mode", "keyword"));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result)).containsEntry("code", "invalid_query");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .doesNotContain("Search failed");
+    }
+
+    @Test
+    void expandParameterDisablesGlossaryExpansion() {
+        when(searchService.search(any())).thenReturn(emptyResult("sperren"));
+
+        call("kb_search", Map.of("query", "sperren", "mode", "keyword", "expand", false));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(searchService).search(captured.capture());
+        assertThat(captured.getValue().expand()).isFalse();
+    }
+
+    @Test
     void invalidArgumentsReturnToolErrors() {
         assertThat(call("kb_search", Map.of()).isError()).isTrue();
         assertThat(call("kb_get_document", Map.of()).isError()).isTrue();
@@ -367,6 +486,8 @@ class KbToolCatalogContractTest {
         assertThat(call("kb_list_sources", Map.of("limit", 0)).isError()).isTrue();
         assertThat(call("kb_list_sources", Map.of("limit", 201)).isError()).isTrue();
         assertThat(call("kb_list_sources", Map.of("cursor", "not-a-cursor")).isError()).isTrue();
+        assertThat(structured(call("kb_search", Map.of())))
+                .containsEntry("code", "invalid_argument");
     }
 
     @Test
@@ -700,9 +821,10 @@ class KbToolCatalogContractTest {
 
         Map<String, Object> searchProperties = asMap(searchSchema.get("properties"));
         assertThat(searchProperties).containsKeys("product", "lang", "license_tag", "mode",
-                "version", "offset", "include_highlights", "max_snippet_tokens");
+                "version", "offset", "include_highlights", "max_snippet_tokens", "expand");
         assertThat(asMap(searchProperties.get("offset")))
                 .containsEntry("minimum", 0).containsEntry("maximum", 180);
+        assertThat(asMap(searchProperties.get("expand"))).containsEntry("default", true);
 
         Map<String, Object> documentSchema = spec("kb_get_document").tool().inputSchema();
         assertThat(documentSchema.get("required")).isEqualTo(List.of("doc_id"));

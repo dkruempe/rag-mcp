@@ -320,6 +320,13 @@ public class KbProperties {
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.9;
         private int maxChunksPerDoc = 2;
+        /**
+         * Hybrid only: drop vector-only candidates whose body shares fewer than
+         * this many content tokens with the query. 0 (default) keeps every
+         * vector candidate; the lead measures the quality impact before it is
+         * switched on globally.
+         */
+        private int minLexicalOverlap = 0;
         private Map<String, Integer> maxChunksPerDocByProduct = new LinkedHashMap<>();
         private int snippetTokens = 300;
         private boolean identifierBoost = true;
@@ -435,6 +442,14 @@ public class KbProperties {
 
         public void setMaxChunksPerDoc(int maxChunksPerDoc) {
             this.maxChunksPerDoc = maxChunksPerDoc;
+        }
+
+        public int getMinLexicalOverlap() {
+            return minLexicalOverlap;
+        }
+
+        public void setMinLexicalOverlap(int minLexicalOverlap) {
+            this.minLexicalOverlap = Math.max(0, minLexicalOverlap);
         }
 
         public Map<String, Integer> getMaxChunksPerDocByProduct() {

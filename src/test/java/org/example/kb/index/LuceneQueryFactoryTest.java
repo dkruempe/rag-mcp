@@ -359,6 +359,54 @@ class LuceneQueryFactoryTest {
         return terms;
     }
 
+    @Test
+    void escapesBareBooleanKeywordsInsteadOfFailingOnThem() throws IOException {
+        Query query = factory.build(
+                request("job AND backup", "spring-boot"), QueryParser.Operator.AND);
+
+        // The keyword survives as an ordinary search term; nothing throws.
+        assertThat(terms(query, LuceneFields.BODY)).contains("job", "and", "backup");
+        assertThat(LuceneQueryFactory.escapeUserQuery("job OR AND NOT"))
+                .isEqualTo("job \\OR \\AND \\NOT");
+    }
+
+    @Test
+    void rejectsAnOperatorRunThatHasNoLiteralReading() {
+        // Two AND/OR keywords in a row are broken syntax, not a question. The
+        // index reports this as an IOException so SearchService can turn it into
+        // a structured invalid_query.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> factory.build(
+                request("job OR AND NOT", "spring-boot"), QueryParser.Operator.AND))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Cannot parse query");
+        // "or not" / "and not" are valid English and stay searchable.
+        org.assertj.core.api.Assertions.assertThatCode(() -> factory.build(
+                request("should I use AND not OR logic", "spring-boot"), QueryParser.Operator.AND))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void escapingKeepsIdentifiersDottedTermsAndCicsCommandsIntact() throws IOException {
+        // QueryParser consumes the escape characters before analysis, so the
+        // exact identifier clause and the dotted term stay unchanged.
+        assertThat(LuceneQueryFactory.escapeUserQuery("-803")).isEqualTo("\\-803");
+        assertThat(LuceneQueryFactory.escapeUserQuery("server.port")).isEqualTo("server.port");
+
+        Query sql = factory.build(
+                request("SQLCODE -803", "db2"), QueryParser.Operator.OR);
+        assertThat(identifierClause(sql, "sqlcode -803")).isNotNull();
+        assertThat(terms(sql, LuceneFields.BODY)).contains("sqlcode", "803");
+
+        Query dotted = factory.build(
+                request("server.port", "spring-boot"), QueryParser.Operator.AND);
+        assertThat(terms(dotted, LuceneFields.BODY)).contains("server.port");
+
+        Query cics = factory.build(
+                request("EXEC CICS LINK", "cics"), QueryParser.Operator.OR);
+        assertThat(identifierClause(cics, "exec cics link")).isNotNull();
+        assertThat(terms(cics, LuceneFields.BODY)).contains("exec", "cics", "link");
+    }
+
     private static SearchRequest request(String query) {
         return request(query, "db2");
     }

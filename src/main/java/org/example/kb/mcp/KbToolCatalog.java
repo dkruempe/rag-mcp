@@ -20,7 +20,10 @@ import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.domain.SourceSummary;
 import org.example.kb.index.IdentifierExtractor;
+import org.example.kb.search.Answerability;
 import org.example.kb.search.DocumentService;
+import org.example.kb.search.SearchException;
+import org.example.kb.search.SearchFilterOptions;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.search.ZeroHitDiagnosis;
@@ -50,6 +53,9 @@ public class KbToolCatalog {
     /** Shown whenever the relevance gate cannot vouch for the hits. */
     private static final String NO_RELIABLE_MATCH = "No reliably matching passage in the local "
             + "knowledge base — verify the hits before citing them.";
+
+    /** Machine-readable code for caller-side argument mistakes. */
+    private static final String INVALID_ARGUMENT = "invalid_argument";
 
     /** Sentinel returned by {@link #parseLines(String)} for malformed input. */
     private static final Integer[] INVALID_LINES = new Integer[0];
@@ -114,6 +120,9 @@ public class KbToolCatalog {
         properties.put("include_highlights", booleanProperty(
                 "Include character-level highlight_spans per hit. Disable to reduce payload.", true));
         properties.put("max_snippet_tokens", property("integer", "Snippet budget per hit.", 40, 1000, 300));
+        properties.put("expand", booleanProperty(
+                "Expand the query with the German→English glossary and product-scoped canonical "
+                        + "terms. Disable for literal matching of an exact phrase.", true));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_search", schema(properties, List.of("query")))
                 .title("Search the local knowledge base")
@@ -141,7 +150,7 @@ public class KbToolCatalog {
                     Map<String, Object> args = arguments(request);
                     String query = stringArg(args, "query");
                     if (query == null || query.isBlank()) {
-                        return error("query is required");
+                        return error(INVALID_ARGUMENT, "query is required");
                     }
                     SearchRequest searchRequest = new SearchRequest(
                             query,
@@ -152,26 +161,78 @@ public class KbToolCatalog {
                             stringArg(args, "license_tag"),
                             intArg(args, "max_snippet_tokens", 300),
                             intArg(args, "offset", 0),
-                            stringArg(args, "version"));
+                            stringArg(args, "version"),
+                            booleanArg(args, "expand", true));
                     boolean includeHighlights = booleanArg(args, "include_highlights", true);
-                    SearchResult result = searchService.search(searchRequest);
-                    ZeroHitDiagnosis diagnosis = null;
+                    SearchResult result;
+                    try {
+                        result = searchService.search(searchRequest);
+                    } catch (SearchException e) {
+                        return error(e.code(), e.getMessage());
+                    }
+                    boolean queryTruncated = query.length() > SearchRequest.MAX_QUERY_LENGTH;
+                    Map<String, Object> structured = searchStructured(result, searchRequest,
+                            searchRequest.query(), includeHighlights, queryTruncated);
+                    String zeroHitReason = null;
                     List<String> suggestions = List.of();
-                    Map<String, Object> structured = searchStructured(result, searchRequest, query,
-                            includeHighlights);
                     if (result.hits().isEmpty()) {
-                        diagnosis = ZeroHitDiagnosis.diagnose(
-                                statsService.stats().documents(), searchRequest);
-                        suggestions = diagnosis.suggestions();
-                        structured.put("zero_hit_reason", diagnosis.reason());
+                        ZeroHitDiagnosis diagnosis = emptyPageDiagnosis(result, searchRequest);
+                        zeroHitReason = diagnosis.reason();
+                        List<String> merged = new ArrayList<>(diagnosis.suggestions());
+                        if (hasLangFilter(searchRequest)
+                                && !ZeroHitDiagnosis.OFFSET_EXHAUSTED.equals(zeroHitReason)) {
+                            merged.add(ZeroHitDiagnosis.LANG_FILTER_HINT);
+                        }
+                        suggestions = List.copyOf(merged);
+                        structured.put("zero_hit_reason", zeroHitReason);
                         structured.put("suggestions", suggestions);
                     } else if (!result.answerable()) {
                         suggestions = ZeroHitDiagnosis.suggestionsFor(searchRequest);
                         structured.put("suggestions", suggestions);
                     }
-                    return success(searchText(result, diagnosis, suggestions), structured);
+                    return success(searchText(result, zeroHitReason, suggestions), structured);
                 })
                 .build();
+    }
+
+    /**
+     * Explains an empty page without blaming the wrong cause. The offset case
+     * must never produce filter-removal advice: the query has hits, the caller
+     * simply asked for a page beyond them.
+     */
+    private ZeroHitDiagnosis emptyPageDiagnosis(SearchResult result, SearchRequest request) {
+        if (isUnknownProduct(request.product())) {
+            return ZeroHitDiagnosis.unknownProduct(request.product(), knownProducts());
+        }
+        if (Answerability.REASON_OFFSET_EXHAUSTED.equals(result.answerabilityReason())) {
+            return new ZeroHitDiagnosis(ZeroHitDiagnosis.OFFSET_EXHAUSTED,
+                    ZeroHitDiagnosis.offsetExhaustedSuggestions());
+        }
+        return ZeroHitDiagnosis.diagnose(statsService.stats().documents(), request);
+    }
+
+    /**
+     * Product values the corpus defines. Reuses the search-filter snapshot so
+     * the hint cannot drift from the dropdown values.
+     */
+    private static List<String> knownProducts() {
+        return SearchFilterOptions.defaults().products().stream()
+                .map(SearchFilterOptions.FilterOption::value)
+                .toList();
+    }
+
+    private static boolean isUnknownProduct(String product) {
+        if (product == null || product.isBlank()) {
+            return false;
+        }
+        String normalized = product.strip().toLowerCase(Locale.ROOT);
+        return knownProducts().stream()
+                .map(value -> value.toLowerCase(Locale.ROOT))
+                .noneMatch(normalized::equals);
+    }
+
+    private static boolean hasLangFilter(SearchRequest request) {
+        return request.lang() != null && !request.lang().isBlank();
     }
 
     private McpServerFeatures.SyncToolSpecification getDocumentTool() {
@@ -618,14 +679,16 @@ public class KbToolCatalog {
         return value == null ? null : value.toString();
     }
 
-    private static String searchText(SearchResult result, ZeroHitDiagnosis diagnosis,
+    private static String searchText(SearchResult result, String zeroHitReason,
             List<String> suggestions) {
         if (result.hits().isEmpty()) {
             StringBuilder text = new StringBuilder("No matches for: ").append(result.query()).append("\n");
-            if (diagnosis != null) {
-                text.append("Reason: ").append(diagnosis.reason()).append("\n");
+            if (zeroHitReason != null) {
+                text.append("Reason: ").append(zeroHitReason).append("\n");
+            }
+            if (!suggestions.isEmpty()) {
                 text.append("Suggestions:\n");
-                diagnosis.suggestions().forEach(suggestion ->
+                suggestions.forEach(suggestion ->
                         text.append("- ").append(suggestion).append("\n"));
             }
             return text.toString();
@@ -682,11 +745,15 @@ public class KbToolCatalog {
     }
 
     private static Map<String, Object> searchStructured(SearchResult result, SearchRequest request,
-            String originalQuery, boolean includeHighlights) {
+            String originalQuery, boolean includeHighlights, boolean queryTruncated) {
         Map<String, Object> root = new LinkedHashMap<>();
-        root.put("query", result.query());
-        root.put("original_query", originalQuery);
-        root.put("expanded_query", result.expandedQuery());
+        // Echo the normalized, truncated forms that actually drove retrieval,
+        // never the raw caller input (a 2400-character query would otherwise be
+        // duplicated across the response).
+        root.put("query", truncateQueryEcho(result.query()));
+        root.put("original_query", truncateQueryEcho(originalQuery));
+        root.put("expanded_query", truncateQueryEcho(result.expandedQuery()));
+        root.put("query_truncated", queryTruncated);
         root.put("requested_mode", request.mode());
         root.put("mode", result.mode());
         root.put("score_kind", scoreKind(result.mode()));
@@ -711,6 +778,18 @@ public class KbToolCatalog {
         root.put("answerability_reason", result.answerabilityReason());
         root.put("retrieved_at", result.retrievedAt().toString());
         return root;
+    }
+
+    /** Same bound {@link SearchRequest} applies internally. */
+    private static String truncateQueryEcho(String query) {
+        if (query == null || query.length() <= SearchRequest.MAX_QUERY_LENGTH) {
+            return query;
+        }
+        int end = SearchRequest.MAX_QUERY_LENGTH;
+        if (Character.isHighSurrogate(query.charAt(end - 1))) {
+            end--;
+        }
+        return query.substring(0, end);
     }
 
     /** Three decimals are enough to compare verdicts without float noise. */
@@ -740,6 +819,10 @@ public class KbToolCatalog {
         }
         map.put("snippet", hit.snippet());
         map.put("heading_path", hit.headingPath());
+        // Fusion provenance: which branch returned the hit and at what rank.
+        // Null means the branch did not contain it (for example vector-only).
+        map.put("keyword_rank", hit.keywordRank());
+        map.put("vector_rank", hit.vectorRank());
         map.put("lines", Map.of("start", hit.lineStart(), "end", hit.lineEnd()));
         map.put("pages", pageRange(hit));
         map.put("citation", hit.citation());
@@ -1038,8 +1121,20 @@ public class KbToolCatalog {
     }
 
     private static McpSchema.CallToolResult error(String message) {
+        return error(INVALID_ARGUMENT, message);
+    }
+
+    /**
+     * Structured tool error: the human message stays the text content, the code
+     * lets clients branch without parsing it.
+     */
+    private static McpSchema.CallToolResult error(String code, String message) {
+        Map<String, Object> structured = new LinkedHashMap<>();
+        structured.put("code", code);
+        structured.put("message", message);
         return McpSchema.CallToolResult.builder()
                 .textContent(List.of(message))
+                .structuredContent(structured)
                 .isError(true)
                 .build();
     }

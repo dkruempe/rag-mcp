@@ -711,6 +711,101 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void hybridExposesKeywordAndVectorBranchRanks() throws Exception {
+        try (LuceneSearchIndex index = index(1.0, 0.0)) {
+            index.indexChunks(List.of(
+                    // BM25 only: no vector stored, so KNN cannot return it.
+                    chunk(10L, 1L, "Alpha", "Manual > Alpha",
+                            "alpha beta gamma", "db2", 1, 2),
+                    // Vector only: no query term in the body.
+                    chunk(11L, 2L, "Metadata", "Manual > Metadata",
+                            "delta epsilon zeta", "db2", 3, 4,
+                            new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "alpha beta", 5, "hybrid", "db2", null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(hit -> hit.chunkId())
+                    .containsExactlyInAnyOrder(10L, 11L);
+            var bm25Only = result.hits().stream()
+                    .filter(hit -> hit.chunkId() == 10L).findFirst().orElseThrow();
+            var vectorOnly = result.hits().stream()
+                    .filter(hit -> hit.chunkId() == 11L).findFirst().orElseThrow();
+            assertThat(bm25Only.keywordRank()).isEqualTo(1);
+            assertThat(bm25Only.vectorRank()).isNull();
+            assertThat(vectorOnly.keywordRank()).isNull();
+            assertThat(vectorOnly.vectorRank()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void minLexicalOverlapDropsVectorOnlyHitsWithoutQueryTerms() throws Exception {
+        try (LuceneSearchIndex index = indexWithOverlap(1)) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "Restart", "Spring Batch > Restart",
+                            "restart the job from the last checkpoint", "spring-batch", 1, 2,
+                            new float[] {0f, 0f, 1f}),
+                    chunk(11L, 2L, "Archiving", "Spring Batch > Archiving",
+                            "metadata schema archiving", "spring-batch", 3, 4,
+                            new float[] {1f, 0f, 0f}),
+                    chunk(12L, 3L, "Restart step", "Spring Batch > Step",
+                            "restart a failed step", "spring-batch", 5, 6,
+                            new float[] {0.9f, 0.1f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "restart", 5, "hybrid", "spring-batch", null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(hit -> hit.chunkId())
+                    .contains(10L, 12L)
+                    .doesNotContain(11L);
+        }
+    }
+
+    @Test
+    void minLexicalOverlapIsOffByDefault() throws Exception {
+        try (LuceneSearchIndex index = indexWithOverlap(0)) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "Restart", "Spring Batch > Restart",
+                            "restart the job from the last checkpoint", "spring-batch", 1, 2,
+                            new float[] {0f, 0f, 1f}),
+                    chunk(11L, 2L, "Archiving", "Spring Batch > Archiving",
+                            "metadata schema archiving", "spring-batch", 3, 4,
+                            new float[] {1f, 0f, 0f}),
+                    chunk(12L, 3L, "Restart step", "Spring Batch > Step",
+                            "restart a failed step", "spring-batch", 5, 6,
+                            new float[] {0.9f, 0.1f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "restart", 5, "hybrid", "spring-batch", null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            assertThat(result.hits()).extracting(hit -> hit.chunkId()).contains(11L);
+        }
+    }
+
+    private LuceneSearchIndex indexWithOverlap(int minLexicalOverlap) {
+        KbProperties properties = new KbProperties();
+        properties.getIndex().setPath(tempDir.resolve("lucene-overlap-" + minLexicalOverlap).toString());
+        properties.getIndex().setCommitIntervalDocs(100);
+        properties.getSearch().setBm25TopK(50);
+        properties.getSearch().setVectorTopK(50);
+        properties.getSearch().setRrfK(60);
+        properties.getSearch().setHeadingVectorBoost(0.0);
+        properties.getSearch().setMmrLambda(1.0);
+        properties.getSearch().setMaxChunksPerDoc(2);
+        properties.getSearch().setMinLexicalOverlap(minLexicalOverlap);
+        properties.getEmbedding().setDim(DIM);
+        return new LuceneSearchIndex(properties);
+    }
+
+    @Test
     void filtersByProductVersion() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
