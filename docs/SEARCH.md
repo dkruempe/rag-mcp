@@ -193,6 +193,12 @@ case-insensitiv, maximal `kb.search.glossary-max-terms` Ergänzungen, keine Dupl
 Die Erweiterung landet nur im Suchpfad; `query_log` und MCP-Antwort zeigen die
 Originalfrage. Neue Aliase werden beim nächsten Prozessstart geladen.
 
+`QueryExpander` lädt die Muster **einmalig** in einen Cache und invalidiert ihn nicht.
+Der Seed wird bei jedem Start idempotent nachgezogen, eine Änderung an
+`seed-term-alias.sql` (oder an `term_alias`) wirkt also erst nach einem **Neustart**
+des `serve`-Prozesses. Produktgebundene Aliase greifen nur, wenn `product` gesetzt ist;
+für fremde Produkte werden sie ignoriert.
+
 | Feld | Default | Bedeutung |
 |---|---|---|
 | `kb.search.glossary-enabled` | `true` | Expansion an/aus |
@@ -434,6 +440,25 @@ TABLE-Fragmente zusammen, die durch Seitenumbruch, wiederholte Kopfzeile oder ei
 mit durchgehendem Zeilenbereich und Seitenbereich. Bei unsicherer Spaltenstruktur bleibt
 der `<pre>`-Fallback. Nach Parser-/Chunker-Änderungen ist ein Re-Ingest der betroffenen
 Quelle nötig; reines `rebuild-index` ändert den Text nicht.
+
+**Kleine Prosa-Chunks und leere Abschnitte (2026-10-29).** `StructureAwareChunker` führt
+einen Prosa-Chunk unter `MIN_CHUNK_TOKENS` (80) in den benachbarten Prosa-Chunk **derselben
+Sektion** zusammen, solange der zusammengeführte Chunk `kb.ingest.chunk-tokens` (Default
+350) nicht überschreitet. `CODE`, `TABLE` und `LIST` bleiben atomar, und ein Merge über
+eine Sektionsgrenze findet nicht statt. Einzelne Identifier-Zeilen aus Code-/Tabellen-
+katalogen (`42703`, `10708 XMLMODIFY scalar function`) bleiben damit als exakte Treffer
+erhalten.
+
+Sektionen ohne Chunk werden nicht mehr in die `section`-Tabelle geschrieben; das behebt
+leere Einträge wie „Page 1“ (Dokument 113) mit 0 Chunks. Der gespeicherte `ordinal` bleibt
+der Original-Index aus `NormDoc.sections()`, damit Zitate und `section_ordinal`-Links
+stabil bleiben; Kinder einer übersprungenen Sektion hängen am nächsten persistierten
+Vorfahren. Bereits ingestierte Dokumente behalten die alten Zeilen, bis sie neu
+geschrieben werden.
+
+Beide Änderungen wirken **erst nach einem Re-Ingest**:
+`--kb.mode=batch --kb.full-rescan=true`. `rebuild-index` nutzt die gespeicherten Chunks
+und wendet weder Parser- noch Chunker-Änderungen an.
 
 **Verworfen: reine Linien-Heuristiken.** Tabellen-, Code-, Listen- und Abschnitts-Splits
 nur anhand von Textzeilen wurden gemessen und zurückgenommen: Auf dem Db2-Subset fiel der

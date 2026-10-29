@@ -4,8 +4,10 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
@@ -115,7 +117,8 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
         chunks.deleteByDocId(docId);
         sections.deleteByDocId(docId);
         List<String> headingPaths = HeadingPaths.compute(changed.normDoc());
-        Map<Integer, Long> sectionIds = insertSections(docId, changed.normDoc().sections(), headingPaths);
+        Map<Integer, Long> sectionIds = insertSections(docId, changed.normDoc().sections(),
+                headingPaths, sectionOrdinalsWithChunks(changed.chunks()));
 
         for (ChunkDraft draft : changed.chunks()) {
             String chunkHash = Hashes.sha256Hex(
@@ -136,14 +139,36 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
         }
     }
 
+    private static Set<Integer> sectionOrdinalsWithChunks(List<ChunkDraft> chunks) {
+        Set<Integer> ordinals = new HashSet<>();
+        for (ChunkDraft chunk : chunks) {
+            ordinals.add(chunk.sectionOrdinal());
+        }
+        return ordinals;
+    }
+
+    /**
+     * Persists only sections that own at least one chunk.
+     *
+     * <p>A section without chunks cannot be retrieved and renders as an empty
+     * heading in the reader (document 113 had a chunkless section 0 "Page 1").
+     * The stored {@code ordinal} stays the original index in
+     * {@link org.example.kb.domain.norm.NormDoc#sections()} so existing citations
+     * and {@code section_ordinal} links remain valid. A skipped section is not
+     * pushed onto the parent stack, so its children attach to the nearest
+     * persisted ancestor instead of disappearing.
+     */
     private Map<Integer, Long> insertSections(long docId, List<NormSection> normSections,
-            List<String> headingPaths) {
+            List<String> headingPaths, Set<Integer> populated) {
         Map<Integer, Long> ids = new HashMap<>();
         Deque<SectionRecord> stack = new ArrayDeque<>();
         for (int ordinal = 0; ordinal < normSections.size(); ordinal++) {
             NormSection section = normSections.get(ordinal);
             while (!stack.isEmpty() && stack.peek().level() >= section.level()) {
                 stack.pop();
+            }
+            if (!populated.contains(ordinal)) {
+                continue;
             }
             Long parentId = stack.isEmpty() ? null : stack.peek().id();
             String headingPath = headingPaths.get(ordinal);

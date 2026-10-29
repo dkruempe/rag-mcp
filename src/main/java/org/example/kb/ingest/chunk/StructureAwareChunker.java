@@ -33,6 +33,12 @@ import org.springframework.stereotype.Component;
  *   <li>A chunk normally packs consecutive blocks of the same kind. Mixing
  *       kinds is allowed; the resulting chunk then reports {@link ChunkKind#PROSE}
  *       because its structure is no longer homogeneous.</li>
+ *   <li>A prose chunk shorter than {@link #MIN_CHUNK_TOKENS} is merged into a
+ *       neighbouring prose chunk of the same section when the result still fits
+ *       the budget. Tiny prose (a stray lead-in line, the tail of a split
+ *       paragraph) is a weak retrieval unit. Atomic {@link ChunkKind#CODE},
+ *       {@link ChunkKind#TABLE} and {@link ChunkKind#LIST} chunks are never
+ *       merged, so identifier-only catalogue chunks stay intact.</li>
  *   <li>Line numbers are approximate. They simulate the normalized document as
  *       blocks separated by one blank line, starting at line 1. Prose pieces
  *       distribute the block's line span proportionally to their newline counts
@@ -187,7 +193,7 @@ public class StructureAwareChunker {
             boolean standaloneTables) {
 
         Accumulator current = null;
-        int nextOrdinal = ordinal;
+        List<Accumulator> sectionChunks = new ArrayList<>();
 
         for (Segment segment : segments) {
             List<Segment> parts = segment.kind() == ChunkKind.PROSE
@@ -203,30 +209,25 @@ public class StructureAwareChunker {
                 // <table> (or a preformatted fallback for PDF column text).
                 if (part.kind() == ChunkKind.TABLE && standaloneTables) {
                     if (current != null) {
-                        out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath,
-                                pageFrom, pageTo));
+                        sectionChunks.add(current);
                         current = null;
                     }
-                    out.add(toDraft(new Accumulator(part), nextOrdinal++, sectionOrdinal,
-                            headingPath, pageFrom, pageTo));
+                    sectionChunks.add(new Accumulator(part));
                     continue;
                 }
 
                 if (tokens > maxTokens) {
                     // Atomic block (or one long prose word): flush and emit alone.
                     if (current != null) {
-                        out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath,
-                                pageFrom, pageTo));
+                        sectionChunks.add(current);
                         current = null;
                     }
-                    out.add(toDraft(new Accumulator(part), nextOrdinal++, sectionOrdinal,
-                            headingPath, pageFrom, pageTo));
+                    sectionChunks.add(new Accumulator(part));
                     continue;
                 }
 
                 if (current != null && current.tokens() + tokens > maxTokens) {
-                    out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath,
-                            pageFrom, pageTo));
+                    sectionChunks.add(current);
                     current = null;
                 }
                 if (current == null) {
@@ -237,9 +238,121 @@ public class StructureAwareChunker {
         }
 
         if (current != null) {
-            out.add(toDraft(current, nextOrdinal++, sectionOrdinal, headingPath, pageFrom, pageTo));
+            sectionChunks.add(current);
+        }
+
+        List<ChunkDraft> drafts = new ArrayList<>(sectionChunks.size());
+        for (Accumulator sectionChunk : sectionChunks) {
+            // Ordinals are assigned after the merge pass below, which can drop a
+            // chunk; the placeholder is never persisted.
+            drafts.add(toDraft(sectionChunk, 0, sectionOrdinal, headingPath, pageFrom, pageTo));
+        }
+
+        int nextOrdinal = ordinal;
+        for (ChunkDraft draft : mergeTinyProse(drafts)) {
+            out.add(renumber(draft, nextOrdinal++));
         }
         return nextOrdinal;
+    }
+
+    /**
+     * Merges a prose chunk shorter than {@link #MIN_CHUNK_TOKENS} into a
+     * neighbouring prose chunk of the same section, as long as the merged chunk
+     * stays within {@link #maxTokens}.
+     *
+     * <p>Only prose is merged. {@link ChunkKind#CODE}, {@link ChunkKind#TABLE} and
+     * {@link ChunkKind#LIST} are atomic by contract, and short identifier chunks
+     * from code/table catalogues must remain standalone for exact hits. The helper
+     * only ever receives the chunks of one section, and it additionally refuses to
+     * merge across differing {@code sectionOrdinal} values, so a merge can never
+     * cross a section boundary.
+     *
+     * <p>Package-private for tests; {@link #emitSection} calls it once per section.
+     */
+    List<ChunkDraft> mergeTinyProse(List<ChunkDraft> chunks) {
+        List<ChunkDraft> merged = new ArrayList<>(chunks);
+        int index = 0;
+        while (index < merged.size()) {
+            ChunkDraft chunk = merged.get(index);
+            if (chunk.kind() != ChunkKind.PROSE || chunk.tokenCount() >= MIN_CHUNK_TOKENS) {
+                index++;
+                continue;
+            }
+            int previous = index - 1;
+            if (previous >= 0 && mergeable(merged.get(previous), chunk)) {
+                merged.set(previous, merge(merged.get(previous), chunk));
+                merged.remove(index);
+                index = previous;
+                continue;
+            }
+            int next = index + 1;
+            if (next < merged.size() && mergeable(chunk, merged.get(next))) {
+                merged.set(index, merge(chunk, merged.get(next)));
+                merged.remove(next);
+                continue;
+            }
+            index++;
+        }
+        return merged;
+    }
+
+    private boolean mergeable(ChunkDraft first, ChunkDraft second) {
+        if (first.kind() != ChunkKind.PROSE || second.kind() != ChunkKind.PROSE) {
+            return false;
+        }
+        if (first.sectionOrdinal() != second.sectionOrdinal()) {
+            return false;
+        }
+        return TokenCounter.count(first.text() + " " + second.text()) <= maxTokens;
+    }
+
+    private static ChunkDraft merge(ChunkDraft first, ChunkDraft second) {
+        String text = first.text() + " " + second.text();
+        return new ChunkDraft(
+                first.ordinal(),
+                first.sectionOrdinal(),
+                text,
+                TokenCounter.count(text),
+                ChunkKind.PROSE,
+                first.headingPath(),
+                first.lineStart(),
+                second.lineEnd(),
+                minPage(first.pageFrom(), second.pageFrom()),
+                maxPage(first.pageTo(), second.pageTo()));
+    }
+
+    private static ChunkDraft renumber(ChunkDraft draft, int ordinal) {
+        return new ChunkDraft(
+                ordinal,
+                draft.sectionOrdinal(),
+                draft.text(),
+                draft.tokenCount(),
+                draft.kind(),
+                draft.headingPath(),
+                draft.lineStart(),
+                draft.lineEnd(),
+                draft.pageFrom(),
+                draft.pageTo());
+    }
+
+    private static Integer minPage(Integer first, Integer second) {
+        if (first == null) {
+            return second;
+        }
+        if (second == null) {
+            return first;
+        }
+        return Math.min(first, second);
+    }
+
+    private static Integer maxPage(Integer first, Integer second) {
+        if (first == null) {
+            return second;
+        }
+        if (second == null) {
+            return first;
+        }
+        return Math.max(first, second);
     }
 
     private static boolean isIbmProduct(String product) {

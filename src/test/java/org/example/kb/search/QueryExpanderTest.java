@@ -213,6 +213,46 @@ class QueryExpanderTest {
                 .doesNotContain("mounting zfs file systems");
     }
 
+    @Test
+    void expandsAutoConfigurationForSpringBoot() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("autokonfiguration", "auto-configuration", "spring-boot"),
+                new TermAlias("auto-konfiguration", "auto-configuration", "spring-boot")));
+
+        assertThat(expander.expand("Wie funktioniert die Autokonfiguration?", "spring-boot"))
+                .endsWith(" auto-configuration");
+        assertThat(expander.expand("Wie funktioniert die Auto-Konfiguration?", "spring-boot"))
+                .endsWith(" auto-configuration");
+        assertThat(expander.expand("Wie funktioniert die Autokonfiguration?", "db2"))
+                .doesNotContain("auto-configuration");
+    }
+
+    @Test
+    void expandsResumptionToRestartForSpringBatch() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("wiederaufnahme", "restart", "spring-batch")));
+
+        assertThat(expander.expand("Wie funktioniert die Wiederaufnahme eines Jobs?", "spring-batch"))
+                .endsWith(" restart");
+        assertThat(expander.expand("Wie funktioniert die Wiederaufnahme eines Jobs?", "db2"))
+                .doesNotContain("restart");
+    }
+
+    @Test
+    void expandsOperationalTermsForEveryProduct() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("überwachung", "monitoring", null),
+                new TermAlias("bereitstellung", "deployment", null),
+                new TermAlias("richtlinie", "policy", null),
+                new TermAlias("überspringen", "skip", null)));
+
+        String expanded = expander.expand(
+                "Wie funktioniert die Überwachung und Bereitstellung mit einer Richtlinie "
+                        + "zum Überspringen?", null);
+
+        assertThat(expanded).contains(" monitoring", " deployment", " policy", " skip");
+    }
+
     private QueryExpander expander(List<TermAlias> aliases) {
         TermAliasRepository repository = new TermAliasRepository() {
             @Override

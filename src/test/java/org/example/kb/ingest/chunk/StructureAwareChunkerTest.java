@@ -296,6 +296,142 @@ class StructureAwareChunkerTest {
         assertThat(chunker(5000).maxTokens()).isEqualTo(2000);
     }
 
+    @Test
+    void mergesShortProseBlocksOfOneSectionIntoASingleChunk() {
+        NormDoc doc = doc("Manual", section(1, "Intro",
+                prose("Short lead-in."),
+                prose("Follow-up sentence.")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).hasSize(1);
+        assertThat(chunks.get(0).kind()).isEqualTo(ChunkKind.PROSE);
+        assertThat(chunks.get(0).text()).contains("Short lead-in.", "Follow-up sentence.");
+    }
+
+    @Test
+    void mergesTinyProseChunkIntoTheNextProseChunk() {
+        StructureAwareChunker chunker = chunker(350);
+        ChunkDraft tiny = draft(0, 2, ChunkKind.PROSE, "Short lead-in.", 1, 1, 10, 10);
+        ChunkDraft body = draft(1, 2, ChunkKind.PROSE, "alpha ".repeat(80).strip(), 2, 5,
+                11, 12);
+
+        List<ChunkDraft> merged = chunker.mergeTinyProse(List.of(tiny, body));
+
+        assertThat(merged).hasSize(1);
+        ChunkDraft only = merged.get(0);
+        assertThat(only.kind()).isEqualTo(ChunkKind.PROSE);
+        assertThat(only.sectionOrdinal()).isEqualTo(2);
+        assertThat(only.text()).startsWith("Short lead-in. alpha");
+        assertThat(only.lineStart()).isEqualTo(1);
+        assertThat(only.lineEnd()).isEqualTo(5);
+        assertThat(only.pageFrom()).isEqualTo(10);
+        assertThat(only.pageTo()).isEqualTo(12);
+        assertThat(only.tokenCount()).isLessThanOrEqualTo(350);
+    }
+
+    @Test
+    void mergesTinyProseChunkIntoThePreviousProseChunk() {
+        StructureAwareChunker chunker = chunker(350);
+        ChunkDraft body = draft(0, 2, ChunkKind.PROSE, "alpha ".repeat(80).strip(), 1, 3,
+                10, 10);
+        ChunkDraft tiny = draft(1, 2, ChunkKind.PROSE, "Trailing note.", 5, 5, 12, 12);
+
+        List<ChunkDraft> merged = chunker.mergeTinyProse(List.of(body, tiny));
+
+        assertThat(merged).hasSize(1);
+        assertThat(merged.get(0).text()).endsWith("Trailing note.");
+        assertThat(merged.get(0).lineStart()).isEqualTo(1);
+        assertThat(merged.get(0).lineEnd()).isEqualTo(5);
+        assertThat(merged.get(0).pageFrom()).isEqualTo(10);
+        assertThat(merged.get(0).pageTo()).isEqualTo(12);
+    }
+
+    @Test
+    void repeatedlyMergesConsecutiveTinyProseChunks() {
+        List<ChunkDraft> merged = chunker(350).mergeTinyProse(List.of(
+                draft(0, 0, ChunkKind.PROSE, "One.", 1, 1, null, null),
+                draft(1, 0, ChunkKind.PROSE, "Two.", 2, 2, null, null),
+                draft(2, 0, ChunkKind.PROSE, "Three.", 3, 3, null, null)));
+
+        assertThat(merged).hasSize(1);
+        assertThat(merged.get(0).text()).isEqualTo("One. Two. Three.");
+    }
+
+    @Test
+    void neverMergesAtomicCodeTableOrListChunks() {
+        StructureAwareChunker chunker = chunker(350);
+        List<ChunkDraft> chunks = List.of(
+                draft(0, 0, ChunkKind.PROSE, "Catalogue:", 1, 1, null, null),
+                draft(1, 0, ChunkKind.CODE, "10708 XMLMODIFY scalar function", 2, 2, null, null),
+                draft(2, 0, ChunkKind.TABLE, "| 42703 |", 3, 3, null, null),
+                draft(3, 0, ChunkKind.LIST, "- 42703", 4, 4, null, null));
+
+        List<ChunkDraft> merged = chunker.mergeTinyProse(chunks);
+
+        assertThat(merged).hasSize(4);
+        assertThat(merged).extracting(ChunkDraft::kind).containsExactly(
+                ChunkKind.PROSE, ChunkKind.CODE, ChunkKind.TABLE, ChunkKind.LIST);
+        assertThat(merged).extracting(ChunkDraft::text)
+                .containsExactly("Catalogue:", "10708 XMLMODIFY scalar function", "| 42703 |",
+                        "- 42703");
+    }
+
+    @Test
+    void neverMergesProseAcrossASectionBoundary() {
+        StructureAwareChunker chunker = chunker(350);
+        ChunkDraft first = draft(0, 0, ChunkKind.PROSE, "End of section one.", 1, 1, 10, 10);
+        ChunkDraft second = draft(1, 1, ChunkKind.PROSE, "Start of section two.", 2, 2, 11, 11);
+
+        List<ChunkDraft> merged = chunker.mergeTinyProse(List.of(first, second));
+
+        assertThat(merged).hasSize(2);
+        assertThat(merged).extracting(ChunkDraft::sectionOrdinal).containsExactly(0, 1);
+    }
+
+    @Test
+    void keepsShortProseOfDifferentSectionsInSeparateChunks() {
+        NormDoc doc = doc("Manual",
+                section(1, "One", prose("Short lead-in.")),
+                section(1, "Two", prose("Short follow-up.")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks).extracting(ChunkDraft::sectionOrdinal).containsExactly(0, 1);
+    }
+
+    @Test
+    void keepsSectionOrdinalsStableWhenProseIsMergedAndSectionsAreSkipped() {
+        NormDoc doc = doc("Manual",
+                section(1, "First", prose("alpha")),
+                new NormSection(1, "Empty", "anchor-empty", null, null, List.of()),
+                section(1, "Third", prose("gamma")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).extracting(ChunkDraft::ordinal).containsExactly(0, 1);
+        assertThat(chunks).extracting(ChunkDraft::sectionOrdinal).containsExactly(0, 2);
+        assertThat(chunks).extracting(ChunkDraft::text).containsExactly("alpha", "gamma");
+    }
+
+    @Test
+    void doesNotMergeWhenTheCombinedProseWouldExceedTheBudget() {
+        StructureAwareChunker chunker = chunker(80);
+        ChunkDraft tiny = draft(0, 0, ChunkKind.PROSE,
+                "a".repeat(4 * 70), 1, 1, null, null);
+        ChunkDraft body = draft(1, 0, ChunkKind.PROSE,
+                "b".repeat(4 * 40), 2, 2, null, null);
+
+        assertThat(chunker.mergeTinyProse(List.of(tiny, body))).hasSize(2);
+    }
+
+    private static ChunkDraft draft(int ordinal, int sectionOrdinal, ChunkKind kind, String text,
+            int lineStart, int lineEnd, Integer pageFrom, Integer pageTo) {
+        return new ChunkDraft(ordinal, sectionOrdinal, text, TokenCounter.count(text), kind,
+                "Manual > Section", lineStart, lineEnd, pageFrom, pageTo);
+    }
+
     private static void assertLineNumbersAreMonotonic(List<ChunkDraft> chunks) {
         ChunkDraft previous = null;
         for (ChunkDraft chunk : chunks) {
