@@ -907,7 +907,7 @@ public class KbProperties {
          * Interval for evicting sessions without traffic or an open stream;
          * {@code 0} disables the sweeper, leaving sessions until process shutdown.
          */
-        private int sessionSweepSeconds = 300;
+        private int sessionSweepSeconds = 1800;
 
         public String getTransport() {
             return transport;

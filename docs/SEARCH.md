@@ -445,7 +445,7 @@ Fehlerkodtabellen-Fix, Db2-Split) und `--kb.mode=rebuild-index`
 | IBM 162, strict Substring | 162 | 0,969 | 0,845 | 86 ms |
 | Chunking-Set | 29 | **1,000** | 0,899 | 121 ms |
 | Spring 33 | 33 | **1,000** | **0,902** | 123 ms |
-| Spring Batch 22 | 22 | **1,000** | **0,854** | 91 ms |
+| Spring Batch 22 | 22 | **1,000** | **0,941** | 284 ms (Rerank) |
 | Gemischt 20 (ungefiltert) | 20 | 0,850 | 0,662 | 102 ms |
 
 **Was Runde 4 geändert hat:**
@@ -463,6 +463,12 @@ Fehlerkodtabellen-Fix, Db2-Split) und `--kb.mode=rebuild-index`
   gültiger Versionen, neues `kb_list_documents` (6 Read-only-Tools).
 - **Bekannte Verschiebung:** `cobol-de-redefines` fällt durch die Filter-/Korpusänderung
   von Rang 1 auf >10 (IBM-Recall 0,994 → 0,988); `chunk-db2-lock-modes` bleibt bei 5.
+- **Rerank:** Der Cross-Encoder ist jetzt standardmäßig **nur für `spring-batch`** an
+  (`kb.rerank.products`). Gemessen: Spring Batch 0,854 → **0,941** bei p95 284 ms;
+  IBM 0,858 → 0,843 bei p95 370 ms — deshalb bleibt IBM aus.
+- **Score-Transparenz:** Jeder Treffer liefert `score_raw` (RRF vor Boost) und
+  `score_boost`; bei IBM kann der Heading-Boost den Wert um Faktor ~15–25 anheben.
+  Innerhalb einer Query ist `score_raw` die vergleichbare Zahl.
 - **Ungefiltert:** Spring 0,967/0,662 (vorher 0,651), Spring Batch 0,909/0,675,
   gemischt 0,850/0,662. Vektor ungefiltert bleibt durch die Korpusgröße begrenzt
   (Spring 0,500/0,383).

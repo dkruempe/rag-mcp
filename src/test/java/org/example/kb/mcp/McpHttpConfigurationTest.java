@@ -28,9 +28,9 @@ class McpHttpConfigurationTest {
         runner.run(context -> {
             KbProperties.Mcp mcp = context.getBean(KbProperties.class).getMcp();
             assertThat(mcp.getKeepAliveSeconds()).isEqualTo(30);
-            assertThat(mcp.getSessionSweepSeconds()).isEqualTo(300);
+            assertThat(mcp.getSessionSweepSeconds()).isEqualTo(1800);
             assertThat(mcp.keepAliveInterval()).hasSeconds(30);
-            assertThat(mcp.sessionSweepInterval()).hasSeconds(300);
+            assertThat(mcp.sessionSweepInterval()).hasSeconds(1800);
         });
     }
 

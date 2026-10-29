@@ -271,3 +271,18 @@ Chunking 1,000/0,899 ⚠️ · Spring 1,000/0,902 ✅ · Batch 1,000/0,854 ✅ �
 
 **Offen:** Deployment; Spring-Pinning; IBM-Handbücher (JCL Reference, CICS Messages &
 Codes, DB2 Utilities).
+
+---
+
+## 10. Runde 5: Session, Scores, Deutsch, Kontext (2026-10-29)
+
+| Paket | Ergebnis |
+|---|---|
+| Session | `kb.mcp.keep-alive-seconds=30`, `session-sweep-seconds=1800`; bei 404 mit `Mcp-Session-Id` setzt ein Filter `Mcp-Session-Invalid: true` + `Retry-After: 0`; Sessions bleiben in-memory und sind nach jedem Restart ungültig (Client muss neu `initialize`). Dokumentiert in OPERATIONS.md |
+| Score | `score_raw` (RRF vor Boost) + `score_boost` pro Treffer; Root-Hinweis. IBM-Boost kann 1,8–2,3 erzeugen, Spring bleibt ~0,03 |
+| Deutsch | `looksGerman` erkennt jetzt Umlaute/ß und 17 eindeutige Nomen; „Datenbank Sperre Zeitüberschreitung" → `answerable=true` (0,5) |
+| Kontext | `kb_get_document` inkludiert bei Chunk-/Zeilen-Reads standardmäßig Nachbar-Chunks (Budget bleibt limitierend); `include_neighbors=false` für den nackten Chunk |
+| Vektor | Cross-Encoder produktscoped aktiviert: Spring Batch 0,854 → **0,941** (p95 284 ms); IBM bleibt aus (0,858 → 0,843 bei 370 ms) |
+
+**Verifikation:** 872 Tests. Live: `score=2,25 / raw=0,09 / boost=25`; deutsch `true`;
+Chunk-Read 9 statt 1 Chunk; Spring-Batch-Top-1 „Chunk-oriented Processing"; IBM unverändert.

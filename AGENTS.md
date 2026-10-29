@@ -115,16 +115,18 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - Product filters matter: `db2`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`.
   IBM products use OR BM25; IBM reranks are product-scoped. Spring Batch has its own
   heading/title anchors and BM25 weight.
-- Cross-encoder rerank is **off by default**; it is IBM/Spring-Batch-only, hybrid-only,
-  top-N-only. Enabling it raises Spring Batch MRR but adds large latency.
+- Cross-encoder rerank is **on by default for `spring-batch` only**
+  (`kb.rerank.products`), hybrid-only, top-N-only. Measured: Spring Batch MRR
+  0.854 → 0.941 at p95 284 ms; IBM 0.858 → 0.843 at p95 370 ms, so IBM stays out.
 - Fusion is weighted per scope: product-filtered `rrf-bm25-weight=1.0` (IBM/Spring Batch
   5.0), unfiltered `3.0` with `rrf-vector-weight-unscoped=0.4`. The lexical anchor only
   applies unfiltered and only when the vector branch does not corroborate the BM25 top-1.
 - `total_matches` counts hits reachable after the per-document cap and is
   window-independent; `candidate_matches` is the raw pre-cap count.
 - `product=db2` is an alias for `db2-luw` and `db2-zos`; a page that mixes both sets
-  `platform_ambiguous`. Hits carry `chunk_kind`/`section_ordinal`; `kb_search` marks
-  `snippets_are_excerpts` — parser/duplicate judgments require `kb_get_document`.
+  `platform_ambiguous`. Hits carry `chunk_kind`/`section_ordinal`/`score_raw`/
+  `score_boost`; `kb_search` marks `snippets_are_excerpts` — parser/duplicate judgments
+  require `kb_get_document`. Chunk reads include neighbours by default unless disabled.
 - `kb_search` returns `answerable`/`confidence`/`answerability_reason`; off-corpus
   questions must come back `answerable=false`. Do not replace it with a score threshold:
   BM25, RRF and Lucene's `(1+cos)/2` are not comparable. The verdict is page-bound:
@@ -142,8 +144,8 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   `--kb.eval.mode=hybrid` for the documented metrics.
 - Current baseline is in `docs/SEARCH.md` (2026-10-29, round 4, 35 371 chunks):
   IBM 162 `0.988/0.858`, strict `0.969/0.845`; chunking 29 `1.000/0.899`;
-  Spring 33 `1.000/0.902` (30 unscoped `0.967/0.662`); Spring Batch 22 `1.000/0.854`
-  (unscoped `0.909/0.675`); mixed unscoped `0.850/0.662`.
+  Spring 33 `1.000/0.902` (30 unscoped `0.967/0.662`); Spring Batch 22 `1.000/0.941`
+  with rerank (0.854 without; unscoped `0.909/0.675`); mixed unscoped `0.850/0.662`.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \

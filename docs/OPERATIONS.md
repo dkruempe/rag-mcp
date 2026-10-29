@@ -109,7 +109,7 @@ Bearer-Token auch für das neue `initialize`. Alte IDs müssen nicht aufgeräumt
 | Property | Env | Default | Bedeutung |
 |---|---|---|---|
 | `kb.mcp.keep-alive-seconds` | `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Ping-Intervall pro Session; hält gesunde, aber idle Clients im Sweep-Fenster. `0` = aus |
-| `kb.mcp.session-sweep-seconds` | `KB_MCP_SESSION_SWEEP_SECONDS` | `300` | Sessions ohne Request und ohne offenen Stream werden nach diesem Fenster verworfen. `0` = aus |
+| `kb.mcp.session-sweep-seconds` | `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Sessions ohne Request und ohne offenen Stream werden nach diesem Fenster verworfen. `0` = aus |
 
 Der Sweep ist reine Speicherhygiene; er ersetzt keinen Client-Reconnect. Bei einem 404 mit
 gesendeter `Mcp-Session-Id` setzt ein Filter zusätzlich `Mcp-Session-Invalid: true` und
