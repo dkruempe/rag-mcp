@@ -1,0 +1,92 @@
+package org.example.kb.ops;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+
+import org.example.kb.domain.IndexedChunk;
+import org.example.kb.store.ChunkRepository;
+import org.junit.jupiter.api.Test;
+
+class SuspiciousTextLintTest {
+
+    private final ChunkRepository chunks = mock(ChunkRepository.class);
+    private final SuspiciousTextLint lint = new SuspiciousTextLint(chunks);
+
+    @Test
+    void flagsFusedColumnSentence() {
+        assertThat(SuspiciousTextLint.firstMatch(
+                "The requested operation is not performed. An The en SQLCODE -911, -913, "
+                        + "or -923 is issued, and/or"))
+                .hasValueSatisfying(match ->
+                        assertThat(match.pattern()).isEqualTo("fused_function_word"));
+    }
+
+    @Test
+    void flagsDuplicatedFunctionWordAndStrayLetter() {
+        assertThat(SuspiciousTextLint.firstMatch("The lock is held in in the table space."))
+                .hasValueSatisfying(match ->
+                        assertThat(match.pattern()).isEqualTo("duplicated_function_word"));
+        assertThat(SuspiciousTextLint.firstMatch("The object x remains identified by its DBD name."))
+                .hasValueSatisfying(match ->
+                        assertThat(match.pattern()).isEqualTo("stray_letter"));
+    }
+
+    @Test
+    void ignoresCleanProseAndIdentifiers() {
+        assertThat(SuspiciousTextLint.firstMatch(
+                "The environmental descriptor manager (EDM) function did not have enough "
+                        + "storage in its pool or data space.")).isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "SQLCODE -911, -913, or -923 is issued, and/or message DSNT501I is issued."))
+                .isEmpty();
+        assertThat(SuspiciousTextLint.firstMatch(
+                "See the C language reference for the SQLCODE mapping.")).isEmpty();
+    }
+
+    @Test
+    void scanCountsSuspiciousChunksAndKeepsCitationExamples() {
+        when(chunks.findIndexableAfter(0L, SuspiciousTextLint.PAGE_SIZE)).thenReturn(List.of(
+                chunk(101L, 7L, 477, 23560,
+                        "The requested operation is not performed. An The en SQLCODE -911."),
+                chunk(102L, 7L, 478, 23600,
+                        "The lock is held in in the table space until commit."),
+                chunk(103L, 8L, 12, 340,
+                        "A clean sentence that mentions SQLCODE -904 and a table space.")));
+
+        SuspiciousTextLint.Report report = lint.scan(3, 50_000);
+
+        assertThat(report.scanned()).isEqualTo(3);
+        assertThat(report.suspicious()).isEqualTo(2);
+        assertThat(report.examples()).hasSize(2);
+        SuspiciousTextLint.Example first = report.examples().get(0);
+        assertThat(first.docId()).isEqualTo(7);
+        assertThat(first.chunkId()).isEqualTo(101);
+        assertThat(first.pageFrom()).isEqualTo(477);
+        assertThat(first.lineStart()).isEqualTo(23560);
+        assertThat(first.pattern()).isEqualTo("fused_function_word");
+        assertThat(first.snippet()).contains("An The en SQLCODE");
+    }
+
+    @Test
+    void scanStopsAtTheChunkBound() {
+        when(chunks.findIndexableAfter(0L, SuspiciousTextLint.PAGE_SIZE)).thenReturn(List.of(
+                chunk(201L, 1L, null, 10, "The object x remains identified by its DBD name."),
+                chunk(202L, 1L, null, 20, "The object y remains identified by its DBD name.")));
+
+        SuspiciousTextLint.Report report = lint.scan(3, 1);
+
+        assertThat(report.scanned()).isEqualTo(1);
+        assertThat(report.suspicious()).isEqualTo(1);
+        assertThat(report.examples()).hasSize(1);
+    }
+
+    private static IndexedChunk chunk(long chunkId, long docId, Integer page, int line,
+            String body) {
+        return new IndexedChunk(chunkId, "hash-" + chunkId, docId, "uri", "title", "heading",
+                body, "db2", "12", "PDF", "TEST", "en", 0, line, line + 5,
+                null, null, page, page);
+    }
+}

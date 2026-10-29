@@ -23,6 +23,7 @@ import org.example.kb.ingest.preflight.PreflightService;
 import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.ops.BackupService;
 import org.example.kb.ops.SnapshotService;
+import org.example.kb.ops.SuspiciousTextLint;
 import org.example.kb.progress.BatchProgressServer;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
@@ -49,10 +50,11 @@ class ModeRunnerTest {
     private final SkippedItemRepository skippedItems = mock(SkippedItemRepository.class);
     private final PreflightService preflight = mock(PreflightService.class);
     private final BatchProgressServer progressServer = mock(BatchProgressServer.class);
+    private final SuspiciousTextLint textLint = mock(SuspiciousTextLint.class);
 
     private final ModeRunner runner = new ModeRunner(jobLauncher, ingestJob, properties, maintenance,
             backupService, snapshotService, evalRunner, runtimeStatus, sources, documents,
-            skippedItems, preflight, progressServer);
+            skippedItems, preflight, progressServer, textLint);
 
     @Test
     void retryFailedWithoutSourceResetsAllSources() {
@@ -138,10 +140,13 @@ class ModeRunnerTest {
     void doctorPrunesTheEmbeddingCache() {
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "none", Map.of()));
+        when(textLint.scan(anyInt(), anyInt()))
+                .thenReturn(new SuspiciousTextLint.Report(0, 0, 0, List.of()));
 
         assertThat(runner.run("doctor")).isZero();
 
         verify(maintenance).pruneEmbeddingCache();
+        verify(textLint).scan(3, 50_000);
     }
 
     private static PreflightReport reportWithoutCandidates() {

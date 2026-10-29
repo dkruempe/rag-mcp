@@ -1,0 +1,157 @@
+package org.example.kb.ops;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.example.kb.domain.IndexedChunk;
+import org.example.kb.ingest.parse.TextNormalizer;
+import org.example.kb.store.ChunkRepository;
+import org.springframework.stereotype.Service;
+
+/**
+ * Read-only lint for parser damage in stored chunks.
+ *
+ * <p>Column-fusion bugs do not fail ingestion: the text is valid UTF-8 and the
+ * chunk still has a heading and a page. They surface only as odd sentences such
+ * as {@code "An The en SQLCODE -911 ..."} (Db2 z/OS codes book, page 477). This
+ * lint scans the chunk table for a few high-signal patterns and reports count
+ * and examples, so {@code --kb.mode=doctor} can make new parser regressions
+ * visible without touching the index or the database.</p>
+ *
+ * <p>Deliberately conservative and bounded: it reads at most
+ * {@code maxChunks} rows through the existing repository paging, never writes,
+ * and only keeps the first {@code maxExamples} hits. Patterns are hints, not
+ * proof; a match needs a look at the cited chunk.</p>
+ */
+@Service
+public class SuspiciousTextLint {
+
+    /** Rows fetched per repository round trip. */
+    static final int PAGE_SIZE = 1000;
+
+    /** Context characters kept around a match in the example snippet. */
+    private static final int SNIPPET_RADIUS = 60;
+
+    /**
+     * A function word, a short token and an orphaned {@code en}: the shape a
+     * right-column paragraph takes when its first word was detached.
+     */
+    static final Pattern FUSED_FUNCTION_WORD = Pattern.compile(
+            "\\b(?:An|The|A)\\s+[A-Za-z]{1,5}\\s+en\\b");
+
+    /** Adjacent duplicate function words: {@code "the the"}, {@code "of of"}. */
+    static final Pattern DUPLICATED_FUNCTION_WORD = Pattern.compile(
+            "(?i)\\b(the|a|an|of|to|in|on|at|is|are|was|were|and|or|for|with|by|as|be|it"
+                    + "|this|that)\\s+\\1\\b");
+
+    /** A lone lowercase letter embedded between ordinary words: {@code "the x of"}. */
+    static final Pattern STRAY_LETTER = Pattern.compile(
+            "\\b[a-z]{3,}\\s[b-hj-z]\\s[a-z]{3,}\\b");
+
+    private final ChunkRepository chunks;
+
+    public SuspiciousTextLint(ChunkRepository chunks) {
+        this.chunks = chunks;
+    }
+
+    /**
+     * Scans the active chunk table.
+     *
+     * @param maxExamples maximum examples to keep, clamped to 0..20
+     * @param maxChunks   maximum chunks to read, clamped to 1..200000
+     */
+    public Report scan(int maxExamples, int maxChunks) {
+        int exampleLimit = Math.max(0, Math.min(20, maxExamples));
+        int limit = Math.max(1, Math.min(200_000, maxChunks));
+        long started = System.nanoTime();
+        long scanned = 0;
+        long suspicious = 0;
+        List<Example> examples = new ArrayList<>();
+
+        long after = 0;
+        while (scanned < limit) {
+            List<IndexedChunk> page = chunks.findIndexableAfter(after, PAGE_SIZE);
+            if (page.isEmpty()) {
+                break;
+            }
+            for (IndexedChunk chunk : page) {
+                if (scanned >= limit) {
+                    break;
+                }
+                after = chunk.chunkId();
+                scanned++;
+                Optional<Match> match = firstMatch(chunk.body());
+                if (match.isEmpty()) {
+                    continue;
+                }
+                suspicious++;
+                if (examples.size() < exampleLimit) {
+                    examples.add(new Example(
+                            chunk.docId(),
+                            chunk.chunkId(),
+                            chunk.pageFrom(),
+                            chunk.lineStart(),
+                            match.get().pattern(),
+                            snippet(chunk.body(), match.get())));
+                }
+            }
+        }
+        long elapsedMs = (System.nanoTime() - started) / 1_000_000L;
+        return new Report(scanned, suspicious, elapsedMs, examples);
+    }
+
+    /** @return the first matching hint for {@code text}, if any */
+    static Optional<Match> firstMatch(String text) {
+        if (text == null || text.isBlank()) {
+            return Optional.empty();
+        }
+        Matcher fused = FUSED_FUNCTION_WORD.matcher(text);
+        if (fused.find()) {
+            return Optional.of(new Match("fused_function_word", fused.start(), fused.end()));
+        }
+        Matcher duplicated = DUPLICATED_FUNCTION_WORD.matcher(text);
+        if (duplicated.find()) {
+            return Optional.of(new Match("duplicated_function_word",
+                    duplicated.start(), duplicated.end()));
+        }
+        Matcher stray = STRAY_LETTER.matcher(text);
+        if (stray.find()) {
+            return Optional.of(new Match("stray_letter", stray.start(), stray.end()));
+        }
+        return Optional.empty();
+    }
+
+    private static String snippet(String body, Match match) {
+        int from = Math.max(0, match.start() - SNIPPET_RADIUS);
+        int to = Math.min(body.length(), match.end() + SNIPPET_RADIUS);
+        String value = TextNormalizer.normalizeProse(body.substring(from, to));
+        return (from > 0 ? "..." : "") + value + (to < body.length() ? "..." : "");
+    }
+
+    record Match(String pattern, int start, int end) {
+    }
+
+    /**
+     * One citation-shaped hit. {@code pageFrom} is {@code null} for sources
+     * without page metadata; {@code lineStart} is always present.
+     */
+    public record Example(long docId, long chunkId, Integer pageFrom, int lineStart,
+            String pattern, String snippet) {
+    }
+
+    /**
+     * @param scanned     chunks read
+     * @param suspicious  chunks with at least one hint
+     * @param elapsedMs   wall-clock duration of the scan
+     * @param examples    first hits, at most the requested number
+     */
+    public record Report(long scanned, long suspicious, long elapsedMs, List<Example> examples) {
+
+        public Report {
+            examples = examples == null ? List.of() : List.copyOf(examples);
+        }
+    }
+}

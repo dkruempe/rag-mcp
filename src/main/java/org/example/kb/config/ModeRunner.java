@@ -16,6 +16,7 @@ import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.BackupService;
 import org.example.kb.ops.SnapshotService;
+import org.example.kb.ops.SuspiciousTextLint;
 import org.example.kb.progress.BatchProgressServer;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
@@ -51,6 +52,7 @@ public class ModeRunner {
     private final SkippedItemRepository skippedItems;
     private final PreflightService preflight;
     private final BatchProgressServer progressServer;
+    private final SuspiciousTextLint textLint;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
@@ -58,7 +60,8 @@ public class ModeRunner {
             SnapshotService snapshots, EvalRunner evalRunner, RuntimeStatusService runtimeStatus,
             SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
-            PreflightService preflight, BatchProgressServer progressServer) {
+            PreflightService preflight, BatchProgressServer progressServer,
+            SuspiciousTextLint textLint) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.properties = properties;
@@ -72,6 +75,7 @@ public class ModeRunner {
         this.skippedItems = skippedItems;
         this.preflight = preflight;
         this.progressServer = progressServer;
+        this.textLint = textLint;
     }
 
     public int run(String mode) {
@@ -160,6 +164,7 @@ public class ModeRunner {
         if (doctor) {
             System.out.println("Doctor hints:");
             doctorHints(status).forEach(hint -> System.out.println("  - " + hint));
+            printTextLint();
         }
         return switch (status.status()) {
             case READY -> 0;
@@ -186,6 +191,36 @@ public class ModeRunner {
                     "Inspect " + logs + "/derby.log and " + logs + "/kb.log.",
                     "After Derby is reachable, run --kb.mode=rebuild-index if Lucene is the failing store.");
         };
+    }
+
+    /**
+     * Read-only parser-damage lint. Runs only in {@code doctor}, never inside
+     * the shared health view, so {@code kb_health} and the actuator stay
+     * unchanged.
+     */
+    private void printTextLint() {
+        if (!properties.getDoctor().isTextLintEnabled()) {
+            System.out.println("  suspicious_text_chunks: skipped "
+                    + "(kb.doctor.text-lint-enabled=false)");
+            return;
+        }
+        SuspiciousTextLint.Report report = textLint.scan(
+                properties.getDoctor().getTextLintExamples(),
+                properties.getDoctor().getTextLintMaxChunks());
+        System.out.println("Text lint (read-only):");
+        System.out.println("  suspicious_text_chunks: " + report.suspicious()
+                + " of " + report.scanned() + " scanned (" + report.elapsedMs() + " ms)");
+        for (SuspiciousTextLint.Example example : report.examples()) {
+            StringBuilder line = new StringBuilder("  - doc ").append(example.docId())
+                    .append(" chunk ").append(example.chunkId());
+            if (example.pageFrom() != null) {
+                line.append(" page ").append(example.pageFrom());
+            }
+            line.append(" line ").append(example.lineStart())
+                    .append(" [").append(example.pattern()).append("]: ")
+                    .append(example.snippet());
+            System.out.println(line);
+        }
     }
 
     private int runBatch() throws Exception {

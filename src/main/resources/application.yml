@@ -138,6 +138,14 @@ kb:
     # 0 disables it. Example: --kb.progress-port=8081
     port: ${KB_PROGRESS_PORT:0}
     bind: ${KB_PROGRESS_BIND:127.0.0.1}
+  doctor:
+    # Read-only parser-damage lint in --kb.mode=doctor. It scans stored chunks
+    # for column fusion and similar text damage; it never writes to Derby/Lucene.
+    text-lint-enabled: ${KB_DOCTOR_TEXT_LINT:true}
+    # Citation-shaped examples kept for the report (clamped to 0..20).
+    text-lint-examples: ${KB_DOCTOR_TEXT_LINT_EXAMPLES:3}
+    # Upper bound on scanned chunks so doctor stays bounded on large corpora.
+    text-lint-max-chunks: ${KB_DOCTOR_TEXT_LINT_MAX_CHUNKS:50000}
   mcp:
     transport: ${KB_MCP_TRANSPORT:streamable-http}
     host: ${KB_MCP_HOST:127.0.0.1}

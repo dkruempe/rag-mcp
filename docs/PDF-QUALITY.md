@@ -417,3 +417,119 @@ mit durchgehendem Zeilenbereich zitiert.
 weiterhin als PROSE klassifiziert; der Merger hilft nur bei bereits erkannten
 TABLE-Blöcken. Exakte Tabellenseiten stehen noch nicht am `NormBlock.Table`;
 Zitate nutzen den Zeilenbereich und die Section-/Chunk-Seitenspanne.
+
+## Spaltenfusion Seite 477 (`db2z_12_codesbook.pdf`, 2026-10-29)
+
+**Befund:** Chunk 378854 (normalisierte Zeilen 23548–23578) enthielt
+`... The requested operation is not performed. An The en SQLCODE -911, -913, or -923 is issued ...`.
+`An The en` ist kein Satz, sondern interleavter Text aus zwei Spalten.
+
+### Ursache
+
+Seite 477 ist eine echte Zweispalterseite. Die rechte Spalte beginnt an zwei
+x-Positionen: Aufzählungspunkte und ein Absatz starten bei **x ≈ 312**, die
+meisten Absätze sind auf **x ≈ 342** eingerückt. Die alte
+`detectColumnGutter`-Heuristik nahm den **häufigsten** mittigen Zeilenstart und
+wählte damit 342 – also eine Einrückung *innerhalb* der rechten Spalte, nicht den
+Gutter zwischen den Spalten (x ≈ 297–312).
+
+Der Absatz `The environmental descriptor manager (EDM) function ...` beginnt bei
+x = 312. Seine Glyphen grenzen bei x ≈ 342 zwischen `en` und `vironmental`
+(ohne dass eine Glyphe den Schnitt kreuzt). Mit Gutter 342 zerlegte
+`columnLines` die Zeile in `The en` (linke Spalte) und
+`vironmental descriptor manager ...` (rechte Spalte). `The en` wurde zwischen
+den linken Zeilen `... is not performed. An` und `SQLCODE -911, ...` ausgegeben
+und beim Zusammenfügen zum Satz `An The en SQLCODE ...`.
+
+Kein Fall für `PdfTableMerger`: Auf der Seite gibt es keinen TABLE-Block; der
+Merger läuft nur auf bereits erkannten Tabellen. Es lag auch keine Tabelle in
+einer Spalte vor. Die Ursache ist ausschließlich die Gutter-Position.
+
+### Fix
+
+`PdfLayoutExtractor.detectColumnGutter` bewertet jetzt **Kandidatenstarts nach
+dem Korridor links von ihnen**, nicht nach ihrer Häufigkeit:
+
+- Die Glyphenabdeckung der Seite wird mit 0,5 pt Auflösung horizontal
+  aufgetragen (`COLUMN_COVERAGE_STEP`). Whitespace-Glyphen zählen nicht als Tinte.
+- Ein Kandidat ist nur gültig, wenn links von ihm ein mindestens
+  `MIN_COLUMN_GUTTER_WIDTH` (6 pt) breiter glyphfreier Korridor liegt. Ein
+  normales Wortzwischenraum (≈ 2,5–4 pt) und eine Einrückung innerhalb der
+  Spalte (dort steht die eigene Spaltentinte) fallen damit heraus.
+- Die bisherigen Schutzgates bleiben: mindestens `MIN_COLUMN_STARTS` Zeilen
+  links, mindestens zwei zeilenbreite Bänder, die den Gutter kreuzen. Dadurch
+  werden Tabellenspalten weiterhin nicht als Seitenkolonnen gelesen.
+- Bei gleichem Korridor gewinnt der häufigere, dann der linkere Start.
+
+Das ist eine allgemeine Regel, kein Seiten-Sonderfall: Jede Spalte, deren
+Absätze eingerückt sind, wird jetzt an ihrem ersten (linkesten) Start getrennt.
+
+### Tests
+
+- Synthetischer Fixture-Test
+  `keepsIndentedRightColumnParagraphOutOfTheLeftColumn`: rechte Spalte mit
+  Aufzählungsstarts bei 312, eingerückten Absätzen bei 343,2 und einem
+  Glyphenschnitt `The en|vironmental` genau auf der Einrückung. Der alte Code
+  erzeugt `The en` + `vironmental ...`; der neue Code eine intakte Zeile.
+- Echter PDF-Test
+  `keepsIndentedRightColumnParagraphOnRealCodesbookPage` (übersprungen, wenn
+  `data/ibm/zos/db2z_12_codesbook.pdf` fehlt): extrahiert nur Seite 477 und
+  prüft, dass `An The en` fehlt und der EDM-Absatz intakt ist.
+- `PdfLayoutExtractorTest`/`PdfTableMergerTest`/`PdfDocumentParserTest` bleiben
+  unverändert grün (auch mit vorhandenem `data/`).
+
+### Korpus-Lint in `--kb.mode=doctor`
+
+`SuspiciousTextLint` scannt die aktiven Chunks über die bestehende
+`ChunkRepository`-Paginierung (keine Schemaänderung, kein Schreiben) und meldet:
+
+```
+Text lint (read-only):
+  suspicious_text_chunks: 0 of 27497 scanned (… ms)
+```
+
+Bei Treffern folgen bis zu drei Beispiele mit Doc-ID, Chunk-ID, Seite,
+Zeilenbereich, Muster und Textausschnitt. Muster:
+
+| Muster | Beispiel |
+|---|---|
+| `fused_function_word` | `\b(An|The|A)\s+[A-Za-z]{1,5}\s+en\b` → `An The en` |
+| `duplicated_function_word` | `the the`, `in in`, `of of` |
+| `stray_letter` | einzelner Kleinbuchstabe zwischen Wörtern: `the x of` |
+
+Der Scan ist auf `kb.doctor.text-lint-max-chunks` (Default 50 000) begrenzt,
+behält höchstens `kb.doctor.text-lint-examples` (Default 3) Beispiele und lässt
+sich mit `kb.doctor.text-lint-enabled=false` (oder
+`--kb.doctor.text-lint-enabled=false`) abschalten. Er läuft nur im CLI-Doctor,
+nicht in `kb_health`, Actuator oder einem MCP-Tool. Treffer ändern den Exit-Code
+nicht; sie sind ein Hinweis zum Nachlesen, kein Beweis.
+
+### Re-Ingest und Verifikation
+
+Der Fix ändert den Parser. **`--kb.mode=rebuild-index` reicht nicht**, weil es
+gespeicherte Chunks wiederverwendet. Pflicht:
+
+```bash
+# serve vorher stoppen (ein Prozess pro KB_HOME)
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
+```
+
+Der Doctor-Lauf muss `suspicious_text_chunks: 0` (oder dokumentierte Restfälle)
+melden. Seite 477 ohne Datenbank prüfen – im Main-Checkout mit vorhandenem
+`data/`:
+
+```bash
+mvn -B -ntp -Dtest='PdfLayoutExtractorTest#keepsIndentedRightColumnParagraphOnRealCodesbookPage' test
+```
+
+Erwartung: 1 Test, 0 Fehler; der Test schlägt mit dem alten Extraktor fehl
+(`The en`/`vironmental` statt einer Zeile, `An The en` im Block).
+
+Danach die Chunking- und IBM-Eval wie in §10.4 fahren; die Akzeptanz aus
+[MCP-TRUST-PLAN.md](MCP-TRUST-PLAN.md) Paket A2 verlangt Chunking ≥ 1,000/0,909.

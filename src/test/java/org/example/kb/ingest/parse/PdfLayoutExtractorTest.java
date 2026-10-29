@@ -358,6 +358,98 @@ class PdfLayoutExtractorTest {
     }
 
     @Test
+    void keepsIndentedRightColumnParagraphOutOfTheLeftColumn() throws IOException {
+        // Reproduces the page-477 pattern: the right column indents most of its
+        // paragraphs to x=343.2, while bullets and one paragraph start at x=312.
+        // Picking the most frequent start (343.2) splits "The environmental ..."
+        // into "The en" + "vironmental ..." and detaches part of the line from
+        // the left column's flow.
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 760,
+                    "The requested operation is not performed. An");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 742,
+                    "SQLCODE -911, -913, or -923 is issued, and/or");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 724,
+                    "message DSNT501I is issued.");
+
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 706,
+                    "\u2022 SVC dump (or system dump), taken to SYS1.DUMPxx");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 688,
+                    "\u2022 A listing of the SYS1.LOGREC data set, obtained by");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 670,
+                    "\u2022 Listing of the IRLM procedure.");
+
+            // The right column continues "environmental" at its indent. The
+            // glyph boundary sits exactly on the indent, so a gutter placed at
+            // the indent detaches "The en" without any glyph crossing the cut.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 312, 652, "The en");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 652,
+                    "vironmental descriptor manager (EDM) function");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 634,
+                    "of the data manager subcomponent did not have");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 616,
+                    "enough storage in its pool or data space to");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 598,
+                    "retrieve the object. The object is either");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 580,
+                    "a database descriptor (DBD) or a skeleton");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 562,
+                    "cursor table (SKCT).");
+
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 520,
+                    "LEFT merged line one.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 520,
+                    "RIGHT merged line one.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 502,
+                    "LEFT merged line two.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 343.2f, 502,
+                    "RIGHT merged line two.");
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(lines).extracting(PdfLine::text)
+                .contains("The environmental descriptor manager (EDM) function")
+                .contains("\u2022 SVC dump (or system dump), taken to SYS1.DUMPxx")
+                .noneMatch(text -> text.startsWith("vironmental"))
+                .noneMatch(text -> text.equals("The en"))
+                .noneMatch(text -> text.equals("\u2022 SVC"));
+        assertThat(blocks).extracting(PdfBlock::text)
+                .noneMatch(text -> text.contains("The en "))
+                .anyMatch(text -> text.contains(
+                        "The environmental descriptor manager (EDM) function"));
+    }
+
+    @Test
+    void keepsIndentedRightColumnParagraphOnRealCodesbookPage() throws IOException {
+        Path realPdf = Path.of("data/ibm/zos/db2z_12_codesbook.pdf");
+        assumeTrue(Files.isRegularFile(realPdf),
+                "Db2 z/OS codes book PDF not available");
+
+        // Page 477 fused "An" from the left column with "The en" from the
+        // right column; chunk 378854 contained "An The en SQLCODE -911 ...".
+        List<PdfPage> pages;
+        try (PDDocument document = Loader.loadPDF(realPdf.toFile())) {
+            pages = extractor.extract(document, 477, 477);
+        }
+
+        assertThat(pages).hasSize(1);
+        List<PdfLine> lines = pages.get(0).lines();
+        assertThat(lines).extracting(PdfLine::text)
+                .anyMatch(text -> text.contains(
+                        "The environmental descriptor manager (EDM) function"))
+                .noneMatch(text -> text.startsWith("vironmental"))
+                .noneMatch(text -> text.equals("The en"));
+
+        List<PdfBlock> blocks = extractor.classify(pages);
+        assertThat(blocks).extracting(PdfBlock::text)
+                .noneMatch(text -> text.contains("An The en"))
+                .anyMatch(text -> text.contains(
+                        "The environmental descriptor manager (EDM) function"));
+    }
+
+    @Test
     void extractsLockTablePageFromRealPdf() throws IOException {
         Path realPdf = Path.of("data/ibm/db2/db2_sql_reference_115.pdf");
         assumeTrue(Files.isRegularFile(realPdf), "IBM Db2 SQL Reference PDF not available");

@@ -108,6 +108,15 @@ public final class PdfLayoutExtractor {
     /** Lines must end/start this far from the gutter to count as column evidence. */
     private static final float COLUMN_GUTTER_MARGIN = 8.0f;
 
+    /**
+     * A column start must be preceded by at least this much glyph-free space.
+     * A normal word space is smaller; an indent inside a column is not.
+     */
+    private static final float MIN_COLUMN_GUTTER_WIDTH = 6.0f;
+
+    /** Resolution of the horizontal glyph-coverage scan used for the gutter. */
+    private static final float COLUMN_COVERAGE_STEP = 0.5f;
+
     /** Wider runs of spaces are treated as a cell boundary. */
     private static final Pattern CELL_SEPARATOR = Pattern.compile("\\s{2,}");
 
@@ -312,7 +321,7 @@ public final class PdfLayoutExtractor {
                 provisional.add(line);
             }
         }
-        Float gutter = detectColumnGutter(provisional);
+        Float gutter = detectColumnGutter(provisional, positions);
         if (gutter == null) {
             return List.copyOf(provisional);
         }
@@ -354,15 +363,27 @@ public final class PdfLayoutExtractor {
     }
 
     /**
-     * Detects the vertical gutter of a two-column page from repeated line
-     * starts in the middle of the content area. A single table row is always
-     * reconstructed as one line, so repeated mid-page starts only come from a
-     * genuinely separate column.
+     * Detects the left edge of the second column of a two-column page.
      *
+     * <p>A repeated mid-page line start alone is not enough: IBM error-code
+     * pages indent right-column paragraphs to a second level, so the most
+     * frequent start can be an indent <em>inside</em> the right column rather
+     * than the column itself. Splitting there cuts the first words off a
+     * right-column line and interleaves them with the left column, which is how
+     * {@code "An The en SQLCODE -911 ..."} was produced on page 477 of the
+     * Db2 z/OS codes book.</p>
+     *
+     * <p>The gutter is therefore the mid-page column start that is preceded by
+     * the widest glyph-free corridor. The usual evidence guards still apply: a
+     * real page gutter has content on both sides and at least two full-width
+     * lines that cross it, while a table in one column has neither.</p>
+     *
+     * @param lines     provisional single-line rows of the page
+     * @param positions glyphs of the page, used for the horizontal coverage
      * @return gutter x position, or {@code null} for single-column pages
      */
-    private static Float detectColumnGutter(List<PdfLine> lines) {
-        if (lines == null || lines.size() < MIN_COLUMN_STARTS * 2) {
+    private static Float detectColumnGutter(List<PdfLine> lines, List<TextPosition> positions) {
+        if (lines == null || lines.size() < MIN_COLUMN_STARTS * 2 || positions == null) {
             return null;
         }
         float left = Float.MAX_VALUE;
@@ -376,9 +397,11 @@ public final class PdfLayoutExtractor {
             return null;
         }
 
+        boolean[] covered = glyphCoverage(positions, left, right);
         float from = left + span * COLUMN_MARGIN_FRACTION;
         float to = left + span * (1f - COLUMN_MARGIN_FRACTION);
         float bestX = 0f;
+        float bestGap = -1f;
         int bestCount = 0;
         for (PdfLine candidate : lines) {
             float x = candidate.x();
@@ -391,30 +414,83 @@ public final class PdfLayoutExtractor {
                     count++;
                 }
             }
-            if (count > bestCount || (count == bestCount && x < bestX)) {
-                bestCount = count;
-                bestX = x;
+            if (count < MIN_COLUMN_STARTS) {
+                continue;
             }
-        }
-        if (bestCount < MIN_COLUMN_STARTS) {
-            return null;
-        }
+            float gap = emptyRunLeft(covered, left, x);
+            if (gap < MIN_COLUMN_GUTTER_WIDTH) {
+                continue;
+            }
 
-        int leftOnly = 0;
-        int crossing = 0;
-        for (PdfLine line : lines) {
-            float end = line.x() + line.width();
-            if (end < bestX - COLUMN_GUTTER_MARGIN) {
-                leftOnly++;
-            } else if (line.x() < bestX - COLUMN_GUTTER_MARGIN
-                    && end > bestX + COLUMN_GUTTER_MARGIN) {
-                crossing++;
+            int leftOnly = 0;
+            int crossing = 0;
+            for (PdfLine line : lines) {
+                float end = line.x() + line.width();
+                if (end < x - COLUMN_GUTTER_MARGIN) {
+                    leftOnly++;
+                } else if (line.x() < x - COLUMN_GUTTER_MARGIN
+                        && end > x + COLUMN_GUTTER_MARGIN) {
+                    crossing++;
+                }
+            }
+            if (leftOnly < MIN_COLUMN_STARTS || crossing < 2) {
+                continue;
+            }
+            // The widest corridor wins, not the most frequent indent. Ties go
+            // to the more frequent start, then to the leftmost one.
+            if (gap > bestGap + 0.01f
+                    || (Math.abs(gap - bestGap) <= 0.01f && count > bestCount)
+                    || (Math.abs(gap - bestGap) <= 0.01f && count == bestCount && x < bestX)) {
+                bestGap = gap;
+                bestX = x;
+                bestCount = count;
             }
         }
-        if (leftOnly < MIN_COLUMN_STARTS || crossing < 2) {
-            return null;
+        return bestGap >= MIN_COLUMN_GUTTER_WIDTH ? bestX : null;
+    }
+
+    /**
+     * Rasterises the horizontal glyph coverage of a page. Whitespace glyphs do
+     * not mark a column; only visible ink closes a corridor.
+     */
+    private static boolean[] glyphCoverage(List<TextPosition> positions, float left, float right) {
+        int bins = Math.max(1, (int) Math.ceil((right - left) / COLUMN_COVERAGE_STEP) + 1);
+        boolean[] covered = new boolean[bins];
+        for (TextPosition glyph : positions) {
+            if (glyph == null) {
+                continue;
+            }
+            String unicode = glyph.getUnicode();
+            if (unicode == null || unicode.isBlank()) {
+                continue;
+            }
+            double start = glyph.getXDirAdj();
+            double end = start + Math.max(0, glyph.getWidthDirAdj());
+            int from = bin(start, left, bins);
+            int to = bin(end, left, bins);
+            for (int i = from; i <= to; i++) {
+                covered[i] = true;
+            }
         }
-        return bestX;
+        return covered;
+    }
+
+    private static int bin(double x, float left, int bins) {
+        int index = (int) Math.floor((x - left) / COLUMN_COVERAGE_STEP);
+        return Math.max(0, Math.min(bins - 1, index));
+    }
+
+    /**
+     * Width of the glyph-free corridor immediately to the left of {@code x}.
+     * Glyphs that start at {@code x} belong to the column and are ignored.
+     */
+    private static float emptyRunLeft(boolean[] covered, float left, float x) {
+        int index = (int) Math.floor((x - left) / COLUMN_COVERAGE_STEP) - 1;
+        while (index >= 0 && !covered[index]) {
+            index--;
+        }
+        float corridorStart = index < 0 ? left : left + (index + 1) * COLUMN_COVERAGE_STEP;
+        return x - corridorStart;
     }
 
     /**

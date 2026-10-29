@@ -30,6 +30,7 @@ public class KbProperties {
     private Eval eval = new Eval();
     private Preflight preflight = new Preflight();
     private Progress progress = new Progress();
+    private Doctor doctor = new Doctor();
     private List<SourceDefinition> sources = new ArrayList<>();
 
     public String getHome() {
@@ -174,6 +175,14 @@ public class KbProperties {
 
     public void setProgress(Progress progress) {
         this.progress = progress;
+    }
+
+    public Doctor getDoctor() {
+        return doctor;
+    }
+
+    public void setDoctor(Doctor doctor) {
+        this.doctor = doctor;
     }
 
     /**
@@ -1084,6 +1093,40 @@ public class KbProperties {
 
         public void setPreviewChunks(int previewChunks) {
             this.previewChunks = previewChunks;
+        }
+    }
+
+    /**
+     * Read-only text lint shown by {@code --kb.mode=doctor}. It scans the chunk
+     * table for parser damage such as column fusion; it never writes.
+     */
+    public static class Doctor {
+        private boolean textLintEnabled = true;
+        private int textLintExamples = 3;
+        private int textLintMaxChunks = 50_000;
+
+        public boolean isTextLintEnabled() {
+            return textLintEnabled;
+        }
+
+        public void setTextLintEnabled(boolean textLintEnabled) {
+            this.textLintEnabled = textLintEnabled;
+        }
+
+        public int getTextLintExamples() {
+            return textLintExamples;
+        }
+
+        public void setTextLintExamples(int textLintExamples) {
+            this.textLintExamples = textLintExamples;
+        }
+
+        public int getTextLintMaxChunks() {
+            return textLintMaxChunks;
+        }
+
+        public void setTextLintMaxChunks(int textLintMaxChunks) {
+            this.textLintMaxChunks = textLintMaxChunks;
         }
     }
 
