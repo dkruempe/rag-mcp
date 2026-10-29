@@ -191,7 +191,7 @@ class EmbeddingServiceQueryCacheTest {
             RecordingModel model = new RecordingModel();
             EmbeddingService embeddings = service(model, 4);
             SearchService search = searchService(index, embeddings);
-            SearchRequest request = new SearchRequest("lock table", 5, "hybrid", "db2",
+            SearchRequest request = new SearchRequest("lock table", 5, "hybrid", "db2-luw",
                     null, null, 200);
 
             SearchResult first = search.search(request);
@@ -228,7 +228,7 @@ class EmbeddingServiceQueryCacheTest {
     private static IndexedChunk chunk(long chunkId, long docId, String title, String heading,
             String body, float[] vector) {
         return new IndexedChunk(chunkId, "hash-" + chunkId, docId,
-                "https://example.test/" + docId, title, heading, body, "db2", "11.5",
+                "https://example.test/" + docId, title, heading, body, "db2-luw", "11.5",
                 "PUBLIC_WEB", "APACHE2", "en", 0, 1, 2, vector);
     }
 

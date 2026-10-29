@@ -324,8 +324,11 @@ public class KbToolCatalog {
                 .title("Read a knowledge base document")
                 .description("""
                         Return stored document text with section headings, chunk ids and line ranges.
+                        A chunk read returns the COMPLETE stored text of that chunk; it is the basis
+                        for any judgment about parser quality, duplication or chunk content. Search
+                        snippets are only excerpts and must not be used for those claims. %s
                         Pass chunk_id (or lines) from a kb_search hit to get the exact passage behind a
-                        citation, even when it sits far beyond the token budget. %s
+                        citation, even when it sits far beyond the token budget.
                         The response always states whether the text was truncated. Section reads name
                         the next section (next_section_ordinal); chunk reads with include_neighbors
                         name the next chunk (next_chunk_id) when the budget cut the window — continue
