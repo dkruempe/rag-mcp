@@ -9,6 +9,7 @@ import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.embed.EmbeddingService;
+import org.example.kb.index.IdentifierExtractor;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.index.SearchOutcome;
 import org.example.kb.ops.KbMetrics;
@@ -22,6 +23,9 @@ import org.springframework.stereotype.Service;
 public class SearchService {
 
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
+
+    /** Caller-facing mode that picks keyword for identifiers and hybrid otherwise. */
+    public static final String MODE_AUTO = "auto";
 
     private final SearchIndex index;
     private final EmbeddingService embeddings;
@@ -41,7 +45,13 @@ public class SearchService {
         this.metrics = metrics;
     }
 
-    public SearchResult search(SearchRequest request) {
+    public SearchResult search(SearchRequest original) {
+        // auto is a caller-facing convenience, not an index mode: an exact
+        // identifier wants BM25 (the identifier field is what makes it exact),
+        // a natural-language question wants the hybrid branch. Resolving here
+        // keeps the requested value in the response and the resolved one in
+        // retrieval.
+        SearchRequest request = resolveAutoMode(original);
         long start = System.nanoTime();
         String expanded = request.expand()
                 ? expander.expand(request.query(), request.product())
@@ -119,6 +129,24 @@ public class SearchService {
                 verdict.confidence(),
                 verdict.answerable(),
                 verdict.reason());
+    }
+
+    /**
+     * {@code auto} becomes {@code keyword} when the query names a technical
+     * identifier (SQLCODE, message id, EXEC CICS command, dotted key) and
+     * {@code hybrid} otherwise. Every explicit mode is passed through untouched.
+     */
+    private static SearchRequest resolveAutoMode(SearchRequest request) {
+        String mode = request.mode();
+        if (mode == null || !MODE_AUTO.equals(mode.strip().toLowerCase(Locale.ROOT))) {
+            return request;
+        }
+        String resolved = IdentifierExtractor.extractQuery(request.query()).isEmpty()
+                ? "hybrid"
+                : "keyword";
+        return new SearchRequest(request.query(), request.topK(), resolved, request.product(),
+                request.lang(), request.licenseTag(), request.maxSnippetTokens(), request.offset(),
+                request.version(), request.expand());
     }
 
     private static boolean needsVector(String mode) {

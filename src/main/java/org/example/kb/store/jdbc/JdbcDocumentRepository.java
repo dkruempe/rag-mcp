@@ -424,6 +424,20 @@ public class JdbcDocumentRepository implements DocumentRepository {
     }
 
     @Override
+    public List<String> findVersionsByProduct(String product) {
+        return jdbc.sql("""
+                SELECT DISTINCT product_ver FROM document
+                WHERE status = 'ACTIVE' AND LOWER(product) = :product
+                  AND product_ver IS NOT NULL AND TRIM(product_ver) <> ''
+                ORDER BY product_ver
+                """)
+                .param("product",
+                        product == null ? "" : product.strip().toLowerCase(java.util.Locale.ROOT))
+                .query(String.class)
+                .list();
+    }
+
+    @Override
     public Map<Long, List<String>> findVersionsBySource() {
         Map<Long, List<String>> versions = new LinkedHashMap<>();
         jdbc.sql("""

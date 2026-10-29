@@ -354,7 +354,7 @@ class KbToolCatalogContractTest {
         Map<String, Object> structured = structured(result);
         assertThat(structured.get("original_query")).isEqualTo("SQLCODE -803");
         assertThat(structured.get("expanded_query")).isEqualTo("SQLCODE -803 duplicate key");
-        assertThat(structured.get("requested_mode")).isEqualTo("hybrid");
+        assertThat(structured.get("requested_mode")).isEqualTo("auto");
         assertThat(structured.get("mode")).isEqualTo("keyword");
         assertThat(strings(structured, "matched_identifiers"))
                 .containsExactly("sqlcode -803");
@@ -473,6 +473,55 @@ class KbToolCatalogContractTest {
 
         assertThat(strings(structured(result), "suggestions"))
                 .contains(ZeroHitDiagnosis.LANG_FILTER_HINT);
+    }
+
+    @Test
+    void unknownVersionNamesTheVersionsIndexedForTheAliasedProduct() {
+        when(searchService.search(any())).thenReturn(emptyResult("buffer pool size"));
+        when(documentRepository.findVersionsByProduct("db2-luw")).thenReturn(List.of("11.5"));
+        when(documentRepository.findVersionsByProduct("db2-zos")).thenReturn(List.of("12"));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "buffer pool size", "mode", "keyword",
+                "product", "db2", "version", "9.9"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("zero_hit_reason", "unknown_version");
+        assertThat(strings(structured, "suggestions")).containsExactly(
+                "Version \"9.9\" is not indexed for db2; available versions: 11.5, 12. "
+                        + "Try without version.");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Reason: unknown_version")
+                .contains("available versions: 11.5, 12");
+    }
+
+    @Test
+    void indexedVersionKeepsTheGenericFilterDiagnosis() {
+        when(searchService.search(any())).thenReturn(emptyResult("buffer pool size"));
+        when(documentRepository.findVersionsByProduct("db2-luw")).thenReturn(List.of("11.5", "12"));
+
+        Map<String, Object> structured = structured(call("kb_search", Map.of(
+                "query", "buffer pool size", "mode", "keyword",
+                "product", "db2-luw", "version", "12")));
+
+        assertThat(structured).containsEntry("zero_hit_reason", "filter_mismatch");
+    }
+
+    @Test
+    void searchModeDefaultsToAutoAndIsForwardedUnchanged() {
+        when(searchService.search(any())).thenReturn(emptyResult("lock table"));
+
+        Map<String, Object> mode = asMap(asMap(spec("kb_search").tool().inputSchema()
+                .get("properties")).get("mode"));
+        assertThat(mode).containsEntry("default", "auto");
+        assertThat(mode.get("enum")).isEqualTo(List.of("keyword", "hybrid", "vector", "auto"));
+
+        call("kb_search", Map.of("query", "lock table"));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(searchService).search(captured.capture());
+        assertThat(captured.getValue().mode()).isEqualTo("auto");
     }
 
     @Test

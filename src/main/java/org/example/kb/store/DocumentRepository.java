@@ -113,6 +113,13 @@ public interface DocumentRepository {
     Map<Long, List<String>> findVersionsBySource();
 
     /**
+     * Distinct non-blank {@code product_version} values of the ACTIVE documents
+     * of one product, ordered by version. Used to tell a caller which versions a
+     * version filter could have matched.
+     */
+    List<String> findVersionsByProduct(String product);
+
+    /**
      * Chunk count per source ({@code chunk JOIN document GROUP BY source_id}).
      * Sources without chunks are absent from the map.
      */

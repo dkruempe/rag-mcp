@@ -73,10 +73,11 @@ public final class Answerability {
      */
     private static final Set<String> STOPWORDS = Set.of(
             // English
-            "a", "an", "as", "at", "by", "be", "do", "he", "i", "if", "in", "is",
+            "a", "an", "as", "at", "by", "be", "he", "i", "if", "in", "is",
             "it", "of", "on", "or", "so", "to", "up", "us", "we", "no", "my", "me",
             "the", "and", "for", "with", "how", "what", "when", "where", "which",
-            "why", "who", "whom", "whose", "does", "did", "are", "was", "were",
+            "why", "who", "whom", "whose", "do", "does", "doing", "done", "did",
+            "are", "was", "were",
             "been", "being", "not", "can", "could", "should", "would", "will",
             "may", "might", "must", "shall", "this", "that", "these", "those",
             "its", "from", "into", "onto", "than", "then", "there", "here",

@@ -300,6 +300,36 @@ class JdbcDocumentRepositoryTest {
         }
     }
 
+    @Test
+    void findsDistinctSortedVersionsOfOneActiveProduct() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "ibm-db2", "/documents/db2", "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+
+        activeVersion(documents, sourceId, "db2-115.pdf", "11.5", now);
+        activeVersion(documents, sourceId, "db2-12.pdf", "12", now);
+        activeVersion(documents, sourceId, "db2-12-codes.pdf", "12", now);
+        activeVersion(documents, sourceId, "db2-blank.pdf", "  ", now);
+        long disabled = documents.createPending(
+                versionedDocument(sourceId, "db2-13.pdf", "13", now));
+        documents.markActive(disabled, 2L, now);
+        documents.markDisabled(disabled, 3L, now);
+        long cics = documents.createPending(new DocumentRecord(0L, sourceId, "cics.pdf",
+                "file:/docs/cics.pdf", "cics", "cics", "6.1", "en", "application/pdf",
+                "IBM_COPYRIGHT", "hash", null, null, null, 1L, DocumentStatus.PENDING, now, now));
+        documents.markActive(cics, 2L, now);
+
+        assertThat(documents.findVersionsByProduct("db2")).containsExactly("11.5", "12");
+        // Product lookup is case-insensitive, so a caller's raw filter value works.
+        assertThat(documents.findVersionsByProduct("DB2")).containsExactly("11.5", "12");
+        assertThat(documents.findVersionsByProduct("cics")).containsExactly("6.1");
+        assertThat(documents.findVersionsByProduct("zos")).isEmpty();
+    }
+
     private static void activeVersion(JdbcDocumentRepository documents, long sourceId,
             String externalId, String productVersion, Instant now) {
         long id = documents.createPending(

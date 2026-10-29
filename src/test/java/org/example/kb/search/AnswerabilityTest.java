@@ -220,6 +220,33 @@ class AnswerabilityTest {
     }
 
     @Test
+    void lockWaitQuestionStaysAnswerableAfterQuestionWordsAreRemoved() {
+        // Reported false negative: the question words in "what to do" must not
+        // dilute the coverage of the technical terms.
+        String query = "table locked lock timeout what to do";
+        List<SearchHit> hits = List.of(
+                hit(41L, "Db2 for z/OS SQL Reference", "Db2 > SQL > LOCK TABLE",
+                        "A lock timeout occurs when a unit of work waits longer than the lock "
+                                + "timeout interval for a lock on a table; the statement fails."),
+                hit(42L, "Db2 for z/OS Administration Guide", "Db2 > Performance > Locks",
+                        "Increase the lock timeout or commit more often to reduce lock waits on "
+                                + "a hot table."));
+
+        assertThat(Answerability.contentTokens(query))
+                .containsExactlyInAnyOrder("table", "locked", "lock", "timeout")
+                .doesNotContain("do", "what", "to");
+
+        Answerability.Verdict verdict = GATE.evaluate(query, hits);
+
+        // Same hits, unchanged listing; only the verdict differs.
+        assertThat(hits).hasSize(2);
+        assertThat(verdict.answerable()).isTrue();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        assertThat(verdict.confidence())
+                .isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+    }
+
+    @Test
     void thresholdIsConfigurable() {
         List<SearchHit> hits = List.of(hit(24L, "Db2 for z/OS Administration Guide",
                 "Db2 > Utilities > COPY",

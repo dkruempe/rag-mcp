@@ -248,6 +248,51 @@ class SearchServiceTest {
         assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_NO_MATCH);
     }
 
+    @Test
+    void autoModeResolvesIdentifierQueriesToKeyword() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(401L, 42L, 1.0, "SQLCODE -803 means duplicate key.")), 1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("SQLCODE -803", 5, 0, null, "auto"));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().mode()).isEqualTo("keyword");
+        assertThat(result.mode()).isEqualTo("keyword");
+    }
+
+    @Test
+    void autoModeResolvesNaturalQuestionsToHybrid() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(402L, 42L, 0.03, "The buffer pool holds cached pages.")), 1, "hybrid"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(
+                request("how do i size the buffer pool", 5, 0, null, "auto"));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().mode()).isEqualTo("hybrid");
+        assertThat(result.mode()).isEqualTo("hybrid");
+    }
+
+    @Test
+    void explicitModesArePassedThroughUnchanged() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(), 0, "keyword"));
+        SearchService service = service(index, expander());
+
+        service.search(request("SQLCODE -803", 5, 0, null, "hybrid"));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().mode()).isEqualTo("hybrid");
+    }
+
     private SearchService service(LuceneSearchIndex index) {
         return service(index, expander());
     }
@@ -266,7 +311,12 @@ class SearchServiceTest {
     }
 
     private static SearchRequest request(String query, int topK, int offset, String version) {
-        return new SearchRequest(query, topK, "keyword", null, null, null, 200, offset, version);
+        return request(query, topK, offset, version, "keyword");
+    }
+
+    private static SearchRequest request(String query, int topK, int offset, String version,
+            String mode) {
+        return new SearchRequest(query, topK, mode, null, null, null, 200, offset, version);
     }
 
     private KbProperties properties() {

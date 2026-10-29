@@ -89,6 +89,27 @@ class ZeroHitDiagnosisTest {
     }
 
     @Test
+    void unknownVersionNamesTheVersionsThatExistForTheProduct() {
+        ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.unknownVersion(
+                "9.9", "db2", List.of("11.5", "12"));
+
+        assertThat(diagnosis.reason()).isEqualTo(ZeroHitDiagnosis.UNKNOWN_VERSION);
+        assertThat(diagnosis.suggestions()).containsExactly(
+                "Version \"9.9\" is not indexed for db2; available versions: 11.5, 12. "
+                        + "Try without version.");
+    }
+
+    @Test
+    void unknownVersionWithoutIndexedVersionsStillSuggestsDroppingTheFilter() {
+        ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.unknownVersion("9.9", "cics", List.of());
+
+        assertThat(diagnosis.reason()).isEqualTo(ZeroHitDiagnosis.UNKNOWN_VERSION);
+        assertThat(diagnosis.suggestions()).containsExactly(
+                "Version \"9.9\" is not indexed for cics; no versions are indexed for this "
+                        + "product. Try without version.");
+    }
+
+    @Test
     void offsetExhaustionHasExactlyOneActionableSuggestion() {
         assertThat(ZeroHitDiagnosis.offsetExhaustedSuggestions())
                 .containsExactly("Offset is past the last hit; start at offset 0 or lower the offset.");

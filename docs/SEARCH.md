@@ -222,7 +222,8 @@ ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
 - `lang`: `en`, `de`
 - `license_tag`: z. B. `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`
 - `top_k`: 1–20 (MCP-Default 8)
-- `mode`: `hybrid`, `keyword`, `vector`
+- `mode`: `auto` (MCP-Default: `keyword` bei Identifier-Queries, sonst `hybrid`),
+  `hybrid`, `keyword`, `vector`
 - `max_snippet_tokens`: 40–1000 (Default 300)
 
 **Db2-Plattform-Alias.** `db2-luw` (Db2 V11.5 LUW) und `db2-zos` (Db2 12 for z/OS)
@@ -254,6 +255,14 @@ Anker und den Doc-Cap.
   `invalid_query` (Lucene-Parsefehler), `invalid_argument`, `unknown_section`.
 - **Unbekanntes Produkt:** `zero_hit_reason=unknown_product` plus Liste der bekannten
   Produkte; ein Tippfehler führt nicht mehr still zu null Treffern.
+- **Unbekannte Version:** `zero_hit_reason=unknown_version` plus die Versionen, die für das
+  angefragte Produkt tatsächlich indiziert sind (`db2` schließt beide Plattformen ein),
+  z. B. `Version "9.9" is not indexed for db2; available versions: 11.5, 12. Try without
+  version.` Ein gültiger Versionsfilter behält `filter_mismatch`. Es wird nie still ohne
+  Version erneut gesucht.
+- **Modus:** `mode=auto` (MCP-Default) löst zu `keyword` auf, wenn
+  `IdentifierExtractor.extractQuery(query)` einen Identifier findet, sonst zu `hybrid`.
+  `requested_mode` echo't `auto`, `mode` zeigt den aufgelösten Modus.
 - **Sprachfilter:** `lang` filtert die **Dokument**sprache. Ein leerer Treffer mit
   `lang=de` nennt das ausdrücklich, weil der Korpus englisch ist.
 - **Selbstbeschreibung:** Jeder Hit trägt `chunk_kind` und `section_ordinal`; auf

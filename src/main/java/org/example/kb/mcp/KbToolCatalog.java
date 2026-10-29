@@ -143,10 +143,11 @@ public class KbToolCatalog {
         properties.put("top_k", property("integer", "Maximum number of hits (1-20).", 1, 20, 8));
         properties.put("mode", new LinkedHashMap<>(Map.of(
                 "type", "string",
-                "description", "keyword (BM25), hybrid (BM25+vector RRF) or vector. "
+                "description", "auto (keyword for identifier queries, hybrid otherwise), "
+                        + "keyword (BM25), hybrid (BM25+vector RRF) or vector. "
                         + "Falls back to keyword when no embedding model is installed.",
-                "enum", List.of("keyword", "hybrid", "vector"),
-                "default", "hybrid")));
+                "enum", List.of("keyword", "hybrid", "vector", "auto"),
+                "default", "auto")));
         properties.put("product", property("string",
                 "Optional product filter, e.g. db2 (both Db2 platforms), db2-luw, db2-zos, "
                         + "cics, spring-boot."));
@@ -175,9 +176,9 @@ public class KbToolCatalog {
                         Search the local technical knowledge base (handbooks, manuals, internal docs).
                         Returns ranked evidence passages with line ranges. %s
                         Set product when the question names a product (db2, cics, cobol, zos,
-                        spring-boot, spring-batch): scoped search is markedly more precise. Use
-                        mode=keyword for exact identifiers, error codes and command names; hybrid is
-                        the default for natural-language questions.
+                        spring-boot, spring-batch): scoped search is markedly more precise. mode=auto
+                        (the default) uses keyword for exact identifiers, error codes and command
+                        names and hybrid for natural-language questions.
                         Check answerable before trusting hits: when it is false, verify the passages
                         before citing them — usually the query needs the English technical term or a
                         product filter. Start with one focused
@@ -208,7 +209,7 @@ public class KbToolCatalog {
                     SearchRequest searchRequest = new SearchRequest(
                             query,
                             intArg(args, "top_k", 8),
-                            stringArgOrDefault(args, "mode", "hybrid"),
+                            stringArgOrDefault(args, "mode", SearchService.MODE_AUTO),
                             stringArg(args, "product"),
                             stringArg(args, "lang"),
                             stringArg(args, "license_tag"),
@@ -269,7 +270,55 @@ public class KbToolCatalog {
             return new ZeroHitDiagnosis(ZeroHitDiagnosis.OFFSET_EXHAUSTED,
                     ZeroHitDiagnosis.offsetExhaustedSuggestions());
         }
+        if (hasVersionFilter(request)) {
+            ZeroHitDiagnosis versionDiagnosis = versionDiagnosis(request);
+            if (versionDiagnosis != null) {
+                return versionDiagnosis;
+            }
+        }
         return ZeroHitDiagnosis.diagnose(statsService.stats().documents(), request);
+    }
+
+    /**
+     * A version filter is a dead end only when the corpus carries no such
+     * version for the product; then the indexed versions are the actionable
+     * next step. Returns null when the version exists (the empty page has
+     * another cause) or when the lookup cannot answer.
+     */
+    private ZeroHitDiagnosis versionDiagnosis(SearchRequest request) {
+        String product = ProductScope.normalize(request.product());
+        if (product == null) {
+            return null;
+        }
+        List<String> indexed = indexedVersions(product);
+        if (indexed == null) {
+            return null;
+        }
+        String requested = request.version().strip();
+        boolean known = indexed.stream()
+                .anyMatch(version -> version.equalsIgnoreCase(requested));
+        return known ? null : ZeroHitDiagnosis.unknownVersion(requested, product, indexed);
+    }
+
+    /**
+     * Versions of the requested product; the {@code db2} alias covers both
+     * platforms. Null means the lookup failed, so the caller keeps the generic
+     * diagnosis instead of claiming the version is unknown.
+     */
+    private List<String> indexedVersions(String product) {
+        try {
+            List<String> versions = new ArrayList<>();
+            for (String value : ProductScope.filterValues(product)) {
+                versions.addAll(documents.findVersionsByProduct(value));
+            }
+            return versions.stream().distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static boolean hasVersionFilter(SearchRequest request) {
+        return request.version() != null && !request.version().isBlank();
     }
 
     /**
