@@ -28,6 +28,35 @@ class ZeroHitDiagnosisTest {
     }
 
     @Test
+    void suggestsTheProductTheQuestionNames() {
+        assertThat(ZeroHitDiagnosis.suggestedProduct("How do I pass a COMMAREA with EXEC CICS LINK?"))
+                .isEqualTo("cics");
+        assertThat(ZeroHitDiagnosis.suggestedProduct("Wie funktioniert die chunk-orientierte "
+                + "Verarbeitung in Spring Batch?")).isEqualTo("spring-batch");
+        assertThat(ZeroHitDiagnosis.suggestedProduct("What does spring.main.lazy-initialization do?"))
+                .isEqualTo("spring-boot");
+        assertThat(ZeroHitDiagnosis.suggestedProduct("How do I lock a table explicitly?")).isNull();
+
+        ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.diagnose(10,
+                request("How do I pass a COMMAREA with EXEC CICS LINK?", null, "hybrid"));
+        assertThat(diagnosis.suggestions())
+                .contains("Add product=cics to scope the search to the product the question names.");
+    }
+
+    @Test
+    void hintsAtTheEnglishCorpusForGermanQuestions() {
+        assertThat(ZeroHitDiagnosis.looksGerman("Wie konfiguriere ich die Rotation von Logdateien?"))
+                .isTrue();
+        assertThat(ZeroHitDiagnosis.looksGerman("How do I rotate log files?")).isFalse();
+
+        ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.diagnose(10,
+                request("Wie funktionieren Platzhalter in Konfigurationswerten?", null, "hybrid"));
+        assertThat(diagnosis.suggestions())
+                .contains("The indexed manuals are English; query with the English technical term "
+                        + "(for example \"placeholder\" instead of \"Platzhalter\").");
+    }
+
+    @Test
     void reportsTooSpecificQueryAndSuggestsKeywordProductAndShortening() {
         ZeroHitDiagnosis diagnosis = ZeroHitDiagnosis.diagnose(10, request("lock table", null, "hybrid"));
 

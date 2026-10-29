@@ -265,7 +265,7 @@ neu gemessen. Abweichungen vom ursprünglichen Plan sind begründet und unten au
 | P1.2 | ✅ (angepasst) | Anker nur **ungefiltert** und nur wenn der Vektor-Zweig den BM25-Top-1 **nicht** bestätigt. Anker pro Dokument kostete Chunking-Recall 1,000 → 0,966 |
 | P1.3 | ✅ | `rrf-vector-weight-unscoped: 0.4`; ungefiltertes Spring-Hybrid 0,767/0,630 → **0,933/0,683** |
 | P1.4 | ✅ | `score_kind` + `similarity = 2·score − 1`; SEARCH.md erklärt `(1+cos)/2` |
-| P2.1 | ✅ | `Answerability` (Token-Abdeckung + Identifier-Anker), 10/10 Off-Domain `answerable=false`, MCP-Warnsatz + Vorschläge. Die Docker-Compose-Sonde wurde durch Ansible ersetzt — Docker Compose ist echte Spring-Boot-Doku |
+| P2.1 | ✅ | `Answerability` (Token-Abdeckung + Identifier-Anker), 10/10 Off-Domain `answerable=false`. In-Domain gefiltert 15/20 (Englisch 14/15); die vier deutschen Fragen bleiben unter der Schwelle, weil die Belege englisch sind — bewusst konservativ, Vorschläge nennen den englischen Fachbegriff. Die Docker-Compose-Sonde wurde durch Ansible ersetzt (Docker Compose ist echte Spring-Boot-Doku) |
 | P2.2 | ✅ | `deleteOrphans` + Prune in `rebuild-index`, `batch`, `doctor`; Lauf hat **63 614** Waisen entfernt, `orphaned_embeddings=0`, Coverage unverändert 34 791 |
 | P2.3 | ✅ (Config) | Spring-Beispiele auf `v4.0.9`/`v6.0.6`, Tag-Clone/Update getestet, `versions` in `kb_list_sources`/`kb_stats`, SOURCES.md. Re-Ingest bewusst nicht ausgeführt (DB ist autoritativ, Laufzeit-Instanz nutzt eigene Kopie) |
 | P3 | ✅ | SEARCH.md-Matrix (gefiltert/ungefiltert), `kb_search`-Beschreibung (Produkt setzen, `keyword` für Identifier, `answerable` prüfen) |

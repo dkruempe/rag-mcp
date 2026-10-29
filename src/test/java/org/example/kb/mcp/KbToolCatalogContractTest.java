@@ -185,8 +185,8 @@ class KbToolCatalogContractTest {
         assertThat(strings(structured, "suggestions")).isNotEmpty();
 
         String text = ((McpSchema.TextContent) result.content().get(0)).text();
-        assertThat(text).startsWith("No reliable match in the local knowledge base")
-                .contains("treat any hit as unverified")
+        assertThat(text).startsWith("No reliably matching passage in the local knowledge base")
+                .contains("verify the hits before citing them")
                 .contains("Suggestions:")
                 .contains("[42:L42-L58]");
     }

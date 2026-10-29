@@ -141,6 +141,14 @@ Anker. Bei `answerable=false` beginnt der MCP-Text mit einem Warnsatz und nennt
 Korrekturvorschläge. Off-Corpus-Fragen (Kubernetes, Kafka, React, …) werden damit als
 nicht beantwortbar markiert, obwohl BM25 weiterhin Treffer liefert.
 
+Gemessene Wirkung (20 gemischte Fragen, Top-5): **10/10** Off-Domain-Sonden
+`answerable=false`, höchste Off-Domain-Confidence 0,36. In-Domain **gefiltert 15/20**,
+davon englische Fragen **14/15**; die vier deutschen Fragen bleiben unter der Schwelle,
+weil die Belegstellen englisch sind. Das ist bewusst konservativ: der Treffer bleibt
+sichtbar, der Text warnt nur und schlägt den englischen Fachbegriff plus Produktfilter vor
+(`suggestions`). Die Schwelle bewusst nicht abgesenkt — sie würde Off-Domain-Fragen wieder
+durchlassen.
+
 ## Filter
 
 `kb_search` und die UI unterstützen:

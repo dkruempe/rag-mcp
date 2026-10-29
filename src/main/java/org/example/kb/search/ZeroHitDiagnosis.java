@@ -43,12 +43,72 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
             suggestions.add("Retry with mode=keyword to force exact BM25 matching.");
         }
         if (request.product() == null || request.product().isBlank()) {
-            suggestions.add("Add a product name such as db2, cics, cobol, zos or spring-boot.");
+            String detected = suggestedProduct(request.query());
+            suggestions.add(detected == null
+                    ? "Add a product name such as db2, cics, cobol, zos or spring-boot."
+                    : "Add product=" + detected + " to scope the search to the product the "
+                            + "question names.");
+        }
+        if (looksGerman(request.query())) {
+            suggestions.add("The indexed manuals are English; query with the English technical "
+                    + "term (for example \"placeholder\" instead of \"Platzhalter\").");
         }
         suggestions.add("Shorten the query to the essential terms or use one exact identifier "
                 + "such as SQLCODE -803.");
         return List.copyOf(suggestions);
     }
+
+    /**
+     * Product the question itself names, so the suggestion can be concrete.
+     * Returns null when the wording does not identify one.
+     */
+    static String suggestedProduct(String query) {
+        if (query == null || query.isBlank()) {
+            return null;
+        }
+        String q = query.toLowerCase(Locale.ROOT);
+        if (q.contains("spring batch") || q.contains("spring-batch")) {
+            return "spring-batch";
+        }
+        if (q.contains("spring boot") || q.contains("spring-boot") || q.contains("spring.main")) {
+            return "spring-boot";
+        }
+        if (q.contains("cics") || q.contains("commarea") || q.contains("dfh")) {
+            return "cics";
+        }
+        if (q.contains("cobol")) {
+            return "cobol";
+        }
+        if (q.contains("db2")) {
+            return "db2";
+        }
+        if (q.contains("z/os") || q.contains("zos") || q.contains("jcl") || q.contains("racf")) {
+            return "zos";
+        }
+        return null;
+    }
+
+    /**
+     * German function words. The corpus is English, so a German question can
+     * have low lexical overlap with a perfectly correct passage; the hint tells
+     * the caller to use the English term instead of doubting the hit.
+     */
+    static boolean looksGerman(String query) {
+        if (query == null) {
+            return false;
+        }
+        String q = " " + query.toLowerCase(Locale.ROOT) + " ";
+        for (String token : GERMAN_MARKERS) {
+            if (q.contains(" " + token + " ")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final List<String> GERMAN_MARKERS = List.of(
+            "der", "die", "das", "und", "oder", "mit", "für", "ich", "wie", "was",
+            "warum", "zwischen", "einen", "eine", "einer", "nicht", "wird", "sind");
 
     private static boolean hasFilter(SearchRequest request) {
         return (request.product() != null && !request.product().isBlank())

@@ -48,8 +48,8 @@ public class KbToolCatalog {
     private static final String SCORE_KIND_VECTOR = "lucene_cosine";
 
     /** Shown whenever the relevance gate cannot vouch for the hits. */
-    private static final String NO_RELIABLE_MATCH = "No reliable match in the local knowledge base "
-            + "— treat any hit as unverified.";
+    private static final String NO_RELIABLE_MATCH = "No reliably matching passage in the local "
+            + "knowledge base — verify the hits before citing them.";
 
     /** Sentinel returned by {@link #parseLines(String)} for malformed input. */
     private static final Integer[] INVALID_LINES = new Integer[0];
@@ -124,8 +124,9 @@ public class KbToolCatalog {
                         spring-boot, spring-batch): scoped search is markedly more precise. Use
                         mode=keyword for exact identifiers, error codes and command names; hybrid is
                         the default for natural-language questions.
-                        Check answerable before trusting hits: when it is false the passages are
-                        unverified and usually belong to a different product. Start with one focused
+                        Check answerable before trusting hits: when it is false, verify the passages
+                        before citing them — usually the query needs the English technical term or a
+                        product filter. Start with one focused
                         query; only call this tool again with a refined query if the first result set
                         is insufficient. When total_matches exceeds returned, page with
                         offset=next_offset instead of rephrasing. Use kb_get_document with chunk_id to
