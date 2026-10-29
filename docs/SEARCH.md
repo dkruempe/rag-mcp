@@ -20,6 +20,7 @@ Modus.
 Query
   ├─ Normalisieren (NFKC, strip, ≤ 512 Zeichen)
   ├─ Identifier erkennen (SQLCODE, SQLSTATE, EXEC CICS, DFH*, CODE-803-Muster)
+  ├─ User-Text für Lucene escapen (AND/OR/NOT, Klammern, Quotes, Wildcards)
   ├─ Glossar expandieren (Deutsch → Englisch, term_alias)
   ├─ BM25: title, heading_path, body, body_stemmed + Identifier/Phrasen/Produktanker
   ├─ Body-KNN: multilingual-e5-base, Top 50
@@ -98,6 +99,14 @@ Query
 - **Trefferzahlen:** `total_matches` zählt die nach dem Doc-Cap **erreichbaren** Treffer
   (fensterunabhängig), `candidate_matches` die Rohtreffer vor dem Cap. Nur so bedeutet
   `offset + returned < total_matches` zuverlässig "es gibt eine weitere Seite".
+- **Herkunft pro Treffer:** `keyword_rank` und `vector_rank` (1-basiert, `null` wenn der
+  Treffer im jeweiligen Zweig fehlt) machen die RRF-Reihenfolge nachvollziehbar.
+- **Lexik-Guard:** `kb.search.min-lexical-overlap` (Default 0 = aus) entfernt im Hybrid
+  **vektor-only** Kandidaten, deren Body weniger als N Query-Inhaltstoken enthält.
+  BM25-Treffer bleiben immer. Auf allen Eval-Sets (232 Fragen) ist `1` rangneutral, aber
+  eine rein semantische Frage kann null lexikalische Überlappung mit allen Passagen haben —
+  dann würde der Vektor-Zweig leer und Hybrid fiele auf Keyword zurück. Deshalb bleibt der
+  Guard opt-in; die Herkunft jedes Treffers zeigen stattdessen `keyword_rank`/`vector_rank`.
 
 ### Zitate
 
@@ -116,7 +125,12 @@ Jeder Treffer enthält:
 `kb_get_document` löst den Zeilenbereich auf und akzeptiert dafür `chunk_id` (Feld `id`
 eines Treffers) oder `lines` (`L3583-L3583`); der Chunk wird auch dann gefunden, wenn er
 hinter dem Standard-Token-Budget liegt. Die Antwort weist `truncated` und
-`next_section_ordinal` aus, damit ein Teil-Dokument nicht als Volltext gilt. Die UI nutzt
+`next_section_ordinal` aus, damit ein Teil-Dokument nicht als Volltext gilt.
+Bei einem fokussierten Read (`chunk_id`/`lines`, ggf. `include_neighbors`) liefert sie
+stattdessen `next_chunk_id`; `kb_get_document(chunk_id=<next_chunk_id>)` setzt exakt an
+der Abbruchstelle fort. Ein `section_ordinal` außerhalb `0..total_sections-1` ist ein
+strukturierter `unknown_section`-Fehler mit gültigem Bereich; Sektionen ohne Chunks werden
+mit `empty: true` markiert und beim Lesen ohne Ordinal übersprungen. Die UI nutzt
 für exakte Treffer `/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` und
 markiert den zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei PDFs öffnet
 `/document/{docId}/pdf/view?page=N` die Originalseite mit allen Grafiken und Vektoren
@@ -126,7 +140,10 @@ erreichbar. `pages` im Suchtreffer ist die physische PDF-Seite.
 ## Antwortbarkeit
 
 `kb_search` liefert `answerable`, `confidence` und `answerability_reason`
-(`no_match`, `identifier_match`, `confident`, `low_coverage`). Das Signal nutzt bewusst
+(`no_match`, `identifier_match`, `confident`, `low_coverage`, `offset_exhausted`).
+Das Urteil bezieht sich immer auf die **gelieferte Seite**: Ist sie nur wegen
+`offset` leer, gilt `answerable=false`, `confidence=0` und der Hinweis „Offset is past
+the last hit; start at offset 0 or lower the offset." — nicht die Filter-Beratung. Das Signal nutzt bewusst
 keine Scores (BM25, RRF und Kosinus sind nicht vergleichbar), sondern die Abdeckung der
 Query-Inhaltstoken in `title + heading_path + snippet`:
 
@@ -173,6 +190,24 @@ Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zurück
 
 Bei bekanntem Produkt immer `product` setzen: Es aktiviert die produktspezifischen Gewichte,
 Anker und den Doc-Cap.
+
+## MCP-Vertrag
+
+- **Query-Echo:** `query` und `expanded_query` sind auf 512 Zeichen normalisiert;
+  `query_truncated=true` zeigt an, dass die Eingabe länger war. Die Roh-Eingabe wird nicht
+  zurückgespiegelt.
+- **`expand`** (Default `true`): schaltet die Glossar-Expansion pro Aufruf ab, ohne den
+  Server neu zu starten.
+- **Fehler** kommen strukturiert als `{code, message}` statt als Rohtext:
+  `invalid_query` (Lucene-Parsefehler), `invalid_argument`, `unknown_section`.
+- **Unbekanntes Produkt:** `zero_hit_reason=unknown_product` plus Liste der bekannten
+  Produkte; ein Tippfehler führt nicht mehr still zu null Treffern.
+- **Sprachfilter:** `lang` filtert die **Dokument**sprache. Ein leerer Treffer mit
+  `lang=de` nennt das ausdrücklich, weil der Korpus englisch ist.
+- **Health:** `embedded_vectors` (distinct Cache-Zeilen), `covered_chunks`,
+  `embedding_coverage_ratio`. `embedded_chunks`/`embedded_coverage` bleiben als
+  veraltete Aliase. READY wird nur bei `covered_chunks == chunks` gemeldet; Waisen sind
+  informativ.
 
 ## Glossar-Expansion
 

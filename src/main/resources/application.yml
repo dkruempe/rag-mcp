@@ -63,8 +63,9 @@ kb:
       cobol: 4
       zos: 4
     # Hybrid only: drop vector-only candidates whose body shares fewer than N
-    # content tokens with the query. 0 keeps every vector candidate; raise it to
-    # suppress unexplainable "semantic" hits once the effect is measured.
+    # content tokens with the query. Default 0: a purely semantic question can
+    # have zero lexical overlap with every passage, which would empty the vector
+    # branch. Rank-neutral on all eval sets when set to 1.
     min-lexical-overlap: 0
     snippet-tokens: 300
     identifier-boost: true

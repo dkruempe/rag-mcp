@@ -322,9 +322,10 @@ public class KbProperties {
         private int maxChunksPerDoc = 2;
         /**
          * Hybrid only: drop vector-only candidates whose body shares fewer than
-         * this many content tokens with the query. 0 (default) keeps every
-         * vector candidate; the lead measures the quality impact before it is
-         * switched on globally.
+         * this many content tokens with the query. 0 (default): a purely
+         * semantic query can have zero lexical overlap with every passage, and
+         * a non-zero value would then empty the vector branch. The property is
+         * available for scoped deployments that want the stricter behaviour.
          */
         private int minLexicalOverlap = 0;
         private Map<String, Integer> maxChunksPerDocByProduct = new LinkedHashMap<>();

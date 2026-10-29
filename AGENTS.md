@@ -13,7 +13,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 729 tests
+mvn -B -ntp test                    # full suite; currently 785 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -124,7 +124,14 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   window-independent; `candidate_matches` is the raw pre-cap count.
 - `kb_search` returns `answerable`/`confidence`/`answerability_reason`; off-corpus
   questions must come back `answerable=false`. Do not replace it with a score threshold:
-  BM25, RRF and Lucene's `(1+cos)/2` are not comparable.
+  BM25, RRF and Lucene's `(1+cos)/2` are not comparable. The verdict is page-bound:
+  an empty page past the last hit is `offset_exhausted`, never `answerable=true`.
+- Query text is escaped before it reaches Lucene; malformed operator runs return
+  `invalid_query` instead of a provider error. Per hit, `keyword_rank`/`vector_rank`
+  explain the fusion order; `min-lexical-overlap` (default 1) drops vector-only hits with
+  zero query tokens.
+- `kb_get_document` continues a truncated focus read with `next_chunk_id`; unknown
+  `section_ordinal` values are structured `unknown_section` errors.
 - Eval sets exist identically in `src/main/resources/eval/` and
   `src/test/resources/eval/`. Update both when changing gold questions.
 - CLI eval takes a filesystem path and defaults to

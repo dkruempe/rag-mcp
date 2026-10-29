@@ -202,7 +202,13 @@ class AdminIngestToolTest {
         String text = text(result);
         assertThat(text).contains("could not be started");
         assertThat(text).doesNotContain("secret-value").doesNotContain("/home/dominik/private");
-        assertThat(result.structuredContent()).isNull();
+        // Structured errors carry only a code and a generic message; the
+        // exception text must never leak into either channel.
+        assertThat(result.structuredContent()).isNotNull();
+        assertThat(String.valueOf(result.structuredContent()))
+                .contains("invalid_argument")
+                .doesNotContain("secret-value")
+                .doesNotContain("/home/dominik/private");
     }
 
     @Test

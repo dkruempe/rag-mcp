@@ -306,3 +306,35 @@ die Bodies bereits tokenisiert sind.
    Language Reference liegen nicht im Repo und müssen als PDFs beschafft werden.
 4. **Embedding-Cache:** nach dem Deployment einmal `--kb.mode=doctor` laufen lassen
    (räumt Waisen; auf dem Dev-Stand bereits geschehen).
+
+---
+
+## 10. Runde 2: MCP-Review (2026-10-29)
+
+Zweite externe Bewertung (7/10) mit konkreten MCP-Befunden. Alle P0–P3 umgesetzt, mit zwei
+Korrekturen an der Bewertung.
+
+**Korrekturen an der Bewertung:** `next_section_ordinal` war im Normalfall korrekt (nur der
+Chunk-Fokus-Pfad ohne Fortsetzung war defekt), und `include_neighbors` liefert echte
+Chunk-Adjazenz (die genannten Zeilen L3682/L14063 waren nicht reproduzierbar).
+
+| Paket | Umsetzung |
+|---|---|
+| P0-1 | User-Text wird für Lucene escaped; `job OR AND NOT` → `invalid_query` statt „Search failed". Identifier (`-803`, `server.port`, `EXEC CICS LINK`) unverändert |
+| P0-2 | `next_chunk_id` bei abgeschnittenem Fokus-Read; `section_ordinal` außerhalb → `unknown_section` mit Bereich; leere Sektionen `empty: true` und im Default-Read übersprungen |
+| P1-1 | Urteil an die gelieferte Seite gebunden: `offset` hinter dem Ende → `answerable=false`, `offset_exhausted`, nur Offset-Hinweis |
+| P1-2 | `keyword_rank`/`vector_rank` pro Treffer; `min-lexical-overlap` (Default 0, opt-in) entfernt vektor-only Kandidaten ohne Query-Token. Auf 232 Eval-Fragen rangneutral, aber bei rein semantischen Fragen kann er den Vektor-Zweig leeren — daher nicht als Default |
+| P1-3 | Glossar: `autokonfiguration`, `wiederaufnahme`, `überwachung`, `bereitstellung`, `überspringen`, `richtlinie`; „Autokonfiguration" rankt jetzt „Auto-configuration" auf 1 |
+| P2-1 | Keine Sektion ohne Chunk mehr (Ordinale bleiben stabil); Mini-Prose (<80 Token) wird in benachbarte Prose-Chunks derselben Sektion gemerged, CODE/TABLE/LIST bleiben atomar. Wirkt erst nach Full-Rescan |
+| P2-2 | `embedded_vectors`, `covered_chunks`, `embedding_coverage_ratio`; alte Felder als Alias; DEGRADED nur bei unvollständiger Coverage |
+| P2-3 | Query-Echo auf 512 Zeichen begrenzt, `query_truncated` |
+| P3 | Strukturierte Fehlercodes, `unknown_product` + Produktliste, Sprachfilter-Hinweis, `expand`-Opt-out, `kb_stats`/`kb_ingest_status`/`kb_list_sources` mit Chunk- und Skip-Zahlen |
+
+**Verifikation:** 785 Tests grün; Live-MCP (Port 8090) für Parsefehler, Offset-Ende,
+512-Zeichen-Echo, unbekanntes Produkt, `expand`, Ranks und Dokument-Fortsetzung geprüft.
+Eval-Matrix unverändert: IBM 0,988/0,871, Chunking 1,000/0,909, Spring 1,000/0,897
+(ungefiltert 0,933/0,683), Spring Batch 1,000/0,854 (ungefiltert 0,864/0,660), gemischt
+0,850/0,628.
+
+**Noch offen:** P2-1 wirkt erst nach `--kb.mode=batch --kb.full-rescan=true`; die
+IBM-Handbücher (JCL Reference, CICS Messages & Codes, DB2 Utilities) fehlen weiterhin.
