@@ -287,19 +287,26 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-28, e5-base + Two-Column-Layout + Per-Chunk-Seiten)
+### Aktuelle Messwerte (2026-10-29, e5-base, Full-Rescan + `rebuild-index`)
 
-Hybrid, Top-10, nach Rescan aller IBM-PDF-Quellen, Spring-Batch-Ingest und dem
-Identifier-/Snippet-Fix für nackte SQL-Codes (`--kb.mode=rebuild-index`). Der Lauf
-enthält zusätzlich `heading-vector-boost=14.0` (vorher 3,0):
+Hybrid, Top-10, nach `--kb.mode=batch --kb.full-rescan=true` (Mini-Prose-Merge,
+keine leeren Sektionen) und `--kb.mode=rebuild-index` (1 Segment, 34 728 Chunks):
 
-| Korpus | Fragen | Recall@10 | MRR@10 | p50 warm | p95 warm |
-|---|---|---|---|---|---|
-| IBM 160 | 160 | **0,988** | **0,871** | 54 ms | 77 ms |
-| IBM 160, strict Substring | 160 | 0,969 | 0,857 | 54 ms | 77 ms |
-| Chunking-Set | 29 | **1,000** | **0,909** | 81 ms | 118 ms |
-| Spring 30 | 30 | **1,000** | **0,897** | 60 ms | 79 ms |
-| Spring Batch 22 | 22 | **1,000** | **0,854** | 62 ms | 95 ms |
+| Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
+|---|---|---|---|---|
+| IBM 160 | 160 | **0,988** | 0,865 | 98 ms |
+| IBM 160, strict Substring | 160 | 0,969 | 0,851 | 98 ms |
+| Chunking-Set | 29 | **1,000** | **0,909** | 123 ms |
+| Spring 30 | 30 | **1,000** | 0,892 | 87 ms |
+| Spring Batch 22 | 22 | **1,000** | **0,854** | 115 ms |
+
+Gegenüber dem 2026-10-28-Stand (0,988/0,871, 1,000/0,909, 1,000/0,897, 1,000/0,854) sind
+das drei Rangverschiebungen innerhalb der Top-3: `cics-abend-handling` und `cics-de-racf`
+(1 → 2, gleicher Abschnitt, gleiche Doku) sowie `application-arguments` (2 → 3). Ursache ist
+der geänderte Chunk-Zuschnitt (Mini-Prose-Merge), nicht ein Ranking-Fehler; Recall bleibt
+unverändert. Vektor-Modus hat sich durch den sauberen Neuaufbau deutlich verbessert:
+IBM 0,750/0,495 (vorher 0,731/0,480), Spring ungefiltert 0,733/0,603 (vorher 0,300/0,222),
+Spring Batch ungefiltert 0,818/0,519 (vorher 0,591/0,326).
 
 #### Gefiltert vs. ungefiltert (MCP-Default)
 
@@ -308,15 +315,16 @@ Der MCP-Default ruft `kb_search` **ohne** `product` auf. Diese Matrix trennt bei
 
 | Korpus | Modus | gefiltert | ungefiltert |
 |---|---|---|---|
-| IBM 160 | hybrid | 0,988/0,871 | 0,988/0,871 |
+| IBM 160 | hybrid | 0,988/0,865 | 0,988/0,865 |
 | IBM Chunking 29 | hybrid | 1,000/0,909 | 1,000/0,909 |
-| Spring 30 | hybrid | 1,000/0,897 | 0,933/0,683 |
-| Spring Batch 22 | hybrid | 1,000/0,854 | 0,864/0,660 |
-| Gemischt 20 (`questions-unscoped`) | hybrid | – | 0,850/0,628 |
+| Spring 30 | hybrid | 1,000/0,892 | 0,967/0,704 |
+| Spring Batch 22 | hybrid | 1,000/0,854 | 0,955/0,683 |
+| Gemischt 20 (`questions-unscoped`) | hybrid | – | 0,900/0,636 |
 | Gemischt 20 | keyword | – | 0,750/0,575 |
 
 Vor dem Umbau lag ungefiltertes Hybrid bei Spring bei 0,767/0,630 und bei Spring Batch bei
-0,864/0,617; ungefiltertes `vector` bei Spring bei 0,300/0,222. Keyword bleibt für
+0,864/0,617; ungefiltertes `vector` bei Spring bei 0,300/0,222 (nach dem Full-Rescan
+0,733/0,603). Keyword bleibt für
 Identifier die präziseste Einzelabfrage (IBM 0,906/0,751, Spring 0,967/0,814 gefiltert),
 Hybrid ist aber jetzt auch ungefiltert die bessere Default-Wahl.
 

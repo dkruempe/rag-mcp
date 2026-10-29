@@ -332,9 +332,10 @@ Chunk-Adjazenz (die genannten Zeilen L3682/L14063 waren nicht reproduzierbar).
 
 **Verifikation:** 785 Tests grün; Live-MCP (Port 8090) für Parsefehler, Offset-Ende,
 512-Zeichen-Echo, unbekanntes Produkt, `expand`, Ranks und Dokument-Fortsetzung geprüft.
-Eval-Matrix unverändert: IBM 0,988/0,871, Chunking 1,000/0,909, Spring 1,000/0,897
-(ungefiltert 0,933/0,683), Spring Batch 1,000/0,854 (ungefiltert 0,864/0,660), gemischt
-0,850/0,628.
+Eval-Matrix nach Full-Rescan + Rebuild (2026-10-29): IBM 0,988/0,865 (strict 0,969/0,851),
+Chunking 1,000/0,909, Spring 1,000/0,892 (ungefiltert 0,967/0,704), Spring Batch 1,000/0,854
+(ungefiltert 0,955/0,683), gemischt 0,900/0,636. Drei Rangverschiebungen innerhalb der
+Top-3 gegenüber dem Vorstand (Chunk-Zuschnitt), Recall überall unverändert.
 
 **Noch offen:** P2-1 wirkt erst nach `--kb.mode=batch --kb.full-rescan=true`; die
 IBM-Handbücher (JCL Reference, CICS Messages & Codes, DB2 Utilities) fehlen weiterhin.
