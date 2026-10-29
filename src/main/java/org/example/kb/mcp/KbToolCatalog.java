@@ -179,14 +179,21 @@ public class KbToolCatalog {
         properties.put("doc_id", property("integer", "Document id from a kb_search hit."));
         properties.put("chunk_id", property("integer",
                 "Chunk id from a kb_search hit (the hit id). Returns exactly that cited passage "
-                        + "plus optional neighbours; use this to resolve [doc_id:Lx-Ly]."));
+                        + "plus optional neighbours; use this to resolve [doc_id:Lx-Ly]. Pass "
+                        + "next_chunk_id from a truncated response to continue reading."));
         properties.put("lines", property("string",
                 "Line range from a citation (\"L10889-L10896\" or \"10889-10896\"). Resolves the "
                         + "chunk that contains those lines when the chunk id is unknown."));
-        properties.put("section_ordinal", property("integer", "Optional section ordinal to narrow the result."));
+        properties.put("section_ordinal", property("integer",
+                "Optional 0-based section ordinal (0..total_sections-1). Out-of-range values "
+                        + "return an unknown_section error. Sections without chunks are reported "
+                        + "with empty=true; the default read skips them."));
         properties.put("include_neighbors", booleanProperty(
-                "With chunk_id/lines: also return adjacent chunks of the same document while the "
-                        + "token budget allows.", false));
+                "With chunk_id/lines: also return adjacent chunks of the same document in "
+                        + "ordinal order, interleaved before and after the focus chunk, while the "
+                        + "token budget allows. When the budget truncates the window, "
+                        + "next_chunk_id names the first omitted chunk after the focus (or the "
+                        + "first omitted chunk when none follows).", false));
         properties.put("max_tokens", property("integer", "Text budget for the returned document.", 100, 20000, 2000));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
@@ -195,9 +202,12 @@ public class KbToolCatalog {
                         Return stored document text with section headings, chunk ids and line ranges.
                         Pass chunk_id (or lines) from a kb_search hit to get the exact passage behind a
                         citation, even when it sits far beyond the token budget. %s
-                        The response always states whether the text was truncated and which section
-                        comes next (next_section_ordinal); follow it instead of assuming the document
-                        ended.
+                        The response always states whether the text was truncated. Section reads name
+                        the next section (next_section_ordinal); chunk reads with include_neighbors
+                        name the next chunk (next_chunk_id) when the budget cut the window — continue
+                        with kb_get_document(chunk_id=<next_chunk_id>) instead of assuming the
+                        document ended. An unknown section_ordinal returns an unknown_section error
+                        with the valid range; a section without chunks is marked empty.
                         """.formatted(CITE))
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -218,11 +228,16 @@ public class KbToolCatalog {
                     }
                     int maxTokens = intArg(args, "max_tokens", 2000);
                     boolean includeNeighbors = booleanArg(args, "include_neighbors", false);
-                    Optional<DocumentService.DocumentRead> detail = documentService.read(
-                            docId, sectionOrdinal, chunkId,
-                            lines == null ? null : lines[0],
-                            lines == null ? null : lines[1],
-                            maxTokens, includeNeighbors);
+                    Optional<DocumentService.DocumentRead> detail;
+                    try {
+                        detail = documentService.read(
+                                docId, sectionOrdinal, chunkId,
+                                lines == null ? null : lines[0],
+                                lines == null ? null : lines[1],
+                                maxTokens, includeNeighbors);
+                    } catch (DocumentService.UnknownSectionException e) {
+                        return unknownSectionError(e);
+                    }
                     if (detail.isEmpty()) {
                         String reason = chunkId == null ? "" : " or chunk " + chunkId;
                         return error("No document " + docId + reason + " found");
@@ -230,6 +245,22 @@ public class KbToolCatalog {
                     return success(documentText(detail.get()), documentStructured(detail.get()));
                 })
                 .build();
+    }
+
+    /**
+     * Structured error for an out-of-range section ordinal: clients can branch on
+     * {@code error} and retry inside {@code valid_section_range} instead of parsing
+     * prose or trusting an empty section list.
+     */
+    private static McpSchema.CallToolResult unknownSectionError(
+            DocumentService.UnknownSectionException error) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("doc_id", error.docId());
+        details.put("requested_section_ordinal", error.requestedOrdinal());
+        details.put("total_sections", error.totalSections());
+        details.put("valid_section_range", error.totalSections() == 0 ? null
+                : Map.of("min", 0, "max", error.totalSections() - 1));
+        return error("unknown_section", error.getMessage(), details);
     }
 
     private McpServerFeatures.SyncToolSpecification listSourcesTool() {
@@ -815,6 +846,10 @@ public class KbToolCatalog {
             }
             text.append("\n## [").append(section.section().ordinal()).append("] ")
                     .append(section.section().headingPath()).append("\n");
+            if (section.chunks().isEmpty()) {
+                text.append("Note: this section has no indexed chunks (empty); pick another "
+                        + "section_ordinal or omit it.\n");
+            }
             appendChunks(text, section.chunks());
         }
         appendChunks(text, detail.standaloneChunks());
@@ -828,6 +863,11 @@ public class KbToolCatalog {
             text.append("Next section: ").append(detail.nextSectionOrdinal())
                     .append(" (call kb_get_document with section_ordinal=")
                     .append(detail.nextSectionOrdinal()).append(")\n");
+        }
+        if (detail.nextChunkId() != null) {
+            text.append("Continue with chunk_id=").append(detail.nextChunkId())
+                    .append(" (call kb_get_document with chunk_id=")
+                    .append(detail.nextChunkId()).append(")\n");
         }
         text.append("\n").append(CITE);
         return text.toString();
@@ -862,6 +902,7 @@ public class KbToolCatalog {
                     map.put("ordinal", section.section().ordinal());
                     map.put("level", section.section().level());
                     map.put("heading_path", section.section().headingPath());
+                    map.put("empty", section.chunks().isEmpty());
                     map.put("chunk_ids", section.chunks().stream()
                             .map(org.example.kb.domain.ChunkRecord::id).toList());
                     map.put("chunks", section.chunks().stream()
@@ -874,6 +915,7 @@ public class KbToolCatalog {
         }
         root.put("truncated", detail.truncated());
         root.put("next_section_ordinal", detail.nextSectionOrdinal());
+        root.put("next_chunk_id", detail.nextChunkId());
         root.put("total_sections", detail.totalSections());
         root.put("returned_chunks", detail.returnedChunks());
         root.put("total_chunks", detail.totalChunks());
@@ -949,6 +991,24 @@ public class KbToolCatalog {
     private static McpSchema.CallToolResult error(String message) {
         return McpSchema.CallToolResult.builder()
                 .textContent(List.of(message))
+                .isError(true)
+                .build();
+    }
+
+    /**
+     * Structured tool error: the text stays human-readable and the structured
+     * content carries a stable {@code error} code plus the detail a client needs
+     * to retry (for example the valid section range).
+     */
+    private static McpSchema.CallToolResult error(String code, String message,
+            Map<String, Object> details) {
+        Map<String, Object> structured = new LinkedHashMap<>();
+        structured.put("error", code);
+        structured.put("message", message);
+        structured.putAll(details);
+        return McpSchema.CallToolResult.builder()
+                .textContent(List.of(message))
+                .structuredContent(structured)
                 .isError(true)
                 .build();
     }

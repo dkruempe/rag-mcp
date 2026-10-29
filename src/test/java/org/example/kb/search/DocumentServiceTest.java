@@ -1,6 +1,7 @@
 package org.example.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -253,6 +254,9 @@ class DocumentServiceTest {
         assertThat(read.get().sections().get(0).chunks()).containsExactly(target);
         assertThat(read.get().returnedChunks()).isEqualTo(1);
         assertThat(read.get().truncated()).isTrue();
+        // The focus is the last chunk, so the continuation falls back to the
+        // first omitted chunk in ordinal order instead of leaving a dead end.
+        assertThat(read.get().nextChunkId()).isEqualTo(big.id());
     }
 
     @Test
@@ -316,6 +320,155 @@ class DocumentServiceTest {
         assertThat(read.get().totalChunks()).isEqualTo(2);
         assertThat(read.get().focusChunk()).isNull();
         assertThat(read.get().standaloneChunks()).isEmpty();
+    }
+
+    @Test
+    void readSetsNextChunkIdWhenTheNeighbourWindowIsTruncated() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 90);
+        List<ChunkRecord> sectionChunks = new ArrayList<>();
+        for (int ordinal = 1; ordinal <= 5; ordinal++) {
+            sectionChunks.add(chunk(100L + ordinal, 1, 10L, ordinal, "a".repeat(400),
+                    ordinal * 10, ordinal * 10 + 8));
+        }
+        ChunkRecord target = sectionChunks.get(2);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(sectionChunks);
+        when(chunks.findById(target.id())).thenReturn(Optional.of(target));
+
+        DocumentRead first = service.read(1L, null, target.id(), null, null, 250, true)
+                .orElseThrow();
+
+        assertThat(first.truncated()).isTrue();
+        assertThat(first.nextChunkId()).isEqualTo(105L);
+        assertThat(first.sections().get(0).chunks())
+                .extracting(ChunkRecord::id)
+                .containsExactly(103L, 104L);
+
+        ChunkRecord next = sectionChunks.get(4);
+        when(chunks.findById(next.id())).thenReturn(Optional.of(next));
+        DocumentRead chained = service.read(1L, null, first.nextChunkId(), null, null, 250, true)
+                .orElseThrow();
+
+        assertThat(chained.focusChunk()).isEqualTo(next);
+        assertThat(chained.sections().get(0).chunks())
+                .extracting(ChunkRecord::id)
+                .contains(105L);
+        assertThat(chained.focusChunk().ordinal()).isGreaterThan(target.ordinal());
+    }
+
+    @Test
+    void readKeepsNextChunkIdNullWhenNothingWasTruncated() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 32);
+        ChunkRecord before = chunk(100, 1, 10L, 1, "before", 10, 12);
+        ChunkRecord target = chunk(101, 1, 10L, 2, "target", 20, 22);
+        ChunkRecord after = chunk(102, 1, 10L, 3, "after", 30, 32);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(before, target, after));
+        when(chunks.findById(101L)).thenReturn(Optional.of(target));
+
+        DocumentRead read = service.read(1L, null, 101L, null, null, 2000, true).orElseThrow();
+
+        assertThat(read.truncated()).isFalse();
+        assertThat(read.nextChunkId()).isNull();
+        assertThat(read.sections().get(0).chunks()).containsExactly(before, target, after);
+    }
+
+    @Test
+    void readRejectsASectionOrdinalOutsideTheDocument() {
+        DocumentRecord document = document(1);
+        SectionRecord first = new SectionRecord(10, 1, null, 1, 1, "First", "first", 1, 1);
+        SectionRecord second = new SectionRecord(11, 1, null, 2, 1, "Second", "second", 2, 2);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(first, second));
+        when(chunks.findByDocId(1L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.read(1L, 999, null, null, null, 2000, true))
+                .isInstanceOf(DocumentService.UnknownSectionException.class)
+                .hasMessageContaining("Unknown section ordinal 999")
+                .hasMessageContaining("valid range 0..1")
+                .satisfies(error -> {
+                    DocumentService.UnknownSectionException unknown =
+                            (DocumentService.UnknownSectionException) error;
+                    assertThat(unknown.requestedOrdinal()).isEqualTo(999);
+                    assertThat(unknown.totalSections()).isEqualTo(2);
+                    assertThat(unknown.docId()).isEqualTo(1L);
+                });
+        assertThatThrownBy(() -> service.read(1L, -1, null, null, null, 2000, true))
+                .isInstanceOf(DocumentService.UnknownSectionException.class);
+    }
+
+    @Test
+    void readRejectsASectionOrdinalWhenTheDocumentHasNoSections() {
+        when(documents.findById(1L)).thenReturn(Optional.of(document(1)));
+        when(sections.findByDocId(1L)).thenReturn(List.of());
+        when(chunks.findByDocId(1L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.read(1L, 0, null, null, null, 2000, true))
+                .isInstanceOf(DocumentService.UnknownSectionException.class)
+                .hasMessageContaining("has no sections");
+    }
+
+    @Test
+    void readReturnsAnExplicitEmptySectionInsteadOfSkippingIt() {
+        DocumentRecord document = document(1);
+        SectionRecord empty = new SectionRecord(10, 1, null, 1, 1, "Page 1", "page-1", 1, 1);
+        SectionRecord filled = new SectionRecord(11, 1, null, 2, 1, "Real", "real", 2, 2);
+        ChunkRecord body = chunk(100, 1, 11L, 1, "body", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(empty, filled));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(body));
+
+        DocumentRead named = service.read(1L, 1, null, null, null, 2000, true).orElseThrow();
+
+        assertThat(named.sections()).singleElement().satisfies(section -> {
+            assertThat(section.section()).isEqualTo(empty);
+            assertThat(section.chunks()).isEmpty();
+        });
+        assertThat(named.truncated()).isFalse();
+        assertThat(named.returnedChunks()).isZero();
+    }
+
+    @Test
+    void readSkipsEmptySectionsInTheDefaultRead() {
+        DocumentRecord document = document(1);
+        SectionRecord empty = new SectionRecord(10, 1, null, 1, 1, "Page 1", "page-1", 1, 1);
+        SectionRecord filled = new SectionRecord(11, 1, null, 2, 1, "Real", "real", 2, 2);
+        ChunkRecord body = chunk(100, 1, 11L, 1, "body", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(empty, filled));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(body));
+
+        DocumentRead read = service.read(1L, null, null, null, null, 2000, true).orElseThrow();
+
+        assertThat(read.sections()).singleElement()
+                .satisfies(section -> assertThat(section.section()).isEqualTo(filled));
+        assertThat(read.totalSections()).isEqualTo(2);
+        assertThat(read.returnedChunks()).isEqualTo(1);
+        assertThat(read.truncated()).isFalse();
+    }
+
+    @Test
+    void getStillFallsBackForAnUnknownSectionOrdinal() {
+        DocumentRecord document = document(1);
+        SectionRecord first = new SectionRecord(10, 1, null, 1, 1, "First", "first", 1, 1);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(first));
+        when(chunks.findByDocId(1L)).thenReturn(List.of());
+
+        Optional<DocumentDetail> detail = service.get(1L, 999, 2000);
+
+        assertThat(detail).isPresent();
+        assertThat(detail.get().sections()).isEmpty();
     }
 
     @Test

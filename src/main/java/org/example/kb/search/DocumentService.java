@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.example.kb.domain.ChunkRecord;
@@ -28,8 +29,14 @@ public class DocumentService {
         this.chunks = chunks;
     }
 
+    /**
+     * Web-reader outline: every section is kept, including sections that carry
+     * no chunks, so the navigation can still show the heading hierarchy. An
+     * unknown {@code sectionOrdinal} yields an empty section list instead of an
+     * error because deep links must fall back rather than 404.
+     */
     public Optional<DocumentDetail> get(long docId, Integer sectionOrdinal, int maxTokens) {
-        return read(docId, sectionOrdinal, null, null, null, maxTokens, true)
+        return read(docId, sectionOrdinal, null, null, null, maxTokens, true, false, false)
                 .map(read -> new DocumentDetail(read.document(), read.sections()));
     }
 
@@ -45,11 +52,28 @@ public class DocumentService {
      * Sectionless focus chunks are returned through {@code standaloneChunks}
      * because {@link SectionDetail} requires a section.
      *
+     * <p>When a focus read is truncated, {@link DocumentRead#nextChunkId()} names
+     * the first chunk after the focus in ordinal order that the budget dropped (or
+     * the first omitted chunk when nothing follows the focus), so a chained read
+     * with that chunk id always has somewhere to continue. A section read reports
+     * {@link DocumentRead#nextSectionOrdinal()} instead. An explicit
+     * {@code sectionOrdinal} outside the document's sections raises
+     * {@link UnknownSectionException}; sections without chunks are skipped by the
+     * default read but returned (with zero chunks) when named explicitly.
+     *
      * @param maxTokens       approximate token budget (chars/4), minimum 100
-     * @param includeNeighbors add adjacent chunks in ordinal order around the focus
+     * @param includeNeighbors add adjacent chunks in ordinal order, interleaved
+     *                        before and after the focus chunk, while the budget allows
      */
     public Optional<DocumentRead> read(long docId, Integer sectionOrdinal, Long chunkId,
             Integer lineStart, Integer lineEnd, int maxTokens, boolean includeNeighbors) {
+        return read(docId, sectionOrdinal, chunkId, lineStart, lineEnd, maxTokens,
+                includeNeighbors, true, true);
+    }
+
+    private Optional<DocumentRead> read(long docId, Integer sectionOrdinal, Long chunkId,
+            Integer lineStart, Integer lineEnd, int maxTokens, boolean includeNeighbors,
+            boolean validateSection, boolean skipEmptySections) {
         Optional<DocumentRecord> document = documents.findById(docId);
         if (document.isEmpty()) {
             return Optional.empty();
@@ -75,48 +99,51 @@ public class DocumentService {
             return Optional.of(focusRead(document.get(), sectionRecords, chunkRecords, focus,
                     budget, includeNeighbors, totalSections, totalChunks));
         }
+        if (validateSection && sectionOrdinal != null
+                && sectionRecords.stream().noneMatch(section -> section.ordinal() == sectionOrdinal)) {
+            throw new UnknownSectionException(docId, sectionOrdinal, totalSections);
+        }
         return Optional.of(sectionRead(document.get(), sectionRecords, chunkRecords,
-                sectionOrdinal, budget, totalSections, totalChunks));
+                sectionOrdinal, budget, totalSections, totalChunks, skipEmptySections));
     }
 
     private DocumentRead focusRead(DocumentRecord document, List<SectionRecord> sectionRecords,
             List<ChunkRecord> chunkRecords, ChunkRecord focus, int budget,
             boolean includeNeighbors, int totalSections, int totalChunks) {
+        List<ChunkRecord> ordered = new ArrayList<>(chunkRecords);
+        ordered.sort(Comparator.comparingInt(ChunkRecord::ordinal)
+                .thenComparingLong(ChunkRecord::id));
+        int index = indexOf(ordered, focus);
         List<ChunkRecord> selected = new ArrayList<>();
         selected.add(focus);
         int remaining = budget - approxTokens(focus.text());
         boolean truncated = false;
-        if (includeNeighbors) {
-            List<ChunkRecord> ordered = new ArrayList<>(chunkRecords);
-            ordered.sort(Comparator.comparingInt(ChunkRecord::ordinal)
-                    .thenComparingLong(ChunkRecord::id));
-            int index = indexOf(ordered, focus);
-            if (index >= 0) {
-                int after = index + 1;
-                int before = index - 1;
-                boolean takeAfter = true;
-                while (after < ordered.size() || before >= 0) {
-                    ChunkRecord candidate;
-                    if (takeAfter && after < ordered.size()) {
-                        candidate = ordered.get(after++);
-                    } else if (!takeAfter && before >= 0) {
-                        candidate = ordered.get(before--);
-                    } else if (after < ordered.size()) {
-                        candidate = ordered.get(after++);
-                    } else {
-                        candidate = ordered.get(before--);
-                    }
-                    takeAfter = !takeAfter;
-                    int cost = approxTokens(candidate.text());
-                    if (cost > remaining) {
-                        truncated = true;
-                        continue;
-                    }
-                    selected.add(candidate);
-                    remaining -= cost;
+        if (includeNeighbors && index >= 0) {
+            int after = index + 1;
+            int before = index - 1;
+            boolean takeAfter = true;
+            while (after < ordered.size() || before >= 0) {
+                ChunkRecord candidate;
+                if (takeAfter && after < ordered.size()) {
+                    candidate = ordered.get(after++);
+                } else if (!takeAfter && before >= 0) {
+                    candidate = ordered.get(before--);
+                } else if (after < ordered.size()) {
+                    candidate = ordered.get(after++);
+                } else {
+                    candidate = ordered.get(before--);
                 }
+                takeAfter = !takeAfter;
+                int cost = approxTokens(candidate.text());
+                if (cost > remaining) {
+                    truncated = true;
+                    continue;
+                }
+                selected.add(candidate);
+                remaining -= cost;
             }
         }
+        Long nextChunkId = truncated ? firstOmittedAfter(ordered, index, selected) : null;
         selected.sort(Comparator.comparingInt(ChunkRecord::ordinal)
                 .thenComparingLong(ChunkRecord::id));
         SectionRecord focusSection = focus.sectionId() == null ? null
@@ -134,17 +161,48 @@ public class DocumentService {
             standalone = List.of();
         }
         return new DocumentRead(document, sectionsOut, truncated, null, totalSections,
-                selected.size(), totalChunks, focus, standalone);
+                selected.size(), totalChunks, focus, standalone, nextChunkId);
+    }
+
+    /**
+     * First omitted chunk after the focus in ordinal order, so paging continues
+     * strictly forward. When nothing after the focus was dropped (the focus is the
+     * document's last chunk), fall back to the first omitted chunk in ordinal
+     * order; a truncated window then still has a continuation instead of ending in
+     * a dead end.
+     */
+    private static Long firstOmittedAfter(List<ChunkRecord> ordered, int focusIndex,
+            List<ChunkRecord> selected) {
+        Set<Long> selectedIds = selected.stream().map(ChunkRecord::id).collect(Collectors.toSet());
+        if (focusIndex < 0) {
+            return null;
+        }
+        for (int i = focusIndex + 1; i < ordered.size(); i++) {
+            ChunkRecord candidate = ordered.get(i);
+            if (!selectedIds.contains(candidate.id())) {
+                return candidate.id();
+            }
+        }
+        for (int i = 0; i < ordered.size(); i++) {
+            ChunkRecord candidate = ordered.get(i);
+            if (!selectedIds.contains(candidate.id())) {
+                return candidate.id();
+            }
+        }
+        return null;
     }
 
     private DocumentRead sectionRead(DocumentRecord document, List<SectionRecord> sectionRecords,
             List<ChunkRecord> chunkRecords, Integer sectionOrdinal, int budget,
-            int totalSections, int totalChunks) {
+            int totalSections, int totalChunks, boolean skipEmptySections) {
         Map<Long, List<ChunkRecord>> chunksBySection = chunkRecords.stream()
                 .filter(chunk -> chunk.sectionId() != null)
                 .collect(Collectors.groupingBy(ChunkRecord::sectionId));
         List<SectionRecord> candidates = sectionOrdinal == null
-                ? sectionRecords
+                ? sectionRecords.stream()
+                        .filter(section -> !skipEmptySections
+                                || !chunksBySection.getOrDefault(section.id(), List.of()).isEmpty())
+                        .toList()
                 : sectionRecords.stream()
                         .filter(section -> section.ordinal() == sectionOrdinal)
                         .toList();
@@ -319,13 +377,59 @@ public class DocumentService {
      * A token-budgeted document read. {@code sections} is the web-reader shape;
      * sectionless focus chunks arrive through {@code standaloneChunks} instead
      * because {@link SectionDetail} needs a section. {@code truncated} is true
-     * when the budget dropped content, and {@code nextSectionOrdinal} names the
-     * first section that did not fit (section mode only).
+     * when the budget dropped content; {@code nextSectionOrdinal} names the first
+     * section that did not fit (section mode) and {@code nextChunkId} names the
+     * first chunk after the focus that did not fit (chunk mode).
      */
     public record DocumentRead(DocumentRecord document, List<SectionDetail> sections,
             boolean truncated, Integer nextSectionOrdinal, int totalSections,
             int returnedChunks, int totalChunks, ChunkRecord focusChunk,
-            List<ChunkRecord> standaloneChunks) {
+            List<ChunkRecord> standaloneChunks, Long nextChunkId) {
+
+        /** Compatibility constructor for reads without a chunk continuation. */
+        public DocumentRead(DocumentRecord document, List<SectionDetail> sections,
+                boolean truncated, Integer nextSectionOrdinal, int totalSections,
+                int returnedChunks, int totalChunks, ChunkRecord focusChunk,
+                List<ChunkRecord> standaloneChunks) {
+            this(document, sections, truncated, nextSectionOrdinal, totalSections, returnedChunks,
+                    totalChunks, focusChunk, standaloneChunks, null);
+        }
+    }
+
+    /**
+     * Requested section ordinal does not exist in the document. The MCP tool turns
+     * this into an {@code unknown_section} error instead of pretending an empty
+     * read was content.
+     */
+    public static final class UnknownSectionException extends RuntimeException {
+
+        private final long docId;
+        private final int requestedOrdinal;
+        private final int totalSections;
+
+        public UnknownSectionException(long docId, int requestedOrdinal, int totalSections) {
+            super(totalSections == 0
+                    ? "Unknown section ordinal " + requestedOrdinal + ": document " + docId
+                            + " has no sections"
+                    : "Unknown section ordinal " + requestedOrdinal + ": document " + docId
+                            + " has " + totalSections + " sections (valid range 0.."
+                            + (totalSections - 1) + ")");
+            this.docId = docId;
+            this.requestedOrdinal = requestedOrdinal;
+            this.totalSections = totalSections;
+        }
+
+        public long docId() {
+            return docId;
+        }
+
+        public int requestedOrdinal() {
+            return requestedOrdinal;
+        }
+
+        public int totalSections() {
+            return totalSections;
+        }
     }
 
     public record SectionDetail(SectionRecord section, List<ChunkRecord> chunks) {

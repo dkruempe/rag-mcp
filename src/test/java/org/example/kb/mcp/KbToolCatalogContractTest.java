@@ -223,14 +223,17 @@ class KbToolCatalogContractTest {
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsKeys("doc_id", "title", "uri", "status", "sections",
-                "truncated", "next_section_ordinal", "total_sections", "returned_chunks",
-                "total_chunks");
+                "truncated", "next_section_ordinal", "next_chunk_id", "total_sections",
+                "returned_chunks", "total_chunks");
         assertThat(structured.get("doc_id")).isEqualTo(42L);
         assertThat(structured.get("truncated")).isEqualTo(false);
+        assertThat(structured.get("next_chunk_id")).isNull();
         List<?> sections = (List<?>) structured.get("sections");
         assertThat(sections).hasSize(1);
         Map<String, Object> section = asMap(sections.get(0));
-        assertThat(section).containsKeys("ordinal", "level", "heading_path", "chunk_ids", "chunks");
+        assertThat(section).containsKeys("ordinal", "level", "heading_path", "empty",
+                "chunk_ids", "chunks");
+        assertThat(section).containsEntry("empty", false);
         List<?> chunks = (List<?>) section.get("chunks");
         assertThat(chunks).hasSize(1);
         assertThat(asMap(asMap(chunks.get(0)).get("lines")))
@@ -445,6 +448,80 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void getDocumentReportsNextChunkIdWhenNeighboursAreTruncated() {
+        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedRead(101L, true, 102L)));
+        when(documentService.read(eq(42L), any(), eq(102L), any(), any(), anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedRead(102L, false, null)));
+
+        McpSchema.CallToolResult result = call("kb_get_document", Map.of(
+                "doc_id", 42, "chunk_id", 101, "include_neighbors", true, "max_tokens", 300));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("focus_chunk_id", 101L)
+                .containsEntry("truncated", true)
+                .containsEntry("next_chunk_id", 102L);
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("Continue with chunk_id=102")
+                .contains("kb_get_document with chunk_id=102");
+
+        McpSchema.CallToolResult chained = call("kb_get_document", Map.of(
+                "doc_id", 42, "chunk_id", 102, "include_neighbors", true, "max_tokens", 300));
+
+        assertThat(chained.isError()).isFalse();
+        Map<String, Object> chainedStructured = structured(chained);
+        assertThat(chainedStructured).containsEntry("focus_chunk_id", 102L)
+                .containsEntry("next_chunk_id", null);
+        assertThat((List<Long>) asMap(((List<?>) chainedStructured.get("sections")).get(0))
+                .get("chunk_ids")).contains(102L);
+        assertThat(((McpSchema.TextContent) chained.content().get(0)).text())
+                .doesNotContain("Continue with chunk_id");
+    }
+
+    @Test
+    void getDocumentReportsAnUnknownSectionOrdinalAsStructuredError() {
+        when(documentService.read(eq(42L), eq(999), any(), any(), any(), anyInt(), anyBoolean()))
+                .thenThrow(new DocumentService.UnknownSectionException(42L, 999, 3));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "section_ordinal", 999));
+
+        assertThat(result.isError()).isTrue();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("error", "unknown_section")
+                .containsEntry("doc_id", 42L)
+                .containsEntry("requested_section_ordinal", 999)
+                .containsEntry("total_sections", 3);
+        assertThat(asMap(structured.get("valid_section_range")))
+                .containsEntry("min", 0)
+                .containsEntry("max", 2);
+        assertThat((String) structured.get("message")).contains("Unknown section ordinal 999")
+                .contains("valid range 0..2");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("valid range 0..2");
+    }
+
+    @Test
+    void getDocumentMarksASectionWithoutChunksAsEmpty() {
+        when(documentService.read(eq(42L), eq(5), any(), any(), any(), anyInt(), anyBoolean()))
+                .thenReturn(java.util.Optional.of(emptySectionRead()));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "section_ordinal", 5));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("next_chunk_id", null).containsEntry("truncated", false);
+        Map<String, Object> section = asMap(((List<?>) structured.get("sections")).get(0));
+        assertThat(section).containsEntry("ordinal", 5).containsEntry("empty", true);
+        assertThat((List<?>) section.get("chunk_ids")).isEmpty();
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("## [5] Page 1")
+                .contains("no indexed chunks");
+    }
+
+    @Test
     void getDocumentResolvesLineRangeWhenChunkIdIsUnknown() {
         when(documentService.read(eq(42L), any(), eq(null), eq(42), eq(58), anyInt(), eq(false)))
                 .thenReturn(java.util.Optional.of(documentRead(false, null)));
@@ -624,6 +701,27 @@ class KbToolCatalogContractTest {
         return new DocumentService.DocumentRead(detail.document(), detail.sections(),
                 truncated, nextSection, 1, chunks.size(), totalChunks,
                 truncated ? chunks.get(0) : null, List.of());
+    }
+
+    /** Chunk-mode read shaped like the neighbour window of one focus chunk. */
+    private static DocumentService.DocumentRead focusedRead(long focusChunkId, boolean truncated,
+            Long nextChunkId) {
+        DocumentService.DocumentDetail detail = documentDetail();
+        SectionRecord section = detail.sections().get(0).section();
+        ChunkRecord focus = new ChunkRecord(focusChunkId, 42L, 7L, 1, "LOCK TABLE text", 3,
+                "chunk-hash", ChunkKind.PROSE, 42, 58);
+        return new DocumentService.DocumentRead(detail.document(),
+                List.of(new DocumentService.SectionDetail(section, List.of(focus))),
+                truncated, null, 1, 1, 3, focus, List.of(), nextChunkId);
+    }
+
+    /** Section-mode read of a section row that has no chunks. */
+    private static DocumentService.DocumentRead emptySectionRead() {
+        DocumentService.DocumentDetail detail = documentDetail();
+        SectionRecord empty = new SectionRecord(9L, 42L, null, 5, 1, "Page 1", null, null, null);
+        return new DocumentService.DocumentRead(detail.document(),
+                List.of(new DocumentService.SectionDetail(empty, List.of())),
+                false, null, 6, 0, 6, null, List.of(), null);
     }
 
     private static DocumentService.DocumentDetail documentDetail() {
