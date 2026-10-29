@@ -144,6 +144,12 @@ public final class Answerability {
      */
     public Verdict evaluate(String query, List<SearchHit> hits, String topHitText,
             String windowText) {
+        return evaluate(query, hits, topHitText, windowText, effectiveThreshold(query));
+    }
+
+    /** Same as above with an explicit threshold (used for cross-lingual checks). */
+    public Verdict evaluate(String query, List<SearchHit> hits, String topHitText,
+            String windowText, double thresholdOverride) {
         List<SearchHit> ranked = hits == null ? List.of() : hits;
         if (ranked.isEmpty()) {
             return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_NO_MATCH);
@@ -164,7 +170,7 @@ public final class Answerability {
                 ? identifierAnchoredIn(query, topHitText)
                 : identifierAnchored(query, ranked.get(0));
         double confidence = clamp(TOP1_WEIGHT * coverageTop1 + TOP5_WEIGHT * coverageTop5);
-        boolean answerable = identifierAnchored || confidence >= effectiveThreshold(query);
+        boolean answerable = identifierAnchored || confidence >= thresholdOverride;
         String reason;
         if (identifierAnchored) {
             reason = REASON_IDENTIFIER_MATCH;

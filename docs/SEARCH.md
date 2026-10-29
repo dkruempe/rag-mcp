@@ -390,38 +390,39 @@ still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in 
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-29, Runde 3: Parser + Plattform-Split)
+### Aktuelle Messwerte (2026-10-29, Runde 4: Tabellen, Deutsch, UX)
 
-Hybrid, Top-10, nach `--kb.mode=batch --kb.full-rescan=true` (Gutter-Fix, Mini-Prose-Merge,
-keine leeren Sektionen, Db2-Split) und `--kb.mode=rebuild-index`
-(1 Segment, **35 804 Chunks**, Coverage 100 %, Waisen 0):
+Hybrid, Top-10, nach `--kb.mode=batch --kb.full-rescan=true` (Gutter- und
+Fehlerkodtabellen-Fix, Db2-Split) und `--kb.mode=rebuild-index`
+(1 Segment, **35 371 Chunks**, Coverage 100 %, Waisen 0):
 
 | Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 162 (Split) | 162 | **0,994** | **0,867** | 90 ms |
-| IBM 162, strict Substring | 162 | 0,975 | 0,853 | 90 ms |
-| Chunking-Set | 29 | **1,000** | 0,899 | 109 ms |
-| Spring 33 | 33 | **1,000** | **0,902** | 87 ms |
-| Spring Batch 22 | 22 | **1,000** | **0,854** | 87 ms |
+| IBM 162 (Split) | 162 | **0,988** | **0,858** | 86 ms |
+| IBM 162, strict Substring | 162 | 0,969 | 0,845 | 86 ms |
+| Chunking-Set | 29 | **1,000** | 0,899 | 121 ms |
+| Spring 33 | 33 | **1,000** | **0,902** | 123 ms |
+| Spring Batch 22 | 22 | **1,000** | **0,854** | 91 ms |
+| Gemischt 20 (ungefiltert) | 20 | 0,850 | 0,662 | 102 ms |
 
-**Was Runde 3 geändert hat:**
-- **Db2-Split:** `questions-ibm.yaml` hat 162 Fragen; alle Db2-Fragen außer den
-  Code-Katalog-Fragen tragen `db2-luw`, `db2-sqlcode-803`/`-911-zos` tragen `db2-zos`.
-  `product=db2` bleibt Alias für beide und setzt `platform_ambiguous`, sobald eine Seite
-  beide Plattformen mischt.
-- **Parser:** Der Gutter-Fix (Seite 477) erzeugt 1 076 zusätzliche, korrekte Chunks. Das
-  verbessert IBM (0,994 Recall) und beseitigt die „An The en"-Fusion
-  (`suspicious_text: fused=0`); es erhöht aber die Zahl der Distraktoren im ungefilterten
-  Pfad.
-- **Spring-Anker:** Drei neue NL-Fragen (`application.properties`, HTTP-Port, Profile)
-  treffen mit dem Titel-/Heading-Anker „Externalized Configuration" alle Rang 1;
-  Spring-MRR 0,892 → 0,902.
-- **Bekannte Verschiebung:** `chunk-db2-lock-modes` fällt durch den neuen Zuschnitt von
-  Rang 1 auf 5 (Chunking-MRR 0,909 → 0,899). Eine Frage, kein systematischer Fehler.
-- **Ungefiltert:** Spring 30 Hybrid 0,967/0,651, Spring Batch 22 0,909/0,675, gemischt 20
-  0,850/0,650. Der Vektormodus verliert ungefiltert (Spring 0,533/0,428), weil der Korpus
-  um 1 076 PDF-Chunks gewachsen ist; ein Test mit `rrf-vector-weight-unscoped=0.25` brachte
-  nur +0,015 Spring-MRR und −0,004 bei Spring Batch, deshalb bleibt 0,4.
+**Was Runde 4 geändert hat:**
+- **Parser:** Zweite Ursache behoben — gerechtfertigte Zwei-Spalten-Fehlerkodseiten
+  (Explanation / System action / Programmer response) wurden als eine Spalte gelesen.
+  Lint jetzt `fused=0 labels=1 duplicated=73` (vorher 145 duplicated). Der Korpus
+  schrumpft dadurch auf 35 371 Chunks; Seite 6272 ist fusionfrei.
+- **Deutsch:** Deutsche Stoppwörter werden nur noch bei deutschen Fragen entfernt
+  (englische Fragen behalten sie, weil sie bei AND als Präzisionsklammer wirken — sonst
+  fiel Spring Batch von 1,000 auf 0,864). Sieben neue Glossar-Nomen. Das Gate bewertet
+  deutsche Fragen zusätzlich auf der expandierten englischen Form und behält das besser
+  gestützte Urteil; „Tabelle ist gesperrt" und „Bufferpool" sind jetzt `answerable=true`,
+  deutsche und englische Off-Domain-Fragen bleiben `false`.
+- **UX:** `mode=auto` (Identifier → keyword, sonst hybrid), `unknown_version` mit Liste
+  gültiger Versionen, neues `kb_list_documents` (6 Read-only-Tools).
+- **Bekannte Verschiebung:** `cobol-de-redefines` fällt durch die Filter-/Korpusänderung
+  von Rang 1 auf >10 (IBM-Recall 0,994 → 0,988); `chunk-db2-lock-modes` bleibt bei 5.
+- **Ungefiltert:** Spring 0,967/0,662 (vorher 0,651), Spring Batch 0,909/0,675,
+  gemischt 0,850/0,662. Vektor ungefiltert bleibt durch die Korpusgröße begrenzt
+  (Spring 0,500/0,383).
 
 #### Gefiltert vs. ungefiltert (MCP-Default)
 

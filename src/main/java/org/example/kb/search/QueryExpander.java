@@ -210,6 +210,13 @@ public class QueryExpander {
         if (query == null || query.isBlank()) {
             return query;
         }
+        // English questions keep their function words: Spring queries use AND
+        // semantics, where "how/does/in" act as a precision constraint. Only
+        // German questions are filtered; their function words match no English
+        // passage and would otherwise force the OR fallback.
+        if (!ZeroHitDiagnosis.looksGerman(query)) {
+            return query;
+        }
         StringBuilder out = new StringBuilder(query.length());
         StringBuilder spacing = new StringBuilder();
         boolean inQuote = false;

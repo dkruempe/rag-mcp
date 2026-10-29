@@ -247,3 +247,27 @@ gemischt 0,850/0,650 ✅.
 **Offen:** Deployment (Jar + `data/`, `KB_ADMIN_INGEST_ENABLED=false` auf geteilter Instanz);
 IBM-Handbücher (JCL Reference, CICS Messages & Codes, DB2 Utilities); ungefilterter
 Vektormodus bleibt durch die Korpusgröße begrenzt.
+
+---
+
+## 9. Runde 4: Tabellen, Deutsch, Browse (2026-10-29)
+
+| Paket | Ergebnis |
+|---|---|
+| 1 Parser | Zweite Ursache: gerechtfertigte Zwei-Spalten-Fehlerkodseiten. Gutter misst jetzt nur die Spaltenzone, ignoriert Fußzeilen-Ink und einen Raster-Schritt. Fixture + echter PDF-Test; Lint `fused=0 labels=1`. |
+| 2 Deutsch | Stoppwortfilter nur für deutsche Fragen (englische behalten ihre Funktionswörter, sonst bricht die AND-Präzision); 7 Glossar-Nomen; Gate bewertet zusätzlich die expandierte Form mit deutscher Schwelle. |
+| 3 Version | `unknown_version` + `available versions: …`, keine stille Retry. |
+| 4 Gate | Englische Fragewörter ergänzt; „table locked lock timeout what to do" jetzt `answerable=true` (0,75). |
+| 5 UX | `mode=auto` (Identifier → keyword), `kb_list_documents` (Filter, Paging, Chunk-Zahlen, db2-Alias). |
+
+**Verifikation:** 844 Tests. Rescan 176/176, 35 371 Chunks, 0 Fehler, 0 Waisen, 1 Segment.
+Deutsch live: „Tabelle ist gesperrt" 0,5 `true`, „Bufferpool" 0,667 `true`, Off-Domain 0,20/0,47
+`false`. `version=9.9` → `unknown_version`; `SQLCODE -911` → `mode=keyword` bei
+`requested_mode=auto`; `kb_list_documents` liefert db2-zos mit 3 290 Chunks.
+
+**Gates:** IBM 0,988/0,858 (strict 0,969/0,845; `cobol-de-redefines` 1 → >10) ⚠️ ·
+Chunking 1,000/0,899 ⚠️ · Spring 1,000/0,902 ✅ · Batch 1,000/0,854 ✅ · gemischt
+0,850/0,662 ✅ · Off-Domain 10/10 + 5/5 ✅.
+
+**Offen:** Deployment; Spring-Pinning; IBM-Handbücher (JCL Reference, CICS Messages &
+Codes, DB2 Utilities).

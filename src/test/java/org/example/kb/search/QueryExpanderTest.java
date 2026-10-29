@@ -182,7 +182,8 @@ class QueryExpanderTest {
         String expanded = expander.expand(question, "db2");
 
         assertThat(expanded).contains("LISTAGG").doesNotContain("truncate");
-        assertThat(expanded).doesNotContainPattern("(?iu)\\b(?:how|do|i|with)\\b");
+        // English questions keep their function words (AND precision).
+        assertThat(expanded).isEqualTo(question);
     }
 
     @Test
@@ -366,12 +367,16 @@ class QueryExpanderTest {
 
     @Test
     void keepsDottedKeysCodesAndBooleanOperators() {
+        // German question, so the filter runs; protected tokens survive.
         String filtered = expander(List.of()).filterFunctionWords(
-                "How to use server.port and SQLCODE -803 with DFHAC2206 or [1 TO 5]?");
+                "Wie nutze ich server.port und SQLCODE -803 mit DFHAC2206 oder [1 TO 5]?");
 
         assertThat(filtered).contains("server.port", "SQLCODE -803", "DFHAC2206",
                 "[1 TO 5]");
-        assertThat(filtered).doesNotContainPattern("\\b(?:How|how|and|with|or)\\b");
+        assertThat(filtered).doesNotContainPattern("\\b(?:Wie|wie|ich|und|mit|oder)\\b");
+        // English questions are left untouched so AND precision is preserved.
+        assertThat(expander(List.of()).filterFunctionWords("How to use server.port and SQLCODE -803"))
+                .isEqualTo("How to use server.port and SQLCODE -803");
     }
 
     @Test

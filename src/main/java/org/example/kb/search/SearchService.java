@@ -105,6 +105,22 @@ public class SearchService {
             verdict = answerability.evaluate(request.query(), page,
                     evidence == null ? null : evidence.topHit(),
                     evidence == null ? null : evidence.window());
+            // German questions are expanded to English before retrieval. When
+            // the expansion produced new terms, score them too and keep the
+            // better supported verdict: the evidence is English, the question
+            // is not.
+            if (!expanded.equals(request.query())) {
+                Answerability.Verdict expandedVerdict = answerability.evaluate(effective.query(),
+                        page,
+                        evidence == null ? null : evidence.topHit(),
+                        evidence == null ? null : evidence.window(),
+                        ZeroHitDiagnosis.looksGerman(request.query())
+                                ? Answerability.DEFAULT_THRESHOLD_GERMAN
+                                : answerability.threshold());
+                if (expandedVerdict.confidence() > verdict.confidence()) {
+                    verdict = expandedVerdict;
+                }
+            }
         }
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
