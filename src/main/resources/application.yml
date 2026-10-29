@@ -143,6 +143,10 @@ kb:
     request-timeout-seconds: 30
   admin:
     enabled: ${KB_ADMIN_ENABLED:false}
+    # Second switch for the MCP ingest tools: kb_ingest/kb_ingest_status are
+    # advertised only when this AND admin.enabled are true. The /admin UI is
+    # unaffected. Keep false on shared MCP instances; ingest on a dedicated host.
+    ingest-enabled: ${KB_ADMIN_INGEST_ENABLED:false}
     user: ${KB_ADMIN_USER:admin}
     password: ${KB_ADMIN_PASSWORD:}
     password-hash: ${KB_ADMIN_PASSWORD_HASH:}

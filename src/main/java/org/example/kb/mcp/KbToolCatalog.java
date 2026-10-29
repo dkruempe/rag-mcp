@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.example.kb.config.KbProperties;
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.domain.SearchHit;
@@ -69,10 +70,12 @@ public class KbToolCatalog {
     private final DocumentRepository documents;
     private final RuntimeStatusService runtimeStatus;
     private final Optional<AdminIngestService> adminIngest;
+    private final KbProperties properties;
 
     public KbToolCatalog(SearchService searchService, DocumentService documentService,
             StatsService statsService, SourceRepository sources, DocumentRepository documents,
-            RuntimeStatusService runtimeStatus, Optional<AdminIngestService> adminIngest) {
+            RuntimeStatusService runtimeStatus, Optional<AdminIngestService> adminIngest,
+            KbProperties properties) {
         this.searchService = searchService;
         this.documentService = documentService;
         this.statsService = statsService;
@@ -80,18 +83,50 @@ public class KbToolCatalog {
         this.documents = documents;
         this.runtimeStatus = runtimeStatus;
         this.adminIngest = adminIngest;
+        this.properties = properties;
+    }
+
+    /**
+     * The ingest pair is the only state-changing part of this surface. It needs
+     * both switches: {@code kb.admin.enabled} for the admin subsystem and
+     * {@code kb.admin.ingest-enabled} for remote ingestion. Read-only tools are
+     * independent of both.
+     */
+    private boolean ingestToolsEnabled() {
+        return properties.getAdmin().isEnabled() && properties.getAdmin().isIngestEnabled();
     }
 
     public List<McpServerFeatures.SyncToolSpecification> toolSpecifications() {
         List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>(
                 List.of(searchTool(), getDocumentTool(), listSourcesTool(), statsTool(), healthTool()));
-        adminIngest.filter(AdminIngestService::isEnabled)
-                .map(this::ingestTool)
-                .ifPresent(tools::add);
-        adminIngest.filter(AdminIngestService::isEnabled)
-                .map(this::ingestStatusTool)
-                .ifPresent(tools::add);
+        if (ingestToolsEnabled()) {
+            adminIngest.filter(AdminIngestService::isEnabled)
+                    .map(this::ingestTool)
+                    .ifPresent(tools::add);
+            adminIngest.filter(AdminIngestService::isEnabled)
+                    .map(this::ingestStatusTool)
+                    .ifPresent(tools::add);
+        }
         return List.copyOf(tools);
+    }
+
+    /**
+     * Server instructions sent on initialize; both the HTTP and the stdio
+     * transport use this text so the evidence rules cannot drift apart.
+     */
+    public static String instructions() {
+        return """
+                Local knowledge base for technical documentation and internal handbooks.
+                This server exposes the knowledge base, not the repository; use git for repository state.
+                Call kb_search before answering a technical question. If total_matches exceeds
+                returned, page with offset=next_offset instead of rewording the query.
+                Verify and expand the best hit with kb_get_document using chunk_id (or the
+                citation lines); honor its truncated / next_section_ordinal fields instead of
+                assuming you saw the whole document.
+                Do not claim duplicates, parser errors or chunk content from search snippets; call kb_get_document first.
+                Base every answer on the returned evidence and cite it as [doc_id:Lx-Ly].
+                Do not invent identifiers, commands or configuration keys.
+                """;
     }
 
     private McpServerFeatures.SyncToolSpecification searchTool() {
@@ -496,8 +531,9 @@ public class KbToolCatalog {
 
     /**
      * Admin-only, additive tool. Only reachable when an enabled
-     * {@link AdminIngestService} exists; the server therefore omits it from
-     * {@code tools/list} when {@code kb.admin.enabled=false}.
+     * {@link AdminIngestService} exists and both {@code kb.admin.enabled} and
+     * {@code kb.admin.ingest-enabled} are true; the server therefore omits it
+     * from {@code tools/list} otherwise.
      */
     private McpServerFeatures.SyncToolSpecification ingestTool(AdminIngestService admin) {
         Map<String, Object> properties = new LinkedHashMap<>();
@@ -512,7 +548,8 @@ public class KbToolCatalog {
                         Admin only. Start the ingest job asynchronously for all enabled sources or one
                         source and return its Spring Batch execution id. Ingest is additive: it fetches,
                         parses and indexes documents; it does not delete configured sources. Requires
-                        kb.admin.enabled=true. Every call is audited (source, full_rescan, execution id).
+                        kb.admin.enabled=true and kb.admin.ingest-enabled=true. Every call is audited
+                        (source, full_rescan, execution id).
                         """)
                 .annotations(adminAnnotations())
                 .build();
@@ -568,7 +605,7 @@ public class KbToolCatalog {
                 .description("""
                         Admin only. Return Spring Batch status, timings and read/write counts of an
                         ingest execution. Omit execution_id for the most recent run. Read-only.
-                        Requires kb.admin.enabled=true.
+                        Requires kb.admin.enabled=true and kb.admin.ingest-enabled=true.
                         """)
                 .annotations(readOnlyAnnotations())
                 .build();

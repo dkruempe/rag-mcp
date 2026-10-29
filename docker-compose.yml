@@ -19,8 +19,12 @@ services:
       # backup import. H2 remains optional for local experiments:
       #   KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
       KB_DB_URL: "${KB_DB_URL:-jdbc:derby:/data/derby/kb;create=true}"
-      # Enables the guarded MCP tool kb_ingest and the /admin UI.
+      # Enables the /admin UI and the ingest service inside this JVM. The MCP
+      # tools kb_ingest/kb_ingest_status additionally need the ingest flag below.
       KB_ADMIN_ENABLED: "true"
+      # Local single-host only. Set false on shared instances so no MCP client
+      # can start a full rescan; ingest then runs on the dedicated admin host.
+      KB_ADMIN_INGEST_ENABLED: "${KB_ADMIN_INGEST_ENABLED:-true}"
       KB_ADMIN_USER: "${KB_ADMIN_USER:-admin}"
       # Required when admin is enabled. Use a long unique value.
       KB_ADMIN_PASSWORD: "${KB_ADMIN_PASSWORD:?set KB_ADMIN_PASSWORD}"

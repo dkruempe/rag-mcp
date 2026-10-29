@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.example.kb.config.KbProperties;
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.domain.ChunkKind;
@@ -57,6 +58,7 @@ class KbToolCatalogContractTest {
     private SourceRepository sourceRepository;
     private DocumentRepository documentRepository;
     private RuntimeStatusService runtimeStatus;
+    private KbProperties properties;
     private KbToolCatalog catalog;
 
     @BeforeEach
@@ -68,6 +70,7 @@ class KbToolCatalogContractTest {
         documentRepository = mock(DocumentRepository.class,
                 org.mockito.Mockito.CALLS_REAL_METHODS);
         runtimeStatus = mock(RuntimeStatusService.class);
+        properties = new KbProperties();
 
         when(searchService.search(any())).thenReturn(new SearchResult(
                 "LOCK TABLE",
@@ -100,7 +103,17 @@ class KbToolCatalogContractTest {
                 3L, List.of("5.6")));
 
         catalog = new KbToolCatalog(searchService, documentService, statsService,
-                sourceRepository, documentRepository, runtimeStatus, Optional.empty());
+                sourceRepository, documentRepository, runtimeStatus, Optional.empty(), properties);
+    }
+
+    @Test
+    void serverInstructionsSeparateEvidenceFromRepositoryState() {
+        assertThat(KbToolCatalog.instructions())
+                .contains("This server exposes the knowledge base, not the repository; "
+                        + "use git for repository state.")
+                .contains("Do not claim duplicates, parser errors or chunk content from "
+                        + "search snippets; call kb_get_document first.")
+                .contains("cite it as [doc_id:Lx-Ly]");
     }
 
     @Test
@@ -768,6 +781,8 @@ class KbToolCatalogContractTest {
 
     @Test
     void adminSurfaceAddsReadOnlyIngestStatusTool() {
+        properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         AdminIngestService admin = mock(AdminIngestService.class);
         when(admin.isEnabled()).thenReturn(true);
         when(admin.status(null)).thenReturn(new AdminIngestService.IngestStatus(
@@ -777,7 +792,7 @@ class KbToolCatalogContractTest {
                 12, 2, 1, 4, 3));
         KbToolCatalog adminCatalog = new KbToolCatalog(searchService, documentService,
                 statsService, sourceRepository, documentRepository,
-                mock(RuntimeStatusService.class), Optional.of(admin));
+                mock(RuntimeStatusService.class), Optional.of(admin), properties);
 
         McpServerFeatures.SyncToolSpecification spec = adminCatalog.toolSpecifications().stream()
                 .filter(candidate -> candidate.tool().name().equals("kb_ingest_status"))
@@ -840,7 +855,7 @@ class KbToolCatalogContractTest {
                 .collect(Collectors.toSet());
         assertThat(names).containsExactlyInAnyOrder(
                 "kb_search", "kb_get_document", "kb_list_sources", "kb_stats", "kb_health");
-        assertThat(names).doesNotContain("kb_ingest");
+        assertThat(names).doesNotContain("kb_ingest", "kb_ingest_status");
 
         for (McpServerFeatures.SyncToolSpecification spec : catalog.toolSpecifications()) {
             McpSchema.ToolAnnotations annotations = spec.tool().annotations();

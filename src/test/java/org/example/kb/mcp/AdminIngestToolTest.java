@@ -70,9 +70,10 @@ class AdminIngestToolTest {
     @Test
     void disabledByDefaultOmitsToolAndRejectsLaunch() {
         assertThat(properties.getAdmin().isEnabled()).isFalse();
+        assertThat(properties.getAdmin().isIngestEnabled()).isFalse();
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
 
-        assertThat(toolNames(catalog)).doesNotContain("kb_ingest");
+        assertThat(toolNames(catalog)).doesNotContain("kb_ingest", "kb_ingest_status");
         assertThat(toolNames(catalog)).containsExactlyInAnyOrder(
                 "kb_search", "kb_get_document", "kb_list_sources", "kb_stats", "kb_health");
 
@@ -83,6 +84,29 @@ class AdminIngestToolTest {
     }
 
     @Test
+    void adminWithoutIngestFlagKeepsTheReadOnlySurface() {
+        properties.getAdmin().setEnabled(true);
+
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+
+        assertThat(catalog.toolSpecifications()).hasSize(5);
+        assertThat(toolNames(catalog)).doesNotContain("kb_ingest", "kb_ingest_status");
+        // The admin subsystem itself is still on; only the MCP ingest pair is gated.
+        assertThat(adminIngest.isEnabled()).isTrue();
+    }
+
+    @Test
+    void bothFlagsExposeTheIngestPair() {
+        properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
+
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+
+        assertThat(catalog.toolSpecifications()).hasSize(7);
+        assertThat(toolNames(catalog)).contains("kb_ingest", "kb_ingest_status");
+    }
+
+    @Test
     void missingAdminServiceAlsoOmitsTool() {
         assertThat(toolNames(catalog(Optional.empty()))).doesNotContain("kb_ingest");
     }
@@ -90,6 +114,7 @@ class AdminIngestToolTest {
     @Test
     void enabledRegistersToolLaunchesJobAndReturnsExecutionId() throws Exception {
         properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
         assertThat(toolNames(catalog)).contains("kb_ingest");
         when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
@@ -117,6 +142,7 @@ class AdminIngestToolTest {
     @Test
     void rejectsLaunchWhileAnotherIngestIsRunning() {
         properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         when(jobExplorer.findRunningJobExecutions("ingestJob"))
                 .thenReturn(Set.of(mock(JobExecution.class)));
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
@@ -134,6 +160,7 @@ class AdminIngestToolTest {
     @Test
     void rejectsUnknownSourceWithoutLaunching() {
         properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         when(sources.findByName("missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> adminIngest.launch("missing", false, "127.0.0.1"))
@@ -145,6 +172,7 @@ class AdminIngestToolTest {
     @Test
     void defaultsToAllSourcesIncrementalAndUniqueRunIds() throws Exception {
         properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
         when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
                 .thenAnswer(invocation -> new JobExecution(1L, invocation.getArgument(1)));
@@ -168,6 +196,7 @@ class AdminIngestToolTest {
     @Test
     void ingestIsWriteOnlyWhileReadToolsStayReadOnly() {
         properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
 
         McpSchema.ToolAnnotations ingest = spec(catalog, "kb_ingest").tool().annotations();
@@ -191,6 +220,7 @@ class AdminIngestToolTest {
     @Test
     void launchFailureReturnsGenericErrorWithoutExceptionDetails() throws Exception {
         properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
         when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new JobExecutionAlreadyRunningException(
@@ -214,6 +244,7 @@ class AdminIngestToolTest {
     @Test
     void sourceValidationRejectsControlCharactersAndLongNames() {
         properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
 
         assertThat(call(catalog, "kb_ingest", Map.of("source", "db2\ninjected")).isError()).isTrue();
@@ -221,10 +252,11 @@ class AdminIngestToolTest {
         verifyNoInteractions(jobLauncher);
     }
 
-    private static KbToolCatalog catalog(Optional<AdminIngestService> adminIngest) {
+    private KbToolCatalog catalog(Optional<AdminIngestService> adminIngest) {
         return new KbToolCatalog(mock(SearchService.class), mock(DocumentService.class),
                 mock(StatsService.class), mock(SourceRepository.class),
-                mock(DocumentRepository.class), mock(RuntimeStatusService.class), adminIngest);
+                mock(DocumentRepository.class), mock(RuntimeStatusService.class), adminIngest,
+                properties);
     }
 
     private static Set<String> toolNames(KbToolCatalog catalog) {

@@ -193,9 +193,24 @@ wird beim Beenden entfernt (für eine tiefere Diagnose mit `bash -x` starten).
 ## Laufzeit-Ingestion
 
 Neue Inhalte im laufenden `serve`-Prozess kommen über das MCP-Tool `kb_ingest` hinzu.
-Voraussetzungen: `kb.admin.enabled=true` (Docker-Compose setzt das), ein MCP-Client gegen
-`http://127.0.0.1:8080/mcp` und bei gesetztem `KB_MCP_TOKEN` der Bearer-Token.
+Zwei Schalter steuern das; **beide** müssen `true` sein, sonst fehlen `kb_ingest` und
+`kb_ingest_status` in `tools/list` und sind nicht aufrufbar:
 
+| Property | Env-Variable | Default | Wirkung |
+|---|---|---|---|
+| `kb.admin.enabled` | `KB_ADMIN_ENABLED` | `false` | Admin-Subsystem: `/admin`, Admin-Jobs, Ingest-Dienst im `serve`-JVM |
+| `kb.admin.ingest-enabled` | `KB_ADMIN_INGEST_ENABLED` | `false` | gibt `kb_ingest`/`kb_ingest_status` zusätzlich über MCP frei |
+
+- **Geteilte Deployments** (z. B. `kb.intern`) setzen `KB_ADMIN_INGEST_ENABLED=false`.
+  Der MCP-Server bietet dann nur die fünf Read-only-Tools (`kb_search`,
+  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`).
+- **Ingestion nur auf dem dedizierten Admin-Host:** dort `KB_ADMIN_ENABLED=true` und
+  `KB_ADMIN_INGEST_ENABLED=true` (sieben Tools). Ein Full-Rescan blockiert den Index
+  mehrere Minuten und darf von beliebigen MCP-Clients nicht auslösbar sein.
+- Die Admin-UI (`/admin`) hängt weiterhin nur an `kb.admin.enabled`; das neue Flag
+  betrifft ausschließlich die MCP-Tools.
+- Voraussetzungen für einen Lauf: ein MCP-Client gegen `http://127.0.0.1:8080/mcp` und
+  bei gesetztem `KB_MCP_TOKEN` der Bearer-Token.
 - Der Job läuft im selben JVM, asynchron und serialisiert; Start/Ende/Fehler stehen im
   Audit-Log unter `$KB_HOME/logs/`.
 - Ein paralleler Aufruf und unbekannte Quellen werden abgelehnt.

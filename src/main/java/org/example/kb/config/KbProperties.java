@@ -923,6 +923,12 @@ public class KbProperties {
 
     public static class Admin {
         private boolean enabled;
+        /**
+         * Second, narrower switch for the MCP ingest tools. {@code kb_ingest} and
+         * {@code kb_ingest_status} need both this flag and {@link #enabled}; the
+         * admin web UI only needs {@link #enabled}.
+         */
+        private boolean ingestEnabled;
         private String user = "admin";
         private String password;
         private String passwordHash;
@@ -935,6 +941,14 @@ public class KbProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+
+        public boolean isIngestEnabled() {
+            return ingestEnabled;
+        }
+
+        public void setIngestEnabled(boolean ingestEnabled) {
+            this.ingestEnabled = ingestEnabled;
         }
 
         public String getUser() {
