@@ -25,8 +25,10 @@ import org.apache.lucene.analysis.miscellaneous.ASCIIFoldingFilterFactory;
 import org.apache.lucene.analysis.miscellaneous.PerFieldAnalyzerWrapper;
 import org.apache.lucene.analysis.standard.StandardTokenizerFactory;
 import org.apache.lucene.document.Document;
+import org.apache.lucene.index.FloatVectorValues;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
+import org.apache.lucene.index.LeafReaderContext;
 import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.queryparser.classic.QueryParser;
@@ -79,6 +81,21 @@ public class LuceneSearchIndex implements SearchIndex {
      * therefore not shrink with a small {@code top_k}.
      */
     private static final int EVIDENCE_WINDOW = 5;
+
+    /**
+     * Self-recall asks whether a chunk's own vector returns that chunk. Exact
+     * cosine ranks the chunk first (score 1.0); near-duplicate chunk text can
+     * tie, so the failure mode we care about is an approximate graph miss, not
+     * a tie. K=3 tolerates up to two identical vectors.
+     */
+    private static final int ANN_RECALL_K = 3;
+
+    /**
+     * Wall-clock cap for one probe. A 200-sample probe on 35k chunks finishes
+     * well inside this; a slow disk or huge index truncates the sample and the
+     * reported n makes the shorter measurement explicit.
+     */
+    private static final long ANN_RECALL_BUDGET_MS = 1_500;
 
     private final Path path;
     private final KbProperties properties;
@@ -732,6 +749,98 @@ public class LuceneSearchIndex implements SearchIndex {
         } finally {
             searcherManager.release(searcher);
         }
+    }
+
+    /**
+     * Reads the vectors from the Lucene vector data rather than from the
+     * embedding cache: the field is indexed, not stored, but the reader
+     * exposes the exact values the HNSW graph was built from. That keeps the
+     * probe independent of Derby/the cache and prevents a cache row that no
+     * longer matches the index from inflating recall.
+     *
+     * <p>Samples are spread over the vector ordinals with a fixed stride, so
+     * truncating at the time budget still yields an index-wide sample rather
+     * than only the first leaf. No filter is applied: the question is whether
+     * the chunk can be found at all, and a per-document filter would hide
+     * graph-level misses behind a smaller search space.</p>
+     */
+    @Override
+    public AnnRecall annSelfRecall(int samples) throws IOException {
+        if (samples <= 0) {
+            return AnnRecall.DISABLED;
+        }
+        long started = System.nanoTime();
+        IndexSearcher searcher = searcherManager.acquire();
+        try {
+            List<LeafReaderContext> leaves = searcher.getIndexReader().leaves();
+            FloatVectorValues[] vectorLeaves = new FloatVectorValues[leaves.size()];
+            int[] leafDocBase = new int[leaves.size()];
+            int[] leafOrdinalBase = new int[leaves.size()];
+            int vectorLeavesCount = 0;
+            int total = 0;
+            for (LeafReaderContext leaf : leaves) {
+                FloatVectorValues values = leaf.reader()
+                        .getFloatVectorValues(LuceneFields.VECTOR);
+                if (values == null || values.size() == 0) {
+                    continue;
+                }
+                vectorLeaves[vectorLeavesCount] = values;
+                leafDocBase[vectorLeavesCount] = leaf.docBase;
+                leafOrdinalBase[vectorLeavesCount] = total;
+                total += values.size();
+                vectorLeavesCount++;
+            }
+            if (total == 0) {
+                return AnnRecall.UNAVAILABLE;
+            }
+
+            int requested = Math.min(samples, total);
+            long deadline = started + ANN_RECALL_BUDGET_MS * 1_000_000L;
+            int completed = 0;
+            int hits = 0;
+            for (int sample = 0; sample < requested; sample++) {
+                if (completed > 0 && System.nanoTime() >= deadline) {
+                    break;
+                }
+                int ordinal = (int) ((long) sample * total / requested);
+                int leaf = leafForOrdinal(leafOrdinalBase, vectorLeavesCount, ordinal);
+                FloatVectorValues values = vectorLeaves[leaf];
+                int local = ordinal - leafOrdinalBase[leaf];
+                float[] vector = values.vectorValue(local);
+                int doc = leafDocBase[leaf] + values.ordToDoc(local);
+                TopDocs top = searcher.search(
+                        new KnnFloatVectorQuery(LuceneFields.VECTOR, vector, ANN_RECALL_K),
+                        ANN_RECALL_K);
+                for (ScoreDoc scoreDoc : top.scoreDocs) {
+                    if (scoreDoc.doc == doc) {
+                        hits++;
+                        break;
+                    }
+                }
+                completed++;
+            }
+            long durationMs = (System.nanoTime() - started) / 1_000_000L;
+            WilsonScore.Interval interval = WilsonScore.of(hits, completed);
+            return new AnnRecall(completed, hits,
+                    round4((double) hits / completed),
+                    round4(interval.low()), round4(interval.high()), durationMs, "measured");
+        } finally {
+            searcherManager.release(searcher);
+        }
+    }
+
+    /** Last leaf whose ordinal base is at or below the sampled ordinal. */
+    private static int leafForOrdinal(int[] ordinalBases, int count, int ordinal) {
+        for (int index = count - 1; index >= 0; index--) {
+            if (ordinal >= ordinalBases[index]) {
+                return index;
+            }
+        }
+        return 0;
+    }
+
+    private static double round4(double value) {
+        return Math.round(value * 10_000.0) / 10_000.0;
     }
 
     /**

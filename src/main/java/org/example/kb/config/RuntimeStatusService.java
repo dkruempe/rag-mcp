@@ -14,6 +14,8 @@ import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
 import org.example.kb.store.SkippedItemRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +25,14 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class RuntimeStatusService {
+
+    private static final Logger log = LoggerFactory.getLogger(RuntimeStatusService.class);
+
+    /**
+     * A sampled self-recall below this is actionable: the index holds the
+     * vectors but the approximate graph does not return them.
+     */
+    static final double ANN_RECALL_TARGET = 0.98;
 
     private static final String REBUILD_HINT =
             "Run --kb.mode=rebuild-index (or --kb.mode=batch for pending documents) "
@@ -40,10 +50,11 @@ public class RuntimeStatusService {
     private final DocumentRepository documents;
     private final SkippedItemRepository skippedItems;
     private final EmbeddingService embeddings;
+    private final KbProperties properties;
 
     public RuntimeStatusService(JdbcTemplate jdbc, SearchIndex index, IndexStateRepository indexState,
             ChunkRepository chunks, DocumentRepository documents, SkippedItemRepository skippedItems,
-            EmbeddingService embeddings) {
+            EmbeddingService embeddings, KbProperties properties) {
         this.jdbc = jdbc;
         this.index = index;
         this.indexState = indexState;
@@ -51,6 +62,7 @@ public class RuntimeStatusService {
         this.documents = documents;
         this.skippedItems = skippedItems;
         this.embeddings = embeddings;
+        this.properties = properties;
     }
 
     public RuntimeStatus status() {
@@ -150,6 +162,35 @@ public class RuntimeStatusService {
         details.put("orphaned_embeddings", orphanedEmbeddings);
 
         List<String> reasons = new ArrayList<>();
+        // Coverage says the vectors exist; the probe says the approximate graph
+        // can still find them. Disabled by design at samples=0, so a caller that
+        // does not want the cost gets the old behaviour without a reason.
+        boolean annRecallLow = false;
+        int annSamples = properties.getHealth().getAnnRecallSamples();
+        SearchIndex.AnnRecall recall = annSamples <= 0
+                ? SearchIndex.AnnRecall.DISABLED
+                : probeAnnRecall(annSamples);
+        if (recall.measured()) {
+            details.put("ann_recall", recall.recall());
+            details.put("ann_recall_hits", recall.hits());
+            details.put("ann_recall_samples", recall.samples());
+            details.put("ann_recall_ci_low", recall.ciLow());
+            details.put("ann_recall_ci_high", recall.ciHigh());
+            details.put("ann_recall_duration_ms", recall.durationMs());
+            if (recall.recall() < ANN_RECALL_TARGET) {
+                annRecallLow = true;
+                reasons.add("ann_recall_below_target: ANN self-recall=" + recall.recall()
+                        + " (hits=" + recall.hits() + "/" + recall.samples()
+                        + ", Wilson 95% CI " + recall.ciLow() + "-" + recall.ciHigh()
+                        + ") is below target " + ANN_RECALL_TARGET);
+            }
+        } else {
+            details.put("ann_recall", recall.status());
+            details.put("ann_recall_samples", 0);
+            details.put("ann_recall_ci_low", 0.0);
+            details.put("ann_recall_ci_high", 0.0);
+        }
+
         boolean indexLag = false;
         if (dbChunks != luceneChunks) {
             details.put("index_lag", true);
@@ -180,7 +221,7 @@ public class RuntimeStatusService {
             return new RuntimeStatus(RuntimeStatus.Status.READY, List.of(),
                     "No action required; Derby and Lucene are consistent.", details);
         }
-        boolean rebuild = indexLag || embeddingNeedsRebuild;
+        boolean rebuild = indexLag || embeddingNeedsRebuild || annRecallLow;
         String nextStep;
         if (rebuild && attention) {
             nextStep = REBUILD_AND_RETRY_HINT;
@@ -190,6 +231,20 @@ public class RuntimeStatusService {
             nextStep = RETRY_HINT;
         }
         return new RuntimeStatus(RuntimeStatus.Status.DEGRADED, reasons, nextStep, details);
+    }
+
+    /**
+     * Runs the sampled self-recall probe. A probe failure must not turn a
+     * healthy store into DOWN: it becomes {@code unavailable} in the details
+     * and the other checks decide the status.
+     */
+    private SearchIndex.AnnRecall probeAnnRecall(int samples) {
+        try {
+            return index.annSelfRecall(samples);
+        } catch (Exception e) {
+            log.warn("ANN self-recall probe failed: {}", message(e));
+            return SearchIndex.AnnRecall.UNAVAILABLE;
+        }
     }
 
     /** Covered chunks divided by active chunks, rounded to four decimals (0..1). */

@@ -88,6 +88,43 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
 
   Exit-Codes: `0` = READY, `1` = DEGRADED, `2` = DOWN/Fehler.
 
+### ANN-Self-Recall (seit 2026-10)
+
+Abdeckung zählt nur, **dass** ein Vektor existiert. Der ANN-Probe prüft, ob der
+approximative HNSW-Graph ihn auch wiederfindet: `n` gesampelte Chunk-Vektoren werden
+jeweils als eigene KNN-Query benutzt (k=3, ungefiltert). Ein Treffer ist gezählt, wenn
+der gesampelte Chunk in seinen eigenen Top-3 liegt. Vektoren kommen aus den
+Lucene-Vektordaten (nicht aus dem Embedding-Cache), also genau die Werte, mit denen
+der Graph gebaut wurde; der Probe ist rein lesend.
+
+| Feld | Bedeutung |
+|---|---|
+| `ann_recall` | `hits / samples` (0…1) bzw. `disabled`/`unavailable` |
+| `ann_recall_hits` | Treffer unter den abgeschlossenen Samples |
+| `ann_recall_samples` | tatsächlich gemessene Samples (kann unter der Konfiguration liegen) |
+| `ann_recall_ci_low` / `ann_recall_ci_high` | Wilson-95-%-Intervall |
+| `ann_recall_duration_ms` | Laufzeit des Probes |
+
+- Property `kb.health.ann-recall-samples` (Env `KB_HEALTH_ANN_RECALL_SAMPLES`, Default
+  `200`, `0` = aus). Bei `0` meldet `kb_health`/`doctor` `ann_recall: disabled` und
+  degradiert **nicht**.
+- Zeitdeckel: 1,5 s pro Probe. Wird er erreicht, bricht der Probe ab und
+  `ann_recall_samples` nennt das erreichte `n` (Default-200 auf 35k Chunks liegt
+  deutlich darunter).
+- `k=3` ist bewusst streng: Lucene sucht den HNSW-Graphen mit Beam-Breite `k`, die
+  produktive Vektorsuche läuft dagegen mit `kb.search.vector-top-k` (Default 50).
+  Ein niedriger Wert hier heißt also „der Graph findet den Vektor bei kleinem k nicht",
+  nicht „der Vektor fehlt".
+- Schwelle: `ann_recall < 0.98` ⇒ `DEGRADED` mit Grund `ann_recall_below_target: …`.
+  Die Exit-Codes von `doctor` bleiben unverändert (`0`/`1`/`2`); der Probe fügt nur
+  einen weiteren DEGRADED-Grund hinzu. `rebuild-index` ist der nächste Schritt.
+- Ein Fehler des Probes (z. B. geschlossener Index) ist informativ:
+  `ann_recall: unavailable`, kein Statuswechsel.
+- Referenzmessung 2026-10-30 (35 371 Chunks, `multilingual-e5-base`, 1 Segment):
+  `ann_recall=0.835` (167/200, Wilson 95 % CI 0.7773–0.88), 118–243 ms. Bei `k=50`
+  (produktive Breite) liegt die Selbst-Recall bei 0.99. Der Default-`doctor` meldet
+  für diesen Index daher `DEGRADED`; das ist die Messung, kein Defekt der Vektoren.
+
 ## MCP-Sessions
 
 Streamable-HTTP-Sessions liegen **nur im Speicher** des `serve`-Prozesses

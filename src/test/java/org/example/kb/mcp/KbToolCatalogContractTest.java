@@ -905,6 +905,40 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void healthShowsAnnSelfRecallWithSampleAndInterval() {
+        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
+                RuntimeStatus.Status.READY, List.of(), "none",
+                Map.of("chunks", 35371L, "ann_recall", 0.99,
+                        "ann_recall_hits", 198, "ann_recall_samples", 200,
+                        "ann_recall_ci_low", 0.965, "ann_recall_ci_high", 0.998,
+                        "ann_recall_duration_ms", 118L)));
+
+        McpSchema.CallToolResult result = call("kb_health", Map.of());
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("ANN self-recall: 0.99")
+                .contains("top-3")
+                .contains("n=200")
+                .contains("hits=198")
+                .contains("Wilson 95% CI 0.965-0.998")
+                .contains("118 ms");
+    }
+
+    @Test
+    void healthShowsDisabledAnnSelfRecallWithoutASampleLine() {
+        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
+                RuntimeStatus.Status.READY, List.of(), "none",
+                Map.of("chunks", 10L, "ann_recall", "disabled",
+                        "ann_recall_samples", 0)));
+
+        McpSchema.CallToolResult result = call("kb_health", Map.of());
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("ANN self-recall: disabled")
+                .doesNotContain("n=0");
+    }
+
+    @Test
     void healthReportsIncompleteCoverageAsReason() {
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
                 RuntimeStatus.Status.DEGRADED,

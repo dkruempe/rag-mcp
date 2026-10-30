@@ -153,6 +153,12 @@ kb:
     text-lint-examples: ${KB_DOCTOR_TEXT_LINT_EXAMPLES:3}
     # Upper bound on scanned chunks so doctor stays bounded on large corpora.
     text-lint-max-chunks: ${KB_DOCTOR_TEXT_LINT_MAX_CHUNKS:50000}
+  health:
+    # Sampled ANN self-recall: N indexed vectors are used as their own KNN
+    # query; the probe reports how often the chunk returns in its own top-3.
+    # Coverage counts vectors, this measures retrieval. 0 disables the probe
+    # (the details report "disabled" and nothing degrades).
+    ann-recall-samples: ${KB_HEALTH_ANN_RECALL_SAMPLES:200}
   mcp:
     transport: ${KB_MCP_TRANSPORT:streamable-http}
     host: ${KB_MCP_HOST:127.0.0.1}

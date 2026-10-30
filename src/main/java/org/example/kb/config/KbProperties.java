@@ -32,6 +32,7 @@ public class KbProperties {
     private Preflight preflight = new Preflight();
     private Progress progress = new Progress();
     private Doctor doctor = new Doctor();
+    private Health health = new Health();
     private List<SourceDefinition> sources = new ArrayList<>();
 
     public String getHome() {
@@ -184,6 +185,14 @@ public class KbProperties {
 
     public void setDoctor(Doctor doctor) {
         this.doctor = doctor;
+    }
+
+    public Health getHealth() {
+        return health;
+    }
+
+    public void setHealth(Health health) {
+        this.health = health;
     }
 
     /**
@@ -1215,6 +1224,23 @@ public class KbProperties {
 
         public void setTextLintMaxChunks(int textLintMaxChunks) {
             this.textLintMaxChunks = textLintMaxChunks;
+        }
+    }
+
+    /**
+     * Read-only health probes. The ANN self-recall probe samples indexed
+     * vectors and queries the HNSW graph; sampling is bounded so the shared
+     * health view stays cheap.
+     */
+    public static class Health {
+        private int annRecallSamples = 200;
+
+        public int getAnnRecallSamples() {
+            return annRecallSamples;
+        }
+
+        public void setAnnRecallSamples(int annRecallSamples) {
+            this.annRecallSamples = Math.max(0, annRecallSamples);
         }
     }
 

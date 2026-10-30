@@ -728,8 +728,9 @@ public class KbToolCatalog {
                 .description("""
                         Return whether the knowledge base is ready to answer: Derby/Lucene consistency,
                         embedding coverage (covered_chunks vs chunks; distinct vectors are reported
-                        separately), index lag, reasons and the next step. Stale cache rows are
-                        informational only. Read-only; no query.
+                        separately), sampled ANN self-recall (each sampled chunk vector must return
+                        its own chunk in its top-3, Wilson 95% CI), index lag, reasons and the next
+                        step. Stale cache rows are informational only. Read-only; no query.
                         """)
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -748,6 +749,7 @@ public class KbToolCatalog {
                     }
                     text.append("Next step: ").append(status.nextStep()).append("\n");
                     appendEmbeddingSummary(text, status.details());
+                    appendAnnRecallSummary(text, status.details());
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("status", status.status().name());
                     structured.put("reasons", status.reasons());
@@ -933,6 +935,38 @@ public class KbToolCatalog {
         Object orphaned = details.get("orphaned_embeddings");
         if (orphaned != null) {
             text.append(", ").append(orphaned).append(" stale rows");
+        }
+        text.append("\n");
+    }
+
+    /**
+     * One line for the sampled ANN self-recall. Kept next to the embedding
+     * summary because the two answer different questions: coverage says the
+     * vector exists, self-recall says the graph returns it.
+     */
+    private static void appendAnnRecallSummary(StringBuilder text, Map<String, Object> details) {
+        Object recall = details.get("ann_recall");
+        if (recall == null) {
+            return;
+        }
+        text.append("ANN self-recall: ").append(recall);
+        Object samples = details.get("ann_recall_samples");
+        if (samples instanceof Number count && count.intValue() > 0) {
+            text.append(" (top-3, n=").append(count.intValue());
+            Object hits = details.get("ann_recall_hits");
+            if (hits instanceof Number found) {
+                text.append(", hits=").append(found.intValue());
+            }
+            Object low = details.get("ann_recall_ci_low");
+            Object high = details.get("ann_recall_ci_high");
+            if (low != null && high != null) {
+                text.append(", Wilson 95% CI ").append(low).append("-").append(high);
+            }
+            Object duration = details.get("ann_recall_duration_ms");
+            if (duration instanceof Number elapsed) {
+                text.append(", ").append(elapsed.longValue()).append(" ms");
+            }
+            text.append(")");
         }
         text.append("\n");
     }
