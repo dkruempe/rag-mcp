@@ -1,7 +1,10 @@
 package org.example.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -35,13 +38,14 @@ class RuntimeStatusServiceTest {
     private final DocumentRepository documents = mock(DocumentRepository.class);
     private final SkippedItemRepository skippedItems = mock(SkippedItemRepository.class);
     private final EmbeddingService embeddings = mock(EmbeddingService.class);
+    private final KbProperties properties = new KbProperties();
 
     private RuntimeStatusService service;
 
     @BeforeEach
     void setUp() throws Exception {
         service = new RuntimeStatusService(
-                jdbc, index, indexState, chunks, documents, skippedItems, embeddings);
+                jdbc, index, indexState, chunks, documents, skippedItems, embeddings, properties);
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(
                 new IndexState(7L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
@@ -50,6 +54,7 @@ class RuntimeStatusServiceTest {
         when(documents.count()).thenReturn(2L);
         when(index.stats()).thenReturn(new SearchIndex.IndexStats(10L, 1));
         when(embeddings.modelId()).thenReturn("multilingual-e5-small");
+        when(index.annSelfRecall(anyInt())).thenReturn(SearchIndex.AnnRecall.DISABLED);
     }
 
     @Test
@@ -161,5 +166,84 @@ class RuntimeStatusServiceTest {
                 .containsEntry("covered_chunks", 0L)
                 .containsEntry("embedding_coverage_ratio", 0.0)
                 .containsEntry("orphaned_embeddings", 0L);
+    }
+
+    @Test
+    void healthySelfRecallStaysReadyAndReportsTheSample() throws Exception {
+        when(embeddings.available()).thenReturn(true);
+        when(embeddings.cachedCount()).thenReturn(10L);
+        when(embeddings.coveredCount()).thenReturn(10L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
+        when(index.annSelfRecall(anyInt())).thenReturn(
+                new SearchIndex.AnnRecall(200, 200, 1.0, 0.9812, 1.0, 84L, "measured"));
+
+        RuntimeStatus status = service.status();
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
+        assertThat(status.reasons()).isEmpty();
+        assertThat(status.details())
+                .containsEntry("ann_recall", 1.0)
+                .containsEntry("ann_recall_hits", 200)
+                .containsEntry("ann_recall_samples", 200)
+                .containsEntry("ann_recall_ci_low", 0.9812)
+                .containsEntry("ann_recall_ci_high", 1.0)
+                .containsEntry("ann_recall_duration_ms", 84L);
+    }
+
+    @Test
+    void selfRecallBelowTargetDegradesWithTheDocumentedReason() throws Exception {
+        when(embeddings.available()).thenReturn(true);
+        when(embeddings.cachedCount()).thenReturn(10L);
+        when(embeddings.coveredCount()).thenReturn(10L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
+        when(index.annSelfRecall(anyInt())).thenReturn(
+                new SearchIndex.AnnRecall(200, 180, 0.9, 0.8509, 0.9361, 120L, "measured"));
+
+        RuntimeStatus status = service.status();
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.DEGRADED);
+        assertThat(status.reasons())
+                .anySatisfy(reason -> assertThat(reason).startsWith("ann_recall_below_target"));
+        assertThat(status.details())
+                .containsEntry("ann_recall", 0.9)
+                .containsEntry("ann_recall_samples", 200)
+                .containsEntry("ann_recall_ci_low", 0.8509)
+                .containsEntry("ann_recall_ci_high", 0.9361);
+        assertThat(status.nextStep()).contains("--kb.mode=rebuild-index");
+    }
+
+    @Test
+    void zeroSamplesDisablesTheProbeWithoutDegrading() throws Exception {
+        properties.getHealth().setAnnRecallSamples(0);
+        when(embeddings.available()).thenReturn(true);
+        when(embeddings.cachedCount()).thenReturn(10L);
+        when(embeddings.coveredCount()).thenReturn(10L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
+
+        RuntimeStatus status = service.status();
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
+        assertThat(status.reasons()).isEmpty();
+        assertThat(status.details())
+                .containsEntry("ann_recall", "disabled")
+                .containsEntry("ann_recall_samples", 0);
+        verify(index, never()).annSelfRecall(anyInt());
+    }
+
+    @Test
+    void probeFailureIsInformationalOnly() throws Exception {
+        when(embeddings.available()).thenReturn(true);
+        when(embeddings.cachedCount()).thenReturn(10L);
+        when(embeddings.coveredCount()).thenReturn(10L);
+        when(embeddings.orphanedCount()).thenReturn(0L);
+        when(index.annSelfRecall(anyInt())).thenThrow(new java.io.IOException("index closed"));
+
+        RuntimeStatus status = service.status();
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
+        assertThat(status.reasons()).isEmpty();
+        assertThat(status.details())
+                .containsEntry("ann_recall", "unavailable")
+                .containsEntry("ann_recall_samples", 0);
     }
 }

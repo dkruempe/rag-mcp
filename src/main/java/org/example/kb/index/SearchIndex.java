@@ -40,6 +40,44 @@ public interface SearchIndex extends AutoCloseable {
     }
 
     /**
+     * Sampled ANN self-recall: takes indexed chunk vectors, uses each as a KNN
+     * query and counts how often the sampled chunk is among its own top-3
+     * neighbours. Embedding coverage counts vectors; this measures whether the
+     * approximate index can actually return them. Implementations without a
+     * vector index return {@link AnnRecall#UNAVAILABLE}.
+     *
+     * @param samples number of vectors to probe; 0 disables the probe
+     */
+    default AnnRecall annSelfRecall(int samples) throws IOException {
+        return AnnRecall.UNAVAILABLE;
+    }
+
+    /**
+     * @param samples   completed probes (may be smaller than requested when the
+     *                  time budget ended early or the index holds fewer vectors)
+     * @param hits      probes whose own chunk was in its top-3
+     * @param recall    {@code hits / samples}
+     * @param ciLow     Wilson 95 % lower bound
+     * @param ciHigh    Wilson 95 % upper bound
+     * @param durationMs wall-clock time spent probing
+     * @param status    {@code measured}, {@code disabled} (samples configured 0)
+     *                  or {@code unavailable} (no vectors/implementation)
+     */
+    record AnnRecall(int samples, int hits, double recall, double ciLow, double ciHigh,
+            long durationMs, String status) {
+
+        public static final AnnRecall DISABLED =
+                new AnnRecall(0, 0, 0.0, 0.0, 0.0, 0L, "disabled");
+        public static final AnnRecall UNAVAILABLE =
+                new AnnRecall(0, 0, 0.0, 0.0, 0.0, 0L, "unavailable");
+
+        /** True when at least one vector was actually probed. */
+        public boolean measured() {
+            return samples > 0;
+        }
+    }
+
+    /**
      * @param docCount documents (chunks) in the index
      * @param docFreq  token to number of documents containing it
      */

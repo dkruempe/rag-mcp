@@ -1,6 +1,7 @@
 package org.example.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -33,9 +34,11 @@ class KbHealthIndicatorTest {
     private KbHealthIndicator healthIndicator;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         healthIndicator = new KbHealthIndicator(new RuntimeStatusService(
-                jdbc, index, indexState, chunks, documents, skippedItems, embeddings));
+                jdbc, index, indexState, chunks, documents, skippedItems, embeddings,
+                new KbProperties()));
+        when(index.annSelfRecall(anyInt())).thenReturn(SearchIndex.AnnRecall.DISABLED);
     }
 
     @Test
