@@ -308,3 +308,131 @@ Report und brechen die übrigen Dokumente nicht ab.
 | PDF ohne Text | Scan ohne OCR; wird übersprungen. |
 | Viele DELETED | `includeGlob`/`subdir`/`ref` prüfen; ID-Sweep hat Kandidaten verloren. |
 | Ingest zu langsam | `preflight`/`preview` zum Testen; `max-parallel-fetches`, Commit-Intervall prüfen. |
+
+## Spring Boot: Anhang „Common Application Properties" und How-to-Guides
+
+Beide Dokumentklassen fehlten im Spring-Boot-Korpus, obwohl `spring-boot-docs` aktiv war.
+Zwei getrennte Ursachen:
+
+1. **Discovery reichte nur in das Referenz-Modul.** `subdir` zeigte auf
+   `.../antora/modules/reference/pages`; die How-to-Guides liegen in
+   `.../modules/how-to/pages` und der Anhang in `.../modules/appendix/pages`. Beide
+   Bäume wurden nie durchlaufen.
+2. **Der Anhang ist im Repo nur ein Include-Host.** `application-properties/index.adoc`
+   besteht aus `include::partial$configuration-properties/<bereich>.adoc[]`; diese
+   Partials erzeugt der Spring-Boot-Build aus den Configuration-Metadata
+   (`antoraContributions` in `documentation/spring-boot-docs/build.gradle`, Ziel
+   `modules/appendix/partials/configuration-properties`). Sie sind nicht eingecheckt, und
+   der AsciiDoc-Parser verwirft Includes bewusst (siehe „Grenze" im Git-Abschnitt). Ein
+   Checkout enthält also weder die Tabellen noch die Partials — auch ein Include-Resolver
+   würde nichts finden.
+
+### Git-Quelle: Referenz + How-to
+
+`examples/spring-boot-docs.yml` setzt die Wurzel auf `modules/` und wählt beide
+`pages`-Bäume. Java-Globs matchen `**/` nicht auf ein leeres Verzeichnis; deshalb endet das
+Muster auf `**` statt auf `**/*.adoc` (mit `**/*.adoc` fehlten die Seiten direkt unter
+`pages/`, etwa `how-to/pages/index.adoc`):
+
+```yaml
+subdir: documentation/spring-boot-docs/src/docs/antora/modules
+includeGlob: "**/{reference,how-to}/pages/**"
+```
+
+`partials/`, `examples/` und `assets/` bleiben über die Standard-Skip-Liste des
+`GitRepositoryConnector` außen vor; der Include-Host `appendix/pages/application-properties`
+wird vom Glob ebenfalls nicht erfasst und kommt über die HTML-Quelle (unten).
+
+Die How-to-Seiten laufen durch denselben Parser wie die Referenz. Ihr Guide-Name steht im
+Dokumenttitel (`= Properties and Configuration`), der Heading-Pfad lautet damit z. B.
+`Properties and Configuration > Externalize the Configuration of SpringApplication`.
+
+### Anhang: veröffentlichte HTML-Seite als `HTML_DIR`
+
+```bash
+# docs.spring.io liefert eine Seite pro Minor-Linie (4.0, nicht 4.0.9)
+scripts/fetch-spring-boot-appendix.sh 4.0
+# -> data/spring-boot-appendix/application-properties.html (+ .meta.json)
+```
+
+Die Quelle steht in `examples/spring-boot-docs.yml`:
+
+```yaml
+- kind: HTML_DIR
+  name: spring-boot-appendix
+  baseUri: ./data/spring-boot-appendix      # = Ziel des Fetch-Skripts
+  licenseTag: APACHE2
+  configJson: '{"includeGlob":"*.html","product":"spring-boot","version":"4.0","lang":"en","recursive":false}'
+```
+
+Der Sidecar `application-properties.html.meta.json` pinnt Titel, Produkt, Version und
+Sprache. **Grenze:** die Doku-Seite ist an die Minor-Linie gebunden (`/spring-boot/4.0/`),
+während die Git-Quelle auf `v4.0.9` steht. Der Anhang folgt damit dem jeweils aktuellen
+4.0.x-Stand und kann vom Tag abweichen; das Skript gibt die SHA-256-Summe aus. Nach einem
+Versionswechsel in `examples/spring-boot-docs.yml` den Fetch wiederholen.
+
+### Chunking-Regel für den Anhang
+
+Der Anhang ist je Bereich (Data, Server, Web, …) **eine** Tabelle mit Hunderten Zeilen;
+der Chunker behandelt Tabellen atomar. `PropertyTableSplitter` greift nur bei Tabellen,
+deren erste Spalte `Name` heißt und deren Zellen zu mindestens 80 % wie Property-Keys
+aussehen (`^[a-z][a-z0-9-]*(\.[a-z0-9*-]+)+$`) — IBM-Tabellen (z. B. SQLCODE-Kataloge)
+bleiben unverändert ein Block.
+
+- **Familie** = erste zwei Key-Segmente: `spring.datasource.url` und
+  `spring.datasource.hikari.*` gehören zu `spring.datasource`; `server.servlet.*` ist eine
+  eigene Familie.
+- **Zeile = kleinste Einheit.** Key, Beschreibung und Default bleiben zusammen, auch wenn
+  eine einzelne Zeile das Budget überschreitet.
+- **Gruppengrenze = Familiengrenze.** Jede Gruppe wiederholt Kopf- und Trennzeile, ist also
+  eine vollständige Markdown-Tabelle mit Spaltennamen. Eine Familie, die allein nicht ins
+  Budget passt, wird gleichmäßig an Zeilengrenzen geteilt.
+- **Kleine Familien teilen sich eine Gruppe** mit der Nachbarfamilie, solange das Budget
+  reicht; so entstehen keine Fragment-Chunks. Der Heading-Pfad bleibt
+  `Common Application Properties > Server Properties`.
+
+Messung an der 4.0-Seite (1939 Property-Zeilen — 1933 Einzel-Keys plus 6 Sammelzeilen für
+Pool-Properties wie `spring.datasource.hikari.*` —, 140 Familien, 19 Bereiche,
+`chunk-tokens=350`): 212 Chunks — 211 Tabellen-Chunks + 1 Intro. Tokens: min 26, Median 280,
+p90 334, max 674. 162 Chunks liegen zwischen 200 und 350 Tokens, 45 darunter (kleine
+Familien bzw. Bereichsenden), 4 darüber (einzelne Zeilen mit sehr langer Beschreibung,
+bewusst unteilbar). 190 der 211 Tabellen-Chunks enthalten genau eine Familie.
+
+### Runbook (Neu-Ingest)
+
+`serve` vorher stoppen: der Lock gilt pro `KB_HOME`.
+
+```bash
+# 0. Anhang holen (idempotent, überschreibt die Datei)
+scripts/fetch-spring-boot-appendix.sh 4.0
+
+# 1. Referenz + How-to neu einlesen
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+  --kb.mode=batch --kb.source=spring-boot-docs --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+
+# 2. Anhang erstmalig/aktualisiert einlesen
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/spring-boot-docs.yml \
+  --kb.mode=batch --kb.source=spring-boot-appendix --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+
+# 3. Prüfen
+KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
+```
+
+Wichtig:
+
+- **Bestehende Quelle:** `kb.sources[]` ist Bootstrap-only. Für ein vorhandenes
+  `spring-boot-docs` ignoriert der Start die YAML-Änderung an `subdir`/`includeGlob`
+  („keeping the Derby row as authoritative"). Vor dem Lauf `configJson` in der Admin-UI
+  aktualisieren (Kind/Name unveränderlich) oder eine neue Quelle (`spring-boot-docs-409`)
+  anlegen und die alte deaktivieren. `spring-boot-appendix` ist neu und wird aus der YAML
+  registriert.
+- **Parser-/Chunker-Änderungen brauchen `--kb.full-rescan=true`.** `rebuild-index` nutzt
+  gespeicherte Chunks und chunkt nicht neu; der Full-Rescan umgeht nur den SHA-256-Skip.
+- Ohne vorherigen Fetch scheitert die Discovery von `spring-boot-appendix` mit
+  „Source directory does not exist"; die Git-Quelle ist davon nicht betroffen.
+- `--kb.mode=preview --kb.source=spring-boot-appendix --kb.limit=2 --kb.preview-chunks=3`
+  zeigt Heading-Pfad und Chunkgrößen, ohne zu schreiben.

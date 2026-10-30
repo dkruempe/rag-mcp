@@ -26,7 +26,12 @@ import org.springframework.stereotype.Component;
  *       skipped because they contain no usable text.</li>
  *   <li>Code, table and list blocks are atomic: they are never split. An
  *       oversized atomic block becomes a single oversized chunk. Oversized code
- *       is fenced (unless already fenced) so the Markdown remains readable.</li>
+ *       is fenced (unless already fenced) so the Markdown remains readable.
+ *       The one exception is an oversized generated property table: it is
+ *       regrouped into complete tables along property-family boundaries
+ *       ({@link PropertyTableSplitter}), because a single appendix table holds
+ *       hundreds of unrelated keys. IBM tables stay whole, so the IBM path is
+ *       unaffected.</li>
  *   <li>Prose is split at sentence boundaries first and only then at word
  *       boundaries. A single word longer than the budget is still emitted whole,
  *       so a prose chunk may exceed the budget by at most one word.</li>
@@ -125,6 +130,8 @@ public class StructureAwareChunker {
             if (dropBoilerplate && isBoilerplate(doc.product(), section, headingPath)) {
                 continue;
             }
+            // IBM products keep tables atomic (catalogue layout); generated
+            // Spring property tables are regrouped by family instead.
             ordinal = emitSection(segments, sectionIndex, headingPath, section.pageFrom(),
                     section.pageTo(), chunks, ordinal, isIbmProduct(doc.product()));
         }
@@ -215,6 +222,26 @@ public class StructureAwareChunker {
                     }
                     sectionChunks.add(new Accumulator(part));
                     continue;
+                }
+
+                // Generated property tables (Spring Boot appendix) are one table
+                // per area with hundreds of keys. Regroup them by property family
+                // so one chunk answers one key family. The header row is repeated
+                // in every group, so each chunk stays a complete Markdown table.
+                if (part.kind() == ChunkKind.TABLE && !standaloneTables && tokens > maxTokens) {
+                    List<String> groups = PropertyTableSplitter.split(part.text(), maxTokens);
+                    if (groups.size() > 1) {
+                        if (current != null) {
+                            sectionChunks.add(current);
+                            current = null;
+                        }
+                        for (String group : groups) {
+                            sectionChunks.add(new Accumulator(new Segment(group, ChunkKind.TABLE,
+                                    part.lineStart(), part.lineEnd(), part.pageFrom(),
+                                    part.pageTo())));
+                        }
+                        continue;
+                    }
                 }
 
                 if (tokens > maxTokens) {

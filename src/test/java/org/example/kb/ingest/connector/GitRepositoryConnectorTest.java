@@ -10,9 +10,13 @@ import org.eclipse.jgit.api.Git;
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.domain.norm.NormDoc;
+import org.example.kb.domain.norm.NormSection;
 import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.RawDocument;
+import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.SourceConfigCodec;
+import org.example.kb.ingest.parse.AsciiDocParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -178,6 +182,64 @@ class GitRepositoryConnectorTest {
 
         assertThat(textOf(connector, source(5L, "moved-docs", remote, "v1")))
                 .contains("Second text.").doesNotContain("First text.");
+    }
+
+    @Test
+    void discoversHowToGuidesAndParsesTheirGuideTitle() throws Exception {
+        Path remote = tempDir.resolve("remote-spring");
+        Path modules = remote.resolve(
+                "documentation/spring-boot-docs/src/docs/antora/modules");
+        Files.createDirectories(modules.resolve("reference/pages/features"));
+        Files.createDirectories(modules.resolve("how-to/pages"));
+        Files.createDirectories(modules.resolve("how-to/partials"));
+        Files.createDirectories(modules.resolve("appendix/pages/application-properties"));
+        Files.writeString(modules.resolve("reference/pages/index.adoc"),
+                "= Spring Boot Reference\n\nText.\n");
+        Files.writeString(modules.resolve("reference/pages/features/logging.adoc"),
+                "= Logging\n\n== Configure Logging\n\nText.\n");
+        Files.writeString(modules.resolve("how-to/pages/properties-and-configuration.adoc"), """
+                [[howto.properties-and-configuration]]
+                = Properties and Configuration
+
+                [[howto.properties-and-configuration.expand-properties]]
+                == Automatically Expand Properties at Build Time
+
+                Use the Maven resource filtering.
+                """);
+        Files.writeString(modules.resolve("how-to/partials/nav-how-to.adoc"),
+                "* xref:properties-and-configuration.adoc[]\n");
+        Files.writeString(modules.resolve("appendix/pages/application-properties/index.adoc"), """
+                = Common Application Properties
+
+                include::partial$configuration-properties/data.adoc[]
+                """);
+        commitAll(remote);
+
+        SourceRecord source = new SourceRecord(6L, SourceKind.GIT_REPO, "spring-boot-docs",
+                remote.toString(), "APACHE2",
+                "{\"ref\":\"main\",\"subdir\":\"documentation/spring-boot-docs/src/docs/antora/modules\","
+                        + "\"includeGlob\":\"**/{reference,how-to}/pages/**\","
+                        + "\"product\":\"spring-boot\",\"version\":\"4.0\",\"lang\":\"en\"}",
+                true, null);
+
+        List<IngestCandidate> candidates = connectorFor("home-spring").discover(source).candidates();
+
+        // How-to guides sit in their own Antora module; partials and the
+        // include-only appendix page are not documents.
+        assertThat(candidates).extracting(IngestCandidate::externalId).containsExactly(
+                "documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages/"
+                        + "properties-and-configuration.adoc",
+                "documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/"
+                        + "features/logging.adoc",
+                "documentation/spring-boot-docs/src/docs/antora/modules/reference/pages/index.adoc");
+
+        IngestCandidate guide = candidates.get(0);
+        RawDocument raw = connectorFor("home-spring").fetch(source, guide);
+        NormDoc doc = new AsciiDocParser().parse(raw, guide,
+                new SourceConfig("spring-boot", "4.0", "en", null, null, null, true));
+        assertThat(doc.title()).isEqualTo("Properties and Configuration");
+        assertThat(doc.sections()).extracting(NormSection::heading)
+                .contains("Automatically Expand Properties at Build Time");
     }
 
     private GitRepositoryConnector connectorFor(String home) throws Exception {
