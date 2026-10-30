@@ -30,7 +30,7 @@ class SnapshotServiceTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         BackupService backups = mock(BackupService.class);
         when(jdbc.execute(any(ConnectionCallback.class))).thenReturn(Boolean.FALSE);
-        when(jdbc.queryForObject(startsWith("SELECT MAX(version)"), eq(Long.class))).thenReturn(3L);
+        when(jdbc.queryForObject(startsWith("SELECT MAX(version)"), eq(Long.class))).thenReturn(4L);
         when(jdbc.queryForObject(startsWith("SELECT COUNT(*) FROM source"), eq(Long.class)))
                 .thenReturn(1L);
         when(jdbc.queryForObject(startsWith("SELECT COUNT(*) FROM document"), eq(Long.class)))
@@ -64,7 +64,7 @@ class SnapshotServiceTest {
             assertThat(zip.getEntry("derby/kb/service.properties")).isNotNull();
             String manifest = new String(zip.getInputStream(zip.getEntry("manifest.json"))
                     .readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            assertThat(manifest).contains("kb-backup/v1", "\"schemaVersion\" : 3",
+            assertThat(manifest).contains("kb-backup/v1", "\"schemaVersion\" : 4",
                     "\"documents\" : 2", "\"chunks\" : 4");
         }
     }
@@ -73,7 +73,8 @@ class SnapshotServiceTest {
     void schemaCompatibilityIsForwardOnly() {
         assertThat(SnapshotService.isCompatibleSchema(3)).isTrue();
         assertThat(SnapshotService.isCompatibleSchema(2)).isTrue();
-        assertThat(SnapshotService.isCompatibleSchema(4)).isFalse();
+        assertThat(SnapshotService.isCompatibleSchema(4)).isTrue();
+        assertThat(SnapshotService.isCompatibleSchema(5)).isFalse();
         assertThat(SnapshotService.isCompatibleSchema(-1)).isFalse();
     }
 }

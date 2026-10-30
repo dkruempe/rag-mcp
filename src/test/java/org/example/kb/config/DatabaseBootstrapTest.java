@@ -125,6 +125,53 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void upgradesAnOldQueryLogToTheAnswerabilityColumnsIdempotently() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        dropQueryLogDecisionColumns(dataSource);
+        for (String column : QUERY_LOG_DECISION_COLUMNS) {
+            assertThat(columnExists(dataSource, "QUERY_LOG", column)).isFalse();
+        }
+        // Production tables are not empty: the ALTER must keep old rows readable.
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO query_log (ts, query_text, mode, top_doc_id, hit_count, latency_ms)
+                    VALUES (CURRENT_TIMESTAMP, 'legacy', 'keyword', 1, 1, 5)
+                    """);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        for (String column : QUERY_LOG_DECISION_COLUMNS) {
+            assertThat(columnExists(dataSource, "QUERY_LOG", column))
+                    .as(column)
+                    .isTrue();
+        }
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("""
+                        SELECT query_text, product, answerable, confidence, top_chunk_id
+                          FROM query_log
+                        """)) {
+            rs.next();
+            assertThat(rs.getString("query_text")).isEqualTo("legacy");
+            assertThat(rs.getObject("product")).isNull();
+            assertThat(rs.getObject("answerable")).isNull();
+            assertThat(rs.getObject("confidence")).isNull();
+            assertThat(rs.getObject("top_chunk_id")).isNull();
+        }
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT MAX(version) FROM schema_version")) {
+            rs.next();
+            assertThat(rs.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
     void rejectsANewerDatabaseSchemaVersion() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -199,6 +246,21 @@ class DatabaseBootstrapTest {
                         "SELECT COUNT(*) FROM term_alias WHERE term_de = 'eigener begriff'")) {
             rs.next();
             assertThat(rs.getInt(1)).isEqualTo(1);
+        }
+    }
+
+    /** The v4 answerability columns; a v3 database does not have any of them. */
+    private static final String[] QUERY_LOG_DECISION_COLUMNS = {
+        "PRODUCT", "ANSWERABLE", "CONFIDENCE", "ANSWERABILITY_METHOD",
+        "TOP_CHUNK_ID", "EXPANDED_QUERY", "TOP_SCORE", "RESULT_MODE"
+    };
+
+    private static void dropQueryLogDecisionColumns(DataSource dataSource) throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            for (String column : QUERY_LOG_DECISION_COLUMNS) {
+                statement.executeUpdate("ALTER TABLE query_log DROP COLUMN " + column);
+            }
         }
     }
 

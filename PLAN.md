@@ -455,7 +455,16 @@ CREATE TABLE query_log (
   mode          VARCHAR(16) NOT NULL,
   top_doc_id    BIGINT,
   hit_count     INT,
-  latency_ms    INT
+  latency_ms    INT,
+  -- v4, additiv: Answerability-Entscheidung pro Anfrage (NULL in Altzeilen)
+  product             VARCHAR(64),
+  answerable          BOOLEAN,
+  confidence          DOUBLE,
+  answerability_method VARCHAR(64),
+  top_chunk_id        BIGINT,
+  expanded_query      VARCHAR(2000),
+  top_score           DOUBLE,
+  result_mode         VARCHAR(16)
 );
 
 -- 8) Domänen-Glossar für Query-Expansion (deutsch → englisch)

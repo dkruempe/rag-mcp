@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class H2BootstrapTest {
 
     @Test
-    void createsAppAndBatchTablesAndRecordsSchemaVersion3() throws Exception {
+    void createsAppAndBatchTablesAndRecordsSchemaVersion4() throws Exception {
         DataSource dataSource = memoryDatabase();
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -32,7 +32,7 @@ class H2BootstrapTest {
                 "BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_STEP_EXECUTION",
                 "BATCH_STEP_EXECUTION_CONTEXT");
-        assertThat(schemaVersion(dataSource)).isEqualTo(3);
+        assertThat(schemaVersion(dataSource)).isEqualTo(4);
         assertThat(count(dataSource, "schema_version")).isEqualTo(1);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
         assertThat(count(dataSource, "term_alias")).isGreaterThan(100);
@@ -45,9 +45,44 @@ class H2BootstrapTest {
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
 
-        assertThat(schemaVersion(dataSource)).isEqualTo(3);
+        assertThat(schemaVersion(dataSource)).isEqualTo(4);
         assertThat(count(dataSource, "schema_version")).isEqualTo(1);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
+    }
+
+    @Test
+    void upgradesAnOldQueryLogOnH2AsWell() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            for (String column : List.of("product", "answerable", "confidence",
+                    "answerability_method", "top_chunk_id", "expanded_query", "top_score",
+                    "result_mode")) {
+                statement.executeUpdate("ALTER TABLE query_log DROP COLUMN " + column);
+            }
+            statement.executeUpdate("""
+                    INSERT INTO query_log (ts, query_text, mode, hit_count)
+                    VALUES (CURRENT_TIMESTAMP, 'legacy', 'keyword', 1)
+                    """);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(columnNames(dataSource, "QUERY_LOG")).contains(
+                "PRODUCT", "ANSWERABLE", "CONFIDENCE", "ANSWERABILITY_METHOD",
+                "TOP_CHUNK_ID", "EXPANDED_QUERY", "TOP_SCORE", "RESULT_MODE");
+        assertThat(schemaVersion(dataSource)).isEqualTo(4);
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT query_text, product, answerable FROM query_log")) {
+            rs.next();
+            assertThat(rs.getString("query_text")).isEqualTo("legacy");
+            assertThat(rs.getObject("product")).isNull();
+            assertThat(rs.getObject("answerable")).isNull();
+        }
     }
 
     private static List<String> tableNames(DataSource dataSource) throws Exception {
@@ -57,6 +92,18 @@ class H2BootstrapTest {
                         .getTables(null, null, null, new String[] {"TABLE"})) {
             while (tables.next()) {
                 names.add(tables.getString("TABLE_NAME"));
+            }
+        }
+        return names;
+    }
+
+    private static List<String> columnNames(DataSource dataSource, String table) throws Exception {
+        List<String> names = new ArrayList<>();
+        try (Connection connection = dataSource.getConnection();
+                ResultSet columns = connection.getMetaData()
+                        .getColumns(null, null, table, null)) {
+            while (columns.next()) {
+                names.add(columns.getString("COLUMN_NAME"));
             }
         }
         return names;

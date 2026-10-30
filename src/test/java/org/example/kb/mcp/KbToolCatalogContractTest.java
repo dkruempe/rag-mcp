@@ -38,6 +38,7 @@ import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.QueryLogRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -968,6 +969,8 @@ class KbToolCatalogContractTest {
                 3, 5, 34_791, 1.0));
         when(documentRepository.countChunksBySource())
                 .thenReturn(Map.of(1L, 1_000L, 3L, 33_791L));
+        when(statsService.answerabilityFillRate())
+                .thenReturn(new QueryLogRepository.AnswerabilityFillRate(42, 30, 0.7143));
 
         McpSchema.CallToolResult result = call("kb_stats", Map.of());
 
@@ -983,6 +986,8 @@ class KbToolCatalogContractTest {
                 .containsEntry("failed_documents", 3L)
                 .containsEntry("unresolved_skipped_items", 5L)
                 .containsEntry("query_count", 42L)
+                .containsEntry("query_log_answerable", 30L)
+                .containsEntry("query_log_answerability_ratio", 0.7143)
                 // Deprecated alias for one release.
                 .containsEntry("embedded_chunks", 34_746L);
 
@@ -1000,7 +1005,8 @@ class KbToolCatalogContractTest {
                 .contains("Embedding coverage: 1.0 (34791/34791 chunks, 1.001 chunks per vector)")
                 .contains("Failed documents: 3")
                 .contains("Unresolved skipped items: 5")
-                .contains("Queries logged: 42");
+                .contains("Queries logged: 42")
+                .contains("Query log answerability: 0.7143 (30/42 queries)");
     }
 
     @Test

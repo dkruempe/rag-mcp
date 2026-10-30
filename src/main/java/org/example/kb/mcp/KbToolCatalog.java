@@ -33,6 +33,7 @@ import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.QueryLogRepository;
 import org.example.kb.store.SourceRepository;
 import org.springframework.stereotype.Component;
 
@@ -682,6 +683,8 @@ public class KbToolCatalog {
                 .tool(tool)
                 .callHandler((exchange, request) -> {
                     StatsService.KbStats stats = statsService.stats();
+                    QueryLogRepository.AnswerabilityFillRate fillRate =
+                            statsService.answerabilityFillRate();
                     Map<Long, Long> chunksBySource = documents.countChunksBySource();
                     String text = """
                             Documents: %d
@@ -692,6 +695,7 @@ public class KbToolCatalog {
                             Failed documents: %d
                             Unresolved skipped items: %d
                             Queries logged: %d
+                            Query log answerability: %s (%d/%d queries)
                             Derby revision: %d
                             Lucene generation: %d
                             Indexed at: %s
@@ -702,7 +706,8 @@ public class KbToolCatalog {
                             stats.embeddingCoverageRatio(), stats.coveredChunks(), stats.chunks(),
                             formatDedup(dedupFactor(stats.coveredChunks(), stats.embeddedVectors())),
                             stats.failedDocuments(), stats.unresolvedSkippedItems(),
-                            stats.queryCount(), stats.derbyRev(), stats.luceneGen(),
+                            stats.queryCount(), fillRate.ratio(), fillRate.answerable(),
+                            fillRate.total(), stats.derbyRev(), stats.luceneGen(),
                             stats.indexedAt(), stats.sources().size());
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("documents", stats.documents());
@@ -716,6 +721,8 @@ public class KbToolCatalog {
                     structured.put("failed_documents", stats.failedDocuments());
                     structured.put("unresolved_skipped_items", stats.unresolvedSkippedItems());
                     structured.put("query_count", stats.queryCount());
+                    structured.put("query_log_answerable", fillRate.answerable());
+                    structured.put("query_log_answerability_ratio", fillRate.ratio());
                     structured.put("derby_rev", stats.derbyRev());
                     structured.put("lucene_gen", stats.luceneGen());
                     structured.put("indexed_at", stats.indexedAt().toString());

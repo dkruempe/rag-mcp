@@ -106,13 +106,16 @@ class AdminJobRepositoryTest {
         execute(dataSource, "DROP TABLE admin_job");
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
-        assertThat(maxSchemaVersion(dataSource)).isEqualTo(3);
+        assertThat(maxSchemaVersion(dataSource))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         assertThat(adminJobTableExists(dataSource)).isTrue();
 
         // Re-running must not duplicate the version row or fail on the DDL.
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
-        assertThat(maxSchemaVersion(dataSource)).isEqualTo(3);
-        assertThat(count(dataSource, "schema_version WHERE version = 3")).isEqualTo(1);
+        assertThat(maxSchemaVersion(dataSource))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        assertThat(count(dataSource, "schema_version WHERE version = "
+                + DatabaseBootstrap.CURRENT_SCHEMA_VERSION)).isEqualTo(1);
 
         AdminJobRepository repository = new AdminJobRepository(JdbcClient.create(dataSource));
         repository.save(job("post-migration", AdminJobStatus.QUEUED, CREATED, null, null,

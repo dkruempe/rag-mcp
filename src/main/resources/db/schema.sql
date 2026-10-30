@@ -86,14 +86,24 @@ CREATE TABLE index_state (
   updated_at    TIMESTAMP NOT NULL
 );
 
+-- Answerability decision columns (v4, additive) let the log answer "which gate
+-- decided what, for which product". NULL on rows written before the migration.
 CREATE TABLE query_log (
-  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  ts            TIMESTAMP NOT NULL,
-  query_text    VARCHAR(2000) NOT NULL,
-  mode          VARCHAR(16) NOT NULL,
-  top_doc_id    BIGINT,
-  hit_count     INT,
-  latency_ms    INT
+  id                  BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ts                  TIMESTAMP NOT NULL,
+  query_text          VARCHAR(2000) NOT NULL,
+  mode                VARCHAR(16) NOT NULL,
+  top_doc_id          BIGINT,
+  hit_count           INT,
+  latency_ms          INT,
+  product             VARCHAR(64),
+  answerable          BOOLEAN,
+  confidence          DOUBLE,
+  answerability_method VARCHAR(64),
+  top_chunk_id        BIGINT,
+  expanded_query      VARCHAR(2000),
+  top_score           DOUBLE,
+  result_mode         VARCHAR(16)
 );
 
 CREATE TABLE term_alias (
