@@ -632,3 +632,126 @@ Erwartung: 1 Test, 0 Fehler; der Test schlägt mit dem alten Extraktor fehl. Dan
 Live-Index `kb_get_document` für Doc 113 mit `lines=6272-6301` aufrufen und prüfen, dass
 `ensure System action` nicht mehr vorkommt. Die Zeilennummern können sich durch das
 Neu-Chunking verschieben; der Test auf Seite 142 bleibt die stabile Referenz.
+
+## Dichte Zweispalterseiten (`db2z_12_codesbook.pdf`, Seite 223, 2026-10-30)
+
+**Befund:** Doc 113 las Seite 223 zeilenweise statt spaltenweise. Der Live-Text
+(L10926–L10938) lautete `18 An ARRAY SQLTYPE was specified in an SQLDA. • The
+collection-id in the package list was not correct when the application 19 plan that is
+identified by plan-name was Invalid program name. bound.` Beide Spalten teilen sich
+viele Grundlinien; die Erklärung war für Leser und Agent unbrauchbar.
+
+### Messung
+
+- Linke Spalte: Textbeginn x = 71,01, rechtes Ende der Zeilen typisch x ≈ 310, maximal
+  **x = 341,01** (ein zweiglyphiges Code-Label `02` steht bei x = 329,01–341,01).
+- Rechte Spalte: Beginn **x = 346,02** (Aufzählungspunkte hängen bei x = 363,03,
+  Absätze sind auf x = 371,53 eingerückt).
+- Der Gutter ist damit **5,01 pt** breit – kein Tabellenfall, kein Einspruchsfall.
+
+Die alte Messung verlor zwei Effekte:
+
+1. `emptyRunLeft` rasterte Glyphen in 0,5-pt-Bins und startete den Korridor-Scan
+   `COLUMN_START_EPSILON` (1 pt) links vom Kandidaten. Aus 5,01 pt wurden so **4,50 pt**,
+   und das Gate `MIN_COLUMN_GUTTER_WIDTH = 6 pt` verwarf die Seite.
+2. Dasselbe Gate war für die Seiten 142/477 auf 6 pt geeicht, weil dort der Gutter 28 pt
+   breit ist. Ein 6-pt-Gate ist für Seiten, die die linke Spalte bis auf 5 pt an die
+   rechte heran rechtfertigen, zu grob.
+
+### Regel
+
+`corridorWidth` misst den Korridor jetzt an **Glyphenkanten** statt an Bins:
+
+- Der Korridor endet am rechtesten Glyphenende links vom Kandidaten. Damit zählt der
+  echte, leere Abstand (5,01 pt), nicht ein quantisierter Näherungswert.
+- Glyphen, die innerhalb von `COLUMN_EDGE_JITTER` (1 pt) links vom Kandidaten beginnen,
+  gehören zur Kandidatenspalte selbst (PDFBox liefert 311,99 vs. 312,0) und schließen
+  den Korridor nicht. Tinte, die über den Kandidaten hinwegreicht, schließt ihn.
+- `MIN_COLUMN_GUTTER_WIDTH` sinkt auf **4 pt**. Ein Wortzwischenraum ist ≈ 2,4 pt breit
+  und liegt damit weiter unter dem Gate; die übrigen Gates (`MIN_COLUMN_STARTS`,
+  `leftOnly`, `crossing`, Mittelzone) bleiben unverändert.
+
+Die Regel ist geometrisch und seitenunabhängig: Jede Seite, deren linke Spalte bis auf
+4–6 pt an die rechte heranreicht, wird jetzt spaltenweise gelesen.
+
+### Vorher/Nachher (Seite 223, Zeilen um y = 156–194)
+
+Vorher (zeilenweise, eine Zeile trägt beide Spalten):
+
+```
+18
+An ARRAY SQLTYPE was specified in an SQLDA.                • The collection-id in the package list
+was not correct when the application
+19
+plan that is identified by plan-name was
+Invalid program name.
+bound.
+```
+
+Nachher (spaltenweise: linke Spalte von oben nach unten, dann rechte):
+
+```
+18
+An ARRAY SQLTYPE was specified in an SQLDA.
+19
+Invalid program name.
+BIND conditions
+• The collection-id in the package list
+was not correct when the application
+plan that is identified by plan-name was
+bound.
+```
+
+Der PROSE-Block enthielt vorher `An ARRAY SQLTYPE was specified in an SQLDA. • The
+collection-id in the package list`; jetzt enthält er nur den linken Eintrag, und der
+rechte Eintrag wird ein eigener LIST-Block
+`- The collection-id in the package list was not correct when the application plan that
+is identified by plan-name was bound.`
+
+### Wirkung auf den Korpus
+
+Vergleich aller Seiten der drei geprüften Handbücher (alter gegen neuen Extraktor,
+Zeilenfolge pro Seite):
+
+| Dokument | geänderte Seiten | Art |
+|---|---|---|
+| `db2z_12_codesbook.pdf` | 6 (185, 223, 259, 261, 351, 382) | dichte Zweispalterseiten, jetzt spaltenweise |
+| `db2_commands_115.pdf` | 1 (692) | falscher Gutter schnitt ein Wort (`record`/`s from`) auf; entfällt |
+| `zos_basics.pdf` | 1 (642) | Seite mit zwei freigestellten Abbildungen; alt und neu trennen dort, die neue Trennstelle hält die Prosa-Paare zusammen, ein Satz wird von den Abbildungs-Labels unterbrochen (bekannter Grenzfall) |
+
+Seiten mit breitem Gutter (142, 477) und die Tabellen-/Syntaxdiagrammseiten bleiben
+unverändert; die Gates `leftOnly`, `crossing` und die Mittelzone verhindern weiterhin,
+dass Tabellenzellen oder Diagrammtoken als Spalten gelesen werden.
+
+### Tests
+
+- Synthetisch: `readsDenseTwoColumnPageWithNarrowGutterColumnWise` in
+  `PdfLayoutExtractorTest` – linke Spalte endet 5 pt vor der rechten, ein `02`-Label
+  liegt im Gutter; erwartet wird linke Spalte von oben nach unten, dann rechte Spalte.
+  Der Test schlägt mit dem alten 6-pt-Gate fehl.
+- Echter PDF-Audit (opt-in, übersprungen ohne `data/ibm`):
+  `PdfColumnOrderAuditTest` prüft Seite 223 auf die Ankerphrasen
+  `An ARRAY SQLTYPE was specified in an SQLDA.`, `Invalid program name.` und
+  `• The collection-id in the package list`, auf genau einen Spaltenwechsel und darauf,
+  dass keine mitten im Satz endende Zeile in die andere Spalte springt:
+
+  ```bash
+  mvn -B -ntp -Dtest='PdfColumnOrderAuditTest' -Dkb.audit.pdf=true test
+  ```
+
+- `PdfLayoutExtractorTest`, `PdfTableMergerTest` und `PdfDocumentParserTest` bleiben
+  unverändert grün (891 Tests, 0 Fehler, 2 übersprungene Opt-in-Audits).
+
+### Re-Ingest
+
+Der Fix ändert den Parser; `--kb.mode=rebuild-index` genügt nicht:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
+KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
+```
