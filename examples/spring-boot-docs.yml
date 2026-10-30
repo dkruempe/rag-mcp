@@ -1,15 +1,36 @@
-# Spring Boot reference documentation pinned to a release tag (not a branch).
+# Spring Boot reference documentation, pinned to a release tag (not a branch).
 # `ref` must be a branch or tag of the repository; tags keep the corpus stable,
 # branches drift silently with every upstream commit.
 # YAML is bootstrap-only: once the source row exists in Derby, editing `ref`
 # here has no effect. Change the source in the admin UI (or use a new source
 # name), then run --kb.mode=batch --kb.full-rescan=true.
 #
-# Run: --kb.mode=batch --kb.source=spring-boot-docs --kb.full-rescan=true
+# Two sources make up the Spring Boot corpus:
+#   spring-boot-docs      reference chapters and how-to guides from the checkout
+#   spring-boot-appendix  the generated "Common Application Properties" tables
+#
+# The how-to guides live in their own Antora module (modules/how-to/pages), so
+# the source root is modules/ and the include glob selects the reference and
+# how-to page trees. The appendix page in modules/appendix is include-only and
+# its partials are generated during the Spring Boot build, so the property
+# tables are fetched from the published documentation instead:
+#   scripts/fetch-spring-boot-appendix.sh 4.0
+# The docs site serves one page per minor line, so the appendix follows the
+# 4.0.x documentation even though the Git source stays pinned to v4.0.9.
+#
+# Run:
+#   --kb.mode=batch --kb.source=spring-boot-docs --kb.full-rescan=true
+#   --kb.mode=batch --kb.source=spring-boot-appendix --kb.full-rescan=true
 kb:
   sources:
     - kind: GIT_REPO
       name: spring-boot-docs
       baseUri: https://github.com/spring-projects/spring-boot.git
       licenseTag: APACHE2
-      configJson: '{"ref":"v4.0.9","subdir":"documentation/spring-boot-docs/src/docs/antora/modules/reference/pages","includeGlob":"**/*.adoc","product":"spring-boot","version":"4.0","lang":"en","shallow":true}'
+      configJson: '{"ref":"v4.0.9","subdir":"documentation/spring-boot-docs/src/docs/antora/modules","includeGlob":"**/{reference,how-to}/pages/**","product":"spring-boot","version":"4.0","lang":"en","shallow":true}'
+    - kind: HTML_DIR
+      name: spring-boot-appendix
+      # Must match the fetch target (default ${KB_HOME:-./data}/spring-boot-appendix).
+      baseUri: ./data/spring-boot-appendix
+      licenseTag: APACHE2
+      configJson: '{"includeGlob":"*.html","product":"spring-boot","version":"4.0","lang":"en","recursive":false}'
