@@ -325,13 +325,30 @@ public class ModeRunner {
         if (negatives != null && !negatives.isBlank()) {
             EvalRunner.NegativeReport audit = evalRunner.runNegatives(
                     Path.of(negatives).toAbsolutePath().normalize());
-            log.info("Answerability: negatives {}/{} rejected, FPR={}; positives {}/{} answerable, "
-                            + "TPR@hit {}={}",
+            log.info("Answerability: negatives {}/{} rejected by the configured gate (FPR={}); "
+                            + "positives {}/{} answerable (TPR@hit {}={})",
                     audit.rejected(), audit.total(),
                     String.format(java.util.Locale.ROOT, "%.3f", audit.falsePositiveRate()),
                     audit.positives().answerable(), audit.positives().positives(),
                     report.topK(),
                     String.format(java.util.Locale.ROOT, "%.3f", audit.truePositiveRate()));
+            log.info("Answerability audit (paired, calibrated threshold {}):",
+                    String.format(java.util.Locale.ROOT, "%.4f",
+                            audit.calibratedThreshold()));
+            for (var metrics : audit.rules()) {
+                log.info(String.format(java.util.Locale.ROOT,
+                        "  %-10s TP=%d FP=%d FN=%d TN=%d FPR=%.3f TPR=%.3f "
+                                + "precision=%.3f rc-auc=%.4f",
+                        metrics.rule(), metrics.tp(), metrics.fp(), metrics.fn(),
+                        metrics.tn(), metrics.fpr(), metrics.tpr(), metrics.precision(),
+                        metrics.riskCoverageAuc()));
+            }
+            if (!audit.cvTable().isBlank()) {
+                log.info("Answerability calibrated 5-fold CV (out-of-fold):\n{}", audit.cvTable());
+            }
+            if (audit.calibrationNote() != null) {
+                log.info("Answerability calibrated gate unavailable: {}", audit.calibrationNote());
+            }
             audit.falsePositives().forEach(line -> log.info("  false positive: {}", line));
             evalRunner.lastFalseNegatives().stream().limit(20)
                     .forEach(line -> log.info("  false negative: {}", line));

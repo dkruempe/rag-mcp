@@ -31,6 +31,12 @@ public final class Answerability {
     /** Default confidence needed to call a page answerable. */
     public static final double DEFAULT_THRESHOLD = 0.55;
 
+    /** Value of {@code answerability_method} when the hand-set v1 gate answers. */
+    public static final String METHOD_V1 = "term_coverage_v1";
+
+    /** Value of {@code answerability_method} when the IDF/identifier v2 gate answers. */
+    public static final String METHOD_V2 = "term_coverage_v2";
+
     /**
      * Threshold for questions phrased in German. The corpus is English, so a
      * correct passage necessarily covers fewer question words; using the
@@ -353,6 +359,22 @@ public final class Answerability {
         return text.toString();
     }
 
+    /**
+     * True when at least one identifier the query names occurs in the top hit or
+     * the first-five window. Shared with the calibrated feature extractor so
+     * both gates agree on what "the identifier is present" means.
+     */
+    static boolean identifierPresentIn(String query, String top1, String window) {
+        Set<String> identifiers = IdentifierExtractor.extractQuery(query);
+        if (identifiers.isEmpty()) {
+            return false;
+        }
+        String top = top1 == null ? "" : top1.toLowerCase(Locale.ROOT);
+        String win = window == null ? "" : window.toLowerCase(Locale.ROOT);
+        return identifiers.stream().anyMatch(identifier -> top.contains(identifier)
+                || win.contains(identifier));
+    }
+
     private static Verdict verdict(boolean answerable, double confidence, double top1,
             double top5, boolean identifierAnchored, String reason) {
         return new Verdict(answerable, confidence, top1, top5, identifierAnchored, reason);
@@ -450,7 +472,7 @@ public final class Answerability {
      * {@code statement}); substring match for compound tokens such as
      * {@code server.port} or {@code exactly-once}.
      */
-    private static boolean containsToken(String token, String text, Set<String> words) {
+    static boolean containsToken(String token, String text, Set<String> words) {
         if (hasIdentifierSeparator(token)) {
             return text.contains(token);
         }
@@ -478,7 +500,7 @@ public final class Answerability {
         return token.substring(start, end);
     }
 
-    private static Set<String> wordSet(String text) {
+    static Set<String> wordSet(String text) {
         Set<String> words = new LinkedHashSet<>();
         for (String word : WORD_SEPARATORS.split(text)) {
             if (!word.isEmpty()) {
@@ -489,7 +511,7 @@ public final class Answerability {
     }
 
     /** Lower-case title, heading path and snippet of one hit. */
-    private static String haystack(SearchHit hit) {
+    static String haystack(SearchHit hit) {
         StringBuilder text = new StringBuilder();
         append(text, hit.title());
         append(text, hit.headingPath());

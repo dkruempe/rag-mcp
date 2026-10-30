@@ -24,16 +24,16 @@ class AnswerabilityProbeLoaderTest {
         AnswerabilityProbeSet set = loader.load(MAIN);
 
         assertThat(set.version()).isEqualTo(1);
-        assertThat(set.probes()).hasSize(100);
+        assertThat(set.probes()).hasSize(300);
         assertThat(set.probes()).extracting(AnswerabilityProbe::id).doesNotHaveDuplicates();
         assertThat(set.probes().stream()
                 .collect(Collectors.groupingBy(
                         AnswerabilityProbe::kind, Collectors.counting())))
-                .containsEntry(AnswerabilityProbe.Kind.OFF_CORPUS, 60L)
-                .containsEntry(AnswerabilityProbe.Kind.NEAR_MISS, 40L);
+                .containsEntry(AnswerabilityProbe.Kind.OFF_CORPUS, 130L)
+                .containsEntry(AnswerabilityProbe.Kind.NEAR_MISS, 170L);
         assertThat(set.probes())
                 .filteredOn(probe -> "de".equals(probe.lang()))
-                .hasSize(20);
+                .hasSize(40);
         assertThat(set.probes()).allSatisfy(probe -> {
             assertThat(probe.question()).isNotBlank();
             assertThat(probe.anchorTerms()).isNotEmpty();

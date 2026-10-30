@@ -55,8 +55,16 @@ public class KbToolCatalog {
     private static final String SCORE_KIND_RRF = "rrf";
     private static final String SCORE_KIND_VECTOR = "lucene_cosine";
 
-    /** How {@code confidence} is computed. Exposed so clients do not read it as correctness. */
-    private static final String ANSWERABILITY_METHOD = "term_coverage_v1";
+    /**
+     * How {@code confidence} is computed. Exposed so clients do not read it as
+     * correctness. Results built without a gate are treated as v1, the default.
+     */
+    private static String answerabilityMethod(SearchResult result) {
+        String method = result == null ? null : result.answerabilityMethod();
+        return method == null || SearchResult.UNSPECIFIED_METHOD.equals(method)
+                ? Answerability.METHOD_V1
+                : method;
+    }
 
     /** Shown whenever the relevance gate cannot vouch for the hits. */
     private static final String NO_RELIABLE_MATCH = "No reliably matching passage in the local "
@@ -1073,7 +1081,7 @@ public class KbToolCatalog {
         root.put("truncated", result.truncated());
         root.put("answerable", result.answerable());
         root.put("confidence", roundConfidence(result.confidence()));
-        root.put("answerability_method", ANSWERABILITY_METHOD);
+        root.put("answerability_method", answerabilityMethod(result));
         root.put("answerability_reason", result.answerabilityReason());
         root.put("platform_ambiguous", platformAmbiguous(request, result));
         root.put("retrieved_at", result.retrievedAt().toString());

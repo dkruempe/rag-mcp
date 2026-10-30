@@ -12,7 +12,8 @@ import java.util.List;
  * pre-cap count of the retrieval branch and is informational only.
  *
  * <p>{@code confidence}, {@code answerable} and {@code answerabilityReason}
- * come from the answerability gate; constructors that predate it default to
+ * come from the answerability gate; {@code answerabilityMethod} names the gate
+ * that produced them. Constructors that predate it default to
  * "answerable, no confidence" so callers never warn about results that were
  * not evaluated.
  */
@@ -29,10 +30,24 @@ public record SearchResult(
         long candidateMatches,
         double confidence,
         boolean answerable,
-        String answerabilityReason) {
+        String answerabilityReason,
+        String answerabilityMethod) {
 
     /** Reason used by constructors that predate the answerability gate. */
     public static final String UNSPECIFIED_REASON = "unspecified";
+
+    /** Method used by constructors that predate the method field. */
+    public static final String UNSPECIFIED_METHOD = "unspecified";
+
+    /** Compatibility constructor: no answerability method is recorded. */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                UNSPECIFIED_METHOD);
+    }
 
     /** Compatibility constructor: {@code candidateMatches} defaults to the reachable total. */
     public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
@@ -86,5 +101,8 @@ public record SearchResult(
         answerabilityReason = answerabilityReason == null || answerabilityReason.isBlank()
                 ? UNSPECIFIED_REASON
                 : answerabilityReason;
+        answerabilityMethod = answerabilityMethod == null || answerabilityMethod.isBlank()
+                ? UNSPECIFIED_METHOD
+                : answerabilityMethod;
     }
 }

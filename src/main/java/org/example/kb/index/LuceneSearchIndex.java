@@ -299,14 +299,18 @@ public class LuceneSearchIndex implements SearchIndex {
         }
         int window = (int) Math.min(reachableOrder.size(), request.retrievalSize());
         List<SearchHit> hits = new ArrayList<>(window);
+        Map<Long, Double> vectorScores = new HashMap<>();
         for (int index = 0; index < window; index++) {
             RankedDoc ranked = reachableOrder.get(index);
             hits.add(toHit(ranked.document(), ranked.scoreDoc(),
                     snippets.fallback(ranked.document()), ranked.scoreDoc().score,
                     null, ranked.rank()));
+            vectorScores.put(
+                    Long.parseLong(ranked.document().get(LuceneFields.ID)),
+                    (double) ranked.scoreDoc().score);
         }
         return new SearchOutcome(hits, reachableOrder.size(), topDocs.totalHits.value(), "vector",
-                evidence(headBodies(reachableOrder)));
+                evidence(headBodies(reachableOrder)), vectorScores);
     }
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
@@ -357,6 +361,7 @@ public class LuceneSearchIndex implements SearchIndex {
                 : Set.of();
         List<Long> vectorOrder = new ArrayList<>();
         Map<Long, Integer> vectorRanks = new HashMap<>();
+        Map<Long, Double> vectorScores = new HashMap<>();
         int vectorRank = 0;
         for (ScoreDoc scoreDoc : vector.scoreDocs) {
             vectorRank++;
@@ -382,6 +387,7 @@ public class LuceneSearchIndex implements SearchIndex {
             byChunkId.putIfAbsent(candidate.chunkId(), candidate);
             vectorOrder.add(candidate.chunkId());
             vectorRanks.putIfAbsent(candidate.chunkId(), vectorRank);
+            vectorScores.put(candidate.chunkId(), (double) candidate.scoreDoc().score);
         }
         if (vectorOrder.isEmpty()) {
             // The lexical-overlap gate removed every vector candidate. There is
@@ -539,7 +545,7 @@ public class LuceneSearchIndex implements SearchIndex {
                     rawScore, scoreBoost));
         }
         return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid",
-                evidence(headBodies(byChunkId, diversified)));
+                evidence(headBodies(byChunkId, diversified)), vectorScores);
     }
 
     /**

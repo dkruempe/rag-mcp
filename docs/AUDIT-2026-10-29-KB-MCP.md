@@ -228,3 +228,109 @@ What ships from this pass: the 100-probe set, the loader, the audit metrics in
 `--kb.mode=eval`, and the v2 gate as an opt-in precision mode. Calibration
 itself remains open and is blocked on: (a) ~300 labelled negatives for a
 fitted/isotonic model, (b) a cost ratio decision, (c) a holdout split.
+
+## P1 calibration — fitted gate (2026-10-30, third pass)
+
+The earlier pass stopped at hand-set rules. This pass fits the gate and keeps the
+pre-registered bar unchanged: **FPR ≤ 5 % on negatives at TPR ≥ 90 % on the IBM
+gold hit@10 subset**. The bar is not met; the numbers below are the honest
+result.
+
+### Labels
+
+`eval/answerability-negatives.yaml` grew from 100 to 300 probes: 130 off-corpus
+(90 English, 40 German) and 170 near-miss (invalid/absent identifiers across
+Spring, Db2, CICS, COBOL and z/OS). Positives are the 160 IBM gold questions
+whose expected passage reached the top 10; 2 of 162 gold questions miss, so they
+are outside the answerability subset.
+
+Every new probe was checked without consulting the gate: all `anchor_terms` must
+be absent from the titles, heading paths, snippets and full chunk texts of the
+top-5 hits. The opt-in check is
+`AnswerabilityProbeVerificationTest` (`-Dkb.verify.probes=true`); it also keeps
+the test-resource copy byte-identical to the main file. Nine candidate anchors
+matched during verification and were replaced (not relabelled): two Spring
+camel-case keys, two CICS phrases, two COBOL entries, two off-corpus terms, plus
+one replacement that matched on the second pass. One pre-existing probe
+(`off-en-13`) had the generic anchor `handler` tightened to `Ansible` because
+the full-text check is stricter than the original snippet-only check. Final
+state: **300/300 probes verified, 0 anchor matches, 9 new candidates rejected
+during verification**.
+
+### Features
+
+Eight features, all from data the search already has (no second statistics path
+and no extra retrieval call):
+
+| Feature | Source |
+|---|---|
+| `idfCoverageTop1`, `idfCoverageTop5` | IDF-weighted query-token coverage of hit 1 and the five-hit evidence window; `SearchIndex.TermStats` |
+| `rareTokenHit` | a query token with `df ≤ 1 %` of chunks occurs in the window |
+| `maxCosine` | KNN branch score (Lucene's `(1+cos)/2`) carried on `SearchOutcome` |
+| `kendallTau` | tau-b between `keyword_rank` and `vector_rank` over returned hits |
+| `identifierPresent` | the named code/key/command occurs in hit 1 or the window |
+| `german` | `ZeroHitDiagnosis.looksGerman` on the original question |
+| `queryTokens` | content-token count |
+
+German questions are expanded before retrieval, so their feature row is taken
+from the same expanded English query the retriever used; the `german` flag keeps
+the original phrasing. Choosing per-model would make training and serving score
+different rows.
+
+### Model and threshold
+
+L2 logistic regression (`λ = 1`, standardised features, damped Newton/IRLS,
+fixed fold seed 20261030, no random initialisation) plus Platt scaling fitted
+on inner out-of-fold scores. Threshold is the analytic 10:1 cost optimum
+`cFP/(cFP+cFN) = 0.9091`, computed once and reused in every fold. The shipped
+coefficients live in `src/main/resources/eval/answerability-model.properties`
+(rows: 460 = 160 positives + 300 negatives, 0 skipped).
+
+### Paired audit (one run, same queries)
+
+`--kb.eval.negatives` now evaluates v1, v2 and calibrated on every row and
+writes `$KB_HOME/eval/answerability-audit.md`:
+
+| Gate | TP | FP | FN | TN | FPR | TPR | Precision | Risk-coverage AUC |
+|---|---|---|---|---|---|---|---|---|
+| v1 `term_coverage_v1` (default) | 146 | 83 | 14 | 217 | **27.7 %** | **91.3 %** | 63.8 % | 0.3699 |
+| v2 `term_coverage_v2` | 120 | 15 | 40 | 285 | **5.0 %** | 75.0 % | 88.9 % | 0.3283 |
+| calibrated `logistic_platt` | 65 | 2 | 95 | 298 | **0.7 %** | 40.6 % | 97.0 % | 0.3173 |
+
+### Five-fold CV (out-of-fold, fixed threshold)
+
+| Gate | FPR mean ± sd | TPR mean ± sd | Risk-coverage AUC mean ± sd |
+|---|---|---|---|
+| v1 | 27.7 % ± 3.0 % | 91.3 % ± 6.0 % | 0.3727 ± 0.0194 |
+| v2 | 5.0 % ± 2.6 % | 75.0 % ± 5.8 % | 0.3303 ± 0.0160 |
+| calibrated | 0.7 % ± 0.9 % | 40.6 % ± 8.3 % | 0.3193 ± 0.0117 |
+
+v1/v2 are fixed rules, so their spread is fold sampling noise. Calibrated fold
+TPR ranges 28.1–50.0 % at the cost threshold. Brier (OOF) 0.0768, AUROC 0.9551,
+risk-coverage AUC 0.3173. Reliability is good in the high bands (0.9–1.0: mean
+predicted 0.956, observed 95.7 %) and pessimistic in the 0.3–0.5 bands.
+
+**Best operating point with FPR ≤ 5 %:** threshold 0.6375, FPR 4.7 %,
+TPR 80.0 %, precision 90.1 %. This is the threshold-free ceiling of the fitted
+ranking on this data (selected on the same OOF rows, so optimistic). It is still
+10 points short of the pre-registered 90 % TPR. **Acceptance: not met.**
+
+### What ships and what stays open
+
+- `kb.search.answerability-rule` (`v1` default, `v2`, `calibrated`;
+  `KB_SEARCH_ANSWERABILITY_RULE`). The calibrated gate falls back to v1 when the
+  model file or index statistics are missing. `kb_search` now reports the gate
+  that actually answered in `answerability_method`.
+- The **default stays v1**. The calibrated gate wins on precision (97 % vs
+  64 %) and risk-coverage (0.317 vs 0.370), but at the 10:1 cost threshold it
+  rejects 59 % of answerable questions; at 5 % FPR it still misses the 90 %
+  TPR bar. For an agent that must not discard real answers, that trade is not
+  justified. The user flips the rule after deciding the cost trade.
+- Open: the remaining false positives are lexical near-misses where the
+  identifier is absent but every surrounding token is present (`nm-sb-18`,
+  `nm-cics-09..33`); separating those needs a product prior or a cross-encoder
+  judgement, not another threshold. Split-conformal was not applied: the
+  binding constraint is ranking quality (80 % TPR at 5 % FPR), not threshold
+  uncertainty, so a conformal quantile would add a coverage guarantee without
+  moving the operating point. More labels (Spring Batch gold questions, German
+  near-misses) and cost-sensitive feature selection are the next lever.

@@ -1,0 +1,33 @@
+package org.example.kb.eval;
+
+import org.example.kb.search.Answerability;
+import org.example.kb.search.AnswerabilityFeatures;
+
+/**
+ * One labelled row for answerability calibration: a gold question whose
+ * expected passage was found in the top 10 (positive), or a verified negative
+ * probe (negative).
+ *
+ * <p>{@code v2} is null when the index could not supply term statistics. Rows
+ * without {@code features} cannot train the fitted gate and are reported as
+ * skipped instead of silently dropped.
+ */
+public record AnswerabilitySample(
+        String id,
+        boolean positive,
+        Answerability.Verdict v1,
+        Answerability.Verdict v2,
+        AnswerabilityFeatures features) {
+
+    public boolean hasFeatures() {
+        return features != null;
+    }
+
+    public boolean v1Answerable() {
+        return v1 != null && v1.answerable();
+    }
+
+    public boolean v2Answerable() {
+        return v2 != null ? v2.answerable() : v1Answerable();
+    }
+}

@@ -1,6 +1,7 @@
 package org.example.kb.index;
 
 import java.util.List;
+import java.util.Map;
 
 import org.example.kb.domain.SearchHit;
 
@@ -15,9 +16,15 @@ import org.example.kb.domain.SearchHit;
  * <p>{@code candidateMatches} is the raw pre-cap count of the retrieval branch
  * (BM25 {@code totalHits}, fused candidate count, KNN {@code totalHits}), kept
  * so callers can still see how much the cap removed.
+ *
+ * <p>{@code vectorScores} maps chunk id to the KNN branch's Lucene score
+ * (Lucene's {@code (1+cos)/2} map) for the candidates the vector branch
+ * returned. Fusion replaces the per-hit score with RRF, so without this map the
+ * answerability features could not see semantic similarity in hybrid mode. It
+ * is empty for keyword-only results and for callers that predate the field.
  */
 public record SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
-        String mode, Evidence evidence) {
+        String mode, Evidence evidence, Map<Long, Double> vectorScores) {
 
     /**
      * Full chunk text of the best hit and of the first five hits. The
@@ -30,15 +37,21 @@ public record SearchOutcome(List<SearchHit> hits, long totalMatches, long candid
     public SearchOutcome {
         hits = List.copyOf(hits);
         mode = mode == null ? "keyword" : mode;
+        vectorScores = vectorScores == null ? Map.of() : Map.copyOf(vectorScores);
+    }
+
+    public SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
+            String mode, Evidence evidence) {
+        this(hits, totalMatches, candidateMatches, mode, evidence, Map.of());
     }
 
     public SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
             String mode) {
-        this(hits, totalMatches, candidateMatches, mode, null);
+        this(hits, totalMatches, candidateMatches, mode, null, Map.of());
     }
 
     /** Compatibility constructor: no separate raw count is available. */
     public SearchOutcome(List<SearchHit> hits, long totalMatches, String mode) {
-        this(hits, totalMatches, totalMatches, mode, null);
+        this(hits, totalMatches, totalMatches, mode, null, Map.of());
     }
 }

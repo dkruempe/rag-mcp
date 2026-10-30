@@ -60,6 +60,8 @@ public class EvalRunner {
     private volatile List<QuestionDiagnostic> lastDiagnostics = List.of();
     private volatile AnswerabilityCounts lastAnswerability = new AnswerabilityCounts(0, 0, 0, 0);
     private volatile java.util.List<String> lastFalseNegatives = java.util.List.of();
+    private volatile java.util.List<AnswerabilitySample> lastPositiveSamples = java.util.List.of();
+    private volatile java.util.List<AnswerabilitySample> lastNegativeSamples = java.util.List.of();
 
     public EvalRunner(EvalSetLoader loader, SourceRepository sources, DocumentRepository documents,
             ChunkRepository chunks, SearchService searchService, DocumentService documentService,
@@ -121,6 +123,7 @@ public class EvalRunner {
         int positivesWithHit = 0;
         int positiveHitsAnswerable = 0;
         java.util.List<String> falseNegatives = new ArrayList<>();
+        java.util.List<AnswerabilitySample> positiveSamples = new ArrayList<>();
         long citationChecked = 0;
         long citationResolvable = 0;
         long termChecked = 0;
@@ -157,9 +160,10 @@ public class EvalRunner {
             }
 
             long start = System.nanoTime();
-            SearchResult result = searchService.search(new SearchRequest(
+            SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
                     question.question(), topK, mode, ignoreProduct ? null : question.product(),
                     null, null, snippetTokens));
+            SearchResult result = explanation.result();
             effectiveMode = result.mode();
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
@@ -173,6 +177,8 @@ public class EvalRunner {
                     result.hits(), resolution.docIds(), question.headingContains());
             if (rank > 0) {
                 positivesWithHit++;
+                positiveSamples.add(new AnswerabilitySample(question.id(), true,
+                        explanation.v1(), explanation.v2(), explanation.features()));
                 if (result.answerable()) {
                     positiveHitsAnswerable++;
                 } else {
@@ -245,6 +251,7 @@ public class EvalRunner {
         lastAnswerability = new AnswerabilityCounts(positives, positivesAnswerable,
                 positivesWithHit, positiveHitsAnswerable);
         lastFalseNegatives = java.util.List.copyOf(falseNegatives);
+        lastPositiveSamples = java.util.List.copyOf(positiveSamples);
         return new EvalReport(
                 Instant.now().toString(),
                 evalFile.toString(),
@@ -279,22 +286,65 @@ public class EvalRunner {
         return lastFalseNegatives;
     }
 
+    /** Labelled positive rows (hit@10 subset) from the most recent gold run. */
+    public java.util.List<AnswerabilitySample> lastPositiveSamples() {
+        return lastPositiveSamples;
+    }
+
+    /** Labelled negative rows from the most recent {@link #runNegatives} call. */
+    public java.util.List<AnswerabilitySample> lastNegativeSamples() {
+        return lastNegativeSamples;
+    }
+
     public NegativeReport runNegatives(Path probeFile) {
         AnswerabilityProbeSet probeSet = probeLoader.load(probeFile);
         int rejected = 0;
         List<String> falsePositives = new ArrayList<>();
+        List<AnswerabilitySample> negatives = new ArrayList<>();
         for (AnswerabilityProbe probe : probeSet.probes()) {
-            SearchResult result = searchService.search(new SearchRequest(
+            SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
                     probe.question(), 5, "auto", probe.product(), null, null, 300));
+            SearchResult result = explanation.result();
             if (result.answerable()) {
                 String top = result.hits().isEmpty() ? "-" : result.hits().get(0).title();
                 falsePositives.add(probe.id() + " (" + result.confidence() + ", " + top + ")");
             } else {
                 rejected++;
             }
+            negatives.add(new AnswerabilitySample(probe.id(), false,
+                    explanation.v1(), explanation.v2(), explanation.features()));
         }
-        return new NegativeReport(probeSet.probes().size(), rejected, List.copyOf(falsePositives),
-                lastAnswerability);
+        lastNegativeSamples = java.util.List.copyOf(negatives);
+        List<AnswerabilitySample> samples = new ArrayList<>(lastPositiveSamples);
+        samples.addAll(negatives);
+
+        // Fit/VALIDATE on the same rows the two rule columns used. The table is
+        // paired by construction; the calibrated column is out-of-fold.
+        AnswerabilityCalibrator.Training training = null;
+        String calibrationNote = null;
+        try {
+            training = AnswerabilityCalibrator.train(samples);
+        } catch (RuntimeException e) {
+            calibrationNote = e.getMessage();
+        }
+        List<AnswerabilitySample> paired = training == null ? samples : training.samples();
+        double threshold = training == null
+                ? AnswerabilityCalibrator.costThreshold()
+                : training.model().threshold();
+        List<AnswerabilityCalibrator.RuleMetrics> rules = AnswerabilityCalibrator.pairedMetrics(
+                paired, training == null ? null : training.outOfFoldProbabilities(), threshold);
+        String audit = AnswerabilityAudit.render(probeSet, paired, training,
+                calibrationNote, threshold);
+        try {
+            java.nio.file.Files.createDirectories(outputDir());
+            java.nio.file.Files.writeString(outputDir().resolve("answerability-audit.md"), audit);
+        } catch (IOException e) {
+            log.warn("Could not write answerability audit: {}", e.getMessage());
+        }
+        return new NegativeReport(probeSet.probes().size(), rejected,
+                List.copyOf(falsePositives), lastAnswerability, List.copyOf(rules),
+                training == null ? "" : AnswerabilityAudit.cvTable(training), audit,
+                threshold, calibrationNote);
     }
 
     /** True-positive counts from the most recent gold run. */
@@ -304,11 +354,22 @@ public class EvalRunner {
 
     /**
      * @param total          probes evaluated
-     * @param rejected       probes the gate correctly called unanswerable
+     * @param rejected       probes the configured gate correctly called unanswerable
      * @param falsePositives human-readable id, confidence and top title
+     * @param rules          paired tp/fp/fn/tn and rates for v1, v2 and calibrated
+     * @param cvTable        five-fold table for the calibrated gate, or empty
+     * @param auditMarkdown  full audit section, also written next to the eval report
      */
     public record NegativeReport(int total, int rejected, List<String> falsePositives,
-            AnswerabilityCounts positives) {
+            AnswerabilityCounts positives, List<AnswerabilityCalibrator.RuleMetrics> rules,
+            String cvTable, String auditMarkdown, double calibratedThreshold,
+            String calibrationNote) {
+
+        /** Compatibility shape for callers that only consume the configured gate. */
+        public NegativeReport(int total, int rejected, List<String> falsePositives,
+                AnswerabilityCounts positives) {
+            this(total, rejected, falsePositives, positives, List.of(), "", "", 0.0, null);
+        }
 
         public double falsePositiveRate() {
             return total == 0 ? 0.0 : (double) (total - rejected) / total;

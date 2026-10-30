@@ -82,6 +82,8 @@ class EvalRunnerTest {
             }
             return result(request, List.of(hit(99L, "Other > Unrelated", "nothing useful")));
         });
+        when(search.explain(any(SearchRequest.class))).thenAnswer(invocation ->
+                SearchService.SearchExplanation.of(search.search(invocation.getArgument(0))));
     }
 
     @Test
