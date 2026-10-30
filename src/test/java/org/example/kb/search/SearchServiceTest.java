@@ -3,6 +3,7 @@ package org.example.kb.search;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import org.example.kb.index.SearchIndex;
 import org.example.kb.index.SearchOutcome;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
+import org.example.kb.store.QueryLogEntry;
 import org.example.kb.store.QueryLogRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -364,6 +366,56 @@ class SearchServiceTest {
                 .thenReturn(SearchIndex.TermStats.UNAVAILABLE);
         SearchResult fallback = service.search(request("alpha", 5, 0, null));
         assertThat(fallback.answerabilityMethod()).isEqualTo(Answerability.METHOD_V1);
+    }
+
+    @Test
+    void keepsSearchResultsWhenTheQueryLogWriteFails() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(101L, 42L, 1, 2)), 1, "keyword"));
+        QueryLogRepository queryLog = mock(QueryLogRepository.class);
+        doThrow(new IllegalStateException("database is down"))
+                .when(queryLog).log(any(QueryLogEntry.class));
+        SearchService service = new SearchService(index, mock(EmbeddingService.class),
+                expander(), mock(CrossEncoderReranker.class), queryLog, mock(KbMetrics.class),
+                new KbProperties());
+
+        SearchResult result = service.search(request("alpha", 5, 0, null));
+
+        assertThat(result.returned()).isEqualTo(1);
+        assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(101L);
+    }
+
+    @Test
+    void logsTheAnswerabilityDecisionAndProductForEveryQuery() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        QueryExpander expander = mock(QueryExpander.class);
+        when(expander.expand(anyString(), any())).thenReturn("lock table");
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(101L, 42L, 0.75, "lock table in exclusive mode")), 1, "keyword"));
+        QueryLogRepository queryLog = mock(QueryLogRepository.class);
+        SearchService service = new SearchService(index, mock(EmbeddingService.class),
+                expander, mock(CrossEncoderReranker.class), queryLog, mock(KbMetrics.class),
+                new KbProperties());
+        SearchRequest request = new SearchRequest("lock", 5, "keyword", "db2", null, null, 200);
+
+        SearchResult result = service.search(request);
+
+        ArgumentCaptor<QueryLogEntry> logged = ArgumentCaptor.forClass(QueryLogEntry.class);
+        verify(queryLog).log(logged.capture());
+        QueryLogEntry entry = logged.getValue();
+        assertThat(entry.queryText()).isEqualTo("lock");
+        assertThat(entry.product()).isEqualTo("db2");
+        assertThat(entry.expandedQuery()).isEqualTo("lock table");
+        assertThat(entry.resultMode()).isEqualTo("keyword");
+        assertThat(entry.mode()).isEqualTo("keyword");
+        assertThat(entry.topDocId()).isEqualTo(42L);
+        assertThat(entry.topChunkId()).isEqualTo(101L);
+        assertThat(entry.topScore()).isEqualTo(0.75);
+        assertThat(entry.hitCount()).isEqualTo(1);
+        assertThat(entry.answerable()).isEqualTo(result.answerable());
+        assertThat(entry.confidence()).isEqualTo(result.confidence());
+        assertThat(entry.answerabilityMethod()).isEqualTo(result.answerabilityMethod());
     }
 
     private SearchService service(LuceneSearchIndex index) {

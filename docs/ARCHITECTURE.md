@@ -126,11 +126,11 @@ nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby
 | `chunk` | Sucheinheit mit Text, Zeilenbereich, Seitenbereich (`page_from`/`page_to`), Typ und Hash |
 | `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
 | `index_state` | Kopplung Derby ↔ Lucene |
-| `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz |
+| `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz sowie Answerability-Entscheidung (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) |
 | `term_alias` | Glossar Deutsch → Englisch |
 | `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
 | `admin_job` | Web-getriggerte Admin-Jobs, Status, Fortschritt und Historie |
-| `schema_version` | Schema-Version (aktuell 3), idempotente v1→v2/v3-Migration mit Backfill, Fail-fast nur bei neuerer Version |
+| `schema_version` | Schema-Version (aktuell 4), idempotente v1→v4-Migration mit Backfill und additiven `query_log`-Spalten, Fail-fast nur bei neuerer Version |
 
 Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 

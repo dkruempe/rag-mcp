@@ -19,6 +19,7 @@ import org.example.kb.index.SearchIndex.TermStats;
 import org.example.kb.index.SearchOutcome;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
+import org.example.kb.store.QueryLogEntry;
 import org.example.kb.store.QueryLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -234,8 +235,13 @@ public class SearchService {
         long latencyMs = elapsedNanos / 1_000_000;
         metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
         Long topDocId = page.isEmpty() ? null : page.get(0).docId();
+        Long topChunkId = page.isEmpty() ? null : page.get(0).chunkId();
+        Double topScore = page.isEmpty() ? null : page.get(0).score();
         try {
-            queryLog.log(request.query(), outcome.mode(), topDocId, returned, (int) latencyMs);
+            queryLog.log(new QueryLogEntry(request.query(), outcome.mode(), topDocId, returned,
+                    (int) latencyMs, request.product(), verdict.answerable(),
+                    verdict.confidence(), method, topChunkId, effective.query(), topScore,
+                    outcome.mode()));
         } catch (RuntimeException e) {
             log.warn("Could not write query log: {}", e.getMessage());
         }

@@ -30,7 +30,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 3;
+    public static final int CURRENT_SCHEMA_VERSION = 4;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -105,6 +105,7 @@ public class DatabaseBootstrap implements InitializingBean {
         }
         ensureSkippedItemTable(connection);
         ensureAdminJobTable(connection);
+        ensureQueryLogColumns(connection);
 
         if (recorded == null) {
             // Pre-versioning databases still need the additive v2 columns.
@@ -116,7 +117,7 @@ public class DatabaseBootstrap implements InitializingBean {
 
         if (recorded < CURRENT_SCHEMA_VERSION) {
             migrateToV2(connection);
-            insertSchemaVersion(connection, "chunk page ranges and admin jobs");
+            insertSchemaVersion(connection, "query log answerability columns");
             log.info("Schema migrated from version {} to {}", recorded, CURRENT_SCHEMA_VERSION);
         }
     }
@@ -240,6 +241,26 @@ public class DatabaseBootstrap implements InitializingBean {
                     )
                     """);
         }
+    }
+
+    /**
+     * Additive v4 migration: the answerability decision columns on {@code query_log}.
+     * The table exists in every installation, so the schema script alone cannot
+     * upgrade it. Runs on every start and adds only the columns the database is
+     * missing, which keeps it idempotent for both Derby and H2.
+     */
+    private void ensureQueryLogColumns(Connection connection) throws SQLException {
+        if (!tableExists(connection, "QUERY_LOG")) {
+            return;
+        }
+        addColumnIfMissing(connection, "QUERY_LOG", "PRODUCT", "VARCHAR(64)");
+        addColumnIfMissing(connection, "QUERY_LOG", "ANSWERABLE", "BOOLEAN");
+        addColumnIfMissing(connection, "QUERY_LOG", "CONFIDENCE", "DOUBLE");
+        addColumnIfMissing(connection, "QUERY_LOG", "ANSWERABILITY_METHOD", "VARCHAR(64)");
+        addColumnIfMissing(connection, "QUERY_LOG", "TOP_CHUNK_ID", "BIGINT");
+        addColumnIfMissing(connection, "QUERY_LOG", "EXPANDED_QUERY", "VARCHAR(2000)");
+        addColumnIfMissing(connection, "QUERY_LOG", "TOP_SCORE", "DOUBLE");
+        addColumnIfMissing(connection, "QUERY_LOG", "RESULT_MODE", "VARCHAR(16)");
     }
 
     private void seedIndexState(Connection connection) throws SQLException {

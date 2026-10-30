@@ -75,6 +75,14 @@ public class StatsService {
                 coverageRatio(coveredChunks, chunkCount));
     }
 
+    /**
+     * Fill rate of the answerability decision columns in {@code query_log}. Rows
+     * written before the v4 migration count as unfilled, not as unanswerable.
+     */
+    public QueryLogRepository.AnswerabilityFillRate answerabilityFillRate() {
+        return queryLog.answerabilityFillRate();
+    }
+
     /** Covered chunks divided by active chunks, rounded to four decimals (0..1). */
     static double coverageRatio(long coveredChunks, long chunks) {
         if (chunks <= 0) {

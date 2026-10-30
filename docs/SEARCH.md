@@ -336,7 +336,8 @@ VALUES ('sperre', 'lock', 'db2');
 
 Regeln: Whole-Word-Matching (kein Treffer in `Tabellenspalte` für `tabelle`),
 case-insensitiv, maximal `kb.search.glossary-max-terms` Ergänzungen, keine Duplikate.
-Die Erweiterung landet nur im Suchpfad; `query_log` und MCP-Antwort zeigen die
+Die Erweiterung landet nur im Suchpfad; `query_log` speichert Originalfrage
+(`query_text`) und expandierte Fassung (`expanded_query`), die MCP-Antwort zeigt die
 Originalfrage. Neue Aliase werden beim nächsten Prozessstart geladen.
 
 `QueryExpander` lädt die Muster **einmalig** in einen Cache und invalidiert ihn nicht.
@@ -355,8 +356,9 @@ beschränkt (ein `db2`-Request deckt beide ab).
 ### Funktionswörter (Query-Filter)
 
 Nach der Expansion entfernt `QueryExpander` deutsche und englische Funktionswörter aus
-der Query. BM25 und Embedding sehen dieselbe gefilterte Form; `query_log` und die
-MCP-Antwort zeigen weiterhin die Originalfrage, nur `expandedQuery` ist gefiltert.
+der Query. BM25 und Embedding sehen dieselbe gefilterte Form; `query_log` speichert die
+Originalfrage und die gefilterte Fassung (`expanded_query`), die MCP-Antwort zeigt
+weiterhin die Originalfrage, nur `expandedQuery` ist gefiltert.
 
 Regeln (bewusst konservativ, damit der Filter nichts zerstört):
 

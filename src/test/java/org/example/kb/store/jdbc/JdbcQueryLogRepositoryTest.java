@@ -1,0 +1,118 @@
+package org.example.kb.store.jdbc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
+
+import javax.sql.DataSource;
+
+import org.example.kb.config.DatabaseBootstrap;
+import org.example.kb.store.QueryLogEntry;
+import org.example.kb.store.QueryLogRepository.AnswerabilityFillRate;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+/**
+ * The query log is the measurement surface for answerability decisions, so every
+ * new column must survive the round trip and old-style rows must stay readable
+ * with NULLs.
+ */
+class JdbcQueryLogRepositoryTest {
+
+    private DataSource dataSource;
+    private JdbcQueryLogRepository queryLog;
+
+    @BeforeEach
+    void setUp() {
+        dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        queryLog = new JdbcQueryLogRepository(JdbcClient.create(dataSource));
+    }
+
+    @Test
+    void roundTripsAnswerabilityDecisionColumns() throws Exception {
+        queryLog.log(new QueryLogEntry("lock table", "hybrid", 42L, 3, 17, "db2",
+                true, 0.87, "term_coverage_v2", 101L, "lock table in exclusive mode",
+                0.42, "hybrid"));
+
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("""
+                        SELECT query_text, mode, top_doc_id, hit_count, latency_ms, product,
+                               answerable, confidence, answerability_method, top_chunk_id,
+                               expanded_query, top_score, result_mode
+                          FROM query_log
+                        """)) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getString("query_text")).isEqualTo("lock table");
+            assertThat(rs.getString("mode")).isEqualTo("hybrid");
+            assertThat(rs.getLong("top_doc_id")).isEqualTo(42L);
+            assertThat(rs.getInt("hit_count")).isEqualTo(3);
+            assertThat(rs.getInt("latency_ms")).isEqualTo(17);
+            assertThat(rs.getString("product")).isEqualTo("db2");
+            assertThat(rs.getBoolean("answerable")).isTrue();
+            assertThat(rs.getDouble("confidence")).isEqualTo(0.87);
+            assertThat(rs.getString("answerability_method")).isEqualTo("term_coverage_v2");
+            assertThat(rs.getLong("top_chunk_id")).isEqualTo(101L);
+            assertThat(rs.getString("expanded_query"))
+                    .isEqualTo("lock table in exclusive mode");
+            assertThat(rs.getDouble("top_score")).isEqualTo(0.42);
+            assertThat(rs.getString("result_mode")).isEqualTo("hybrid");
+            assertThat(rs.next()).isFalse();
+        }
+    }
+
+    @Test
+    void writesNullsForAnEmptyPageAndUnknownVerdict() throws Exception {
+        queryLog.log(new QueryLogEntry("nothing matches", "keyword", null, 0, 3, null,
+                null, null, null, null, "nothing matches", null, "keyword"));
+
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("""
+                        SELECT top_doc_id, product, answerable, confidence, answerability_method,
+                               top_chunk_id, top_score
+                          FROM query_log
+                        """)) {
+            rs.next();
+            for (int column = 1; column <= 7; column++) {
+                assertThat(rs.getObject(column)).isNull();
+            }
+        }
+    }
+
+    @Test
+    void oldStyleRowsKeepNullDecisionColumnsAndDoNotCountAsFilled() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO query_log (ts, query_text, mode, top_doc_id, hit_count, latency_ms)
+                    VALUES (CURRENT_TIMESTAMP, 'legacy', 'keyword', 1, 1, 5)
+                    """);
+        }
+        queryLog.log(new QueryLogEntry("new", "keyword", 1L, 1, 5, "cics",
+                false, 0.1, "term_coverage_v1", 7L, "new", 0.2, "keyword"));
+
+        AnswerabilityFillRate rate = queryLog.answerabilityFillRate();
+        assertThat(rate.total()).isEqualTo(2);
+        assertThat(rate.answerable()).isEqualTo(1);
+        assertThat(rate.ratio()).isEqualTo(0.5);
+    }
+
+    @Test
+    void fillRateOfAnEmptyLogIsZero() {
+        assertThat(queryLog.answerabilityFillRate())
+                .isEqualTo(new AnswerabilityFillRate(0, 0, 0.0));
+    }
+
+    private static DataSource memoryDatabase() {
+        DriverManagerDataSource dataSource = new DriverManagerDataSource();
+        dataSource.setDriverClassName("org.apache.derby.jdbc.EmbeddedDriver");
+        dataSource.setUrl("jdbc:derby:memory:kb-querylog-" + System.nanoTime() + ";create=true");
+        return dataSource;
+    }
+}
