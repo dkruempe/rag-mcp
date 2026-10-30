@@ -544,6 +544,73 @@ class PdfLayoutExtractorTest {
     }
 
     @Test
+    void readsDenseTwoColumnPageWithNarrowGutterColumnWise() throws IOException {
+        // Page 223 of the z/OS codes book justifies the left column to within
+        // 5 pt of the right column and puts a two-glyph code label in that
+        // gutter. The old 6 pt gate rejected the page and read it row by row,
+        // which produced "An ARRAY SQLTYPE ... SQLDA. • The collection-id ...".
+        String[] leftLines = {
+                "The value of the 7th byte of SQLDAID is not",
+                "consistent with the data types contained in the",
+                "SQLDA. The SQLDA contains a LOB type host",
+                "SQLDA. The SQLDA contains a LOB type host variable",
+        };
+        PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+        float longest = font.getStringWidth(leftLines[3]) / 1000f * 10f;
+        float rightX = 50f + longest + 5f;
+        float labelX = rightX - 5f - font.getStringWidth("02") / 1000f * 10f;
+
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 760, leftLines[0]);
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 742, leftLines[1]);
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 724, leftLines[2]);
+            // Only this line reaches into the narrow gutter; the others stop
+            // well before it, which is the column evidence the gates need.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 706, leftLines[3]);
+            // Two-glyph code label: it ends where the long left line ends and
+            // sits on its own baseline, like the label on the real page.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, labelX, 634, "02");
+
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, rightX, 688,
+                    "RIGHT first line of the next error.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, rightX, 670,
+                    "RIGHT second line of the next error.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, rightX, 652,
+                    "RIGHT third line of the next error.");
+
+            // Shared baselines: the old extractor fused these pairs.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 620,
+                    "LEFT merged line one.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, rightX, 620,
+                    "RIGHT merged line one.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 602,
+                    "LEFT merged line two.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, rightX, 602,
+                    "RIGHT merged line two.");
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+
+        assertThat(lines).extracting(PdfLine::text).containsExactly(
+                leftLines[0],
+                leftLines[1],
+                leftLines[2],
+                leftLines[3],
+                "02",
+                "LEFT merged line one.",
+                "LEFT merged line two.",
+                "RIGHT first line of the next error.",
+                "RIGHT second line of the next error.",
+                "RIGHT third line of the next error.",
+                "RIGHT merged line one.",
+                "RIGHT merged line two.");
+        assertThat(lines).allSatisfy(line -> assertThat(line.text())
+                .satisfies(text -> assertThat(text.contains("LEFT") && text.contains("RIGHT"))
+                        .as("fused row: %s", text)
+                        .isFalse()));
+    }
+
+    @Test
     void splitsJustifiedErrorCodeColumnsOnRealCodesbookPage() throws IOException {
         Path realPdf = Path.of("data/ibm/zos/db2z_12_codesbook.pdf");
         assumeTrue(Files.isRegularFile(realPdf),
