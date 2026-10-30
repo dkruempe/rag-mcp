@@ -41,6 +41,27 @@ public final class RetrievalMetrics {
         return sorted.get(index);
     }
 
+    /**
+     * Binary-relevance nDCG@K for a single relevant target per question. With
+     * one relevant item IDCG is 1, so the value equals 1/log2(rank+1); it is
+     * still reported separately because the label model (one gold section) is
+     * the thing being asserted, not the arithmetic.
+     *
+     * @param ranks 1-based rank per question, 0 for a miss
+     */
+    public static double ndcg(List<Integer> ranks) {
+        if (ranks.isEmpty()) {
+            return 0.0;
+        }
+        double sum = 0.0;
+        for (int rank : ranks) {
+            if (rank > 0) {
+                sum += 1.0 / (Math.log(rank + 1.0) / Math.log(2.0));
+            }
+        }
+        return sum / ranks.size();
+    }
+
     public static double ratio(long numerator, long denominator) {
         return denominator == 0 ? 0.0 : (double) numerator / denominator;
     }

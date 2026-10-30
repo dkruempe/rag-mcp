@@ -36,6 +36,15 @@ public class CrossEncoderReranker {
         return config.isEnabled() && model.available();
     }
 
+    /**
+     * True when this product is configured for reranking and the model is
+     * usable. Evaluation harnesses use it to refuse a contaminated baseline
+     * instead of silently measuring an already-reranked order.
+     */
+    public boolean appliesTo(String product) {
+        return isRerankProduct(product) && available();
+    }
+
     public void warmUp() {
         if (!available()) {
             return;
@@ -88,14 +97,7 @@ public class CrossEncoderReranker {
     }
 
     private static String passage(SearchHit hit) {
-        StringBuilder text = new StringBuilder(256);
-        if (hit.title() != null && !hit.title().isBlank()) {
-            text.append(hit.title()).append(". ");
-        }
-        if (hit.headingPath() != null) {
-            text.append(hit.headingPath());
-        }
-        return text.toString();
+        return RerankInputs.production(hit.title(), hit.headingPath());
     }
 
     private static SearchHit withScore(SearchHit hit, double score) {

@@ -17,6 +17,7 @@ import java.util.Optional;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalRunner;
+import org.example.kb.eval.RerankFormatEvaluator;
 import org.example.kb.index.IndexMaintenanceService;
 import org.example.kb.ingest.preflight.PreflightReport;
 import org.example.kb.ingest.preflight.PreflightService;
@@ -44,6 +45,7 @@ class ModeRunnerTest {
     private final BackupService backupService = mock(BackupService.class);
     private final SnapshotService snapshotService = mock(SnapshotService.class);
     private final EvalRunner evalRunner = mock(EvalRunner.class);
+    private final RerankFormatEvaluator rerankFormatEvaluator = mock(RerankFormatEvaluator.class);
     private final RuntimeStatusService runtimeStatus = mock(RuntimeStatusService.class);
     private final SourceRepository sources = mock(SourceRepository.class);
     private final DocumentRepository documents = mock(DocumentRepository.class);
@@ -53,8 +55,8 @@ class ModeRunnerTest {
     private final SuspiciousTextLint textLint = mock(SuspiciousTextLint.class);
 
     private final ModeRunner runner = new ModeRunner(jobLauncher, ingestJob, properties, maintenance,
-            backupService, snapshotService, evalRunner, runtimeStatus, sources, documents,
-            skippedItems, preflight, progressServer, textLint);
+            backupService, snapshotService, evalRunner, rerankFormatEvaluator, runtimeStatus,
+            sources, documents, skippedItems, preflight, progressServer, textLint);
 
     @Test
     void retryFailedWithoutSourceResetsAllSources() {

@@ -833,3 +833,79 @@ FPR 0,7 % / TPR 40,6 %, Brier 0,0768, AUROC 0,9551. Bestpunkt bei FPR ≤ 5 %:
 TPR 80,0 % (Schwelle 0,6375). Ziel bleibt FPR ≤ 5 % bei TPR ≥ 90 %; keine
 Variante erreicht es, deshalb bleibt v1 Default. Details und CV-Tabelle in
 `docs/AUDIT-2026-10-29-KB-MCP.md`.
+
+## Cross-Encoder IBM: Eingabeformat-Experiment (2026-10-30)
+
+Frage aus `docs/PLAN-ANSWERABILITY-2026-10-30.md` (Phase 4): Wird der vorhandene
+Cross-Encoder für IBM nutzbar, wenn er statt des langen Chunks ein kompaktes
+Query/Passage-Paar sieht? Gemessen mit `--kb.mode=rerank-eval`
+(`RerankFormatEvaluator`), Modell `mmarco-mMiniLMv2-L12-H384-v1` (vorhanden unter
+`$KB_HOME/models`).
+
+**Methode.** 162 IBM-Goldfragen, Hybrid-Top-20 vor dem Rerank, Passagen mit der
+expandierten Query bewertet (wie in Produktion). Formate:
+
+| Format | Passage |
+|---|---|
+| A | erste 200 Körper-Wörter |
+| B | Heading-Pfad + erste 200 Körper-Wörter |
+| C | bestes 200-Wort-Fenster im Chunk (Query-Überdeckung) |
+| D | kein Rerank (Baseline) |
+| E | Referenz: aktueller Produktionsinput (Titel + Heading-Pfad) |
+
+„Token“ = whitespace-getrennte Wörter; das Modell trunkiert bei `max-length=256`.
+Metriken @10, gepaarter Bootstrap über Fragen (10 000 Resamples, Seed 42,
+95-%-Perzentilintervall). nDCG@10 ist hier gleich MRR@10, weil jede Frage genau
+eine binäre Gold-Sektion hat (IDCG = 1). Rerank einmal über Top-20 und einmal nur
+über Top-5 (Produktions-`top-n`).
+
+**Gesamt, Rerank Top-5 (Produktionseinstellung):**
+
+| Format | Recall@10 | MRR@10 | nDCG@10 | ΔnDCG@10 vs. D [95 % CI] | p95 Score@5 |
+|---|---|---|---|---|---|
+| D | 0,988 | 0,858 | 0,890 | +0,000 | – |
+| A | 0,988 | 0,793 | 0,841 | −0,049 [−0,080, −0,018] | 644 ms |
+| B | 0,988 | 0,855 | 0,887 | −0,003 [−0,027, +0,023] | 717 ms |
+| C | 0,988 | 0,802 | 0,848 | −0,042 [−0,073, −0,010] | 667 ms |
+| E | 0,988 | 0,843 | 0,878 | −0,012 [−0,041, +0,018] | 208 ms |
+
+**Gesamt, Rerank Top-20:**
+
+| Format | Recall@10 | MRR@10 | nDCG@10 | ΔnDCG@10 vs. D [95 % CI] | p95 Score@20 |
+|---|---|---|---|---|---|
+| D | 0,988 | 0,858 | 0,890 | +0,000 | – |
+| A | 0,963 | 0,707 | 0,770 | −0,120 [−0,161, −0,078] | 2049 ms |
+| B | 0,975 | 0,823 | 0,861 | −0,029 [−0,064, +0,006] | 2155 ms |
+| C | 0,969 | 0,720 | 0,781 | −0,109 [−0,150, −0,067] | 2324 ms |
+| E | 0,969 | 0,808 | 0,846 | −0,044 [−0,083, −0,006] | 548 ms |
+
+**B vs. D je Produktstratum, Rerank Top-5:**
+
+| Stratum | n | D nDCG@10 | B nDCG@10 | ΔB vs. D [95 % CI] | B p95 Score@5 |
+|---|---|---|---|---|---|
+| db2-luw | 53 | 0,902 | 0,910 | +0,008 [−0,041, +0,059] | 409 ms |
+| db2-zos | 2 | 1,000 | 1,000 | +0,000 | 275 ms |
+| cics | 43 | 0,878 | 0,865 | −0,013 [−0,059, +0,030] | 808 ms |
+| cobol | 32 | 0,803 | 0,805 | +0,002 [−0,065, +0,069] | 539 ms |
+| zos | 32 | 0,965 | 0,955 | −0,010 [−0,057, +0,028] | 789 ms |
+
+**Entscheidung: negativ.** Kein Format erreicht nDCG@10 +3 pp mit einem
+Intervall ohne 0. B ist das beste Kandidatenformat, liegt aber mit −0,3 pp
+(Top-5) bzw. −2,9 pp (Top-20) unter der Baseline; beide Intervalle enthalten 0.
+Die Latenz ist zusätzlich außerhalb des Budgets: 717 ms p95 für Top-5 gegenüber
+208 ms beim heutigen Kurzinput (und dem dokumentierten Produktionswert von
+284 ms). Der Harness reproduziert die bekannte Produktionsmessung über Format E
+(0,843), was die Messkette validiert. `kb.rerank.products` bleibt unverändert
+(`spring-batch`); IBM bleibt aus. Kein neues Modell, kein neues Flag.
+
+Reproduktion:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar --kb.mode=rerank-eval \
+  --kb.eval.file=src/main/resources/eval/questions-ibm.yaml
+```
+
+Der volle Bericht landet unter `$KB_HOME/eval/rerank-formats.md` (nicht im Repo).
+Grenzen: p95 ist die reine Scoring-Stufe ohne Retrieval; Top-20-Rerank ist keine
+Produktionseinstellung und dient nur der Frage, ob ein besseres Eingabeformat die
+Kandidatenliste insgesamt verbessert.

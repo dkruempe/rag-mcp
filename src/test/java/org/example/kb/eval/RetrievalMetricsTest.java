@@ -31,6 +31,17 @@ class RetrievalMetricsTest {
     }
 
     @Test
+    void ndcgMatchesMrrForOneBinaryTarget() {
+        List<Integer> ranks = List.of(1, 2, 0);
+
+        assertThat(RetrievalMetrics.ndcg(ranks))
+                .isEqualTo((1.0 + 1.0 / (Math.log(3.0) / Math.log(2.0))) / 3.0);
+        assertThat(RetrievalMetrics.ndcg(List.of(1))).isEqualTo(1.0);
+        assertThat(RetrievalMetrics.ndcg(List.of(0))).isZero();
+        assertThat(RetrievalMetrics.ndcg(List.of())).isZero();
+    }
+
+    @Test
     void ratioHandlesEmptyDenominator() {
         assertThat(RetrievalMetrics.ratio(1, 4)).isEqualTo(0.25);
         assertThat(RetrievalMetrics.ratio(0, 0)).isZero();

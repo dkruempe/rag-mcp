@@ -27,9 +27,9 @@ public final class KbRuntime {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final PrintStream DEFAULT_OUT = System.out;
     private static final List<String> KNOWN_MODES = List.of(
-            "serve", "batch", "rebuild-index", "backup", "export", "eval", "stdio", "status",
-            "doctor", "retry-failed", "preflight", "preview", "init", "connect", "probe",
-            "apply-import");
+            "serve", "batch", "rebuild-index", "backup", "export", "eval", "rerank-eval",
+            "stdio", "status", "doctor", "retry-failed", "preflight", "preview", "init",
+            "connect", "probe", "apply-import");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
 
     /** Held for the JVM lifetime so the OS lock is never released early. */

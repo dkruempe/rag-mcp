@@ -33,8 +33,8 @@ mvn -B -ntp -DskipTests package     # jar only
 
 - `serve` is the default mode and the only web mode. UI + MCP share
   `127.0.0.1:8080` (`kb.mcp.host`/`kb.mcp.port`, also `server.address/port`).
-- **One process per `KB_HOME`.** `serve`, `batch`, `rebuild-index`, `eval`, `preflight`,
-  `preview`, `status`, `doctor`, `backup`, `export`, `retry-failed` all take
+- **One process per `KB_HOME`.** `serve`, `batch`, `rebuild-index`, `eval`, `rerank-eval`,
+  `preflight`, `preview`, `status`, `doctor`, `backup`, `export`, `retry-failed` all take
   `$KB_HOME/.kb.lock`. Stop `serve` before any of them. Only `init`, `connect`, and
   `probe` are lock-free.
 - Derby is the default system of record. H2 is optional via `KB_DB_URL`; no Derby→H2
