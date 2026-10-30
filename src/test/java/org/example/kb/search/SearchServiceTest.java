@@ -319,14 +319,66 @@ class SearchServiceTest {
         assertThat(captured.getValue().mode()).isEqualTo("hybrid");
     }
 
+    @Test
+    void calibratedRuleNamesItsGateAndFallsBackToV1WithoutAModel() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(601L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(new SearchIndex.TermStats(100, java.util.Map.of("alpha", 1)));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAnswerabilityRule("calibrated");
+        SearchService service = serviceWith(index, expander(), properties);
+        service.useCalibratedModel(new AnswerabilityModel(
+                new double[8], new double[] {1, 1, 1, 1, 1, 1, 1, 1},
+                new double[] {4.0, 4.0, 0, 0, 0, 0, 0, 0},
+                0.0, 1.0, 0.0, 0.9, null));
+
+        SearchResult result = service.search(request("alpha", 5, 0, null));
+
+        assertThat(result.answerabilityMethod()).isEqualTo(AnswerabilityModel.METHOD);
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.confidence()).isGreaterThan(0.9);
+
+        service.useCalibratedModel(null);
+        SearchResult fallback = service.search(request("alpha", 5, 0, null));
+        assertThat(fallback.answerabilityMethod()).isEqualTo(Answerability.METHOD_V1);
+    }
+
+    @Test
+    void v2RuleNamesItsGateAndKeepsTheV1FallbackWhenStatisticsAreMissing() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(701L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(new SearchIndex.TermStats(100, java.util.Map.of("alpha", 1)));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAnswerabilityRule("v2");
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("alpha", 5, 0, null));
+        assertThat(result.answerabilityMethod()).isEqualTo(Answerability.METHOD_V2);
+        assertThat(result.answerable()).isTrue();
+
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(SearchIndex.TermStats.UNAVAILABLE);
+        SearchResult fallback = service.search(request("alpha", 5, 0, null));
+        assertThat(fallback.answerabilityMethod()).isEqualTo(Answerability.METHOD_V1);
+    }
+
     private SearchService service(LuceneSearchIndex index) {
         return service(index, expander());
     }
 
     private SearchService service(SearchIndex index, QueryExpander expander) {
+        return serviceWith(index, expander, new KbProperties());
+    }
+
+    private SearchService serviceWith(SearchIndex index, QueryExpander expander,
+            KbProperties properties) {
         return new SearchService(index, mock(EmbeddingService.class), expander,
                 mock(CrossEncoderReranker.class), mock(QueryLogRepository.class),
-                mock(KbMetrics.class), new KbProperties());
+                mock(KbMetrics.class), properties);
     }
 
     private static QueryExpander expander() {

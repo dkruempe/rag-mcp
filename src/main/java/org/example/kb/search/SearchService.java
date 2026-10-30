@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 import org.example.kb.config.KbProperties;
@@ -30,11 +31,12 @@ public class SearchService {
 
     /**
      * Corpus statistics for every token of the query variants, or
-     * {@link TermStats#UNAVAILABLE} when v2 is off, the index cannot answer, or
-     * the call fails. A statistics failure must never fail the search.
+     * {@link TermStats#UNAVAILABLE} when no gate needs them, the index cannot
+     * answer, or the call fails. A statistics failure must never fail the
+     * search.
      */
-    private TermStats termStats(String... queries) {
-        if (!properties.getSearch().isAnswerabilityV2()) {
+    private TermStats termStats(boolean required, String... queries) {
+        if (!required) {
             return TermStats.UNAVAILABLE;
         }
         Set<String> tokens = new LinkedHashSet<>();
@@ -45,7 +47,8 @@ public class SearchService {
             return TermStats.UNAVAILABLE;
         }
         try {
-            return index.termStats(tokens);
+            TermStats stats = index.termStats(tokens);
+            return stats == null ? TermStats.UNAVAILABLE : stats;
         } catch (IOException e) {
             log.debug("Term statistics unavailable, keeping answerability v1: {}", e.getMessage());
             return TermStats.UNAVAILABLE;
@@ -63,6 +66,7 @@ public class SearchService {
     private final KbMetrics metrics;
     private final KbProperties properties;
     private final Answerability answerability = new Answerability();
+    private volatile Optional<AnswerabilityModel> calibratedModel = AnswerabilityModel.defaultModel();
 
     public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
             CrossEncoderReranker reranker, QueryLogRepository queryLog, KbMetrics metrics,
@@ -76,7 +80,27 @@ public class SearchService {
         this.properties = properties;
     }
 
+    /** Test hook: replace the classpath model without touching search wiring. */
+    void useCalibratedModel(AnswerabilityModel model) {
+        this.calibratedModel = Optional.ofNullable(model);
+    }
+
     public SearchResult search(SearchRequest original) {
+        return execute(original, false).result();
+    }
+
+    /**
+     * Same search path as {@link #search}, additionally returning every gate's
+     * verdict and the calibrated feature row. Evaluation and calibration use
+     * this so positives and negatives are measured by identical code.
+     */
+    public SearchExplanation explain(SearchRequest original) {
+        Execution execution = execute(original, true);
+        return new SearchExplanation(execution.result(), execution.v1(), execution.v2(),
+                execution.features(), execution.calibratedProbability(), execution.method());
+    }
+
+    private Execution execute(SearchRequest original, boolean explain) {
         // auto is a caller-facing convenience, not an index mode: an exact
         // identifier wants BM25 (the identifier field is what makes it exact),
         // a natural-language question wants the hybrid branch. Resolving here
@@ -102,7 +126,7 @@ public class SearchService {
                 outcome = new SearchOutcome(
                         reranker.rerank(effective.query(), request.product(), outcome.hits()),
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
-                        outcome.evidence());
+                        outcome.evidence(), outcome.vectorScores());
             }
         } catch (IOException e) {
             metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
@@ -127,37 +151,83 @@ public class SearchService {
         // first page can reuse the full-text evidence (which always describes
         // ranked hits 1-5); deeper pages fall back to their own snippets.
         SearchOutcome.Evidence evidence = from == 0 ? outcome.evidence() : null;
+        boolean german = ZeroHitDiagnosis.looksGerman(request.query());
+        TermStats stats = termStats(explain || needsStatistics(),
+                request.query(), effective.query());
+
+        Answerability.Verdict v1 = Answerability.offsetExhausted();
+        Answerability.Verdict v2 = null;
+        AnswerabilityFeatures features = null;
+        Double calibratedProbability = null;
+        String method = Answerability.METHOD_V1;
         Answerability.Verdict verdict;
         if (page.isEmpty() && !ranked.isEmpty()) {
             // The query has hits, but this offset is past the last one. That is
             // not an answerability problem: say so instead of blaming filters.
             verdict = Answerability.offsetExhausted();
+        } else if (page.isEmpty()) {
+            verdict = answerability.evaluate(request.query(), page, null, null);
+            v1 = verdict;
         } else {
             String topHit = evidence == null ? null : evidence.topHit();
             String window = evidence == null ? null : evidence.window();
-            TermStats stats = termStats(request.query(), effective.query());
-            if (properties.getSearch().isAnswerabilityV2() && stats.available()) {
-                verdict = answerability.evaluateRanked(request.query(), page, topHit, window, stats);
-            } else {
-                verdict = answerability.evaluate(request.query(), page, topHit, window);
-            }
-            // German questions are expanded to English before retrieval. When
-            // the expansion produced new terms, score them too and keep the
-            // better supported verdict: the evidence is English, the question
-            // is not.
+            v1 = answerability.evaluate(request.query(), page, topHit, window);
+            double expandedThreshold = german
+                    ? Answerability.DEFAULT_THRESHOLD_GERMAN
+                    : answerability.threshold();
             if (!expanded.equals(request.query())) {
-                double expandedThreshold = ZeroHitDiagnosis.looksGerman(request.query())
-                        ? Answerability.DEFAULT_THRESHOLD_GERMAN
-                        : answerability.threshold();
-                Answerability.Verdict expandedVerdict = properties.getSearch().isAnswerabilityV2()
-                        && stats.available()
-                                ? answerability.evaluateRanked(effective.query(), page, topHit,
-                                        window, expandedThreshold, stats)
-                                : answerability.evaluate(effective.query(), page, topHit, window,
-                                        expandedThreshold);
-                if (expandedVerdict.confidence() > verdict.confidence()) {
-                    verdict = expandedVerdict;
+                // German questions are expanded to English before retrieval. The
+                // evidence is English, the question is not, so keep the better
+                // supported verdict.
+                Answerability.Verdict expandedVerdict = answerability.evaluate(
+                        effective.query(), page, topHit, window, expandedThreshold);
+                if (expandedVerdict.confidence() > v1.confidence()) {
+                    v1 = expandedVerdict;
                 }
+            }
+            String rule = properties.getSearch().effectiveAnswerabilityRule();
+            if (stats.available()) {
+                v2 = answerability.evaluateRanked(request.query(), page, topHit, window, stats);
+                if (!expanded.equals(request.query())) {
+                    Answerability.Verdict expandedV2 = answerability.evaluateRanked(
+                            effective.query(), page, topHit, window, expandedThreshold, stats);
+                    if (expandedV2.confidence() > v2.confidence()) {
+                        v2 = expandedV2;
+                    }
+                }
+                features = AnswerabilityFeatures.extract(request.query(), page, topHit, window,
+                        stats, outcome.vectorScores(), german);
+                if (!expanded.equals(request.query())) {
+                    // Retrieval ran on the expanded English query and the
+                    // evidence is English, so the feature row is taken from that
+                    // same query. The German flag still records the original
+                    // phrasing. Choosing per-model would make training and
+                    // serving disagree about which row was scored.
+                    features = AnswerabilityFeatures.extract(effective.query(), page, topHit,
+                            window, stats, outcome.vectorScores(), german);
+                }
+            }
+            if ("calibrated".equals(rule)) {
+                Optional<AnswerabilityModel> model = calibratedModel;
+                if (model.isPresent() && features != null) {
+                    calibratedProbability = model.get().probability(features);
+                    boolean answerable = calibratedProbability >= model.get().threshold();
+                    method = AnswerabilityModel.METHOD;
+                    verdict = new Answerability.Verdict(answerable, calibratedProbability,
+                            features.idfCoverageTop1(), features.idfCoverageTop5(),
+                            v1.identifierAnchored(),
+                            answerable ? Answerability.REASON_CONFIDENT
+                                    : Answerability.REASON_LOW_COVERAGE);
+                } else {
+                    log.debug("Calibrated gate requested but model or statistics unavailable; "
+                            + "keeping answerability v1");
+                    verdict = v1;
+                }
+            } else if ("v2".equals(rule) && v2 != null) {
+                verdict = v2;
+                method = Answerability.METHOD_V2;
+            } else {
+                verdict = v1;
             }
         }
         long elapsedNanos = System.nanoTime() - start;
@@ -169,7 +239,7 @@ public class SearchService {
         } catch (RuntimeException e) {
             log.warn("Could not write query log: {}", e.getMessage());
         }
-        return new SearchResult(
+        SearchResult result = new SearchResult(
                 request.query(),
                 effective.query(),
                 page,
@@ -182,7 +252,14 @@ public class SearchService {
                 outcome.candidateMatches(),
                 verdict.confidence(),
                 verdict.answerable(),
-                verdict.reason());
+                verdict.reason(),
+                method);
+        return new Execution(result, v1, v2, features, calibratedProbability, method);
+    }
+
+    private boolean needsStatistics() {
+        String rule = properties.getSearch().effectiveAnswerabilityRule();
+        return "v2".equals(rule) || "calibrated".equals(rule);
     }
 
     /**
@@ -209,5 +286,28 @@ public class SearchService {
         }
         String normalized = mode.strip().toLowerCase(Locale.ROOT);
         return "hybrid".equals(normalized) || "vector".equals(normalized);
+    }
+
+    private record Execution(SearchResult result, Answerability.Verdict v1,
+            Answerability.Verdict v2, AnswerabilityFeatures features,
+            Double calibratedProbability, String method) {
+    }
+
+    /**
+     * One page plus every gate's independent verdict. {@code v2} and
+     * {@code features} are null when the index could not supply statistics;
+     * {@code v1} is always present.
+     */
+    public record SearchExplanation(SearchResult result, Answerability.Verdict v1,
+            Answerability.Verdict v2, AnswerabilityFeatures features,
+            Double calibratedProbability, String method) {
+
+        /** Explanations for callers that only have a result (tests, replay). */
+        public static SearchExplanation of(SearchResult result) {
+            Answerability.Verdict v1 = new Answerability.Verdict(result.answerable(),
+                    result.confidence(), 0.0, 0.0, false, result.answerabilityReason());
+            return new SearchExplanation(result, v1, null, null, null,
+                    result.answerabilityMethod());
+        }
     }
 }

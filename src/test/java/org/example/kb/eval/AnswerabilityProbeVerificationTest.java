@@ -1,0 +1,115 @@
+package org.example.kb.eval;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.SearchHit;
+import org.example.kb.domain.SearchRequest;
+import org.example.kb.domain.SearchResult;
+import org.example.kb.search.SearchService;
+import org.example.kb.store.ChunkRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * Opt-in label verification against a live index. Every probe's
+ * {@code anchor_terms} must be absent from the titles, heading paths, snippets
+ * and full chunk texts of its top-5 hits. This does not consult the
+ * answerability gate, so a gate bug cannot certify a label.
+ *
+ * <pre>
+ * KB_HOME=/path/to/data mvn -Dtest=AnswerabilityProbeVerificationTest \
+ *     -Dkb.verify.probes=true test
+ * </pre>
+ */
+@EnabledIfSystemProperty(named = "kb.verify.probes", matches = "true")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+class AnswerabilityProbeVerificationTest {
+
+    private static final String DEFAULT_HOME = "/home/dominik/rag-mcp/data";
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        String home = System.getProperty("kb.verify.home", DEFAULT_HOME);
+        registry.add("kb.home", () -> home);
+        registry.add("kb.mode", () -> "serve");
+        registry.add("kb.mcp.transport", () -> "none");
+        registry.add("kb.rerank.enabled", () -> "false");
+        registry.add("kb.embedding.warmup", () -> "false");
+    }
+
+    @Autowired
+    private SearchService searchService;
+
+    @Autowired
+    private ChunkRepository chunks;
+
+    @Test
+    void everyAnchorIsAbsentFromTheTopFive() {
+        Path file = Path.of(System.getProperty("kb.verify.probes.file",
+                "src/main/resources/eval/answerability-negatives.yaml"));
+        AnswerabilityProbeSet set = new AnswerabilityProbeLoader().load(file);
+        List<String> rejected = new ArrayList<>();
+        for (AnswerabilityProbe probe : set.probes()) {
+            SearchResult result = searchService.search(new SearchRequest(
+                    probe.question(), 5, "auto", probe.product(), null, null, 300));
+            String haystack = haystack(result.hits());
+            for (String anchor : probe.anchorTerms()) {
+                if (contains(haystack, anchor)) {
+                    rejected.add(probe.id() + " | " + anchor + " | " + probe.question()
+                            + " | top: " + topTitle(result));
+                }
+            }
+        }
+        if (!rejected.isEmpty()) {
+            System.out.println("REJECTED " + rejected.size() + " anchor matches:");
+            rejected.forEach(System.out::println);
+        }
+        System.out.println("VERIFIED " + set.probes().size() + " probes, "
+                + rejected.size() + " anchor matches");
+        assertThat(rejected).isEmpty();
+    }
+
+    private String haystack(List<SearchHit> hits) {
+        StringBuilder text = new StringBuilder();
+        for (SearchHit hit : hits) {
+            text.append(hit.title()).append('\n')
+                    .append(hit.headingPath()).append('\n')
+                    .append(hit.snippet()).append('\n');
+            chunks.findById(hit.chunkId()).map(ChunkRecord::text).ifPresent(body ->
+                    text.append(body).append('\n'));
+        }
+        return text.toString().toLowerCase(Locale.ROOT);
+    }
+
+    private static String topTitle(SearchResult result) {
+        return result.hits().isEmpty() ? "-" : result.hits().get(0).title();
+    }
+
+    static boolean contains(String haystack, String anchor) {
+        String needle = anchor.toLowerCase(Locale.ROOT).strip();
+        if (needle.isEmpty()) {
+            return false;
+        }
+        if (needle.matches("[\\p{L}\\p{N}]+")) {
+            // Plain word: whole-word match, so "type 512" cannot hide inside 5120.
+            return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(needle)
+                    + "(?![\\p{L}\\p{N}])").matcher(haystack).find();
+        }
+        String normalized = haystack.replaceAll("[\\s\\u00a0]+", " ");
+        if (normalized.contains(needle)) {
+            return true;
+        }
+        return normalized.replaceAll("[._#-]+", " ").contains(needle.replaceAll("[._#-]+", " "));
+    }
+}

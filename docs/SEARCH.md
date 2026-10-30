@@ -807,8 +807,10 @@ sind jetzt Test-verankert und dürfen nicht wieder aufgeweicht werden:
 
 ### Answerability-Messung
 
-Negativ-Sonden: `src/main/resources/eval/answerability-negatives.yaml` (100:
-60 off-corpus inkl. 20 deutsch, 40 near-miss). Messung in einem Lauf:
+Negativ-Sonden: `src/main/resources/eval/answerability-negatives.yaml` (300:
+130 off-corpus inkl. 40 deutsch, 170 near-miss; jede Sonde ohne Zuhilfenahme des
+Gates gegen den Live-Index geprüft, `-Dkb.verify.probes=true`). Messung aller
+drei Gates in einem Lauf:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
@@ -817,7 +819,15 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
   --kb.eval.negatives=src/main/resources/eval/answerability-negatives.yaml
 ```
 
-Gemessen (IBM 162): v1 FPR 21,0 % / TPR 91,3 %; v2 `--kb.search.answerability-v2=true`
-FPR 8,0 % / TPR 75,0 %. Ziel war FPR ≤ 5 % bei TPR ≥ 90 %; keine Variante
-erreicht es, deshalb bleibt v2 opt-in. Details in
+Gate-Auswahl: `kb.search.answerability-rule` = `v1` (Default), `v2` oder
+`calibrated` (`KB_SEARCH_ANSWERABILITY_RULE`); `calibrated` nutzt
+`src/main/resources/eval/answerability-model.properties` und fällt ohne Modell
+oder Index-Statistik auf v1 zurück. `kb_search` meldet das antwortende Gate in
+`answerability_method`.
+
+Gemessen (IBM 162, hit@10-Teilmenge 160): v1 FPR 27,7 % / TPR 91,3 %;
+v2 FPR 5,0 % / TPR 75,0 %; calibrated (10:1-Kostenschwelle 0,9091)
+FPR 0,7 % / TPR 40,6 %, Brier 0,0768, AUROC 0,9551. Bestpunkt bei FPR ≤ 5 %:
+TPR 80,0 % (Schwelle 0,6375). Ziel bleibt FPR ≤ 5 % bei TPR ≥ 90 %; keine
+Variante erreicht es, deshalb bleibt v1 Default. Details und CV-Tabelle in
 `docs/AUDIT-2026-10-29-KB-MCP.md`.

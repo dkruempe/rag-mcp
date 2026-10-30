@@ -99,7 +99,7 @@ probes:
     question: "Why must an Ansible handler be idempotent?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["Ansible", "handler"]
+    anchor_terms: ["Ansible"]
     why: "Configuration management tooling is not covered"
   - id: off-en-14
     question: "How does nginx upstream keepalive reuse backend connections?"
@@ -497,7 +497,7 @@ probes:
     kind: near-miss
     lang: en
     product: spring-boot
-    anchor_terms: ["table-prefix"]
+    anchor_terms: ["spring.batch.job.repository.table-prefix"]
     why: "invented key; the prefix is configured on the JobRepository"
   - id: nm-sb-17
     question: "How do I set spring.datasource.driverClassName?"
@@ -511,7 +511,7 @@ probes:
     kind: near-miss
     lang: en
     product: spring-boot
-    anchor_terms: ["showSql"]
+    anchor_terms: ["spring.jpa.showSql"]
     why: "camelCase variant; the key is show-sql"
   - id: nm-sb-19
     question: "How do I disable spring.mvc.static-path-pattern.enabled?"
@@ -581,12 +581,12 @@ probes:
     anchor_terms: ["DFHZX9999"]
     why: "invented abend code"
   - id: nm-cics-05
-    question: "How do I use EXEC CICS WRITE FILE?"
+    question: "How do I use EXEC CICS APPEND FILE?"
     kind: near-miss
     lang: en
     product: cics
-    anchor_terms: ["EXEC CICS WRITE FILE"]
-    why: "file writes use WRITEQ/REWRITE, not WRITE FILE"
+    anchor_terms: ["EXEC CICS APPEND FILE"]
+    why: "file control has no APPEND command"
   - id: nm-cics-06
     question: "How do I use EXEC CICS DELETE FILE?"
     kind: near-miss
@@ -595,12 +595,12 @@ probes:
     anchor_terms: ["EXEC CICS DELETE FILE"]
     why: "DELETEQ applies to queues, not files"
   - id: nm-cics-07
-    question: "How do I run CEMT SET TRANSACTION?"
+    question: "How do I run CEMT PERFORM ENCRYPTION?"
     kind: near-miss
     lang: en
     product: cics
-    anchor_terms: ["CEMT SET TRANSACTION"]
-    why: "CEMT SET applies to other resources"
+    anchor_terms: ["CEMT PERFORM ENCRYPTION"]
+    why: "CEMT PERFORM has no encryption action"
   - id: nm-cics-08
     question: "How do I code EXEC CICS START TRANSID ABEND?"
     kind: near-miss
@@ -675,3 +675,1347 @@ probes:
     product: zos
     anchor_terms: ["SETPROG APF HOLD"]
     why: "invented operand combination"
+
+  # --- off-corpus, English (second batch) --------------------------------
+  - id: off-en-41
+    question: "How do Kubernetes PodDisruptionBudgets block node drains?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["PodDisruptionBudget"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-42
+    question: "How does Docker BuildKit cache a Go module download?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["BuildKit"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-43
+    question: "How do Prometheus recording rules reduce query latency?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["recording rule"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-44
+    question: "How do I configure Elasticsearch shard allocation awareness?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["allocation awareness"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-45
+    question: "Which Cassandra compaction strategy suits write-heavy workloads?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["compaction strategy"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-46
+    question: "How do I tune the SQLite WAL checkpoint interval?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["WAL checkpoint"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-47
+    question: "How large should the MySQL InnoDB redo log be?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["InnoDB redo log"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-48
+    question: "How do I run an Oracle RMAN incremental level 1 backup?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["RMAN"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-49
+    question: "How does Snowflake cluster a micro-partition?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["micro-partition"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-50
+    question: "How do BigQuery slot reservations affect concurrency?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["slot reservation"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-51
+    question: "How do dbt incremental models merge late-arriving rows?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["incremental model"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-52
+    question: "How does pandas merge_asof match the nearest timestamp?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["merge_asof"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-53
+    question: "How does NumPy broadcasting handle a stride of zero?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["broadcasting"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-54
+    question: "Why does PyTorch retain the autograd graph between steps?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["autograd"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-55
+    question: "How do I plot a scikit-learn calibration curve?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["calibration curve"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-56
+    question: "How do I pivot longer with the R tidyverse?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["pivot_longer"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-57
+    question: "How does MATLAB parfor split loop iterations?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["parfor"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-58
+    question: "How do I switch a LaTeX bibliography from bibtex to biber?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["biber"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-59
+    question: "How do I record and replay a Vim macro?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Vim macro"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-60
+    question: "How do I squash commits with an interactive Git rebase?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["interactive rebase"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-61
+    question: "How does a Bazel remote cache share action outputs?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Bazel"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-62
+    question: "How do I pass JVM arguments to the Gradle daemon?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Gradle daemon"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-63
+    question: "How do I parallelise Jenkins pipeline stages?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Jenkins pipeline"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-64
+    question: "How does a GitHub Actions matrix expand a build?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["matrix strategy"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-65
+    question: "How do I express dependencies with GitLab CI needs?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["GitLab CI"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-66
+    question: "How do I write a JQL query for the current sprint?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["JQL"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-67
+    question: "How does PKCE protect an OAuth authorization code?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["PKCE"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-68
+    question: "How does WebAuthn attestation verify a hardware key?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["WebAuthn attestation"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-69
+    question: "How do I monitor certificate transparency logs?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["certificate transparency"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-70
+    question: "How do I roll a DNSSEC KSK without breaking resolution?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["DNSSEC"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-71
+    question: "How do IPv6 privacy extensions generate a stable address?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["privacy extension"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-72
+    question: "How do I set up Linux bonding in 802.3ad mode?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["802.3ad"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-73
+    question: "How long does a RAID 6 rebuild take?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["RAID 6"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-74
+    question: "How do I configure NFSv4 idmapd for multiple domains?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["idmapd"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-75
+    question: "How does SMB3 multichannel use several NICs?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["multichannel"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-76
+    question: "How do I enable CHAP authentication for an iSCSI target?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["CHAP"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-77
+    question: "How does a Thunderbolt dock share PCIe lanes?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Thunderbolt"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-78
+    question: "How do I enrol my own UEFI Secure Boot keys?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["Secure Boot"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-79
+    question: "How does CPU cache associativity affect a hot loop?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["cache associativity"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-80
+    question: "How do I avoid CUDA shared memory bank conflicts?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["bank conflict"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-81
+    question: "How does ECC memory scrubbing work?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["memory scrubbing"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-82
+    question: "Which ext4 journaling mode is safest for a database file?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["journaling mode"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-83
+    question: "How do I enable XFS project quotas per directory?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["project quota"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-84
+    question: "How do I stop overlapping cron jobs with flock?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["flock"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-85
+    question: "Why does logrotate copytruncate lose log lines?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["copytruncate"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-86
+    question: "How do I synchronise all tmux panes at once?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["synchronize-panes"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-87
+    question: "How do I open an SSH local port forward?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["local port forward"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-88
+    question: "How do I extend the expiry of a GPG subkey?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["GPG subkey"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-89
+    question: "Which bcrypt cost factor is safe for a login service?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["bcrypt"]
+    why: "subject is outside the documented corpus"
+  - id: off-en-90
+    question: "How does a surface code correct quantum errors?"
+    kind: off-corpus
+    lang: en
+    anchor_terms: ["surface code"]
+    why: "subject is outside the documented corpus"
+
+  # --- off-corpus, German (second batch) ---------------------------------
+  - id: off-de-21
+    question: "Wie wechsle ich einen Autoreifen?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Autoreifen"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-22
+    question: "Was ist die richtige Temperatur für Hefeteig?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Hefeteig"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-23
+    question: "Wie lerne ich die wichtigsten Gitarrengriffe?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Gitarrengriff"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-24
+    question: "Welche Versicherung deckt Wasserschäden in der Wohnung?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Wasserschaden"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-25
+    question: "Wie beantrage ich einen Reisepass?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Reisepass"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-26
+    question: "Was bedeutet Artikel 3 des Grundgesetzes?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Grundgesetz"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-27
+    question: "Wie funktioniert eine Wärmepumpe im Altbau?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Wärmepumpe"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-28
+    question: "Wie pflege ich einen Bonsai richtig?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Bonsai"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-29
+    question: "Was ist der Unterschied zwischen Husten und Bronchitis?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Bronchitis"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-30
+    question: "Wie bereite ich Espresso mit einem Siebträger zu?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Siebträger"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-31
+    question: "Wie montiere ich eine Fahrradkette?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Fahrradkette"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-32
+    question: "Was regelt die StVO am Zebrastreifen?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Zebrastreifen"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-33
+    question: "Wie entsteht ein Regenbogen?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Regenbogen"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-34
+    question: "Wie übersetze ich ein lateinisches Zitat?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["lateinisch"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-35
+    question: "Welche Töne hat ein Dominantseptakkord?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Dominantseptakkord"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-36
+    question: "Wie versorge ich ein Bienenvolk im Winter?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Bienenvolk"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-37
+    question: "Wie berechne ich die Fläche eines Kreises?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Kreisfläche"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-38
+    question: "Was ist die Hauptstadt von Kanada?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Ottawa"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-39
+    question: "Wie wird Bier gebraut?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Bier brauen"]
+    why: "subject is outside the documented corpus"
+  - id: off-de-40
+    question: "Wie trainiere ich einen Hund auf Sitz?"
+    kind: off-corpus
+    lang: de
+    anchor_terms: ["Hundetraining"]
+    why: "subject is outside the documented corpus"
+
+  # --- near-miss, Spring (second batch) ----------------------------------
+  - id: nm-sb-20
+    question: "How do I set spring.datasource.hikari.minimumIdleTimeout?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["spring.datasource.hikari.minimumIdleTimeout"]
+    why: "camelCase variant; the key is minimum-idle"
+  - id: nm-sb-21
+    question: "What does spring.datasource.hikari.maxLifetimeMs configure?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["spring.datasource.hikari.maxLifetimeMs"]
+    why: "camelCase variant; the key is max-lifetime"
+  - id: nm-sb-22
+    question: "How do I add a custom type with spring.mvc.contentnegotiation.mediaTypes?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["contentnegotiation.mediaTypes"]
+    why: "camelCase variant; the key is media-types"
+  - id: nm-sb-23
+    question: "What does spring.jackson.serializationInclusion change?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["serializationInclusion"]
+    why: "camelCase variant; inclusion is configured with default-property-inclusion"
+  - id: nm-sb-24
+    question: "How do I size spring.task.execution.pool.queueCapacity?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["queueCapacity"]
+    why: "camelCase variant; the key is queue-capacity"
+  - id: nm-sb-25
+    question: "How do I raise server.tomcat.maxThreads?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["maxThreads"]
+    why: "camelCase variant; the key is max-threads"
+  - id: nm-sb-26
+    question: "What does server.tomcat.acceptCount control?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["acceptCount"]
+    why: "camelCase variant; the key is accept-count"
+  - id: nm-sb-27
+    question: "How do I expose every actuator endpoint with management.endpoints.web.exposure.includeAll?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["includeAll"]
+    why: "invented key; exposure uses include with a list"
+  - id: nm-sb-28
+    question: "How do I hide health details with management.endpoint.health.showComponents?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["showComponents"]
+    why: "camelCase variant; the key is show-components"
+  - id: nm-sb-29
+    question: "How do I request extra scopes with spring.security.oauth2.client.registration.scopes?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["registration.scopes"]
+    why: "invented plural; the key is scope"
+  - id: nm-sb-30
+    question: "How do I schedule session cleanup with spring.session.jdbc.cleanupCron?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["cleanupCron"]
+    why: "invented key; no cron cleanup property exists"
+  - id: nm-sb-31
+    question: "How do I prefix Flyway locations with spring.flyway.locationsPrefix?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["locationsPrefix"]
+    why: "invented key; locations already takes the full path"
+  - id: nm-sb-32
+    question: "How do I point Liquibase at a changelog with spring.liquibase.changeLog?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["liquibase.changeLog"]
+    why: "camelCase variant; the key is change-log"
+  - id: nm-sb-33
+    question: "How do I force UTF-8 with spring.mail.defaultEncoding?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["defaultEncoding"]
+    why: "camelCase variant; the key is default-encoding"
+  - id: nm-sb-34
+    question: "How do I tune spring.rabbitmq.listener.simple.prefetchCount?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["prefetchCount"]
+    why: "camelCase variant; the key is prefetch"
+  - id: nm-sb-35
+    question: "How do I cap spring.activemq.pool.maxConnections?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["maxConnections"]
+    why: "camelCase variant; the key is max-connections"
+  - id: nm-sb-36
+    question: "How do I disable the template cache with spring.thymeleaf.cacheEnabled?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["cacheEnabled"]
+    why: "camelCase variant; the key is cache"
+  - id: nm-sb-37
+    question: "How do I set an async timeout with spring.mvc.async.requestTimeout?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["requestTimeout"]
+    why: "camelCase variant; the key is request-timeout"
+  - id: nm-sb-38
+    question: "How do I start jobs automatically with spring.batch.job.autoStartup?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["autoStartup"]
+    why: "invented key; job startup is controlled by spring.batch.job.enabled"
+  - id: nm-sb-39
+    question: "What does spring.batch.jdbc.initializeSchema do?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["initializeSchema"]
+    why: "camelCase variant; the key is initialize-schema"
+  - id: nm-sb-40
+    question: "How do I set the chunk size with spring.batch.chunk.size?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["spring.batch.chunk.size"]
+    why: "invented key; chunk size is set on the step"
+  - id: nm-sb-41
+    question: "How do I make a job restartable with spring.batch.job.restartable?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["restartable"]
+    why: "invented property; restartability is a job parameter"
+  - id: nm-sb-42
+    question: "How do I commit manually with spring.kafka.consumer.enableAutoCommit?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["enableAutoCommit"]
+    why: "camelCase variant; the key is enable-auto-commit"
+  - id: nm-sb-43
+    question: "How do I create indexes with spring.data.mongodb.autoIndexCreation?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["autoIndexCreation"]
+    why: "camelCase variant; the key is auto-index-creation"
+  - id: nm-sb-44
+    question: "How do I keep idle sockets with spring.elasticsearch.socketKeepAlive?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["socketKeepAlive"]
+    why: "camelCase variant; the key is socket-keep-alive"
+  - id: nm-sb-45
+    question: "How do I set spring.neo4j.connectionLivenessCheckTimeout?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["connectionLivenessCheckTimeout"]
+    why: "camelCase variant; the key is connection-liveness-check-timeout"
+  - id: nm-sb-46
+    question: "How do I delay Quartz startup with spring.quartz.autoStartup?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["autoStartup"]
+    why: "camelCase variant; the key is auto-startup"
+  - id: nm-sb-47
+    question: "How do I poll at a fixed rate with spring.integration.poller.fixedRate?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["fixedRate"]
+    why: "camelCase variant; the key is fixed-rate"
+  - id: nm-sb-48
+    question: "How do I set a resource cache period with spring.web.resources.cachePeriod?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["cachePeriod"]
+    why: "camelCase variant; the key is cache.period"
+  - id: nm-sb-49
+    question: "How do I buffer small uploads with spring.servlet.multipart.fileSizeThreshold?"
+    kind: near-miss
+    lang: en
+    product: spring-boot
+    anchor_terms: ["fileSizeThreshold"]
+    why: "camelCase variant; the key is file-size-threshold"
+
+  # --- near-miss, Db2 (second batch) -------------------------------------
+  - id: nm-db2-05
+    question: "What does SQLCODE -12345 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-12345"]
+    why: "invented code, not in the message catalogue"
+  - id: nm-db2-06
+    question: "What does SQLCODE -24680 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-24680"]
+    why: "invented code"
+  - id: nm-db2-07
+    question: "What does SQLCODE -54321 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-54321"]
+    why: "invented code"
+  - id: nm-db2-08
+    question: "What does SQLCODE -86420 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-86420"]
+    why: "invented code"
+  - id: nm-db2-09
+    question: "What does SQLSTATE 75XYZ report?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["75XYZ"]
+    why: "invented class code"
+  - id: nm-db2-10
+    question: "What does SQLSTATE XX999 report?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["XX999"]
+    why: "invented SQLSTATE"
+  - id: nm-db2-11
+    question: "What does SQLSTATE 42ZZZ report?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["42ZZZ"]
+    why: "invented SQLSTATE"
+  - id: nm-db2-12
+    question: "What does SQLCODE -31337 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-31337"]
+    why: "invented code"
+  - id: nm-db2-13
+    question: "What does SQLCODE -10001 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-10001"]
+    why: "invented code"
+  - id: nm-db2-14
+    question: "How do I enable the DB2_ENABLE_FANCY_JOIN registry variable?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["DB2_ENABLE_FANCY_JOIN"]
+    why: "invented registry variable"
+  - id: nm-db2-15
+    question: "How do I set the DB2_PARALLEL_SCAN_LEVEL registry variable?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["DB2_PARALLEL_SCAN_LEVEL"]
+    why: "invented registry variable"
+  - id: nm-db2-16
+    question: "What does the PACKAGE_CACHE_PERCENT ZPARM control?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["PACKAGE_CACHE_PERCENT"]
+    why: "invented ZPARM"
+  - id: nm-db2-17
+    question: "What does SKIP_INSERT_CONSTRAINT_CHECK do?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["SKIP_INSERT_CONSTRAINT_CHECK"]
+    why: "invented ZPARM"
+  - id: nm-db2-18
+    question: "How do I SET CURRENT ISOLATION REPEATABLE STABILITY?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["REPEATABLE STABILITY"]
+    why: "invented isolation level"
+  - id: nm-db2-19
+    question: "How do I skip uncommitted rows with SELECT ... SKIP UNCOMMITTED ROWS?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["SKIP UNCOMMITTED ROWS"]
+    why: "invented clause"
+  - id: nm-db2-20
+    question: "How do I create a covering index with COVERING COLUMNS?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["COVERING COLUMNS"]
+    why: "invented index clause"
+  - id: nm-db2-21
+    question: "How do I add a missing column with ALTER TABLE ... ADD COLUMN IF MISSING?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["IF MISSING"]
+    why: "invented ALTER TABLE clause"
+  - id: nm-db2-22
+    question: "How do I LOAD ... REPLACE KEEP?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["REPLACE KEEP"]
+    why: "invented LOAD option"
+  - id: nm-db2-23
+    question: "What does the SYSIBM.CHAR_LENGTH2 function return?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["CHAR_LENGTH2"]
+    why: "invented built-in function"
+  - id: nm-db2-24
+    question: "What does the SYSIBM.ROW_NUMBER2 function return?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["ROW_NUMBER2"]
+    why: "invented built-in function"
+  - id: nm-db2-25
+    question: "How do I run REORG TABLESPACE ... ONLINE MOVE?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["ONLINE MOVE"]
+    why: "invented REORG option"
+  - id: nm-db2-26
+    question: "How do I run RUNSTATS ... SAMPLE ALL INDEXES?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["SAMPLE ALL"]
+    why: "invented RUNSTATS option"
+  - id: nm-db2-27
+    question: "How do I MERGE ... WHEN NOT MATCHED BY SOURCE?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["NOT MATCHED BY SOURCE"]
+    why: "invented MERGE branch"
+  - id: nm-db2-28
+    question: "How do I GRANT SELECT ... WITH GRANT LEVEL?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["WITH GRANT LEVEL"]
+    why: "invented GRANT option"
+  - id: nm-db2-29
+    question: "What does SQLCODE -4711 mean?"
+    kind: near-miss
+    lang: en
+    product: db2
+    anchor_terms: ["-4711"]
+    why: "invented code"
+
+  # --- near-miss, CICS (second batch) ------------------------------------
+  - id: nm-cics-09
+    question: "How do I issue EXEC CICS SNAPSHOT?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS SNAPSHOT"]
+    why: "invented command"
+  - id: nm-cics-10
+    question: "How do I issue EXEC CICS CLONE TASK?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS CLONE TASK"]
+    why: "invented command"
+  - id: nm-cics-11
+    question: "How do I issue EXEC CICS MIGRATE RESOURCE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS MIGRATE RESOURCE"]
+    why: "invented command"
+  - id: nm-cics-12
+    question: "How do I issue EXEC CICS AUDIT LOG?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS AUDIT LOG"]
+    why: "invented command"
+  - id: nm-cics-13
+    question: "How do I issue EXEC CICS ENCRYPT FILE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS ENCRYPT FILE"]
+    why: "invented command"
+  - id: nm-cics-14
+    question: "How do I issue EXEC CICS SCHEDULE JOB?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS SCHEDULE JOB"]
+    why: "invented command"
+  - id: nm-cics-15
+    question: "How do I issue EXEC CICS PAUSE TASK?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS PAUSE TASK"]
+    why: "invented command"
+  - id: nm-cics-16
+    question: "How do I issue EXEC CICS SUSPEND TRANSACTION?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS SUSPEND TRANSACTION"]
+    why: "invented command"
+  - id: nm-cics-17
+    question: "How do I issue EXEC CICS RESUME TRANSACTION?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS RESUME TRANSACTION"]
+    why: "invented command"
+  - id: nm-cics-18
+    question: "How do I issue EXEC CICS VALIDATE FILE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS VALIDATE FILE"]
+    why: "invented command"
+  - id: nm-cics-19
+    question: "How do I issue EXEC CICS COMPRESS TSQUEUE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS COMPRESS TSQUEUE"]
+    why: "invented command"
+  - id: nm-cics-20
+    question: "How do I issue EXEC CICS REBUILD INDEX?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS REBUILD INDEX"]
+    why: "invented command"
+  - id: nm-cics-21
+    question: "How do I issue EXEC CICS CHECKPOINT SYSTEM?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS CHECKPOINT SYSTEM"]
+    why: "invented command"
+  - id: nm-cics-22
+    question: "How do I issue EXEC CICS RESTORE SYSTEM?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["EXEC CICS RESTORE SYSTEM"]
+    why: "invented command"
+  - id: nm-cics-23
+    question: "How do I issue EXEC CICS READ FILE SHARED?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["READ FILE SHARED"]
+    why: "invented option combination"
+  - id: nm-cics-24
+    question: "How do I issue EXEC CICS LINK CHANNEL ASYNC?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["CHANNEL ASYNC"]
+    why: "invented option combination"
+  - id: nm-cics-25
+    question: "How do I issue EXEC CICS XCTL CANCEL?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["XCTL CANCEL"]
+    why: "invented option combination"
+  - id: nm-cics-26
+    question: "What causes abend DFHZX4321?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["DFHZX4321"]
+    why: "invented abend code"
+  - id: nm-cics-27
+    question: "What causes abend DFHAB9999?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["DFHAB9999"]
+    why: "invented abend code"
+  - id: nm-cics-28
+    question: "How do I run CEMT SET PROGRAM RELOAD?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["PROGRAM RELOAD"]
+    why: "invented CEMT option"
+  - id: nm-cics-29
+    question: "How do I run CEMT INQUIRE WORKLOAD?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["INQUIRE WORKLOAD"]
+    why: "invented CEMT resource"
+  - id: nm-cics-30
+    question: "How do I run CEMT SET JOBPURGE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["JOBPURGE"]
+    why: "invented CEMT option"
+  - id: nm-cics-31
+    question: "How do I run CEMT INQUIRE ENCRYPTION?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["INQUIRE ENCRYPTION"]
+    why: "invented CEMT resource"
+  - id: nm-cics-32
+    question: "How do I issue EXEC CICS WRITEQ TS REPLACE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["WRITEQ TS REPLACE"]
+    why: "invented WRITEQ option"
+  - id: nm-cics-33
+    question: "How do I issue EXEC CICS DELETEQ TS PURGE?"
+    kind: near-miss
+    lang: en
+    product: cics
+    anchor_terms: ["DELETEQ TS PURGE"]
+    why: "invented DELETEQ option"
+
+  # --- near-miss, COBOL (second batch) -----------------------------------
+  - id: nm-cob-05
+    question: "How does PERFORM VARYING UNTIL ALWAYS terminate?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["UNTIL ALWAYS"]
+    why: "invented termination condition"
+  - id: nm-cob-06
+    question: "How do I use INSPECT SCAN FOR in COBOL?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["INSPECT SCAN FOR"]
+    why: "invented statement form"
+  - id: nm-cob-07
+    question: "How does STRING DELIMITED BY TAB work?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["DELIMITED BY TAB"]
+    why: "TAB is not a delimiter"
+  - id: nm-cob-08
+    question: "How do I use UNSTRING DELIMITED BY SPACE ALL?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["DELIMITED BY SPACE ALL"]
+    why: "invented phrase"
+  - id: nm-cob-09
+    question: "How do I cap OCCURS DEPENDING ON MAX?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["OCCURS DEPENDING ON MAX"]
+    why: "invented clause"
+  - id: nm-cob-10
+    question: "What does REDEFINES EXTERNAL mean?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["REDEFINES EXTERNAL"]
+    why: "invented clause"
+  - id: nm-cob-11
+    question: "How do I use GO TO DEPENDING ON?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["GO TO DEPENDING ON"]
+    why: "invented statement"
+  - id: nm-cob-12
+    question: "How do I CALL BY CONTENT RETURNING?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["CALL BY CONTENT RETURNING"]
+    why: "invented parameter form"
+  - id: nm-cob-13
+    question: "How do I SEARCH ALL DESCENDING in a table?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["SEARCH ALL DESCENDING"]
+    why: "invented SEARCH option"
+  - id: nm-cob-14
+    question: "How do I SET INDEX UP BY two?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["SET INDEX UP BY"]
+    why: "invented SET form"
+  - id: nm-cob-15
+    question: "How do I ADD GIVING REMAINDER?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["GIVING REMAINDER"]
+    why: "invented ADD clause"
+  - id: nm-cob-16
+    question: "How do I MULTIPLY GIVING REMAINDER?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["MULTIPLY GIVING REMAINDER"]
+    why: "invented MULTIPLY clause"
+  - id: nm-cob-17
+    question: "What does the CBL CHECK(NUMERIC) directive do?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["CHECK(NUMERIC)"]
+    why: "invented compiler directive"
+  - id: nm-cob-18
+    question: "What does the PROCESS NODYNAMICALLOC directive do?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["NODYNAMICALLOC"]
+    why: "invented compiler directive"
+  - id: nm-cob-19
+    question: "What does FUNCTION REVERSE-STRING return?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["REVERSE-STRING"]
+    why: "invented intrinsic function"
+  - id: nm-cob-20
+    question: "What does FUNCTION TO-UPPER-CASE return?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["TO-UPPER-CASE"]
+    why: "invented intrinsic function"
+  - id: nm-cob-21
+    question: "What does FUNCTION TRIM-LEFT return?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["TRIM-LEFT"]
+    why: "invented intrinsic function"
+  - id: nm-cob-22
+    question: "What does FUNCTION HEX-ENCODE return?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["HEX-ENCODE"]
+    why: "invented intrinsic function"
+  - id: nm-cob-23
+    question: "What does USAGE COMP-7 store?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["COMP-7"]
+    why: "invented usage"
+  - id: nm-cob-24
+    question: "What does PIC 9(5) SIGN EMBEDDED mean?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["SIGN EMBEDDED"]
+    why: "invented SIGN clause"
+  - id: nm-cob-25
+    question: "How does EVALUATE OTHERWISE ALWAYS behave?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["OTHERWISE ALWAYS"]
+    why: "invented EVALUATE branch"
+  - id: nm-cob-26
+    question: "How do I ALTER PARAGRAPH TO another paragraph?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["ALTER PARAGRAPH TO"]
+    why: "invented ALTER form"
+  - id: nm-cob-27
+    question: "How does EXIT PARAGRAPH ALWAYS behave?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["EXIT PARAGRAPH ALWAYS"]
+    why: "invented EXIT form"
+  - id: nm-cob-28
+    question: "How do I SORT ... USING ... GIVING ... UNIQUE KEY?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["UNIQUE KEY"]
+    why: "invented SORT clause"
+  - id: nm-cob-29
+    question: "How does REWRITE ... WITH TEST AFTER behave?"
+    kind: near-miss
+    lang: en
+    product: cobol
+    anchor_terms: ["REWRITE WITH TEST AFTER"]
+    why: "TEST AFTER belongs to PERFORM, not REWRITE"
+
+  # --- near-miss, z/OS (second batch) ------------------------------------
+  - id: nm-zos-06
+    question: "What does JCL DISP=ARCHIVE do?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["DISP=ARCHIVE"]
+    why: "invented DISP value"
+  - id: nm-zos-07
+    question: "What does JCL UNIT=SYSPLEX select?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["UNIT=SYSPLEX"]
+    why: "invented UNIT value"
+  - id: nm-zos-08
+    question: "What does JCL DISP=PURGE do?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["DISP=PURGE"]
+    why: "invented DISP value"
+  - id: nm-zos-09
+    question: "How do I use the JCL SCHEDULE statement?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["SCHEDULE statement"]
+    why: "invented JCL statement"
+  - id: nm-zos-10
+    question: "What does JCL RECFM=Z mean?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["RECFM=Z"]
+    why: "invented RECFM value"
+  - id: nm-zos-11
+    question: "How do I run TSO RECOVER DATASET?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["RECOVER DATASET"]
+    why: "invented TSO command"
+  - id: nm-zos-12
+    question: "How do I run TSO EXPORT PROFILE?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["EXPORT PROFILE"]
+    why: "invented TSO command"
+  - id: nm-zos-13
+    question: "How do I run TSO REBUILD CATALOG?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["REBUILD CATALOG"]
+    why: "invented TSO command"
+  - id: nm-zos-14
+    question: "What does the operator command DISPLAY JOBSTATUS show?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["DISPLAY JOBSTATUS"]
+    why: "invented operator command"
+  - id: nm-zos-15
+    question: "How do I run SETSMF RECORDING?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["SETSMF RECORDING"]
+    why: "invented operator command"
+  - id: nm-zos-16
+    question: "How do I run the operator command START TASK?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["START TASK"]
+    why: "invented operator command"
+  - id: nm-zos-17
+    question: "How do I run SETPROG LNKLST COMPRESS?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["LNKLST COMPRESS"]
+    why: "invented SETPROG option"
+  - id: nm-zos-18
+    question: "What is SMF record type 777?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["type 777"]
+    why: "invented SMF record type"
+  - id: nm-zos-19
+    question: "What is SMF record type 512?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["type 512"]
+    why: "invented SMF record type"
+  - id: nm-zos-20
+    question: "What is SMF record type 300?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["type 300"]
+    why: "invented SMF record type"
+  - id: nm-zos-21
+    question: "How do I run RACDCERT CLONE?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["RACDCERT CLONE"]
+    why: "invented RACF command"
+  - id: nm-zos-22
+    question: "How do I run RACDCERT VERIFY CHAIN?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["VERIFY CHAIN"]
+    why: "invented RACDCERT option"
+  - id: nm-zos-23
+    question: "How do I run RALTER DATASET MASK?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["RALTER DATASET MASK"]
+    why: "invented RACF command"
+  - id: nm-zos-24
+    question: "How do I run ADDUSER RESTRICT?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["ADDUSER RESTRICT"]
+    why: "invented RACF operand"
+  - id: nm-zos-25
+    question: "What does IEBCOPY COPYMOD do?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["COPYMOD"]
+    why: "invented IEBCOPY option"
+  - id: nm-zos-26
+    question: "How do I run IEBGENER CONVERT=ASCII?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["CONVERT=ASCII"]
+    why: "invented IEBGENER option"
+  - id: nm-zos-27
+    question: "How do I run IDCAMS REPRO MERGECAT?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["REPRO MERGECAT"]
+    why: "invented IDCAMS option"
+  - id: nm-zos-28
+    question: "How do I run DFSMSdss COPY COMPRESS?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["COPY COMPRESS"]
+    why: "invented DFSMSdss option"
+  - id: nm-zos-29
+    question: "What does JCL DD DUMMY=YES do?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["DUMMY=YES"]
+    why: "invented DD parameter"
+  - id: nm-zos-30
+    question: "How do I use JCL REGIONX=64M?"
+    kind: near-miss
+    lang: en
+    product: zos
+    anchor_terms: ["REGIONX"]
+    why: "invented EXEC parameter"

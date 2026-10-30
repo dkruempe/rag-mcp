@@ -348,10 +348,17 @@ public class KbProperties {
          */
         private int minLexicalOverlap = 0;
         /**
-         * Answerability gate v2: IDF-weighted coverage plus a hard identifier
-         * constraint. Requires the index to expose document frequencies; falls
-         * back to v1 when it does not. Off by default until the negative probe
-         * set shows a false-positive rate at or below the target.
+         * Selects the answerability gate: {@code v1} (hand-set coverage,
+         * default), {@code v2} (IDF-weighted coverage plus hard identifier
+         * constraints) or {@code calibrated} (fitted logistic model, see
+         * {@code eval/answerability-model.properties}). Every mode falls back
+         * to v1 when its required statistics or model file are unavailable.
+         */
+        private String answerabilityRule = "v1";
+        /**
+         * Legacy switch for the v2 gate. Kept so existing configuration keeps
+         * working; {@code true} selects v2 only when
+         * {@link #answerabilityRule} is left at its default.
          */
         private boolean answerabilityV2 = false;
         private Map<String, Integer> maxChunksPerDocByProduct = new LinkedHashMap<>();
@@ -479,8 +486,34 @@ public class KbProperties {
             this.minLexicalOverlap = Math.max(0, minLexicalOverlap);
         }
 
+        public String getAnswerabilityRule() {
+            return answerabilityRule;
+        }
+
+        public void setAnswerabilityRule(String answerabilityRule) {
+            this.answerabilityRule = answerabilityRule;
+        }
+
+        /**
+         * Effective gate after folding in the legacy {@code answerability-v2}
+         * flag. Unknown values deliberately degrade to {@code v1}: a typo must
+         * not silently activate a gate the operator did not measure.
+         */
+        public String effectiveAnswerabilityRule() {
+            String rule = answerabilityRule == null || answerabilityRule.isBlank()
+                    ? "v1"
+                    : answerabilityRule.strip().toLowerCase(java.util.Locale.ROOT);
+            if (!"v1".equals(rule) && !"v2".equals(rule) && !"calibrated".equals(rule)) {
+                return "v1";
+            }
+            if ("v1".equals(rule) && answerabilityV2) {
+                return "v2";
+            }
+            return rule;
+        }
+
         public boolean isAnswerabilityV2() {
-            return answerabilityV2;
+            return "v2".equals(effectiveAnswerabilityRule());
         }
 
         public void setAnswerabilityV2(boolean answerabilityV2) {

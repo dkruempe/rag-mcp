@@ -75,6 +75,7 @@ kb:
     # constraint (an identifier-shaped query whose identifier is absent from the
     # evidence is unanswerable). Off until the negative probe set meets the
     # false-positive target; set KB_SEARCH_ANSWERABILITY_V2=true to enable.
+    answerability-rule: ${KB_SEARCH_ANSWERABILITY_RULE:v1}
     answerability-v2: ${KB_SEARCH_ANSWERABILITY_V2:false}
     snippet-tokens: 300
     identifier-boost: true
