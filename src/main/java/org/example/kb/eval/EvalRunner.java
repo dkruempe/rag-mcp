@@ -428,6 +428,16 @@ public class EvalRunner {
         return Path.of(properties.getHome(), "eval").toAbsolutePath().normalize();
     }
 
+    /**
+     * Expected document ids for a gold question, empty when it cannot be
+     * resolved. Used by offline harnesses that need the same gold resolution as
+     * {@link #run} without re-implementing it.
+     */
+    Set<Long> resolveDocIds(EvalQuestion question) {
+        Resolution resolution = resolve(question);
+        return resolution.valid() ? resolution.docIds() : Set.of();
+    }
+
     private static EvalReport.QuestionResult invalid(EvalQuestion question, String reason) {
         return new EvalReport.QuestionResult(
                 question.id(),

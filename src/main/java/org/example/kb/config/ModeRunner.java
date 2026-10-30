@@ -7,6 +7,9 @@ import java.util.concurrent.CountDownLatch;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
+import org.example.kb.eval.RerankFormatEvaluator;
+import org.example.kb.eval.RerankFormatEvaluator.FormatMetrics;
+import org.example.kb.eval.RerankFormatEvaluator.RerankFormatReport;
 import org.example.kb.index.IndexMaintenanceService;
 import org.example.kb.ingest.batch.IngestDigestListener;
 import org.example.kb.ingest.preflight.PreflightPrinter;
@@ -31,7 +34,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
- * Dispatch for {@code --kb.mode=batch|rebuild-index|backup|eval|stdio|status|doctor|retry-failed|preflight|preview}.
+ * Dispatch for
+ * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|stdio|status|doctor|retry-failed|preflight|preview}.
  * Web mode (serve) never enters this class.
  */
 @Component
@@ -46,6 +50,7 @@ public class ModeRunner {
     private final BackupService backupService;
     private final SnapshotService snapshots;
     private final EvalRunner evalRunner;
+    private final RerankFormatEvaluator rerankFormatEvaluator;
     private final RuntimeStatusService runtimeStatus;
     private final SourceRepository sources;
     private final DocumentRepository documents;
@@ -57,7 +62,8 @@ public class ModeRunner {
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
-            SnapshotService snapshots, EvalRunner evalRunner, RuntimeStatusService runtimeStatus,
+            SnapshotService snapshots, EvalRunner evalRunner,
+            RerankFormatEvaluator rerankFormatEvaluator, RuntimeStatusService runtimeStatus,
             SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
             PreflightService preflight, BatchProgressServer progressServer,
@@ -69,6 +75,7 @@ public class ModeRunner {
         this.backupService = backupService;
         this.snapshots = snapshots;
         this.evalRunner = evalRunner;
+        this.rerankFormatEvaluator = rerankFormatEvaluator;
         this.runtimeStatus = runtimeStatus;
         this.sources = sources;
         this.documents = documents;
@@ -86,6 +93,7 @@ public class ModeRunner {
                 case "backup" -> runBackup();
                 case "export" -> runExport();
                 case "eval" -> runEval();
+                case "rerank-eval" -> runRerankEval();
                 case "status" -> runStatus(false);
                 case "doctor" -> runStatus(true);
                 case "retry-failed" -> runRetryFailed();
@@ -354,5 +362,42 @@ public class ModeRunner {
                     .forEach(line -> log.info("  false negative: {}", line));
         }
         return report.invalidQuestions() > 0 ? 2 : 0;
+    }
+
+    /**
+     * Offline cross-encoder input-format comparison. Writes
+     * {@code rerank-formats.md} next to the eval report and prints one line per
+     * format so a CLI run is self-describing.
+     */
+    private int runRerankEval() throws Exception {
+        Path file = Path.of(properties.getEval().getFile()).toAbsolutePath().normalize();
+        RerankFormatReport report = rerankFormatEvaluator.runAndWrite(file);
+        if (!report.modelAvailable()) {
+            log.warn("Rerank format eval: model '{}' unavailable; no comparison run",
+                    report.modelId());
+            return 0;
+        }
+        log.info("Rerank format eval: {} questions ({} valid), {} candidates, model {}",
+                report.totalQuestions(), report.validQuestions(), report.candidates(),
+                report.modelId());
+        logFormats("top-" + report.candidates(), report.metricK(), report.overall());
+        logFormats("top-" + report.topN() + " (production)", report.metricK(),
+                report.overallTopN());
+        return report.validQuestions() == 0 ? 2 : 0;
+    }
+
+    private static void logFormats(String scope, int metricK,
+            java.util.List<FormatMetrics> formats) {
+        log.info("Rerank format eval, {}:", scope);
+        for (var metrics : formats) {
+            log.info(String.format(java.util.Locale.ROOT,
+                    "  %-40s R@%d=%.3f MRR=%.3f nDCG=%.3f dNDCG=%+.3f [%+.3f, %+.3f] "
+                            + "p95@20=%dms p95@5=%dms",
+                    metrics.code() + " " + metrics.label(), metricK,
+                    metrics.recall(), metrics.mrr(), metrics.ndcg(),
+                    metrics.ndcgDelta().mean(), metrics.ndcgDelta().low(),
+                    metrics.ndcgDelta().high(), metrics.p95Score20Ms(),
+                    metrics.p95Score5Ms()));
+        }
     }
 }
