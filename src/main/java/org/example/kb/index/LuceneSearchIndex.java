@@ -88,7 +88,12 @@ public class LuceneSearchIndex implements SearchIndex {
      * tie, so the failure mode we care about is an approximate graph miss, not
      * a tie. K=3 tolerates up to two identical vectors.
      */
-    private static final int ANN_RECALL_K = 3;
+    /**
+     * Self-recall must be measured at the width production actually uses, not
+     * at k=1: Lucene's HNSW beam follows k, so a k=3 probe reports 0.835 on an
+     * index whose k=50 recall is 0.99. The probe therefore queries with the
+     * configured vector branch width.
+     */
 
     /**
      * Wall-clock cap for one probe. A 200-sample probe on 35k chunks finishes
@@ -808,9 +813,9 @@ public class LuceneSearchIndex implements SearchIndex {
                 int local = ordinal - leafOrdinalBase[leaf];
                 float[] vector = values.vectorValue(local);
                 int doc = leafDocBase[leaf] + values.ordToDoc(local);
+                int k = annRecallK();
                 TopDocs top = searcher.search(
-                        new KnnFloatVectorQuery(LuceneFields.VECTOR, vector, ANN_RECALL_K),
-                        ANN_RECALL_K);
+                        new KnnFloatVectorQuery(LuceneFields.VECTOR, vector, k), k);
                 for (ScoreDoc scoreDoc : top.scoreDocs) {
                     if (scoreDoc.doc == doc) {
                         hits++;
@@ -827,6 +832,11 @@ public class LuceneSearchIndex implements SearchIndex {
         } finally {
             searcherManager.release(searcher);
         }
+    }
+
+    /** KNN width used by production searches, which is what the probe mirrors. */
+    private int annRecallK() {
+        return Math.min(1000, Math.max(1, properties.getSearch().getVectorTopK()));
     }
 
     /** Last leaf whose ordinal base is at or below the sampled ordinal. */
