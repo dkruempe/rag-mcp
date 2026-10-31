@@ -30,7 +30,7 @@ public final class KbRuntime {
             "serve", "batch", "rebuild-index", "backup", "export", "eval", "rerank-eval",
             "pi-sample",
             "stdio", "status", "doctor", "retry-failed", "preflight", "preview", "init",
-            "connect", "probe", "apply-import");
+            "connect", "probe", "apply-import", "load-test");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
 
     /** Held for the JVM lifetime so the OS lock is never released early. */
