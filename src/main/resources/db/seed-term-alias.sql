@@ -213,3 +213,7 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'dateifehler', 'file e
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'eingebetteter server', 'embedded server', 'spring-boot' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='eingebetteter server' AND term_en='embedded server' AND product='spring-boot');
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'integrationstest', 'integration test', 'spring-boot' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='integrationstest' AND term_en='integration test' AND product='spring-boot');
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'katalogisieren', 'catalog', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='katalogisieren' AND term_en='catalog' AND product='zos');
+
+-- 2026-10-31: German inflection variants (lemma alone is not enough).
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'restauriere', 'restore', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='restauriere' AND term_en='restore' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'wiederherstellung', 'restore', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='wiederherstellung' AND term_en='restore' AND product IS NULL);

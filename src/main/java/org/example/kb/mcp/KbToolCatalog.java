@@ -135,6 +135,8 @@ public class KbToolCatalog {
         return """
                 Local knowledge base for technical documentation and internal handbooks.
                 This server exposes the knowledge base, not the repository; use git for repository state.
+                Queries MUST be written in English: the corpus is English-only. A non-English
+                query is a best-effort glossary fallback, not a supported path.
                 Call kb_search before answering a technical question. If total_matches exceeds
                 returned, page with offset=next_offset instead of rewording the query.
                 Verify and expand the best hit with kb_get_document using chunk_id (or the
@@ -148,7 +150,9 @@ public class KbToolCatalog {
 
     private McpServerFeatures.SyncToolSpecification searchTool() {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("query", property("string", "Natural-language question or technical identifier."));
+        properties.put("query", property("string",
+                "English question or technical identifier. Required; other languages are not "
+                        + "supported (best-effort glossary fallback only)."));
         properties.put("top_k", property("integer", "Maximum number of hits (1-20).", 1, 20, 8));
         properties.put("mode", new LinkedHashMap<>(Map.of(
                 "type", "string",
@@ -162,8 +166,9 @@ public class KbToolCatalog {
                         + "cics, spring-boot."));
         properties.put("lang", new LinkedHashMap<>(Map.of(
                 "type", "string",
-                "description", "Optional document language filter.",
-                "enum", List.of("en", "de"))));
+                "description", "Document language filter. Only en is indexed; the corpus is "
+                        + "English-only.",
+                "enum", List.of("en"))));
         properties.put("license_tag", property("string",
                 "Optional license filter, e.g. APACHE2, IBM_INTERNAL, COMPANY_INTERNAL."));
         properties.put("version", property("string",
@@ -184,10 +189,10 @@ public class KbToolCatalog {
                 .description("""
                         Search the local technical knowledge base (handbooks, manuals, internal docs).
                         Returns ranked evidence passages with line ranges. %s
-                        The corpus is English. Write the query in English with the product's own
-                        technical terms; a German question is expanded through a glossary and still
-                        works, but English ranks measurably better (measured MRR 0.86 vs 0.68 on
-                        free-form German). Translate the question yourself before searching.
+                        REQUIRED: the query must be in English. The corpus is English-only and
+                        there are no translated documents; a German question is expanded through a
+                        best-effort glossary and ranks measurably worse (MRR 0.68 vs 0.86). Translate
+                        the question before calling this tool, not after a bad result.
                         Set product when the question names a product (db2, cics, cobol, zos,
                         spring-boot, spring-batch): scoped search is markedly more precise. mode=auto
                         (the default) uses keyword for exact identifiers, error codes and command
@@ -222,12 +227,16 @@ public class KbToolCatalog {
                     if (query == null || query.isBlank()) {
                         return error(INVALID_ARGUMENT, "query is required");
                     }
+                    String requestedLang = blankToNull(stringArg(args, "lang"));
+                    if (requestedLang != null && !"en".equalsIgnoreCase(requestedLang)) {
+                        return unsupportedLanguage(requestedLang);
+                    }
                     SearchRequest searchRequest = new SearchRequest(
                             query,
                             intArg(args, "top_k", 8),
                             stringArgOrDefault(args, "mode", SearchService.MODE_AUTO),
                             stringArg(args, "product"),
-                            stringArg(args, "lang"),
+                            requestedLang,
                             stringArg(args, "license_tag"),
                             intArg(args, "max_snippet_tokens", 300),
                             intArg(args, "offset", 0),
@@ -462,8 +471,11 @@ public class KbToolCatalog {
                 "Optional source name from kb_list_sources, e.g. ibm-db2."));
         properties.put("product", property("string",
                 "Optional product filter; db2 covers db2-luw and db2-zos."));
-        properties.put("lang", property("string",
-                "Optional document language, e.g. en or de."));
+        properties.put("lang", new LinkedHashMap<>(Map.of(
+                "type", "string",
+                "description", "Document language. Only en is indexed; the corpus is "
+                        + "English-only.",
+                "enum", List.of("en"))));
         properties.put("status", new LinkedHashMap<>(Map.of(
                 "type", "string",
                 "description", "Document status filter; ALL lists every status.",
@@ -513,6 +525,9 @@ public class KbToolCatalog {
                     }
                     String source = blankToNull(stringArg(args, "source"));
                     String lang = blankToNull(stringArg(args, "lang"));
+                    if (lang != null && !"en".equalsIgnoreCase(lang)) {
+                        return unsupportedLanguage(lang);
+                    }
                     List<String> products = ProductScope.filterValues(stringArg(args, "product"));
 
                     long total = documents.countSummaries(source, products, lang, status);
@@ -1540,6 +1555,16 @@ public class KbToolCatalog {
                 .structuredContent(structured)
                 .isError(false)
                 .build();
+    }
+
+    /**
+     * The corpus is English-only, so a non-English document filter can only
+     * return nothing. Rejecting it with the indexed languages beats an empty
+     * page that looks like "no such document exists".
+     */
+    private static McpSchema.CallToolResult unsupportedLanguage(String lang) {
+        return error("unknown_language", "No documents in lang='" + lang
+                + "'. The corpus is English-only; use lang=en or omit the filter.");
     }
 
     private static McpSchema.CallToolResult error(String message) {

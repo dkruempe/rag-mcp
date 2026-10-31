@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -467,15 +468,24 @@ class KbToolCatalogContractTest {
     }
 
     @Test
-    void emptyResultWithLangFilterExplainsWhatLangActuallyFilters() {
-        when(searchService.search(any())).thenReturn(emptyResult("Spring Boot server.port"));
-
+    void nonEnglishLanguageFilterIsRejectedInsteadOfReturningNothing() {
         McpSchema.CallToolResult result = call("kb_search", Map.of(
                 "query", "Spring Boot server.port", "mode", "keyword",
                 "product", "spring-boot", "lang", "de"));
 
-        assertThat(strings(structured(result), "suggestions"))
-                .contains(ZeroHitDiagnosis.LANG_FILTER_HINT);
+        assertThat(result.isError()).isTrue();
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("English-only", "lang=en");
+        verify(searchService, never()).search(any());
+    }
+
+    @Test
+    void documentListRejectsANonEnglishLanguageFilter() {
+        McpSchema.CallToolResult result = call("kb_list_documents", Map.of("lang", "de"));
+
+        assertThat(result.isError()).isTrue();
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("English-only");
     }
 
     @Test
@@ -1162,7 +1172,7 @@ class KbToolCatalogContractTest {
 
     @Test
     void listDocumentsExpandsDb2AliasAndPassesFilters() {
-        call("kb_list_documents", Map.of("source", "IBM-DB2", "product", "DB2", "lang", "DE",
+        call("kb_list_documents", Map.of("source", "IBM-DB2", "product", "DB2", "lang", "EN",
                 "status", "disabled", "limit", 5, "offset", 10));
 
         @SuppressWarnings("unchecked")
@@ -1180,7 +1190,7 @@ class KbToolCatalogContractTest {
 
         assertThat(source.getValue()).isEqualTo("IBM-DB2");
         assertThat(products.getValue()).containsExactly("db2-luw", "db2-zos");
-        assertThat(lang.getValue()).isEqualTo("DE");
+        assertThat(lang.getValue()).isEqualTo("EN");
         assertThat(status.getValue()).isEqualTo(DocumentStatus.DISABLED);
         assertThat(limit.getValue()).isEqualTo(5);
         assertThat(offset.getValue()).isEqualTo(10);
