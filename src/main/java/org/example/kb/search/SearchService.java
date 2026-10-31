@@ -153,10 +153,11 @@ public class SearchService {
         List<SearchHit> page = List.copyOf(ranked.subList(from, to));
         int returned = page.size();
         boolean truncated = outcome.totalMatches() > (long) from + returned;
-        // The verdict is a property of the page the caller receives. Only the
-        // first page can reuse the full-text evidence (which always describes
-        // ranked hits 1-5); deeper pages fall back to their own snippets.
-        SearchOutcome.Evidence evidence = from == 0 ? outcome.evidence() : null;
+        // The verdict is a property of the query and the reachable evidence, not
+        // of the requested page: the gate always reads the full-text evidence of
+        // the reachable order's head (ranks 1-5), so offset and top_k cannot
+        // change answerable/confidence. Only hits and paging come from `page`.
+        SearchOutcome.Evidence evidence = outcome.evidence();
         TermStats stats = termStats(explain || needsStatistics(),
                 request.query(), effective.query());
 
