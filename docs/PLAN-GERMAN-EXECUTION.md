@@ -105,3 +105,24 @@ kleineren Modell (destilliert) oder gar nicht neu bewertet.
 Phase 4 startet **nicht**, bevor Phase 3 gemessen ist. PRF ist der günstigste
 Hebel und braucht kein Modell; das Übersetzungsmodell ist die Versicherung,
 nicht der erste Schritt.
+
+## Phase 3 — gemessen und verworfen (2026-10-31)
+
+PRF wurde implementiert (ein zusätzlicher Vektor-Top-5, häufigste englische
+Terme der Snippets als BM25-Zusatz) und auf den 35 freien deutschen Fragen
+gemessen:
+
+| Variante | MRR@10 | p95 |
+|---|---|---|
+| ohne PRF | **0,674** | 214 ms |
+| PRF, 2 Terme | 0,627 | — |
+| PRF, 3 Terme | 0,637 | 222 ms |
+| PRF, 5 Terme | 0,636 | — |
+
+Gate war MRR ≥ 0,72 bei p95 ≤ 100 ms. **Beide verfehlt**, PRF wurde wieder
+entfernt (kein toter Config-Schalter). Ursache: die Top-5-Snippets enthalten
+bereits die englischen Begriffe, aber auch viel Rauschen; die zusätzlichen
+Terme verschieben BM25 in Richtung der falschen Nachbarabschnitte.
+
+Damit bleibt Phase 4 (Übersetzung) der einzige offene Hebel. Sie startet mit
+dem Mikro-Benchmark, nicht mit der Integration.
