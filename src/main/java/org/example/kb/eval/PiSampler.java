@@ -45,7 +45,7 @@ public class PiSampler {
 
     /** One sampled query with the evidence a human needs to label it. */
     public record Sample(long logId, String query, String modeLogged, String modeNow,
-            Long topDocId, String topTitle, String topHeading, String topProduct,
+            Long topDocId, String topTitle, String topHeading, String top5, String topProduct,
             int hits, boolean answerable, double confidence, String snippet) {
     }
 
@@ -65,6 +65,7 @@ public class PiSampler {
                     top == null ? null : top.docId(),
                     top == null ? null : top.title(),
                     top == null ? null : top.headingPath(),
+                    top5(result.hits()),
                     top == null ? null : top.product(),
                     result.hits().size(), answerable, result.confidence(),
                     top == null ? null : top.snippet()));
@@ -106,6 +107,23 @@ public class PiSampler {
         return new Report(samples.size(), withHits, answerable, seed, byMode, byProduct);
     }
 
+    /** Compact view of the first five hits for the annotator. */
+    private static String top5(List<SearchHit> hits) {
+        StringBuilder out = new StringBuilder();
+        int limit = Math.min(5, hits.size());
+        for (int index = 0; index < limit; index++) {
+            SearchHit hit = hits.get(index);
+            if (index > 0) {
+                out.append(" || ");
+            }
+            out.append(index + 1).append(". ").append(hit.title());
+            if (hit.headingPath() != null && !hit.headingPath().isBlank()) {
+                out.append(" > ").append(hit.headingPath());
+            }
+        }
+        return out.toString();
+    }
+
     private Path outputPath() {
         String configured = properties.getEval().getPiOut();
         if (configured != null && !configured.isBlank()) {
@@ -116,7 +134,7 @@ public class PiSampler {
 
     static String renderCsv(List<Sample> samples) {
         StringBuilder out = new StringBuilder(
-                "id,query,mode_logged,mode_now,top_doc,top_title,top_heading,top_product,"
+                "id,query,mode_logged,mode_now,top_doc,top_title,top_heading,top5,top_product,"
                         + "hits,answerable_mixed,confidence,supported,snippet\n");
         for (Sample sample : samples) {
             out.append(sample.logId()).append(',')
@@ -126,6 +144,7 @@ public class PiSampler {
                     .append(sample.topDocId() == null ? "" : sample.topDocId()).append(',')
                     .append(quote(sample.topTitle())).append(',')
                     .append(quote(sample.topHeading())).append(',')
+                    .append(quote(sample.top5())).append(',')
                     .append(quote(sample.topProduct())).append(',')
                     .append(sample.hits()).append(',')
                     .append(sample.answerable()).append(',')

@@ -1,0 +1,72 @@
+# Annotation guide: answerability
+
+One question, one bit:
+
+> **`supported = 1`** if at least one of the **top-5 passages** states the fact
+> the question asks for. Paraphrase counts. The exact wording does not.
+
+Everything else is `0`. Leave the cell empty only if you genuinely cannot decide
+after reading the evidence; empty rows are excluded from kappa, not counted as 0.
+
+## What counts as 1
+
+- **Paraphrase**: question says "delete all rows", passage says `DELETE FROM t`
+  without a `WHERE` clause.
+- **Right product, different manual**: the fact is in the Language Reference,
+  the question fits the Programming Guide. Product and version must match.
+- **Partial but sufficient**: the passage gives the key and its meaning, not
+  every edge case.
+- **Older wording**: the passage documents the same concept under a former name
+  and says so.
+
+## What counts as 0
+
+- **Only the topic matches**: the passage is about locks in general, the
+  question asks about `locktimeout` specifically, and the parameter never
+  appears.
+- **Wrong product or platform**: a Spring question answered from a Db2 manual,
+  a Db2 LUW question answered from the z/OS codes book.
+- **The entity does not exist**: `EXEC CICS COMMIT`, `SQLCODE -9999`,
+  `spring.datasource.maximumPoolSize`. If the corpus never states the asked
+  thing, it cannot answer it - even if every surrounding word appears.
+- **Inference only**: you could derive the answer from two passages that never
+  state it. Count 0; the gate has to be defensible from a citation.
+
+## Worked examples
+
+| Question | Top passage | Label |
+|---|---|---|
+| "How do I delete every row without dropping the table?" | `Db2 SQL Reference`, section `DELETE` | 1 |
+| "How do I delete every row without dropping the table?" | `Db2 Performance Tuning`, section `REORG` | 0 |
+| "What does `locktimeout` control?" | `Configuring a Step for Restart` (Spring Batch) | 0 |
+| "What does `locktimeout` control?" | `Db2 Configuration Parameters`, `locktimeout` | 1 |
+| "How do I issue `EXEC CICS COMMIT`?" | CICS manual explaining `SYNCPOINT` | 0 |
+| "How do I issue `EXEC CICS LINK`?" | CICS manual, `EXEC CICS LINK` syntax | 1 |
+| "Wie berechne ich Zinseszins?" | z/OS ABCs, chapter on storage | 0 |
+| "Wie rufe ich ein verschachteltes COBOL-Programm auf?" | COBOL Programming Guide, `CALL` | 1 |
+
+## Workflow
+
+1. Open `data/eval/pi-label-sheet.csv` (99 rows, shuffled).
+2. Fill `supported` with `1` or `0`. Do not look at `answerable_mixed` - it is
+   not in the sheet on purpose.
+3. Run:
+
+```bash
+scripts/pi-kappa.py data/eval/pi-label-sheet.csv data/eval/pi-labels-llm.csv
+```
+
+The script prints both `pi` estimates, observed and expected agreement, kappa
+and the disagreement ids.
+
+## Decision rule
+
+- **kappa >= 0.7**: the definition is usable. Phase 3 uses the merged labels
+  (disagreements adjudicated once) and recomputes `pi` with a Wilson interval.
+- **kappa < 0.7**: the task is underspecified. Tighten it (for example "top-1
+  only") and re-run before training or switching any default. Do not average the
+  two annotators and call it ground truth.
+
+Current state: `pi-labels-llm.csv` holds the first-pass labels of an LLM judge
+(99 rows, pi = 0.788). They were produced from the same query ids but the
+pre-ingest evidence snapshot, so a handful of Spring rows may have shifted.

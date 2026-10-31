@@ -11,8 +11,8 @@ class PiSamplerTest {
     @Test
     void csvQuotesCommasQuotesAndNewlines() {
         PiSampler.Sample sample = new PiSampler.Sample(1L, "lock, table \"x\"\nline2",
-                "hybrid", "hybrid", 42L, "Db2", "Db2 > Locks", "db2", 3, true, 0.5,
-                "a, b \"c\"");
+                "hybrid", "hybrid", 42L, "Db2", "Db2 > Locks", "1. Db2 || 2. Other", "db2",
+                3, true, 0.5, "a, b \"c\"");
         String csv = PiSampler.renderCsv(List.of(sample));
         String[] lines = csv.split("\n");
         assertThat(lines[0]).startsWith("id,query,mode_logged");
