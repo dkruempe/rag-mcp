@@ -88,9 +88,9 @@ class KbToolCatalogContractTest {
                 "keyword",
                 Instant.parse("2026-10-24T10:00:00Z")));
 
-        when(documentService.read(eq(42L), any(), any(), any(), any(), anyInt(), anyBoolean()))
+        when(documentService.readForTool(eq(42L), any(), any(), any(), any(), anyInt(), anyBoolean()))
                 .thenReturn(java.util.Optional.of(documentRead()));
-        when(documentService.read(eq(999L), any(), any(), any(), any(), anyInt(), anyBoolean()))
+        when(documentService.readForTool(eq(999L), any(), any(), any(), any(), anyInt(), anyBoolean()))
                 .thenReturn(java.util.Optional.empty());
 
         when(statsService.stats()).thenReturn(new StatsService.KbStats(
@@ -129,7 +129,10 @@ class KbToolCatalogContractTest {
                 .contains("Do not judge parser quality")
                 .contains("kb_get_document with")
                 .contains("comparable within one `score_kind`")
-                .contains("RRF values are ~1/(60+rank)");
+                .contains("RRF values are ~1/(60+rank)")
+                .contains("`score` is the final value after heading/identifier boosts")
+                .contains("`score_raw` is the fusion value")
+                .contains("`score_boost = score / score_raw`");
     }
 
     @Test
@@ -711,7 +714,7 @@ class KbToolCatalogContractTest {
     @Test
     void getDocumentResolvesCitedChunkAndReportsTruncation() {
         DocumentService.DocumentRead focused = documentRead(true, 4);
-        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+        when(documentService.readForTool(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
                 .thenReturn(java.util.Optional.of(focused));
 
         McpSchema.CallToolResult result = call("kb_get_document", Map.of(
@@ -731,9 +734,9 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentReportsNextChunkIdWhenNeighboursAreTruncated() {
-        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+        when(documentService.readForTool(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
                 .thenReturn(java.util.Optional.of(focusedRead(101L, true, 102L)));
-        when(documentService.read(eq(42L), any(), eq(102L), any(), any(), anyInt(), eq(true)))
+        when(documentService.readForTool(eq(42L), any(), eq(102L), any(), any(), anyInt(), eq(true)))
                 .thenReturn(java.util.Optional.of(focusedRead(102L, false, null)));
 
         McpSchema.CallToolResult result = call("kb_get_document", Map.of(
@@ -763,7 +766,7 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentIncludesNeighboursByDefaultForAChunkRead() {
-        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+        when(documentService.readForTool(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
                 .thenReturn(java.util.Optional.of(focusedReadWithNeighbours(false, null)));
 
         McpSchema.CallToolResult result = call("kb_get_document",
@@ -784,7 +787,7 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentExplicitFalseReturnsTheBareChunk() {
-        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(false)))
+        when(documentService.readForTool(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(false)))
                 .thenReturn(java.util.Optional.of(focusedRead(101L, false, null)));
 
         McpSchema.CallToolResult result = call("kb_get_document",
@@ -800,21 +803,21 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentSectionReadKeepsNeighboursOff() {
-        when(documentService.read(eq(42L), eq(0), any(), any(), any(), anyInt(), eq(false)))
+        when(documentService.readForTool(eq(42L), eq(0), any(), any(), any(), anyInt(), eq(false)))
                 .thenReturn(java.util.Optional.of(documentRead()));
 
         McpSchema.CallToolResult result = call("kb_get_document",
                 Map.of("doc_id", 42, "section_ordinal", 0));
 
         assertThat(result.isError()).isFalse();
-        verify(documentService).read(eq(42L), eq(0), any(), any(), any(), eq(2000), eq(false));
+        verify(documentService).readForTool(eq(42L), eq(0), any(), any(), any(), eq(2000), eq(false));
         assertThat(((McpSchema.TextContent) result.content().get(0)).text())
                 .doesNotContain("Note: includes adjacent chunks");
     }
 
     @Test
     void getDocumentDefaultChunkReadStillReportsTheNextChunkWhenTruncated() {
-        when(documentService.read(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
+        when(documentService.readForTool(eq(42L), any(), eq(101L), any(), any(), anyInt(), eq(true)))
                 .thenReturn(java.util.Optional.of(focusedReadWithNeighbours(true, 102L)));
 
         McpSchema.CallToolResult result = call("kb_get_document",
@@ -831,7 +834,7 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentReportsAnUnknownSectionOrdinalAsStructuredError() {
-        when(documentService.read(eq(42L), eq(999), any(), any(), any(), anyInt(), anyBoolean()))
+        when(documentService.readForTool(eq(42L), eq(999), any(), any(), any(), anyInt(), anyBoolean()))
                 .thenThrow(new DocumentService.UnknownSectionException(42L, 999, 3));
 
         McpSchema.CallToolResult result = call("kb_get_document",
@@ -854,7 +857,7 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentMarksASectionWithoutChunksAsEmpty() {
-        when(documentService.read(eq(42L), eq(5), any(), any(), any(), anyInt(), anyBoolean()))
+        when(documentService.readForTool(eq(42L), eq(5), any(), any(), any(), anyInt(), anyBoolean()))
                 .thenReturn(java.util.Optional.of(emptySectionRead()));
 
         McpSchema.CallToolResult result = call("kb_get_document",
@@ -873,7 +876,7 @@ class KbToolCatalogContractTest {
 
     @Test
     void getDocumentResolvesLineRangeWhenChunkIdIsUnknown() {
-        when(documentService.read(eq(42L), any(), eq(null), eq(42), eq(58), anyInt(), eq(true)))
+        when(documentService.readForTool(eq(42L), any(), eq(null), eq(42), eq(58), anyInt(), eq(true)))
                 .thenReturn(java.util.Optional.of(documentRead(false, null)));
 
         McpSchema.CallToolResult result = call("kb_get_document",
@@ -883,6 +886,151 @@ class KbToolCatalogContractTest {
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsEntry("truncated", false);
         assertThat(structured).containsEntry("next_section_ordinal", null);
+    }
+
+    @Test
+    void getDocumentRejectsALineRangeBeyondTheEndInsteadOfFallingBackToTheStart() {
+        when(documentService.readForTool(eq(42L), any(), isNull(), eq(999999), eq(1000000),
+                anyInt(), eq(true)))
+                .thenThrow(new DocumentService.LinesOutOfRangeException(42L, 999999, 1000000, 58));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "lines", "L999999-L1000000"));
+
+        assertThat(result.isError()).isTrue();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("error", "lines_out_of_range")
+                .containsEntry("doc_id", 42L)
+                .containsEntry("max_line", 58);
+        assertThat(asMap(structured.get("valid_line_range")))
+                .containsEntry("min", 1)
+                .containsEntry("max", 58);
+        assertThat(asMap(structured.get("requested_lines")))
+                .containsEntry("start", 999999)
+                .containsEntry("end", 1000000);
+        assertThat((String) structured.get("message")).contains("valid range is 1..58");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("valid range is 1..58");
+    }
+
+    @Test
+    void getDocumentRejectsALineRangeBeforeTheStart() {
+        when(documentService.readForTool(eq(42L), any(), isNull(), eq(1), eq(5),
+                anyInt(), eq(true)))
+                .thenThrow(new DocumentService.LinesOutOfRangeException(42L, 1, 5, 58));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "lines", "L1-L5"));
+
+        assertThat(result.isError()).isTrue();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("error", "lines_out_of_range")
+                .containsEntry("doc_id", 42L);
+        assertThat(asMap(structured.get("valid_line_range")))
+                .containsEntry("min", 1)
+                .containsEntry("max", 58);
+    }
+
+    @Test
+    void getDocumentKeepsTheReversedRangeError() {
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "lines", "L58-L42"));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result)).containsEntry("code", "invalid_argument");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("lines must look like");
+    }
+
+    @Test
+    void getDocumentRejectsAmbiguousSelectors() {
+        McpSchema.CallToolResult chunkAndSection = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101, "section_ordinal", 0));
+        McpSchema.CallToolResult chunkAndLines = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101, "lines", "L42-L58"));
+        McpSchema.CallToolResult linesAndSection = call("kb_get_document",
+                Map.of("doc_id", 42, "lines", "L42-L58", "section_ordinal", 0));
+
+        for (McpSchema.CallToolResult result : List.of(chunkAndSection, chunkAndLines,
+                linesAndSection)) {
+            assertThat(result.isError()).isTrue();
+            assertThat(structured(result)).containsEntry("error", "ambiguous_selector")
+                    .containsEntry("expected", "exactly one of chunk_id, lines or section_ordinal");
+            assertThat((String) structured(result).get("message"))
+                    .contains("pass exactly one of chunk_id, lines or section_ordinal");
+        }
+        assertThat(strings(structured(chunkAndSection), "provided_selectors"))
+                .containsExactly("chunk_id", "section_ordinal");
+        assertThat(strings(structured(chunkAndLines), "provided_selectors"))
+                .containsExactly("chunk_id", "lines");
+        assertThat(strings(structured(linesAndSection), "provided_selectors"))
+                .containsExactly("lines", "section_ordinal");
+    }
+
+    @Test
+    void getDocumentKeepsTheFocusChunkCompleteUnderTheSoftBudget() {
+        when(documentService.readForTool(eq(42L), any(), eq(101L), isNull(), isNull(),
+                anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedReadWithText("x".repeat(1000))));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101, "max_tokens", 100));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("truncated", false);
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("x".repeat(1000));
+    }
+
+    @Test
+    void getDocumentHardBudgetCutsTheTextAndWarnsAboutPartialCitations() {
+        when(documentService.readForTool(eq(42L), any(), eq(101L), isNull(), isNull(),
+                anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedReadWithText("x".repeat(1000))));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 101, "max_tokens", 100, "hard_budget", true));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("truncated", true)
+                .containsEntry("hard_budget", true);
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).doesNotContain("x".repeat(1000))
+                .contains("hard_budget=true cut the text at max_tokens * 4 characters")
+                .contains("citations may be partial");
+        assertThat((String) structured.get("hard_budget_note"))
+                .contains("citations may be partial");
+    }
+
+    @Test
+    void getDocumentSeparatesUnknownDocumentFromUnknownChunk() {
+        when(documentService.readForTool(eq(999L), any(), any(), any(), any(), anyInt(),
+                anyBoolean()))
+                .thenThrow(new DocumentService.UnknownDocumentException(999L));
+        when(documentService.readForTool(eq(42L), any(), eq(555L), isNull(), isNull(), anyInt(),
+                eq(true)))
+                .thenThrow(new DocumentService.UnknownChunkException(42L, 555L));
+
+        McpSchema.CallToolResult missingDocument = call("kb_get_document",
+                Map.of("doc_id", 999));
+        McpSchema.CallToolResult missingChunk = call("kb_get_document",
+                Map.of("doc_id", 42, "chunk_id", 555));
+
+        assertThat(missingDocument.isError()).isTrue();
+        assertThat(structured(missingDocument)).containsEntry("error", "unknown_document")
+                .containsEntry("doc_id", 999L);
+        assertThat(((McpSchema.TextContent) missingDocument.content().get(0)).text())
+                .contains("No document 999 found")
+                .doesNotContain("chunk");
+
+        assertThat(missingChunk.isError()).isTrue();
+        assertThat(structured(missingChunk)).containsEntry("error", "unknown_chunk")
+                .containsEntry("doc_id", 42L)
+                .containsEntry("chunk_id", 555L);
+        assertThat(((McpSchema.TextContent) missingChunk.content().get(0)).text())
+                .contains("No chunk 555 found in document 42");
     }
 
     @Test
@@ -1083,9 +1231,20 @@ class KbToolCatalogContractTest {
 
         Map<String, Object> documentSchema = spec("kb_get_document").tool().inputSchema();
         assertThat(documentSchema.get("required")).isEqualTo(List.of("doc_id"));
-        assertThat(asMap(documentSchema.get("properties")))
+        Map<String, Object> documentProperties = asMap(documentSchema.get("properties"));
+        assertThat(documentProperties)
                 .containsKeys("chunk_id", "lines", "section_ordinal", "include_neighbors",
-                        "max_tokens");
+                        "max_tokens", "hard_budget");
+        assertThat(asMap(documentProperties.get("hard_budget"))).containsEntry("default", false);
+        assertThat((String) asMap(documentProperties.get("max_tokens")).get("description"))
+                .contains("Soft text budget")
+                .contains("focus chunk is always returned complete");
+        assertThat(spec("kb_get_document").tool().description())
+                .contains("max_tokens is a SOFT budget")
+                .contains("hard_budget=true")
+                .contains("citations may be partial")
+                .contains("Pass exactly one selector")
+                .contains("lines_out_of_range");
     }
 
     @Test
@@ -1382,6 +1541,17 @@ class KbToolCatalogContractTest {
         return new DocumentService.DocumentRead(detail.document(),
                 List.of(new DocumentService.SectionDetail(section, List.of(before, focus))),
                 truncated, null, 1, 2, 3, focus, List.of(), nextChunkId);
+    }
+
+    /** Chunk-mode read with one focus chunk carrying an arbitrary body. */
+    private static DocumentService.DocumentRead focusedReadWithText(String text) {
+        DocumentService.DocumentDetail detail = documentDetail();
+        SectionRecord section = detail.sections().get(0).section();
+        ChunkRecord focus = new ChunkRecord(101L, 42L, 7L, 1, text, 3, "chunk-hash",
+                ChunkKind.PROSE, 42, 58);
+        return new DocumentService.DocumentRead(detail.document(),
+                List.of(new DocumentService.SectionDetail(section, List.of(focus))),
+                false, null, 1, 1, 1, focus, List.of(), null);
     }
 
     /** Section-mode read of a section row that has no chunks. */
