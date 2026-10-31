@@ -1,0 +1,107 @@
+# Ausführungsplan Deutsch-Retrieval (2026-10-31)
+
+Konkretisierung von `docs/PLAN-GERMAN.md`. Hardware ist fix: **Intel Xeon
+E3-1225 v3, 4 Kerne, AVX2/F16C, kein AVX-512, kein VNNI**. Jede Phase hat ein
+Latenz-Gate, nicht nur ein Qualitäts-Gate.
+
+## Latenz-Budget (hart)
+
+Basis (docs/LATENCY.md, 2026-10-28, hybrid top-10, warm):
+
+| Korpus | p50 | p95 |
+|---|---|---|
+| IBM 160 | 54 ms | 77 ms |
+| Chunking 29 | 81 ms | 118 ms |
+| Spring 30 | 60 ms | 79 ms |
+| Spring Batch 22 | 62 ms | 95 ms |
+
+Daraus:
+
+```
+Ziel end-to-end p95 (deutsch, hybrid, top-10):  <= 150 ms
+davon Übersetzung/Expansion:                    <=  40 ms p95
+Cache-Treffer (gleiche Frage):                  <=   5 ms
+```
+
+150 ms ist die Obergrenze des heutigen Worst Case (Chunking 118 ms) plus
+Reserve. Wird sie gerissen, wird die Phase **nicht** ausgeliefert, egal wie gut
+die MRR aussieht.
+
+Messprotokoll für jede Phase: 30 freie deutsche Fragen × 5 Läufe, warm, Load
+Average < 1, p50/p95 gepoolt. Kein Einzellauf als Beleg.
+
+## Phase 1 — freier deutscher Satz (0,5 Tag, Handarbeit)
+
+- `src/main/resources/eval/questions-de-freeform.yaml` von 8 auf **30** Fragen.
+- Mindestens 5 pro Produkt (db2, cics, cobol, zos, spring-boot, spring-batch).
+- Formulierungen aus echten Anfragen, nicht aus dem Glossar abgeleitet.
+- Acceptance: 30 valide Fragen, Baseline dokumentiert (MRR, p50, p95).
+
+## Phase 2 — Alias-Schleife (1 Tag, billig)
+
+- Für jede verfehlte Frage: fehlenden Begriff ins Glossar, neu messen.
+- Behalten nur wenn MRR steigt **und** `de-paraphrase` (30) ≥ 0,85 bleibt
+  **und** der englische IBM-Satz unverändert 0,988/0,862.
+- Acceptance: freier Satz MRR ≥ 0,65 ohne Latenzänderung (±2 ms).
+
+## Phase 3 — Fusion für gemischtsprachige Queries (1–2 Tage, kein Modell)
+
+Hypothese: BM25 sieht deutsche Wörter, der Vektor-Zweig bettet einen gemischten
+Satz ein; RRF kombiniert zwei geschwächte Listen. Drei Varianten, alle
+konfigurierbar und einzeln messbar:
+
+1. **BM25-Gewicht** für erkannt-deutsche Queries senken (produktscoped 5,0 → 1,0).
+2. **Heading-Boost** für deutsche Queries aus (heute produktscoped 14).
+3. **PRF** (Pseudo-Relevance Feedback, der interessante Kandidat):
+   deutsche Query → e5-KNN top-5 → häufigste englische Terme der Treffer als
+   zusätzliche BM25-Terme. Kostet **einen zusätzlichen KNN, ~10–15 ms**, kein
+   Modell, kein neues Artefakt.
+
+Acceptance: MRR ≥ 0,72 bei p95 ≤ 100 ms. PRF ist zuerst dran, weil es das
+Termproblem („Pufferpool" → „buffer pool") ohne Übersetzungsmodell löst.
+
+## Phase 4 — Übersetzungsmodell (3–5 Tage, nur wenn Phase 3 < 0,72 bleibt)
+
+**Modellkandidat:** `Helsinki-NLP/opus-mt-de-en` (Marian, ~77 M Parameter,
+6+6 Layer, d=512), ONNX, dynamisch int8-quantisiert. Erwartete Größe ~80 MB,
+Erwartung 25–60 ms/Query bei 2 Threads auf diesem Xeon — **zu messen, nicht
+anzunehmen**.
+
+Ablauf, mit Gate vor der Integration:
+
+1. **Mikro-Benchmark zuerst** (0,5 Tag): 200 deutsche Fragen, batch=1,
+   1 und 2 Threads, int8 vs fp32. Gate: **p95 ≤ 40 ms** bei 2 Threads.
+   Wird das gerissen: Threads=1 prüfen; danach verwerfen.
+2. **Integration** hinter `kb.translate.enabled=false` (Default aus):
+   nur bei `looksGerman(query)` und ohne Identifier; LRU-Cache 256 wie bei
+   Query-Embeddings; Timeout 150 ms → Fallback auf Glossar-Expansion.
+3. **End-to-End A/B** (1 Tag): MRR + p50/p95, gleiche 30 Fragen, 5 Läufe.
+   Gate: MRR ≥ 0,75 **und** p95 ≤ 150 ms.
+4. **Betrieb** (0,5 Tag): Modell-Download-Skript, Health-Feld
+   `translation_available`, Metrik `translation_ms`, Doku.
+
+**Fallback-Regel:** Wenn der Benchmark 40 ms reißt, wird nicht „irgendwie"
+integriert. Dann bleibt Phase 3 der Endstand und die Übersetzung wird mit einem
+kleineren Modell (destilliert) oder gar nicht neu bewertet.
+
+## Phase 5 — Guardrails (mit jeder Phase)
+
+- `de-paraphrase` (30) ≥ 0,85 MRR, englischer IBM-Satz 0,988/0,862.
+- Jede Änderung paired, 5 Läufe, p50/p95 dokumentiert.
+- CI: `questions-de-freeform.yaml` läuft im Eval mit, MRR-Regression > 0,03
+  schlägt fehl.
+- Kein Default-Umschalten ohne die Zahlen aus Phase 3/4.
+
+## Reihenfolge und Aufwand
+
+| Phase | Aufwand | Gate |
+|---|---|---|
+| 1 Satz ausbauen | 0,5 T | 30 valide Fragen, Baseline |
+| 2 Alias-Schleife | 1 T | MRR ≥ 0,65, keine Regression |
+| 3 Fusion + PRF | 1–2 T | MRR ≥ 0,72, p95 ≤ 100 ms |
+| 4 Übersetzung | 3–5 T | Mikro p95 ≤ 40 ms, E2E MRR ≥ 0,75, p95 ≤ 150 ms |
+| 5 Guardrails | laufend | CI + Doku |
+
+Phase 4 startet **nicht**, bevor Phase 3 gemessen ist. PRF ist der günstigste
+Hebel und braucht kein Modell; das Übersetzungsmodell ist die Versicherung,
+nicht der erste Schritt.
