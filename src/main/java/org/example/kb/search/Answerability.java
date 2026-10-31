@@ -91,6 +91,18 @@ public final class Answerability {
      * English words are listed for the query-side filter even though
      * {@link #contentTokens} already drops them by length.
      */
+    /** Command verbs that open a real command phrase, not a product name. */
+    private static final Set<String> COMMAND_OPENERS = Set.of("exec", "cemt", "ceda", "cedc");
+
+    /**
+     * Product and platform names that start a legitimate question without
+     * forming a command phrase ("COBOL PERFORM ...", "JCL DD ..."). A run that
+     * contains one of these is not treated as command-shaped unless it opens
+     * with an actual command verb.
+     */
+    private static final Set<String> PRODUCT_NAMES = Set.of("cobol", "jcl", "cics", "db2", "sql",
+            "spring", "boot", "java", "zos", "vsam", "ims", "tso", "racf", "le");
+
     private static final Set<String> STOPWORDS = Set.of(
             // English
             "a", "an", "as", "at", "by", "be", "he", "i", "if", "in", "is",
@@ -253,9 +265,18 @@ public final class Answerability {
         //    MODE") must appear contiguously. Bag-of-words coverage cannot tell
         //    a real command from a plausible-looking variant.
         List<String> run = uppercaseRun(query);
-        if (identifiers.isEmpty() && run.size() >= 2
-                && !containsPhrase(top1, run) && !containsPhrase(window, run)) {
-            return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+        if (identifiers.isEmpty() && run.size() >= 2) {
+            // Command-shaped only when the run opens with a command verb. A run
+            // such as "COBOL PERFORM VARYING UNTIL" is a product name plus
+            // keywords, not a command; requiring a contiguous phrase there
+            // rejected real questions. Otherwise a run only rejects when one of
+            // its words is missing from the evidence entirely.
+            boolean hasProductName = run.stream().anyMatch(PRODUCT_NAMES::contains);
+            boolean commandShaped = COMMAND_OPENERS.contains(run.get(0)) || !hasProductName;
+            boolean phrasePresent = containsPhrase(top1, run) || containsPhrase(window, run);
+            if (commandShaped && !phrasePresent) {
+                return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+            }
         }
 
         int docCount = Math.max(1, stats.docCount());
@@ -341,9 +362,18 @@ public final class Answerability {
             return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
         }
         List<String> run = uppercaseRun(query);
-        if (identifiers.isEmpty() && run.size() >= 2
-                && !containsPhrase(top1, run) && !containsPhrase(window, run)) {
-            return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+        if (identifiers.isEmpty() && run.size() >= 2) {
+            // Command-shaped only when the run opens with a command verb. A run
+            // such as "COBOL PERFORM VARYING UNTIL" is a product name plus
+            // keywords, not a command; requiring a contiguous phrase there
+            // rejected real questions. Otherwise a run only rejects when one of
+            // its words is missing from the evidence entirely.
+            boolean hasProductName = run.stream().anyMatch(PRODUCT_NAMES::contains);
+            boolean commandShaped = COMMAND_OPENERS.contains(run.get(0)) || !hasProductName;
+            boolean phrasePresent = containsPhrase(top1, run) || containsPhrase(window, run);
+            if (commandShaped && !phrasePresent) {
+                return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+            }
         }
         return v1;
     }

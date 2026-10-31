@@ -17,8 +17,10 @@ class IdentifierExtractorTest {
     void extractsSqlMessageIdentifiers() {
         assertThat(IdentifierExtractor.extract("What does SQLCODE -803 mean?"))
                 .containsExactly("sqlcode -803");
+        // Query-side extraction also carries the bare code, because the code
+        // catalog prints "-803" without the word SQLCODE in the table cell.
         assertThat(IdentifierExtractor.extractQuery("What does SQLCODE -803 mean?"))
-                .containsExactly("sqlcode -803");
+                .containsExactly("sqlcode -803", "sqlcode 803", "-803");
         assertThat(IdentifierExtractor.extract("What does SQLSTATE 23505 mean?"))
                 .containsExactly("sqlstate 23505");
     }
@@ -42,9 +44,9 @@ class IdentifierExtractorTest {
     @Test
     void bareQueryCodeIsRecognizedOnlyOnTheQuerySide() {
         assertThat(IdentifierExtractor.extractQuery("-917"))
-                .containsExactly("sqlcode -917", "sqlcode 917");
+                .containsExactly("sqlcode -917", "sqlcode 917", "-917");
         assertThat(IdentifierExtractor.extractQuery("  -917 "))
-                .containsExactly("sqlcode -917", "sqlcode 917");
+                .containsExactly("sqlcode -917", "sqlcode 917", "-917");
         assertThat(IdentifierExtractor.extractQuery("What does the code -917 mean?"))
                 .contains("sqlcode -917", "sqlcode 917");
 

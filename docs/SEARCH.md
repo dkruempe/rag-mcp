@@ -917,3 +917,10 @@ Phrasenregeln nur für identifier-förmige Fragen. Paired-Messung (162 IBM + 300
 Sonden): v1 27,7 %/91,3 %, **mixed 10,7 %/90,0 %**, v2 5,0 %/75,0 %,
 calibrated 0,7 %/40,6 % (FPR/TPR). Mixed entfernt 51 der 83 v1-False-Positives
 für 2 zusätzliche False-Negatives und ist damit Default.
+
+### Mixed-Gate, Stand 2026-10-31 (nach Spring-Ingest)
+
+v1 29,3 %/91,3 %, **mixed 15,3 %/91,3 %**, v2 7,0 %/76,9 %, calibrated
+0,7 %/34,4 % (FPR/TPR, 300 Sonden + 162 Gold). Mixed bleibt Default: gleiche
+TPR wie v1 bei 14 pp weniger FPR. Die Sonden wurden vor dem Ingest verifiziert
+und müssen mit `-Dkb.verify.probes=true` neu geprüft werden.

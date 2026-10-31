@@ -94,12 +94,12 @@ public final class IdentifierExtractor {
         Matcher bare = BARE_SQL_CODE_QUERY.matcher(query);
         while (bare.find()) {
             String digits = bare.group(1);
-            // "SQLCODE -803" / "sql code -803" already produced their exact
-            // identifiers above; only a code the phrase patterns missed needs
-            // the bare-code treatment.
-            if (!identifiers.contains("sqlcode -" + digits)) {
-                addSqlCode(identifiers, digits);
-            }
+            // Always add the bare code as well. A code catalog prints "-803"
+            // in the table cell while "SQLCODE" only appears in the chapter
+            // heading, so the exact phrase "sqlcode -803" is absent from the
+            // passage even though the code itself is there.
+            addSqlCode(identifiers, digits);
+            identifiers.add("-" + digits);
         }
         return identifiers;
     }

@@ -721,6 +721,12 @@ public class KbToolCatalog {
                     structured.put("failed_documents", stats.failedDocuments());
                     structured.put("unresolved_skipped_items", stats.unresolvedSkippedItems());
                     structured.put("query_count", stats.queryCount());
+                    // These count rows that carry a verdict, not rows that are
+                    // answerable. The older key names invited exactly that
+                    // misreading, so the explicit names come first and the old
+                    // ones stay as deprecated aliases for one release.
+                    structured.put("query_log_with_verdict", fillRate.answerable());
+                    structured.put("query_log_verdict_fill_rate", fillRate.ratio());
                     structured.put("query_log_answerable", fillRate.answerable());
                     structured.put("query_log_answerability_ratio", fillRate.ratio());
                     structured.put("derby_rev", stats.derbyRev());

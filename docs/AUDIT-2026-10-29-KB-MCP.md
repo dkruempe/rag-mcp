@@ -362,3 +362,43 @@ deployments that prefer precision over recall.
 Not addressed: prose false positives remain (32), because unweighted coverage
 cannot tell a plausible-sounding foreign question from a real one. That is the
 labelled-traffic work in `docs/PLAN-ANSWERABILITY-2026-10-30.md`.
+
+## P1c — live audit regression (2026-10-31)
+
+An independent black-box audit of the deployed instance found `answerable=false`
+on three questions whose top hit was correct. Both causes were real:
+
+1. **SQL codes.** `IdentifierExtractor` returned the phrase `sqlcode -803` for a
+   query, but the code catalog prints only `-803` in the table cell; the word
+   SQLCODE lives in the chapter heading, which is not part of the chunk. The
+   identifier was therefore "absent" although the code was in the passage.
+2. **Uppercase runs.** The mixed gate required a contiguous phrase for any run
+   of two or more uppercase words. `COBOL PERFORM VARYING UNTIL` and
+   `JCL DD DISP` are product names plus keywords, not commands, so real
+   questions were rejected.
+
+Fix: query-side extraction always adds the bare code (`-803`), and an uppercase
+run that contains a product name is exempt from the phrase requirement unless it
+opens with a command verb (`EXEC`, `CEMT`, `CEDA`, `CEDC`). `EXEC CICS COMMIT`
+still fails; `COBOL PERFORM VARYING UNTIL` passes.
+
+Measured after the Spring ingest (162 gold + 300 probes):
+
+| Gate | FPR | TPR |
+|---|---|---|
+| v1 | 29.3 % | 91.3 % |
+| **mixed** | **15.3 %** | **91.3 %** |
+| v2 | 7.0 % | 76.9 % |
+| calibrated | 0.7 % | 34.4 % |
+
+Two things changed the numbers versus the 2026-10-30 table: the corpus grew by
+29 Spring documents (all gates accept more negatives), and the mixed rule was
+relaxed for product-name runs. The probes were verified against the pre-ingest
+corpus, so they need re-verification with `-Dkb.verify.probes=true` before the
+next comparison.
+
+Also: `kb_stats` reported `query_log_answerability_ratio` 0.0276, which the audit
+read as "only 2.8 % of queries are answerable". It is the share of log rows that
+carry a verdict at all (old rows are NULL). The explicit keys
+`query_log_with_verdict` / `query_log_verdict_fill_rate` now come first; the old
+names remain as deprecated aliases.

@@ -360,7 +360,7 @@ class KbToolCatalogContractTest {
         assertThat(structured.get("requested_mode")).isEqualTo("auto");
         assertThat(structured.get("mode")).isEqualTo("keyword");
         assertThat(strings(structured, "matched_identifiers"))
-                .containsExactly("sqlcode -803");
+                .containsExactly("sqlcode -803", "sqlcode 803", "-803");
         Map<String, Object> filters = asMap(structured.get("filters"));
         assertThat(filters)
                 .containsEntry("product", "db2")

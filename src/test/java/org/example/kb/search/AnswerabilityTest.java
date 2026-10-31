@@ -444,6 +444,40 @@ class AnswerabilityTest {
     }
 
     @Test
+    void mixedAcceptsAnSqlCodeWhoseCatalogRowOmitsTheWordSqlcode() {
+        // The code catalog prints the code in a table cell; "SQLCODE" only
+        // appears in the chapter heading, which is not part of the chunk.
+        List<SearchHit> hits = List.of(hit(1L, "Db2 12 for z/OS: Codes",
+                "Part 1. SQL codes > Chapter 2. Error (-) SQL codes",
+                "-803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE THE INDEX "
+                        + "CONSTRAINS COLUMNS OF THE TABLE SO NO TWO ROWS CAN "
+                        + "CONTAIN DUPLICATE VALUES."));
+        assertThat(GATE.evaluateMixed("SQLCODE -803 duplicate key on INSERT", hits, null, null)
+                .answerable()).isTrue();
+    }
+
+    @Test
+    void mixedAcceptsAProductNameFollowedByKeywords() {
+        // "COBOL PERFORM VARYING UNTIL" is not a command phrase. The old rule
+        // required it contiguously and rejected a question whose answer was the
+        // top hit.
+        List<SearchHit> hits = List.of(hit(1L, "Enterprise COBOL Programming Guide",
+                "COBOL > Procedure division > PERFORM",
+                "The PERFORM statement with VARYING and UNTIL executes a paragraph "
+                        + "repeatedly. COBOL rules apply."));
+        assertThat(GATE.evaluateMixed("COBOL PERFORM VARYING UNTIL example", hits, null, null)
+                .answerable()).isTrue();
+    }
+
+    @Test
+    void mixedStillRejectsACommandWhoseLastWordIsMissing() {
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: RACF Security Guide",
+                "CICS > Security", "EXEC CICS SYNCPOINT commits the unit of work."));
+        assertThat(GATE.evaluateMixed("How do I issue EXEC CICS COMMIT?", hits, null, null)
+                .answerable()).isFalse();
+    }
+
+    @Test
     void mixedKeepsProseThatV2WouldRejectForAMissingRareToken() {
         // v2 requires a rare query token to be present; mixed falls back to v1
         // coverage for prose, which is what keeps German and COBOL questions.
