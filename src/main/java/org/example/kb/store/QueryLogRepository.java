@@ -17,4 +17,15 @@ public interface QueryLogRepository {
     /** {@code total} rows, rows with a non-null {@code answerable}, and their ratio (0..1). */
     record AnswerabilityFillRate(long total, long answerable, double ratio) {
     }
+
+    /**
+     * Uniform random sample of logged queries, reservoir-sampled in Java so the
+     * SQL stays portable between Derby and H2. {@code seed} makes a sample
+     * reproducible.
+     */
+    java.util.List<QueryLogRow> sample(int limit, long seed);
+
+    /** One logged query without the derived answerability fields. */
+    record QueryLogRow(long id, String queryText, String mode, Long topDocId) {
+    }
 }

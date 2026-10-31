@@ -51,6 +51,7 @@ public class ModeRunner {
     private final SnapshotService snapshots;
     private final EvalRunner evalRunner;
     private final RerankFormatEvaluator rerankFormatEvaluator;
+    private final org.example.kb.eval.PiSampler piSampler;
     private final RuntimeStatusService runtimeStatus;
     private final SourceRepository sources;
     private final DocumentRepository documents;
@@ -63,7 +64,8 @@ public class ModeRunner {
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
             SnapshotService snapshots, EvalRunner evalRunner,
-            RerankFormatEvaluator rerankFormatEvaluator, RuntimeStatusService runtimeStatus,
+            RerankFormatEvaluator rerankFormatEvaluator, org.example.kb.eval.PiSampler piSampler,
+            RuntimeStatusService runtimeStatus,
             SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
             PreflightService preflight, BatchProgressServer progressServer,
@@ -76,6 +78,7 @@ public class ModeRunner {
         this.snapshots = snapshots;
         this.evalRunner = evalRunner;
         this.rerankFormatEvaluator = rerankFormatEvaluator;
+        this.piSampler = piSampler;
         this.runtimeStatus = runtimeStatus;
         this.sources = sources;
         this.documents = documents;
@@ -94,6 +97,7 @@ public class ModeRunner {
                 case "export" -> runExport();
                 case "eval" -> runEval();
                 case "rerank-eval" -> runRerankEval();
+                case "pi-sample" -> runPiSample();
                 case "status" -> runStatus(false);
                 case "doctor" -> runStatus(true);
                 case "retry-failed" -> runRetryFailed();
@@ -150,6 +154,18 @@ public class ModeRunner {
             System.out.println(mode + ": error: " + e.getMessage());
             return 1;
         }
+    }
+
+    private int runPiSample() throws Exception {
+        int samples = properties.getEval().getPiSamples();
+        org.example.kb.eval.PiSampler.Report report =
+                piSampler.run(samples, properties.getEval().getPiSeed());
+        log.info("pi sample: {} queries, {} with hits, mixed answerable {} (pi lower bound {})",
+                report.sampled(), report.withHits(), report.answerable(),
+                String.format(java.util.Locale.ROOT, "%.3f", report.piLowerBound()));
+        report.byMode().forEach((mode, count) -> log.info("  mode {}: {}", mode, count));
+        report.byProduct().forEach((product, count) -> log.info("  product {}: {}", product, count));
+        return 0;
     }
 
     private int runStatus(boolean doctor) {

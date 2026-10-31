@@ -63,6 +63,24 @@ class LuceneSearchIndexAnnRecallTest {
     }
 
     @Test
+    void deletedChunksAreNotSampled() throws Exception {
+        // A full rescan deletes and re-inserts chunks; deleted vectors stay in
+        // the segment until a merge. Sampling them would be a guaranteed miss.
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(fixtures());
+            index.commitAndRefresh();
+            // One document = ten of the fifty chunks (docId 1 + number % 5).
+            index.deleteDocument(1L);
+            index.commitAndRefresh();
+
+            LuceneSearchIndex.AnnRecall recall = index.annSelfRecall(50);
+            assertThat(recall.samples()).isEqualTo(40);
+            assertThat(recall.hits()).isEqualTo(40);
+            assertThat(recall.recall()).isEqualTo(1.0);
+        }
+    }
+
+    @Test
     void everySampledChunkFindsItselfInTheTopThree() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(fixtures());

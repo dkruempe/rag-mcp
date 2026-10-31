@@ -785,6 +785,8 @@ public class LuceneSearchIndex implements SearchIndex {
         try {
             List<LeafReaderContext> leaves = searcher.getIndexReader().leaves();
             FloatVectorValues[] vectorLeaves = new FloatVectorValues[leaves.size()];
+            org.apache.lucene.util.Bits[] liveDocsByLeaf =
+                    new org.apache.lucene.util.Bits[leaves.size()];
             int[] leafDocBase = new int[leaves.size()];
             int[] leafOrdinalBase = new int[leaves.size()];
             int vectorLeavesCount = 0;
@@ -796,6 +798,7 @@ public class LuceneSearchIndex implements SearchIndex {
                     continue;
                 }
                 vectorLeaves[vectorLeavesCount] = values;
+                liveDocsByLeaf[vectorLeavesCount] = leaf.reader().getLiveDocs();
                 leafDocBase[vectorLeavesCount] = leaf.docBase;
                 leafOrdinalBase[vectorLeavesCount] = total;
                 total += values.size();
@@ -805,7 +808,26 @@ public class LuceneSearchIndex implements SearchIndex {
                 return AnnRecall.UNAVAILABLE;
             }
 
-            int requested = Math.min(samples, total);
+            // A rescan deletes and re-inserts chunks, so the vector values still
+            // contain deleted documents until a merge. Sampling those would count
+            // a guaranteed miss: KNN filters deleted docs, so a deleted chunk can
+            // never find itself. Build the live ordinals first.
+            int[] liveOrdinals = new int[total];
+            int liveCount = 0;
+            for (int leaf = 0; leaf < vectorLeavesCount; leaf++) {
+                FloatVectorValues values = vectorLeaves[leaf];
+                org.apache.lucene.util.Bits liveDocs = liveDocsByLeaf[leaf];
+                for (int local = 0; local < values.size(); local++) {
+                    int docId = values.ordToDoc(local);
+                    if (liveDocs == null || liveDocs.get(docId)) {
+                        liveOrdinals[liveCount++] = leafOrdinalBase[leaf] + local;
+                    }
+                }
+            }
+            if (liveCount == 0) {
+                return AnnRecall.UNAVAILABLE;
+            }
+            int requested = Math.min(samples, liveCount);
             long deadline = started + ANN_RECALL_BUDGET_MS * 1_000_000L;
             int completed = 0;
             int hits = 0;
@@ -813,7 +835,7 @@ public class LuceneSearchIndex implements SearchIndex {
                 if (completed > 0 && System.nanoTime() >= deadline) {
                     break;
                 }
-                int ordinal = (int) ((long) sample * total / requested);
+                int ordinal = liveOrdinals[(int) ((long) sample * liveCount / requested)];
                 int leaf = leafForOrdinal(leafOrdinalBase, vectorLeavesCount, ordinal);
                 FloatVectorValues values = vectorLeaves[leaf];
                 int local = ordinal - leafOrdinalBase[leaf];

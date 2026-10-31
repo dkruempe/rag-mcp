@@ -28,6 +28,7 @@ public final class KbRuntime {
     private static final PrintStream DEFAULT_OUT = System.out;
     private static final List<String> KNOWN_MODES = List.of(
             "serve", "batch", "rebuild-index", "backup", "export", "eval", "rerank-eval",
+            "pi-sample",
             "stdio", "status", "doctor", "retry-failed", "preflight", "preview", "init",
             "connect", "probe", "apply-import");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;

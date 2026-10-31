@@ -196,6 +196,10 @@ kb:
     # run also reports false positives on the probes and true positives on the
     # gold questions.
     negatives: ${KB_EVAL_NEGATIVES:}
+    # Phase 1 of the answerability plan: sample logged queries for the pi
+    # estimate. 0 disables the pi-sample mode.
+    pi-samples: ${KB_PI_SAMPLES:500}
+    pi-seed: ${KB_PI_SEED:42}
     # output-dir defaults to ${kb.home}/eval
   sources: []
 

@@ -46,6 +46,7 @@ class ModeRunnerTest {
     private final SnapshotService snapshotService = mock(SnapshotService.class);
     private final EvalRunner evalRunner = mock(EvalRunner.class);
     private final RerankFormatEvaluator rerankFormatEvaluator = mock(RerankFormatEvaluator.class);
+    private final org.example.kb.eval.PiSampler piSampler = mock(org.example.kb.eval.PiSampler.class);
     private final RuntimeStatusService runtimeStatus = mock(RuntimeStatusService.class);
     private final SourceRepository sources = mock(SourceRepository.class);
     private final DocumentRepository documents = mock(DocumentRepository.class);
@@ -55,7 +56,8 @@ class ModeRunnerTest {
     private final SuspiciousTextLint textLint = mock(SuspiciousTextLint.class);
 
     private final ModeRunner runner = new ModeRunner(jobLauncher, ingestJob, properties, maintenance,
-            backupService, snapshotService, evalRunner, rerankFormatEvaluator, runtimeStatus,
+            backupService, snapshotService, evalRunner, rerankFormatEvaluator, piSampler,
+            runtimeStatus,
             sources, documents, skippedItems, preflight, progressServer, textLint);
 
     @Test

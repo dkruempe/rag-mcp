@@ -34,6 +34,22 @@ class JdbcQueryLogRepositoryTest {
     }
 
     @Test
+    void samplesAreReproducibleAndBounded() {
+        for (int i = 0; i < 20; i++) {
+            queryLog.log(new QueryLogEntry("q" + i, "hybrid", null, 1, 5, null, null, null,
+                    null, null, null, null, null));
+        }
+        var first = queryLog.sample(5, 7L);
+        var second = queryLog.sample(5, 7L);
+        assertThat(first).hasSize(5);
+        assertThat(first).extracting(org.example.kb.store.QueryLogRepository.QueryLogRow::id)
+                .containsExactlyElementsOf(second.stream()
+                        .map(org.example.kb.store.QueryLogRepository.QueryLogRow::id).toList());
+        assertThat(queryLog.sample(50, 7L)).hasSize(20);
+        assertThat(queryLog.sample(0, 7L)).isEmpty();
+    }
+
+    @Test
     void roundTripsAnswerabilityDecisionColumns() throws Exception {
         queryLog.log(new QueryLogEntry("lock table", "hybrid", 42L, 3, 17, "db2",
                 true, 0.87, "term_coverage_v2", 101L, "lock table in exclusive mode",

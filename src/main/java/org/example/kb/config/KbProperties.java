@@ -1127,6 +1127,10 @@ public class KbProperties {
          * on the gold questions.
          */
         private String negatives;
+        /** Phase 1: sampled queries for the pi estimate (0 disables the mode). */
+        private int piSamples = 500;
+        private long piSeed = 42L;
+        private String piOut;
 
         public String getFile() {
             return file;
@@ -1186,6 +1190,30 @@ public class KbProperties {
 
         public boolean isIgnoreProduct() {
             return ignoreProduct;
+        }
+
+        public int getPiSamples() {
+            return piSamples;
+        }
+
+        public void setPiSamples(int piSamples) {
+            this.piSamples = Math.max(0, piSamples);
+        }
+
+        public long getPiSeed() {
+            return piSeed;
+        }
+
+        public void setPiSeed(long piSeed) {
+            this.piSeed = piSeed;
+        }
+
+        public String getPiOut() {
+            return piOut;
+        }
+
+        public void setPiOut(String piOut) {
+            this.piOut = piOut;
         }
 
         public String getNegatives() {

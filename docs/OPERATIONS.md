@@ -378,3 +378,11 @@ monatlich           Restore-Drill + IBM-Offline-Import manuell
 Ein laufender Daemon und ein Batch-Lauf schließen sich aus. Für Ingestion bei laufendem
 Daemon `kb_ingest` im selben JVM verwenden; der Daemon muss dafür nicht gestoppt werden.
 Ein separater `batch`-Prozess bleibt ausgeschlossen.
+
+### ANN-Self-Recall und gelöschte Vektoren
+
+Ein Full-Rescan löscht und ersetzt Chunks; die alten Vektoren bleiben bis zum
+Segment-Merge im Vektorfeld. Der Probe sampelt deshalb **nur Live-Dokumente**
+(`LiveDocs`-Prüfung pro Leaf). Ohne diesen Filter meldet ein frisch rescanter
+Index fälschlich ~0,81 statt 0,99, weil gelöschte Chunks sich selbst nie
+zurückliefern können. Gemessen nach dem `ibm-zos`-Rescan: 0,81 → 1,00.

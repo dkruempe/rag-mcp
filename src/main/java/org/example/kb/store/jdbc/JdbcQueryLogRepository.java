@@ -64,6 +64,38 @@ public class JdbcQueryLogRepository implements QueryLogRepository {
                 .single();
     }
 
+    @Override
+    public java.util.List<QueryLogRepository.QueryLogRow> sample(int limit, long seed) {
+        if (limit <= 0) {
+            return java.util.List.of();
+        }
+        java.util.List<QueryLogRepository.QueryLogRow> rows = jdbc.sql("""
+                SELECT id, query_text, mode, top_doc_id FROM query_log
+                """)
+                .query((rs, rowNum) -> new QueryLogRepository.QueryLogRow(
+                        rs.getLong("id"), rs.getString("query_text"), rs.getString("mode"),
+                        rs.getObject("top_doc_id") == null ? null : rs.getLong("top_doc_id")))
+                .list();
+        if (rows.size() <= limit) {
+            return rows;
+        }
+        java.util.Random random = new java.util.Random(seed);
+        java.util.List<QueryLogRepository.QueryLogRow> reservoir =
+                new java.util.ArrayList<>(limit);
+        for (int index = 0; index < rows.size(); index++) {
+            QueryLogRepository.QueryLogRow row = rows.get(index);
+            if (index < limit) {
+                reservoir.add(row);
+            } else {
+                int slot = random.nextInt(index + 1);
+                if (slot < limit) {
+                    reservoir.set(slot, row);
+                }
+            }
+        }
+        return reservoir;
+    }
+
     private static String truncate(String value, int max) {
         return value == null || value.length() <= max ? value : value.substring(0, max);
     }
