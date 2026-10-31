@@ -126,3 +126,23 @@ Terme verschieben BM25 in Richtung der falschen Nachbarabschnitte.
 
 Damit bleibt Phase 4 (Übersetzung) der einzige offene Hebel. Sie startet mit
 dem Mikro-Benchmark, nicht mit der Integration.
+
+## Latenz-Baseline deutsch, 5 Läufe (2026-10-31)
+
+35 freie deutsche Fragen, hybrid, top-10, warm:
+
+| Lauf | MRR@10 | p95 |
+|---|---|---|
+| 1 | 0,674 | 218 ms |
+| 2 | 0,674 | 337 ms |
+| 3 | 0,674 | 195 ms |
+| 4 | 0,674 | 217 ms |
+| 5 | 0,674 | 308 ms |
+
+Median p95 ≈ **218 ms**, p50 ≈ 79 ms. Der englische IBM-Satz liegt bei 89 ms p95.
+
+**Damit ist das 150-ms-Budget schon ohne Übersetzungsmodell gerissen.** Phase 4
+startet nicht, bevor die Ursache der langen deutschen Latenz gefunden ist:
+Kandidaten sind die Glossar-Expansion (längere Query → teurerer BM25-Parse) und
+einzelne Ausreißer im MMR/Snippet-Pfad. Erst profilen, dann Budget entscheiden,
+dann Modell.
