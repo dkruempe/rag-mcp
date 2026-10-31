@@ -36,11 +36,20 @@ public class SearchService {
      * answer, or the call fails. A statistics failure must never fail the
      * search.
      */
-    /** First five reachable hits; feature extraction must not depend on the page. */
-    private static List<SearchHit> head(List<SearchHit> ranked) {
-        return ranked.subList(0, Math.min(5, ranked.size()));
+    /**
+     * Fixed feature window, independent of the page. Ten matches the window the
+     * model was fitted on (eval top_k=10), so the kendallTau sample keeps its
+     * distribution; a five-hit window silently resampled that feature.
+     */
+    private static List<SearchHit> featureWindow(List<SearchHit> ranked) {
+        return ranked.subList(0, Math.min(10, ranked.size()));
     }
 
+    /**
+     * Corpus statistics for every token of the query variants, or
+     * {@link TermStats#UNAVAILABLE} when v2 is off, the index cannot answer, or
+     * the call fails. A statistics failure must never fail the search.
+     */
     private TermStats termStats(boolean required, String... queries) {
         if (!required) {
             return TermStats.UNAVAILABLE;
@@ -159,12 +168,11 @@ public class SearchService {
         int returned = page.size();
         boolean truncated = outcome.totalMatches() > (long) from + returned;
         // The verdict is a property of the query and the reachable evidence, not
-        // of the requested page: the gate always reads the full-text evidence of
-        // the reachable order's head (ranks 1-5), so offset and top_k cannot
-        // change the rule-based gates (v1/v2/mixed). The calibrated gate still
-        // extracts cosine/tau from `page`, so it remains page-dependent until
-        // its features are fed from the head as well. Only hits and paging come
-        // from `page`.
+        // of the requested page: the gate reads the full-text evidence of the
+        // reachable head (ranks 1-5), and the calibrated feature row comes from a
+        // fixed ten-hit window of the same order. All gates (v1/v2/mixed/
+        // calibrated) are therefore offset- and top_k-independent; only hits and
+        // paging come from `page`.
         SearchOutcome.Evidence evidence = outcome.evidence();
         TermStats stats = termStats(explain || needsStatistics(),
                 request.query(), effective.query());
@@ -218,16 +226,17 @@ public class SearchService {
                         v2 = expandedV2;
                     }
                 }
-                features = AnswerabilityFeatures.extract(request.query(), head(ranked), topHit,
-                        window, stats, outcome.vectorScores(), german);
+                features = AnswerabilityFeatures.extract(request.query(), featureWindow(ranked),
+                        topHit, window, stats, outcome.vectorScores(), german);
                 if (!expanded.equals(request.query())) {
                     // Retrieval ran on the expanded English query and the
                     // evidence is English, so the feature row is taken from that
                     // same query. The German flag still records the original
                     // phrasing. Choosing per-model would make training and
                     // serving disagree about which row was scored.
-                    features = AnswerabilityFeatures.extract(effective.query(), head(ranked),
-                            topHit, window, stats, outcome.vectorScores(), german);
+                    features = AnswerabilityFeatures.extract(effective.query(),
+                            featureWindow(ranked), topHit, window, stats,
+                            outcome.vectorScores(), german);
                 }
             }
             if ("calibrated".equals(rule)) {

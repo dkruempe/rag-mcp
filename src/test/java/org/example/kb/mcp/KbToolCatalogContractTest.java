@@ -1002,6 +1002,9 @@ class KbToolCatalogContractTest {
                 .contains("citations may be partial");
         assertThat((String) structured.get("hard_budget_note"))
                 .contains("citations may be partial");
+        Map<String, Object> section = asMap(((List<?>) structured.get("sections")).get(0));
+        Map<String, Object> chunk = asMap(((List<?>) section.get("chunks")).get(0));
+        assertThat(chunk).doesNotContainKey("text").containsKey("chunk_id");
     }
 
     @Test

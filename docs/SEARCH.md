@@ -186,7 +186,8 @@ allein wegen `offset` leer ist, liefert `answerable=false`, `confidence=0` und d
 Hinweis „Offset is past the last hit; start at offset 0 or lower the offset." —
 nicht die Filter-Beratung. Das Signal nutzt bewusst
 keine Scores (BM25, RRF und Kosinus sind nicht vergleichbar), sondern die Abdeckung der
-Query-Inhaltstoken in `title + heading_path + snippet`:
+Query-Inhaltstoken im vollen Text der ersten fünf erreichbaren Treffer (nicht im
+Anzeige-Snippet):
 
 ```
 confidence = 0.6 · Abdeckung(Top-1) + 0.4 · Abdeckung(Top-5)

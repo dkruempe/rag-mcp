@@ -132,27 +132,20 @@ public class JdbcChunkRepository implements ChunkRepository {
 
     @Override
     public ChunkRepository.LineBounds lineBounds(long docId, int from, int to) {
-        // Two cheap aggregate queries instead of one portable scalar-subquery
-        // SELECT: Derby needs a FROM clause for that form, H2 does not.
+        // One statement: a nested query inside the RowMapper would borrow a
+        // second pooled connection while the first ResultSet is open, and eight
+        // concurrent line reads would starve a pool of eight.
         return jdbc.sql("""
-                SELECT MIN(line_start) AS min_line, MAX(line_end) AS max_line
+                SELECT MIN(line_start) AS min_line, MAX(line_end) AS max_line,
+                       COALESCE(SUM(CASE WHEN line_start <= :to AND line_end >= :from
+                                         THEN 1 ELSE 0 END), 0) AS overlap_count
                 FROM chunk WHERE doc_id = :doc
                 """)
                 .param("doc", docId)
-                .query((rs, rowNum) -> {
-                    int min = rs.getInt("min_line");
-                    int max = rs.getInt("max_line");
-                    long overlaps = jdbc.sql("""
-                            SELECT COUNT(*) FROM chunk
-                            WHERE doc_id = :doc AND line_start <= :to AND line_end >= :from
-                            """)
-                            .param("doc", docId)
-                            .param("from", from)
-                            .param("to", to)
-                            .query(Long.class)
-                            .single();
-                    return new ChunkRepository.LineBounds(min, max, overlaps);
-                })
+                .param("from", from)
+                .param("to", to)
+                .query((rs, rowNum) -> new ChunkRepository.LineBounds(
+                        rs.getInt("min_line"), rs.getInt("max_line"), rs.getLong("overlap_count")))
                 .single();
     }
 

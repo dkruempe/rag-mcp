@@ -409,9 +409,10 @@ public class KbToolCatalog {
                         + "neighbours are added only while the budget allows. Set hard_budget=true "
                         + "to cut the returned text instead.", 100, 20000, 2000));
         properties.put("hard_budget", booleanProperty(
-                "Cut the returned text at max_tokens * 4 characters and report truncated=true. "
-                        + "The focus chunk is no longer guaranteed complete, so citations may be "
-                        + "partial. Defaults to false (soft budget).", false));
+                "Cut the returned text at max_tokens * 4 characters and set truncated=true when "
+                        + "it had to cut. The focus chunk is no longer guaranteed complete, so "
+                        + "citations may be partial; re-read with hard_budget=false for the full "
+                        + "chunk. Defaults to false (soft budget).", false));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
                 .title("Read a knowledge base document")
@@ -430,8 +431,8 @@ public class KbToolCatalog {
                         max_tokens is a SOFT budget: the focus chunk is always returned complete,
                         even when it alone exceeds the budget, and neighbours are added only while
                         the budget allows. Set hard_budget=true to cut the returned text at
-                        max_tokens * 4 characters; the response then reports truncated=true and
-                        citations may be partial.
+                        max_tokens * 4 characters; the response then reports truncated=true
+                        (only when it actually cut) and citations may be partial.
                         Chunk reads include the cited chunk plus up to two neighbours before and
                         two after by default (include_neighbors=false returns the bare chunk); the
                         focus chunk is always returned, neighbours only while the token budget
@@ -515,7 +516,11 @@ public class KbToolCatalog {
                         long limit = (long) Math.max(100, Math.min(20_000, maxTokens)) * 4L;
                         boolean cut = text.length() > limit;
                         if (cut) {
-                            text = text.substring(0, (int) limit);
+                            int end = (int) limit;
+                            if (end > 0 && Character.isHighSurrogate(text.charAt(end - 1))) {
+                                end--;
+                            }
+                            text = text.substring(0, end);
                         }
                         stripChunkText(structured);
                         structured.put("hard_budget", true);

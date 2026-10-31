@@ -22,8 +22,8 @@ public interface ChunkRepository {
 
     /**
      * Line bounds of a document plus the number of chunks that overlap the given
-     * range. One query, no row bodies: the MCP line-selector validation must not
-     * load every chunk text just to compute min/max.
+     * range. Single aggregate query, no row bodies: the MCP line-selector
+     * validation must not load every chunk text just to compute min/max.
      */
     LineBounds lineBounds(long docId, int from, int to);
 

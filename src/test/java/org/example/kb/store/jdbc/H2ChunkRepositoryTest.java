@@ -12,6 +12,7 @@ import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.store.ChunkRepository;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -54,6 +55,17 @@ class H2ChunkRepositoryTest {
         DocumentRecord document = documents.findById(docId).orElseThrow();
         assertThat(document.title()).isEqualTo("Topic");
         assertThat(document.product()).isEqualTo("db2");
+
+        // lineBounds must behave like Derby: inclusive overlap, NULL aggregates -> 0.
+        ChunkRepository.LineBounds bounds = chunks.lineBounds(docId, 10, 12);
+        assertThat(bounds.minLine()).isEqualTo(10);
+        assertThat(bounds.maxLine()).isEqualTo(12);
+        assertThat(bounds.overlappingChunks()).isEqualTo(1);
+        assertThat(chunks.lineBounds(docId, 13, 20).overlappingChunks()).isZero();
+        ChunkRepository.LineBounds empty = chunks.lineBounds(docId + 99, 1, 5);
+        assertThat(empty.minLine()).isZero();
+        assertThat(empty.maxLine()).isZero();
+        assertThat(empty.overlappingChunks()).isZero();
 
         ChunkRecord chunk = chunks.findById(chunkId).orElseThrow();
         assertThat(chunk.text()).isEqualTo("LOCK TABLE text with an umlaut: Größe");

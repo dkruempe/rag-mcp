@@ -214,6 +214,29 @@ class SearchServiceTest {
     }
 
     @Test
+    void answerabilityFeaturesDoNotDependOnTheOffset() throws Exception {
+        try (LuceneSearchIndex index = new LuceneSearchIndex(properties())) {
+            index.indexChunks(answerabilityFixture());
+            index.commitAndRefresh();
+            SearchService service = service(index);
+
+            org.example.kb.search.AnswerabilityFeatures first = null;
+            for (int offset : List.of(0, 5, 10, 20)) {
+                org.example.kb.search.AnswerabilityFeatures features =
+                        service.explain(db2Request("alpha bravo charlie delta", 5, offset))
+                                .features();
+                assertThat(features).isNotNull();
+                if (first == null) {
+                    first = features;
+                } else {
+                    // The calibrated gate scores this row; it must not change with paging.
+                    assertThat(features).isEqualTo(first);
+                }
+            }
+        }
+    }
+
+    @Test
     void answerabilityVerdictDoesNotDependOnTopK() throws Exception {
         try (LuceneSearchIndex index = new LuceneSearchIndex(properties())) {
             index.indexChunks(answerabilityFixture());

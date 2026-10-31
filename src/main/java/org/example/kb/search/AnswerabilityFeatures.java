@@ -12,7 +12,8 @@ import org.example.kb.index.SearchIndex.TermStats;
 /**
  * Feature vector for the calibrated answerability gate.
  *
- * <p>Every value comes from data the search path already has: the ranked page,
+ * <p>Every value comes from data the search path already has: the reachable head
+ * (first ten hits, independent of the requested page),
  * the five-chunk evidence window, the Lucene term statistics used by v2 and the
  * KNN branch scores carried on {@link org.example.kb.index.SearchOutcome}. No
  * second statistics path and no extra retrieval call are introduced.
