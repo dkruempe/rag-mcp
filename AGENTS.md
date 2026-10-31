@@ -135,6 +135,9 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   probes) plus `--kb.eval.negatives=<file>` reports FPR and TPR in the same eval
   run. `--kb.search.answerability-v2=true` is an opt-in precision mode; it does
   not meet the 5 %/90 % target yet, so v1 stays the default.
+- Queries should be English: the corpus is English and free-form German ranks
+  measurably worse (MRR 0.68 vs 0.86). The glossary expands common German terms,
+  and `kb_search` tells callers to translate before searching.
 - Query text is escaped before it reaches Lucene; malformed operator runs return
   `invalid_query` instead of a provider error. Per hit, `keyword_rank`/`vector_rank`
   explain the fusion order; `min-lexical-overlap` (default 0; 1 drops vector-only hits

@@ -226,3 +226,18 @@ Wege bleiben, beide ohne Modell im Suchpfad:
    `query_log` einmalig offline übersetzen und als Cache-Eintrag ausliefern
    (0 ms im Suchpfad, Modell nur im Batch). Unbekannte Fragen fallen auf die
    Glossar-Expansion zurück.
+
+## Entscheidung 2026-10-31: Deutsch nicht weiter ausbauen
+
+Die Arbeit endet hier. Statt weiterer Modell- oder Glossar-Iterationen sagt die
+MCP-Beschreibung jetzt explizit, dass **englisch** gesucht werden soll:
+
+> The corpus is English. Write the query in English with the product's own
+> technical terms; a German question is expanded through a glossary and still
+> works, but English ranks measurably better (measured MRR 0.86 vs 0.68 on
+> free-form German). Translate the question yourself before searching.
+
+Damit ist die Erwartung an den Client klar, und der Korpus bleibt einsprachig.
+Die Glossar-Erweiterungen und der Rerank-Skip für Deutsch bleiben drin: sie
+kosten nichts, heben den freien deutschen Satz von 0,580 auf 0,683 und halten
+p95 bei 110–129 ms.

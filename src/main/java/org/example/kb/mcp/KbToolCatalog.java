@@ -184,6 +184,10 @@ public class KbToolCatalog {
                 .description("""
                         Search the local technical knowledge base (handbooks, manuals, internal docs).
                         Returns ranked evidence passages with line ranges. %s
+                        The corpus is English. Write the query in English with the product's own
+                        technical terms; a German question is expanded through a glossary and still
+                        works, but English ranks measurably better (measured MRR 0.86 vs 0.68 on
+                        free-form German). Translate the question yourself before searching.
                         Set product when the question names a product (db2, cics, cobol, zos,
                         spring-boot, spring-batch): scoped search is markedly more precise. mode=auto
                         (the default) uses keyword for exact identifiers, error codes and command
