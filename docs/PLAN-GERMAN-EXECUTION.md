@@ -146,3 +146,34 @@ startet nicht, bevor die Ursache der langen deutschen Latenz gefunden ist:
 Kandidaten sind die Glossar-Expansion (längere Query → teurerer BM25-Parse) und
 einzelne Ausreißer im MMR/Snippet-Pfad. Erst profilen, dann Budget entscheiden,
 dann Modell.
+
+## Tail gefunden: der Cross-Encoder, nicht die Expansion (2026-10-31)
+
+Profil ohne Codeänderung, drei Messungen auf denselben 35 Fragen:
+
+| Variante | p95 |
+|---|---|
+| hybrid, Glossar an | 193 ms |
+| hybrid, Glossar aus | 223 ms |
+| keyword | 66 ms |
+| hybrid, Rerank aus | 120 ms |
+
+Die Expansion ist **nicht** die Ursache. Der Tail sind die fünf
+Spring-Batch-Fragen: dort läuft der Cross-Encoder (`kb.rerank.products:
+spring-batch`), und er kostet 30–100 ms p95. Die Top-Ausreißer waren alle
+Spring-Batch (`de-free-chunk` 1236 ms, `de-free-rerun` 308 ms, `de-free-step`
+177 ms).
+
+Der Reranker ist auf englischen Spring-Batch-Gold-Fragen trainiert. Auf
+deutschen freien Fragen ist er neutral bis negativ. Deshalb wird er für
+erkannt-deutsche Queries übersprungen.
+
+Gemessen, 5 Läufe:
+
+| | MRR | p95 |
+|---|---|---|
+| vorher | 0,674 | 218 ms (Median) |
+| nachher | **0,683** | **110–129 ms** |
+
+Englischer Spring-Batch-Satz unverändert (0,964, p95 256 ms). Budget 150 ms
+ist damit für Deutsch eingehalten, Phase 4 hat wieder Kopfraum.

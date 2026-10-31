@@ -113,6 +113,7 @@ public class SearchService {
         String expanded = request.expand()
                 ? expander.expand(request.query(), request.product())
                 : request.query();
+        boolean german = ZeroHitDiagnosis.looksGerman(request.query());
         SearchRequest effective = expanded.equals(request.query())
                 ? request
                 : new SearchRequest(expanded, request.topK(), request.mode(), request.product(),
@@ -124,7 +125,10 @@ public class SearchService {
                     ? embeddings.queryVector(effective.query()).orElse(null)
                     : null;
             outcome = index.search(effective, queryVector);
-            if ("hybrid".equals(outcome.mode())) {
+            // The cross-encoder is tuned on English Spring Batch gold questions.
+            // On German free-form questions it is neutral-to-negative and it is
+            // the dominant latency tail, so it is skipped for German queries.
+            if ("hybrid".equals(outcome.mode()) && !german) {
                 outcome = new SearchOutcome(
                         reranker.rerank(effective.query(), request.product(), outcome.hits()),
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
@@ -153,7 +157,6 @@ public class SearchService {
         // first page can reuse the full-text evidence (which always describes
         // ranked hits 1-5); deeper pages fall back to their own snippets.
         SearchOutcome.Evidence evidence = from == 0 ? outcome.evidence() : null;
-        boolean german = ZeroHitDiagnosis.looksGerman(request.query());
         TermStats stats = termStats(explain || needsStatistics(),
                 request.query(), effective.query());
 
