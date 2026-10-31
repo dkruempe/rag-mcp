@@ -177,3 +177,32 @@ Gemessen, 5 Läufe:
 
 Englischer Spring-Batch-Satz unverändert (0,964, p95 256 ms). Budget 150 ms
 ist damit für Deutsch eingehalten, Phase 4 hat wieder Kopfraum.
+
+## Phase 4 — gemessen und verworfen (2026-10-31)
+
+Modell: `Xenova/opus-mt-de-en`, ONNX int8 (Encoder 48 MB, Decoder 54 MB,
+Decoder-mit-Past 51 MB), Greedy, max. 48 neue Tokens, 35 deutsche Fragen,
+200 Messungen.
+
+Qualität ist gut:
+
+```
+Was ist der Pufferpool in Db2?                       -> What is the buffer pool in Db2?
+Wie rufe ich ein Programm in JCL auf?                -> How do I call a program in JCL?
+Wie funktioniert die chunk-orientierte Verarbeitung? -> How does the chunk-oriented processing ...
+```
+
+Latenz auf dem E3-1225 v3:
+
+| Threads | p50 | p95 | max |
+|---|---|---|---|
+| 1 | 303 ms | 431 ms | 465 ms |
+| 2 | 287 ms | 410 ms | 549 ms |
+
+Gate war **p95 ≤ 40 ms**. Verfehlt um Faktor 10. Kein Integrationsversuch,
+kein Default-Umschalten. Auf dieser Hardware ist ein 77-M-Parameter-
+Übersetzungsmodell nicht query-tauglich; ein kleineres Modell wäre der nächste
+Versuch, nicht ein anderes Quantisierungsformat.
+
+**Endstand Deutsch:** Phase 1+2 (Glossar) MRR 0,580 → 0,674, Phase 3b (Rerank
+für Deutsch aus) → 0,683 bei p95 110–129 ms. Das ist der Lieferstand.
