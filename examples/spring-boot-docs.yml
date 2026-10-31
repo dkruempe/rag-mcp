@@ -28,6 +28,15 @@ kb:
       baseUri: https://github.com/spring-projects/spring-boot.git
       licenseTag: APACHE2
       configJson: '{"ref":"v4.0.9","subdir":"documentation/spring-boot-docs/src/docs/antora/modules","includeGlob":"**/{reference,how-to}/pages/**","product":"spring-boot","version":"4.0","lang":"en","shallow":true}'
+    # How-to guides live in their own Antora module. Kept as a separate source
+    # so the existing reference source needs no configJson edit (kb.sources[] is
+    # bootstrap-only and a new name avoids duplicate reference pages).
+    - kind: GIT_REPO
+      name: spring-boot-howto
+      baseUri: https://github.com/spring-projects/spring-boot.git
+      licenseTag: APACHE2
+      configJson: '{"ref":"v4.0.9","subdir":"documentation/spring-boot-docs/src/docs/antora/modules/how-to/pages","includeGlob":"**/*.adoc","product":"spring-boot","version":"4.0","lang":"en","shallow":true}'
+
     - kind: HTML_DIR
       name: spring-boot-appendix
       # Must match the fetch target (default ${KB_HOME:-./data}/spring-boot-appendix).
