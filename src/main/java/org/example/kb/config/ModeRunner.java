@@ -1,9 +1,12 @@
 package org.example.kb.config;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
+import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
@@ -20,6 +23,7 @@ import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.BackupService;
 import org.example.kb.ops.LoadTestReport;
 import org.example.kb.ops.LoadTestRunner;
+import org.example.kb.ops.DuplicateReport;
 import org.example.kb.ops.SnapshotService;
 import org.example.kb.ops.SuspiciousTextLint;
 import org.example.kb.progress.BatchProgressServer;
@@ -37,7 +41,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Dispatch for
- * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|load-test|stdio|status|doctor|retry-failed|preflight|preview}.
+ * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|load-test|duplicate-report|
+ * stdio|status|doctor|retry-failed|preflight|preview}.
  * Web mode (serve) never enters this class.
  */
 @Component
@@ -108,6 +113,7 @@ public class ModeRunner {
                 case "preflight" -> runPreflight(false);
                 case "preview" -> runPreflight(true);
                 case "load-test" -> runLoadTest();
+                case "duplicate-report" -> runDuplicateReport();
                 // KbApplication dispatches these before Spring so they work while a
                 // serve process holds the lock; the cases keep the mode contract in
                 // one place and serve direct callers/tests.
@@ -170,6 +176,31 @@ public class ModeRunner {
         LoadTestReport report = loadTest.runAndWrite();
         System.out.println(report.summaryLine());
         return report.errors() > 0 ? 1 : 0;
+    }
+
+    /**
+     * Read-only duplicate report. Groups ACTIVE documents by normalised title,
+     * writes {@code $KB_HOME/eval/duplicate-report.md} and prints the totals.
+     * Never deletes, disables or rewrites a document.
+     */
+    private int runDuplicateReport() throws Exception {
+        List<DuplicateTitleGroup> groups = documents.findDuplicateTitleGroups();
+        Path target = Path.of(properties.getHome(), "eval", "duplicate-report.md")
+                .toAbsolutePath().normalize();
+        Files.createDirectories(target.getParent());
+        Files.writeString(target,
+                DuplicateReport.render(groups, Instant.now(), properties.getHome()));
+        DuplicateReport.Summary summary = DuplicateReport.summarize(groups);
+        System.out.println("duplicate-report: " + summary.groups() + " group(s), "
+                + summary.documents() + " document(s), "
+                + summary.identicalPairs() + " identical-content pair(s), "
+                + summary.differentPairs() + " different-content pair(s)");
+        System.out.println("duplicate-report: written to " + target);
+        log.info("Duplicate report: {} group(s), {} document(s), {} identical pair(s), "
+                        + "{} different pair(s), written to {}",
+                summary.groups(), summary.documents(), summary.identicalPairs(),
+                summary.differentPairs(), target);
+        return 0;
     }
 
     private int runPiSample() throws Exception {

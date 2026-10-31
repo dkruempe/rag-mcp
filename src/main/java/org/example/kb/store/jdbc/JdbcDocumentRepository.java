@@ -11,6 +11,8 @@ import java.util.Optional;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.DocumentSummary;
+import org.example.kb.domain.DuplicateDocument;
+import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.store.DocumentRepository;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -452,6 +454,64 @@ public class JdbcDocumentRepository implements DocumentRepository {
                         .computeIfAbsent(entry.getKey(), key -> new ArrayList<>())
                         .add(entry.getValue()));
         return versions;
+    }
+
+    @Override
+    public List<DuplicateTitleGroup> findDuplicateTitleGroups() {
+        // The correlated subqueries keep this a single statement that stays
+        // portable between Derby and H2: chunk count plus the first chunk in
+        // ordinal order. CHAR padding is stripped in Java because Derby returns
+        // chunk_hash padded.
+        List<DuplicateRow> rows = jdbc.sql("""
+                SELECT d.id, d.title, s.name AS source_name, d.product_ver, d.uri,
+                       LOWER(TRIM(d.title)) AS normalized_title,
+                       (SELECT COUNT(*) FROM chunk c WHERE c.doc_id = d.id) AS chunk_count,
+                       (SELECT c.chunk_hash FROM chunk c
+                        WHERE c.doc_id = d.id
+                        ORDER BY c.ordinal ASC FETCH FIRST 1 ROWS ONLY) AS first_chunk_hash
+                FROM document d
+                JOIN source s ON s.id = d.source_id
+                WHERE d.status = 'ACTIVE'
+                  AND LOWER(TRIM(d.title)) IN (
+                      SELECT LOWER(TRIM(title)) FROM document
+                      WHERE status = 'ACTIVE'
+                      GROUP BY LOWER(TRIM(title))
+                      HAVING COUNT(*) > 1)
+                ORDER BY LOWER(TRIM(d.title)) ASC, d.id ASC
+                """)
+                .query((rs, rowNum) -> new DuplicateRow(
+                        rs.getLong("id"),
+                        rs.getString("title"),
+                        rs.getString("source_name"),
+                        rs.getString("product_ver"),
+                        rs.getString("uri"),
+                        rs.getLong("chunk_count"),
+                        trimToNull(rs.getString("first_chunk_hash")),
+                        rs.getString("normalized_title")))
+                .list();
+
+        Map<String, List<DuplicateDocument>> grouped = new LinkedHashMap<>();
+        for (DuplicateRow row : rows) {
+            grouped.computeIfAbsent(row.normalizedTitle(), key -> new ArrayList<>())
+                    .add(new DuplicateDocument(row.id(), row.title(), row.source(),
+                            row.productVersion(), row.uri(), row.chunkCount(),
+                            row.firstChunkHash()));
+        }
+        return grouped.entrySet().stream()
+                .map(entry -> new DuplicateTitleGroup(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.strip();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private record DuplicateRow(long id, String title, String source, String productVersion,
+            String uri, long chunkCount, String firstChunkHash, String normalizedTitle) {
     }
 
     @Override

@@ -13,6 +13,8 @@ import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.DuplicateDocument;
+import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
@@ -361,6 +363,83 @@ class JdbcDocumentRepositoryTest {
         return new DocumentRecord(0L, sourceId, externalId, "file:/docs/" + externalId, title,
                 product, "11.5", lang, "application/pdf", licenseTag, "hash",
                 null, null, null, 1L, DocumentStatus.PENDING, now, now);
+    }
+
+    @Test
+    void groupsActiveDocumentsByNormalisedTitleWithFirstChunkHash() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        JdbcSourceRepository sources = new JdbcSourceRepository(jdbc);
+        long reference = sources.upsert(new SourceRecord(0L, SourceKind.GIT_REPO,
+                "spring-boot-docs", "https://github.com/spring-projects/spring-boot.git",
+                "APACHE2", "{}", true, null));
+        long howto = sources.upsert(new SourceRecord(0L, SourceKind.GIT_REPO,
+                "spring-boot-howto", "https://github.com/spring-projects/spring-boot.git",
+                "APACHE2", "{}", true, null));
+        Instant now = Instant.parse("2026-10-31T00:00:00Z");
+
+        // Identical-content pair: same normalised title, same first chunk.
+        long aotReference = activeDocument(documents, reference, "reference/aot-cache.adoc",
+                "AOT Cache", "4.0", now);
+        long aotHowto = activeDocument(documents, howto, "how-to/aot-cache.adoc",
+                "  aot cache  ", "4.0", now);
+        addChunks(jdbc, aotReference, "same-hash", "second-hash");
+        addChunks(jdbc, aotHowto, "same-hash");
+
+        // Different-content pair: same normalised title, different first chunk.
+        long packagingReference = activeDocument(documents, reference, "reference/packaging.adoc",
+                "Packaging", "4.0", now);
+        long packagingHowto = activeDocument(documents, howto, "how-to/packaging.adoc",
+                "packaging", "4.0", now);
+        addChunks(jdbc, packagingReference, "pack-ref");
+        addChunks(jdbc, packagingHowto, "pack-howto");
+
+        // Unique title and a disabled duplicate must not show up.
+        activeDocument(documents, reference, "reference/unique.adoc", "Unique", "4.0", now);
+        long disabled = activeDocument(documents, howto, "how-to/disabled.adoc",
+                "AOT Cache", "4.0", now);
+        documents.markDisabled(disabled, 3L, now);
+
+        List<DuplicateTitleGroup> groups = documents.findDuplicateTitleGroups();
+
+        assertThat(groups).extracting(DuplicateTitleGroup::normalizedTitle)
+                .containsExactly("aot cache", "packaging");
+        DuplicateTitleGroup aot = groups.get(0);
+        assertThat(aot.documents()).extracting(DuplicateDocument::id)
+                .containsExactly(aotReference, aotHowto);
+        assertThat(aot.documents().get(0).chunkCount()).isEqualTo(2);
+        assertThat(aot.documents().get(0).firstChunkHash()).isEqualTo("same-hash");
+        assertThat(aot.documents().get(1).chunkCount()).isEqualTo(1);
+        assertThat(aot.documents().get(1).firstChunkHash()).isEqualTo("same-hash");
+        assertThat(aot.documents().get(0).source()).isEqualTo("spring-boot-docs");
+        assertThat(aot.documents().get(1).source()).isEqualTo("spring-boot-howto");
+        assertThat(aot.documents().get(0).productVersion()).isEqualTo("4.0");
+
+        DuplicateTitleGroup packaging = groups.get(1);
+        assertThat(packaging.documents()).extracting(DuplicateDocument::firstChunkHash)
+                .containsExactly("pack-ref", "pack-howto");
+    }
+
+    private static long activeDocument(JdbcDocumentRepository documents, long sourceId,
+            String externalId, String title, String productVersion, Instant now) {
+        long id = documents.createPending(new DocumentRecord(0L, sourceId, externalId,
+                "file:/docs/" + externalId, title, "spring-boot", productVersion, "en",
+                "text/asciidoc", "APACHE2", "hash", null, null, null, 1L,
+                DocumentStatus.PENDING, now, now));
+        documents.markActive(id, 2L, now);
+        return id;
+    }
+
+    private static void addChunks(JdbcClient jdbc, long docId, String... hashes) {
+        long sectionId = new JdbcSectionRepository(jdbc).insert(new SectionRecord(0L, docId, null,
+                0, 1, "Section", null, 1, 1));
+        JdbcChunkRepository chunks = new JdbcChunkRepository(jdbc);
+        for (int ordinal = 1; ordinal <= hashes.length; ordinal++) {
+            chunks.insert(new ChunkRecord(0L, docId, sectionId, ordinal, "text " + ordinal, 1,
+                    hashes[ordinal - 1], ChunkKind.PROSE, ordinal, ordinal));
+        }
     }
 
     private static DataSource memoryDatabase() {

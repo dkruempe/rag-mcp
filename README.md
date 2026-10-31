@@ -266,7 +266,11 @@ Client-Details: [docs/USAGE.md](docs/USAGE.md#clients-verbinden).
 | `status`, `doctor` | Zustand, Gründe, Diagnose |
 | `retry-failed` | `FAILED` → `PENDING` |
 | `preflight`, `preview` | Quelle read-only testen, Chunks ansehen |
+<<<<<<< HEAD
 | `load-test` | Kapazität des Suchkerns messen (read-only) |
+=======
+| `duplicate-report` | Cross-Source-Duplikate nach Titel melden (read-only) |
+>>>>>>> 25dc8ef
 | `init`, `connect`, `probe` | Onboarding, Client-Snippets, Health |
 
 Vollständige Tabelle inklusive Exit-Codes: [docs/USAGE.md](docs/USAGE.md#modi).

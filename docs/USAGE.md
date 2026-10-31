@@ -408,6 +408,7 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 | `preflight` | `--kb.mode=preflight --kb.source=<name> [--kb.limit=5]` | read-only Discovery/Fetch/Parse/Chunk |
 | `preview` | `--kb.mode=preview --kb.source=<name> [--kb.preview-chunks=3]` | Preflight plus Chunk-Vorschau |
 | `load-test` | `--kb.mode=load-test [--kb.load.clients=8] [--kb.load.queries=40]` | read-only Kapazitätsmessung des Suchkerns, schreibt `$KB_HOME/eval/load-test.md` |
+| `duplicate-report` | `--kb.mode=duplicate-report` | ACTIVE-Dokumente nach Titel gruppieren, `${kb.home}/eval/duplicate-report.md` schreiben; read-only |
 | `init` | `--kb.mode=init [--kb.home=<dir>]` | Layout, YAML, Demo-Korpus |
 | `connect` | `--kb.mode=connect` | Client-Snippets drucken |
 | `probe` | `--kb.mode=probe` | Health per HTTP prüfen |

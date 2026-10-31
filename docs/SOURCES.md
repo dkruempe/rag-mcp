@@ -126,6 +126,33 @@ KB_HOME=./data java -jar target/kb.jar \
 
 Der Lock gilt pro `KB_HOME`: `serve` vorher stoppen.
 
+### `spring-boot-docs`: `main` → `v4.0.9`
+
+`examples/spring-boot-docs.yml` pinnt `spring-boot-docs` bereits auf `v4.0.9`; die
+bestehende Derby-Zeile kann aber noch `"ref":"main"` tragen, wenn die Quelle vor dem Pin
+angelegt wurde. `spring-boot-howto` liest dagegen schon `v4.0.9`, sodass derselbe
+Seitentitel aus zwei Ständen kommt (siehe [Duplikate](#duplikate)).
+
+1. `serve` stoppen (Lock pro `KB_HOME`).
+2. Admin-UI mit `KB_ADMIN_ENABLED=true` öffnen, Quelle `spring-boot-docs` bearbeiten und
+   im `configJson` `"ref":"main"` durch `"ref":"v4.0.9"` ersetzen. `kind` und `name` sind
+   unveränderlich.
+3. Nur diese Quelle voll neu einlesen:
+
+   ```bash
+   KB_HOME=./data java -jar target/kb.jar \
+     --kb.mode=batch --kb.source=spring-boot-docs --kb.full-rescan=true \
+     --kb.embedding.threads=2 --kb.embedding.batch-size=8
+   ```
+
+4. Prüfen: `kb_list_sources` zeigt für `spring-boot-docs` und `spring-boot-howto`
+   jeweils `["4.0"]`; danach den Duplikat-Report laufen lassen.
+
+Eine Änderung an `examples/spring-boot-docs.yml` allein wirkt **nicht**: `kb.sources[]`
+ist Bootstrap-only, und für eine vorhandene `(kind, name)`-Zeile bleibt Derby maßgeblich
+(Log: „keeping the Derby row as authoritative"). Die YAML gilt nur für neue Installationen
+und neue Quellennamen.
+
 ### Prüfen
 
 - `kb_list_sources` zeigt pro Quelle `versions`, z. B. `["4.0"]`, sortiert. Gemischte
@@ -147,6 +174,32 @@ IBM-Korpus fehlen laut Korpusabgleich:
 
 Beschaffung über den lizenzierten IBM-Zugang, Ablage unter `data/ibm/<produkt>/`,
 Registrierung als `PDF_DIR` mit `licenseTag: IBM_COPYRIGHT`; keine Weitergabe.
+
+## Duplikate
+
+Referenz- und How-to-Seiten tragen oft denselben Titel, etwa „AOT Cache" aus
+`reference/pages/packaging/aot-cache.adoc` und `how-to/pages/aot-cache.adoc`. Der Report
+ist read-only:
+
+```bash
+# serve vorher stoppen: der Lock gilt pro KB_HOME
+KB_HOME=./data java -jar target/kb.jar --kb.mode=duplicate-report
+```
+
+Er gruppiert ACTIVE-Dokumente nach normalisiertem Titel (`LOWER(TRIM(title))`), listet pro
+Duplikat ID, Titel, Quelle, Version, URI, Chunk-Anzahl und den Hash des ersten Chunks und
+schreibt `${kb.home}/eval/duplicate-report.md`. Auf stdout stehen die Summen (Gruppen,
+Dokumente, identische und abweichende Paare). Der Modus löscht und ändert nichts.
+
+Regel nach der Sichtung:
+
+- **Identischer Content-Hash** (erster Chunk gleich): Cross-Source-Dedup. Das
+  version-gepinnte Dokument (`v4.0.9`) behalten, die `main`-Kopie entfernen.
+- **Abweichender Content-Hash**: beide Texte prüfen, dann das version-gepinnte Dokument
+  behalten und die `main`-Kopie nach Review entfernen.
+
+„Entfernen" heißt `status=DISABLED` (Chunks bleiben) oder `DELETED`, danach
+`--kb.mode=rebuild-index`. Der Report ist der Beleg: nichts ohne Report entfernen.
 
 ## HTML- und PDF-Verzeichnisse
 
