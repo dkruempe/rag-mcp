@@ -206,3 +206,23 @@ Versuch, nicht ein anderes Quantisierungsformat.
 
 **Endstand Deutsch:** Phase 1+2 (Glossar) MRR 0,580 → 0,674, Phase 3b (Rerank
 für Deutsch aus) → 0,683 bei p95 110–129 ms. Das ist der Lieferstand.
+
+### Nachtrag: kleiner geht nicht (2026-10-31)
+
+- Kein kleineres öffentliches DE→EN-Modell in der OPUS-Familie; `opus-mt-de-en`
+  (77 M) ist bereits das kleinste. 4 Threads sind **langsamer** (p95 462 ms,
+  Contention), nicht schneller.
+- fp32 statt int8 ist auf diesem Xeon **schneller** (p95 305 ms statt 410 ms),
+  weil dynamische Quantisierung bei kleinen Matrizen auf Haswell ohne VNNI
+  nicht greift. Bleibt 7,6× über dem 40-ms-Gate.
+
+Fazit: Query-Zeit-Übersetzung ist auf dieser Hardware nicht lieferbar. Zwei
+Wege bleiben, beide ohne Modell im Suchpfad:
+
+1. **Phrasentabelle** (deterministisch, <1 ms): mehrteilige Aliase aus echten
+   deutschen Fragen, längster Treffer gewinnt. Deckt die häufigen Begriffe,
+   nicht beliebige Sätze.
+2. **Offline-Übersetzung + Cache**: die häufigsten deutschen Queries aus
+   `query_log` einmalig offline übersetzen und als Cache-Eintrag ausliefern
+   (0 ms im Suchpfad, Modell nur im Batch). Unbekannte Fragen fallen auf die
+   Glossar-Expansion zurück.
