@@ -212,9 +212,12 @@ public class KbToolCatalog {
                         duplication or full chunk content from a snippet; call kb_get_document with
                         the chunk id first. Each hit states chunk_kind (prose, code, table or list)
                         and section_ordinal (two hits in one section are siblings, not duplicates);
-                        section_ordinal is null for chunks without a section. `score` is only
-                        comparable within one `score_kind`; RRF values are ~1/(60+rank), typically
-                        0.02-0.1.
+                        section_ordinal is null for chunks without a section. Score fields:
+                        `score` is the final value after heading/identifier boosts,
+                        `score_raw` is the fusion value (RRF or BM25/cosine depending on
+                        `score_kind`), and `score_boost = score / score_raw`. `score` is only
+                        comparable within one `score_kind`; RRF values are ~1/(60+rank),
+                        typically 0.02-0.1.
                         """.formatted(CITE))
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -384,7 +387,10 @@ public class KbToolCatalog {
                         + "next_chunk_id from a truncated response to continue reading."));
         properties.put("lines", property("string",
                 "Line range from a citation (\"L10889-L10896\" or \"10889-10896\"). Resolves the "
-                        + "chunk that contains those lines when the chunk id is unknown."));
+                        + "chunk that contains those lines when the chunk id is unknown. A range "
+                        + "outside the document's indexed lines, or one that intersects no chunk, "
+                        + "returns a lines_out_of_range error; there is no fallback to the "
+                        + "document start."));
         properties.put("section_ordinal", property("integer",
                 "Optional 0-based section ordinal (0..total_sections-1). Out-of-range values "
                         + "return an unknown_section error. Sections without chunks are reported "
@@ -397,7 +403,15 @@ public class KbToolCatalog {
                         + "section headings. When the budget truncates the window, next_chunk_id "
                         + "names the first omitted chunk after the focus (or the first omitted "
                         + "chunk when none follows)."));
-        properties.put("max_tokens", property("integer", "Text budget for the returned document.", 100, 20000, 2000));
+        properties.put("max_tokens", property("integer",
+                "Soft text budget (approximate tokens, chars/4; minimum 100). The focus chunk "
+                        + "is always returned complete even when it alone exceeds the budget; "
+                        + "neighbours are added only while the budget allows. Set hard_budget=true "
+                        + "to cut the returned text instead.", 100, 20000, 2000));
+        properties.put("hard_budget", booleanProperty(
+                "Cut the returned text at max_tokens * 4 characters and report truncated=true. "
+                        + "The focus chunk is no longer guaranteed complete, so citations may be "
+                        + "partial. Defaults to false (soft budget).", false));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
                 .title("Read a knowledge base document")
@@ -408,6 +422,16 @@ public class KbToolCatalog {
                         snippets are only excerpts and must not be used for those claims. %s
                         Pass chunk_id (or lines) from a kb_search hit to get the exact passage behind a
                         citation, even when it sits far beyond the token budget.
+                        Pass exactly one selector: chunk_id, lines or section_ordinal. Two selectors
+                        together return an ambiguous_selector error instead of resolving silently by
+                        precedence. A lines range that lies outside the document's indexed lines, or
+                        that intersects no chunk, returns lines_out_of_range with the valid range;
+                        there is no fallback to the document start.
+                        max_tokens is a SOFT budget: the focus chunk is always returned complete,
+                        even when it alone exceeds the budget, and neighbours are added only while
+                        the budget allows. Set hard_budget=true to cut the returned text at
+                        max_tokens * 4 characters; the response then reports truncated=true and
+                        citations may be partial.
                         Chunk reads include the cited chunk plus up to two neighbours before and
                         two after by default (include_neighbors=false returns the bare chunk); the
                         focus chunk is always returned, neighbours only while the token budget
@@ -436,27 +460,67 @@ public class KbToolCatalog {
                     if (lines == INVALID_LINES) {
                         return error("lines must look like \"L10889-L10896\" or \"10889-10896\"");
                     }
+                    List<String> selectors = new ArrayList<>();
+                    if (chunkId != null) {
+                        selectors.add("chunk_id");
+                    }
+                    if (lines != null) {
+                        selectors.add("lines");
+                    }
+                    if (sectionOrdinal != null) {
+                        selectors.add("section_ordinal");
+                    }
+                    if (selectors.size() > 1) {
+                        Map<String, Object> details = new LinkedHashMap<>();
+                        details.put("provided_selectors", List.copyOf(selectors));
+                        details.put("expected", "exactly one of chunk_id, lines or section_ordinal");
+                        return error("ambiguous_selector",
+                                "Ambiguous selector: pass exactly one of chunk_id, lines or "
+                                        + "section_ordinal (got " + String.join(", ", selectors)
+                                        + ").",
+                                details);
+                    }
                     int maxTokens = intArg(args, "max_tokens", 2000);
+                    boolean hardBudget = booleanArg(args, "hard_budget", false);
                     boolean chunkFocus = chunkId != null || lines != null;
                     boolean neighborsByDefault = chunkFocus
                             && !args.containsKey("include_neighbors");
                     boolean includeNeighbors = booleanArg(args, "include_neighbors", chunkFocus);
                     Optional<DocumentService.DocumentRead> detail;
                     try {
-                        detail = documentService.read(
+                        detail = documentService.readForTool(
                                 docId, sectionOrdinal, chunkId,
                                 lines == null ? null : lines[0],
                                 lines == null ? null : lines[1],
                                 maxTokens, includeNeighbors);
+                    } catch (DocumentService.UnknownDocumentException e) {
+                        return unknownDocumentError(e);
+                    } catch (DocumentService.UnknownChunkException e) {
+                        return unknownChunkError(e);
+                    } catch (DocumentService.LinesOutOfRangeException e) {
+                        return linesOutOfRangeError(e);
                     } catch (DocumentService.UnknownSectionException e) {
                         return unknownSectionError(e);
                     }
                     if (detail.isEmpty()) {
-                        String reason = chunkId == null ? "" : " or chunk " + chunkId;
-                        return error("No document " + docId + reason + " found");
+                        return unknownDocumentError(
+                                new DocumentService.UnknownDocumentException(docId));
                     }
-                    return success(documentText(detail.get(), neighborsByDefault),
-                            documentStructured(detail.get()));
+                    String text = documentText(detail.get(), neighborsByDefault);
+                    Map<String, Object> structured = documentStructured(detail.get());
+                    if (hardBudget) {
+                        int limit = Math.max(0, maxTokens * 4);
+                        if (text.length() > limit) {
+                            text = text.substring(0, limit);
+                        }
+                        String note = "NOTE: hard_budget=true cut the text at max_tokens * 4 "
+                                + "characters (" + limit + "); citations may be partial.";
+                        text = text + "\n" + note + "\n";
+                        structured.put("hard_budget", true);
+                        structured.put("hard_budget_note", note);
+                        structured.put("truncated", true);
+                    }
+                    return success(text, structured);
                 })
                 .build();
     }
@@ -595,6 +659,48 @@ public class KbToolCatalog {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    /**
+     * Structured error for a document id that does not exist. Kept distinct from
+     * {@code unknown_chunk} so a caller can tell a bad doc_id from a stale chunk
+     * id.
+     */
+    private static McpSchema.CallToolResult unknownDocumentError(
+            DocumentService.UnknownDocumentException error) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("doc_id", error.docId());
+        return error("unknown_document", error.getMessage(), details);
+    }
+
+    /**
+     * Structured error for a chunk id that is missing or belongs to another
+     * document. The doc_id exists, so retrying with a chunk id from that document
+     * (or with lines) is the actionable next step.
+     */
+    private static McpSchema.CallToolResult unknownChunkError(
+            DocumentService.UnknownChunkException error) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("doc_id", error.docId());
+        details.put("chunk_id", error.chunkId());
+        return error("unknown_chunk", error.getMessage(), details);
+    }
+
+    /**
+     * Structured error for a line range that matches no chunk. Naming the valid
+     * range lets a client retry without parsing prose; never falling back to the
+     * document start keeps the citation trustworthy.
+     */
+    private static McpSchema.CallToolResult linesOutOfRangeError(
+            DocumentService.LinesOutOfRangeException error) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("doc_id", error.docId());
+        details.put("requested_lines", Map.of(
+                "start", error.requestedStart(), "end", error.requestedEnd()));
+        details.put("max_line", error.maxLine());
+        details.put("valid_line_range", error.maxLine() == 0 ? null
+                : Map.of("min", 1, "max", error.maxLine()));
+        return error("lines_out_of_range", error.getMessage(), details);
     }
 
     /**

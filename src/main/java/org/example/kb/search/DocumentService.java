@@ -60,6 +60,8 @@ public class DocumentService {
      * <p>Focus resolution order: {@code chunkId} (it must belong to {@code docId},
      * otherwise the result is empty), then {@code lineStart}/{@code lineEnd} via
      * {@link #chunkForLines}, then {@code sectionOrdinal}, then the document start.
+     * The MCP entry point {@link #readForTool} rejects a line range that matches no
+     * chunk instead of falling back to the document start.
      * With a resolved focus chunk the focus chunk is always returned even when it
      * alone exceeds the budget; neighbours are added only while the budget allows.
      * The neighbour window is bounded to {@link #NEIGHBOR_WINDOW} chunks on each
@@ -87,6 +89,41 @@ public class DocumentService {
             Integer lineStart, Integer lineEnd, int maxTokens, boolean includeNeighbors) {
         return read(docId, sectionOrdinal, chunkId, lineStart, lineEnd, maxTokens,
                 includeNeighbors, true, true);
+    }
+
+    /**
+     * MCP read with explicit selector validation. Unlike {@link #read}, an
+     * unknown document, an unknown/foreign chunk or a line range that cannot
+     * match any chunk is an error instead of an empty result. A line range that
+     * lies outside {@code 1..maxLine} or intersects no chunk never falls back to
+     * the document start, because a caller that trusts the line citation would
+     * then quote the wrong passage.
+     */
+    public Optional<DocumentRead> readForTool(long docId, Integer sectionOrdinal, Long chunkId,
+            Integer lineStart, Integer lineEnd, int maxTokens, boolean includeNeighbors) {
+        if (documents.findById(docId).isEmpty()) {
+            throw new UnknownDocumentException(docId);
+        }
+        if (chunkId != null) {
+            Optional<ChunkRecord> found = chunks.findById(chunkId);
+            if (found.isEmpty() || found.get().docId() != docId) {
+                throw new UnknownChunkException(docId, chunkId);
+            }
+        } else if (lineStart != null && lineEnd != null) {
+            validateLineRange(docId, lineStart, lineEnd);
+        }
+        return read(docId, sectionOrdinal, chunkId, lineStart, lineEnd, maxTokens,
+                includeNeighbors, true, true);
+    }
+
+    private void validateLineRange(long docId, int lineStart, int lineEnd) {
+        List<ChunkRecord> chunkRecords = chunks.findByDocId(docId);
+        int maxLine = chunkRecords.stream().mapToInt(ChunkRecord::lineEnd).max().orElse(0);
+        boolean intersects = chunkRecords.stream()
+                .anyMatch(chunk -> overlap(chunk, lineStart, lineEnd) > 0);
+        if (maxLine == 0 || lineStart < 1 || lineEnd > maxLine || !intersects) {
+            throw new LinesOutOfRangeException(docId, lineStart, lineEnd, maxLine);
+        }
     }
 
     private Optional<DocumentRead> read(long docId, Integer sectionOrdinal, Long chunkId,
@@ -478,6 +515,94 @@ public class DocumentService {
                 List<ChunkRecord> standaloneChunks) {
             this(document, sections, truncated, nextSectionOrdinal, totalSections, returnedChunks,
                     totalChunks, focusChunk, standaloneChunks, null);
+        }
+    }
+
+    /**
+     * Requested document does not exist. The MCP tool turns this into an
+     * {@code unknown_document} error instead of conflating it with a missing
+     * chunk.
+     */
+    public static final class UnknownDocumentException extends RuntimeException {
+
+        private final long docId;
+
+        public UnknownDocumentException(long docId) {
+            super("No document " + docId + " found");
+            this.docId = docId;
+        }
+
+        public long docId() {
+            return docId;
+        }
+    }
+
+    /**
+     * Document exists but the requested chunk does not, or it belongs to another
+     * document. The MCP tool turns this into an {@code unknown_chunk} error.
+     */
+    public static final class UnknownChunkException extends RuntimeException {
+
+        private final long docId;
+        private final long chunkId;
+
+        public UnknownChunkException(long docId, long chunkId) {
+            super("No chunk " + chunkId + " found in document " + docId
+                    + " (the chunk does not exist or belongs to another document)");
+            this.docId = docId;
+            this.chunkId = chunkId;
+        }
+
+        public long docId() {
+            return docId;
+        }
+
+        public long chunkId() {
+            return chunkId;
+        }
+    }
+
+    /**
+     * Requested line range lies outside the document's indexed lines or
+     * intersects no chunk. The MCP tool turns this into a
+     * {@code lines_out_of_range} error that names the valid range.
+     */
+    public static final class LinesOutOfRangeException extends RuntimeException {
+
+        private final long docId;
+        private final int requestedStart;
+        private final int requestedEnd;
+        private final int maxLine;
+
+        public LinesOutOfRangeException(long docId, int requestedStart, int requestedEnd,
+                int maxLine) {
+            super(maxLine == 0
+                    ? "Line range L" + requestedStart + "-L" + requestedEnd
+                            + " does not match document " + docId
+                            + ": the document has no indexed lines"
+                    : "Line range L" + requestedStart + "-L" + requestedEnd
+                            + " does not match document " + docId
+                            + ": valid range is 1.." + maxLine);
+            this.docId = docId;
+            this.requestedStart = requestedStart;
+            this.requestedEnd = requestedEnd;
+            this.maxLine = maxLine;
+        }
+
+        public long docId() {
+            return docId;
+        }
+
+        public int requestedStart() {
+            return requestedStart;
+        }
+
+        public int requestedEnd() {
+            return requestedEnd;
+        }
+
+        public int maxLine() {
+            return maxLine;
         }
     }
 

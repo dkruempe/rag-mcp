@@ -603,6 +603,93 @@ class DocumentServiceTest {
                 .satisfies(sectionDetail -> assertThat(sectionDetail.section()).isEqualTo(second));
     }
 
+    @Test
+    void readForToolRejectsALineRangeBeyondTheEnd() {
+        DocumentRecord document = document(1);
+        ChunkRecord first = chunk(100, 1, 10L, 1, "first", 10, 12);
+        ChunkRecord last = chunk(101, 1, 10L, 2, "last", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(first, last));
+
+        assertThatThrownBy(() -> service.readForTool(1L, null, null, 90, 95, 2000, false))
+                .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
+                .hasMessageContaining("Line range L90-L95")
+                .hasMessageContaining("valid range is 1..22")
+                .satisfies(error -> assertThat(
+                        ((DocumentService.LinesOutOfRangeException) error).maxLine())
+                        .isEqualTo(22));
+    }
+
+    @Test
+    void readForToolRejectsALineRangeBeforeTheStart() {
+        DocumentRecord document = document(1);
+        ChunkRecord first = chunk(100, 1, 10L, 1, "first", 10, 12);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(first));
+
+        assertThatThrownBy(() -> service.readForTool(1L, null, null, 1, 5, 2000, false))
+                .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
+                .hasMessageContaining("valid range is 1..12");
+    }
+
+    @Test
+    void readForToolRejectsALineRangeThatIntersectsNoChunk() {
+        DocumentRecord document = document(1);
+        ChunkRecord first = chunk(100, 1, 10L, 1, "first", 10, 12);
+        ChunkRecord last = chunk(101, 1, 10L, 2, "last", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(first, last));
+
+        assertThatThrownBy(() -> service.readForTool(1L, null, null, 13, 19, 2000, false))
+                .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
+                .hasMessageContaining("valid range is 1..22");
+    }
+
+    @Test
+    void readForToolKeepsAValidLineRange() {
+        DocumentRecord document = document(1);
+        SectionRecord section = new SectionRecord(10, 1, null, 1, 1, "Section", "section", 1, 30);
+        ChunkRecord small = chunk(100, 1, 10L, 1, "small", 10, 12);
+        ChunkRecord best = chunk(101, 1, 10L, 2, "best", 14, 30);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(sections.findByDocId(1L)).thenReturn(List.of(section));
+        when(chunks.findByDocId(1L)).thenReturn(List.of(small, best));
+
+        DocumentRead read = service.readForTool(1L, null, null, 18, 25, 2000, false)
+                .orElseThrow();
+
+        assertThat(read.focusChunk()).isEqualTo(best);
+        assertThat(read.sections().get(0).chunks()).containsExactly(best);
+    }
+
+    @Test
+    void readForToolNamesAnUnknownDocumentOrChunk() {
+        DocumentRecord document = document(1);
+        ChunkRecord foreign = chunk(101, 2, null, 1, "other doc", 20, 22);
+
+        when(documents.findById(1L)).thenReturn(Optional.of(document));
+        when(documents.findById(99L)).thenReturn(Optional.empty());
+        when(chunks.findByDocId(1L)).thenReturn(List.of());
+        when(chunks.findById(101L)).thenReturn(Optional.of(foreign));
+        when(chunks.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.readForTool(99L, null, null, null, null, 2000, true))
+                .isInstanceOf(DocumentService.UnknownDocumentException.class)
+                .hasMessageContaining("No document 99 found");
+        assertThatThrownBy(() -> service.readForTool(1L, null, 101L, null, null, 2000, true))
+                .isInstanceOf(DocumentService.UnknownChunkException.class)
+                .hasMessageContaining("No chunk 101 found in document 1")
+                .satisfies(error -> assertThat(
+                        ((DocumentService.UnknownChunkException) error).chunkId())
+                        .isEqualTo(101L));
+        assertThatThrownBy(() -> service.readForTool(1L, null, 999L, null, null, 2000, true))
+                .isInstanceOf(DocumentService.UnknownChunkException.class);
+    }
+
     private static DocumentRecord document(long id) {
         return new DocumentRecord(id, 7, "external-" + id, "https://example.test/doc/" + id,
                 "Document " + id, "cics", "6.1", "en", "application/pdf", "IBM_INTERNAL", "hash",
