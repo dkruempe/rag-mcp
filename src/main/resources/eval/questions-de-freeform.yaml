@@ -52,3 +52,165 @@ questions:
     source: ibm-db2
     product: db2
     title_regex: "Data Recovery"
+  - id: de-free-sortheap
+    question: "Wie erhöhe ich den Speicher für den Sortierbereich?"
+    category: de-paraphrase
+    source: ibm-db2
+    product: db2
+    title_regex: "Configuration Parameters"
+  - id: de-free-explain
+    question: "Wie lese ich den Ausführungsplan einer Abfrage?"
+    category: de-paraphrase
+    source: ibm-db2
+    product: db2
+    title_regex: "Performance Tuning"
+  - id: de-free-restore
+    question: "Wie stelle ich eine Datenbank aus einer Sicherung wieder her?"
+    category: de-paraphrase
+    source: ibm-db2
+    product: db2
+    title_regex: "Data Recovery"
+  - id: de-free-commarea
+    question: "Wie übergebe ich Daten zwischen CICS-Programmen?"
+    category: de-paraphrase
+    source: ibm-cics
+    product: cics
+    title_regex: "Developing CICS Applications"
+  - id: de-free-cics-file
+    question: "Wie definiere ich eine Datei in CICS?"
+    category: de-paraphrase
+    source: ibm-cics
+    product: cics
+    title_regex: "Configuring CICS"
+  - id: de-free-isc
+    question: "Wie funktioniert die Kommunikation zwischen zwei CICS-Regionen?"
+    category: de-paraphrase
+    source: ibm-cics
+    product: cics
+    title_regex: "Intercommunication"
+  - id: de-free-racf
+    question: "Wie sichere ich CICS-Ressourcen mit RACF?"
+    category: de-paraphrase
+    source: ibm-cics
+    product: cics
+    title_regex: "RACF"
+  - id: de-free-cics-perf
+    question: "Wie verbessere ich die Leistung einer CICS-Region?"
+    category: de-paraphrase
+    source: ibm-cics
+    product: cics
+    title_regex: "Performance"
+  - id: de-free-perform-varying
+    question: "Wie durchlaufe ich eine Tabelle mit PERFORM VARYING?"
+    category: de-paraphrase
+    source: ibm-cobol
+    product: cobol
+    title_regex: "Programming Guide"
+  - id: de-free-inspect
+    question: "Wie prüfe ich den Inhalt eines Feldes mit INSPECT?"
+    category: de-paraphrase
+    source: ibm-cobol
+    product: cobol
+    title_regex: "Programming Guide"
+  - id: de-free-copy
+    question: "Wie binde ich eine kopierte Datenstruktur ein?"
+    category: de-paraphrase
+    source: ibm-cobol
+    product: cobol
+    title_regex: "Programming Guide|Language Reference"
+  - id: de-free-file-error
+    question: "Wie behandle ich Dateifehler in COBOL?"
+    category: de-paraphrase
+    source: ibm-cobol
+    product: cobol
+    title_regex: "Programming Guide"
+  - id: de-free-call-sub
+    question: "Wie rufe ich ein COBOL-Unterprogramm auf?"
+    category: de-paraphrase
+    source: ibm-cobol
+    product: cobol
+    title_regex: "Programming Guide"
+  - id: de-free-iebgener
+    question: "Wie kopiere ich ein Dataset mit IEBGENER?"
+    category: de-paraphrase
+    source: ibm-zos
+    product: zos
+    title_regex: "z/OS Basics"
+  - id: de-free-disp
+    question: "Was bedeutet der Parameter DISP in einem DD-Statement?"
+    category: de-paraphrase
+    source: ibm-zos
+    product: zos
+    title_regex: "z/OS Basics"
+  - id: de-free-catalog
+    question: "Wie katalogisiere ich ein Dataset?"
+    category: de-paraphrase
+    source: ibm-zos
+    product: zos
+    title_regex: "z/OS Basics"
+  - id: de-free-job
+    question: "Wie läuft ein Job in z/OS ab?"
+    category: de-paraphrase
+    source: ibm-zos
+    product: zos
+    title_regex: "z/OS Basics"
+  - id: de-free-sdsf
+    question: "Wie prüfe ich den Status eines Jobs mit SDSF?"
+    category: de-paraphrase
+    source: ibm-zos
+    product: zos
+    title_regex: "z/OS Basics"
+  - id: de-free-datasource
+    question: "Wie konfiguriere ich eine Datenbankverbindung?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    title_regex: "Data|SQL Databases"
+  - id: de-free-port
+    question: "Wie ändere ich den Port des eingebetteten Servers?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    title_regex: "Web|Servlet Web Applications"
+  - id: de-free-logging
+    question: "Wie aktiviere ich das Logging für ein Paket?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    title_regex: "Logging"
+  - id: de-free-testing
+    question: "Wie schreibe ich einen Integrationstest?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    title_regex: "Testing"
+  - id: de-free-properties
+    question: "Wie lese ich Konfigurationswerte aus einer Datei?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    title_regex: "Externalized Configuration"
+  - id: de-free-step
+    question: "Wie definiere ich einen Step?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    product: spring-batch
+    title_regex: "Configuring a Step"
+  - id: de-free-jobstart
+    question: "Wie starte ich einen Batch-Job?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    product: spring-batch
+    title_regex: "Configuring a Job|Running"
+  - id: de-free-flatfile
+    question: "Wie schreibe ich Daten in eine Datei?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    product: spring-batch
+    title_regex: "Item processing|FlatFile"
+  - id: de-free-rerun
+    question: "Wie verhindere ich, dass ein Job erneut läuft?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    product: spring-batch
+    title_regex: "Configuring a Job|JobRepository"
