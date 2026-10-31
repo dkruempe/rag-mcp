@@ -136,7 +136,10 @@ public class LoadTestRunner {
                 future.get();
             }
             long elapsedNanos = System.nanoTime() - startNanos;
-            int distinctQueries = (int) queries.stream().distinct().count();
+            // Count only the queries actually issued, not the whole file.
+            int distinctQueries = (int) java.util.stream.IntStream.range(0, searches)
+                    .mapToObj(index -> queries.get(index % queries.size()))
+                    .distinct().count();
             return new LoadTestReport(Instant.now(), clients, searches, distinctQueries, mode,
                     product, queryFile, WARMUP.size(), warmupNanos / 1_000_000, elapsedNanos,
                     errorCount.get(), List.copyOf(limit(errors)), embeddingAvailable,

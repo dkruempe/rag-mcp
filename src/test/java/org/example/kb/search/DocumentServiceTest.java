@@ -615,7 +615,7 @@ class DocumentServiceTest {
         assertThatThrownBy(() -> service.readForTool(1L, null, null, 90, 95, 2000, false))
                 .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
                 .hasMessageContaining("Line range L90-L95")
-                .hasMessageContaining("valid range is 1..22")
+                .hasMessageContaining("valid range is 10..22")
                 .satisfies(error -> assertThat(
                         ((DocumentService.LinesOutOfRangeException) error).maxLine())
                         .isEqualTo(22));
@@ -631,7 +631,7 @@ class DocumentServiceTest {
 
         assertThatThrownBy(() -> service.readForTool(1L, null, null, 1, 5, 2000, false))
                 .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
-                .hasMessageContaining("valid range is 1..12");
+                .hasMessageContaining("valid range is 10..12");
     }
 
     @Test
@@ -645,7 +645,7 @@ class DocumentServiceTest {
 
         assertThatThrownBy(() -> service.readForTool(1L, null, null, 13, 19, 2000, false))
                 .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
-                .hasMessageContaining("valid range is 1..22");
+                .hasMessageContaining("valid range is 10..22");
     }
 
     @Test

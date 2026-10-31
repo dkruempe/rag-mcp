@@ -509,16 +509,23 @@ public class KbToolCatalog {
                     String text = documentText(detail.get(), neighborsByDefault);
                     Map<String, Object> structured = documentStructured(detail.get());
                     if (hardBudget) {
-                        int limit = Math.max(0, maxTokens * 4);
-                        if (text.length() > limit) {
-                            text = text.substring(0, limit);
+                        // Clamp to the schema range before multiplying, then cut
+                        // both payloads: a budget that only bounds textContent
+                        // would still ship the full chunk bodies in structuredContent.
+                        long limit = (long) Math.max(100, Math.min(20_000, maxTokens)) * 4L;
+                        boolean cut = text.length() > limit;
+                        if (cut) {
+                            text = text.substring(0, (int) limit);
                         }
-                        String note = "NOTE: hard_budget=true cut the text at max_tokens * 4 "
-                                + "characters (" + limit + "); citations may be partial.";
-                        text = text + "\n" + note + "\n";
+                        stripChunkText(structured);
                         structured.put("hard_budget", true);
-                        structured.put("hard_budget_note", note);
-                        structured.put("truncated", true);
+                        structured.put("truncated", detail.get().truncated() || cut);
+                        if (cut) {
+                            String note = "NOTE: hard_budget=true cut the text at max_tokens * 4 "
+                                    + "characters (" + limit + "); citations may be partial.";
+                            text = text + "\n" + note + "\n";
+                            structured.put("hard_budget_note", note);
+                        }
                     }
                     return success(text, structured);
                 })
@@ -699,7 +706,7 @@ public class KbToolCatalog {
                 "start", error.requestedStart(), "end", error.requestedEnd()));
         details.put("max_line", error.maxLine());
         details.put("valid_line_range", error.maxLine() == 0 ? null
-                : Map.of("min", 1, "max", error.maxLine()));
+                : Map.of("min", error.minLine(), "max", error.maxLine()));
         return error("lines_out_of_range", error.getMessage(), details);
     }
 
@@ -1553,6 +1560,23 @@ public class KbToolCatalog {
             text.append("\n[chunk ").append(chunk.id()).append("] [L")
                     .append(chunk.lineStart()).append("-L").append(chunk.lineEnd()).append("]\n");
             text.append(chunk.text()).append("\n");
+        }
+    }
+
+    /**
+     * A hard budget must bound the whole response, not only the text block:
+     * drop the chunk bodies from the structured payload and keep the ids.
+     */
+    @SuppressWarnings("unchecked")
+    private static void stripChunkText(Map<String, Object> root) {
+        for (Object section : (List<Object>) root.getOrDefault("sections", List.of())) {
+            for (Object chunk : (List<Object>) ((Map<String, Object>) section)
+                    .getOrDefault("chunks", List.of())) {
+                ((Map<String, Object>) chunk).remove("text");
+            }
+        }
+        for (Object chunk : (List<Object>) root.getOrDefault("standalone_chunks", List.of())) {
+            ((Map<String, Object>) chunk).remove("text");
         }
     }
 

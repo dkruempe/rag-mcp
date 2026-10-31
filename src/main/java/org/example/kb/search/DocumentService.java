@@ -119,10 +119,11 @@ public class DocumentService {
     private void validateLineRange(long docId, int lineStart, int lineEnd) {
         List<ChunkRecord> chunkRecords = chunks.findByDocId(docId);
         int maxLine = chunkRecords.stream().mapToInt(ChunkRecord::lineEnd).max().orElse(0);
+        int minLine = chunkRecords.stream().mapToInt(ChunkRecord::lineStart).min().orElse(0);
         boolean intersects = chunkRecords.stream()
                 .anyMatch(chunk -> overlap(chunk, lineStart, lineEnd) > 0);
         if (maxLine == 0 || lineStart < 1 || lineEnd > maxLine || !intersects) {
-            throw new LinesOutOfRangeException(docId, lineStart, lineEnd, maxLine);
+            throw new LinesOutOfRangeException(docId, lineStart, lineEnd, minLine, maxLine);
         }
     }
 
@@ -572,20 +573,22 @@ public class DocumentService {
         private final long docId;
         private final int requestedStart;
         private final int requestedEnd;
+        private final int minLine;
         private final int maxLine;
 
         public LinesOutOfRangeException(long docId, int requestedStart, int requestedEnd,
-                int maxLine) {
+                int minLine, int maxLine) {
             super(maxLine == 0
                     ? "Line range L" + requestedStart + "-L" + requestedEnd
                             + " does not match document " + docId
                             + ": the document has no indexed lines"
                     : "Line range L" + requestedStart + "-L" + requestedEnd
                             + " does not match document " + docId
-                            + ": valid range is 1.." + maxLine);
+                            + ": valid range is " + minLine + ".." + maxLine);
             this.docId = docId;
             this.requestedStart = requestedStart;
             this.requestedEnd = requestedEnd;
+            this.minLine = minLine;
             this.maxLine = maxLine;
         }
 
@@ -599,6 +602,10 @@ public class DocumentService {
 
         public int requestedEnd() {
             return requestedEnd;
+        }
+
+        public int minLine() {
+            return minLine;
         }
 
         public int maxLine() {

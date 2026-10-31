@@ -392,9 +392,12 @@ zurückliefern können. Gemessen nach dem `ibm-zos`-Rescan: 0,81 → 1,00.
 Read-only-Messung des Suchkerns mit `--kb.mode=load-test`: mehrere Threads rufen den
 echten `SearchService` in-process auf (Top-8, Snippet-Budget 300, Default `hybrid`),
 Warmup 5 Queries, danach `kb.load.queries` Suchen verteilt auf `kb.load.clients`
-Threads. Der Modus nimmt den normalen Instanz-Lock, schreibt nichts außer
+Threads. Der Modus nimmt den normalen Instanz-Lock, schreibt
 `$KB_HOME/eval/load-test.md` und ändert keine Defaults, Thread-Zahlen oder
-Cache-Größen.
+Cache-Größen. Achtung: jeder Messaufruf läuft durch den echten `SearchService` und
+schreibt eine `query_log`-Zeile (plus 5 Warmup-Zeilen). Ein Lasttest verfälscht
+damit `query_count`, die Verdict-Füllrate und jede spätere `pi`-Stichprobe; für
+saubere Messungen ein separates `KB_HOME` verwenden.
 
 ```bash
 KB_HOME=/home/dominik/rag-mcp/data java -jar target/kb.jar \

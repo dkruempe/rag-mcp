@@ -180,9 +180,11 @@ erreichbar. `pages` im Suchtreffer ist die physische PDF-Seite.
 
 `kb_search` liefert `answerable`, `confidence` und `answerability_reason`
 (`no_match`, `identifier_match`, `confident`, `low_coverage`, `offset_exhausted`).
-Das Urteil bezieht sich immer auf die **gelieferte Seite**: Ist sie nur wegen
-`offset` leer, gilt `answerable=false`, `confidence=0` und der Hinweis „Offset is past
-the last hit; start at offset 0 or lower the offset." — nicht die Filter-Beratung. Das Signal nutzt bewusst
+Das Urteil ist eine Eigenschaft der **Query plus der Evidenz der ersten fünf
+erreichbaren Treffer**, unabhängig von `top_k` und `offset`. Nur eine Seite, die
+allein wegen `offset` leer ist, liefert `answerable=false`, `confidence=0` und den
+Hinweis „Offset is past the last hit; start at offset 0 or lower the offset." —
+nicht die Filter-Beratung. Das Signal nutzt bewusst
 keine Scores (BM25, RRF und Kosinus sind nicht vergleichbar), sondern die Abdeckung der
 Query-Inhaltstoken in `title + heading_path + snippet`:
 
@@ -289,7 +291,8 @@ Anker und den Doc-Cap.
 - **`expand`** (Default `true`): schaltet die Glossar-Expansion pro Aufruf ab, ohne den
   Server neu zu starten.
 - **Fehler** kommen strukturiert als `{code, message}` statt als Rohtext:
-  `invalid_query` (Lucene-Parsefehler), `invalid_argument`, `unknown_section`.
+  `invalid_query` (Lucene-Parsefehler), `invalid_argument`, `unknown_section`,
+  `unknown_document`, `unknown_chunk`, `lines_out_of_range`, `ambiguous_selector`.
 - **Unbekanntes Produkt:** `zero_hit_reason=unknown_product` plus Liste der bekannten
   Produkte; ein Tippfehler führt nicht mehr still zu null Treffern.
 - **Unbekannte Version:** `zero_hit_reason=unknown_version` plus die Versionen, die für das

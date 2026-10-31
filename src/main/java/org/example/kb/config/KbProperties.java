@@ -1255,7 +1255,7 @@ public class KbProperties {
         }
 
         public void setClients(int clients) {
-            this.clients = Math.max(1, clients);
+            this.clients = Math.max(1, Math.min(64, clients));
         }
 
         public int getQueries() {
@@ -1263,7 +1263,7 @@ public class KbProperties {
         }
 
         public void setQueries(int queries) {
-            this.queries = Math.max(1, queries);
+            this.queries = Math.max(1, Math.min(100_000, queries));
         }
 
         public String getMode() {

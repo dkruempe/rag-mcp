@@ -892,7 +892,7 @@ class KbToolCatalogContractTest {
     void getDocumentRejectsALineRangeBeyondTheEndInsteadOfFallingBackToTheStart() {
         when(documentService.readForTool(eq(42L), any(), isNull(), eq(999999), eq(1000000),
                 anyInt(), eq(true)))
-                .thenThrow(new DocumentService.LinesOutOfRangeException(42L, 999999, 1000000, 58));
+                .thenThrow(new DocumentService.LinesOutOfRangeException(42L, 999999, 1000000, 1, 58));
 
         McpSchema.CallToolResult result = call("kb_get_document",
                 Map.of("doc_id", 42, "lines", "L999999-L1000000"));
@@ -917,7 +917,7 @@ class KbToolCatalogContractTest {
     void getDocumentRejectsALineRangeBeforeTheStart() {
         when(documentService.readForTool(eq(42L), any(), isNull(), eq(1), eq(5),
                 anyInt(), eq(true)))
-                .thenThrow(new DocumentService.LinesOutOfRangeException(42L, 1, 5, 58));
+                .thenThrow(new DocumentService.LinesOutOfRangeException(42L, 1, 5, 10, 58));
 
         McpSchema.CallToolResult result = call("kb_get_document",
                 Map.of("doc_id", 42, "lines", "L1-L5"));
@@ -927,7 +927,7 @@ class KbToolCatalogContractTest {
         assertThat(structured).containsEntry("error", "lines_out_of_range")
                 .containsEntry("doc_id", 42L);
         assertThat(asMap(structured.get("valid_line_range")))
-                .containsEntry("min", 1)
+                .containsEntry("min", 10)
                 .containsEntry("max", 58);
     }
 
@@ -1002,6 +1002,24 @@ class KbToolCatalogContractTest {
                 .contains("citations may be partial");
         assertThat((String) structured.get("hard_budget_note"))
                 .contains("citations may be partial");
+    }
+
+    @Test
+    void getDocumentHardBudgetDoesNotClaimTruncationWhenNothingWasCut() {
+        when(documentService.readForTool(eq(42L), any(), eq(101L), isNull(), isNull(),
+                anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedReadWithText("short body")));
+
+        McpSchema.CallToolResult result = call("kb_get_document", Map.of(
+                "doc_id", 42, "chunk_id", 101, "max_tokens", 20000, "hard_budget", true));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("hard_budget", true)
+                .containsEntry("truncated", false)
+                .doesNotContainKey("hard_budget_note");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .doesNotContain("hard_budget=true cut");
     }
 
     @Test
