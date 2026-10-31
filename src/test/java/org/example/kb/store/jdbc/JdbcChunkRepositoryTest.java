@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 import org.example.kb.config.DatabaseBootstrap;
 import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
+import org.example.kb.store.ChunkRepository;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexedChunk;
@@ -85,6 +86,26 @@ class JdbcChunkRepositoryTest {
 
         assertThat(chunks.maxPageByDocId(docId)).isEqualTo(40);
         assertThat(chunks.maxPageByDocId(docId + 1)).isNull();
+    }
+
+    @Test
+    void lineBoundsReportsMinMaxAndOverlapWithoutLoadingTexts() {
+        chunks.insert(chunk(1, null, null));
+        chunks.insert(new ChunkRecord(0L, docId, sectionId, 2, "later", 3, "hash-2",
+                ChunkKind.PROSE, 20, 22, null, null));
+
+        ChunkRepository.LineBounds all = chunks.lineBounds(docId, 1, 30);
+        assertThat(all.minLine()).isEqualTo(10);
+        assertThat(all.maxLine()).isEqualTo(22);
+        assertThat(all.overlappingChunks()).isEqualTo(2);
+
+        assertThat(chunks.lineBounds(docId, 13, 19).overlappingChunks()).isZero();
+        assertThat(chunks.lineBounds(docId, 10, 12).overlappingChunks()).isEqualTo(1);
+
+        ChunkRepository.LineBounds empty = chunks.lineBounds(docId + 99, 1, 30);
+        assertThat(empty.minLine()).isZero();
+        assertThat(empty.maxLine()).isZero();
+        assertThat(empty.overlappingChunks()).isZero();
     }
 
     private ChunkRecord chunk(int ordinal, Integer pageFrom, Integer pageTo) {

@@ -2,6 +2,8 @@ package org.example.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +39,11 @@ class DocumentServiceTest {
         sections = mock(SectionRepository.class);
         chunks = mock(ChunkRepository.class);
         service = new DocumentService(documents, sections, chunks);
+    }
+
+    private void stubLineBounds(long docId, int min, int max, long overlaps) {
+        when(chunks.lineBounds(eq(docId), anyInt(), anyInt()))
+                .thenReturn(new ChunkRepository.LineBounds(min, max, overlaps));
     }
 
     @Test
@@ -611,6 +618,7 @@ class DocumentServiceTest {
 
         when(documents.findById(1L)).thenReturn(Optional.of(document));
         when(chunks.findByDocId(1L)).thenReturn(List.of(first, last));
+        stubLineBounds(1L, 10, 22, 0);
 
         assertThatThrownBy(() -> service.readForTool(1L, null, null, 90, 95, 2000, false))
                 .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
@@ -628,6 +636,7 @@ class DocumentServiceTest {
 
         when(documents.findById(1L)).thenReturn(Optional.of(document));
         when(chunks.findByDocId(1L)).thenReturn(List.of(first));
+        stubLineBounds(1L, 10, 12, 0);
 
         assertThatThrownBy(() -> service.readForTool(1L, null, null, 1, 5, 2000, false))
                 .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
@@ -642,6 +651,7 @@ class DocumentServiceTest {
 
         when(documents.findById(1L)).thenReturn(Optional.of(document));
         when(chunks.findByDocId(1L)).thenReturn(List.of(first, last));
+        stubLineBounds(1L, 10, 22, 0);
 
         assertThatThrownBy(() -> service.readForTool(1L, null, null, 13, 19, 2000, false))
                 .isInstanceOf(DocumentService.LinesOutOfRangeException.class)
@@ -658,6 +668,7 @@ class DocumentServiceTest {
         when(documents.findById(1L)).thenReturn(Optional.of(document));
         when(sections.findByDocId(1L)).thenReturn(List.of(section));
         when(chunks.findByDocId(1L)).thenReturn(List.of(small, best));
+        stubLineBounds(1L, 10, 30, 1);
 
         DocumentRead read = service.readForTool(1L, null, null, 18, 25, 2000, false)
                 .orElseThrow();

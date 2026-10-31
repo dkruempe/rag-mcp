@@ -67,12 +67,14 @@ public class LoadTestRunner {
 
     private final SearchService searchService;
     private final EmbeddingService embeddings;
+    private final org.example.kb.search.QueryExpander expander;
     private final KbProperties properties;
 
     public LoadTestRunner(SearchService searchService, EmbeddingService embeddings,
-            KbProperties properties) {
+            org.example.kb.search.QueryExpander expander, KbProperties properties) {
         this.searchService = searchService;
         this.embeddings = embeddings;
+        this.expander = expander;
         this.properties = properties;
     }
 
@@ -167,7 +169,9 @@ public class LoadTestRunner {
         long embeddingNanos = 0L;
         try {
             if (embeddingAvailable) {
-                embeddings.queryVector(query);
+                // SearchService embeds the expanded query; embed the same string
+                // or the cache misses and inference runs twice.
+                embeddings.queryVector(expander.expand(query, product));
                 embeddingNanos = System.nanoTime() - callStart;
             }
             searchService.search(request(query, mode, product));

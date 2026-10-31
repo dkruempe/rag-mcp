@@ -54,11 +54,12 @@ public final class DuplicateReport {
         out.append("- Scope: ACTIVE documents grouped by `LOWER(TRIM(title))`\n");
         out.append("- Duplicate groups: ").append(summary.groups()).append('\n');
         out.append("- Documents in groups: ").append(summary.documents()).append('\n');
-        out.append("- Identical-content pairs: ").append(summary.identicalPairs())
-                .append(" (first-chunk hash equal)\n");
+        out.append("- Identical-first-chunk pairs: ").append(summary.identicalPairs())
+                .append(" (first-chunk hash equal; not a whole-document claim)\n");
         out.append("- Different-content pairs: ").append(summary.differentPairs())
                 .append(" (first-chunk hash differs or is missing)\n");
-        out.append("\nRule: identical content hash -> keep the version-pinned document; "
+        out.append("\nRule: identical first-chunk hash -> likely the same text, verify before "
+                + "removing; "
                 + "different content -> keep the version-pinned one and drop the `main` one "
                 + "after review. Nothing is deleted or modified by this report.\n");
 
@@ -106,7 +107,7 @@ public final class DuplicateReport {
             }
         }
         if (different == 0) {
-            return "identical content (first-chunk hash equal)";
+            return "first chunk identical (not a whole-document claim)";
         }
         if (identical == 0) {
             return "different content (first-chunk hash differs or is missing)";

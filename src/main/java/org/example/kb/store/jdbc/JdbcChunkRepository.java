@@ -131,6 +131,32 @@ public class JdbcChunkRepository implements ChunkRepository {
     }
 
     @Override
+    public ChunkRepository.LineBounds lineBounds(long docId, int from, int to) {
+        // Two cheap aggregate queries instead of one portable scalar-subquery
+        // SELECT: Derby needs a FROM clause for that form, H2 does not.
+        return jdbc.sql("""
+                SELECT MIN(line_start) AS min_line, MAX(line_end) AS max_line
+                FROM chunk WHERE doc_id = :doc
+                """)
+                .param("doc", docId)
+                .query((rs, rowNum) -> {
+                    int min = rs.getInt("min_line");
+                    int max = rs.getInt("max_line");
+                    long overlaps = jdbc.sql("""
+                            SELECT COUNT(*) FROM chunk
+                            WHERE doc_id = :doc AND line_start <= :to AND line_end >= :from
+                            """)
+                            .param("doc", docId)
+                            .param("from", from)
+                            .param("to", to)
+                            .query(Long.class)
+                            .single();
+                    return new ChunkRepository.LineBounds(min, max, overlaps);
+                })
+                .single();
+    }
+
+    @Override
     public long countByDocId(long docId) {
         Long count = jdbc.sql("SELECT COUNT(*) FROM chunk WHERE doc_id = :docId")
                 .param("docId", docId)

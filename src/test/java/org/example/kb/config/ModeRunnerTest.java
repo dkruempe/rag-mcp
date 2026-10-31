@@ -201,7 +201,7 @@ class ModeRunnerTest {
         assertThat(report).exists();
         assertThat(Files.readString(report))
                 .contains("aot cache")
-                .contains("Identical-content pairs: 1");
+                .contains("Identical-first-chunk pairs: 1");
         verify(documents).findDuplicateTitleGroups();
     }
 

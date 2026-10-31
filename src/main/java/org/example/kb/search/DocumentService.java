@@ -117,13 +117,12 @@ public class DocumentService {
     }
 
     private void validateLineRange(long docId, int lineStart, int lineEnd) {
-        List<ChunkRecord> chunkRecords = chunks.findByDocId(docId);
-        int maxLine = chunkRecords.stream().mapToInt(ChunkRecord::lineEnd).max().orElse(0);
-        int minLine = chunkRecords.stream().mapToInt(ChunkRecord::lineStart).min().orElse(0);
-        boolean intersects = chunkRecords.stream()
-                .anyMatch(chunk -> overlap(chunk, lineStart, lineEnd) > 0);
-        if (maxLine == 0 || lineStart < 1 || lineEnd > maxLine || !intersects) {
-            throw new LinesOutOfRangeException(docId, lineStart, lineEnd, minLine, maxLine);
+        // Bounds only, no chunk bodies: the full read below still loads them once.
+        ChunkRepository.LineBounds bounds = chunks.lineBounds(docId, lineStart, lineEnd);
+        if (bounds.maxLine() == 0 || lineStart < 1 || lineEnd > bounds.maxLine()
+                || bounds.overlappingChunks() == 0) {
+            throw new LinesOutOfRangeException(docId, lineStart, lineEnd, bounds.minLine(),
+                    bounds.maxLine());
         }
     }
 

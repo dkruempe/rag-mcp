@@ -36,6 +36,11 @@ public class SearchService {
      * answer, or the call fails. A statistics failure must never fail the
      * search.
      */
+    /** First five reachable hits; feature extraction must not depend on the page. */
+    private static List<SearchHit> head(List<SearchHit> ranked) {
+        return ranked.subList(0, Math.min(5, ranked.size()));
+    }
+
     private TermStats termStats(boolean required, String... queries) {
         if (!required) {
             return TermStats.UNAVAILABLE;
@@ -213,16 +218,16 @@ public class SearchService {
                         v2 = expandedV2;
                     }
                 }
-                features = AnswerabilityFeatures.extract(request.query(), page, topHit, window,
-                        stats, outcome.vectorScores(), german);
+                features = AnswerabilityFeatures.extract(request.query(), head(ranked), topHit,
+                        window, stats, outcome.vectorScores(), german);
                 if (!expanded.equals(request.query())) {
                     // Retrieval ran on the expanded English query and the
                     // evidence is English, so the feature row is taken from that
                     // same query. The German flag still records the original
                     // phrasing. Choosing per-model would make training and
                     // serving disagree about which row was scored.
-                    features = AnswerabilityFeatures.extract(effective.query(), page, topHit,
-                            window, stats, outcome.vectorScores(), german);
+                    features = AnswerabilityFeatures.extract(effective.query(), head(ranked),
+                            topHit, window, stats, outcome.vectorScores(), german);
                 }
             }
             if ("calibrated".equals(rule)) {

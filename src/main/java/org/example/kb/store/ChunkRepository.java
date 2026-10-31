@@ -21,6 +21,17 @@ public interface ChunkRepository {
     long countByDocId(long docId);
 
     /**
+     * Line bounds of a document plus the number of chunks that overlap the given
+     * range. One query, no row bodies: the MCP line-selector validation must not
+     * load every chunk text just to compute min/max.
+     */
+    LineBounds lineBounds(long docId, int from, int to);
+
+    /** {@code minLine}/{@code maxLine} are 0 when the document has no chunks. */
+    record LineBounds(int minLine, int maxLine, long overlappingChunks) {
+    }
+
+    /**
      * Highest page number recorded for a document, i.e.
      * {@code MAX(COALESCE(page_to, page_from))}, or {@code null} when the
      * document has no page metadata. The PDF viewer uses this to bound page
