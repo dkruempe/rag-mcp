@@ -156,7 +156,10 @@ public class SearchService {
         // The verdict is a property of the query and the reachable evidence, not
         // of the requested page: the gate always reads the full-text evidence of
         // the reachable order's head (ranks 1-5), so offset and top_k cannot
-        // change answerable/confidence. Only hits and paging come from `page`.
+        // change the rule-based gates (v1/v2/mixed). The calibrated gate still
+        // extracts cosine/tau from `page`, so it remains page-dependent until
+        // its features are fed from the head as well. Only hits and paging come
+        // from `page`.
         SearchOutcome.Evidence evidence = outcome.evidence();
         TermStats stats = termStats(explain || needsStatistics(),
                 request.query(), effective.query());
