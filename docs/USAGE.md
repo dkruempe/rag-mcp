@@ -407,6 +407,7 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 | `retry-failed` | `--kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING` |
 | `preflight` | `--kb.mode=preflight --kb.source=<name> [--kb.limit=5]` | read-only Discovery/Fetch/Parse/Chunk |
 | `preview` | `--kb.mode=preview --kb.source=<name> [--kb.preview-chunks=3]` | Preflight plus Chunk-Vorschau |
+| `duplicate-report` | `--kb.mode=duplicate-report` | ACTIVE-Dokumente nach Titel gruppieren, `${kb.home}/eval/duplicate-report.md` schreiben; read-only |
 | `init` | `--kb.mode=init [--kb.home=<dir>]` | Layout, YAML, Demo-Korpus |
 | `connect` | `--kb.mode=connect` | Client-Snippets drucken |
 | `probe` | `--kb.mode=probe` | Health per HTTP prüfen |

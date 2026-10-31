@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.DocumentSummary;
+import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.domain.SourceSummary;
 
 public interface DocumentRepository {
@@ -118,6 +119,15 @@ public interface DocumentRepository {
      * version filter could have matched.
      */
     List<String> findVersionsByProduct(String product);
+
+    /**
+     * ACTIVE documents grouped by normalised title ({@code LOWER(TRIM(title))}).
+     * Only groups with more than one document are returned. Each row carries the
+     * owning source name, the pinned version, the URI, the stored chunk count and
+     * the hash of the first chunk (ordinal order), so a caller can tell a
+     * cross-source copy from a divergent page without reading chunk text.
+     */
+    List<DuplicateTitleGroup> findDuplicateTitleGroups();
 
     /**
      * Chunk count per source ({@code chunk JOIN document GROUP BY source_id}).

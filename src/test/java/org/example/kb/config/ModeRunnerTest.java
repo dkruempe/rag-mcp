@@ -10,10 +10,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.kb.domain.DuplicateDocument;
+import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalRunner;
@@ -30,6 +34,7 @@ import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SkippedItemRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
@@ -151,6 +156,27 @@ class ModeRunnerTest {
 
         verify(maintenance).pruneEmbeddingCache();
         verify(textLint).scan(3, 50_000);
+    }
+
+    @Test
+    void duplicateReportWritesUnderHomeAndReturnsZero(@TempDir Path tempDir) throws Exception {
+        properties.setHome(tempDir.toString());
+        when(documents.findDuplicateTitleGroups()).thenReturn(List.of(
+                new DuplicateTitleGroup("aot cache", List.of(
+                        new DuplicateDocument(50L, "AOT Cache", "spring-boot-docs", "4.0",
+                                "file:/docs/aot-cache", 12L, "same"),
+                        new DuplicateDocument(414L, "AOT Cache", "spring-boot-howto", "4.0",
+                                "file:/docs/aot-cache-howto", 9L, "same")))));
+
+        int exit = runner.run("duplicate-report");
+
+        assertThat(exit).isZero();
+        Path report = tempDir.resolve("eval/duplicate-report.md");
+        assertThat(report).exists();
+        assertThat(Files.readString(report))
+                .contains("aot cache")
+                .contains("Identical-content pairs: 1");
+        verify(documents).findDuplicateTitleGroups();
     }
 
     private static PreflightReport reportWithoutCandidates() {
