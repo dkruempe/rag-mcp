@@ -71,11 +71,11 @@ kb:
     # have zero lexical overlap with every passage, which would empty the vector
     # branch. Rank-neutral on all eval sets when set to 1.
     min-lexical-overlap: 0
-    # Answerability gate v2: IDF-weighted coverage plus a hard identifier
-    # constraint (an identifier-shaped query whose identifier is absent from the
-    # evidence is unanswerable). Off until the negative probe set meets the
-    # false-positive target; set KB_SEARCH_ANSWERABILITY_V2=true to enable.
-    answerability-rule: ${KB_SEARCH_ANSWERABILITY_RULE:v1}
+    # Answerability gate: v1 (unweighted coverage), v2 (IDF + hard identifier
+    # constraint), mixed (v1 for prose, v2's identifier rules only for
+    # identifier-shaped questions) or calibrated (fitted probability).
+    # Default v1: the stricter gates lose real German/COBOL questions.
+    answerability-rule: ${KB_SEARCH_ANSWERABILITY_RULE:mixed}
     answerability-v2: ${KB_SEARCH_ANSWERABILITY_V2:false}
     snippet-tokens: 300
     identifier-boost: true

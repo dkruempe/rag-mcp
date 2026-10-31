@@ -98,7 +98,8 @@ public class SearchService {
     public SearchExplanation explain(SearchRequest original) {
         Execution execution = execute(original, true);
         return new SearchExplanation(execution.result(), execution.v1(), execution.v2(),
-                execution.features(), execution.calibratedProbability(), execution.method());
+                execution.mixed(), execution.features(), execution.calibratedProbability(),
+                execution.method());
     }
 
     private Execution execute(SearchRequest original, boolean explain) {
@@ -158,6 +159,7 @@ public class SearchService {
 
         Answerability.Verdict v1 = Answerability.offsetExhausted();
         Answerability.Verdict v2 = null;
+        Answerability.Verdict mixed = null;
         AnswerabilityFeatures features = null;
         Double calibratedProbability = null;
         String method = Answerability.METHOD_V1;
@@ -184,6 +186,14 @@ public class SearchService {
                         effective.query(), page, topHit, window, expandedThreshold);
                 if (expandedVerdict.confidence() > v1.confidence()) {
                     v1 = expandedVerdict;
+                }
+            }
+            mixed = answerability.evaluateMixed(request.query(), page, topHit, window);
+            if (!expanded.equals(request.query())) {
+                Answerability.Verdict expandedMixed = answerability.evaluateMixed(
+                        effective.query(), page, topHit, window, expandedThreshold);
+                if (expandedMixed.confidence() > mixed.confidence()) {
+                    mixed = expandedMixed;
                 }
             }
             String rule = properties.getSearch().effectiveAnswerabilityRule();
@@ -227,6 +237,9 @@ public class SearchService {
             } else if ("v2".equals(rule) && v2 != null) {
                 verdict = v2;
                 method = Answerability.METHOD_V2;
+            } else if ("mixed".equals(rule) && mixed != null) {
+                verdict = mixed;
+                method = Answerability.METHOD_MIXED;
             } else {
                 verdict = v1;
             }
@@ -260,7 +273,7 @@ public class SearchService {
                 verdict.answerable(),
                 verdict.reason(),
                 method);
-        return new Execution(result, v1, v2, features, calibratedProbability, method);
+        return new Execution(result, v1, v2, mixed, features, calibratedProbability, method);
     }
 
     private boolean needsStatistics() {
@@ -295,7 +308,8 @@ public class SearchService {
     }
 
     private record Execution(SearchResult result, Answerability.Verdict v1,
-            Answerability.Verdict v2, AnswerabilityFeatures features,
+            Answerability.Verdict v2, Answerability.Verdict mixed,
+            AnswerabilityFeatures features,
             Double calibratedProbability, String method) {
     }
 
@@ -305,14 +319,15 @@ public class SearchService {
      * {@code v1} is always present.
      */
     public record SearchExplanation(SearchResult result, Answerability.Verdict v1,
-            Answerability.Verdict v2, AnswerabilityFeatures features,
+            Answerability.Verdict v2, Answerability.Verdict mixed,
+            AnswerabilityFeatures features,
             Double calibratedProbability, String method) {
 
         /** Explanations for callers that only have a result (tests, replay). */
         public static SearchExplanation of(SearchResult result) {
             Answerability.Verdict v1 = new Answerability.Verdict(result.answerable(),
                     result.confidence(), 0.0, 0.0, false, result.answerabilityReason());
-            return new SearchExplanation(result, v1, null, null, null,
+            return new SearchExplanation(result, v1, null, null, null, null,
                     result.answerabilityMethod());
         }
     }

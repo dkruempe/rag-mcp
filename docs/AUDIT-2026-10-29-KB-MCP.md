@@ -334,3 +334,31 @@ ranking on this data (selected on the same OOF rows, so optimistic). It is still
   uncertainty, so a conformal quantile would add a coverage guarantee without
   moving the operating point. More labels (Spring Batch gold questions, German
   near-misses) and cost-sensitive feature selection are the next lever.
+
+## P1b — mixed gate (2026-10-31)
+
+The strict v2 gate met the false-positive target but lost real questions: the
+false negatives were almost entirely German and COBOL prose (`cics-de-*`,
+`cobol-de-*`, `cobol-nat-*`), while the false positives were almost entirely
+identifier-shaped (`nm-sb-*`, `nm-cics-*`). Tightening prose coverage therefore
+paid in the wrong currency.
+
+`term_coverage_mixed` applies v1 coverage to prose and v2's hard identifier and
+phrase rules only to identifier-shaped questions. Paired run, 162 IBM gold
+questions and 300 verified negatives:
+
+| Gate | TP | FP | FN | TN | FPR | TPR | Precision |
+|---|---|---|---|---|---|---|---|
+| v1 | 146 | 83 | 14 | 217 | 27.7 % | 91.3 % | 63.8 % |
+| **mixed** | **144** | **32** | **16** | **268** | **10.7 %** | **90.0 %** | **81.8 %** |
+| v2 | 120 | 15 | 40 | 285 | 5.0 % | 75.0 % | 88.9 % |
+| calibrated | 65 | 2 | 95 | 298 | 0.7 % | 40.6 % | 97.0 % |
+
+Mixed removes 51 of v1's 83 false positives for 2 additional false negatives.
+It dominates v1 for any cost ratio above ~0.2:1, so it is now the default
+(`kb.search.answerability-rule=mixed`). v2 and calibrated stay selectable for
+deployments that prefer precision over recall.
+
+Not addressed: prose false positives remain (32), because unweighted coverage
+cannot tell a plausible-sounding foreign question from a real one. That is the
+labelled-traffic work in `docs/PLAN-ANSWERABILITY-2026-10-30.md`.

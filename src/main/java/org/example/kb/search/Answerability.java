@@ -38,6 +38,13 @@ public final class Answerability {
     public static final String METHOD_V2 = "term_coverage_v2";
 
     /**
+     * Value of {@code answerability_method} when the mixed gate answers: v1
+     * coverage for prose, hard identifier/phrase rules for identifier-shaped
+     * questions.
+     */
+    public static final String METHOD_MIXED = "term_coverage_mixed";
+
+    /**
      * Threshold for questions phrased in German. The corpus is English, so a
      * correct passage necessarily covers fewer question words; using the
      * English threshold would flag almost every German question. Measured
@@ -300,6 +307,45 @@ public final class Answerability {
         }
         return new Verdict(answerable, confidence, coverageTop1, coverageTop5,
                 v1.identifierAnchored(), reason);
+    }
+
+    /**
+     * Mixed gate: v1 coverage for prose, v2's hard identifier/phrase rules only
+     * for identifier-shaped questions.
+     *
+     * <p>Rationale: the false positives live where a question names an entity
+     * the corpus does not have; tightening prose coverage instead only loses
+     * real German and COBOL questions, which have no rare English token.
+     */
+    public Verdict evaluateMixed(String query, List<SearchHit> hits, String topHitText,
+            String windowText) {
+        return evaluateMixed(query, hits, topHitText, windowText, effectiveThreshold(query));
+    }
+
+    public Verdict evaluateMixed(String query, List<SearchHit> hits, String topHitText,
+            String windowText, double thresholdOverride) {
+        Verdict v1 = evaluate(query, hits, topHitText, windowText, thresholdOverride);
+        if (hits == null || hits.isEmpty()) {
+            return v1;
+        }
+        String top1 = topHitText != null
+                ? topHitText.toLowerCase(Locale.ROOT)
+                : haystack(hits.get(0));
+        String window = windowText != null
+                ? windowText.toLowerCase(Locale.ROOT)
+                : windowHaystack(hits);
+        Set<String> identifiers = IdentifierExtractor.extractQuery(query);
+        if (!identifiers.isEmpty() && identifiers.stream()
+                .noneMatch(identifier -> top1.contains(identifier)
+                        || window.contains(identifier))) {
+            return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+        }
+        List<String> run = uppercaseRun(query);
+        if (identifiers.isEmpty() && run.size() >= 2
+                && !containsPhrase(top1, run) && !containsPhrase(window, run)) {
+            return verdict(false, 0.0, 0.0, 0.0, false, REASON_IDENTIFIER_ABSENT);
+        }
+        return v1;
     }
 
     /** Maximal run of at least two consecutive all-caps words, in query order. */

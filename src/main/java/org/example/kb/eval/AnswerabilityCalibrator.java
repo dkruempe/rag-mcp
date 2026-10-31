@@ -303,6 +303,7 @@ public final class AnswerabilityCalibrator {
         boolean[] labels = new boolean[n];
         boolean[] v1 = new boolean[n];
         boolean[] v2 = new boolean[n];
+        boolean[] mixed = new boolean[n];
         boolean[] calibrated = new boolean[n];
         double[] v1Scores = new double[n];
         double[] v2Scores = new double[n];
@@ -311,6 +312,7 @@ public final class AnswerabilityCalibrator {
             labels[i] = sample.positive();
             v1[i] = sample.v1Answerable();
             v2[i] = sample.v2Answerable();
+            mixed[i] = sample.mixedAnswerable();
             v1Scores[i] = sample.v1() == null ? 0.0 : sample.v1().confidence();
             v2Scores[i] = sample.v2() == null ? v1Scores[i] : sample.v2().confidence();
             if (calibratedProbabilities != null && i < calibratedProbabilities.length) {
@@ -320,6 +322,7 @@ public final class AnswerabilityCalibrator {
         List<RuleMetrics> metrics = new ArrayList<>();
         metrics.add(RuleMetrics.of("v1", labels, v1, v1Scores));
         metrics.add(RuleMetrics.of("v2", labels, v2, v2Scores));
+        metrics.add(RuleMetrics.of("mixed", labels, mixed, v1Scores));
         if (calibratedProbabilities != null) {
             metrics.add(RuleMetrics.of("calibrated", labels, calibrated, calibratedProbabilities));
         }

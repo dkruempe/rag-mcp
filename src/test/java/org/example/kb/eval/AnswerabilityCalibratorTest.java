@@ -37,7 +37,7 @@ class AnswerabilityCalibratorTest {
                 AnswerabilityCalibrator.pairedMetrics(training.samples(),
                         training.outOfFoldProbabilities(), training.model().threshold());
         assertThat(paired).extracting(AnswerabilityCalibrator.RuleMetrics::rule)
-                .containsExactly("v1", "v2", "calibrated");
+                .containsExactly("v1", "v2", "mixed", "calibrated");
     }
 
     @Test
@@ -96,7 +96,7 @@ class AnswerabilityCalibratorTest {
         AnswerabilityFeatures features = new AnswerabilityFeatures(
                 coverage, coverage, coverage > 0.5 ? 1.0 : 0.0, cosine,
                 positive ? 0.8 : 0.2, 0.0, 0.0, 6.0);
-        return new AnswerabilitySample(id, positive, v1, v2, features);
+        return new AnswerabilitySample(id, positive, v1, v2, v1, features);
     }
 
     @Test

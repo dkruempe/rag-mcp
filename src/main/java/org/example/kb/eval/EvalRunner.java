@@ -178,7 +178,8 @@ public class EvalRunner {
             if (rank > 0) {
                 positivesWithHit++;
                 positiveSamples.add(new AnswerabilitySample(question.id(), true,
-                        explanation.v1(), explanation.v2(), explanation.features()));
+                        explanation.v1(), explanation.v2(), explanation.mixed(),
+                        explanation.features()));
                 if (result.answerable()) {
                     positiveHitsAnswerable++;
                 } else {
@@ -312,7 +313,8 @@ public class EvalRunner {
                 rejected++;
             }
             negatives.add(new AnswerabilitySample(probe.id(), false,
-                    explanation.v1(), explanation.v2(), explanation.features()));
+                    explanation.v1(), explanation.v2(), explanation.mixed(),
+                    explanation.features()));
         }
         lastNegativeSamples = java.util.List.copyOf(negatives);
         List<AnswerabilitySample> samples = new ArrayList<>(lastPositiveSamples);

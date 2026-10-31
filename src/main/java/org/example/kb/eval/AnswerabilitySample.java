@@ -17,6 +17,7 @@ public record AnswerabilitySample(
         boolean positive,
         Answerability.Verdict v1,
         Answerability.Verdict v2,
+        Answerability.Verdict mixed,
         AnswerabilityFeatures features) {
 
     public boolean hasFeatures() {
@@ -29,5 +30,9 @@ public record AnswerabilitySample(
 
     public boolean v2Answerable() {
         return v2 != null ? v2.answerable() : v1Answerable();
+    }
+
+    public boolean mixedAnswerable() {
+        return mixed != null ? mixed.answerable() : v1Answerable();
     }
 }

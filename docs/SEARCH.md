@@ -909,3 +909,11 @@ Der volle Bericht landet unter `$KB_HOME/eval/rerank-formats.md` (nicht im Repo)
 Grenzen: p95 ist die reine Scoring-Stufe ohne Retrieval; Top-20-Rerank ist keine
 Produktionseinstellung und dient nur der Frage, ob ein besseres Eingabeformat die
 Kandidatenliste insgesamt verbessert.
+
+### Mixed-Gate (Default seit 2026-10-31)
+
+`kb.search.answerability-rule=mixed`: v1-Coverage für Prosa, v2-Identifier- und
+Phrasenregeln nur für identifier-förmige Fragen. Paired-Messung (162 IBM + 300
+Sonden): v1 27,7 %/91,3 %, **mixed 10,7 %/90,0 %**, v2 5,0 %/75,0 %,
+calibrated 0,7 %/40,6 % (FPR/TPR). Mixed entfernt 51 der 83 v1-False-Positives
+für 2 zusätzliche False-Negatives und ist damit Default.

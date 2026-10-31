@@ -354,7 +354,7 @@ public class KbProperties {
          * {@code eval/answerability-model.properties}). Every mode falls back
          * to v1 when its required statistics or model file are unavailable.
          */
-        private String answerabilityRule = "v1";
+        private String answerabilityRule = "mixed";
         /**
          * Legacy switch for the v2 gate. Kept so existing configuration keeps
          * working; {@code true} selects v2 only when
@@ -501,9 +501,10 @@ public class KbProperties {
          */
         public String effectiveAnswerabilityRule() {
             String rule = answerabilityRule == null || answerabilityRule.isBlank()
-                    ? "v1"
+                    ? "mixed"
                     : answerabilityRule.strip().toLowerCase(java.util.Locale.ROOT);
-            if (!"v1".equals(rule) && !"v2".equals(rule) && !"calibrated".equals(rule)) {
+            if (!"v1".equals(rule) && !"v2".equals(rule) && !"mixed".equals(rule)
+                    && !"calibrated".equals(rule)) {
                 return "v1";
             }
             if ("v1".equals(rule) && answerabilityV2) {

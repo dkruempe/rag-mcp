@@ -434,6 +434,43 @@ class AnswerabilityTest {
     }
 
     @Test
+    void mixedRejectsAnIdentifierShapedCommandThatDoesNotExist() {
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: RACF Security Guide",
+                "CICS > Security", "EXEC CICS SYNCPOINT commits the unit of work."));
+        Answerability.Verdict verdict = GATE.evaluateMixed(
+                "How do I issue EXEC CICS COMMIT?", hits, null, null);
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_IDENTIFIER_ABSENT);
+    }
+
+    @Test
+    void mixedKeepsProseThatV2WouldRejectForAMissingRareToken() {
+        // v2 requires a rare query token to be present; mixed falls back to v1
+        // coverage for prose, which is what keeps German and COBOL questions.
+        List<SearchHit> hits = List.of(hit(1L, "Db2 V11.5: Performance Tuning",
+                "Db2 > Connections",
+                "Configure the connection pool sizing for concurrent users."));
+        java.util.Map<String, Integer> df = java.util.Map.of(
+                "hikaricp", 4, "connection", 900, "pool", 850, "configure", 700);
+        Answerability.Verdict v2 = GATE.evaluateRanked(
+                "How do I configure a hikaricp connection pool?", hits, null, null,
+                stats(1000, df));
+        Answerability.Verdict mixed = GATE.evaluateMixed(
+                "How do I configure a hikaricp connection pool?", hits, null, null);
+        assertThat(v2.answerable()).isFalse();
+        assertThat(mixed.answerable()).isTrue();
+    }
+
+    @Test
+    void mixedAcceptsTheCommandWhenTheExactPhraseIsPresent() {
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: Developing CICS Applications",
+                "CICS > Commands",
+                "EXEC CICS LINK PROGRAM(SUBPROG) passes control to another program."));
+        assertThat(GATE.evaluateMixed("How do I use EXEC CICS LINK?", hits, null, null)
+                .answerable()).isTrue();
+    }
+
+    @Test
     void v2FallsBackToV1WithoutStatistics() {
         List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: RACF Security Guide",
                 "CICS > Security", "EXEC CICS SYNCPOINT commits the unit of work."));
