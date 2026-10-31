@@ -189,3 +189,12 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'zeitüberschreitung',
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'berechtigung', 'authorization', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='berechtigung' AND term_en='authorization' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'zeile', 'row', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='zeile' AND term_en='row' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'datensatz', 'record', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='datensatz' AND term_en='record' AND product IS NULL);
+
+-- 2026-10-31: German retrieval gaps found by a live audit.
+-- "Pufferpool" was not expanded at all; "Programm ... aufrufen" lost its verb,
+-- so the JCL question never reached EXEC PGM.
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'pufferpool', 'buffer pool', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='pufferpool' AND term_en='buffer pool' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'puffer', 'buffer', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='puffer' AND term_en='buffer' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'aufrufen', 'call', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='aufrufen' AND term_en='call' AND product IS NULL);
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'rufe', 'call', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='rufe' AND term_en='call' AND product='zos');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'programm aufrufen', 'call program', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='programm aufrufen' AND term_en='call program' AND product='zos');
