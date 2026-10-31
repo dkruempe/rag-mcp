@@ -18,6 +18,8 @@ import org.example.kb.ingest.preflight.PreflightService;
 import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.BackupService;
+import org.example.kb.ops.LoadTestReport;
+import org.example.kb.ops.LoadTestRunner;
 import org.example.kb.ops.SnapshotService;
 import org.example.kb.ops.SuspiciousTextLint;
 import org.example.kb.progress.BatchProgressServer;
@@ -35,7 +37,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Dispatch for
- * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|stdio|status|doctor|retry-failed|preflight|preview}.
+ * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|load-test|stdio|status|doctor|retry-failed|preflight|preview}.
  * Web mode (serve) never enters this class.
  */
 @Component
@@ -59,6 +61,7 @@ public class ModeRunner {
     private final PreflightService preflight;
     private final BatchProgressServer progressServer;
     private final SuspiciousTextLint textLint;
+    private final LoadTestRunner loadTest;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
@@ -69,7 +72,7 @@ public class ModeRunner {
             SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
             PreflightService preflight, BatchProgressServer progressServer,
-            SuspiciousTextLint textLint) {
+            SuspiciousTextLint textLint, LoadTestRunner loadTest) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.properties = properties;
@@ -86,6 +89,7 @@ public class ModeRunner {
         this.preflight = preflight;
         this.progressServer = progressServer;
         this.textLint = textLint;
+        this.loadTest = loadTest;
     }
 
     public int run(String mode) {
@@ -103,6 +107,7 @@ public class ModeRunner {
                 case "retry-failed" -> runRetryFailed();
                 case "preflight" -> runPreflight(false);
                 case "preview" -> runPreflight(true);
+                case "load-test" -> runLoadTest();
                 // KbApplication dispatches these before Spring so they work while a
                 // serve process holds the lock; the cases keep the mode contract in
                 // one place and serve direct callers/tests.
@@ -154,6 +159,17 @@ public class ModeRunner {
             System.out.println(mode + ": error: " + e.getMessage());
             return 1;
         }
+    }
+
+    /**
+     * Read-only capacity probe. Writes {@code $KB_HOME/eval/load-test.md} and
+     * prints one summary line; the exit code reports only whether any call
+     * failed, not whether the numbers are good.
+     */
+    private int runLoadTest() throws Exception {
+        LoadTestReport report = loadTest.runAndWrite();
+        System.out.println(report.summaryLine());
+        return report.errors() > 0 ? 1 : 0;
     }
 
     private int runPiSample() throws Exception {

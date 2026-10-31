@@ -386,3 +386,55 @@ Segment-Merge im Vektorfeld. Der Probe sampelt deshalb **nur Live-Dokumente**
 (`LiveDocs`-Prüfung pro Leaf). Ohne diesen Filter meldet ein frisch rescanter
 Index fälschlich ~0,81 statt 0,99, weil gelöschte Chunks sich selbst nie
 zurückliefern können. Gemessen nach dem `ibm-zos`-Rescan: 0,81 → 1,00.
+
+## Kapazität
+
+Read-only-Messung des Suchkerns mit `--kb.mode=load-test`: mehrere Threads rufen den
+echten `SearchService` in-process auf (Top-8, Snippet-Budget 300, Default `hybrid`),
+Warmup 5 Queries, danach `kb.load.queries` Suchen verteilt auf `kb.load.clients`
+Threads. Der Modus nimmt den normalen Instanz-Lock, schreibt nichts außer
+`$KB_HOME/eval/load-test.md` und ändert keine Defaults, Thread-Zahlen oder
+Cache-Größen.
+
+```bash
+KB_HOME=/home/dominik/rag-mcp/data java -jar target/kb.jar \
+  --kb.mode=load-test --kb.load.clients=8 --kb.load.queries=40
+```
+
+Messung 2026-10-31, IBM-Korpus im Dev-Datenverzeichnis (`multilingual-e5-base`,
+ONNX-Threads 2, Query-Cache 256, 4-Kern-Host). Drei Läufe je Variante; angegeben ist
+der Median, in Klammern die Spanne.
+
+| Lauf | verschiedene Fragen | qps | p50 | p95 | p99 | Fehler | Embedding-Anteil |
+|---|---|---|---|---|---|---|---|
+| Default-Liste (8 Fragen, zyklisch) | 8 | **51,8** (48,7–53,8) | 79 ms (79–90) | 337 ms (320–344) | 400 ms (371–415) | 0 | 20–24 % |
+| 40 IBM-Goldfragen (`--kb.load.query-file`) | 40 | **25,7** (23,8–32,6) | 268 ms (215–302) | 503 ms (382–520) | 528 ms (423–569) | 0 | 48–51 % |
+
+Der Einzellauf des Befehls oben (letzter Lauf) ergab 50,57 qps, p50 86 ms, p95 342 ms,
+p99 365 ms, 0 Fehler, Embedding-Anteil 21 %. Rohbericht:
+`$KB_HOME/eval/load-test.md` (jeder Lauf überschreibt ihn).
+
+### Interpretation
+
+- **Der Audit-Wert ist in-process nicht reproduzierbar.** Die Beobachtung von außen
+  (8 parallele MCP-Aufrufe, Wand 2,9 s, p95 2,5–2,9 s, ~2,7 qps) steht 24–33 qps
+  (kalt) bzw. 49–54 qps (warm) und p95 ≤ 0,52 s im Suchkern gegenüber.
+- **Kein einzelner Engpass.** Bei 40 verschiedenen Fragen teilt sich die Zeit etwa
+  hälftig: Query-Embedding (ONNX) 48–51 %, Rest (Lucene, Answerability, Query-Log)
+  49–52 %. Weder ONNX noch Lucene dominiert allein.
+- **Wiederholte Fragen sind billiger.** Der 256er-Query-Vektor-Cache senkt den
+  Embedding-Anteil auf 20–24 % und verdoppelt den Durchsatz (25,7 → 51,8 qps).
+  Kalte Inferenz kostet, ist aber nicht die einzige Ursache.
+- **Die Lücke liegt außerhalb von `SearchService`.** Der Load-Test misst weder
+  MCP-JSON-Rendering noch Highlight-/Snippet-Aufbau noch HTTP. Der nächste Schritt
+  wäre die Messung dieser Schicht, nicht eine Optimierung des Suchkerns.
+
+### Grenze
+
+- Belastbare Aussage: **8 gleichzeitige Clients, ~26 qps kalt / ~52 qps warm,
+  p95 ≤ 0,52 s, 0 Fehler** auf diesem Host. Das ist die gemessene Kapazität des
+  Suchkerns, keine Zusage für den MCP-Pfad.
+- Oberhalb von 8 Clients und für den MCP-/HTTP-Pfad gibt es keine Messung; eine
+  Warteschlange mit 503 ist nicht implementiert.
+- Für kalte Messungen eine Query-Datei mit mindestens so vielen verschiedenen Fragen
+  wie Suchen verwenden (`--kb.load.query-file`); sonst greift der Query-Cache.

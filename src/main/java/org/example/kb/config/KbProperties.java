@@ -29,6 +29,7 @@ public class KbProperties {
     private Mcp mcp = new Mcp();
     private Admin admin = new Admin();
     private Eval eval = new Eval();
+    private Load load = new Load();
     private Preflight preflight = new Preflight();
     private Progress progress = new Progress();
     private Doctor doctor = new Doctor();
@@ -161,6 +162,14 @@ public class KbProperties {
 
     public void setEval(Eval eval) {
         this.eval = eval;
+    }
+
+    public Load getLoad() {
+        return load;
+    }
+
+    public void setLoad(Load load) {
+        this.load = load;
     }
 
     public Preflight getPreflight() {
@@ -1226,6 +1235,59 @@ public class KbProperties {
 
         public void setIgnoreProduct(boolean ignoreProduct) {
             this.ignoreProduct = ignoreProduct;
+        }
+    }
+
+    /**
+     * Parameters of the read-only capacity probe
+     * ({@code --kb.mode=load-test}). {@code queries} is the total number of
+     * searches across all client threads, distributed round-robin.
+     */
+    public static class Load {
+        private int clients = 8;
+        private int queries = 40;
+        private String mode = "hybrid";
+        private String product;
+        private String queryFile;
+
+        public int getClients() {
+            return clients;
+        }
+
+        public void setClients(int clients) {
+            this.clients = Math.max(1, clients);
+        }
+
+        public int getQueries() {
+            return queries;
+        }
+
+        public void setQueries(int queries) {
+            this.queries = Math.max(1, queries);
+        }
+
+        public String getMode() {
+            return mode;
+        }
+
+        public void setMode(String mode) {
+            this.mode = mode;
+        }
+
+        public String getProduct() {
+            return product;
+        }
+
+        public void setProduct(String product) {
+            this.product = product;
+        }
+
+        public String getQueryFile() {
+            return queryFile;
+        }
+
+        public void setQueryFile(String queryFile) {
+            this.queryFile = queryFile;
         }
     }
 

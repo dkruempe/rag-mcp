@@ -201,6 +201,17 @@ kb:
     pi-samples: ${KB_PI_SAMPLES:500}
     pi-seed: ${KB_PI_SEED:42}
     # output-dir defaults to ${kb.home}/eval
+  # Read-only capacity probe (--kb.mode=load-test). Runs the real SearchService
+  # in-process and writes ${kb.home}/eval/load-test.md. `queries` is the total
+  # number of searches across all client threads.
+  load:
+    clients: ${KB_LOAD_CLIENTS:8}
+    queries: ${KB_LOAD_QUERIES:40}
+    mode: ${KB_LOAD_MODE:hybrid}
+    # Optional product filter, e.g. db2, cics, spring-batch.
+    product: ${KB_LOAD_PRODUCT:}
+    # Optional file with one query per line; blank uses the built-in list.
+    query-file: ${KB_LOAD_QUERY_FILE:}
   sources: []
 
 spring:

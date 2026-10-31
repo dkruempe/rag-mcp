@@ -10,6 +10,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,8 @@ import org.example.kb.ingest.preflight.PreflightReport;
 import org.example.kb.ingest.preflight.PreflightService;
 import org.example.kb.ingest.preflight.PreflightSourceException;
 import org.example.kb.ops.BackupService;
+import org.example.kb.ops.LoadTestReport;
+import org.example.kb.ops.LoadTestRunner;
 import org.example.kb.ops.SnapshotService;
 import org.example.kb.ops.SuspiciousTextLint;
 import org.example.kb.progress.BatchProgressServer;
@@ -54,11 +57,12 @@ class ModeRunnerTest {
     private final PreflightService preflight = mock(PreflightService.class);
     private final BatchProgressServer progressServer = mock(BatchProgressServer.class);
     private final SuspiciousTextLint textLint = mock(SuspiciousTextLint.class);
+    private final LoadTestRunner loadTest = mock(LoadTestRunner.class);
 
     private final ModeRunner runner = new ModeRunner(jobLauncher, ingestJob, properties, maintenance,
             backupService, snapshotService, evalRunner, rerankFormatEvaluator, piSampler,
             runtimeStatus,
-            sources, documents, skippedItems, preflight, progressServer, textLint);
+            sources, documents, skippedItems, preflight, progressServer, textLint, loadTest);
 
     @Test
     void retryFailedWithoutSourceResetsAllSources() {
@@ -151,6 +155,28 @@ class ModeRunnerTest {
 
         verify(maintenance).pruneEmbeddingCache();
         verify(textLint).scan(3, 50_000);
+    }
+
+    @Test
+    void loadTestPrintsTheSummaryAndReturnsZeroWithoutErrors() throws Exception {
+        when(loadTest.runAndWrite()).thenReturn(loadReport(0));
+
+        assertThat(runner.run("load-test")).isZero();
+
+        verify(loadTest).runAndWrite();
+    }
+
+    @Test
+    void loadTestWithFailedCallsReturnsOne() throws Exception {
+        when(loadTest.runAndWrite()).thenReturn(loadReport(2));
+
+        assertThat(runner.run("load-test")).isEqualTo(1);
+    }
+
+    private static LoadTestReport loadReport(int errors) {
+        return new LoadTestReport(Instant.now(), 8, 40, 8, "hybrid", null, null, 5, 100L,
+                10_000_000_000L, errors, List.of(), true,
+                List.of(new LoadTestReport.Sample(500_000_000L, 200_000_000L)));
     }
 
     private static PreflightReport reportWithoutCandidates() {
