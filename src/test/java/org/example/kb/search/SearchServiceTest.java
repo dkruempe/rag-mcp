@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.example.kb.config.KbProperties;
@@ -171,6 +172,70 @@ class SearchServiceTest {
     }
 
     @Test
+    void answerabilityVerdictDoesNotDependOnTheOffset() throws Exception {
+        try (LuceneSearchIndex index = new LuceneSearchIndex(properties())) {
+            index.indexChunks(answerabilityFixture());
+            index.commitAndRefresh();
+            SearchService service = service(index);
+
+            List<SearchResult> pages = new ArrayList<>();
+            for (int offset : List.of(0, 5, 10, 20)) {
+                pages.add(service.search(db2Request("alpha bravo charlie delta", 5, offset)));
+            }
+
+            SearchResult first = pages.get(0);
+            assertThat(first.totalMatches()).isEqualTo(25);
+            assertThat(first.answerable()).isTrue();
+            assertThat(first.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+
+            // The verdict belongs to the query, not to the page: every offset
+            // must reproduce the same answerable/confidence/reason triple even
+            // though the snippets of the deeper pages cover only one token.
+            for (SearchResult page : pages) {
+                assertThat(page.returned()).isEqualTo(5);
+                assertThat(page.answerable()).isEqualTo(first.answerable());
+                assertThat(page.confidence()).isEqualTo(first.confidence());
+                assertThat(page.answerabilityReason()).isEqualTo(first.answerabilityReason());
+            }
+
+            // The pages themselves still differ.
+            List<List<Long>> pageChunks = pages.stream()
+                    .map(page -> page.hits().stream().map(SearchHit::chunkId).toList())
+                    .toList();
+            assertThat(pageChunks.stream().flatMap(List::stream).distinct()).hasSize(20);
+
+            // explain() must route the same evidence into the gate.
+            SearchService.SearchExplanation explained =
+                    service.explain(db2Request("alpha bravo charlie delta", 5, 10));
+            assertThat(explained.v1().answerable()).isEqualTo(first.answerable());
+            assertThat(explained.v1().confidence()).isEqualTo(first.confidence());
+            assertThat(explained.v1().reason()).isEqualTo(first.answerabilityReason());
+        }
+    }
+
+    @Test
+    void answerabilityVerdictDoesNotDependOnTopK() throws Exception {
+        try (LuceneSearchIndex index = new LuceneSearchIndex(properties())) {
+            index.indexChunks(answerabilityFixture());
+            index.commitAndRefresh();
+            SearchService service = service(index);
+
+            for (int offset : List.of(0, 10)) {
+                SearchResult narrow = service.search(
+                        db2Request("alpha bravo charlie delta", 1, offset));
+                SearchResult wide = service.search(
+                        db2Request("alpha bravo charlie delta", 10, offset));
+
+                assertThat(narrow.hits()).hasSize(1);
+                assertThat(wide.hits()).hasSize(10);
+                assertThat(narrow.answerable()).isEqualTo(wide.answerable());
+                assertThat(narrow.confidence()).isEqualTo(wide.confidence());
+                assertThat(narrow.answerabilityReason()).isEqualTo(wide.answerabilityReason());
+            }
+        }
+    }
+
+    @Test
     void emptyPagePastTheLastHitIsOffsetExhaustedNotUnanswerable() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
@@ -182,8 +247,9 @@ class SearchServiceTest {
 
         assertThat(result.hits()).isEmpty();
         assertThat(result.returned()).isZero();
-        // The verdict describes the returned page, not the hidden ranked list:
-        // the query has hits, the caller simply paged past them.
+        // The query has hits, the caller simply paged past them. Only the
+        // structural emptiness is page-bound; a non-empty page always gets the
+        // query's evidence-based verdict.
         assertThat(result.answerable()).isFalse();
         assertThat(result.confidence()).isZero();
         assertThat(result.answerabilityReason())
@@ -449,6 +515,11 @@ class SearchServiceTest {
         return new SearchRequest(query, topK, mode, null, null, null, 200, offset, version);
     }
 
+    /** Db2 uses OR BM25, so the fixture's tail also matches the full query. */
+    private static SearchRequest db2Request(String query, int topK, int offset) {
+        return new SearchRequest(query, topK, "keyword", "db2-luw", null, null, 200, offset, null);
+    }
+
     private KbProperties properties() {
         KbProperties properties = new KbProperties();
         properties.getIndex().setPath(tempDir.resolve("lucene").toString());
@@ -459,6 +530,25 @@ class SearchServiceTest {
         properties.getSearch().setMaxChunksPerDoc(2);
         properties.getEmbedding().setDim(DIM);
         return properties;
+    }
+
+    /**
+     * 25 reachable hits: the top five carry every query token, the remaining
+     * twenty only {@code alpha} of them. A page drawn from the tail therefore
+     * looks unanswerable when the gate reads its snippets instead of the rank
+     * head.
+     */
+    private static List<IndexedChunk> answerabilityFixture() {
+        List<IndexedChunk> chunks = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            long chunkId = 1000L + i;
+            long docId = 100L + i;
+            String body = i < 5 ? "alpha bravo charlie delta" : "alpha zulu";
+            chunks.add(new IndexedChunk(chunkId, "hash-" + chunkId, docId,
+                    "https://example.test/" + docId, body, "Manual > " + body, body,
+                    "db2-luw", "1.0", "PUBLIC_WEB", "APACHE2", "en", 0, 1, 2, null));
+        }
+        return chunks;
     }
 
     private static IndexedChunk chunk(long chunkId, long docId, String body, int lineStart,
