@@ -1,0 +1,54 @@
+# Free-form German questions: what users actually type, not glossary-friendly
+# paraphrases of the English gold questions. Used to measure the German
+# retrieval path (glossary expansion + hybrid search) independently of the
+# curated de-paraphrase category.
+version: 1
+questions:
+  - id: de-free-pufferpool
+    question: "Was ist der Pufferpool in Db2?"
+    category: de-paraphrase
+    source: ibm-db2
+    product: db2
+    title_regex: "Configuration Parameters"
+  - id: de-free-jcl-pgm
+    question: "Wie rufe ich ein Programm in JCL auf?"
+    category: de-paraphrase
+    source: ibm-zos
+    product: zos
+    title_regex: "z/OS Basics|MVS Program Management"
+  - id: de-free-chunk
+    question: "Wie funktioniert die chunk-orientierte Verarbeitung in Spring Batch?"
+    category: de-paraphrase
+    source: spring-batch-docs
+    product: spring-batch
+    title_regex: "Chunk-oriented Processing"
+  - id: de-free-tdqueue
+    question: "Wie definiere ich eine transiente Datenqueue in CICS?"
+    category: de-paraphrase
+    source: ibm-cics
+    product: cics
+    title_regex: "Configuring CICS"
+  - id: de-free-lock
+    question: "Wie sperre ich eine Tabelle explizit?"
+    category: de-paraphrase
+    source: ibm-db2
+    product: db2
+    title_regex: "SQL Reference"
+  - id: de-free-cobol-move
+    question: "Wie kopiere ich ein Datenelement in ein anderes?"
+    category: de-paraphrase
+    source: ibm-cobol
+    product: cobol
+    title_regex: "Programming Guide"
+  - id: de-free-profiles
+    question: "Wie setze ich aktive Profile programmatisch?"
+    category: de-paraphrase
+    source: spring-boot-docs
+    product: spring-boot
+    title_regex: "Profiles"
+  - id: de-free-hadr
+    question: "Wie lese ich von einer HADR-Standby-Datenbank?"
+    category: de-paraphrase
+    source: ibm-db2
+    product: db2
+    title_regex: "Data Recovery"

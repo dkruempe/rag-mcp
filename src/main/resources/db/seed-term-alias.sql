@@ -198,3 +198,8 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'puffer', 'buffer', CA
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'aufrufen', 'call', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='aufrufen' AND term_en='call' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'rufe', 'call', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='rufe' AND term_en='call' AND product='zos');
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'programm aufrufen', 'call program', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='programm aufrufen' AND term_en='call program' AND product='zos');
+
+-- 2026-10-31: free-form German probes (questions-de-freeform.yaml).
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'transiente datenqueue', 'transient data queue', 'cics' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='transiente datenqueue' AND term_en='transient data queue' AND product='cics');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'datenqueue', 'data queue', 'cics' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='datenqueue' AND term_en='data queue' AND product='cics');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'programm', 'program', 'zos' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='programm' AND term_en='program' AND product='zos');
