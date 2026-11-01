@@ -181,11 +181,36 @@ scripts/eval-summary.sh
 ```
 
 Das Skript lädt die IBM-PDFs, startet einen Full Rescan mit reduzierter
-Embedding-Parallelität, prüft `doctor`, und legt IBM-, Spring- und
-Chunking-Reports unter `data/eval/reload-<UTC>/` ab. Es verweigert den Lauf,
-wenn noch ein `kb`-Prozess auf dem Home läuft. Die Auswertung bleibt lokal
+Embedding-Parallelität, prüft `doctor`, und legt IBM-, Spring-, Spring-Batch-,
+Chunking- und de-freeform-Reports unter `data/eval/reload-<UTC>/` ab. Es verweigert
+den Lauf, wenn noch ein `kb`-Prozess auf dem Home läuft. Die Auswertung bleibt lokal
 (`data/` ist gitignored); stabile Kennzahlen werden in
 [SEARCH.md](SEARCH.md) nachgetragen.
+
+### Release-Gate
+
+Ranking-Regressionen sollen vor dem Release auffallen, nicht nach dem nächsten
+Korpus-Update. Das Gate läuft auf dem Host gegen den echten Index; im CI gibt es
+weder Index noch `data/`, deshalb bleibt der Gitea-Workflow bei `mvn test`.
+
+```bash
+# einmalig: eine geprüfte Messung als Baseline ablegen
+cp -a data/eval/reload-<UTC> data/eval/baseline
+
+# vor dem Release
+scripts/reload-and-eval.sh
+scripts/eval-gate.sh data/eval/reload-<UTC> data/eval/baseline
+```
+
+`eval-gate.sh` ordnet die Reports über den Basename von `evalFile` zu und vergleicht
+je Set `recallAtK` und `mrrAtK`. Eine Regression ist Baseline minus neu größer als
+die Schwelle; Default sind 0,02 für beide, überschreibbar über
+`KB_EVAL_MAX_MRR_DROP` und `KB_EVAL_MAX_RECALL_DROP`. Ausgabe ist eine Tabelle mit
+Set, Recall alt/neu/Delta, MRR alt/neu/Delta und Status. Exit 0 = grün, 1 =
+Regression, 2 = fehlender oder kaputter Report. Das Skript liest nur; es schreibt
+weder in den Lauf noch in die Baseline. Ohne zweites Argument gilt
+`$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` prüft die drei Exit-Fälle
+mit synthetischen Reports unter `/tmp/opencode`.
 
 Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
 0,966 Recall / 0,834 MRR, p95 216 ms. Aktuell nach Multi-Page-Tables

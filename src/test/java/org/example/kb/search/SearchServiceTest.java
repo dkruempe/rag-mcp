@@ -2,11 +2,16 @@ package org.example.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,6 +26,7 @@ import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.LuceneSearchIndex;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.index.SearchOutcome;
+import org.example.kb.index.TermVocabulary;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
 import org.example.kb.store.QueryLogEntry;
@@ -280,6 +286,112 @@ class SearchServiceTest {
     }
 
     @Test
+    void db2QuestionWithCicsTopHitIsNotAnswerable() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(801L, "cics",
+                        "LOCK TABLE acquires an exclusive lock for the transaction.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("How do I lock a table in Db2?", 5, 0, null));
+
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.confidence()).isZero();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_PRODUCT_MISMATCH);
+        // The mismatch is an override of the active gate (mixed by default), not
+        // a new method.
+        assertThat(result.answerabilityMethod()).isEqualTo(Answerability.METHOD_MIXED);
+    }
+
+    @Test
+    void db2QuestionWithDb2TopHitKeepsTheGateVerdict() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(802L, "db2-luw",
+                        "LOCK TABLE acquires an exclusive lock on the named Db2 table.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("How do I lock a table in Db2?", 5, 0, null));
+
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        assertThat(result.confidence()).isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+    }
+
+    @Test
+    void queryWithoutAProductNameKeepsTheGateVerdict() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(803L, "cics",
+                        "LOCK TABLE acquires an exclusive lock for the transaction.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("How do I lock a table?", 5, 0, null));
+
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+    }
+
+    @Test
+    void ambiguousProductQuestionSkipsTheMismatchRule() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(804L, "cics",
+                        "LOCK TABLE acquires an exclusive lock for the transaction.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+        String query = "How do I lock a table in Db2 for z/OS?";
+
+        SearchResult result = service.search(request(query, 5, 0, null));
+
+        // Two products named: no silent pick, so no mismatch override.
+        assertThat(ProductScope.detectProducts(query)).containsExactlyInAnyOrder("db2", "zos");
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+    }
+
+    @Test
+    void db2AliasAcceptsBothPlatforms() throws Exception {
+        for (String product : List.of("db2-luw", "db2-zos")) {
+            SearchIndex index = mock(SearchIndex.class);
+            when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                    List.of(productHit(805L, product,
+                            "LOCK TABLE acquires an exclusive lock on the named Db2 table.")),
+                    1, "keyword"));
+            SearchService service = service(index, expander());
+            // The compatibility alias db2 covers both concrete platforms.
+            SearchRequest request = new SearchRequest("How do I lock a table in Db2?", 5,
+                    "keyword", "db2", null, null, 200, 0, null);
+
+            SearchResult result = service.search(request);
+
+            assertThat(result.answerable()).as(product).isTrue();
+            assertThat(result.answerabilityReason()).as(product)
+                    .isEqualTo(Answerability.REASON_CONFIDENT);
+        }
+    }
+
+    @Test
+    void productMismatchDoesNotOverrideOffsetExhausted() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(806L, "cics", "LOCK TABLE acquires an exclusive lock.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("How do I lock a table in Db2?", 5, 1, null));
+
+        assertThat(result.hits()).isEmpty();
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.confidence()).isZero();
+        assertThat(result.answerabilityReason())
+                .isEqualTo(Answerability.REASON_OFFSET_EXHAUSTED);
+    }
+
+    @Test
     void truncatesLongQueriesBeforeRetrievalAndEcho() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any()))
@@ -366,6 +478,75 @@ class SearchServiceTest {
     }
 
     @Test
+    void doesNotRetryWithoutTheAutoCorrectFlag() throws Exception {
+        SearchIndex index = mock(SearchIndex.class, withSettings().extraInterfaces(TermVocabulary.class));
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(), 0, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("savepiont", 5, 0, null));
+
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+        verify((TermVocabulary) index, never()).suggest(anyList());
+        assertThat(result.expandedQuery()).isEqualTo("savepiont");
+    }
+
+    @Test
+    void retriesOnceWithAUniqueCorrectionAndReportsItAsExpandedQuery() throws Exception {
+        SearchIndex index = mock(SearchIndex.class, withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).suggest(List.of("savepiont")))
+                .thenReturn(List.of("savepoint"));
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(), 0, "keyword"),
+                new SearchOutcome(List.of(hit(801L, 42L, 1.0, "SAVEPOINT releases locks.")),
+                        1, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("savepiont", 5, 0, null));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index, times(2)).search(captured.capture(), any());
+        assertThat(captured.getAllValues().get(0).query()).isEqualTo("savepiont");
+        assertThat(captured.getAllValues().get(1).query()).isEqualTo("savepoint");
+        assertThat(result.expandedQuery()).isEqualTo("savepoint");
+        assertThat(result.hits()).hasSize(1);
+    }
+
+    @Test
+    void neverAutoCorrectsIdentifierQueries() throws Exception {
+        SearchIndex index = mock(SearchIndex.class, withSettings().extraInterfaces(TermVocabulary.class));
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(), 0, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("SQLCODE -803", 5, 0, null));
+
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+        verify((TermVocabulary) index, never()).suggest(anyList());
+        assertThat(result.expandedQuery()).isEqualTo("SQLCODE -803");
+    }
+
+    @Test
+    void correctsATypoFromTheIndexVocabularyAndRetriesOnce() throws Exception {
+        KbProperties properties = properties();
+        properties.getSearch().setAutoCorrect(true);
+        try (LuceneSearchIndex index = new LuceneSearchIndex(properties)) {
+            index.indexChunks(List.of(chunk(10L, 1L, "savepoint releases locks", 1, 2)));
+            index.commitAndRefresh();
+            SearchService service = serviceWith(index, expander(), properties);
+
+            SearchResult result = service.search(request("savepiont", 5, 0, null));
+
+            assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(10L);
+            assertThat(result.expandedQuery()).isEqualTo("savepoint");
+        }
+    }
+
+    @Test
     void autoModeResolvesIdentifierQueriesToKeyword() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
@@ -408,6 +589,77 @@ class SearchServiceTest {
         ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
         verify(index).search(captured.capture(), any());
         assertThat(captured.getValue().mode()).isEqualTo("hybrid");
+    }
+
+    @Test
+    void autoScopeIsOffByDefault() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(), 0, "keyword"));
+        SearchService service = service(index, expander());
+
+        service.search(request("How do I lock a table in Db2?", 5, 0, null));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().product()).isNull();
+    }
+
+    @Test
+    void autoScopeAppliesTheSingleProductBeforeExpansion() throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoScope(true);
+        SearchIndex index = mock(SearchIndex.class);
+        QueryExpander expander = expander();
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(), 0, "keyword"));
+        SearchService service = serviceWith(index, expander, properties);
+
+        service.search(request("How do I lock a table in Db2?", 5, 0, null));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().product()).isEqualTo("db2");
+        // The product is set before expansion, so scoped aliases can fire.
+        verify(expander).expand("How do I lock a table in Db2?", "db2");
+    }
+
+    @Test
+    void autoScopeDoesNotGuessForAmbiguousOrGenericQuestions() throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoScope(true);
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(), 0, "keyword"));
+        SearchService service = serviceWith(index, expander(), properties);
+
+        service.search(request("Spring Batch with Db2", 5, 0, null));
+        service.search(request("How do I lock a table?", 5, 0, null));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index, times(2)).search(captured.capture(), any());
+        assertThat(captured.getAllValues())
+                .extracting(SearchRequest::product)
+                .containsOnlyNulls();
+    }
+
+    @Test
+    void explicitProductWinsOverAutoScope() throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoScope(true);
+        SearchIndex index = mock(SearchIndex.class);
+        QueryExpander expander = expander();
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(), 0, "keyword"));
+        SearchService service = serviceWith(index, expander, properties);
+
+        service.search(new SearchRequest(
+                "How do I lock a table in Db2?", 5, "keyword", "cics", null, null, 200));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().product()).isEqualTo("cics");
+        verify(expander).expand("How do I lock a table in Db2?", "cics");
     }
 
     @Test
@@ -589,5 +841,10 @@ class SearchServiceTest {
     private static SearchHit hit(long chunkId, long docId, double score, String snippet) {
         return new SearchHit(chunkId, docId, "Documentation", "uri", "demo", "1.0", "PUBLIC_WEB",
                 "APACHE2", "en", "Manual > Documentation", score, snippet, 1, 20);
+    }
+
+    private static SearchHit productHit(long chunkId, String product, String snippet) {
+        return new SearchHit(chunkId, chunkId * 10, "Documentation", "uri", product, "1.0",
+                "PUBLIC_WEB", "APACHE2", "en", "Manual > Documentation", 1.0, snippet, 1, 20);
     }
 }

@@ -107,9 +107,13 @@ public class QueryExpander {
      */
     private static final Set<String> LUCENE_OPERATORS = Set.of("AND", "OR", "NOT", "TO");
 
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
+
     private final TermAliasRepository repository;
     private final KbProperties properties;
     private volatile List<AliasPattern> cache;
+    /** Monotonic load timestamp; volatile so a refresh is visible to readers. */
+    private volatile long loadedAtNanos;
 
     public QueryExpander(TermAliasRepository repository, KbProperties properties) {
         this.repository = repository;
@@ -309,28 +313,64 @@ public class QueryExpander {
         return !Character.isLetterOrDigit(c) && IDENTIFIER_SEPARATORS.indexOf(c) < 0;
     }
 
+    /**
+     * Drops the alias cache so the next query reloads {@code term_alias}.
+     * Package-private for tests and future admin tooling.
+     */
+    void invalidate() {
+        synchronized (this) {
+            cache = null;
+            loadedAtNanos = 0L;
+        }
+    }
+
     private List<AliasPattern> aliases() {
+        long refreshSeconds = refreshSeconds();
         List<AliasPattern> cached = cache;
-        if (cached != null) {
+        if (cached != null && !isStale(refreshSeconds)) {
             return cached;
         }
         synchronized (this) {
-            if (cache == null) {
-                List<AliasPattern> loaded = new ArrayList<>();
-                for (TermAlias alias : repository.findAll()) {
-                    if (alias.termDe() == null || alias.termDe().isBlank()
-                            || alias.termEn() == null || alias.termEn().isBlank()) {
-                        continue;
-                    }
-                    loaded.add(new AliasPattern(alias, pattern(alias.termDe()), pattern(alias.termEn())));
-                }
-                loaded.sort(Comparator.comparingInt(
-                        (AliasPattern entry) -> entry.alias().termDe().length()).reversed());
-                cache = List.copyOf(loaded);
-                log.info("Query glossary loaded with {} terms", cache.size());
+            if (!isStale(refreshSeconds)) {
+                return cache;
             }
+            List<AliasPattern> loaded = new ArrayList<>();
+            for (TermAlias alias : repository.findAll()) {
+                if (alias.termDe() == null || alias.termDe().isBlank()
+                        || alias.termEn() == null || alias.termEn().isBlank()) {
+                    continue;
+                }
+                loaded.add(new AliasPattern(alias, pattern(alias.termDe()), pattern(alias.termEn())));
+            }
+            // Longest German term first, so "buffer pool" wins over "pool"
+            // when glossary-max-terms cuts the list short.
+            loaded.sort(Comparator.comparingInt(
+                    (AliasPattern entry) -> entry.alias().termDe().length()).reversed());
+            cache = List.copyOf(loaded);
+            loadedAtNanos = System.nanoTime();
+            log.info("Query glossary loaded with {} terms", cache.size());
             return cache;
         }
+    }
+
+    /** {@code 0} disables refresh and keeps the first load for the process lifetime. */
+    private long refreshSeconds() {
+        return Math.max(0L, properties.getSearch().getGlossaryRefreshSeconds());
+    }
+
+    /**
+     * True when the cache is empty or older than the TTL. {@code cache} and
+     * {@code loadedAtNanos} are both volatile and the list is published fully
+     * built, so a stale read only causes a redundant reload.
+     */
+    private boolean isStale(long refreshSeconds) {
+        if (cache == null) {
+            return true;
+        }
+        if (refreshSeconds == 0L) {
+            return false;
+        }
+        return System.nanoTime() - loadedAtNanos >= refreshSeconds * NANOS_PER_SECOND;
     }
 
     private static Pattern pattern(String term) {

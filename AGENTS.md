@@ -115,8 +115,10 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - Modes: `keyword` (BM25), `vector` (KNN), `hybrid` (BM25 + KNN → RRF → heading rerank →
   MMR). Missing/invalid query vectors silently degrade to keyword.
 - `QueryExpander` runs before retrieval: German→English glossary (`term_alias`) plus
-  product-scoped canonical rules. The alias cache is loaded once and **not refreshed**;
-  restart after changing `src/main/resources/db/seed-term-alias.sql`.
+  product-scoped canonical rules. The alias cache reloads after
+  `kb.search.glossary-refresh-seconds` (default 300, `0` = never); the seed file itself is
+  only re-applied at startup, so editing `src/main/resources/db/seed-term-alias.sql`
+  still needs a restart.
 - Product filters matter: `db2`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`.
   IBM products use OR BM25; IBM reranks are product-scoped. Spring Batch has its own
   heading/title anchors and BM25 weight.

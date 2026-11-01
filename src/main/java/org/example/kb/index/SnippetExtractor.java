@@ -1,14 +1,21 @@
 package org.example.kb.index;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.document.Document;
+import org.apache.lucene.index.Term;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.Query;
+import org.apache.lucene.search.QueryVisitor;
 import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.search.TotalHits;
@@ -25,6 +32,7 @@ final class SnippetExtractor {
     private static final int CONTEXT_BEFORE = 300;
     private static final Pattern SQL_CODE_IDENTIFIER =
             Pattern.compile("^sqlcode\\s+(-?\\d{3,5})$");
+    private static final Pattern WORD_SEPARATOR = Pattern.compile("[^\\p{L}\\p{N}_]+");
 
     private final UnifiedHighlighter highlighter;
     private final int maxChars;
@@ -44,8 +52,27 @@ final class SnippetExtractor {
         TopDocs single = new TopDocs(
                 new TotalHits(1, TotalHits.Relation.EQUAL_TO), new ScoreDoc[] {scoreDoc});
         String[] fragments = highlighter.highlight(LuceneFields.BODY, query, single);
+        Set<String> queryTerms = contentTerms(queryTerms(query));
+        String body = document.get(LuceneFields.BODY);
         if (fragments.length > 0 && fragments[0] != null && !fragments[0].isBlank()) {
-            return fragments[0].strip();
+            String fragment = fragments[0].strip();
+            // The highlighter stays the primary path. Only a fragment that
+            // carries none of the query's content tokens is replaced, because
+            // such a window does not help answer the question.
+            if (queryTerms.isEmpty() || containsAnyTerm(fragment, queryTerms)) {
+                return fragment;
+            }
+            String passage = selectPassage(body, queryTerms, maxChars);
+            if (!passage.isBlank()) {
+                return passage;
+            }
+            return fragment;
+        }
+        if (!queryTerms.isEmpty()) {
+            String passage = selectPassage(body, queryTerms, maxChars);
+            if (!passage.isBlank()) {
+                return passage;
+            }
         }
         return fallback(document);
     }
@@ -80,6 +107,196 @@ final class SnippetExtractor {
             return "";
         }
         return body.length() <= maxChars ? body : body.substring(0, maxChars).strip() + " ...";
+    }
+
+    /**
+     * Pure sentence/block selection used when the highlighter has no usable
+     * fragment. The body is split at sentence boundaries and line breaks (table
+     * rows stay rows); each block is scored by the number of distinct query
+     * content tokens it contains. The best contiguous window that fits
+     * {@code maxChars} wins; ties go to the earlier window. Cuts never fall
+     * inside a word, and the {@code " ... "} markers only appear where text was
+     * actually omitted.
+     */
+    static String selectPassage(String body, Set<String> queryTerms, int maxChars) {
+        if (body == null || body.isBlank()) {
+            return "";
+        }
+        int limit = Math.max(1, maxChars);
+        if (body.length() <= limit) {
+            return body.strip();
+        }
+        List<Block> blocks = blocks(body, limit);
+        if (blocks.isEmpty()) {
+            return body.substring(0, limit).strip();
+        }
+        Set<String> terms = contentTerms(queryTerms);
+        int bestStart = 0;
+        int bestEnd = 0;
+        int bestScore = -1;
+        int bestLength = -1;
+        for (int start = 0; start < blocks.size(); start++) {
+            Set<String> matched = new HashSet<>();
+            for (int end = start; end < blocks.size(); end++) {
+                Block block = blocks.get(end);
+                int length = block.end() - blocks.get(start).start();
+                if (length > limit) {
+                    break;
+                }
+                for (String token : block.tokens()) {
+                    if (terms.contains(token)) {
+                        matched.add(token);
+                    }
+                }
+                int score = matched.size();
+                // Prefer more query tokens, then more context; on a full tie
+                // the earlier window wins because starts are visited ascending.
+                if (score > bestScore || (score == bestScore && length > bestLength)) {
+                    bestStart = start;
+                    bestEnd = end;
+                    bestScore = score;
+                    bestLength = length;
+                }
+            }
+        }
+        if (bestScore <= 0) {
+            // No block carries a query term. Stay with the start of the chunk,
+            // exactly like the old plain fallback, instead of jumping to an
+            // arbitrary later window.
+            bestStart = 0;
+            bestEnd = 0;
+            for (int end = 0; end < blocks.size(); end++) {
+                if (blocks.get(end).end() - blocks.get(0).start() > limit) {
+                    break;
+                }
+                bestEnd = end;
+            }
+        }
+        int start = blocks.get(bestStart).start();
+        int end = blocks.get(bestEnd).end();
+        String text = body.substring(start, end).strip();
+        String prefix = body.substring(0, start).isBlank() ? "" : " ... ";
+        String suffix = body.substring(end).isBlank() ? "" : " ... ";
+        return prefix + text + suffix;
+    }
+
+    private static List<Block> blocks(String body, int maxChars) {
+        List<Block> blocks = new ArrayList<>();
+        int start = 0;
+        for (int index = 0; index < body.length(); index++) {
+            char current = body.charAt(index);
+            boolean newline = current == '\n';
+            boolean sentenceEnd = (current == '.' || current == '!' || current == '?')
+                    && (index + 1 >= body.length()
+                            || Character.isWhitespace(body.charAt(index + 1)));
+            if (newline || sentenceEnd) {
+                int end = newline ? index : index + 1;
+                addBlock(blocks, body, start, end, maxChars);
+                start = index + 1;
+            }
+        }
+        addBlock(blocks, body, start, body.length(), maxChars);
+        return blocks;
+    }
+
+    private static void addBlock(List<Block> blocks, String body, int from, int to, int maxChars) {
+        int start = from;
+        int end = to;
+        while (start < end && Character.isWhitespace(body.charAt(start))) {
+            start++;
+        }
+        while (end > start && Character.isWhitespace(body.charAt(end - 1))) {
+            end--;
+        }
+        if (start >= end) {
+            return;
+        }
+        while (end - start > maxChars) {
+            int cut = wordBoundary(body, start, start + maxChars);
+            if (cut <= start) {
+                cut = start + maxChars;
+            }
+            addUnit(blocks, body, start, cut);
+            start = cut;
+            while (start < end && Character.isWhitespace(body.charAt(start))) {
+                start++;
+            }
+        }
+        addUnit(blocks, body, start, end);
+    }
+
+    private static void addUnit(List<Block> blocks, String body, int start, int end) {
+        if (end > start) {
+            blocks.add(new Block(start, end, tokens(body.substring(start, end))));
+        }
+    }
+
+    /** Last whitespace at or before {@code limit}, so a split never cuts a word. */
+    private static int wordBoundary(String body, int start, int limit) {
+        int cut = Math.min(limit, body.length());
+        while (cut > start && !Character.isWhitespace(body.charAt(cut - 1))) {
+            cut--;
+        }
+        return cut;
+    }
+
+    private static Set<String> queryTerms(Query query) {
+        Set<Term> terms = new LinkedHashSet<>();
+        query.visit(QueryVisitor.termCollector(terms));
+        Set<String> bodyTerms = new LinkedHashSet<>();
+        for (Term term : terms) {
+            if (LuceneFields.BODY.equals(term.field())) {
+                bodyTerms.add(term.text());
+            }
+        }
+        return bodyTerms;
+    }
+
+    /** Lower-case whole-word terms; identifier punctuation becomes sub-tokens. */
+    private static Set<String> contentTerms(Set<String> queryTerms) {
+        Set<String> terms = new LinkedHashSet<>();
+        if (queryTerms == null) {
+            return terms;
+        }
+        for (String queryTerm : queryTerms) {
+            if (queryTerm == null || queryTerm.isBlank()) {
+                continue;
+            }
+            String lower = queryTerm.toLowerCase(Locale.ROOT);
+            terms.add(lower);
+            for (String part : WORD_SEPARATOR.split(lower)) {
+                if (!part.isEmpty()) {
+                    terms.add(part);
+                }
+            }
+        }
+        return terms;
+    }
+
+    private static Set<String> tokens(String text) {
+        Set<String> tokens = new LinkedHashSet<>();
+        if (text == null || text.isBlank()) {
+            return tokens;
+        }
+        for (String part : WORD_SEPARATOR.split(text.toLowerCase(Locale.ROOT))) {
+            if (!part.isEmpty()) {
+                tokens.add(part);
+            }
+        }
+        return tokens;
+    }
+
+    private static boolean containsAnyTerm(String text, Set<String> terms) {
+        Set<String> textTokens = tokens(text);
+        for (String term : terms) {
+            if (textTokens.contains(term)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private record Block(int start, int end, Set<String> tokens) {
     }
 
     /** The negative (catalog) code wins over its unsigned duplicate. */

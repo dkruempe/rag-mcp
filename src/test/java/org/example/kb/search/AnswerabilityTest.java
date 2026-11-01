@@ -523,6 +523,22 @@ class AnswerabilityTest {
     }
 
     @Test
+    void productMismatchKeepsCoverageButIsNeverAnswerable() {
+        Answerability.Verdict active = new Answerability.Verdict(true, 0.8, 0.9, 0.7, true,
+                Answerability.REASON_CONFIDENT);
+
+        Answerability.Verdict verdict = Answerability.productMismatch(active);
+
+        assertThat(Answerability.REASON_PRODUCT_MISMATCH).isEqualTo("product_mismatch");
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.confidence()).isZero();
+        assertThat(verdict.coverageTop1()).isEqualTo(0.9);
+        assertThat(verdict.coverageTop5()).isEqualTo(0.7);
+        assertThat(verdict.identifierAnchored()).isTrue();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_PRODUCT_MISMATCH);
+    }
+
+    @Test
     void offsetExhaustionIsNotARelevanceVerdict() {
         Answerability.Verdict verdict = Answerability.offsetExhausted();
 

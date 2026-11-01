@@ -26,11 +26,15 @@ import org.apache.lucene.analysis.miscellaneous.PerFieldAnalyzerWrapper;
 import org.apache.lucene.analysis.standard.StandardTokenizerFactory;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.FloatVectorValues;
+import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.LeafReaderContext;
+import org.apache.lucene.index.MultiTerms;
 import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.index.Term;
+import org.apache.lucene.index.Terms;
+import org.apache.lucene.index.TermsEnum;
 import org.apache.lucene.queryparser.classic.QueryParser;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.KnnFloatVectorQuery;
@@ -69,7 +73,7 @@ import org.springframework.stereotype.Component;
  * degrades hybrid/vector to keyword.
  */
 @Component
-public class LuceneSearchIndex implements SearchIndex {
+public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     private static final Logger log = LoggerFactory.getLogger(LuceneSearchIndex.class);
     private static final Set<String> IBM_PRODUCTS = Set.of(
@@ -530,6 +534,7 @@ public class LuceneSearchIndex implements SearchIndex {
             }
             reranked.put(entry.getKey(), score);
         }
+        applyDocumentAuthority(reranked, byChunkId);
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(reranked.size());
         for (Map.Entry<Long, Double> entry : reranked.entrySet()) {
@@ -750,6 +755,34 @@ public class LuceneSearchIndex implements SearchIndex {
         return properties.getSearch().getHeadingVectorBoost();
     }
 
+    /**
+     * Cross-document authority prior, applied after fusion and the heading
+     * reranks but before MMR picks the final order. The heading signals compare
+     * sections within one manual; this multiplier is the only place where the
+     * manual itself can weigh in ("right topic, wrong manual"). It is disabled
+     * at the default boost 0.0, so the fused order and every score stay
+     * byte-identical. Keyword/vector modes keep their branch order; there is no
+     * fusion value to multiply there.
+     */
+    private void applyDocumentAuthority(Map<Long, Double> scores,
+            Map<Long, Candidate> byChunkId) {
+        double boost = properties.getSearch().getDocAuthorityBoost();
+        // Written as !(> 0) so NaN is treated like the disabled default.
+        if (!(boost > 0.0)) {
+            return;
+        }
+        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
+            Candidate candidate = byChunkId.get(entry.getKey());
+            if (candidate == null) {
+                continue;
+            }
+            double level = DocumentAuthority.level(
+                    candidate.document().get(LuceneFields.TITLE));
+            entry.setValue(entry.getValue()
+                    * DocumentAuthority.multiplier(level, boost));
+        }
+    }
+
     @Override
     public IndexStats stats() throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
@@ -879,6 +912,104 @@ public class LuceneSearchIndex implements SearchIndex {
 
     private static double round4(double value) {
         return Math.round(value * 10_000.0) / 10_000.0;
+    }
+
+    /**
+     * Candidate terms from the indexed title and heading vocabulary. The scan
+     * starts at the folded token's first two characters, so a query-time typo
+     * in a later character still matches without walking the whole field.
+     * Terms whose length differs by more than the two allowed edits are skipped.
+     */
+    @Override
+    public List<String> suggest(List<String> tokens) {
+        if (tokens == null || tokens.isEmpty()) {
+            return List.of();
+        }
+        IndexSearcher searcher;
+        try {
+            searcher = searcherManager.acquire();
+        } catch (IOException e) {
+            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+            return List.of();
+        }
+        try {
+            Map<String, Integer> frequencies = new LinkedHashMap<>();
+            for (String token : tokens) {
+                if (token == null || token.isBlank()) {
+                    continue;
+                }
+                String folded = bodyTerm(token);
+                if (folded.length() < 2) {
+                    continue;
+                }
+                String prefix = folded.substring(0, 2);
+                collectVocabulary(searcher.getIndexReader(), LuceneFields.TITLE, prefix,
+                        folded.length(), frequencies);
+                collectVocabulary(searcher.getIndexReader(), LuceneFields.HEADING_PATH, prefix,
+                        folded.length(), frequencies);
+            }
+            return List.copyOf(frequencies.keySet());
+        } catch (IOException e) {
+            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+            return List.of();
+        } finally {
+            releaseQuietly(searcher);
+        }
+    }
+
+    private static void collectVocabulary(IndexReader reader, String field, String prefix,
+            int tokenLength, Map<String, Integer> frequencies) throws IOException {
+        Terms terms = MultiTerms.getTerms(reader, field);
+        if (terms == null) {
+            return;
+        }
+        TermsEnum iterator = terms.iterator();
+        if (iterator.seekCeil(new BytesRef(prefix)) == TermsEnum.SeekStatus.END) {
+            return;
+        }
+        for (BytesRef term = iterator.term(); term != null; term = iterator.next()) {
+            String value = term.utf8ToString();
+            if (!value.startsWith(prefix)) {
+                break;
+            }
+            if (Math.abs(value.length() - tokenLength) > 2) {
+                continue;
+            }
+            frequencies.merge(value, iterator.docFreq(), Integer::sum);
+        }
+    }
+
+    @Override
+    public int docFreq(String term) {
+        if (term == null || term.isBlank()) {
+            return 0;
+        }
+        IndexSearcher searcher;
+        try {
+            searcher = searcherManager.acquire();
+        } catch (IOException e) {
+            log.debug("Vocabulary frequency unavailable: {}", e.getMessage());
+            return 0;
+        }
+        try {
+            IndexReader reader = searcher.getIndexReader();
+            String folded = bodyTerm(term);
+            return reader.docFreq(new Term(LuceneFields.TITLE, folded))
+                    + reader.docFreq(new Term(LuceneFields.HEADING_PATH, folded));
+        } catch (IOException e) {
+            log.debug("Vocabulary frequency unavailable: {}", e.getMessage());
+            return 0;
+        } finally {
+            releaseQuietly(searcher);
+        }
+    }
+
+    private void releaseQuietly(IndexSearcher searcher) {
+        try {
+            searcherManager.release(searcher);
+        } catch (IOException e) {
+            log.debug("Could not release vocabulary searcher: {}", e.getMessage());
+        }
     }
 
     /**

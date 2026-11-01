@@ -44,6 +44,25 @@ class LuceneSearchIndexTest {
         return new LuceneSearchIndex(properties);
     }
 
+    /** Index for the document-authority A/B: same corpus, different boost. */
+    private LuceneSearchIndex authorityIndex(String directory, double docAuthorityBoost) {
+        KbProperties properties = new KbProperties();
+        properties.getIndex().setPath(tempDir.resolve("lucene-" + directory).toString());
+        properties.getIndex().setCommitIntervalDocs(100);
+        properties.getSearch().setBm25TopK(50);
+        properties.getSearch().setVectorTopK(50);
+        properties.getSearch().setRrfK(60);
+        properties.getSearch().setHeadingVectorBoost(0.0);
+        properties.getSearch().setMmrLambda(1.0);
+        properties.getSearch().setMaxChunksPerDoc(2);
+        // IBM/COBOL fusion weight from application.yml, so BM25 leads the fused
+        // order and the authority prior is the only thing that can flip it.
+        properties.getSearch().setRrfBm25Weight(5.0);
+        properties.getSearch().setDocAuthorityBoost(docAuthorityBoost);
+        properties.getEmbedding().setDim(DIM);
+        return new LuceneSearchIndex(properties);
+    }
+
     private IndexedChunk chunk(long chunkId, long docId, String title, String heading, String body,
             String product, int lineStart, int lineEnd) {
         return chunk(chunkId, docId, title, heading, body, product, lineStart, lineEnd, null);
@@ -538,6 +557,44 @@ class LuceneSearchIndexTest {
             assertThat(top.scoreBoost()).isGreaterThan(1.0);
             assertThat(top.score())
                     .isCloseTo(top.rawScore() * top.scoreBoost(), within(1e-9));
+        }
+    }
+
+    @Test
+    void docAuthorityBoostIsOffByDefaultAndReordersOnlyWhenEnabled() throws Exception {
+        List<IndexedChunk> chunks = List.of(
+                // BM25 winner, but the Programming Guide is not the normative
+                // place for the statement.
+                chunk(10L, 1L, "Enterprise COBOL Programming Guide", "COBOL > LOCK TABLE",
+                        "lock table lock table lock table", "cobol", 1, 2,
+                        new float[] {0f, 0f, 1f}),
+                chunk(11L, 2L, "Enterprise COBOL Language Reference", "COBOL > LOCK TABLE",
+                        "lock table", "cobol", 3, 4,
+                        new float[] {1f, 0f, 0f}));
+        SearchRequest request = new SearchRequest(
+                "lock table", 5, "hybrid", "cobol", "en", null, 200);
+        float[] queryVector = new float[] {1f, 0f, 0f};
+
+        try (LuceneSearchIndex off = authorityIndex("off", 0.0)) {
+            off.indexChunks(chunks);
+            off.commitAndRefresh();
+
+            var result = off.search(request, queryVector);
+            // Default 0.0 is exactly neutral: the fused BM25-first order stays.
+            assertThat(result.mode()).isEqualTo("hybrid");
+            assertThat(result.hits()).extracting(SearchHit::title).containsExactly(
+                    "Enterprise COBOL Programming Guide",
+                    "Enterprise COBOL Language Reference");
+        }
+
+        try (LuceneSearchIndex on = authorityIndex("on", 1.0)) {
+            on.indexChunks(chunks);
+            on.commitAndRefresh();
+
+            var result = on.search(request, queryVector);
+            assertThat(result.hits()).extracting(SearchHit::title).containsExactly(
+                    "Enterprise COBOL Language Reference",
+                    "Enterprise COBOL Programming Guide");
         }
     }
 

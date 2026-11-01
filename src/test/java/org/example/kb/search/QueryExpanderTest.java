@@ -3,6 +3,13 @@ package org.example.kb.search;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.example.kb.config.KbProperties;
@@ -116,6 +123,32 @@ class QueryExpanderTest {
         String expanded = expander.expand("Sperre Tabelle", null);
 
         assertThat(expanded.split(" ")).hasSize(3); // original two words + one term
+    }
+
+    @Test
+    void appliesLongerPhrasesBeforeShorterOnes() {
+        QueryExpander expander = expander(List.of(
+                new TermAlias("pool", "single-pool-synonym", null),
+                new TermAlias("buffer pool", "buffer-pool-synonym", null)));
+
+        String expanded = expander.expand("buffer pool configuration", null);
+
+        // Longest German term first; expansion only appends and never rewrites
+        // the original phrase, so each English alias appears exactly once.
+        assertThat(expanded).endsWith(" buffer-pool-synonym single-pool-synonym");
+        assertThat(occurrences(expanded, "buffer-pool-synonym")).isEqualTo(1);
+        assertThat(occurrences(expanded, "single-pool-synonym")).isEqualTo(1);
+
+        // With only one slot left the longer phrase wins.
+        properties.getSearch().setGlossaryMaxTerms(1);
+        assertThat(expander.expand("buffer pool configuration", null))
+                .endsWith(" buffer-pool-synonym")
+                .doesNotContain("single-pool-synonym");
+
+        // Without "buffer" the phrase alias must not fire as a substring match.
+        assertThat(expander.expand("pool configuration", null))
+                .endsWith(" single-pool-synonym")
+                .doesNotContain("buffer-pool-synonym");
     }
 
     @Test
@@ -404,13 +437,127 @@ class QueryExpanderTest {
                 .isEqualTo("Datenbank Sperre \"lock timeout\" SQLCODE -911");
     }
 
+    // --- Alias-Cache: TTL, invalidate, Nebenläufigkeit -------------------------
+
+    @Test
+    void ttlZeroLoadsTheGlossaryExactlyOnce() {
+        properties.getSearch().setGlossaryRefreshSeconds(0);
+        CountingRepository repository = new CountingRepository(
+                List.of(new TermAlias("sperre", "lock", null)));
+        QueryExpander expander = new QueryExpander(repository, properties);
+
+        expander.expand("Sperre", null);
+        expander.expand("Sperre", null);
+
+        assertThat(repository.calls()).isEqualTo(1);
+    }
+
+    @Test
+    void doesNotReloadWithinTheTtl() {
+        properties.getSearch().setGlossaryRefreshSeconds(60);
+        CountingRepository repository = new CountingRepository(
+                List.of(new TermAlias("sperre", "lock", null)));
+        QueryExpander expander = new QueryExpander(repository, properties);
+
+        assertThat(expander.expand("Sperre", null)).contains(" lock");
+        assertThat(expander.expand("Sperre", null)).contains(" lock");
+
+        assertThat(repository.calls()).isEqualTo(1);
+    }
+
+    @Test
+    void reloadsAfterTheTtlExpired() throws InterruptedException {
+        properties.getSearch().setGlossaryRefreshSeconds(1);
+        CountingRepository repository = new CountingRepository(
+                List.of(new TermAlias("sperre", "lock", null)));
+        QueryExpander expander = new QueryExpander(repository, properties);
+
+        expander.expand("Sperre", null);
+        Thread.sleep(1_200L);
+        expander.expand("Sperre", null);
+
+        assertThat(repository.calls()).isEqualTo(2);
+    }
+
+    @Test
+    void invalidateForcesAReload() {
+        CountingRepository repository = new CountingRepository(
+                List.of(new TermAlias("sperre", "lock", null)));
+        QueryExpander expander = new QueryExpander(repository, properties);
+
+        expander.expand("Sperre", null);
+        expander.invalidate();
+        expander.expand("Sperre", null);
+
+        assertThat(repository.calls()).isEqualTo(2);
+    }
+
+    @Test
+    void concurrentAccessLoadsOneCompleteList() throws Exception {
+        CountingRepository repository = new CountingRepository(List.of(
+                new TermAlias("sperre", "lock", null),
+                new TermAlias("tabelle", "table", null)), 100L);
+        QueryExpander expander = new QueryExpander(repository, properties);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> first = threads.submit(() -> {
+                start.await();
+                return expander.expand("Sperre Tabelle", null);
+            });
+            Future<String> second = threads.submit(() -> {
+                start.await();
+                return expander.expand("Sperre Tabelle", null);
+            });
+            start.countDown();
+
+            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .allSatisfy(expanded -> assertThat(expanded).contains(" lock", " table"));
+        } finally {
+            threads.shutdownNow();
+        }
+        assertThat(repository.calls()).isEqualTo(1);
+    }
+
+    private static long occurrences(String text, String needle) {
+        return Pattern.compile(Pattern.quote(needle)).matcher(text).results().count();
+    }
+
     private QueryExpander expander(List<TermAlias> aliases) {
-        TermAliasRepository repository = new TermAliasRepository() {
-            @Override
-            public List<TermAlias> findAll() {
-                return aliases;
+        return new QueryExpander(new CountingRepository(aliases), properties);
+    }
+
+    /** Counting, optionally slow repository: no DB, no Spring. */
+    private static final class CountingRepository implements TermAliasRepository {
+
+        private final List<TermAlias> aliases;
+        private final long delayMillis;
+        private final AtomicInteger calls = new AtomicInteger();
+
+        CountingRepository(List<TermAlias> aliases) {
+            this(aliases, 0L);
+        }
+
+        CountingRepository(List<TermAlias> aliases, long delayMillis) {
+            this.aliases = aliases;
+            this.delayMillis = delayMillis;
+        }
+
+        @Override
+        public List<TermAlias> findAll() {
+            calls.incrementAndGet();
+            if (delayMillis > 0L) {
+                try {
+                    Thread.sleep(delayMillis);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
-        };
-        return new QueryExpander(repository, properties);
+            return aliases;
+        }
+
+        int calls() {
+            return calls.get();
+        }
     }
 }

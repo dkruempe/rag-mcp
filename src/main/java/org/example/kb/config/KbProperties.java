@@ -345,6 +345,12 @@ public class KbProperties {
          */
         private double rrfVectorWeightUnscoped = 0.4;
         private double headingVectorBoost = 14.0;
+        /**
+         * Hybrid only: multiplies the fused score by a title-derived document
+         * authority level ({@code 1 + boost * (level - 0.7)}). Zero (default)
+         * disables the prior and keeps the fused order unchanged.
+         */
+        private double docAuthorityBoost = 0.0;
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.9;
         private int maxChunksPerDoc = 2;
@@ -383,6 +389,23 @@ public class KbProperties {
         private float phraseBodyBoost = 2.0f;
         private boolean glossaryEnabled = true;
         private int glossaryMaxTerms = 12;
+        /** Alias-cache TTL in seconds; {@code 0} keeps the cache for the process lifetime. */
+        private int glossaryRefreshSeconds = 300;
+        /**
+         * Opt-in: when a request has no product filter and the query names
+         * exactly one product, scope the search to it before glossary
+         * expansion. An ambiguous question (several products) or a generic
+         * question (none) keeps the unfiltered behaviour. Default off until it
+         * has been measured.
+         */
+        private boolean autoScope = false;
+        /**
+         * Opt-in: when the first search finds no hit and the query names no
+         * technical identifier, try one spelling correction from the indexed
+         * title/heading vocabulary and retry once. Default off until it has
+         * been measured.
+         */
+        private boolean autoCorrect = false;
 
         public int getBm25TopK() {
             return bm25TopK;
@@ -451,6 +474,14 @@ public class KbProperties {
 
         public void setHeadingVectorBoost(double headingVectorBoost) {
             this.headingVectorBoost = headingVectorBoost;
+        }
+
+        public double getDocAuthorityBoost() {
+            return docAuthorityBoost;
+        }
+
+        public void setDocAuthorityBoost(double docAuthorityBoost) {
+            this.docAuthorityBoost = docAuthorityBoost;
         }
 
         public double getRrfBm25WeightUnscoped() {
@@ -651,6 +682,30 @@ public class KbProperties {
 
         public void setGlossaryMaxTerms(int glossaryMaxTerms) {
             this.glossaryMaxTerms = glossaryMaxTerms;
+        }
+
+        public boolean isAutoScope() {
+            return autoScope;
+        }
+
+        public void setAutoScope(boolean autoScope) {
+            this.autoScope = autoScope;
+        }
+
+        public int getGlossaryRefreshSeconds() {
+            return glossaryRefreshSeconds;
+        }
+
+        public void setGlossaryRefreshSeconds(int glossaryRefreshSeconds) {
+            this.glossaryRefreshSeconds = glossaryRefreshSeconds;
+        }
+
+        public boolean isAutoCorrect() {
+            return autoCorrect;
+        }
+
+        public void setAutoCorrect(boolean autoCorrect) {
+            this.autoCorrect = autoCorrect;
         }
     }
 
@@ -1140,6 +1195,8 @@ public class KbProperties {
         private int piSamples = 500;
         private long piSeed = 42L;
         private String piOut;
+        /** Annotated pi-sample CSV for {@code --kb.mode=pi-report}. */
+        private String piLabels;
 
         public String getFile() {
             return file;
@@ -1223,6 +1280,14 @@ public class KbProperties {
 
         public void setPiOut(String piOut) {
             this.piOut = piOut;
+        }
+
+        public String getPiLabels() {
+            return piLabels;
+        }
+
+        public void setPiLabels(String piLabels) {
+            this.piLabels = piLabels;
         }
 
         public String getNegatives() {

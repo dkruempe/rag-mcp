@@ -58,6 +58,12 @@ public final class Answerability {
     public static final String REASON_CONFIDENT = "confident";
     public static final String REASON_LOW_COVERAGE = "low_coverage";
     /**
+     * The question names one product, but the best hit belongs to another one.
+     * Lexical overlap cannot catch this: the wording of two IBM manuals is close
+     * enough that the terms of a Db2 question occur in a CICS passage.
+     */
+    public static final String REASON_PRODUCT_MISMATCH = "product_mismatch";
+    /**
      * The question names a specific identifier (code, property, command) that
      * does not occur in the retrieved evidence. Coverage alone cannot catch
      * this: the surrounding words are present, the entity is not.
@@ -466,6 +472,16 @@ public final class Answerability {
     }
 
     /**
+     * Override for a page whose best hit belongs to a product the query does
+     * not name. Coverage and identifier anchoring are kept for diagnosis; a
+     * foreign product is never evidence for the question.
+     */
+    public static Verdict productMismatch(Verdict active) {
+        return new Verdict(false, 0.0, active.coverageTop1(), active.coverageTop5(),
+                active.identifierAnchored(), REASON_PRODUCT_MISMATCH);
+    }
+
+    /**
      * German questions use a lower bar unless the caller set an explicit
      * threshold, because the evidence is English.
      */
@@ -661,8 +677,8 @@ public final class Answerability {
 
     /**
      * Result of the gate. {@code reason} is one of {@link #REASON_NO_MATCH},
-     * {@link #REASON_IDENTIFIER_MATCH}, {@link #REASON_CONFIDENT} or
-     * {@link #REASON_LOW_COVERAGE}.
+     * {@link #REASON_IDENTIFIER_MATCH}, {@link #REASON_CONFIDENT},
+     * {@link #REASON_LOW_COVERAGE} or {@link #REASON_PRODUCT_MISMATCH}.
      */
     public record Verdict(boolean answerable, double confidence, double coverageTop1,
             double coverageTop5, boolean identifierAnchored, String reason) {

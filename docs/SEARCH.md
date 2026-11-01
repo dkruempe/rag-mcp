@@ -284,6 +284,12 @@ Das Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zur
 Bei bekanntem Produkt immer `product` setzen: Es aktiviert die produktspezifischen Gewichte,
 Anker und den Doc-Cap.
 
+**Auto-Scope (opt-in).** Mit `kb.search.auto-scope=true` setzt der Suchpfad bei leerem
+`product` das Produkt, das die Frage eindeutig nennt (Db2, CICS, COBOL, z/OS, Spring Boot,
+Spring Batch), noch vor der Glossar-Expansion. Nennt die Frage mehrere Produkte oder keins,
+bleibt der Filter leer; es wird nicht geraten. Der Default ist `false`, und
+`query_log.product` zeigt das so gesetzte effektive Produkt.
+
 ## MCP-Vertrag
 
 - **Query-Echo:** `query` und `expanded_query` sind auf 512 Zeichen normalisiert;
@@ -342,12 +348,15 @@ Regeln: Whole-Word-Matching (kein Treffer in `Tabellenspalte` für `tabelle`),
 case-insensitiv, maximal `kb.search.glossary-max-terms` Ergänzungen, keine Duplikate.
 Die Erweiterung landet nur im Suchpfad; `query_log` speichert Originalfrage
 (`query_text`) und expandierte Fassung (`expanded_query`), die MCP-Antwort zeigt die
-Originalfrage. Neue Aliase werden beim nächsten Prozessstart geladen.
+Originalfrage. Der Seed wird beim Start idempotent nachgezogen; direkte Änderungen an
+`term_alias` greifen nach dem nächsten Cache-Reload (siehe unten).
 
-`QueryExpander` lädt die Muster **einmalig** in einen Cache und invalidiert ihn nicht.
-Der Seed wird bei jedem Start idempotent nachgezogen, eine Änderung an
-`seed-term-alias.sql` (oder an `term_alias`) wirkt also erst nach einem **Neustart**
-des `serve`-Prozesses. Produktgebundene Aliase greifen nur, wenn `product` gesetzt ist;
+`QueryExpander` hält die Muster in einem Cache und lädt ihn nach
+`kb.search.glossary-refresh-seconds` (Default `300`) unter Lock neu; direkte Änderungen an
+`term_alias` wirken damit ohne Neustart. Mit `0` bleibt der Cache für die Lebensdauer des
+Prozesses stehen (altes Verhalten: Änderung erst nach Neustart). Änderungen an
+`seed-term-alias.sql` brauchen weiterhin einen Neustart, weil der Seed nur beim Start
+eingespielt wird. Produktgebundene Aliase greifen nur, wenn `product` gesetzt ist;
 für fremde Produkte werden sie ignoriert. Ein mit `product='db2'` gespeicherter Alias gilt
 für `db2`, `db2-luw` und `db2-zos`; plattformspezifische Aliase bleiben auf ihre Plattform
 beschränkt (ein `db2`-Request deckt beide ab).
@@ -356,6 +365,7 @@ beschränkt (ein `db2`-Request deckt beide ab).
 |---|---|---|
 | `kb.search.glossary-enabled` | `true` | Expansion **und** Funktionswort-Filter an/aus |
 | `kb.search.glossary-max-terms` | `12` | Obergrenze der Ergänzungen |
+| `kb.search.glossary-refresh-seconds` | `300` | Cache-TTL in Sekunden; `0` = nie neu laden |
 
 ### Funktionswörter (Query-Filter)
 
@@ -388,8 +398,9 @@ Neue Alias-Zeilen (2026-10-29, global außer den bereits vorhandenen): `speicher
 ergänzt, weil das Wort in beiden Sprachen identisch ist. `speicher` hat zusätzlich den
 z/OS-Alias `storage`; bei `product=zos` greifen beide, was wegen OR-BM25 unkritisch ist.
 
-Der Alias-Cache wird **einmalig** beim Start geladen: geänderte Seed-Zeilen wirken erst
-nach einem **Neustart** von `serve`.
+Der Alias-Cache wird nach `kb.search.glossary-refresh-seconds` neu geladen (Default
+`300`); `0` lädt ihn nur einmal und verlangt für Änderungen einen **Neustart** von
+`serve`.
 
 ## Evaluation
 
@@ -417,6 +428,18 @@ KB_HOME=./data java -jar target/kb.jar \
 Der Lauf misst gegen den **Live-Index**. Fehlende Dokumente werden `invalid` (Exit 2), nicht
 still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in p50/p95.
 `--kb.eval.diagnostics=true` schreibt `eval-diagnostics.md` mit den Top-K-Treffern je Frage.
+
+`pi-sample` schreibt eine leere `supported`-Spalte; ein Mensch trägt `1/0/true/false/yes/no`
+ein. `--kb.mode=pi-report` liest dieses CSV (Spalten per Header, Quotes/Kommas/CRLF erlaubt),
+ignoriert leere Labels und schreibt `$KB_HOME/eval/pi-support.md` plus `.json` mit
+`supported_rate` gesamt, je `top_product`, je `answerable_mixed` und der Konfusionsmatrix
+`answerable_mixed × supported`. Unbekannte Label-Werte brechen mit Zeilen-ID ab, statt still
+als 0 zu zählen.
+
+```bash
+KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-report \
+  --kb.eval.pi-labels=data/eval/pi-sample.csv
+```
 
 ### Fragenschema
 

@@ -17,6 +17,7 @@ import org.example.kb.index.IdentifierExtractor;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.index.SearchIndex.TermStats;
 import org.example.kb.index.SearchOutcome;
+import org.example.kb.index.TermVocabulary;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
 import org.example.kb.store.QueryLogEntry;
@@ -122,41 +123,27 @@ public class SearchService {
         // a natural-language question wants the hybrid branch. Resolving here
         // keeps the requested value in the response and the resolved one in
         // retrieval.
-        SearchRequest request = resolveAutoMode(original);
+        SearchRequest request = resolveAutoScope(resolveAutoMode(original));
         long start = System.nanoTime();
-        String expanded = request.expand()
-                ? expander.expand(request.query(), request.product())
-                : request.query();
+        SearchRequest effective = expandedRequest(request);
         boolean german = ZeroHitDiagnosis.looksGerman(request.query());
-        SearchRequest effective = expanded.equals(request.query())
-                ? request
-                : new SearchRequest(expanded, request.topK(), request.mode(), request.product(),
-                        request.lang(), request.licenseTag(), request.maxSnippetTokens(),
-                        request.offset(), request.version(), request.expand());
-        SearchOutcome outcome;
-        try {
-            float[] queryVector = needsVector(request.mode())
-                    ? embeddings.queryVector(effective.query()).orElse(null)
-                    : null;
-            outcome = index.search(effective, queryVector);
-            // The cross-encoder is tuned on English Spring Batch gold questions.
-            // On German free-form questions it is neutral-to-negative and it is
-            // the dominant latency tail, so it is skipped for German queries.
-            if ("hybrid".equals(outcome.mode()) && !german) {
-                outcome = new SearchOutcome(
-                        reranker.rerank(effective.query(), request.product(), outcome.hits()),
-                        outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
-                        outcome.evidence(), outcome.vectorScores());
+        SearchOutcome outcome = retrieve(request, effective, german, start);
+        if (properties.getSearch().isAutoCorrect()
+                && outcome.totalMatches() == 0
+                && IdentifierExtractor.extractQuery(request.query()).isEmpty()) {
+            Optional<String> corrected = correct(request.query());
+            if (corrected.isPresent()) {
+                log.info("Auto-corrected query to \"{}\"", corrected.get());
+                request = new SearchRequest(corrected.get(), request.topK(), request.mode(),
+                        request.product(), request.lang(), request.licenseTag(),
+                        request.maxSnippetTokens(), request.offset(), request.version(),
+                        request.expand());
+                effective = expandedRequest(request);
+                german = ZeroHitDiagnosis.looksGerman(request.query());
+                outcome = retrieve(request, effective, german, start);
             }
-        } catch (IOException e) {
-            metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
-            if (e.getCause() instanceof org.apache.lucene.queryparser.classic.ParseException) {
-                throw new SearchException(SearchException.INVALID_QUERY,
-                        "The query could not be parsed as a search expression.", e);
-            }
-            throw new SearchException(SearchException.BACKEND_ERROR,
-                    "Search backend error: " + e.getMessage(), e);
         }
+        String expanded = effective.query();
         // The index returns up to retrievalSize() ranked candidates; paging is a
         // view over the already-reranked order, so it cannot disturb ranking.
         // totalMatches counts reachable hits after the per-document cap, so
@@ -265,6 +252,20 @@ public class SearchService {
                 verdict = v1;
             }
         }
+        // Product mismatch is an override, not a gate: the active rule still
+        // names answerability_method. A question that names exactly one product
+        // must not be answered by a hit from another product, however well the
+        // terms overlap. Ambiguous queries and empty pages keep their verdict.
+        if (!page.isEmpty() && !Answerability.REASON_OFFSET_EXHAUSTED.equals(verdict.reason())) {
+            List<String> detected = ProductScope.detectProducts(request.query());
+            if (detected.size() == 1) {
+                String topProduct = ProductScope.normalize(page.get(0).product());
+                if (topProduct != null
+                        && !ProductScope.filterValues(detected.get(0)).contains(topProduct)) {
+                    verdict = Answerability.productMismatch(verdict);
+                }
+            }
+        }
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
         metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
@@ -297,6 +298,60 @@ public class SearchService {
         return new Execution(result, v1, v2, mixed, features, calibratedProbability, method);
     }
 
+    /**
+     * One retrieval pass with the already-expanded request. Kept separate so
+     * the optional spelling retry runs the exact same BM25/KNN/rerank path.
+     */
+    private SearchOutcome retrieve(SearchRequest request, SearchRequest effective, boolean german,
+            long start) {
+        try {
+            float[] queryVector = needsVector(request.mode())
+                    ? embeddings.queryVector(effective.query()).orElse(null)
+                    : null;
+            SearchOutcome outcome = index.search(effective, queryVector);
+            // The cross-encoder is tuned on English Spring Batch gold questions.
+            // On German free-form questions it is neutral-to-negative and it is
+            // the dominant latency tail, so it is skipped for German queries.
+            if ("hybrid".equals(outcome.mode()) && !german) {
+                outcome = new SearchOutcome(
+                        reranker.rerank(effective.query(), request.product(), outcome.hits()),
+                        outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
+                        outcome.evidence(), outcome.vectorScores());
+            }
+            return outcome;
+        } catch (IOException e) {
+            metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
+            if (e.getCause() instanceof org.apache.lucene.queryparser.classic.ParseException) {
+                throw new SearchException(SearchException.INVALID_QUERY,
+                        "The query could not be parsed as a search expression.", e);
+            }
+            throw new SearchException(SearchException.BACKEND_ERROR,
+                    "Search backend error: " + e.getMessage(), e);
+        }
+    }
+
+    private SearchRequest expandedRequest(SearchRequest request) {
+        String expanded = request.expand()
+                ? expander.expand(request.query(), request.product())
+                : request.query();
+        return expanded.equals(request.query())
+                ? request
+                : new SearchRequest(expanded, request.topK(), request.mode(), request.product(),
+                        request.lang(), request.licenseTag(), request.maxSnippetTokens(),
+                        request.offset(), request.version(), request.expand());
+    }
+
+    /**
+     * Spelling correction needs a vocabulary. Alternative indexes and test
+     * doubles that only implement {@link SearchIndex} simply get no suggestion.
+     */
+    private Optional<String> correct(String query) {
+        if (!(index instanceof TermVocabulary vocabulary)) {
+            return Optional.empty();
+        }
+        return new QueryCorrector(vocabulary).correct(query);
+    }
+
     private boolean needsStatistics() {
         String rule = properties.getSearch().effectiveAnswerabilityRule();
         return "v2".equals(rule) || "calibrated".equals(rule);
@@ -316,6 +371,28 @@ public class SearchService {
                 ? "hybrid"
                 : "keyword";
         return new SearchRequest(request.query(), request.topK(), resolved, request.product(),
+                request.lang(), request.licenseTag(), request.maxSnippetTokens(), request.offset(),
+                request.version(), request.expand());
+    }
+
+    /**
+     * Opt-in product scope for the default path: when the caller set no product
+     * and the query names exactly one product, that product is applied before
+     * glossary expansion so product-scoped aliases fire. Ambiguous or generic
+     * queries stay unfiltered; an explicit product always wins.
+     */
+    private SearchRequest resolveAutoScope(SearchRequest request) {
+        if (!properties.getSearch().isAutoScope()
+                || (request.product() != null && !request.product().isBlank())) {
+            return request;
+        }
+        List<String> detected = ProductScope.detectProducts(request.query());
+        if (detected.size() != 1) {
+            return request;
+        }
+        String product = detected.get(0);
+        log.info("Auto-scoped search to product={}", product);
+        return new SearchRequest(request.query(), request.topK(), request.mode(), product,
                 request.lang(), request.licenseTag(), request.maxSnippetTokens(), request.offset(),
                 request.version(), request.expand());
     }

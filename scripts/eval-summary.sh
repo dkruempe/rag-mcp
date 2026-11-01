@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Summarise the three eval reports from a reload run.
+# Summarise the eval reports from a reload run.
 #
 # Usage: scripts/eval-summary.sh [DATA_EVAL_RUN_DIR]
 # Without an argument, uses the newest data/eval/reload-* directory.
@@ -23,7 +23,7 @@ echo
 printf '| Set | Questions | Recall@10 | MRR@10 | Strict Recall | Strict MRR | p95 | Citations | Terms |\n'
 printf '|---|---:|---:|---:|---:|---:|---:|---:|---:|\n'
 
-for name in ibm spring chunking; do
+for name in ibm spring spring-batch chunking de-freeform; do
     file="$RUN/$name/eval-report.md"
     [[ -f "$file" ]] || continue
     questions="$(sed -n 's/^- Questions: \([0-9]*\).*/\1/p' "$file" | head -1)"
@@ -41,6 +41,6 @@ done
 
 echo
 echo "Reports:"
-for name in ibm spring chunking; do
+for name in ibm spring spring-batch chunking de-freeform; do
     [[ -f "$RUN/$name/eval-report.md" ]] && echo "- [$name]($RUN/$name/eval-report.md)"
 done

@@ -153,6 +153,24 @@ class ZeroHitDiagnosisTest {
                 .containsExactly("Offset is past the last hit; start at offset 0 or lower the offset.");
     }
 
+    @Test
+    void putsAUniqueCorrectionFirstInTheSuggestions() {
+        SearchRequest request = request("savepiont", null, "keyword");
+
+        assertThat(ZeroHitDiagnosis.suggestionsFor(request, "savepoint").get(0))
+                .isEqualTo("Did you mean \"savepoint\"?");
+        assertThat(ZeroHitDiagnosis.diagnose(10, request, "savepoint").suggestions().get(0))
+                .isEqualTo("Did you mean \"savepoint\"?");
+    }
+
+    @Test
+    void blankCorrectionLeavesTheSuggestionsUnchanged() {
+        SearchRequest request = request("lock table", null, "keyword");
+
+        assertThat(ZeroHitDiagnosis.suggestionsFor(request, " "))
+                .isEqualTo(ZeroHitDiagnosis.suggestionsFor(request));
+    }
+
     private static SearchRequest request(String query, String licenseTag, String mode) {
         return new SearchRequest(query, 5, mode, null, null, licenseTag, 200);
     }

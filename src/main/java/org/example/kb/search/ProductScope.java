@@ -1,8 +1,10 @@
 package org.example.kb.search;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Product names and the Db2 platform split.
@@ -27,7 +29,48 @@ public final class ProductScope {
     private static final List<String> DB2_PLATFORMS = List.of(DB2_LUW, DB2_ZOS);
     private static final Set<String> DB2_PLATFORM_SET = Set.copyOf(DB2_PLATFORMS);
 
+    /**
+     * Products the query text names, in a stable precedence order. Detection is
+     * case-insensitive and matches whole words; the CICS {@code dfh} prefix is
+     * matched as a prefix so names such as {@code DFHCOMMAREA} count.
+     */
+    private static final List<ProductPattern> PRODUCT_PATTERNS = List.of(
+            new ProductPattern("spring-batch", word("spring[\\s-]+bat(?:ch)?")),
+            new ProductPattern("spring-boot", word("spring[\\s-]+boot|spring\\.main")),
+            new ProductPattern("cics", Pattern.compile(
+                    "(?<![\\p{L}\\p{N}])(?:(?:cics|commarea)(?![\\p{L}\\p{N}])|dfh)",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)),
+            new ProductPattern("cobol", word("cobol")),
+            new ProductPattern("db2", word("db2")),
+            new ProductPattern("zos", word("z/?os|jcl|racf")));
+
     private ProductScope() {
+    }
+
+    /**
+     * Products the query names: empty means none, one means unambiguous, more
+     * than one means ambiguous. Callers must not pick one when several are
+     * returned; only a single match may be applied as a filter.
+     */
+    public static List<String> detectProducts(String query) {
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+        Set<String> detected = new LinkedHashSet<>();
+        for (ProductPattern candidate : PRODUCT_PATTERNS) {
+            if (candidate.pattern().matcher(query).find()) {
+                detected.add(candidate.product());
+            }
+        }
+        return List.copyOf(detected);
+    }
+
+    private record ProductPattern(String product, Pattern pattern) {
+    }
+
+    private static Pattern word(String alternatives) {
+        return Pattern.compile("(?<![\\p{L}\\p{N}])(?:" + alternatives + ")(?![\\p{L}\\p{N}])",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
 
     /** Lowercase/trimmed form, or {@code null} for blank input. */

@@ -43,6 +43,12 @@ kb:
     # 0 disables the signal. Requires --kb.mode=rebuild-index once (older
     # indexes have no stored heading vectors and fall back automatically).
     heading-vector-boost: ${KB_SEARCH_HEADING_VECTOR_BOOST:14.0}
+    # Hybrid only: cross-document authority prior derived from the manual title
+    # (reference 1.0, guide 0.8, redbook 0.6, other 0.7). The fused score is
+    # multiplied by 1 + boost * (level - 0.7); 0.0 (default) leaves the ranking
+    # untouched. A hypothesis, not a measured optimum: see
+    # docs/PLAN-DOC-AUTHORITY.md.
+    doc-authority-boost: ${KB_SEARCH_DOC_AUTHORITY_BOOST:0.0}
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
       # small multilingual embedding; heading rerank and phrase boosts do the
@@ -91,6 +97,15 @@ kb:
     phrase-body-boost: 2.0
     glossary-enabled: true
     glossary-max-terms: 12
+    # Seconds before the term_alias cache is reloaded; 0 = never (old behaviour).
+    glossary-refresh-seconds: 300
+    # Opt-in: a query that names exactly one product (db2, cics, cobol, zos,
+    # spring-boot, spring-batch) is scoped to it when the caller sets no
+    # product. Ambiguous or generic queries stay unfiltered; nothing is guessed.
+    auto-scope: ${KB_SEARCH_AUTO_SCOPE:false}
+    # Opt-in: a query with no hits and no technical identifier is retried once
+    # with a single spelling correction from the title/heading vocabulary.
+    auto-correct: ${KB_SEARCH_AUTO_CORRECT:false}
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
     warmup: ${KB_EMBEDDING_WARMUP:true}
@@ -200,6 +215,8 @@ kb:
     # estimate. 0 disables the pi-sample mode.
     pi-samples: ${KB_PI_SAMPLES:500}
     pi-seed: ${KB_PI_SEED:42}
+    # Annotated pi-sample CSV for --kb.mode=pi-report (empty disables the mode).
+    pi-labels: ${KB_PI_LABELS:}
     # output-dir defaults to ${kb.home}/eval
   # Read-only capacity probe (--kb.mode=load-test). Runs the real SearchService
   # in-process and writes ${kb.home}/eval/load-test.md. `queries` is the total

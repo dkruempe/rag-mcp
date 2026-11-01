@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full local reload after parser/chunking/corpus changes, followed by the three
+# Full local reload after parser/chunking/corpus changes, followed by the five
 # eval sets. Run from the repository root with serve stopped.
 #
 # Usage:
@@ -71,6 +71,7 @@ run_eval ibm "$ROOT/src/main/resources/eval/questions-ibm.yaml"
 run_eval spring "$ROOT/src/main/resources/eval/questions.yaml"
 run_eval spring-batch "$ROOT/src/main/resources/eval/questions-spring-batch.yaml"
 run_eval chunking "$ROOT/src/test/resources/eval/questions-ibm-chunking.yaml"
+run_eval de-freeform "$ROOT/src/main/resources/eval/questions-de-freeform.yaml"
 
 cat > "$EVAL_ROOT/README.md" <<EOF
 # Reload $STAMP
@@ -83,7 +84,9 @@ cat > "$EVAL_ROOT/README.md" <<EOF
 
 - IBM 162: [ibm/eval-report.md](ibm/eval-report.md)
 - Spring: [spring/eval-report.md](spring/eval-report.md)
+- Spring Batch: [spring-batch/eval-report.md](spring-batch/eval-report.md)
 - Chunking: [chunking/eval-report.md](chunking/eval-report.md)
+- Deutsch free-form: [de-freeform/eval-report.md](de-freeform/eval-report.md)
 - Doctor: [doctor.txt](doctor.txt)
 
 These are local reports; \`data/\` is gitignored. Copy stable values into

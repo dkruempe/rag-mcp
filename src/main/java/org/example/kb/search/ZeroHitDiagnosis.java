@@ -78,6 +78,19 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
     }
 
     /**
+     * Same diagnosis with the corrector's suggestion, when one exists. The
+     * correction leads because it is the cheapest possible next attempt.
+     */
+    public static ZeroHitDiagnosis diagnose(long documentCount, SearchRequest request,
+            String correction) {
+        if (documentCount <= 0 || correction == null || correction.isBlank()) {
+            return diagnose(documentCount, request);
+        }
+        return new ZeroHitDiagnosis(hasFilter(request) ? FILTER_MISMATCH : QUERY_TOO_SPECIFIC,
+                suggestionsFor(request, correction));
+    }
+
+    /**
      * The corpus-independent next steps, also usable when hits exist but the
      * relevance gate found no reliable match. No statistics call is needed.
      */
@@ -106,33 +119,27 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
     }
 
     /**
+     * Corpus-independent suggestions with a concrete spelling correction first.
+     * A null or blank correction keeps the historical list unchanged.
+     */
+    public static List<String> suggestionsFor(SearchRequest request, String correction) {
+        if (correction == null || correction.isBlank()) {
+            return suggestionsFor(request);
+        }
+        List<String> suggestions = new ArrayList<>();
+        suggestions.add("Did you mean \"" + correction + "\"?");
+        suggestions.addAll(suggestionsFor(request));
+        return List.copyOf(suggestions);
+    }
+
+    /**
      * Product the question itself names, so the suggestion can be concrete.
-     * Returns null when the wording does not identify one.
+     * Returns null when the wording names no product or more than one: an
+     * ambiguous question gets no single suggestion.
      */
     static String suggestedProduct(String query) {
-        if (query == null || query.isBlank()) {
-            return null;
-        }
-        String q = query.toLowerCase(Locale.ROOT);
-        if (q.contains("spring batch") || q.contains("spring-batch")) {
-            return "spring-batch";
-        }
-        if (q.contains("spring boot") || q.contains("spring-boot") || q.contains("spring.main")) {
-            return "spring-boot";
-        }
-        if (q.contains("cics") || q.contains("commarea") || q.contains("dfh")) {
-            return "cics";
-        }
-        if (q.contains("cobol")) {
-            return "cobol";
-        }
-        if (q.contains("db2")) {
-            return "db2";
-        }
-        if (q.contains("z/os") || q.contains("zos") || q.contains("jcl") || q.contains("racf")) {
-            return "zos";
-        }
-        return null;
+        List<String> detected = ProductScope.detectProducts(query);
+        return detected.size() == 1 ? detected.get(0) : null;
     }
 
     /**

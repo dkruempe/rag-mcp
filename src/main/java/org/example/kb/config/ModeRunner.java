@@ -10,6 +10,7 @@ import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
+import org.example.kb.eval.PiSampleReport;
 import org.example.kb.eval.RerankFormatEvaluator;
 import org.example.kb.eval.RerankFormatEvaluator.FormatMetrics;
 import org.example.kb.eval.RerankFormatEvaluator.RerankFormatReport;
@@ -41,8 +42,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Dispatch for
- * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|load-test|duplicate-report|
- * stdio|status|doctor|retry-failed|preflight|preview}.
+ * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|pi-sample|pi-report|
+ * load-test|duplicate-report|stdio|status|doctor|retry-failed|preflight|preview}.
  * Web mode (serve) never enters this class.
  */
 @Component
@@ -107,6 +108,7 @@ public class ModeRunner {
                 case "eval" -> runEval();
                 case "rerank-eval" -> runRerankEval();
                 case "pi-sample" -> runPiSample();
+                case "pi-report" -> runPiReport();
                 case "status" -> runStatus(false);
                 case "doctor" -> runStatus(true);
                 case "retry-failed" -> runRetryFailed();
@@ -212,6 +214,35 @@ public class ModeRunner {
                 String.format(java.util.Locale.ROOT, "%.3f", report.piLowerBound()));
         report.byMode().forEach((mode, count) -> log.info("  mode {}: {}", mode, count));
         report.byProduct().forEach((product, count) -> log.info("  product {}: {}", product, count));
+        return 0;
+    }
+
+    /**
+     * Reads the annotated {@code pi-sample.csv} and writes
+     * {@code $KB_HOME/eval/pi-support.md} plus {@code .json}. No database and no
+     * search run; the labels stay human.
+     */
+    private int runPiReport() throws Exception {
+        String labels = properties.getEval().getPiLabels();
+        if (labels == null || labels.isBlank()) {
+            System.out.println("pi-report: kb.eval.pi-labels is not set; no report written");
+            return 2;
+        }
+        Path csv = Path.of(labels).toAbsolutePath().normalize();
+        String configured = properties.getEval().getOutputDir();
+        Path outputDir = configured == null || configured.isBlank()
+                ? Path.of(properties.getHome(), "eval").toAbsolutePath().normalize()
+                : Path.of(configured).toAbsolutePath().normalize();
+        PiSampleReport.Report report = PiSampleReport.write(csv, outputDir);
+        String rate = String.format(java.util.Locale.ROOT, "%.3f", report.supportedRate());
+        System.out.println("pi-report: " + report.supported() + "/" + report.labeled()
+                + " labeled rows supported (supported_rate " + rate + "), "
+                + report.unlabeled() + " unlabeled");
+        System.out.println("pi-report: written to " + outputDir.resolve("pi-support.md"));
+        log.info("Pi report: {}/{} labeled rows supported (supported_rate {}), {} unlabeled, "
+                        + "written to {}",
+                report.supported(), report.labeled(), rate, report.unlabeled(),
+                outputDir.resolve("pi-support.md"));
         return 0;
     }
 
