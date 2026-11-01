@@ -395,15 +395,14 @@ public class KbProperties {
          * Opt-in: when a request has no product filter and the query names
          * exactly one product, scope the search to it before glossary
          * expansion. An ambiguous question (several products) or a generic
-         * question (none) keeps the unfiltered behaviour. Default off until it
-         * has been measured.
+         * question (none) keeps the unfiltered behaviour. On by default; set
+         * {@code false} for the old unfiltered default.
          */
-        private boolean autoScope = false;
+        private boolean autoScope = true;
         /**
-         * Opt-in: when the first search finds no hit and the query names no
-         * technical identifier, try one spelling correction from the indexed
-         * title/heading vocabulary and retry once. Default off until it has
-         * been measured.
+         * Opt-in: when the query contains a content token the index vocabulary
+         * does not know and names no technical identifier, try one spelling
+         * correction and retry once. Default off until it has been measured.
          */
         private boolean autoCorrect = false;
 

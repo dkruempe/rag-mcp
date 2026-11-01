@@ -99,12 +99,13 @@ kb:
     glossary-max-terms: 12
     # Seconds before the term_alias cache is reloaded; 0 = never (old behaviour).
     glossary-refresh-seconds: 300
-    # Opt-in: a query that names exactly one product (db2, cics, cobol, zos,
+    # A query that names exactly one product (db2, cics, cobol, zos,
     # spring-boot, spring-batch) is scoped to it when the caller sets no
     # product. Ambiguous or generic queries stay unfiltered; nothing is guessed.
-    auto-scope: ${KB_SEARCH_AUTO_SCOPE:false}
-    # Opt-in: a query with no hits and no technical identifier is retried once
-    # with a single spelling correction from the title/heading vocabulary.
+    # Set KB_SEARCH_AUTO_SCOPE=false for the old unfiltered default.
+    auto-scope: ${KB_SEARCH_AUTO_SCOPE:true}
+    # Opt-in: a query with an unknown vocabulary token and no technical
+    # identifier is retried once with a single spelling correction.
     auto-correct: ${KB_SEARCH_AUTO_CORRECT:false}
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}

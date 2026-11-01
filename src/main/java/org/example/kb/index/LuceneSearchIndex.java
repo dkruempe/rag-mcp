@@ -1004,6 +1004,36 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         }
     }
 
+    /**
+     * True when title, heading or body already contains the exact term. A
+     * failed lookup answers {@code true}: never correct on missing evidence.
+     */
+    @Override
+    public boolean knows(String term) {
+        if (term == null || term.isBlank()) {
+            return true;
+        }
+        IndexSearcher searcher;
+        try {
+            searcher = searcherManager.acquire();
+        } catch (IOException e) {
+            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+            return true;
+        }
+        try {
+            String folded = bodyTerm(term);
+            IndexReader reader = searcher.getIndexReader();
+            return reader.docFreq(new Term(LuceneFields.TITLE, folded)) > 0
+                    || reader.docFreq(new Term(LuceneFields.HEADING_PATH, folded)) > 0
+                    || reader.docFreq(new Term(LuceneFields.BODY, folded)) > 0;
+        } catch (IOException e) {
+            log.debug("Vocabulary lookup unavailable: {}", e.getMessage());
+            return true;
+        } finally {
+            releaseQuietly(searcher);
+        }
+    }
+
     private void releaseQuietly(IndexSearcher searcher) {
         try {
             searcherManager.release(searcher);

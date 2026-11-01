@@ -441,7 +441,43 @@ Answerability mit 300 Sonden: mixed FPR **14,3 %** / TPR **91,2 %**; das
   `ZeroHitDiagnosis.java`. Beide Seiten behalten, nicht eine überschreiben.
 - Kein Worktree hat committet; es gibt keine Branches zum Mergen, nur Working-Tree-Diffs.
 
-## 9. Offene Entscheidungen
+## 9. Hebel-Messung 2026-11-01 (Nachtrag)
+
+Nach dem ersten Integrationslauf waren alle Flags aus; das Eval zeigte deshalb nur
+Ranking-Neutralität. Die Hebel wurden anschließend isoliert auf demselben Index
+gemessen (`./data`, 35 836 Chunks, Hybrid Top-10).
+
+**W1 Auto-Scope** (neuer Jar, `--kb.eval.ignore-product=true`, Flag aus → an):
+
+| Set | Recall aus → an | MRR aus → an |
+|---|---|---|
+| Spring | 0,727 → **0,909** | 0,605 → **0,667** |
+| Spring Batch | 0,909 → 0,909 | 0,696 → **0,769** |
+| IBM | 0,728 → **0,815** | 0,527 → **0,644** |
+| Deutsch free-form | 0,829 → 0,829 | 0,476 → **0,529** |
+| Chunking | 0,793 → **0,966** | 0,551 → **0,793** |
+
+Entscheidung: `kb.search.auto-scope` ist jetzt **Default `true`**. Skopierte Evals
+bleiben unverändert; `KB_SEARCH_AUTO_SCOPE=false` stellt das alte Verhalten her.
+
+**W7 Doc-Authority** (IBM, Boost 0 → 1,0): Gesamt-MRR 0,8648 → 0,8647 (neutral),
+COBOL-MRR 0,758 → **0,794** (+3,5 pp), COBOL-Recall unverändert 0,969. Bleibt
+Default `0.0`; Kandidat für einen IBM-scoped Boost.
+
+**W2 Product-Mismatch** (300 Sonden): mixed FPR/TPR **14,3 % / 91,2 %** vor und nach
+der Regel identisch. Kein messbarer FPR-Gewinn auf dem vorhandenen Sondensatz; die
+Regel bleibt als korrekter Guard aktiv, ist aber kein Qualitätshebel.
+
+**W8 Typo** (5 Tippfehler-Queries, Auto-Correct aus → an): Recall 0,4 → **0,6**,
+MRR 0,167 → **0,367**. Der alte Trigger (`totalMatches == 0`) feuerte nie; jetzt
+entscheidet ein unbekanntes Vokabel-Token. Bleibt Default `false`, bis ein größeres
+Tippfehler-Set und die Falsch-Korrektur-Rate gemessen sind.
+
+**Ohne messbaren Qualitätsgewinn:** W5 (Snippet-Fallback, nur Robustheit),
+W6 (Hot-Reload, Betrieb), W3 (Report-Werkzeug, `pi-sample.csv` hat 0 Labels),
+W4 (Release-Gate, Prozessschutz).
+
+## 10. Offene Entscheidungen
 
 1. `auto-scope` nach Messlauf standardmäßig an? Erst nach `ignore-product`-Vergleich.
 2. Dokument-Autoritätsstufen fachlich bestätigen (Reference > Guide > Redbook ist

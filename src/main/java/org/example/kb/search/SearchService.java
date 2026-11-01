@@ -129,15 +129,15 @@ public class SearchService {
         boolean german = ZeroHitDiagnosis.looksGerman(request.query());
         SearchOutcome outcome = retrieve(request, effective, german, start);
         if (properties.getSearch().isAutoCorrect()
-                && outcome.totalMatches() == 0
-                && IdentifierExtractor.extractQuery(request.query()).isEmpty()) {
+                && IdentifierExtractor.extractQuery(request.query()).isEmpty()
+                && hasUnknownToken(request.query())) {
             Optional<String> corrected = correct(request.query());
             if (corrected.isPresent()) {
                 log.info("Auto-corrected query to \"{}\"", corrected.get());
-                request = new SearchRequest(corrected.get(), request.topK(), request.mode(),
-                        request.product(), request.lang(), request.licenseTag(),
+                request = resolveAutoScope(new SearchRequest(corrected.get(), request.topK(),
+                        request.mode(), request.product(), request.lang(), request.licenseTag(),
                         request.maxSnippetTokens(), request.offset(), request.version(),
-                        request.expand());
+                        request.expand()));
                 effective = expandedRequest(request);
                 german = ZeroHitDiagnosis.looksGerman(request.query());
                 outcome = retrieve(request, effective, german, start);
@@ -350,6 +350,13 @@ public class SearchService {
             return Optional.empty();
         }
         return new QueryCorrector(vocabulary).correct(query);
+    }
+
+    private boolean hasUnknownToken(String query) {
+        if (!(index instanceof TermVocabulary vocabulary)) {
+            return false;
+        }
+        return new QueryCorrector(vocabulary).hasUnknownToken(query);
     }
 
     private boolean needsStatistics() {

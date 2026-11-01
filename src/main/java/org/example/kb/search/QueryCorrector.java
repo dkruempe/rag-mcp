@@ -56,6 +56,28 @@ public final class QueryCorrector {
         return changed ? Optional.of(corrected.toString()) : Optional.empty();
     }
 
+    /**
+     * True when at least one content token is absent from the index. This is
+     * the trigger for a correction attempt: waiting for zero hits misses the
+     * common hybrid case where a typo still matches some passage.
+     */
+    public boolean hasUnknownToken(String query) {
+        if (query == null || query.isBlank()) {
+            return false;
+        }
+        Matcher matcher = TOKEN.matcher(query);
+        while (matcher.find()) {
+            String token = matcher.group();
+            if (token.length() < MIN_TOKEN_LENGTH || token.chars().allMatch(Character::isDigit)) {
+                continue;
+            }
+            if (!vocabulary.knows(token.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private String correctionFor(String token) {
         if (token.length() < MIN_TOKEN_LENGTH) {
             return null;

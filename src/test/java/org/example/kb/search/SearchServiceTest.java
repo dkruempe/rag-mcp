@@ -494,6 +494,7 @@ class SearchServiceTest {
     @Test
     void retriesOnceWithAUniqueCorrectionAndReportsItAsExpandedQuery() throws Exception {
         SearchIndex index = mock(SearchIndex.class, withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).knows("savepiont")).thenReturn(false);
         when(((TermVocabulary) index).suggest(List.of("savepiont")))
                 .thenReturn(List.of("savepoint"));
         when(index.search(any(SearchRequest.class), any())).thenReturn(
@@ -512,6 +513,51 @@ class SearchServiceTest {
         assertThat(captured.getAllValues().get(1).query()).isEqualTo("savepoint");
         assertThat(result.expandedQuery()).isEqualTo("savepoint");
         assertThat(result.hits()).hasSize(1);
+    }
+
+    @Test
+    void correctsEvenWhenTheOriginalQueryHasHits() throws Exception {
+        SearchIndex index = mock(SearchIndex.class,
+                withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).knows("profle")).thenReturn(false);
+        when(((TermVocabulary) index).knows("profile")).thenReturn(true);
+        when(((TermVocabulary) index).suggest(List.of("profle")))
+                .thenReturn(List.of("profile"));
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(hit(811L, 42L, 1.0, "a profile passage")),
+                        1, "hybrid"),
+                new SearchOutcome(List.of(hit(812L, 42L, 1.0, "profiles passage")),
+                        1, "hybrid"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("profle", 5, 0, null));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index, times(2)).search(captured.capture(), any());
+        assertThat(captured.getAllValues().get(0).query()).isEqualTo("profle");
+        assertThat(captured.getAllValues().get(1).query()).isEqualTo("profile");
+        assertThat(result.expandedQuery()).isEqualTo("profile");
+    }
+
+    @Test
+    void doesNotCorrectWhenEveryTokenIsKnown() throws Exception {
+        SearchIndex index = mock(SearchIndex.class,
+                withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).knows("profile")).thenReturn(true);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(hit(813L, 42L, 1.0, "profile passage")),
+                        1, "hybrid"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("profile", 5, 0, null));
+
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+        verify((TermVocabulary) index, never()).suggest(anyList());
+        assertThat(result.expandedQuery()).isEqualTo("profile");
     }
 
     @Test
@@ -592,11 +638,27 @@ class SearchServiceTest {
     }
 
     @Test
-    void autoScopeIsOffByDefault() throws Exception {
+    void autoScopeIsOnByDefault() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
                 List.of(), 0, "keyword"));
         SearchService service = service(index, expander());
+
+        service.search(request("How do I lock a table in Db2?", 5, 0, null));
+
+        ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index).search(captured.capture(), any());
+        assertThat(captured.getValue().product()).isEqualTo("db2");
+    }
+
+    @Test
+    void autoScopeCanBeDisabled() throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoScope(false);
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(), 0, "keyword"));
+        SearchService service = serviceWith(index, expander(), properties);
 
         service.search(request("How do I lock a table in Db2?", 5, 0, null));
 

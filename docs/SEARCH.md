@@ -284,11 +284,17 @@ Das Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zur
 Bei bekanntem Produkt immer `product` setzen: Es aktiviert die produktspezifischen Gewichte,
 Anker und den Doc-Cap.
 
-**Auto-Scope (opt-in).** Mit `kb.search.auto-scope=true` setzt der Suchpfad bei leerem
-`product` das Produkt, das die Frage eindeutig nennt (Db2, CICS, COBOL, z/OS, Spring Boot,
-Spring Batch), noch vor der Glossar-Expansion. Nennt die Frage mehrere Produkte oder keins,
-bleibt der Filter leer; es wird nicht geraten. Der Default ist `false`, und
-`query_log.product` zeigt das so gesetzte effektive Produkt.
+**Auto-Scope (Default an).** Bei leerem `product` setzt der Suchpfad das Produkt, das die
+Frage eindeutig nennt (Db2, CICS, COBOL, z/OS, Spring Boot, Spring Batch), noch vor der
+Glossar-Expansion. Nennt die Frage mehrere Produkte oder keins, bleibt der Filter leer; es
+wird nicht geraten. `KB_SEARCH_AUTO_SCOPE=false` stellt das alte ungefilterte Verhalten
+her; `query_log.product` zeigt das effektive Produkt.
+
+**Auto-Correct (opt-in).** Mit `kb.search.auto-correct=true` prüft der Suchpfad vor der
+Suche, ob ein Inhaltstoken im Indexvokabular fehlt (Titel, Heading oder Body). Fehlt eines
+und enthält die Query keinen technischen Identifier, wird genau eine eindeutige Korrektur
+versucht und einmal neu gesucht. Die korrigierte Query steht in `expanded_query`. Der
+Default ist `false`.
 
 ## MCP-Vertrag
 

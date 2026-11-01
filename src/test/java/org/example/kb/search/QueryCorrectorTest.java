@@ -66,6 +66,42 @@ class QueryCorrectorTest {
         assertThat(corrector.correct("db2")).isEmpty();
     }
 
+    @Test
+    void detectsUnknownTokensIndependentlyOfHits() {
+        TermVocabulary vocabulary = new TermVocabulary() {
+            @Override
+            public List<String> suggest(List<String> tokens) {
+                return List.of();
+            }
+
+            @Override
+            public boolean knows(String term) {
+                return !"profle".equals(term);
+            }
+        };
+        QueryCorrector corrector = new QueryCorrector(vocabulary);
+
+        assertThat(corrector.hasUnknownToken("profle")).isTrue();
+        assertThat(corrector.hasUnknownToken("profile")).isFalse();
+    }
+
+    @Test
+    void ignoresShortAndNumericTokensWhenDetectingUnknowns() {
+        TermVocabulary vocabulary = new TermVocabulary() {
+            @Override
+            public List<String> suggest(List<String> tokens) {
+                return List.of();
+            }
+
+            @Override
+            public boolean knows(String term) {
+                throw new AssertionError("short and numeric tokens must not be looked up");
+            }
+        };
+
+        assertThat(new QueryCorrector(vocabulary).hasUnknownToken("db2 12345")).isFalse();
+    }
+
     private static QueryCorrector corrector(Map<String, List<String>> candidates) {
         return new QueryCorrector(tokens -> tokens.stream()
                 .flatMap(token -> candidates.getOrDefault(token, List.of()).stream())

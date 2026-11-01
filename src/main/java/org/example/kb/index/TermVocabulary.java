@@ -25,4 +25,14 @@ public interface TermVocabulary {
     default int docFreq(String term) {
         return 0;
     }
+
+    /**
+     * True when the index already contains the token in a searchable field.
+     * Callers use this to decide whether a correction is worth attempting even
+     * when the query produced hits. The default {@code true} keeps test doubles
+     * from triggering corrections they did not opt into.
+     */
+    default boolean knows(String term) {
+        return true;
+    }
 }
