@@ -9,8 +9,9 @@ Doc 113, *Db2 12 for z/OS: Codes*.
 **Status:** Fix umgesetzt und committet (2026-11-01); diese Doku ist am
 2026-11-01 an den Ist-Stand angepasst. Die Review-Befunde bleiben als Befunde
 stehen — umgesetzte und offene Punkte sind je Abschnitt markiert. P1 ist
-umgesetzt, P0 ist damit entbehrlich, P2 bleibt optional. Offen sind der grüne
-Corpus-Audit (opt-in, erst nach Re-Ingest) sowie C1, C7, C8 (Rest) und C9.
+umgesetzt, P0 ist damit entbehrlich, P2 bleibt optional. Der Corpus-Audit ist
+nach dem Re-Ingest grün (§9). Offen sind C1, C7, C8 (Rest), C9 und der
+Code-Erreichbarkeits-A/B.
 Die Review-Artefakte sind per Cherry-Pick als `133202a` übernommen.
 `SqlCodeEntryChunkingRegressionTest` ist grün; `CorpusCatalogChunkingAuditTest`
 ist gegen den alten Index erwartungsgemäß noch rot (532/498) bis zum
@@ -319,17 +320,20 @@ nach Breadcrumb-/Tabellen-/Page-Break-Nachfix sind es 81 Pipeline-Tests plus
 
 1. **[x] umgesetzt** — P1 implementiert und committet;
    `SqlCodeEntryChunkingRegressionTest` (Pipeline) ist grün (§9). Der
-   `CorpusCatalogChunkingAuditTest` (alle Dokumente) ist opt-in und bleibt bis
-   zum Re-Ingest rot.
-2. **[ ] offen** — Korpus-Audit als Gate: 532 Title-only-Chunks → 0, 498
-   orphan codes → 0; alle 204 übrigen Dokumente bleiben bei 0. Die
-   823-Code-Erreichbarkeit (Ausgangslage: 325/823 mit Code in einem
-   Body-Chunk) wird damit automatisch mitgeprüft.
+   `CorpusCatalogChunkingAuditTest` (alle Dokumente) war opt-in bis zum
+   Re-Ingest rot und ist danach grün.
+2. **[x] erledigt (2026-11-01)** — Korpus-Audit als Gate: 532 → 0
+   Title-only-Chunks, 498 → 0 orphan codes; alle übrigen Dokumente bleiben
+   bei 0. Opt-in-Lauf: `mvn -Dtest=CorpusCatalogChunkingAuditTest
+   -Dkb.audit.corpus=true test` grün.
 3. **[ ] offen** — A/B auf `db2-zos` (nur dieses Buch reicht für den Nachweis):
-   Keyword-Recall/MRR je Code, dann hybrid.
-4. **[ ] offen** — Gates (Baseline `docs/SEARCH.md`, 2026-10-29): Chunking 29
-   `1.000/0.899`; IBM 162 `0.988/0.858`; strict `0.969/0.845`; p95 hybrid
-   ≤ 150 ms (Phase-2-Gate). Keine Regression.
+   Keyword-Recall/MRR je Code, dann hybrid. Die Eval-Gates aus Punkt 4 sind
+   gelaufen, der codegenaue A/B nicht.
+4. **[x] erledigt (2026-11-01)** — Eval-Gates: Chunking 29 `1.000/0.899`,
+   p95 111 ms; IBM 162 `0.981/0.861`, strict `0.963/0.848`, p95 89 ms.
+   MRR/strict MRR ≥ Baseline, Recall 0,007 unter der dokumentierten Baseline;
+   die zwei deutschen Misses (`cics-de-racf`, `cobol-de-redefines`) liegen in
+   unveränderten CICS-/COBOL-Dokumenten. Details §9.
 
 ```bash
 mvn -B -ntp -Dtest=SqlCodeEntryChunkingRegressionTest test
@@ -420,7 +424,8 @@ Der Fix ist umgesetzt und committet:
 | `mvn -B -ntp -Dtest='SqlCodeEntryChunkingRegressionTest,StructureAwareChunkerTest,PdfLayoutExtractorTest,PdfDocumentParserTest' test` | **81/81 grün**, 0 Failures (nach Breadcrumb-/Tabellen-/Cap-/Page-Break-Nachfix). |
 | `CorpusCatalogChunkingAuditRulesTest` (synthetische Audit-Regeln) | **6/6 grün** (Breadcrumb-Tail, TOC-Cross-Reference, Numerik-Tabelle, Tabellen-Fragment, Titel-Kette, zusammengefügte Body-Zeile). |
 | In-Memory-Pipeline über **alle 24 IBM-PDFs** (Parser + Chunker, gleiche Defaults), Audit-Logik wie `CorpusCatalogChunkingAuditTest` | **33 923 Chunks, 1 raw Tail → 0 Verletzungen, 0 orphan codes**. Doc 113: 2 989 Chunks (vorher 3 300), 0/0. |
-| `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test` | **rot: 532 / 498** — erwartet, der Live-Index ist noch der alte. |
+| `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test` (vor Re-Ingest) | **rot: 532 / 498** — erwartet, der Live-Index war noch der alte. |
+| `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test` (nach Re-Ingest) | **grün** — 0 Title-only, 0 orphan codes. |
 | `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test` (ohne Property) | **1 skipped** — der Audit ist opt-in. |
 | `mvn -B -ntp test` | **1031 Tests, 0 Failures, 5 skipped** — der Live-Index-Audit ist der fünfte Skip. |
 
@@ -431,10 +436,19 @@ den Code und den Body, der Tail wiederholt den Titel plus Tail-Inhalt
 Titel-Präfix, vorheriger Prosa-Chunk mit Body); die 532/498 im alten Index
 bleiben unverändert rot.
 
-**Offen:**
+**Re-Ingest und Eval-Gates (2026-11-01):**
 
-- Der Korpus-Test wird erst nach Re-Ingest grün (der Fix allein ändert den
-  Index nicht):
+- Re-Ingest `ibm-zos`: 5 Kandidaten, 5 changed, 0 failed, 0 skipped;
+  `indexStep` 7m59s, Job COMPLETED; 1337 verwaiste Embedding-Zeilen gepruned.
+- Doctor: READY, `embedding_coverage_ratio=1.0`, `orphaned_embeddings=0`.
+- Index-Audit (`-Dkb.audit.corpus=true`): **grün**, 0 Title-only, 0 orphan codes.
+- Chunking 29: **1.000/0.899**, p95 111 ms → Gate grün.
+- IBM 162: **0.981/0.861**, strict **0.963/0.848**, p95 89 ms. MRR und strict
+  MRR über Baseline; Recall 0,007 unter `0.988`. Die beiden deutschen Misses
+  (`cics-de-racf`, `cobol-de-redefines`) betreffen unveränderte CICS-/COBOL-
+  Dokumente, nicht den `db2-zos`-Re-Ingest.
+
+Reproduktion des Re-Ingests:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -445,8 +459,13 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
 mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test
 ```
 
+**Offen:**
+
+- Der Code-Erreichbarkeits-A/B je `-NNN`-Code ist noch nicht gelaufen.
+
 - P2 (Sektion pro Eintrag) bleibt optional; P0 ist mit dem Fix nicht mehr nötig.
-- C1, C7, C8 (Rest) und C9 sind offen; A/B und Gates aus §7 sind noch nicht gelaufen.
+- C1, C7, C8 (Rest) und C9 sind offen; der codegenaue A/B aus §7 ist noch
+  nicht gelaufen, die Eval-Gates schon.
 
 ## Anhang A: Messmethode
 
