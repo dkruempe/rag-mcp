@@ -106,6 +106,14 @@ vs. Appendix) vor weiteren Ranking-Experimenten zu bereinigen.
 Caveat: Die Labels sind ein LLM-First-Pass (`pi-labels-llm.csv`, Kappa 0,788 gegen
 einen zweiten Annotator), keine menschlich adjudizierte Ground Truth.
 
+**Nach dem Cleanup** (gleiche 99 IDs, Hybrid, aktueller Korpus, neuer LLM-Pass
+`pi-labels-llm-post.csv`): **79/99 = 0,798** supported. Nach Produkt: COBOL 1,000,
+Spring Batch 1,000, CICS 0,870, **Spring Boot 7/9 = 0,778**, Db2 LUW 0,733,
+z/OS 0,667. Die Spring-Boot-Rate steigt damit von 0,333 auf 0,778, aber die
+Zusammensetzung hat sich geändert (nur noch 9 statt 15 Spring-Top-Hits, weil
+Auto-Scope die Fragen häufiger dem genannten Produkt zuordnet). Der Wert ist ein
+LLM-Pass, keine menschliche Adjudikation.
+
 ## 7. Umsetzung 2026-11-01
 
 | Maßnahme | Ergebnis |
@@ -125,9 +133,9 @@ Chunking bleiben unverändert (0,981/0,865, 1,000/0,964, 1,000/0,899).
 `de-devtools-restart`. Das sind überwiegend Abschnitts-/How-to-Konkurrenz, keine
 fehlenden Dokumente.
 
-**Noch offen:** Die Answer-Support-Rate 0,333 für Spring Boot stammt aus den alten
-99 Labels und muss nach der Korpusänderung neu gelabelt werden; MRR und Support
-sind nicht dasselbe.
+**Noch offen:** Die 99 neuen Labels sind ein LLM-Pass. Für eine belastbare Rate
+fehlt die menschliche Adjudikation (zwei Annotatoren, Kappa ≥ 0,7); MRR und
+Support sind nicht dasselbe.
 
 **Deployment-Hinweis:** Die Versionsangleichung ist **DB-Zustand**, nicht Code.
 In der Ziel-Instanz die Quelle `spring-boot-howto` im Admin-Editor von

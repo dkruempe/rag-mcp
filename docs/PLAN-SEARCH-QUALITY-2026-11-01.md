@@ -478,10 +478,10 @@ ein Default braucht einen Guard gegen Falsch-Korrekturen.
 MRR 0,492. Mehrdeutige Produktfragen bleiben ungescoped (Unit-Tests); der Satz liegt
 unter `src/main/resources/eval/questions-cross-product.yaml`.
 
-**W3 Answer-Support** (99 LLM-gelabelte Zeilen): **78/99 = 0,788** supported.
-Nach Produkt: COBOL 1,000, CICS 0,870, Db2 LUW 0,846, z/OS 0,813, Spring Batch
-0,800, **Spring Boot 0,333**. Die Spring-Schwäche ist damit auch inhaltlich belegt
-(siehe [REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md)).
+**W3 Answer-Support** (99 LLM-gelabelte Zeilen): vor dem Cleanup **78/99 = 0,788**,
+Spring Boot **0,333**; nach dem Cleanup **79/99 = 0,798**, Spring Boot **7/9 = 0,778**.
+Die Zusammensetzung änderte sich (9 statt 15 Spring-Top-Hits, Auto-Scope). Details:
+[REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md).
 Caveat: LLM-First-Pass, nicht menschlich adjudiziert.
 
 **Ohne messbaren Qualitätsgewinn:** W5 (Snippet-Fallback, nur Robustheit),

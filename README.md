@@ -77,7 +77,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **Korpus-Hygiene:** 0 exakte Dokument-Duplikate, 0 dokumentübergreifende
   Chunk-Duplikate; 3 Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitime
   Wiederholungen. Near-Duplicates über Handbücher bleiben erhalten.
-- **Tests:** 1118, 0 Fehler.
+- **Tests:** 1121, 0 Fehler.
 
 Details und Messwerte: [docs/SEARCH.md](docs/SEARCH.md), [PLAN.md](PLAN.md).
 
@@ -332,7 +332,7 @@ mvn test
 mvn package
 ```
 
-1118 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
+1121 Tests, In-Memory-Derby und H2-Schema-/Store-Tests, Modell-Smoke-Tests skippen ohne
 Modelldateien. Projektstruktur, neue Connectoren/Parser, Schema-Migration, H2-Tests und
 Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
