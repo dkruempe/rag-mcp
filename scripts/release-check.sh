@@ -10,7 +10,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOME_DIR="${KB_HOME:-$ROOT/data}"
-BASELINE="${KB_EVAL_BASELINE:-$HOME_DIR/eval/baseline-search-quality-2026-11-01}"
+BASELINE="${KB_EVAL_BASELINE:-$HOME_DIR/eval/baseline}"
 
 echo "release-check: unit tests"
 mvn -B -ntp test
