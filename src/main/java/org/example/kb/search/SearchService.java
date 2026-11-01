@@ -20,6 +20,7 @@ import org.example.kb.index.SearchOutcome;
 import org.example.kb.index.TermVocabulary;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
+import org.example.kb.rerank.PassageReranker;
 import org.example.kb.store.QueryLogEntry;
 import org.example.kb.store.QueryLogRepository;
 import org.slf4j.Logger;
@@ -78,6 +79,7 @@ public class SearchService {
     private final EmbeddingService embeddings;
     private final QueryExpander expander;
     private final CrossEncoderReranker reranker;
+    private final PassageReranker passageReranker;
     private final QueryLogRepository queryLog;
     private final KbMetrics metrics;
     private final KbProperties properties;
@@ -85,12 +87,13 @@ public class SearchService {
     private volatile Optional<AnswerabilityModel> calibratedModel = AnswerabilityModel.defaultModel();
 
     public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
-            CrossEncoderReranker reranker, QueryLogRepository queryLog, KbMetrics metrics,
-            KbProperties properties) {
+            CrossEncoderReranker reranker, PassageReranker passageReranker,
+            QueryLogRepository queryLog, KbMetrics metrics, KbProperties properties) {
         this.index = index;
         this.embeddings = embeddings;
         this.expander = expander;
         this.reranker = reranker;
+        this.passageReranker = passageReranker;
         this.queryLog = queryLog;
         this.metrics = metrics;
         this.properties = properties;
@@ -319,6 +322,18 @@ public class SearchService {
                     ? embeddings.queryVector(effective.query()).orElse(null)
                     : null;
             SearchOutcome outcome = index.search(effective, queryVector);
+            // Opt-in passage cascade. The harness that measured support@1 0.505
+            // scores the caller's query, so the raw query is passed through
+            // instead of the glossary-expanded one.
+            if ("hybrid".equals(outcome.mode())
+                    && properties.getSearch().getPassageRerank().isEnabled()
+                    && passageReranker.appliesTo(request.product())) {
+                outcome = new SearchOutcome(
+                        passageReranker.rerank(request.query(), outcome.hits(),
+                                request.maxSnippetTokens()),
+                        outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
+                        outcome.evidence(), outcome.vectorScores());
+            }
             // The cross-encoder is tuned on English Spring Batch gold questions.
             // On German free-form questions it is neutral-to-negative and it is
             // the dominant latency tail, so it is skipped for German queries.

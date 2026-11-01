@@ -112,6 +112,16 @@ kb:
     # Opt-in: a query with an unknown vocabulary token and no technical
     # identifier is retried once with a single spelling correction.
     auto-correct: ${KB_SEARCH_AUTO_CORRECT:false}
+    # Opt-in passage cascade for hybrid search. Splits the top `candidates`
+    # hits into passages, keeps the lexically best passages per chunk, scores
+    # them with the cross-encoder and ranks by the best passage. Measured
+    # support@1 0.505 at 279/365 ms p50/p95 (jina-tiny); off by default.
+    passage-rerank:
+      enabled: ${KB_SEARCH_PASSAGE_RERANK_ENABLED:false}
+      candidates: ${KB_SEARCH_PASSAGE_RERANK_CANDIDATES:5}
+      max-passages-per-chunk: ${KB_SEARCH_PASSAGE_RERANK_MAX_PASSAGES_PER_CHUNK:2}
+      # Comma-separated product scope; empty means every product.
+      products: ${KB_SEARCH_PASSAGE_RERANK_PRODUCTS:}
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
     warmup: ${KB_EMBEDDING_WARMUP:true}

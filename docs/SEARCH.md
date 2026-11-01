@@ -834,6 +834,21 @@ Die Infrastruktur liegt bereit (`kb.rerank.*`, `scripts/download-reranker.sh`), 
 Alle blieben unter 0,705 und/oder über dem p95-Budget von 150 ms. Nicht erneut verfolgen,
 solange kein Modell das Budget hält.
 
+## Passage-Rerank (opt-in)
+
+Die Passage-Kaskade ist produktionsreif, aber **standardmäßig aus**:
+`kb.search.passage-rerank.enabled=false` (`KB_SEARCH_PASSAGE_RERANK_ENABLED`). Nur im
+`hybrid`-Modus und nur für die konfigurierten Produkte (`products`, leer = alle) werden
+die Top-`candidates` (Default 5) Chunks in Passagen geschnitten, lexikalisch auf
+`max-passages-per-chunk` (Default 2) vorselektiert und mit dem Cross-Encoder bewertet.
+Der beste Passage-Score (Sigmoid) sortiert die Kandidaten; `snippet` ist die beste
+Passage. Fehlt das Modell oder schlägt das Scoring fehl, bleibt die Retrieval-Reihenfolge
+unverändert.
+
+Gemessen mit jina-reranker-v1-tiny-en (Top-5 Chunks × 2 Passagen): **Support@1 0,505**
+bei **279 ms p50 / 365 ms p95**. Wegen dieser Latenz und des noch nicht Default-reifen
+Support@1 bleibt der Pfad opt-in; MCP-Schema und Default-Ranking sind unverändert.
+
 ## Grenzen
 
 - Kein AppCDS. Query-Vektoren liegen in einem kleinen LRU (Default 256, nur `queryVector`,

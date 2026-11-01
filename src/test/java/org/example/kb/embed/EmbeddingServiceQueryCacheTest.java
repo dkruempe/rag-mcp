@@ -24,6 +24,7 @@ import org.example.kb.domain.SearchResult;
 import org.example.kb.index.LuceneSearchIndex;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
+import org.example.kb.rerank.PassageReranker;
 import org.example.kb.search.QueryExpander;
 import org.example.kb.search.SearchService;
 import org.example.kb.store.EmbeddingRepository;
@@ -222,7 +223,8 @@ class EmbeddingServiceQueryCacheTest {
         when(reranker.rerank(anyString(), any(), anyList())).thenAnswer(
                 invocation -> invocation.getArgument(2));
         return new SearchService(index, embeddings, expander, reranker,
-                mock(QueryLogRepository.class), mock(KbMetrics.class), new KbProperties());
+                mock(PassageReranker.class), mock(QueryLogRepository.class),
+                mock(KbMetrics.class), new KbProperties());
     }
 
     private static IndexedChunk chunk(long chunkId, long docId, String title, String heading,

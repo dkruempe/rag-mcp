@@ -29,6 +29,7 @@ import org.example.kb.index.SearchOutcome;
 import org.example.kb.index.TermVocabulary;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
+import org.example.kb.rerank.PassageReranker;
 import org.example.kb.store.QueryLogEntry;
 import org.example.kb.store.QueryLogRepository;
 import org.junit.jupiter.api.Test;
@@ -868,8 +869,8 @@ class SearchServiceTest {
         doThrow(new IllegalStateException("database is down"))
                 .when(queryLog).log(any(QueryLogEntry.class));
         SearchService service = new SearchService(index, mock(EmbeddingService.class),
-                expander(), mock(CrossEncoderReranker.class), queryLog, mock(KbMetrics.class),
-                new KbProperties());
+                expander(), mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                queryLog, mock(KbMetrics.class), new KbProperties());
 
         SearchResult result = service.search(request("alpha", 5, 0, null));
 
@@ -886,8 +887,8 @@ class SearchServiceTest {
                 List.of(hit(101L, 42L, 0.75, "lock table in exclusive mode")), 1, "keyword"));
         QueryLogRepository queryLog = mock(QueryLogRepository.class);
         SearchService service = new SearchService(index, mock(EmbeddingService.class),
-                expander, mock(CrossEncoderReranker.class), queryLog, mock(KbMetrics.class),
-                new KbProperties());
+                expander, mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                queryLog, mock(KbMetrics.class), new KbProperties());
         SearchRequest request = new SearchRequest("lock", 5, "keyword", "db2", null, null, 200);
 
         SearchResult result = service.search(request);
@@ -920,8 +921,8 @@ class SearchServiceTest {
     private SearchService serviceWith(SearchIndex index, QueryExpander expander,
             KbProperties properties) {
         return new SearchService(index, mock(EmbeddingService.class), expander,
-                mock(CrossEncoderReranker.class), mock(QueryLogRepository.class),
-                mock(KbMetrics.class), properties);
+                mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                mock(QueryLogRepository.class), mock(KbMetrics.class), properties);
     }
 
     private static QueryExpander expander() {

@@ -426,6 +426,12 @@ public class KbProperties {
          * correction and retry once. Default off until it has been measured.
          */
         private boolean autoCorrect = false;
+        /**
+         * Opt-in passage-level rerank cascade (hybrid only). Default off: the
+         * measured support@1 is 0.505 at 279/365 ms p50/p95, which is not yet
+         * a default path. See {@link PassageRerank} and docs/SEARCH.md.
+         */
+        private PassageRerank passageRerank = new PassageRerank();
 
         public int getBm25TopK() {
             return bm25TopK;
@@ -742,6 +748,63 @@ public class KbProperties {
 
         public void setAutoCorrect(boolean autoCorrect) {
             this.autoCorrect = autoCorrect;
+        }
+
+        public PassageRerank getPassageRerank() {
+            return passageRerank;
+        }
+
+        public void setPassageRerank(PassageRerank passageRerank) {
+            this.passageRerank = passageRerank == null ? new PassageRerank() : passageRerank;
+        }
+
+        /**
+         * Passage cascade behind {@code kb.search.passage-rerank.enabled}. It
+         * splits the top candidates into passages, keeps the lexically best
+         * ones per chunk, scores them with the production cross-encoder and
+         * ranks the chunks by their best passage. Off by default; the MCP
+         * schema and the default ranking are unchanged.
+         */
+        public static class PassageRerank {
+            private boolean enabled = false;
+            /** Retrieval window scored per query, clamped to 1..20. */
+            private int candidates = 5;
+            /** Passages per chunk kept by the lexical prefilter, clamped to 1..8. */
+            private int maxPassagesPerChunk = 2;
+            /** Product scope; an empty list means every product. */
+            private List<String> products = new ArrayList<>();
+
+            public boolean isEnabled() {
+                return enabled;
+            }
+
+            public void setEnabled(boolean enabled) {
+                this.enabled = enabled;
+            }
+
+            public int getCandidates() {
+                return candidates;
+            }
+
+            public void setCandidates(int candidates) {
+                this.candidates = Math.max(1, Math.min(20, candidates));
+            }
+
+            public int getMaxPassagesPerChunk() {
+                return maxPassagesPerChunk;
+            }
+
+            public void setMaxPassagesPerChunk(int maxPassagesPerChunk) {
+                this.maxPassagesPerChunk = Math.max(1, Math.min(8, maxPassagesPerChunk));
+            }
+
+            public List<String> getProducts() {
+                return products;
+            }
+
+            public void setProducts(List<String> products) {
+                this.products = products == null ? new ArrayList<>() : new ArrayList<>(products);
+            }
         }
     }
 

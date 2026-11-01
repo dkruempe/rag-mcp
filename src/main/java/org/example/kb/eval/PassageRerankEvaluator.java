@@ -6,11 +6,8 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.ChunkRecord;
@@ -19,6 +16,7 @@ import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.eval.PassageSplitter.Passage;
 import org.example.kb.rerank.CrossEncoderModel;
+import org.example.kb.rerank.PassageLexicalScorer;
 import org.example.kb.search.SearchService;
 import org.example.kb.store.ChunkRepository;
 import org.slf4j.Logger;
@@ -48,15 +46,6 @@ public class PassageRerankEvaluator {
     /** Passages written per query. */
     public static final int OUTPUT_PASSAGES = 5;
     private static final int SNIPPET_TOKENS = 300;
-
-    /** Query words that carry no lexical prefilter signal. */
-    private static final Set<String> LEXICAL_STOPWORDS = Set.of(
-            "a", "an", "the", "of", "to", "and", "or", "in", "for", "with", "by",
-            "on", "at", "from", "as", "is", "are", "be", "was", "were", "do",
-            "does", "did", "how", "what", "when", "where", "which", "who", "why",
-            "can", "could", "should", "would", "i", "we", "you", "it", "this",
-            "that", "these", "those", "there", "their", "its", "use", "used",
-            "using", "into", "via", "if", "then", "than", "so", "not", "no");
 
     private final ChunkRepository chunks;
     private final SearchService searchService;
@@ -163,7 +152,7 @@ public class PassageRerankEvaluator {
                 List<CandidatePassage> scored = new ArrayList<>(chunk.passages().size());
                 for (Passage passage : chunk.passages()) {
                     scored.add(new CandidatePassage(passage,
-                            lexicalScore(query.query(), chunk.hit().headingPath(),
+                            PassageLexicalScorer.score(query.query(), chunk.hit().headingPath(),
                                     passage.text())));
                 }
                 if (prefilter && scored.size() > maxPerChunk) {
@@ -273,72 +262,6 @@ public class PassageRerankEvaluator {
             return passage;
         }
         return heading.strip() + "\n" + passage;
-    }
-
-    /**
-     * Lexical prefilter score: distinct query content terms covered by the
-     * passage dominate, heading overlap breaks ties, and capped term frequency
-     * keeps one repeated identifier from outranking a real answer sentence.
-     */
-    static double lexicalScore(String query, String heading, String passage) {
-        Set<String> terms = contentTokens(query);
-        if (terms.isEmpty()) {
-            return 0.0;
-        }
-        Set<String> matched = new HashSet<>();
-        int occurrences = 0;
-        for (String token : tokens(passage)) {
-            if (terms.contains(token)) {
-                matched.add(token);
-                occurrences++;
-            }
-        }
-        Set<String> headingMatched = new HashSet<>();
-        for (String token : tokens(heading)) {
-            if (terms.contains(token)) {
-                headingMatched.add(token);
-            }
-        }
-        long cappedOccurrences = Math.min(occurrences, terms.size() * 3L);
-        return matched.size() * 1000.0
-                + headingMatched.size() * 100.0
-                + cappedOccurrences;
-    }
-
-    /** Normalized, stopword-free content tokens of a text. */
-    private static Set<String> contentTokens(String text) {
-        Set<String> out = new LinkedHashSet<>();
-        for (String token : tokens(text)) {
-            if (token.length() >= 2 && !LEXICAL_STOPWORDS.contains(token)) {
-                out.add(token);
-            }
-        }
-        return out;
-    }
-
-    private static List<String> tokens(String text) {
-        if (text == null || text.isBlank()) {
-            return List.of();
-        }
-        List<String> out = new ArrayList<>();
-        for (String word : text.strip().split("\\s+")) {
-            String normalized = normalize(word);
-            if (!normalized.isEmpty()) {
-                out.add(normalized);
-            }
-        }
-        return out;
-    }
-
-    private static String normalize(String word) {
-        StringBuilder normalized = new StringBuilder(word.length());
-        for (int index = 0; index < word.length(); index++) {
-            char character = word.charAt(index);
-            if (Character.isLetterOrDigit(character)) {
-                normalized.append(Character.toLowerCase(character));
-            }
-        }
-        return normalized.toString();
     }
 
     private static long elapsedMs(long startNanos) {
