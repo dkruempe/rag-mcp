@@ -26,6 +26,7 @@ public class KbProperties {
     private Ingest ingest = new Ingest();
     private Embedding embedding = new Embedding();
     private Rerank rerank = new Rerank();
+    private Passage passage = new Passage();
     private Mcp mcp = new Mcp();
     private Admin admin = new Admin();
     private Eval eval = new Eval();
@@ -138,6 +139,14 @@ public class KbProperties {
 
     public void setRerank(Rerank rerank) {
         this.rerank = rerank;
+    }
+
+    public Passage getPassage() {
+        return passage;
+    }
+
+    public void setPassage(Passage passage) {
+        this.passage = passage;
     }
 
     public Mcp getMcp() {
@@ -1037,6 +1046,47 @@ public class KbProperties {
 
         public void setPadTokenId(int padTokenId) {
             this.padTokenId = padTokenId;
+        }
+    }
+
+    /**
+     * Passage-level cascade for the offline {@code --kb.mode=passage-eval}
+     * harness. It only bounds the harness: retrieval, ranking and the MCP
+     * schema stay untouched.
+     */
+    public static class Passage {
+        /** Retrieval window per query, clamped to 1..20 ({@code SearchRequest}). */
+        private int candidates = 5;
+        /** Passages per chunk kept by the lexical prefilter, clamped to 1..8. */
+        private int maxPassagesPerChunk = 2;
+        /**
+         * When true, only the lexically best passages of a chunk reach the
+         * cross-encoder; false scores every split passage.
+         */
+        private boolean lexicalPrefilter = true;
+
+        public int getCandidates() {
+            return candidates;
+        }
+
+        public void setCandidates(int candidates) {
+            this.candidates = Math.max(1, Math.min(20, candidates));
+        }
+
+        public int getMaxPassagesPerChunk() {
+            return maxPassagesPerChunk;
+        }
+
+        public void setMaxPassagesPerChunk(int maxPassagesPerChunk) {
+            this.maxPassagesPerChunk = Math.max(1, Math.min(8, maxPassagesPerChunk));
+        }
+
+        public boolean isLexicalPrefilter() {
+            return lexicalPrefilter;
+        }
+
+        public void setLexicalPrefilter(boolean lexicalPrefilter) {
+            this.lexicalPrefilter = lexicalPrefilter;
         }
     }
 

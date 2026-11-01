@@ -1,0 +1,49 @@
+# Suchoptimierung: laufender Loop (ab 2026-11-01)
+
+**Mandat:** Suche kontinuierlich verbessern, neue Lösungen prüfen, messen, verwerfen
+oder ausliefern. Kein Default-Wechsel ohne Messung. Kein Deployment oder destruktives
+Aufräumen ohne ausdrückliche Freigabe.
+
+## Nordstern-Metriken
+
+| Metrik | Aktuell | Ziel |
+|---|---:|---:|
+| Support@1 (99 Labels, adjudiziert) | **0,596** | ≥ 0,70 |
+| Spring MRR@10 | **0,856** | ≥ 0,85 (gehalten) |
+| IBM MRR@10 | 0,865 | ≥ 0,86 |
+| p95 Hybrid Top-10 | 87 ms IBM / 85 ms Spring | ≤ 150 ms |
+| Answerability FPR (300 Sonden) | 14,3 % | ≤ 10 % |
+| Typo-Recall (11er-Set) | 0,909 (opt-in) | ≥ 0,85 mit ≤ 1/10 Falschkorrekturen |
+
+## Laufende Experimente
+
+| ID | Thema | Status | Worktree |
+|---|---|---|---|
+| W17 | Passage-Rerank-Kaskade (Top-5 × 2 Passagen, jina-tiny) | läuft | `w17-passage-cascade` |
+| W18 | Auto-Correct-Guard gegen Falschkorrekturen | läuft | `w18-autocorrect-guard` |
+| W16 | Passage-Rerank Volltest | **gemessen**: Support 0,232 → 0,596, p95 4,4 s | `w16-passage-rerank` |
+
+## Entscheidungslog
+
+- **2026-11-01:** Auto-Scope Default an (Spring unscoped 0,727 → 0,909 Recall).
+- **2026-11-01:** Navigation-/Appendix-Penalty 0,5 + Gold-Hygiene; Spring MRR 0,795 → 0,856.
+- **2026-11-01:** Passage-Rerank Volltest stark (+36,4 pp Support@1), aber p95 4,4 s → Kaskade.
+- **2026-11-01:** Support-Rate nach Cleanup: LLM 0,798, Mensch 0,646, Persona-B 0,606, adjudiziert 0,596. LLM überschätzt (kappa 0,535); Persona-B vs Mensch kappa 0,828.
+
+## Nächste Kandidaten (nach W17/W18)
+
+1. **Kaskade ausliefern** falls p95 ≤ 300 ms und Support@1 ≥ 0,50; sonst Deep-Mode.
+2. **Answerability-Gate:** Produkt-Prior, bessere Features; Ziel FPR ≤ 10 % bei TPR ≥ 90 %.
+3. **Passage-Level Answer Selection** ohne Cross-Encoder: lexikalischer Scorer + Satzposition.
+4. **Query Understanding:** Produkt-/Intent-Erkennung für ungescopte Fragen (Spring ohne „Spring“ im Text).
+5. **Korpus-Qualität:** Navigationseiten beim Ingest entfernen, Appendix als Nachschlagewerk.
+6. **Online-Flywheel:** `kb_stats`-Zero-Hit-Rate wöchentlich prüfen, Top-Queries ins Glossar/Eval.
+7. **Deutsch:** Offline-Übersetzungs-Cache + Phrasentabelle, falls priorisiert.
+
+## Guardrails
+
+- Host: Intel Xeon 4 Kerne, 32 GB, kein AVX-512. Maven und Eval serialisieren
+  (`flock /tmp/opencode/kb-mvn.lock`), ONNX-Threads 2, Batch 8.
+- Jede Änderung: gezielte Tests, dann voller Lauf, dann Eval-Gate.
+- Flags bleiben aus, bis die Messung den Default rechtfertigt.
+- `data/` ist lokal; Reports und Labels werden nicht committet.

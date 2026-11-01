@@ -483,10 +483,11 @@ public class ModeRunner {
     }
 
     /**
-     * Offline passage-level rerank harness. Splits the hybrid top-20 of a fixed
-     * query list into sentence windows, scores each window with the production
-     * cross-encoder and writes the best passage per chunk. No ranking change;
-     * a missing model is an exit-2 error, never a silent empty report.
+     * Offline passage-level rerank harness. Splits the hybrid top-N
+     * ({@code kb.passage.candidates}) of a fixed query list into sentence
+     * windows, keeps the lexically best passages per chunk, scores them with the
+     * production cross-encoder and writes the best passage per chunk. No ranking
+     * change; a missing model is an exit-2 error, never a silent empty report.
      */
     private int runPassageEval() throws Exception {
         String queries = properties.getEval().getPassageQueries();

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,6 +36,9 @@ class PassageRerankEvaluatorTest {
     private final SearchService search = mock(SearchService.class);
     private final CrossEncoderModel model = mock(CrossEncoderModel.class);
 
+    private SearchRequest lastRequest;
+    private List<String> lastModelInputs = List.of();
+
     @Test
     void writesRankedPassagesWithBaselineColumns() throws Exception {
         stubModel();
@@ -52,21 +56,28 @@ class PassageRerankEvaluatorTest {
                 chunks, search, model, properties).runAndWrite(queries);
 
         assertThat(report.queries()).isEqualTo(2);
+        assertThat(report.candidates()).isEqualTo(5);
+        assertThat(report.maxPassagesPerChunk()).isEqualTo(2);
+        assertThat(report.lexicalPrefilter()).isTrue();
         assertThat(report.passagesScored()).isEqualTo(4);
         assertThat(report.top1Changed()).isEqualTo(1);
         assertThat(report.top1Comparable()).isEqualTo(2);
         assertThat(report.top1ChangeRate()).isEqualTo(0.5);
+        assertThat(lastRequest.topK()).isEqualTo(5);
 
         String csv = Files.readString(tempDir.resolve("out/passage-rerank.csv"));
         List<String> lines = csv.lines().toList();
         assertThat(lines).hasSize(5);
         assertThat(lines.get(0)).isEqualTo("id,query,rank,doc_id,chunk_id,title,heading,passage,"
                 + "char_start,char_end,passage_score,baseline_top1_title,"
-                + "baseline_top1_snippet");
+                + "baseline_top1_snippet,lexical_score");
         // Query 1: the rerank lifts chunk 10 over the retrieval top-1 (chunk 11).
         assertThat(lines.get(1)).startsWith("1,first query,1,100,10,Answer Book,");
         assertThat(lines.get(1)).contains("The answer is right here.");
-        assertThat(lines.get(1)).contains(",5.0000,Baseline Book,baseline snippet");
+        assertThat(lines.get(1)).contains(",5.0000,Baseline Book,baseline snippet,");
+        // "first query" has no token in answer or heading, so the lexical score
+        // stays 0.
+        assertThat(lines.get(1)).endsWith(",0.0000");
         assertThat(lines.get(2)).startsWith("1,first query,2,100,11,Baseline Book,");
         assertThat(lines.get(2)).contains(",0.1000,");
         // Query 2 keeps its retrieval order; the empty mode falls back to hybrid.
@@ -76,7 +87,72 @@ class PassageRerankEvaluatorTest {
         String md = Files.readString(tempDir.resolve("out/passage-rerank.md"));
         assertThat(md).contains("Top-1 changed vs un-reranked baseline: 1/2 (0.500)");
         assertThat(md).contains("| Retrieval |").contains("| Split |")
-                .contains("| Score |").contains("| Total |");
+                .contains("| Prefilter |").contains("| Score |").contains("| Total |");
+    }
+
+    @Test
+    void honoursConfiguredCandidateWindow() throws Exception {
+        stubModel();
+        stubChunks();
+        stubSearch();
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.toString());
+        properties.getPassage().setCandidates(3);
+        properties.getEval().setOutputDir(tempDir.resolve("out").toString());
+        Path queries = tempDir.resolve("queries.csv");
+        Files.writeString(queries, "id,query,mode\n1,first query,hybrid\n");
+
+        new PassageRerankEvaluator(chunks, search, model, properties).run(queries);
+
+        assertThat(lastRequest.topK()).isEqualTo(3);
+    }
+
+    @Test
+    void prefilterKeepsExactlyTheLexicallyBestPassages() throws Exception {
+        stubModel();
+        stubSearch();
+        when(chunks.findById(30L)).thenReturn(Optional.of(chunk(30L, 300L,
+                "Alpha filler one. Beta filler two. Gamma filler three. "
+                        + "Delta answer. Epsilon answer. Zeta filler four. Eta filler five.")));
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.toString());
+        properties.getPassage().setCandidates(5);
+        properties.getPassage().setMaxPassagesPerChunk(2);
+        Path queries = tempDir.resolve("queries.csv");
+        Files.writeString(queries, "id,query,mode\n1,delta epsilon,hybrid\n");
+
+        PassageRerankEvaluator.Report report = new PassageRerankEvaluator(
+                chunks, search, model, properties).run(queries);
+
+        // Seven sentences split into three windows; only two reach the model.
+        assertThat(lastModelInputs).hasSize(2);
+        assertThat(lastModelInputs.get(0)).contains("Delta answer. Epsilon answer.");
+        assertThat(lastModelInputs.get(1)).contains("Alpha filler one.");
+        assertThat(report.passagesScored()).isEqualTo(2);
+        assertThat(report.rows()).hasSize(1);
+        assertThat(report.rows().get(0).passage()).contains("Delta answer");
+        assertThat(report.rows().get(0).lexicalScore()).isEqualTo(2102.0);
+    }
+
+    @Test
+    void disabledPrefilterScoresEveryPassage() throws Exception {
+        stubModel();
+        stubSearch();
+        when(chunks.findById(30L)).thenReturn(Optional.of(chunk(30L, 300L,
+                "Alpha filler one. Beta filler two. Gamma filler three. "
+                        + "Delta answer. Epsilon answer. Zeta filler four. Eta filler five.")));
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.toString());
+        properties.getPassage().setMaxPassagesPerChunk(2);
+        properties.getPassage().setLexicalPrefilter(false);
+        Path queries = tempDir.resolve("queries.csv");
+        Files.writeString(queries, "id,query,mode\n1,delta epsilon,hybrid\n");
+
+        PassageRerankEvaluator.Report report = new PassageRerankEvaluator(
+                chunks, search, model, properties).run(queries);
+
+        assertThat(lastModelInputs).hasSize(3);
+        assertThat(report.passagesScored()).isEqualTo(3);
     }
 
     @Test
@@ -100,8 +176,10 @@ class PassageRerankEvaluatorTest {
         when(model.modelId()).thenReturn("test-model");
         when(model.score(anyString(), anyList())).thenAnswer(invocation -> {
             List<String> passages = invocation.getArgument(1);
+            lastModelInputs = new ArrayList<>(passages);
             return passages.stream()
-                    .mapToDouble(passage -> passage.contains("The answer is") ? 5.0 : 0.1)
+                    .mapToDouble(passage -> passage.contains("Delta answer") ? 5.0
+                            : passage.contains("The answer is") ? 5.0 : 0.1)
                     .toArray();
         });
     }
@@ -120,12 +198,20 @@ class PassageRerankEvaluatorTest {
     private void stubSearch() {
         when(search.explain(any(SearchRequest.class))).thenAnswer(invocation -> {
             SearchRequest request = invocation.getArgument(0);
-            List<SearchHit> hits = request.query().startsWith("first")
-                    ? List.of(hit(11L, 100L, "Baseline Book", "Baseline > Filler",
-                                    "baseline snippet"),
-                            hit(10L, 100L, "Answer Book", "Answer > Section", "answer snippet"))
-                    : List.of(hit(20L, 200L, "Second Answer", "Second > Section", "second snippet"),
-                            hit(21L, 200L, "Second Filler", "Second > Filler", "filler snippet"));
+            lastRequest = request;
+            List<SearchHit> hits;
+            if (request.query().startsWith("first")) {
+                hits = List.of(hit(11L, 100L, "Baseline Book", "Baseline > Filler",
+                                "baseline snippet"),
+                        hit(10L, 100L, "Answer Book", "Answer > Section", "answer snippet"));
+            } else if (request.query().startsWith("delta")) {
+                hits = List.of(hit(30L, 300L, "Delta Book", "Delta > Section",
+                        "delta snippet"));
+            } else {
+                hits = List.of(hit(20L, 200L, "Second Answer", "Second > Section",
+                                "second snippet"),
+                        hit(21L, 200L, "Second Filler", "Second > Filler", "filler snippet"));
+            }
             return SearchService.SearchExplanation.of(new SearchResult(
                     request.query(), request.query(), hits, hits.size(), hits.size(), false,
                     request.mode(), Instant.EPOCH));

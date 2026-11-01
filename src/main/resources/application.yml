@@ -144,6 +144,13 @@ kb:
     batch-size: 5
     threads: 4
     pad-token-id: 1
+  # Offline passage cascade for --kb.mode=passage-eval. Candidates bound the
+  # retrieval window, max-passages-per-chunk bounds the cross-encoder inputs
+  # after the lexical prefilter. Ranking and the MCP schema are unchanged.
+  passage:
+    candidates: ${KB_PASSAGE_CANDIDATES:5}
+    max-passages-per-chunk: ${KB_PASSAGE_MAX_PASSAGES_PER_CHUNK:2}
+    lexical-prefilter: ${KB_PASSAGE_LEXICAL_PREFILTER:true}
   ingest:
     chunk-tokens: 350
     commit-interval: 5

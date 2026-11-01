@@ -6,8 +6,11 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.ChunkRecord;
@@ -24,26 +27,36 @@ import org.springframework.stereotype.Service;
 
 /**
  * Offline passage-level rerank harness. For a fixed query list it takes the
- * un-reranked hybrid top-20, splits every chunk with {@link PassageSplitter},
- * scores each passage with the production cross-encoder, keeps the best
- * passage per chunk and ranks the chunks by that score.
+ * un-reranked hybrid top-{@code kb.passage.candidates} (default 5), splits every
+ * chunk with {@link PassageSplitter}, optionally keeps the lexically best
+ * {@code kb.passage.max-passages-per-chunk} passages per chunk, scores only
+ * those with the production cross-encoder, keeps the best passage per chunk and
+ * ranks the chunks by that score.
  *
  * <p>This is measurement only: it does not touch {@code SearchService},
  * {@code SearchHit}, the MCP schema or any ranking. The CSV keeps the
  * un-reranked top-1 as baseline columns so support@1 can be annotated against
- * today's behaviour; the markdown reports latency and how often the top-1 chunk
- * changes. It refuses to run without a model instead of inventing numbers.
+ * today's behaviour; the markdown reports latency per stage and how often the
+ * top-1 chunk changes. It refuses to run without a model instead of inventing
+ * numbers.
  */
 @Service
 public class PassageRerankEvaluator {
 
     private static final Logger log = LoggerFactory.getLogger(PassageRerankEvaluator.class);
 
-    /** Candidate window per query; {@code SearchRequest.MAX_TOP_K}. */
-    public static final int CANDIDATES = 20;
     /** Passages written per query. */
     public static final int OUTPUT_PASSAGES = 5;
     private static final int SNIPPET_TOKENS = 300;
+
+    /** Query words that carry no lexical prefilter signal. */
+    private static final Set<String> LEXICAL_STOPWORDS = Set.of(
+            "a", "an", "the", "of", "to", "and", "or", "in", "for", "with", "by",
+            "on", "at", "from", "as", "is", "are", "be", "was", "were", "do",
+            "does", "did", "how", "what", "when", "where", "which", "who", "why",
+            "can", "could", "should", "would", "i", "we", "you", "it", "this",
+            "that", "these", "those", "there", "their", "its", "use", "used",
+            "using", "into", "via", "if", "then", "than", "so", "not", "no");
 
     private final ChunkRepository chunks;
     private final SearchService searchService;
@@ -80,9 +93,9 @@ public class PassageRerankEvaluator {
     }
 
     /**
-     * Scores every candidate chunk of every query. A model batch covers all
-     * passages of one query: the ONNX model batches internally, and one call
-     * per query keeps the per-query latency honest.
+     * Scores the retained passages of every candidate chunk of every query. A
+     * model batch covers all passages of one query: the ONNX model batches
+     * internally, and one call per query keeps the per-query latency honest.
      */
     public Report run(Path queryFile) throws IOException {
         if (!model.available()) {
@@ -90,6 +103,11 @@ public class PassageRerankEvaluator {
                     + "' is unavailable (kb.rerank.enabled / kb.rerank.model-path); "
                     + "passage-eval needs it and will not report guessed numbers");
         }
+        KbProperties.Passage settings = properties.getPassage();
+        int candidates = settings.getCandidates();
+        int maxPerChunk = settings.getMaxPassagesPerChunk();
+        boolean prefilter = settings.isLexicalPrefilter();
+
         String source = queryFile.toAbsolutePath().normalize().toString();
         List<PiSampler.QueryRow> queries = PiSampler.parseQueries(
                 Files.readString(queryFile), source);
@@ -98,6 +116,7 @@ public class PassageRerankEvaluator {
         List<ResultRow> rows = new ArrayList<>();
         List<Long> retrievalMs = new ArrayList<>(queries.size());
         List<Long> splitMs = new ArrayList<>(queries.size());
+        List<Long> prefilterMs = new ArrayList<>(queries.size());
         List<Long> scoreMs = new ArrayList<>(queries.size());
         List<Long> totalMs = new ArrayList<>(queries.size());
         List<String> emptyQueries = new ArrayList<>();
@@ -114,7 +133,7 @@ public class PassageRerankEvaluator {
 
             long searchStart = System.nanoTime();
             SearchResult result = searchService.explain(new SearchRequest(
-                    query.query(), CANDIDATES, mode, null, null, null, SNIPPET_TOKENS)).result();
+                    query.query(), candidates, mode, null, null, null, SNIPPET_TOKENS)).result();
             retrievalMs.add(elapsedMs(searchStart));
 
             List<SearchHit> hits = result.hits();
@@ -135,10 +154,29 @@ public class PassageRerankEvaluator {
             }
             splitMs.add(elapsedMs(splitStart));
 
-            List<String> inputs = new ArrayList<>();
+            long prefilterStart = System.nanoTime();
+            List<ChunkCandidates> prepared = new ArrayList<>(perChunk.size());
             for (ChunkPassages chunk : perChunk) {
+                List<CandidatePassage> scored = new ArrayList<>(chunk.passages().size());
                 for (Passage passage : chunk.passages()) {
-                    inputs.add(input(chunk.hit().headingPath(), passage.text()));
+                    scored.add(new CandidatePassage(passage,
+                            lexicalScore(query.query(), chunk.hit().headingPath(),
+                                    passage.text())));
+                }
+                if (prefilter && scored.size() > maxPerChunk) {
+                    // Stable sort: equal lexical scores keep the splitter order.
+                    scored.sort(Comparator.comparingDouble(
+                            CandidatePassage::lexicalScore).reversed());
+                    scored = new ArrayList<>(scored.subList(0, maxPerChunk));
+                }
+                prepared.add(new ChunkCandidates(chunk.hit(), scored));
+            }
+            prefilterMs.add(elapsedMs(prefilterStart));
+
+            List<String> inputs = new ArrayList<>();
+            for (ChunkCandidates chunk : prepared) {
+                for (CandidatePassage passage : chunk.passages()) {
+                    inputs.add(input(chunk.hit().headingPath(), passage.passage().text()));
                 }
             }
             long scoreStart = System.nanoTime();
@@ -150,12 +188,12 @@ public class PassageRerankEvaluator {
             }
             passagesScored += scores.length;
 
-            List<ScoredChunk> ranked = new ArrayList<>(perChunk.size());
+            List<ScoredChunk> ranked = new ArrayList<>(prepared.size());
             int passageIndex = 0;
-            for (ChunkPassages chunk : perChunk) {
-                Passage best = null;
+            for (ChunkCandidates chunk : prepared) {
+                CandidatePassage best = null;
                 double bestScore = Double.NEGATIVE_INFINITY;
-                for (Passage passage : chunk.passages()) {
+                for (CandidatePassage passage : chunk.passages()) {
                     double score = scores[passageIndex++];
                     if (best == null || score > bestScore) {
                         best = passage;
@@ -165,7 +203,8 @@ public class PassageRerankEvaluator {
                 if (best == null) {
                     unscoredChunks++;
                 } else {
-                    ranked.add(new ScoredChunk(chunk.hit(), best, bestScore));
+                    ranked.add(new ScoredChunk(chunk.hit(), best.passage(),
+                            best.lexicalScore(), bestScore));
                 }
             }
             // Stable sort: equal scores keep the un-reranked retrieval order.
@@ -188,6 +227,7 @@ public class PassageRerankEvaluator {
                         chunk.hit().docId(), chunk.hit().chunkId(), chunk.hit().title(),
                         chunk.hit().headingPath(), chunk.passage().text(),
                         chunk.passage().charStart(), chunk.passage().charEnd(), chunk.score(),
+                        chunk.lexicalScore(),
                         baselineTop == null ? null : baselineTop.title(),
                         baselineTop == null ? null : baselineTop.snippet()));
             }
@@ -195,6 +235,7 @@ public class PassageRerankEvaluator {
         }
 
         return new Report(Instant.now().toString(), source, model.modelId(),
+                candidates, maxPerChunk, prefilter,
                 queries.size(), queriesWithHits, passagesScored, chunksRanked, unscoredChunks,
                 top1Changed, top1Comparable,
                 top1Comparable == 0 ? 0.0 : (double) top1Changed / top1Comparable,
@@ -202,6 +243,8 @@ public class PassageRerankEvaluator {
                 RetrievalMetrics.percentile(retrievalMs, 95),
                 RetrievalMetrics.percentile(splitMs, 50),
                 RetrievalMetrics.percentile(splitMs, 95),
+                RetrievalMetrics.percentile(prefilterMs, 50),
+                RetrievalMetrics.percentile(prefilterMs, 95),
                 RetrievalMetrics.percentile(scoreMs, 50),
                 RetrievalMetrics.percentile(scoreMs, 95),
                 RetrievalMetrics.percentile(totalMs, 50),
@@ -215,6 +258,72 @@ public class PassageRerankEvaluator {
             return passage;
         }
         return heading.strip() + "\n" + passage;
+    }
+
+    /**
+     * Lexical prefilter score: distinct query content terms covered by the
+     * passage dominate, heading overlap breaks ties, and capped term frequency
+     * keeps one repeated identifier from outranking a real answer sentence.
+     */
+    static double lexicalScore(String query, String heading, String passage) {
+        Set<String> terms = contentTokens(query);
+        if (terms.isEmpty()) {
+            return 0.0;
+        }
+        Set<String> matched = new HashSet<>();
+        int occurrences = 0;
+        for (String token : tokens(passage)) {
+            if (terms.contains(token)) {
+                matched.add(token);
+                occurrences++;
+            }
+        }
+        Set<String> headingMatched = new HashSet<>();
+        for (String token : tokens(heading)) {
+            if (terms.contains(token)) {
+                headingMatched.add(token);
+            }
+        }
+        long cappedOccurrences = Math.min(occurrences, terms.size() * 3L);
+        return matched.size() * 1000.0
+                + headingMatched.size() * 100.0
+                + cappedOccurrences;
+    }
+
+    /** Normalized, stopword-free content tokens of a text. */
+    private static Set<String> contentTokens(String text) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String token : tokens(text)) {
+            if (token.length() >= 2 && !LEXICAL_STOPWORDS.contains(token)) {
+                out.add(token);
+            }
+        }
+        return out;
+    }
+
+    private static List<String> tokens(String text) {
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String word : text.strip().split("\\s+")) {
+            String normalized = normalize(word);
+            if (!normalized.isEmpty()) {
+                out.add(normalized);
+            }
+        }
+        return out;
+    }
+
+    private static String normalize(String word) {
+        StringBuilder normalized = new StringBuilder(word.length());
+        for (int index = 0; index < word.length(); index++) {
+            char character = word.charAt(index);
+            if (Character.isLetterOrDigit(character)) {
+                normalized.append(Character.toLowerCase(character));
+            }
+        }
+        return normalized.toString();
     }
 
     private static long elapsedMs(long startNanos) {
@@ -232,15 +341,18 @@ public class PassageRerankEvaluator {
     /** One output row: a ranked chunk with its best passage and the baseline top-1. */
     public record ResultRow(long id, String query, int rank, long docId, long chunkId,
             String title, String heading, String passage, int charStart, int charEnd,
-            double passageScore, String baselineTop1Title, String baselineTop1Snippet) {
+            double passageScore, double lexicalScore,
+            String baselineTop1Title, String baselineTop1Snippet) {
     }
 
     /** Aggregate used for logging, the markdown report and the unit test. */
-    public record Report(String generatedAt, String queryFile, String modelId, int queries,
-            int queriesWithHits, int passagesScored, int chunksRanked, int unscoredChunks,
-            int top1Changed, int top1Comparable, double top1ChangeRate,
+    public record Report(String generatedAt, String queryFile, String modelId,
+            int candidates, int maxPassagesPerChunk, boolean lexicalPrefilter,
+            int queries, int queriesWithHits, int passagesScored, int chunksRanked,
+            int unscoredChunks, int top1Changed, int top1Comparable, double top1ChangeRate,
             long retrievalP50Ms, long retrievalP95Ms,
             long splitP50Ms, long splitP95Ms,
+            long prefilterP50Ms, long prefilterP95Ms,
             long scoreP50Ms, long scoreP95Ms,
             long totalP50Ms, long totalP95Ms,
             List<String> emptyQueries, List<ResultRow> rows) {
@@ -249,7 +361,8 @@ public class PassageRerankEvaluator {
     static String renderCsv(List<ResultRow> rows) {
         StringBuilder out = new StringBuilder(4096);
         out.append("id,query,rank,doc_id,chunk_id,title,heading,passage,char_start,char_end,")
-                .append("passage_score,baseline_top1_title,baseline_top1_snippet\n");
+                .append("passage_score,baseline_top1_title,baseline_top1_snippet,")
+                .append("lexical_score\n");
         for (ResultRow row : rows) {
             out.append(row.id()).append(',')
                     .append(quote(row.query())).append(',')
@@ -263,7 +376,8 @@ public class PassageRerankEvaluator {
                     .append(row.charEnd()).append(',')
                     .append(String.format(Locale.ROOT, "%.4f", row.passageScore())).append(',')
                     .append(quote(row.baselineTop1Title())).append(',')
-                    .append(quote(row.baselineTop1Snippet())).append('\n');
+                    .append(quote(row.baselineTop1Snippet())).append(',')
+                    .append(String.format(Locale.ROOT, "%.4f", row.lexicalScore())).append('\n');
         }
         return out.toString();
     }
@@ -274,8 +388,11 @@ public class PassageRerankEvaluator {
         out.append("- Generated: ").append(report.generatedAt()).append('\n');
         out.append("- Queries: `").append(report.queryFile()).append("`\n");
         out.append("- Model: `").append(report.modelId()).append("`\n");
-        out.append("- Candidates per query: ").append(CANDIDATES)
+        out.append("- Candidates per query: ").append(report.candidates())
                 .append(", output passages per query: ").append(OUTPUT_PASSAGES).append('\n');
+        out.append("- Passages per chunk: ").append(report.maxPassagesPerChunk())
+                .append(", lexical prefilter: ")
+                .append(report.lexicalPrefilter() ? "on" : "off").append('\n');
         out.append("- Queries: ").append(report.queries()).append(" (with hits ")
                 .append(report.queriesWithHits()).append(", empty ")
                 .append(report.queries() - report.queriesWithHits()).append(")\n");
@@ -291,6 +408,8 @@ public class PassageRerankEvaluator {
                 .append(report.retrievalP95Ms()).append(" ms |\n");
         out.append("| Split | ").append(report.splitP50Ms()).append(" ms | ")
                 .append(report.splitP95Ms()).append(" ms |\n");
+        out.append("| Prefilter | ").append(report.prefilterP50Ms()).append(" ms | ")
+                .append(report.prefilterP95Ms()).append(" ms |\n");
         out.append("| Score | ").append(report.scoreP50Ms()).append(" ms | ")
                 .append(report.scoreP95Ms()).append(" ms |\n");
         out.append("| Total | ").append(report.totalP50Ms()).append(" ms | ")
@@ -325,7 +444,16 @@ public class PassageRerankEvaluator {
     private record ChunkPassages(SearchHit hit, List<Passage> passages) {
     }
 
+    /** A passage with its lexical prefilter score. */
+    private record CandidatePassage(Passage passage, double lexicalScore) {
+    }
+
+    /** A chunk and the passages that survived the lexical prefilter. */
+    private record ChunkCandidates(SearchHit hit, List<CandidatePassage> passages) {
+    }
+
     /** A chunk with its best-scoring passage. */
-    private record ScoredChunk(SearchHit hit, Passage passage, double score) {
+    private record ScoredChunk(SearchHit hit, Passage passage, double lexicalScore,
+            double score) {
     }
 }
