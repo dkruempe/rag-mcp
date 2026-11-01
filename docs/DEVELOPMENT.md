@@ -200,7 +200,15 @@ cp -a data/eval/reload-<UTC> data/eval/baseline
 # vor dem Release
 scripts/reload-and-eval.sh
 scripts/eval-gate.sh data/eval/reload-<UTC> data/eval/baseline
+
+# oder beides zusammen, inklusive Unit-Tests:
+KB_RELEASE_EVAL=1 scripts/release-check.sh
 ```
+
+`release-check.sh` führt immer `mvn test` aus. Mit `KB_RELEASE_EVAL=1` prüft es
+zusätzlich, dass kein `serve`-Prozess den Index hält, startet
+`reload-and-eval.sh`, nimmt den neuesten `reload-*`-Report und vergleicht ihn mit
+`KB_EVAL_BASELINE` (Default `data/eval/baseline-search-quality-2026-11-01`).
 
 `eval-gate.sh` ordnet die Reports über den Basename von `evalFile` zu und vergleicht
 je Set `recallAtK` und `mrrAtK`. Eine Regression ist Baseline minus neu größer als

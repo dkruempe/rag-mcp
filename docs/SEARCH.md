@@ -435,12 +435,21 @@ Der Lauf misst gegen den **Live-Index**. Fehlende Dokumente werden `invalid` (Ex
 still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in p50/p95.
 `--kb.eval.diagnostics=true` schreibt `eval-diagnostics.md` mit den Top-K-Treffern je Frage.
 
+`kb.eval.split` teilt den geladenen Fragensatz deterministisch in `tune` und `validate`;
+`off` (Default) behält alle Fragen. Die Zuordnung pro `id` ist
+`SHA-256(kb.eval.split-seed + ":" + id)`, erstes Byte gerade → `tune`, ungerade →
+`validate`; gleicher Seed und gleiche ID landen immer in derselben Hälfte. Beide Hälften
+sind disjunkt und decken zusammen den vollständigen Satz ab. Ein unbekannter Wert bricht mit
+einer Fehlermeldung ab. Beispiel:
+`--kb.eval.split=tune --kb.eval.split-seed=42`.
+
 `pi-sample` schreibt eine leere `supported`-Spalte; ein Mensch trägt `1/0/true/false/yes/no`
 ein. `--kb.mode=pi-report` liest dieses CSV (Spalten per Header, Quotes/Kommas/CRLF erlaubt),
 ignoriert leere Labels und schreibt `$KB_HOME/eval/pi-support.md` plus `.json` mit
 `supported_rate` gesamt, je `top_product`, je `answerable_mixed` und der Konfusionsmatrix
 `answerable_mixed × supported`. Unbekannte Label-Werte brechen mit Zeilen-ID ab, statt still
-als 0 zu zählen.
+als 0 zu zählen. Der Modus läuft vor Spring, ohne Datenbank und ohne Suchlauf; er nimmt
+keinen Instanz-Lock und funktioniert deshalb auch bei laufendem `serve`.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-report \
@@ -468,7 +477,20 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-report \
   Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
 - Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
 
-### Aktuelle Messwerte (2026-10-29, Runde 4: Tabellen, Deutsch, UX)
+### Aktueller Stand 2026-11-01 (wichtig)
+
+> Der Dev-Index hat inzwischen **207 Dokumente / 35 836 Chunks**: 118
+> `spring-boot` (89 Reference, 28 How-to, 1 App-Properties-Appendix), 63
+> `spring-batch`, 24 IBM. Die Tabellen in diesem Abschnitt stammen aus Runde 4
+> (2026-10-29, 178 Dokumente / 35 371 Chunks) und sind **historisch**.
+>
+> Aktuell gemessen: IBM 162 **0,981/0,865**, Spring 33 **1,000/0,795**,
+> Spring Batch 22 **1,000/0,964**, Chunking 29 **1,000/0,899**, Deutsch 35
+> **0,971/0,694**. Ein A/B mit dem Code vor/nach dem Suchqualitäts-Review auf
+> demselben Index ist auf allen fünf Sets identisch; die Differenz zu den
+> Tabellen unten ist Korpuswachstum, kein Ranking-Regress.
+
+### Messwerte Runde 4 (2026-10-29, historisch)
 
 Hybrid, Top-10, nach `--kb.mode=batch --kb.full-rescan=true` (Gutter- und
 Fehlerkodtabellen-Fix, Db2-Split) und `--kb.mode=rebuild-index`
@@ -770,7 +792,8 @@ zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 | Reranking | `kb.rerank.*` (Cross-Encoder) | gemessen negativ, standardmäßig aus |
 
 Jede Änderung gegen das Golden-Set messen, nicht nach Gefühl. Für Tuning/Validierung
-80/80 splitten; das 160er-Set nicht gleichzeitig zum Tunen und Validieren verwenden.
+80/80 splitten (`--kb.eval.split=tune|validate --kb.eval.split-seed=42`); das 160er-Set
+nicht gleichzeitig zum Tunen und Validieren verwenden.
 
 ## Cross-Encoder (Option B)
 
@@ -866,6 +889,16 @@ FPR 0,7 % / TPR 40,6 %, Brier 0,0768, AUROC 0,9551. Bestpunkt bei FPR ≤ 5 %:
 TPR 80,0 % (Schwelle 0,6375). Ziel bleibt FPR ≤ 5 % bei TPR ≥ 90 %; keine
 Variante erreicht es, deshalb bleibt v1 Default. Details und CV-Tabelle in
 `docs/AUDIT-2026-10-29-KB-MCP.md`.
+
+### Online-Metriken
+
+`kb_stats` aggregiert `query_log` global und pro Produkt (NULL als `unscoped`).
+`zero_hit_rate = zero_hit / queries`, `answerable_rate = answerable / rows_with_verdict`;
+alte Zeilen ohne Urteil zählen deshalb nicht in den Answerability-Nenner. `latency_p50_ms`
+und `latency_p95_ms` werden in Java als Nearest-Rank-Perzentile aus den nicht-NULL
+`latency_ms` berechnet, nicht in SQL. Ist ein Nenner leer, liefert `kb_stats` `null`
+statt einer stillen 0; die strukturierten Felder heißen `zero_hit_rate`, `answerable_rate`,
+`latency_p50_ms`, `latency_p95_ms` und `query_metrics_by_product`.
 
 ## Cross-Encoder IBM: Eingabeformat-Experiment (2026-10-30)
 

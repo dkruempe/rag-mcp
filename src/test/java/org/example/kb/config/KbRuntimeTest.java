@@ -45,6 +45,25 @@ class KbRuntimeTest {
     }
 
     @Test
+    void resolvesPiLabelsFlagAndTreatsMissingOrEmptyAsDisabled() {
+        assertThat(KbRuntime.resolvePiLabels(
+                new String[] {"--kb.eval.pi-labels=data/eval/pi-sample.csv"}))
+                .isEqualTo("data/eval/pi-sample.csv");
+        assertThat(KbRuntime.resolvePiLabels(new String[] {"--kb.eval.pi-labels="}))
+                .isEmpty();
+
+        String previous = System.getProperty("KB_PI_LABELS");
+        System.clearProperty("KB_PI_LABELS");
+        try {
+            assertThat(KbRuntime.resolvePiLabels(new String[] {})).isEmpty();
+        } finally {
+            if (previous != null) {
+                System.setProperty("KB_PI_LABELS", previous);
+            }
+        }
+    }
+
+    @Test
     void recognisesDerbyUrlsIncludingTheImplicitDefault() {
         assertThat(KbRuntime.isDerbyUrl(null)).isTrue();
         assertThat(KbRuntime.isDerbyUrl(" ")).isTrue();

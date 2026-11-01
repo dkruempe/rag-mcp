@@ -2,7 +2,11 @@ package org.example.kb.search;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
@@ -72,7 +76,67 @@ public class StatsService {
                 documents.countByStatus(DocumentStatus.FAILED),
                 skippedItems.countUnresolved(),
                 coveredChunks,
-                coverageRatio(coveredChunks, chunkCount));
+                coverageRatio(coveredChunks, chunkCount),
+                onlineMetrics());
+    }
+
+    /**
+     * Online metrics from {@code query_log}. Rates stay {@code null} when their
+     * denominator is empty; old rows with a NULL verdict are excluded from the
+     * answerable-rate denominator but still count as queries for zero hits.
+     */
+    public OnlineMetrics onlineMetrics() {
+        QueryLogRepository.OnlineQueryCounts counts = queryLog.onlineQueryCounts();
+        Map<String, List<Integer>> latenciesByProduct = new LinkedHashMap<>();
+        List<Integer> allLatencies = new ArrayList<>();
+        for (QueryLogRepository.LatencySample sample : queryLog.latencySamples()) {
+            allLatencies.add(sample.latencyMs());
+            latenciesByProduct.computeIfAbsent(productLabel(sample.product()),
+                    key -> new ArrayList<>()).add(sample.latencyMs());
+        }
+        List<ProductMetrics> byProduct = new ArrayList<>();
+        for (QueryLogRepository.ProductQueryCounts product : queryLog.productQueryCounts()) {
+            String label = productLabel(product.product());
+            List<Integer> latencies =
+                    latenciesByProduct.getOrDefault(label, List.of());
+            byProduct.add(new ProductMetrics(label, product.queries(), product.zeroHits(),
+                    ratio(product.zeroHits(), product.queries()),
+                    product.rowsWithVerdict(), product.answerable(),
+                    ratio(product.answerable(), product.rowsWithVerdict()),
+                    percentile(latencies, 0.50), percentile(latencies, 0.95)));
+        }
+        byProduct.sort(Comparator.comparing(ProductMetrics::product));
+        return new OnlineMetrics(counts.queries(), counts.zeroHits(),
+                ratio(counts.zeroHits(), counts.queries()),
+                counts.rowsWithVerdict(), counts.answerable(),
+                ratio(counts.answerable(), counts.rowsWithVerdict()),
+                percentile(allLatencies, 0.50), percentile(allLatencies, 0.95),
+                List.copyOf(byProduct));
+    }
+
+    private static String productLabel(String product) {
+        return product == null || product.isBlank() ? "unscoped" : product;
+    }
+
+    /** Rounded ratio, or {@code null} instead of a silent division by zero. */
+    static Double ratio(long numerator, long denominator) {
+        if (denominator <= 0) {
+            return null;
+        }
+        double value = (double) numerator / denominator;
+        return Math.round(value * 10_000.0) / 10_000.0;
+    }
+
+    /** Nearest-rank percentile over a copy of the samples; null for no samples. */
+    static Integer percentile(List<Integer> values, double percentile) {
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        List<Integer> sorted = new ArrayList<>(values);
+        sorted.sort(Comparator.naturalOrder());
+        int rank = (int) Math.ceil(percentile * sorted.size());
+        int index = Math.min(sorted.size() - 1, Math.max(0, rank - 1));
+        return sorted.get(index);
     }
 
     /**
@@ -108,7 +172,13 @@ public class StatsService {
             long failedDocuments,
             long unresolvedSkippedItems,
             long coveredChunks,
-            double embeddingCoverageRatio) {
+            double embeddingCoverageRatio,
+            OnlineMetrics onlineMetrics) {
+
+        @Override
+        public OnlineMetrics onlineMetrics() {
+            return onlineMetrics == null ? OnlineMetrics.empty() : onlineMetrics;
+        }
 
         /**
          * @deprecated the old name mixed cache rows with chunks. Use
@@ -118,6 +188,21 @@ public class StatsService {
         @Deprecated
         public long embeddedChunks() {
             return embeddedVectors;
+        }
+
+        /**
+         * Compatibility constructor for callers that predate the online metrics;
+         * they get an empty metric block instead of failing.
+         */
+        public KbStats(long documents, long chunks, long indexedChunks, long derbyRev,
+                long luceneGen, Instant indexedAt, Instant retrievedAt, long queryCount,
+                long embeddedVectors, String embeddingModel, boolean embeddingAvailable,
+                List<SourceSummary> sources, long failedDocuments, long unresolvedSkippedItems,
+                long coveredChunks, double embeddingCoverageRatio) {
+            this(documents, chunks, indexedChunks, derbyRev, luceneGen, indexedAt, retrievedAt,
+                    queryCount, embeddedVectors, embeddingModel, embeddingAvailable, sources,
+                    failedDocuments, unresolvedSkippedItems, coveredChunks,
+                    embeddingCoverageRatio, OnlineMetrics.empty());
         }
 
         /**
@@ -131,7 +216,42 @@ public class StatsService {
             this(documents, chunks, indexedChunks, derbyRev, luceneGen, indexedAt, retrievedAt,
                     queryCount, embeddedVectors, embeddingModel, embeddingAvailable, sources,
                     0L, 0L, Math.min(chunks, embeddedVectors),
-                    coverageRatio(Math.min(chunks, embeddedVectors), chunks));
+                    coverageRatio(Math.min(chunks, embeddedVectors), chunks),
+                    OnlineMetrics.empty());
         }
+    }
+
+    /** Overall online metrics; rates are null when the denominator is empty. */
+    public record OnlineMetrics(
+            long queries,
+            long zeroHits,
+            Double zeroHitRate,
+            long rowsWithVerdict,
+            long answerable,
+            Double answerableRate,
+            Integer latencyP50Ms,
+            Integer latencyP95Ms,
+            List<ProductMetrics> byProduct) {
+
+        public static OnlineMetrics empty() {
+            return new OnlineMetrics(0, 0, null, 0, 0, null, null, null, List.of());
+        }
+
+        public OnlineMetrics {
+            byProduct = byProduct == null ? List.of() : List.copyOf(byProduct);
+        }
+    }
+
+    /** Per-product online metrics; {@code product} is "unscoped" for NULL rows. */
+    public record ProductMetrics(
+            String product,
+            long queries,
+            long zeroHits,
+            Double zeroHitRate,
+            long rowsWithVerdict,
+            long answerable,
+            Double answerableRate,
+            Integer latencyP50Ms,
+            Integer latencyP95Ms) {
     }
 }

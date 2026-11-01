@@ -1,6 +1,7 @@
 package org.example.kb.eval;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,6 +52,34 @@ public final class PiSampleReport {
         public int unlabeled() {
             return rows - labeled;
         }
+    }
+
+    /**
+     * Pre-Spring entry point: reads the CSV, writes the report under
+     * {@code $KB_HOME/eval} and prints the summary. No database, no search and
+     * no instance lock, so it also runs while {@code serve} is active.
+     */
+    public static Report runOffline(Path home, Path labels, PrintStream out) throws IOException {
+        return runOffline(home, labels, null, out);
+    }
+
+    /**
+     * Same as {@link #runOffline(Path, Path, PrintStream)} but honours an explicit
+     * output directory. A {@code null} directory means {@code $KB_HOME/eval}.
+     */
+    public static Report runOffline(Path home, Path labels, Path outputDir, PrintStream out)
+            throws IOException {
+        Path csv = labels.toAbsolutePath().normalize();
+        Path target = outputDir != null
+                ? outputDir.toAbsolutePath().normalize()
+                : home.toAbsolutePath().normalize().resolve("eval");
+        Report report = write(csv, target);
+        String rate = String.format(Locale.ROOT, "%.3f", report.supportedRate());
+        out.println("pi-report: " + report.supported() + "/" + report.labeled()
+                + " labeled rows supported (supported_rate " + rate + "), "
+                + report.unlabeled() + " unlabeled");
+        out.println("pi-report: written to " + target.resolve("pi-support.md"));
+        return report;
     }
 
     /** Reads the annotated CSV and writes {@code pi-support.md}/{@code .json}. */

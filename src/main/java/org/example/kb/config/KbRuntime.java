@@ -83,6 +83,15 @@ public final class KbRuntime {
     }
 
     /**
+     * Annotated pi-sample CSV for the pre-Spring {@code pi-report} dispatch.
+     * Empty means the mode is disabled; mirrors {@code kb.eval.pi-labels}.
+     */
+    public static String resolvePiLabels(String[] args) {
+        return flag(args, "--kb.eval.pi-labels=")
+                .orElseGet(() -> property("KB_PI_LABELS", ""));
+    }
+
+    /**
      * Configured database URL, mirroring Spring's {@code kb.db.url} binding.
      * Derby stays the default; a blank value is treated as "not configured".
      */

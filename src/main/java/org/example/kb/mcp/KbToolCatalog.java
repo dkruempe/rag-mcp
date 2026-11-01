@@ -810,8 +810,9 @@ public class KbToolCatalog {
                 .description("""
                         Return the single aggregate view of the knowledge base: documents, active
                         chunks, indexed chunks, embedding vectors and coverage, failed documents,
-                        unresolved skipped items, logged queries and one row per source (documents,
-                        chunks, versions). Read-only; no query.
+                        unresolved skipped items, logged queries with zero-hit/answerable rates and
+                        p50/p95 latency (overall and per product), and one row per source
+                        (documents, chunks, versions). Read-only; no query.
                         """)
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -822,8 +823,9 @@ public class KbToolCatalog {
                     StatsService.KbStats stats = statsService.stats();
                     QueryLogRepository.AnswerabilityFillRate fillRate =
                             statsService.answerabilityFillRate();
+                    StatsService.OnlineMetrics online = stats.onlineMetrics();
                     Map<Long, Long> chunksBySource = documents.countChunksBySource();
-                    String text = """
+                    StringBuilder text = new StringBuilder("""
                             Documents: %d
                             Chunks in Derby: %d
                             Chunks in Lucene: %d
@@ -833,6 +835,9 @@ public class KbToolCatalog {
                             Unresolved skipped items: %d
                             Queries logged: %d
                             Query log answerability: %s (%d/%d queries)
+                            Query zero-hit rate: %s (%d/%d)
+                            Query answerable rate: %s (%d/%d with verdict)
+                            Query latency p50/p95: %s/%s
                             Derby revision: %d
                             Lucene generation: %d
                             Indexed at: %s
@@ -844,8 +849,19 @@ public class KbToolCatalog {
                             formatDedup(dedupFactor(stats.coveredChunks(), stats.embeddedVectors())),
                             stats.failedDocuments(), stats.unresolvedSkippedItems(),
                             stats.queryCount(), fillRate.ratio(), fillRate.answerable(),
-                            fillRate.total(), stats.derbyRev(), stats.luceneGen(),
-                            stats.indexedAt(), stats.sources().size());
+                            fillRate.total(), formatRate(online.zeroHitRate()), online.zeroHits(),
+                            online.queries(), formatRate(online.answerableRate()), online.answerable(),
+                            online.rowsWithVerdict(), formatMillis(online.latencyP50Ms()),
+                            formatMillis(online.latencyP95Ms()), stats.derbyRev(), stats.luceneGen(),
+                            stats.indexedAt(), stats.sources().size()));
+                    for (StatsService.ProductMetrics product : online.byProduct()) {
+                        text.append("Query metrics ").append(product.product())
+                                .append(": ").append(product.queries()).append(" queries")
+                                .append(", zero-hit ").append(formatRate(product.zeroHitRate()))
+                                .append(", answerable ").append(formatRate(product.answerableRate()))
+                                .append(", p95 ").append(formatMillis(product.latencyP95Ms()))
+                                .append('\n');
+                    }
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("documents", stats.documents());
                     structured.put("chunks", stats.chunks());
@@ -866,6 +882,30 @@ public class KbToolCatalog {
                     structured.put("query_log_verdict_fill_rate", fillRate.ratio());
                     structured.put("query_log_answerable", fillRate.answerable());
                     structured.put("query_log_answerability_ratio", fillRate.ratio());
+                    // Online metrics: NULL rates mean "no rows in the denominator",
+                    // not zero. Old rows without a verdict count as queries for the
+                    // zero-hit rate but not for the answerable rate.
+                    structured.put("zero_hit_rate", online.zeroHitRate());
+                    structured.put("answerable_rate", online.answerableRate());
+                    structured.put("latency_p50_ms", online.latencyP50Ms());
+                    structured.put("latency_p95_ms", online.latencyP95Ms());
+                    structured.put("zero_hits", online.zeroHits());
+                    structured.put("rows_with_verdict", online.rowsWithVerdict());
+                    structured.put("answerable_queries", online.answerable());
+                    structured.put("query_metrics_by_product", online.byProduct().stream()
+                            .map(product -> {
+                                Map<String, Object> row = new LinkedHashMap<>();
+                                row.put("product", product.product());
+                                row.put("queries", product.queries());
+                                row.put("zero_hits", product.zeroHits());
+                                row.put("zero_hit_rate", product.zeroHitRate());
+                                row.put("rows_with_verdict", product.rowsWithVerdict());
+                                row.put("answerable", product.answerable());
+                                row.put("answerable_rate", product.answerableRate());
+                                row.put("latency_p50_ms", product.latencyP50Ms());
+                                row.put("latency_p95_ms", product.latencyP95Ms());
+                                return row;
+                            }).toList());
                     structured.put("derby_rev", stats.derbyRev());
                     structured.put("lucene_gen", stats.luceneGen());
                     structured.put("indexed_at", stats.indexedAt().toString());
@@ -875,9 +915,18 @@ public class KbToolCatalog {
                     structured.put("embedded_chunks", stats.embeddedVectors());
                     structured.put("sources", stats.sources().stream()
                             .map(source -> sourceMap(source, chunksBySource)).toList());
-                    return success(text, structured);
+                    return success(text.toString(), structured);
                 })
                 .build();
+    }
+
+    private static String formatRate(Double rate) {
+        return rate == null ? "n/a"
+                : String.format(java.util.Locale.ROOT, "%.2f%%", rate * 100.0);
+    }
+
+    private static String formatMillis(Integer millis) {
+        return millis == null ? "n/a" : millis + " ms";
     }
 
     private McpServerFeatures.SyncToolSpecification healthTool() {

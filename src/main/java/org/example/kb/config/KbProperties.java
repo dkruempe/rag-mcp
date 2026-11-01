@@ -1185,6 +1185,14 @@ public class KbProperties {
         private boolean diagnostics = false;
         private boolean ignoreProduct = false;
         /**
+         * Tune/validate split of the loaded questions: {@code off} (all),
+         * {@code tune} or {@code validate}. Questions are assigned by
+         * {@code SHA-256(splitSeed + ":" + id)} so the halves stay stable and
+         * disjoint across runs.
+         */
+        private String split = "off";
+        private long splitSeed = 42L;
+        /**
          * Optional negative probe set. When set, the eval run also measures the
          * answerability gate: false positives on these probes and true positives
          * on the gold questions.
@@ -1299,6 +1307,22 @@ public class KbProperties {
 
         public void setIgnoreProduct(boolean ignoreProduct) {
             this.ignoreProduct = ignoreProduct;
+        }
+
+        public String getSplit() {
+            return split;
+        }
+
+        public void setSplit(String split) {
+            this.split = split;
+        }
+
+        public long getSplitSeed() {
+            return splitSeed;
+        }
+
+        public void setSplitSeed(long splitSeed) {
+            this.splitSeed = splitSeed;
         }
     }
 

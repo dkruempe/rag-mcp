@@ -19,6 +19,32 @@ public interface QueryLogRepository {
     }
 
     /**
+     * Raw counters behind the online metrics. Latency percentiles are not
+     * computed in SQL because Derby and H2 disagree on the window functions
+     * that would be needed.
+     */
+    OnlineQueryCounts onlineQueryCounts();
+
+    /** The same counters grouped by {@code product}; a null product is unscoped. */
+    java.util.List<ProductQueryCounts> productQueryCounts();
+
+    /** Non-null latency samples with their product label, for percentiles in Java. */
+    java.util.List<LatencySample> latencySamples();
+
+    /** {@code queries} rows, {@code zeroHits} with {@code hit_count=0}, and verdict counters. */
+    record OnlineQueryCounts(long queries, long zeroHits, long rowsWithVerdict, long answerable) {
+    }
+
+    /** Per-product counters; {@code product} is null for unfiltered queries. */
+    record ProductQueryCounts(String product, long queries, long zeroHits,
+            long rowsWithVerdict, long answerable) {
+    }
+
+    /** One logged latency; {@code product} is null for unfiltered queries. */
+    record LatencySample(String product, int latencyMs) {
+    }
+
+    /**
      * Uniform random sample of logged queries, reservoir-sampled in Java so the
      * SQL stays portable between Derby and H2. {@code seed} makes a sample
      * reproducible.

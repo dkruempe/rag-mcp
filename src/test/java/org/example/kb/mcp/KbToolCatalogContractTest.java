@@ -1145,7 +1145,12 @@ class KbToolCatalogContractTest {
                 178, 34_791, 34_791, 12, 7, Instant.EPOCH, Instant.EPOCH, 42,
                 34_746, "multilingual-e5-small", true,
                 List.of(source(1L, "Alpha"), source(3L, "zeta")),
-                3, 5, 34_791, 1.0));
+                3, 5, 34_791, 1.0,
+                new StatsService.OnlineMetrics(42, 3, 0.0714, 30, 24, 0.8, 18, 42,
+                        List.of(new StatsService.ProductMetrics(
+                                        "db2", 20, 1, 0.05, 16, 14, 0.875, 15, 30),
+                                new StatsService.ProductMetrics(
+                                        "unscoped", 22, 2, 0.0909, 14, 10, 0.7143, 21, 45)))));
         when(documentRepository.countChunksBySource())
                 .thenReturn(Map.of(1L, 1_000L, 3L, 33_791L));
         when(statsService.answerabilityFillRate())
@@ -1167,8 +1172,14 @@ class KbToolCatalogContractTest {
                 .containsEntry("query_count", 42L)
                 .containsEntry("query_log_answerable", 30L)
                 .containsEntry("query_log_answerability_ratio", 0.7143)
+                .containsEntry("zero_hit_rate", 0.0714)
+                .containsEntry("answerable_rate", 0.8)
+                .containsEntry("latency_p50_ms", 18)
+                .containsEntry("latency_p95_ms", 42)
+                .containsEntry("rows_with_verdict", 30L)
                 // Deprecated alias for one release.
                 .containsEntry("embedded_chunks", 34_746L);
+        assertThat((List<?>) structured.get("query_metrics_by_product")).hasSize(2);
 
         Map<String, Map<String, Object>> byName = sources(structured).stream()
                 .map(KbToolCatalogContractTest::asMap)
@@ -1185,7 +1196,12 @@ class KbToolCatalogContractTest {
                 .contains("Failed documents: 3")
                 .contains("Unresolved skipped items: 5")
                 .contains("Queries logged: 42")
-                .contains("Query log answerability: 0.7143 (30/42 queries)");
+                .contains("Query log answerability: 0.7143 (30/42 queries)")
+                .contains("Query zero-hit rate: 7.14% (3/42)")
+                .contains("Query answerable rate: 80.00% (24/30 with verdict)")
+                .contains("Query latency p50/p95: 18 ms/42 ms")
+                .contains("Query metrics db2: 20 queries, zero-hit 5.00%, answerable 87.50%, "
+                        + "p95 30 ms");
     }
 
     @Test

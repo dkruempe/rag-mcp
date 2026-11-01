@@ -99,6 +99,13 @@ public class EvalRunner {
 
     public EvalReport run(Path evalFile) {
         EvalQuestionSet questionSet = loader.load(evalFile);
+        List<EvalQuestion> questions = EvalSplit.filter(questionSet.questions(),
+                properties.getEval().getSplit(), properties.getEval().getSplitSeed());
+        if (questions.size() != questionSet.questions().size()) {
+            log.info("Eval split '{}' selected {} of {} questions (seed {})",
+                    properties.getEval().getSplit(), questions.size(),
+                    questionSet.questions().size(), properties.getEval().getSplitSeed());
+        }
         int topK = Math.max(1, properties.getEval().getTopK());
         int snippetTokens = Math.max(40, properties.getEval().getSnippetTokens());
         String mode = properties.getEval().getMode() == null
@@ -110,7 +117,7 @@ public class EvalRunner {
         }
 
         Map<String, Resolution> resolutions = new HashMap<>();
-        for (EvalQuestion question : questionSet.questions()) {
+        for (EvalQuestion question : questions) {
             resolutions.computeIfAbsent(resolutionKey(question), key -> resolve(question));
         }
         List<EvalReport.QuestionResult> results = new ArrayList<>();
@@ -132,7 +139,7 @@ public class EvalRunner {
 
         long warmupMs = 0;
         if (properties.getEval().isWarmup()) {
-            EvalQuestion warmupQuestion = questionSet.questions().stream()
+            EvalQuestion warmupQuestion = questions.stream()
                     .filter(question -> resolutions.get(resolutionKey(question)).valid())
                     .findFirst()
                     .orElse(null);
@@ -151,7 +158,7 @@ public class EvalRunner {
             log.info("Eval warmup completed in {} ms (excluded from p50/p95)", warmupMs);
         }
 
-        for (EvalQuestion question : questionSet.questions()) {
+        for (EvalQuestion question : questions) {
             Resolution resolution = resolutions.computeIfAbsent(
                     resolutionKey(question), key -> resolve(question));
             if (!resolution.valid()) {
@@ -259,7 +266,7 @@ public class EvalRunner {
                 topK,
                 effectiveMode,
                 ignoreProduct,
-                questionSet.questions().size(),
+                questions.size(),
                 validRanks.size(),
                 invalidCount,
                 RetrievalMetrics.recall(validRanks),

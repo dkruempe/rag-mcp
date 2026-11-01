@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -141,5 +144,27 @@ class PiSampleReportTest {
         assertThat(Files.readString(markdown)).contains("supported_rate: 0.500");
         assertThat(Files.readString(json))
                 .contains("\"supported_rate\"", "\"by_top_product\"", "\"confusion\"");
+    }
+
+    @Test
+    void runOfflineWritesUnderHomeEvalAndPrintsTheRate(@TempDir Path tempDir) throws IOException {
+        Path csv = tempDir.resolve("pi-sample.csv");
+        Files.writeString(csv, "id,top_product,answerable_mixed,supported\n"
+                + "1,db2,true,yes\n"
+                + "2,db2,true,1\n"
+                + "3,cics,false,no\n"
+                + "4,cics,true,true\n");
+        Path home = tempDir.resolve("home");
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+
+        PiSampleReport.Report report = PiSampleReport.runOffline(home, csv,
+                new PrintStream(buffer, true, StandardCharsets.UTF_8));
+
+        assertThat(report.supportedRate()).isEqualTo(0.75);
+        assertThat(Files.exists(home.resolve("eval/pi-support.md"))).isTrue();
+        assertThat(Files.exists(home.resolve("eval/pi-support.json"))).isTrue();
+        assertThat(buffer.toString(StandardCharsets.UTF_8))
+                .contains("3/4 labeled rows supported (supported_rate 0.750)")
+                .contains("written to " + home.toAbsolutePath().normalize().resolve("eval/pi-support.md"));
     }
 }

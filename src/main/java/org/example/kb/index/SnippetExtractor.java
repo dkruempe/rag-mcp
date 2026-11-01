@@ -21,12 +21,16 @@ import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.search.TotalHits;
 import org.apache.lucene.search.uhighlight.DefaultPassageFormatter;
 import org.apache.lucene.search.uhighlight.UnifiedHighlighter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Produces plain-text snippets. The default formatter would add &lt;b&gt; tags,
  * which then end up in MCP tool output and confuse clients.
  */
 final class SnippetExtractor {
+
+    private static final Logger log = LoggerFactory.getLogger(SnippetExtractor.class);
 
     /** Characters of context before an exact code in a plain-text window. */
     private static final int CONTEXT_BEFORE = 300;
@@ -64,6 +68,7 @@ final class SnippetExtractor {
             }
             String passage = selectPassage(body, queryTerms, maxChars);
             if (!passage.isBlank()) {
+                logFallback("no-query-term", document, queryTerms, passage);
                 return passage;
             }
             return fragment;
@@ -71,6 +76,7 @@ final class SnippetExtractor {
         if (!queryTerms.isEmpty()) {
             String passage = selectPassage(body, queryTerms, maxChars);
             if (!passage.isBlank()) {
+                logFallback("empty-fragment", document, queryTerms, passage);
                 return passage;
             }
         }
@@ -98,6 +104,25 @@ final class SnippetExtractor {
         }
         int hit = indexOfCode(body, code);
         return hit < 0 ? snippet : window(body, hit, code.length());
+    }
+
+    /**
+     * Debug-only visibility for the W5 passage fallback: how often the
+     * highlighter window is replaced, and why. No behavioral effect.
+     */
+    private static void logFallback(String reason, Document document,
+            Set<String> queryTerms, String passage) {
+        if (!log.isDebugEnabled()) {
+            return;
+        }
+        log.debug("snippet-passage-fallback reason={} chunk={} terms={} chars={} preview={}",
+                reason, document.get(LuceneFields.ID), queryTerms, passage.length(),
+                preview(passage));
+    }
+
+    private static String preview(String passage) {
+        String flat = passage.replaceAll("\\s+", " ").strip();
+        return flat.length() <= 160 ? flat : flat.substring(0, 160) + "...";
     }
 
     /** Plain text window for vector-only hits, where no query terms exist. */

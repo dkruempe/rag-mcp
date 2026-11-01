@@ -208,6 +208,10 @@ kb:
     snippet-tokens: 1000
     mode: ${KB_EVAL_MODE:keyword}
     warmup: ${KB_EVAL_WARMUP:true}
+    # Deterministic tune/validate split of the loaded gold questions: off uses
+    # every question, tune and validate are disjoint and cover the whole set.
+    split: ${KB_EVAL_SPLIT:off}
+    split-seed: ${KB_EVAL_SPLIT_SEED:42}
     # Optional negative probe set for the answerability gate. When set, the eval
     # run also reports false positives on the probes and true positives on the
     # gold questions.

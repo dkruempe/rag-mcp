@@ -137,10 +137,9 @@ Antwortqualität möglich.
 **Nicht-Scope:** Keine automatische Annotation, kein LLM-Judge, keine Änderung am
 Gate. Labels bleiben menschlich.
 
-**Betrieb:** Der Modus bootet Spring und nimmt – wie `pi-sample` – den Instanz-Lock.
-Er liest keine DB und sucht nicht, läuft also nur bei gestopptem `serve`. Ein
-lock-freier Pre-Spring-Dispatch (analog `probe`) ist Folgearbeit, nicht Teil dieses
-Pakets.
+**Betrieb:** Der Modus läuft inzwischen vor Spring und ist **lock-frei** (analog
+`probe`, siehe W11). Er liest keine DB und sucht nicht, kann also bei laufendem
+`serve` ausgeführt werden.
 
 **Acceptance:**
 - Parser-Tests: Anführungszeichen/Kommas, leere Labels, CRLF, unbekannter Wert.
@@ -405,7 +404,7 @@ die gezielten Läufe der Pakete (keine Summe, weil sich Testklassen überschneid
 |---|---|---|---|---|
 | W1 | `w1-auto-scope` | integriert | 49 grün | Flag Default aus; `Db2 for z/OS` bewusst mehrdeutig |
 | W2 | `w2-answerability-prior` | integriert | 61 grün | FPR/TPR nicht gemessen |
-| W3 | `w3-answer-support` | integriert | 6 grün | `pi-report` nimmt Instanz-Lock |
+| W3 | `w3-answer-support` | integriert | 6 grün | lock-frei (W11) |
 | W4 | `w4-release-gate` | integriert | Selbsttest 3/3, `bash -n` 0 | kein CI-Eval (kein Index auf Runner) |
 | W5 | `w5-passage-extraction` | integriert | 7 grün | im Sammel-Gate enthalten |
 | W6 | `w6-glossary-reload` | integriert | 46 grün | `AGENTS.md`-Satz zum Cache veraltet; Seed weiter Neustart |
@@ -461,23 +460,61 @@ Entscheidung: `kb.search.auto-scope` ist jetzt **Default `true`**. Skopierte Eva
 bleiben unverändert; `KB_SEARCH_AUTO_SCOPE=false` stellt das alte Verhalten her.
 
 **W7 Doc-Authority** (IBM, Boost 0 → 1,0): Gesamt-MRR 0,8648 → 0,8647 (neutral),
-COBOL-MRR 0,758 → **0,794** (+3,5 pp), COBOL-Recall unverändert 0,969. Bleibt
-Default `0.0`; Kandidat für einen IBM-scoped Boost.
+COBOL-MRR 0,758 → **0,794** (+3,5 pp), COBOL-Recall unverändert 0,969. Auf Spring
+und Spring Batch ändert Boost 0,5/1,0 **nichts** (Spring 0,795, Spring Batch 0,964):
+Die Titel-Heuristik erkennt Reference vs. How-to nicht. Bleibt Default `0.0`;
+Kandidat für einen IBM-scoped Boost.
 
 **W2 Product-Mismatch** (300 Sonden): mixed FPR/TPR **14,3 % / 91,2 %** vor und nach
 der Regel identisch. Kein messbarer FPR-Gewinn auf dem vorhandenen Sondensatz; die
 Regel bleibt als korrekter Guard aktiv, ist aber kein Qualitätshebel.
 
-**W8 Typo** (5 Tippfehler-Queries, Auto-Correct aus → an): Recall 0,4 → **0,6**,
-MRR 0,167 → **0,367**. Der alte Trigger (`totalMatches == 0`) feuerte nie; jetzt
-entscheidet ein unbekanntes Vokabel-Token. Bleibt Default `false`, bis ein größeres
-Tippfehler-Set und die Falsch-Korrektur-Rate gemessen sind.
+**W8 Typo** (großes Set, 11 Queries, Auto-Correct aus → an): Recall 0,727 → **0,909**,
+MRR 0,682 → **0,818**. Auf 10 Off-Corpus-Fragen korrigierte der Modus aber **4** falsch
+(u. a. „Helm“ → „help“, „stake“ → „state“, „Rust“ → „rus“). Bleibt Default `false`;
+ein Default braucht einen Guard gegen Falsch-Korrekturen.
+
+**W1 Cross-Product** (8 Diagnosefragen, ungescoped): 8/8 valide, Recall 0,875,
+MRR 0,492. Mehrdeutige Produktfragen bleiben ungescoped (Unit-Tests); der Satz liegt
+unter `src/main/resources/eval/questions-cross-product.yaml`.
+
+**W3 Answer-Support** (99 LLM-gelabelte Zeilen): **78/99 = 0,788** supported.
+Nach Produkt: COBOL 1,000, CICS 0,870, Db2 LUW 0,846, z/OS 0,813, Spring Batch
+0,800, **Spring Boot 0,333**. Die Spring-Schwäche ist damit auch inhaltlich belegt
+(siehe [REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md)).
+Caveat: LLM-First-Pass, nicht menschlich adjudiziert.
 
 **Ohne messbaren Qualitätsgewinn:** W5 (Snippet-Fallback, nur Robustheit),
 W6 (Hot-Reload, Betrieb), W3 (Report-Werkzeug, `pi-sample.csv` hat 0 Labels),
 W4 (Release-Gate, Prozessschutz).
 
-## 10. Offene Entscheidungen
+## 10. Abarbeitung 2026-11-01
+
+| Punkt | Status | Ergebnis |
+|---|---|---|
+| Spring-Einbruch | **erledigt** | 207 Docs/35 836 Chunks; 29 neue Spring-Docs; Code A/B identisch; Report `REVIEW-2026-11-01-SPRING-CORPUS.md` |
+| Baseline `docs/SEARCH.md` | **erledigt** | Aktueller Stand oben, alte Tabelle als historisch markiert |
+| W7 Doc-Authority | **gemessen** | IBM COBOL +3,5 pp; Spring/Spring Batch 0; bleibt aus |
+| W8 Typo | **gemessen** | 11er-Set R 0,727→0,909, MRR 0,682→0,818; 4/10 Falsch-Korrekturen → bleibt aus |
+| W2 Mismatch | **gemessen** | 300 Sonden unverändert 14,3 %/91,2 %; Guard, kein Hebel |
+| W1 Cross-Product | **erledigt** | 8 Diagnosefragen, 8/8 valide, R 0,875/M 0,492; Set im Repo |
+| W3 Answer-Support | **gemessen** | 78/99 = 0,788; Spring Boot nur 0,333; 99 LLM-Labels |
+| W4 Release-Gate | **erledigt** | `scripts/release-check.sh` + `eval-gate.sh` + Doku |
+| W5 Snippet-Fallback | **gemessen** | 0,43–1,21 % der Fenster; fast nur deutsche Queries; Robustheit |
+| W6 Glossar-Reload | **erledigt** | TTL, `invalidate()`, 46 Tests |
+| Online-Metriken | **erledigt** | `kb_stats`: zero_hit_rate, answerable_rate, p50/p95, pro Produkt |
+| pi-report lock-frei | **erledigt** | Pre-Spring-Dispatch; läuft bei aktivem serve |
+| Eval-Sets/Split | **erledigt** | `questions-typo.yaml`, `questions-cross-product.yaml`, `kb.eval.split` |
+| Testzahlen | **erledigt** | README/AGENTS auf 1112 |
+| Worktree-Aufräumen | **offen** | destruktiv, braucht Freigabe |
+| Korpus-Lint | **analysiert** | 74 Prosa-Artefakte; Fix braucht Rescan, nicht umgesetzt |
+| Deployment | **ausgeschlossen** | nicht Teil dieses Auftrags |
+
+**Tests:** `1112, Failures: 0, Errors: 0, Skipped: 6`. Release-Gate für die fünf
+Standard-Sets: alle Deltas 0,000. Typo-Set ist diagnostisch und nicht Teil des
+Release-Gates.
+
+## 11. Offene Entscheidungen
 
 1. `auto-scope` nach Messlauf standardmäßig an? Erst nach `ignore-product`-Vergleich.
 2. Dokument-Autoritätsstufen fachlich bestätigen (Reference > Guide > Redbook ist

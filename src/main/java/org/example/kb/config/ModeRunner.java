@@ -228,21 +228,17 @@ public class ModeRunner {
             System.out.println("pi-report: kb.eval.pi-labels is not set; no report written");
             return 2;
         }
-        Path csv = Path.of(labels).toAbsolutePath().normalize();
         String configured = properties.getEval().getOutputDir();
-        Path outputDir = configured == null || configured.isBlank()
-                ? Path.of(properties.getHome(), "eval").toAbsolutePath().normalize()
-                : Path.of(configured).toAbsolutePath().normalize();
-        PiSampleReport.Report report = PiSampleReport.write(csv, outputDir);
+        Path outputDir = configured == null || configured.isBlank() ? null : Path.of(configured);
+        PiSampleReport.Report report = PiSampleReport.runOffline(
+                Path.of(properties.getHome()), Path.of(labels), outputDir, System.out);
         String rate = String.format(java.util.Locale.ROOT, "%.3f", report.supportedRate());
-        System.out.println("pi-report: " + report.supported() + "/" + report.labeled()
-                + " labeled rows supported (supported_rate " + rate + "), "
-                + report.unlabeled() + " unlabeled");
-        System.out.println("pi-report: written to " + outputDir.resolve("pi-support.md"));
         log.info("Pi report: {}/{} labeled rows supported (supported_rate {}), {} unlabeled, "
                         + "written to {}",
                 report.supported(), report.labeled(), rate, report.unlabeled(),
-                outputDir.resolve("pi-support.md"));
+                (outputDir != null ? outputDir.toAbsolutePath().normalize()
+                        : Path.of(properties.getHome(), "eval").toAbsolutePath().normalize())
+                        .resolve("pi-support.md"));
         return 0;
     }
 

@@ -291,6 +291,34 @@ class EvalRunnerTest {
         assertThat(report.ignoreProduct()).isFalse();
     }
 
+    @Test
+    void appliesTuneSplitBeforeGoldResolution() throws Exception {
+        properties.getEval().setSplit("tune");
+        List<String> ids = java.util.stream.IntStream.rangeClosed(1, 12)
+                .mapToObj(index -> String.format("q-%02d", index))
+                .toList();
+        StringBuilder yaml = new StringBuilder("version: 1\nquestions:\n");
+        for (String id : ids) {
+            yaml.append("  - id: ").append(id).append('\n')
+                    .append("    question: \"How do I lock a table?\"\n")
+                    .append("    category: en-natural\n")
+                    .append("    source: docs\n")
+                    .append("    external_id: a.adoc\n")
+                    .append("    heading_contains: \"LOCK TABLE\"\n");
+        }
+        Path file = write(yaml.toString());
+
+        EvalReport report = runner.run(file);
+
+        List<String> expected = ids.stream()
+                .filter(id -> EvalSplit.isTune(id, 42L))
+                .toList();
+        assertThat(expected).isNotEmpty().hasSizeLessThan(ids.size());
+        assertThat(report.totalQuestions()).isEqualTo(expected.size());
+        assertThat(report.results()).extracting(EvalReport.QuestionResult::id)
+                .containsExactlyElementsOf(expected);
+    }
+
     private Path write(String yaml) throws Exception {
         Path file = tempDir.resolve("questions.yaml");
         Files.writeString(file, yaml);

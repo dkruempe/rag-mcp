@@ -1,0 +1,84 @@
+# Diagnostic set: one spelling error per question. Auto-correct is opt-in.
+# Run with:
+#   --kb.search.auto-correct=true
+# The gold section is the same as in questions.yaml; the corrected query should
+# reach it. This set is not part of the release gate.
+version: 1
+questions:
+  - id: typo-caffeine
+    question: "How do I use Caffiene as the cache provider?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/caching.adoc
+    heading_contains: "Caffeine"
+  - id: typo-batch
+    question: "How do I stop Spring Batch jobs from runing at application startup?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/spring-batch.adoc
+    heading_contains: "Running Spring Batch Jobs on Startup"
+  - id: typo-kafka
+    question: "How do I send a Kafka mesage with KafkaTemplate?"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: messaging/kafka.adoc
+    heading_contains: "Sending a Message"
+  - id: typo-config-tree
+    question: "How can I read configuration values from a directry tree?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/external-config.adoc
+    heading_contains: "Using Configuration Trees"
+  - id: typo-structured
+    question: "How do I enable JSON structurd logging in the Elastic Common Schema format?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/logging.adoc
+    heading_contains: "Structured Logging"
+  - id: typo-jdbc
+    question: "How do I query a databse with JdbcClient?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: data/sql.adoc
+    heading_contains: "Using JdbcClient"
+  - id: typo-jta
+    question: "How do I use distributed transactons with JTA?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: io/jta.adoc
+    heading_contains: "Distributed Transactions With JTA"
+  - id: typo-testcontainers
+    question: "How do I manage the Testcontainers lifecycle with the JUnit extention?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: testing/testcontainers.adoc
+    heading_contains: "Using the JUnit Extension"
+  - id: typo-metrics
+    question: "How do I disable one metrics registy while keeping the others?"
+    category: en-natural
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: actuator/metrics.adoc
+    heading_contains: "Getting Started"
+  - id: typo-profile
+    question: "profle"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/profiles.adoc
+    heading_contains: "Adding Active Profiles"
+  - id: typo-logging
+    question: "loging"
+    category: identifier
+    source: spring-boot-docs
+    product: spring-boot
+    external_id: features/logging.adoc
+    heading_contains: "Log Groups"

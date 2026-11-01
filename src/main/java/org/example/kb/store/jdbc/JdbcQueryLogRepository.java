@@ -65,6 +65,50 @@ public class JdbcQueryLogRepository implements QueryLogRepository {
     }
 
     @Override
+    public OnlineQueryCounts onlineQueryCounts() {
+        return jdbc.sql("""
+                SELECT COUNT(*),
+                       COUNT(CASE WHEN hit_count = 0 THEN 1 END),
+                       COUNT(answerable),
+                       COUNT(CASE WHEN answerable = TRUE THEN 1 END)
+                  FROM query_log
+                """)
+                .query((rs, rowNum) -> new OnlineQueryCounts(
+                        rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)))
+                .single();
+    }
+
+    @Override
+    public java.util.List<ProductQueryCounts> productQueryCounts() {
+        return jdbc.sql("""
+                SELECT product,
+                       COUNT(*),
+                       COUNT(CASE WHEN hit_count = 0 THEN 1 END),
+                       COUNT(answerable),
+                       COUNT(CASE WHEN answerable = TRUE THEN 1 END)
+                  FROM query_log
+                 GROUP BY product
+                 ORDER BY product
+                """)
+                .query((rs, rowNum) -> new ProductQueryCounts(
+                        rs.getString(1), rs.getLong(2), rs.getLong(3), rs.getLong(4),
+                        rs.getLong(5)))
+                .list();
+    }
+
+    @Override
+    public java.util.List<LatencySample> latencySamples() {
+        return jdbc.sql("""
+                SELECT product, latency_ms
+                  FROM query_log
+                 WHERE latency_ms IS NOT NULL
+                """)
+                .query((rs, rowNum) -> new LatencySample(
+                        rs.getString(1), rs.getInt(2)))
+                .list();
+    }
+
+    @Override
     public java.util.List<QueryLogRepository.QueryLogRow> sample(int limit, long seed) {
         if (limit <= 0) {
             return java.util.List.of();

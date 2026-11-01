@@ -32,6 +32,7 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [QUALITY-REPORT.md](QUALITY-REPORT.md) | Gold-Hygiene und IBM-160-Metriken auf dem alten Index (historisch, vor Parser-Fix), Korpus-Duplikate | Entwicklung, Qualität |
 | [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit; Admin-UI umgesetzt, Packaging offen | Produkt, Entwicklung |
 | [PLAN-SEARCH-QUALITY-2026-11-01.md](PLAN-SEARCH-QUALITY-2026-11-01.md) | Priorisierter Plan aus dem Suchqualitäts-Review: acht Pakete, Worktrees, Hardware- und Merge-Regeln | Produkt, Entwicklung |
+| [REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md) | Warum Spring von 0,902 auf 0,795 fiel: 29 neue Dokumente, Gold-Abdeckung, Navigationsseiten | Entwicklung, Qualität |
 | [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md) | Plan für Admin-UI im Docker-Betrieb: Jobs, Quellen, Backups, Eval, Sicherheit und Phasen | Produkt, Entwicklung, Betrieb |
 | [../PLAN.md](../PLAN.md) | Zielbild, Architekturentscheidungen, Datenmodell, Qualitätsrunden, Risiken | Architektur, Entwicklung |
 

@@ -1,0 +1,48 @@
+# Diagnostic set: every question names more than one product. Auto-scope must
+# leave these unscoped instead of picking one product. The broad title_regex is
+# intentional: this set checks that a cross-product question still finds an
+# authoritative document at all, not section-level precision.
+# Run with:
+#   --kb.eval.ignore-product=true
+version: 1
+questions:
+  - id: cross-cics-db2-commarea
+    question: "How do I use CICS COMMAREA from a Db2 stored procedure?"
+    category: en-natural
+    source: ibm-cics
+    title_regex: ".*(CICS|Db2).*"
+  - id: cross-cobol-cics-link
+    question: "Can a COBOL program call a CICS transaction with EXEC CICS LINK?"
+    category: en-natural
+    source: ibm-cobol
+    title_regex: ".*(CICS|COBOL).*"
+  - id: cross-spring-batch-db2
+    question: "How does Spring Batch write to a Db2 table?"
+    category: en-natural
+    source: spring-batch-docs
+    title_regex: ".*(Spring Batch|Db2).*"
+  - id: cross-zos-cobol-jcl
+    question: "How do I configure a z/OS JCL job that runs a COBOL program?"
+    category: en-natural
+    source: ibm-zos
+    title_regex: ".*(z/OS|COBOL).*"
+  - id: cross-cics-spring
+    question: "How do I call a CICS program from Java using Spring Boot?"
+    category: en-natural
+    source: ibm-cics
+    title_regex: ".*(CICS|Spring Boot).*"
+  - id: cross-db2-platforms
+    question: "How does Db2 for z/OS differ from Db2 LUW for locking?"
+    category: en-natural
+    source: ibm-db2
+    title_regex: ".*Db2.*"
+  - id: cross-spring-zos
+    question: "How do I deploy a Spring Boot application on z/OS with JCL?"
+    category: en-natural
+    source: spring-boot-docs
+    title_regex: ".*(Spring Boot|z/OS).*"
+  - id: cross-mq-cics-cobol
+    question: "How do I use MQ from CICS and COBOL?"
+    category: en-natural
+    source: ibm-cics
+    title_regex: ".*(CICS|COBOL|MQ).*"

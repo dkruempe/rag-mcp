@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.example.kb.config.KbRuntime;
 import org.example.kb.config.KbInstanceLockException;
 import org.example.kb.config.ModeRunner;
+import org.example.kb.eval.PiSampleReport;
 import org.example.kb.onboarding.OnboardingCli;
 import org.example.kb.ops.ImportCli;
 import org.springframework.boot.SpringApplication;
@@ -57,6 +58,13 @@ public class KbApplication {
             return;
         }
 
+        // pi-report is file-in/report-out: no Spring, no database, no search and
+        // no instance lock, so it also works while serve is running.
+        if ("pi-report".equals(mode)) {
+            System.exit(runPiReport(args));
+            return;
+        }
+
         try {
             KbRuntime.prepare(args);
         } catch (KbInstanceLockException e) {
@@ -90,6 +98,23 @@ public class KbApplication {
             case "probe" -> OnboardingCli.probe(host, port, System.out);
             default -> 2;
         };
+    }
+
+    /** File-to-report mode; deliberately lock-free and independent of Spring/Derby. */
+    private static int runPiReport(String[] args) {
+        String labels = KbRuntime.resolvePiLabels(args);
+        if (labels == null || labels.isBlank()) {
+            System.out.println("pi-report: kb.eval.pi-labels is not set; no report written");
+            return 2;
+        }
+        try {
+            PiSampleReport.runOffline(Path.of(KbRuntime.resolveHome(args)), Path.of(labels),
+                    System.out);
+            return 0;
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println("pi-report: error: " + e.getMessage());
+            return 1;
+        }
     }
 
     private static void printModeError(String message) {

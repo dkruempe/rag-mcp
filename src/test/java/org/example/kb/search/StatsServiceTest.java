@@ -54,6 +54,10 @@ class StatsServiceTest {
         when(documents.countByStatus(DocumentStatus.FAILED)).thenReturn(3L);
         when(skippedItems.countUnresolved()).thenReturn(5L);
         when(queryLog.count()).thenReturn(42L);
+        when(queryLog.onlineQueryCounts())
+                .thenReturn(new QueryLogRepository.OnlineQueryCounts(0, 0, 0, 0));
+        when(queryLog.productQueryCounts()).thenReturn(List.of());
+        when(queryLog.latencySamples()).thenReturn(List.of());
         when(embeddings.modelId()).thenReturn("multilingual-e5-small");
         when(sources.findAllSummaries()).thenReturn(List.of(
                 new SourceSummary(1L, SourceKind.IBM_DOCS, "ibm-db2", null, "IBM_COPYRIGHT",
@@ -123,5 +127,77 @@ class StatsServiceTest {
         assertThat(StatsService.coverageRatio(10, 10)).isEqualTo(1.0);
         assertThat(StatsService.coverageRatio(12, 10)).isEqualTo(1.0);
         assertThat(StatsService.coverageRatio(0, 0)).isEqualTo(1.0);
+    }
+
+    @Test
+    void emptyQueryLogProducesNullOnlineRatesAndPercentiles() {
+        StatsService.OnlineMetrics online = service.stats().onlineMetrics();
+
+        assertThat(online.queries()).isZero();
+        assertThat(online.zeroHitRate()).isNull();
+        assertThat(online.answerableRate()).isNull();
+        assertThat(online.latencyP50Ms()).isNull();
+        assertThat(online.latencyP95Ms()).isNull();
+        assertThat(online.byProduct()).isEmpty();
+    }
+
+    @Test
+    void nullVerdictsAreExcludedFromTheAnswerableDenominator() {
+        when(queryLog.onlineQueryCounts())
+                .thenReturn(new QueryLogRepository.OnlineQueryCounts(2, 1, 1, 0));
+        when(queryLog.productQueryCounts()).thenReturn(List.of(
+                new QueryLogRepository.ProductQueryCounts(null, 2, 1, 1, 0)));
+        when(queryLog.latencySamples()).thenReturn(List.of(
+                new QueryLogRepository.LatencySample(null, 10),
+                new QueryLogRepository.LatencySample(null, 20)));
+
+        StatsService.OnlineMetrics online = service.stats().onlineMetrics();
+
+        assertThat(online.zeroHitRate()).isEqualTo(0.5);
+        assertThat(online.answerableRate()).isEqualTo(0.0);
+        assertThat(online.rowsWithVerdict()).isEqualTo(1);
+        assertThat(online.latencyP50Ms()).isEqualTo(10);
+        assertThat(online.latencyP95Ms()).isEqualTo(20);
+        assertThat(online.byProduct()).singleElement().satisfies(product -> {
+            assertThat(product.product()).isEqualTo("unscoped");
+            assertThat(product.queries()).isEqualTo(2);
+            assertThat(product.answerableRate()).isEqualTo(0.0);
+        });
+    }
+
+    @Test
+    void percentilesAndRatesAreComputedPerProduct() {
+        when(queryLog.onlineQueryCounts())
+                .thenReturn(new QueryLogRepository.OnlineQueryCounts(10, 2, 8, 6));
+        when(queryLog.productQueryCounts()).thenReturn(List.of(
+                new QueryLogRepository.ProductQueryCounts("db2", 6, 1, 5, 4),
+                new QueryLogRepository.ProductQueryCounts("cics", 4, 1, 3, 2)));
+        when(queryLog.latencySamples()).thenReturn(List.of(
+                new QueryLogRepository.LatencySample("db2", 10),
+                new QueryLogRepository.LatencySample("db2", 20),
+                new QueryLogRepository.LatencySample("db2", 30),
+                new QueryLogRepository.LatencySample("db2", 40),
+                new QueryLogRepository.LatencySample("db2", 50),
+                new QueryLogRepository.LatencySample("db2", 60),
+                new QueryLogRepository.LatencySample("cics", 100),
+                new QueryLogRepository.LatencySample("cics", 200),
+                new QueryLogRepository.LatencySample("cics", 300),
+                new QueryLogRepository.LatencySample("cics", 400)));
+
+        StatsService.OnlineMetrics online = service.stats().onlineMetrics();
+
+        assertThat(online.zeroHitRate()).isEqualTo(0.2);
+        assertThat(online.answerableRate()).isEqualTo(0.75);
+        assertThat(online.latencyP50Ms()).isEqualTo(50);
+        assertThat(online.latencyP95Ms()).isEqualTo(400);
+        assertThat(online.byProduct()).hasSize(2);
+        StatsService.ProductMetrics cics = online.byProduct().get(0);
+        assertThat(cics.product()).isEqualTo("cics");
+        assertThat(cics.latencyP95Ms()).isEqualTo(400);
+        StatsService.ProductMetrics db2 = online.byProduct().get(1);
+        assertThat(db2.product()).isEqualTo("db2");
+        assertThat(db2.zeroHitRate()).isEqualTo(0.1667);
+        assertThat(db2.answerableRate()).isEqualTo(0.8);
+        assertThat(db2.latencyP95Ms()).isEqualTo(60);
     }
 }

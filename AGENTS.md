@@ -13,7 +13,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 785 tests
+mvn -B -ntp test                    # full suite; currently 1096 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -40,8 +40,8 @@ mvn -B -ntp -DskipTests package     # jar only
   `127.0.0.1:8080` (`kb.mcp.host`/`kb.mcp.port`, also `server.address/port`).
 - **One process per `KB_HOME`.** `serve`, `batch`, `rebuild-index`, `eval`, `rerank-eval`,
   `preflight`, `preview`, `status`, `doctor`, `backup`, `export`, `retry-failed` all take
-  `$KB_HOME/.kb.lock`. Stop `serve` before any of them. Only `init`, `connect`, and
-  `probe` are lock-free.
+  `$KB_HOME/.kb.lock`. Stop `serve` before any of them. Only `init`, `connect`,
+  `probe`, and `pi-report` are lock-free.
 - Derby is the default system of record. H2 is optional via `KB_DB_URL`; no Derby→H2
   migration. `AUTO_SERVER=TRUE` fixes DB access only — Lucene still has one writer.
 - Lucene is derived and rebuildable with `--kb.mode=rebuild-index`; it is not a source

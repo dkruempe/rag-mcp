@@ -358,13 +358,18 @@ keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RP
 | `kb_get_document` | Dokument/Abschnitt vertiefen, Zitat exakt auflösen (`chunk_id` oder `lines`), Trunkierung und Folgesektion ausweisen |
 | `kb_list_documents` | Korpus ohne Query browsen (`source`, `product`, `lang`, `status`, `limit`, `offset`); nur Metadaten, kein Text |
 | `kb_list_sources` | Quellen, Produkte und deren Versionen entdecken |
-| `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen |
+| `kb_stats` | Dokumente, Chunks, Index, Embeddings, Quellen, Online-Metriken aus `query_log` |
 | `kb_health` | READY/DEGRADED/DOWN mit Gründen und nächstem Schritt, inkl. Embedding-Konsistenz |
 | `kb_ingest` | Admin-Ingestion, nur bei `kb.admin.enabled=true` im `serve`-Modus |
 | `kb_ingest_status` | Admin, read-only: Status/Timings/Zähler eines Ingestion-Laufs |
 
 Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]`, die Chunk-ID (`id`) und bei PDFs
 `pages` (`from`/`to` oder `null`). Der Client soll jede Behauptung damit belegen.
+
+`kb_stats` meldet zusätzlich `zero_hit_rate`, `answerable_rate`, `latency_p50_ms` und
+`latency_p95_ms` aus `query_log`, global und pro Produkt in `query_metrics_by_product`
+(`unscoped` steht für Zeilen mit NULL-Produkt). `zero_hit_rate` teilt durch alle Queries,
+`answerable_rate` nur durch Zeilen mit Urteil; ohne Nenner ist der Wert `null`, nicht 0.
 
 **Pagination:** `kb_search` liefert `total_matches`, `returned`, `offset` und `next_offset`.
 Solange `next_offset` nicht `null` ist, gibt es weitere Treffer; dieselbe Query mit
