@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -54,7 +55,8 @@ import java.util.stream.Collectors;
  *       Glyphs are then assigned to the left or right column before their text
  *       is reconstructed; a glyph crossing the gutter marks a full-width
  *       heading or table row. Pages with more than two columns are still read
- *       as one column on the right side.</li>
+ *       as one column on the right side: with three columns the middle and
+ *       right columns are interleaved line by line on the right side.</li>
  *   <li>Table columns are inferred from runs of two or more spaces in the
  *       reconstructed line plus x/width consistency across consecutive rows,
  *       because {@link PdfLine} intentionally carries only aggregate geometry.
@@ -83,6 +85,25 @@ public final class PdfLayoutExtractor {
 
     /** Wrapped headings are merged when their baseline gap stays this tight. */
     private static final float HEADING_MERGE_GAP_FACTOR = 1.6f;
+
+    /** A wrapped heading may take at most this share of the text column. */
+    private static final float HEADING_CONTINUATION_WIDTH_FRACTION = 0.45f;
+
+    /** A following line with this many words may start a new heading. */
+    private static final int NEW_HEADING_MAX_WORDS = 1;
+
+    /** Words that signal the heading line continues on the next visual line. */
+    private static final Set<String> CONTINUATION_WORDS = Set.of(
+            "and", "or", "of", "to", "in", "for", "with", "the",
+            "a", "an", "on", "by", "at", "from", "as");
+
+    /** Inline footnote markers are at least this much smaller than their host. */
+    private static final float INLINE_SCRIPT_SIZE_DELTA = 1.5f;
+
+    /** Inline markers sit at most this far from the host baseline. */
+    private static final float INLINE_SCRIPT_MAX_DY = 6.0f;
+
+    private static final Pattern INLINE_MARKER = Pattern.compile("\\d{1,3}");
 
     /** A paragraph break occurs when the baseline gap exceeds this multiple. */
     static final double PARAGRAPH_GAP_FACTOR = 1.4;
@@ -320,7 +341,11 @@ public final class PdfLayoutExtractor {
      * independent columns on the same baselines.</p>
      */
     private static List<PdfLine> toLines(List<TextPosition> positions, int page) {
-        List<List<TextPosition>> groups = groupByBaseline(positions);
+        List<List<TextPosition>> groups = new ArrayList<>();
+        for (List<TextPosition> group : groupByBaseline(positions)) {
+            groups.add(new ArrayList<>(group));
+        }
+        mergeInlineScripts(groups);
         List<PdfLine> provisional = new ArrayList<>(groups.size());
         for (List<TextPosition> group : groups) {
             PdfLine line = toLine(group, page);
@@ -367,6 +392,101 @@ public final class PdfLayoutExtractor {
             }
         }
         return List.copyOf(groups);
+    }
+
+    /**
+     * Merges numeric superscript footnote markers into the line they annotate.
+     *
+     * <p>The baseline tolerance is font-size independent, so a 7 pt marker
+     * raised 3-4 pt above a 9-10 pt sentence becomes its own line and is then
+     * ordered before the sentence. Such a marker is moved into its host glyph
+     * list and re-sorted by x, so the digit stays part of the line at its
+     * original position.</p>
+     *
+     * <p>Only clearly numeric groups that are at least
+     * {@value #INLINE_SCRIPT_SIZE_DELTA} pt smaller than the host and whose
+     * left edge lies inside the host's horizontal extent are merged. The global
+     * {@value #LINE_Y_TOLERANCE} stays untouched: raising it would merge real
+     * adjacent lines in small footnote fonts.</p>
+     */
+    private static void mergeInlineScripts(List<List<TextPosition>> groups) {
+        if (groups.size() < 2) {
+            return;
+        }
+        List<GlyphGroup> metrics = new ArrayList<>(groups.size());
+        for (List<TextPosition> group : groups) {
+            metrics.add(glyphGroup(group));
+        }
+        boolean[] merged = new boolean[groups.size()];
+        for (int markerIndex = 0; markerIndex < groups.size(); markerIndex++) {
+            GlyphGroup marker = metrics.get(markerIndex);
+            if (!marker.isInlineMarker()) {
+                continue;
+            }
+            int bestHost = -1;
+            double bestDistance = Double.MAX_VALUE;
+            for (int hostIndex = 0; hostIndex < groups.size(); hostIndex++) {
+                if (hostIndex == markerIndex || merged[hostIndex]) {
+                    continue;
+                }
+                GlyphGroup host = metrics.get(hostIndex);
+                if (host.fontSize() - marker.fontSize() < INLINE_SCRIPT_SIZE_DELTA) {
+                    continue;
+                }
+                double dy = Math.abs(marker.y() - host.y());
+                if (dy > INLINE_SCRIPT_MAX_DY) {
+                    continue;
+                }
+                if (marker.minX() < host.minX() - 1f
+                        || marker.minX() > host.maxX() + 1f) {
+                    continue;
+                }
+                if (dy < bestDistance) {
+                    bestDistance = dy;
+                    bestHost = hostIndex;
+                }
+            }
+            if (bestHost < 0) {
+                continue;
+            }
+            groups.get(bestHost).addAll(groups.get(markerIndex));
+            groups.get(bestHost).sort(Comparator.comparingDouble(TextPosition::getXDirAdj));
+            merged[markerIndex] = true;
+        }
+        for (int i = groups.size() - 1; i >= 0; i--) {
+            if (merged[i]) {
+                groups.remove(i);
+            }
+        }
+    }
+
+    private static GlyphGroup glyphGroup(List<TextPosition> glyphs) {
+        StringBuilder text = new StringBuilder();
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        for (TextPosition glyph : glyphs) {
+            String unicode = glyph.getUnicode();
+            if (unicode != null) {
+                text.append(unicode);
+            }
+            double start = glyph.getXDirAdj();
+            minX = Math.min(minX, start);
+            maxX = Math.max(maxX, start + Math.max(0, glyph.getWidthDirAdj()));
+        }
+        float y = glyphs.isEmpty() ? 0f : (float) glyphs.get(0).getYDirAdj();
+        return new GlyphGroup(
+                text.toString().strip(),
+                (float) minX,
+                (float) maxX,
+                y,
+                dominantFontSize(glyphs));
+    }
+
+    private record GlyphGroup(String text, float minX, float maxX, float y, float fontSize) {
+
+        private boolean isInlineMarker() {
+            return INLINE_MARKER.matcher(text).matches();
+        }
     }
 
     /**
@@ -635,12 +755,30 @@ public final class PdfLayoutExtractor {
         return new PdfLine(
                 text,
                 (float) minX,
-                (float) ordered.get(0).getYDirAdj(),
+                baselineY(ordered),
                 (float) Math.max(0, maxX - minX),
                 dominantFontSize(ordered),
                 dominantStyle(ordered, true),
                 dominantStyle(ordered, false),
                 page);
+    }
+
+    /**
+     * Baseline of the dominant (largest) font in the line. A merged inline
+     * marker may sit a few points above the host; taking the leftmost glyph
+     * would shift the whole line and distort line-height and footer math.
+     */
+    private static float baselineY(List<TextPosition> glyphs) {
+        float bestSize = -Float.MAX_VALUE;
+        float baseline = 0f;
+        for (TextPosition glyph : glyphs) {
+            float size = glyph.getFontSizeInPt();
+            if (size > bestSize) {
+                bestSize = size;
+                baseline = (float) glyph.getYDirAdj();
+            }
+        }
+        return baseline;
     }
 
     private static boolean endsWithSpace(StringBuilder text) {
@@ -663,8 +801,12 @@ public final class PdfLayoutExtractor {
     private static float dominantFontSize(List<TextPosition> glyphs) {
         Map<Float, Integer> weights = new HashMap<>();
         for (TextPosition glyph : glyphs) {
+            String unicode = glyph.getUnicode();
+            if (unicode == null) {
+                continue;
+            }
             float size = Math.round(glyph.getFontSizeInPt() * 10f) / 10f;
-            weights.merge(size, Math.max(1, glyph.getUnicode().length()), Integer::sum);
+            weights.merge(size, Math.max(1, unicode.length()), Integer::sum);
         }
         return heaviest(weights, 0f);
     }
@@ -676,9 +818,13 @@ public final class PdfLayoutExtractor {
     private static boolean dominantStyle(List<TextPosition> glyphs, boolean bold) {
         Map<Boolean, Integer> weights = new HashMap<>();
         for (TextPosition glyph : glyphs) {
+            String unicode = glyph.getUnicode();
+            if (unicode == null) {
+                continue;
+            }
             String name = glyph.getFont() == null ? "" : glyph.getFont().getName();
             boolean match = bold ? isBoldFont(name) : isMonospacedFont(name);
-            weights.merge(match, Math.max(1, glyph.getUnicode().length()), Integer::sum);
+            weights.merge(match, Math.max(1, unicode.length()), Integer::sum);
         }
         int matching = weights.getOrDefault(Boolean.TRUE, 0);
         int total = matching + weights.getOrDefault(Boolean.FALSE, 0);
@@ -939,6 +1085,14 @@ public final class PdfLayoutExtractor {
      * Approximates a cell's x position from its character offset. The
      * reconstructed text preserves wide gaps, so this is good enough to
      * distinguish stable columns from ragged prose.
+     *
+     * <p>Limitation: the x is derived from the character offset, not from the
+     * glyph geometry, so it only tracks the real column when the cell text has
+     * a stable length. Empty cells collapse in the {@code \s{2,}} split
+     * (for example an empty middle column), which shifts the indices of all
+     * later cells in that row. The alignment heuristic compares cell positions
+     * across many rows and accepts this approximation; exact cell geometry
+     * would require per-cell glyph data that {@link PdfLine} does not carry.</p>
      */
     private static float cellStartX(PdfLine line, Cell cell) {
         int length = line.text().length();
@@ -948,6 +1102,11 @@ public final class PdfLayoutExtractor {
         return line.x() + line.width() * ((float) cell.start() / length);
     }
 
+    /**
+     * Splits a line at runs of two or more spaces. The split drops empty cells
+     * (see {@link #cellStartX}) so column indices can shift in rows with an
+     * empty cell.
+     */
     private static List<Cell> cells(PdfLine line) {
         String text = line.text();
         List<Cell> cells = new ArrayList<>();
@@ -1026,7 +1185,7 @@ public final class PdfLayoutExtractor {
     private int headingEnd(List<PdfLine> lines, int start, Stats stats) {
         PdfLine first = lines.get(start);
         int end = start;
-        float maxWidth = stats.maxWidth(first.page());
+        float columnWidth = stats.textWidth(first.page());
         while (end + 1 < lines.size()) {
             PdfLine current = lines.get(end);
             PdfLine next = lines.get(end + 1);
@@ -1041,7 +1200,11 @@ public final class PdfLayoutExtractor {
                     > HEADING_MERGE_GAP_FACTOR * stats.medianLineHeight()) {
                 break;
             }
-            if (!couldBeWrapped(current, maxWidth)) {
+            if (startsNewHeading(next, columnWidth)
+                    && !endsWithContinuationSignal(current.text())) {
+                break;
+            }
+            if (!couldBeWrapped(current, columnWidth)) {
                 break;
             }
             end++;
@@ -1050,19 +1213,54 @@ public final class PdfLayoutExtractor {
     }
 
     /**
+     * A short line that starts with an uppercase letter and fills less than
+     * half of the text column is its own heading, not the second visual line
+     * of the previous heading.
+     */
+    private static boolean startsNewHeading(PdfLine line, float columnWidth) {
+        if (columnWidth <= 0f) {
+            return false;
+        }
+        String text = TextNormalizer.normalizeProse(line.text());
+        if (text.isEmpty() || !Character.isUpperCase(text.codePointAt(0))) {
+            return false;
+        }
+        return wordCount(text) <= NEW_HEADING_MAX_WORDS
+                && line.width() <= columnWidth * HEADING_CONTINUATION_WIDTH_FRACTION;
+    }
+
+    /**
+     * A heading ending in a comma, a hyphen or a conjunction/preposition is
+     * continued by the next line even if that line is short.
+     */
+    private static boolean endsWithContinuationSignal(String text) {
+        String stripped = text.stripTrailing();
+        if (stripped.isEmpty()) {
+            return false;
+        }
+        char last = stripped.charAt(stripped.length() - 1);
+        if (last == ',' || last == '-') {
+            return true;
+        }
+        int space = stripped.lastIndexOf(' ');
+        String lastWord = stripped.substring(space + 1).toLowerCase(Locale.ROOT);
+        return CONTINUATION_WORDS.contains(lastWord);
+    }
+
+    /**
      * Only a heading line that fills a good part of the text column is
      * assumed to wrap. This prevents adjacent short headings such as
      * {@code "Notes"} and {@code "Example"} from being merged.
      */
-    private static boolean couldBeWrapped(PdfLine line, float maxWidth) {
-        if (maxWidth <= 0) {
+    private static boolean couldBeWrapped(PdfLine line, float columnWidth) {
+        if (columnWidth <= 0) {
             return false;
         }
         String text = TextNormalizer.normalizeProse(line.text());
         if (TOC_LIKE.matcher(text).find()) {
             return false;
         }
-        return line.width() >= maxWidth * 0.45f;
+        return line.width() >= columnWidth * HEADING_CONTINUATION_WIDTH_FRACTION;
     }
 
     // ------------------------------------------------------------------
@@ -1231,13 +1429,43 @@ public final class PdfLayoutExtractor {
             float maxWidth = 0;
             for (PdfLine line : page.lines()) {
                 all.add(line);
-                maxWidth = Math.max(maxWidth, line.width());
+                if (!isTableRow(line)) {
+                    maxWidth = Math.max(maxWidth, line.width());
+                }
             }
             maxWidthByPage.put(page.page(), maxWidth);
         }
         float body = weightedMedianFontSize(all);
         float lineHeight = medianLineHeight(pages, body);
-        return new Stats(body, lineHeight, Map.copyOf(maxWidthByPage));
+        Map<Integer, Float> columnWidthByPage = new HashMap<>();
+        for (PdfPage page : pages) {
+            if (page == null) {
+                continue;
+            }
+            columnWidthByPage.put(page.page(), bodyColumnWidth(page.lines(), body));
+        }
+        return new Stats(body, lineHeight,
+                Map.copyOf(maxWidthByPage), Map.copyOf(columnWidthByPage));
+    }
+
+    /**
+     * Widest body-size, non-table line of a page: the text column width, which
+     * is what a heading wraps within. Unlike the page maximum it is not
+     * widened by tables or display lines.
+     */
+    private static float bodyColumnWidth(List<PdfLine> lines, float bodyFontSize) {
+        float width = 0;
+        for (PdfLine line : lines) {
+            if (isTableRow(line)) {
+                continue;
+            }
+            if (bodyFontSize > 0
+                    && Math.abs(line.fontSize() - bodyFontSize) > 1.0f) {
+                continue;
+            }
+            width = Math.max(width, line.width());
+        }
+        return width;
     }
 
     private static float weightedMedianFontSize(List<PdfLine> lines) {
@@ -1333,10 +1561,20 @@ public final class PdfLayoutExtractor {
         return words;
     }
 
-    private record Stats(float bodyFontSize, float medianLineHeight, Map<Integer, Float> maxWidthByPage) {
+    private record Stats(float bodyFontSize, float medianLineHeight,
+            Map<Integer, Float> maxWidthByPage, Map<Integer, Float> columnWidthByPage) {
 
         private float maxWidth(int page) {
             return maxWidthByPage.getOrDefault(page, 0f);
+        }
+
+        /**
+         * Text column width used for wrap decisions, falling back to the page
+         * maximum when no body-size line was seen.
+         */
+        private float textWidth(int page) {
+            float columnWidth = columnWidthByPage.getOrDefault(page, 0f);
+            return columnWidth > 0f ? columnWidth : maxWidth(page);
         }
     }
 }

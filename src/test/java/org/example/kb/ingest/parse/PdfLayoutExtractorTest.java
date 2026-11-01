@@ -255,6 +255,26 @@ class PdfLayoutExtractorTest {
     }
 
     @Test
+    void mergesWrappedHeadingWithTwoWordSecondLine() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 16, 50, 720,
+                    "A Long Section Title That Ends With");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 16, 50, 702,
+                    "Setup Guide");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 660,
+                    "Body text after the heading establishes the body font size and the text column width "
+                            + "for the fixture.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).filteredOn(block -> block.kind() == PdfBlockKind.HEADING)
+                .singleElement()
+                .extracting(PdfBlock::text)
+                .isEqualTo("A Long Section Title That Ends With Setup Guide");
+    }
+
+    @Test
     void groupsListItemsAndTheirIndentedContinuations() throws IOException {
         byte[] pdf = pdf(page -> {
             text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,

@@ -1,5 +1,6 @@
 package org.example.kb.ingest.parse;
 
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
 import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
@@ -17,7 +18,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Locale;
@@ -61,14 +66,21 @@ final class PdfOutlineParser {
     /** Outline titles are foreign text and capped before they reach the index. */
     static final int MAX_TITLE_LENGTH = 300;
 
+    /** Raw titles are capped before any regex so backtracking stays bounded. */
+    private static final int MAX_RAW_TITLE_LENGTH = 512;
+
+    /** Hard stop for pathological outlines; normal manuals stay far below it. */
+    private static final int MAX_TRAVERSAL_DEPTH = 32;
+
+    /** Upper bound on retained outline entries and visited nodes. */
+    private static final int MAX_OUTLINE_ENTRIES = 10_000;
+
+    private static final int MAX_OUTLINE_ITEMS = 20_000;
+
     /** A level-1 title must at least fill this many characters to count as a title repeat. */
     private static final int MIN_REPEAT_LENGTH = 8;
 
     private static final Logger log = LoggerFactory.getLogger(PdfOutlineParser.class);
-
-    /** Trailing leader dots, optionally followed by a page number. */
-    private static final Pattern LEADER_SUFFIX = Pattern.compile(
-            "[\\s.\\u00B7\\u2022\\u2026_-]*(?:\\.{2,}|\\u00B7{2,}|\\u2026)\\s*\\d{0,5}\\s*$");
 
     /** Trailing page number separated by at least two spaces (table-of-contents style). */
     private static final Pattern SPACED_PAGE_SUFFIX = Pattern.compile("\\s{2,}\\d{1,5}\\s*$");
@@ -106,14 +118,48 @@ final class PdfOutlineParser {
         }
 
         List<OutlineEntry> entries = new ArrayList<>();
-        collect(pdf, outline.getFirstChild(), 1, entries);
+        try {
+            collect(pdf, outline.getFirstChild(), 1, entries);
+        } catch (RuntimeException ex) {
+            // A malformed /First or /Next must not fail the whole document; the
+            // caller falls back to page sections with the entries read so far.
+            log.debug("Cannot traverse PDF outline: {}", ex.getClass().getSimpleName());
+        }
         return List.copyOf(entries);
     }
 
     private static void collect(PDDocument pdf, PDOutlineItem first, int depth, List<OutlineEntry> out) {
-        PDOutlineItem item = first;
-        while (item != null) {
-            int level = Math.min(MAX_LEVEL, Math.max(1, depth));
+        if (first == null) {
+            return;
+        }
+        Set<COSDictionary> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<OutlineFrame> stack = new ArrayDeque<>();
+        stack.push(new OutlineFrame(first, depth));
+        int visitedItems = 0;
+        while (!stack.isEmpty()) {
+            if (visitedItems++ >= MAX_OUTLINE_ITEMS || out.size() >= MAX_OUTLINE_ENTRIES) {
+                log.debug("Stopping PDF outline traversal at {} items/{} entries",
+                        visitedItems, out.size());
+                return;
+            }
+            OutlineFrame frame = stack.pop();
+            PDOutlineItem item = frame.item();
+            COSDictionary identity = item.getCOSObject();
+            if (identity != null && !visited.add(identity)) {
+                // A visited item is skipped with its subtree: outline cycles and
+                // shared dictionaries must not recurse forever. Its siblings are
+                // not part of that subtree, so continue the chain unless the
+                // sibling itself already closed a cycle.
+                log.debug("Skipping repeated PDF outline item and its subtree");
+                PDOutlineItem sibling = item.getNextSibling();
+                if (sibling != null
+                        && (sibling.getCOSObject() == null
+                                || !visited.contains(sibling.getCOSObject()))) {
+                    stack.push(new OutlineFrame(sibling, frame.depth()));
+                }
+                continue;
+            }
+            int level = Math.min(MAX_LEVEL, Math.max(1, frame.depth()));
             String title = normalizeTitle(item.getTitle());
             int page = resolvePage(pdf, item);
 
@@ -125,12 +171,25 @@ final class PdfOutlineParser {
                 out.add(new OutlineEntry(level, title, page));
             }
 
-            PDOutlineItem child = item.getFirstChild();
-            if (child != null) {
-                collect(pdf, child, depth + 1, out);
+            // Push the sibling first and the child second so the child's whole
+            // subtree is processed before the sibling (pre-order document order).
+            PDOutlineItem next = item.getNextSibling();
+            if (next != null) {
+                stack.push(new OutlineFrame(next, frame.depth()));
             }
-            item = item.getNextSibling();
+            if (frame.depth() < MAX_TRAVERSAL_DEPTH) {
+                PDOutlineItem child = item.getFirstChild();
+                if (child != null) {
+                    stack.push(new OutlineFrame(child, frame.depth() + 1));
+                }
+            } else if (item.getFirstChild() != null) {
+                log.debug("Skipping PDF outline subtree below depth {}", MAX_TRAVERSAL_DEPTH);
+            }
         }
+    }
+
+    /** One pending outline item in the iterative depth-first traversal. */
+    private record OutlineFrame(PDOutlineItem item, int depth) {
     }
 
     private static int resolvePage(PDDocument pdf, PDOutlineItem item) {
@@ -192,13 +251,85 @@ final class PdfOutlineParser {
             return "";
         }
         String value = raw.replace("\r\n", "\n").replace('\r', '\n');
-        value = LEADER_SUFFIX.matcher(value).replaceFirst("");
+        value = truncateToCodePoints(value, MAX_RAW_TITLE_LENGTH);
+        value = stripLeaderSuffix(value);
         value = SPACED_PAGE_SUFFIX.matcher(value).replaceFirst("");
         value = TextNormalizer.normalizeProse(value);
-        if (value.length() > MAX_TITLE_LENGTH) {
-            value = value.substring(0, MAX_TITLE_LENGTH).stripTrailing();
+        value = truncateToCodePoints(value, MAX_TITLE_LENGTH);
+        value = value.replaceFirst("\\p{M}+$", "");
+        return value.stripTrailing();
+    }
+
+    /** Truncates without splitting a surrogate pair. */
+    static String truncateToCodePoints(String value, int maxCodePoints) {
+        if (value == null) {
+            return null;
         }
-        return value;
+        int codePoints = value.codePointCount(0, value.length());
+        if (codePoints <= maxCodePoints) {
+            return value;
+        }
+        return value.substring(0, value.offsetByCodePoints(0, maxCodePoints));
+    }
+
+    /**
+     * Removes a trailing table-of-contents leader such as
+     * {@code "  ....... 12"} or {@code "… 7"} in one right-to-left pass.
+     * A regex with an overlapping greedy prefix was quadratic on crafted
+     * dot runs; this scan is linear even on hostile titles.
+     */
+    private static String stripLeaderSuffix(String value) {
+        int end = value.length();
+        int contentEnd = skipWhitespaceBackwards(value, end);
+        int digitsEnd = contentEnd;
+        int digits = 0;
+        while (digitsEnd > 0 && digits < 6 && Character.isDigit(value.charAt(digitsEnd - 1))) {
+            digitsEnd--;
+            digits++;
+        }
+        int leaderEnd;
+        if (digits > 5) {
+            // More than five digits is not a page-number suffix.
+            leaderEnd = contentEnd;
+        } else {
+            leaderEnd = skipWhitespaceBackwards(value, digitsEnd);
+        }
+        if (leaderEnd <= 0) {
+            return value;
+        }
+        char last = value.charAt(leaderEnd - 1);
+        int runStart;
+        if (last == '\u2026') {
+            runStart = leaderEnd - 1;
+        } else if (last == '.' || last == '\u00B7') {
+            runStart = leaderEnd;
+            while (runStart > 0 && value.charAt(runStart - 1) == last) {
+                runStart--;
+            }
+            if (leaderEnd - runStart < 2) {
+                return value;
+            }
+        } else {
+            return value;
+        }
+        while (runStart > 0 && isLeaderCharacter(value.charAt(runStart - 1))) {
+            runStart--;
+        }
+        return value.substring(0, runStart);
+    }
+
+    private static int skipWhitespaceBackwards(String value, int from) {
+        int index = from;
+        while (index > 0 && Character.isWhitespace(value.charAt(index - 1))) {
+            index--;
+        }
+        return index;
+    }
+
+    private static boolean isLeaderCharacter(char ch) {
+        return Character.isWhitespace(ch)
+                || ch == '.' || ch == '\u00B7' || ch == '\u2022'
+                || ch == '\u2026' || ch == '_' || ch == '-';
     }
 
     /**

@@ -22,9 +22,11 @@ import java.util.regex.Pattern;
  *
  * <p>The merge is deliberately conservative:</p>
  * <ul>
- *   <li>Only table blocks on the same page or on the immediately following
- *       page are considered. A blank or plain-text page ends the table.</li>
- *   <li>Repeated leading header rows are removed from the continuation.</li>
+ *   <li>Only table blocks on the immediately following page, or on the same
+ *       page with a recognised gap or caption between them, are considered. A
+ *       blank or plain-text page ends the table.</li>
+ *   <li>All leading repeated header rows up to
+ *       {@value #MAX_HEADER_ROWS} are removed from the continuation.</li>
  *   <li>A repeated caption for the same table is dropped. A caption for a
  *       different table stops the merge.</li>
  *   <li>Only page furniture (page numbers, running footers) and short wrapped
@@ -38,8 +40,8 @@ import java.util.regex.Pattern;
  */
 final class PdfTableMerger {
 
-    /** Only the first rows of a table can be a repeated header. */
-    private static final int MAX_HEADER_ROWS = 3;
+    /** Leading rows that can be remembered as a repeated header. */
+    private static final int MAX_HEADER_ROWS = 8;
 
     /** A wrapped cell fragment is never a whole paragraph. */
     private static final int MAX_FRAGMENT_LENGTH = 80;
@@ -99,7 +101,7 @@ final class PdfTableMerger {
             while (scan < blocks.size()) {
                 PdfBlock next = blocks.get(scan);
                 if (next.kind() == PdfBlockKind.TABLE) {
-                    if (!table.canContinue(next)) {
+                    if (!table.canContinue(next, !gaps.isEmpty())) {
                         break;
                     }
                     table.append(next, gaps);
@@ -172,6 +174,7 @@ final class PdfTableMerger {
 
         private final PdfBlock original;
         private final List<String> rows;
+        private final List<String> firstFragmentRows;
         private final Set<String> headerKeys = new HashSet<>();
         private final int pageFrom;
         private int pageTo;
@@ -182,6 +185,7 @@ final class PdfTableMerger {
         private TableBuilder(PdfBlock block, Caption caption) {
             this.original = block;
             this.rows = rows(block.text());
+            this.firstFragmentRows = List.copyOf(this.rows);
             this.pageFrom = block.pageFrom();
             this.pageTo = block.pageTo();
             if (caption != null) {
@@ -194,7 +198,7 @@ final class PdfTableMerger {
             return merged;
         }
 
-        private boolean canContinue(PdfBlock next) {
+        private boolean canContinue(PdfBlock next, boolean hasGap) {
             // A table may continue on the same page (a wrapped block split by a
             // note or a stray footer) or on the immediately following page.
             if (next.pageFrom() < pageFrom || next.pageFrom() > pageTo + 1) {
@@ -204,11 +208,30 @@ final class PdfTableMerger {
             if (nextRows.isEmpty()) {
                 return false;
             }
-            if (isRepeatedHeader(nextRows.get(0))) {
-                return true;
+            if (next.pageFrom() <= pageTo) {
+                // On the same page a repeated header alone proves nothing: two
+                // independent tables can share the same columns. A recognised
+                // gap or an accepted caption is required, and the column shape
+                // must still fit the current table.
+                if (!hasGap && !captionAllowsContinuation) {
+                    return false;
+                }
+                int currentColumns = dominantColumns(rows);
+                int nextColumns = cellCount(nextRows.get(0));
+                if (currentColumns >= 2 && nextColumns >= 2) {
+                    return currentColumns == nextColumns
+                            || (captionAllowsContinuation
+                                    && Math.abs(currentColumns - nextColumns) <= 1);
+                }
+                return false;
             }
             int currentColumns = dominantColumns(rows);
             int nextColumns = cellCount(nextRows.get(0));
+            if (repeatedHeaderPrefix(nextRows) > 0
+                    && currentColumns >= 2 && nextColumns >= 2
+                    && currentColumns == nextColumns) {
+                return true;
+            }
             if (currentColumns < 2 || nextColumns < 2) {
                 return false;
             }
@@ -278,18 +301,30 @@ final class PdfTableMerger {
             }
 
             List<String> nextRows = rows(next.text());
-            int start = 0;
-            while (start < nextRows.size()
-                    && start < MAX_HEADER_ROWS
-                    && isRepeatedHeader(nextRows.get(start))) {
-                start++;
-            }
+            int start = repeatedHeaderPrefix(nextRows);
             for (int i = start; i < nextRows.size(); i++) {
                 rows.add(nextRows.get(i));
             }
             pageTo = Math.max(pageTo, next.pageTo());
             merged = true;
             captionAllowsContinuation = false;
+        }
+
+        /**
+         * Number of leading continuation rows that repeat the first fragment's
+         * prefix. Positional comparison is stricter than a row set: a data row
+         * that happens to equal any earlier row is never skipped on its own.
+         * Only the remembered header window is considered.
+         */
+        private int repeatedHeaderPrefix(List<String> nextRows) {
+            int length = Math.min(nextRows.size(),
+                    Math.min(firstFragmentRows.size(), MAX_HEADER_ROWS));
+            int matched = 0;
+            while (matched < length
+                    && rowKey(nextRows.get(matched)).equals(rowKey(firstFragmentRows.get(matched)))) {
+                matched++;
+            }
+            return matched;
         }
 
         private PdfBlock build() {

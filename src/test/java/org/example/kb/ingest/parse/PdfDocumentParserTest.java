@@ -188,6 +188,24 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void removesLeadingPageNumberFootersInLayoutMode() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithLeadingPageNumberFooters(6);
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/leading-footer.pdf"),
+                candidate("Report"),
+                SourceConfig.defaults());
+
+        assertThat(doc.sections()).hasSize(6);
+        for (NormSection section : doc.sections()) {
+            assertThat(blocksText(section))
+                    .as("a leading-page-number running footer survived the band")
+                    .doesNotContain("Acme Manual");
+        }
+    }
+
+    @Test
     void keepsRecurringTableRowsInBottomMarginWhileRemovingFooter() throws IOException {
         PdfDocumentParser layoutParser = new PdfDocumentParser(true);
         byte[] pdf = pdfWithTablesInBottomMarginAndFooter(6);
@@ -251,7 +269,13 @@ class PdfDocumentParserTest {
                 .contains("MaxMemory")
                 .contains("CacheSize")
                 .contains("PageSize")
-                .contains("StackSize");
+                .contains("StackSize")
+                .doesNotContain("deliberately");
+        assertThat(doc.sections().stream()
+                .flatMap(section -> section.blocks().stream())
+                .filter(NormBlock.Prose.class::isInstance)
+                .map(NormBlock::text))
+                .anySatisfy(text -> assertThat(text).contains("deliberately long enough"));
         assertThat(tableText.lines().filter(line -> line.contains("Parameter")).count())
                 .isEqualTo(1);
 
@@ -478,10 +502,38 @@ class PdfDocumentParserTest {
                     drawLine(content, headingFont, "Section " + (i + 1), 50, 740, 16f);
                     drawLine(content, bodyFont,
                             "Body text for section " + (i + 1) + " stays in the section.", 50, 710);
+                    drawLine(content, bodyFont,
+                            "This additional sentence keeps the page above the minimum text threshold.",
+                            50, 692);
                     String footer = i % 3 == 0
                             ? "ACME Manual  " + printedPage
                             : "Chapter " + (i + 1) + ". Review Notes  " + printedPage;
                     drawLine(content, bodyFont, footer, 50, 40);
+                }
+            }
+            return save(document);
+        }
+    }
+
+    private static byte[] pdfWithLeadingPageNumberFooters(int pages) throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Report");
+            PDType1Font bodyFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            PDType1Font headingFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            String[] chapters = {"Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"};
+            for (int i = 0; i < pages; i++) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                document.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    drawLine(content, headingFont, "Section " + (i + 1), 50, 740, 16f);
+                    drawLine(content, bodyFont,
+                            "Body text for section " + (i + 1) + " stays in the section.", 50, 710);
+                    drawLine(content, bodyFont,
+                            "This additional sentence keeps the page above the minimum text threshold.",
+                            50, 692);
+                    drawLine(content, bodyFont,
+                            (480 + i) + "  Acme Manual Chapter " + chapters[i] + " Overview Notes",
+                            50, 40);
                 }
             }
             return save(document);
@@ -496,6 +548,11 @@ class PdfDocumentParserTest {
                 PDPage pdfPage = new PDPage(PDRectangle.A4);
                 document.addPage(pdfPage);
                 try (PDPageContentStream content = new PDPageContentStream(document, pdfPage)) {
+                    if (page == 1) {
+                        drawLine(content, font,
+                                "This introductory paragraph is deliberately long enough to stay prose and to keep the page above the minimum text threshold for extraction.",
+                                50, 790);
+                    }
                     drawLine(content, font, page == 1
                             ? "Table 1. Memory Settings"
                             : "Table 1. Memory Settings (continued)", 50, 760);
@@ -516,6 +573,9 @@ class PdfDocumentParserTest {
                         drawLine(content, font, "StackSize", 50, 684);
                         drawLine(content, font, "4096", 220, 684);
                         drawLine(content, font, "B", 380, 684);
+                        drawLine(content, font,
+                                "This trailing paragraph also stays prose and keeps the page above the minimum text threshold for extraction.",
+                                50, 640);
                     }
                 }
             }

@@ -2,6 +2,8 @@ package org.example.kb.ingest.parse;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
@@ -11,6 +13,8 @@ import org.example.kb.ingest.MalformedDocumentException;
 import org.example.kb.ingest.RawDocument;
 import org.example.kb.config.KbProperties;
 import org.example.kb.ingest.SourceConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -46,6 +50,8 @@ import java.util.regex.Pattern;
 @Component
 public class PdfDocumentParser implements DocumentParser {
 
+    private static final Logger log = LoggerFactory.getLogger(PdfDocumentParser.class);
+
     private final boolean pdfLayout;
 
     public PdfDocumentParser() {
@@ -65,6 +71,11 @@ public class PdfDocumentParser implements DocumentParser {
     /** Pages with less extractable text are considered scanned. */
     static final int MIN_PAGE_CHARACTERS = 100;
 
+    /** A short band line without a page number must be very short to be furniture. */
+    private static final int FOOTER_FURNITURE_MAX_WORDS_WITHOUT_PAGE_NUMBER = 2;
+
+    private static final int FOOTER_FURNITURE_MAX_LENGTH_WITHOUT_PAGE_NUMBER = 24;
+
     /** Running headers/footers are only detected in documents with at least this many pages. */
     private static final int MIN_PAGES_FOR_HEADER_DETECTION = 3;
 
@@ -75,6 +86,20 @@ public class PdfDocumentParser implements DocumentParser {
     private static final Pattern LEADING_PAGE_NUMBER = Pattern.compile("^\\d{1,5}\\s+");
 
     private static final Pattern TRAILING_PAGE_NUMBER = Pattern.compile("\\s+\\d{1,5}$");
+
+    /** A leading footnote marker followed by a reference verb is content. */
+    private static final Pattern LEADING_FOOTNOTE_REFERENCE = Pattern.compile(
+            "(?i)^\\d{1,3}\\s+(?:see|refer(?:\\s+to)?|compare|cf\\.?)\\b.*");
+
+    /** "1 See page 5" / "2 See note 7" / "3 See appendix 5" is content. */
+    private static final Pattern REFERENCE_SUFFIX = Pattern.compile(
+            "(?i)\\b(?:see|on|in|at|refer\\s+to|compare|cf\\.?)\\s+"
+                    + "\\p{L}+\\s+\\d{1,5}\\s*$");
+
+    /** A bottom-margin line is only removed when it looks like running furniture. */
+    private static final int FOOTER_FURNITURE_MAX_LENGTH = 80;
+
+    private static final int FOOTER_FURNITURE_MAX_WORDS = 8;
 
     @Override
     public boolean supports(String mime, String uri) {
@@ -157,25 +182,43 @@ public class PdfDocumentParser implements DocumentParser {
     private LayoutBlocks layoutPageBlocks(PDDocument pdf) throws IOException {
         PdfLayoutExtractor extractor = new PdfLayoutExtractor();
         List<PdfPage> extractedPages = removeRepeatedHeaderFooterLines(extractor.extract(pdf), pdf);
-        List<PdfBlock> blocks = extractor.classify(extractedPages);
+        List<PdfPage> usablePages = new ArrayList<>(extractedPages.size());
+        for (PdfPage page : extractedPages) {
+            List<String> lines = new ArrayList<>(page.lines().size());
+            for (PdfLine line : page.lines()) {
+                lines.add(line.text());
+            }
+            String pageText = String.join("\n", lines);
+            if (countNonWhitespace(pageText) >= MIN_PAGE_CHARACTERS) {
+                usablePages.add(page);
+            }
+        }
+        List<PdfBlock> blocks = extractor.classify(usablePages);
         List<List<NormBlock>> pages = new ArrayList<>(pdf.getNumberOfPages());
         for (int page = 1; page <= pdf.getNumberOfPages(); page++) {
-            pages.add(List.of());
+            pages.add(new ArrayList<>());
         }
         Map<Integer, Integer> pageExtents = new HashMap<>();
         for (PdfBlock block : blocks) {
-            int page = Math.max(1, Math.min(pages.size(), block.pageFrom()));
-            List<NormBlock> pageBlocks = new ArrayList<>(pages.get(page - 1));
+            int page = block.pageFrom();
+            if (page < 1 || page > pages.size()) {
+                log.debug("Skipping PDF block on out-of-range page {}-{} ({})",
+                        block.pageFrom(), block.pageTo(), block.kind());
+                continue;
+            }
             NormBlock norm = toNormBlock(block);
             if (norm != null) {
-                pageBlocks.add(norm);
+                pages.get(page - 1).add(norm);
             }
-            pages.set(page - 1, List.copyOf(pageBlocks));
             if (block.kind() == PdfBlockKind.TABLE && block.pageTo() > page) {
                 pageExtents.merge(page, block.pageTo(), Math::max);
             }
         }
-        return new LayoutBlocks(List.copyOf(pages), Map.copyOf(pageExtents));
+        List<List<NormBlock>> immutablePages = new ArrayList<>(pages.size());
+        for (List<NormBlock> pageBlocks : pages) {
+            immutablePages.add(List.copyOf(pageBlocks));
+        }
+        return new LayoutBlocks(List.copyOf(immutablePages), Map.copyOf(pageExtents));
     }
 
     private record LayoutBlocks(List<List<NormBlock>> pages, Map<Integer, Integer> pageExtents) {
@@ -289,11 +332,17 @@ public class PdfDocumentParser implements DocumentParser {
         String infoTitle = pdf.getDocumentInformation() == null
                 ? null
                 : pdf.getDocumentInformation().getTitle();
-        String normalized = TextNormalizer.normalizeProse(infoTitle);
+        String normalized = TextNormalizer.normalizeProse(capTitle(infoTitle));
         if (!normalized.isEmpty()) {
-            return normalized;
+            return capTitle(normalized);
         }
-        return candidate == null ? null : candidate.title();
+        return capTitle(candidate == null ? null : candidate.title());
+    }
+
+    /** Caps foreign title text before normalization and in the index. */
+    private static String capTitle(String title) {
+        return PdfOutlineParser.truncateToCodePoints(title,
+                PdfOutlineParser.MAX_TITLE_LENGTH);
     }
 
     // ------------------------------------------------------------------
@@ -322,15 +371,20 @@ public class PdfDocumentParser implements DocumentParser {
         }
 
         Map<String, Integer> frequencies = new HashMap<>();
+        int pagesWithLines = 0;
         for (List<String> lines : pageLines) {
             int firstIndex = firstNonBlankIndex(lines);
             int lastIndex = lastNonBlankIndex(lines);
             if (firstIndex >= 0) {
+                pagesWithLines++;
                 frequencies.merge(headerLineKey(lines.get(firstIndex)), 1, Integer::sum);
             }
             if (lastIndex >= 0 && lastIndex != firstIndex) {
                 frequencies.merge(footerLineKey(lines.get(lastIndex)), 1, Integer::sum);
             }
+        }
+        if (pagesWithLines == 0) {
+            return Set.of();
         }
 
         Set<String> repeated = new HashSet<>();
@@ -339,7 +393,7 @@ public class PdfDocumentParser implements DocumentParser {
                     || entry.getValue() < MIN_OCCURRENCES_FOR_HEADER_DETECTION) {
                 continue;
             }
-            if (entry.getValue() * 2 >= pageLines.size()) {
+            if (entry.getValue() * 2 >= pagesWithLines) {
                 repeated.add(entry.getKey());
             }
         }
@@ -358,7 +412,8 @@ public class PdfDocumentParser implements DocumentParser {
                     String key = i == firstIndex
                             ? headerLineKey(lines.get(i))
                             : footerLineKey(lines.get(i));
-                    if (repeated.contains(key)) {
+                    if (repeated.contains(key)
+                            && (i != lastIndex || isFooterFurniture(lines.get(i)))) {
                         continue;
                     }
                 }
@@ -378,7 +433,8 @@ public class PdfDocumentParser implements DocumentParser {
      * <p>Footer variants that alternate between document and chapter titles do
      * not need a common text. If a large share of pages ends on the same
      * baseline in the bottom margin, that baseline is treated as a footer band
-     * and its last line is removed regardless of the text.</p>
+     * and lines on it are removed when they look like running furniture. Per-page
+     * footnotes share the baseline but carry a sentence and are kept.</p>
      *
      * <p>Table rows are excluded from both steps. Tables repeat row baselines
      * on every page just like a footer does, so a y-only band would otherwise
@@ -425,7 +481,9 @@ public class PdfDocumentParser implements DocumentParser {
                     kept.add(line);
                     continue;
                 }
-                if (nearAnyBand(line.y(), footerBandYs)) {
+                if (nearAnyBand(line.y(), footerBandYs)
+                        && (repeated.contains(footerLineKey(line.text()))
+                                || isFooterFurniture(line.text()))) {
                     continue;
                 }
                 if (lineIndex == firstIndex
@@ -434,7 +492,8 @@ public class PdfDocumentParser implements DocumentParser {
                     continue;
                 }
                 if (lineIndex == lastIndex
-                        && repeated.contains(footerLineKey(lines.get(lineIndex)))) {
+                        && repeated.contains(footerLineKey(lines.get(lineIndex)))
+                        && isFooterFurniture(lines.get(lineIndex))) {
                     continue;
                 }
                 kept.add(line);
@@ -465,7 +524,15 @@ public class PdfDocumentParser implements DocumentParser {
             if (page.page() < 1 || page.page() > pdf.getNumberOfPages()) {
                 continue;
             }
-            float height = pdf.getPage(page.page() - 1).getMediaBox().getHeight();
+            PDPage pdPage = pdf.getPage(page.page() - 1);
+            PDRectangle box = pdPage.getCropBox();
+            if (box == null) {
+                box = pdPage.getMediaBox();
+            }
+            if (box == null) {
+                continue;
+            }
+            float height = box.getHeight();
             for (PdfLine line : lines) {
                 if (line.y() < height * 0.85f) {
                     continue;
@@ -525,6 +592,50 @@ public class PdfDocumentParser implements DocumentParser {
         String key = headerLineKey(text);
         key = TRAILING_PAGE_NUMBER.matcher(key).replaceFirst("");
         return key.strip();
+    }
+
+    /**
+     * Tells running page furniture from real content on a detected footer
+     * baseline. Furniture is short, has no sentence ending and may carry a page
+     * number at either end; a per-page footnote ends with a sentence and is
+     * kept. When in doubt the content is kept, because a leftover footer is
+     * cosmetic while a removed footnote is data loss.
+     */
+    private static boolean isFooterFurniture(String text) {
+        String normalized = TextNormalizer.normalizeProse(text);
+        if (normalized.isEmpty()) {
+            return false;
+        }
+        if (REFERENCE_SUFFIX.matcher(normalized).find()
+                || LEADING_FOOTNOTE_REFERENCE.matcher(normalized).find()) {
+            return false;
+        }
+        String key = footerLineKey(normalized);
+        if (key.isEmpty()) {
+            return true;
+        }
+        int keyWords = key.split("\\s+").length;
+        boolean trailingPageNumber = TRAILING_PAGE_NUMBER.matcher(normalized).find();
+        // A leading number is a page number on title-like footer lines, but a
+        // footnote marker on short lines ("1 See guide A").
+        boolean leadingPageNumber = keyWords >= 4
+                && LEADING_PAGE_NUMBER.matcher(normalized).find();
+        boolean hasPageNumber = trailingPageNumber || leadingPageNumber;
+        int maxLength = hasPageNumber
+                ? FOOTER_FURNITURE_MAX_LENGTH
+                : FOOTER_FURNITURE_MAX_LENGTH_WITHOUT_PAGE_NUMBER;
+        int maxWords = hasPageNumber
+                ? FOOTER_FURNITURE_MAX_WORDS
+                : FOOTER_FURNITURE_MAX_WORDS_WITHOUT_PAGE_NUMBER;
+        if (key.length() > maxLength || keyWords > maxWords) {
+            return false;
+        }
+        char last = key.charAt(key.length() - 1);
+        if (last == ')' || last == ']' || last == '}' || last == ':' || last == ';'
+                || key.contains("://")) {
+            return false;
+        }
+        return last != '.' && last != '!' && last != '?';
     }
 
     private int firstNonBlankIndex(List<String> lines) {

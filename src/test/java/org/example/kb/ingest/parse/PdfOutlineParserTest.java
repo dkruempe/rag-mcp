@@ -1,5 +1,7 @@
 package org.example.kb.ingest.parse;
 
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
 import org.apache.pdfbox.pdmodel.PDDestinationNameTreeNode;
@@ -24,12 +26,14 @@ import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.chunk.HeadingPaths;
 import org.example.kb.ingest.chunk.StructureAwareChunker;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -230,6 +234,13 @@ class PdfOutlineParserTest {
     }
 
     @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    void boundsHostileLeaderRunTitlesWithoutBacktracking() {
+        assertThat(PdfOutlineParser.normalizeTitle("Title " + ".".repeat(100_000)))
+                .isEqualTo("Title");
+    }
+
+    @Test
     void resolvesGoToActionsWithNamedDestinations() throws IOException {
         try (PDDocument document = new PDDocument()) {
             PDPage page = new PDPage(PDRectangle.A4);
@@ -255,6 +266,35 @@ class PdfOutlineParserTest {
 
             assertThat(PdfOutlineParser.readEntries(document))
                     .containsExactly(new PdfOutlineParser.OutlineEntry(1, "Chapter One", 1));
+        }
+    }
+
+    @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    void stopsAtCyclicOutlineAndKeepsCollectedEntries() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+
+            PDDocumentOutline outline = new PDDocumentOutline();
+            document.getDocumentCatalog().setDocumentOutline(outline);
+
+            PDOutlineItem first = item("First", page);
+            PDOutlineItem second = item("Second", page);
+            COSDictionary firstDict = first.getCOSObject();
+            COSDictionary secondDict = second.getCOSObject();
+            firstDict.setItem(COSName.FIRST, secondDict);
+            secondDict.setItem(COSName.PARENT, firstDict);
+            // Cycle: Second is First's child and also points back to First.
+            secondDict.setItem(COSName.NEXT, firstDict);
+            outline.getCOSObject().setItem(COSName.FIRST, firstDict);
+
+            List<PdfOutlineParser.OutlineEntry> entries =
+                    PdfOutlineParser.readEntries(document);
+
+            assertThat(entries)
+                    .extracting(PdfOutlineParser.OutlineEntry::title)
+                    .containsExactly("First", "Second");
         }
     }
 
