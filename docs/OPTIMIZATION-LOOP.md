@@ -23,6 +23,8 @@ Aufräumen ohne ausdrückliche Freigabe.
 | W18 | Auto-Correct-Guard gegen Falschkorrekturen | **gemessen**: 0/10 Falschkorrekturen, aber 10/11 hilfreiche Korrekturen verworfen → bleibt aus | `w18-autocorrect-guard` |
 | W19 | Cascade-Performance (Batching, Tokenizer, Threads) | **gemessen**: Score-p95 276 ms, Gesamt-p95 357 ms; Stretch 150 ms mit diesem Modell nicht erreichbar | `w19-cascade-perf` |
 | W20 | Passage-Rerank produktiv, Flag `kb.search.passage-rerank.enabled=false` | **integriert**, Produktionsparität 99/99, Support 0,505, Default aus | `w20-passage-prod` |
+| W21 | Conditional Trigger über Top-1/Top-2-Margin | **gemessen**: Margin anti-korreliert; 0,05 spart 25 % Scoring, kostet 6,1 pp Support | `w21-conditional-rerank` |
+| W22 | Conditional Trigger über BM25-/Vektor-Uneinigkeit | läuft | `w22-disagreement-trigger` |
 | W16 | Passage-Rerank Volltest | **gemessen**: Support 0,232 → 0,596, p95 4,4 s | `w16-passage-rerank` |
 
 ## Entscheidungslog
@@ -35,6 +37,7 @@ Aufräumen ohne ausdrückliche Freigabe.
 - **2026-11-01:** Auto-Correct-Guard: Falschkorrekturen 4/10 → 0/10, aber nur 1/11 hilfreiche Korrekturen übernommen. Kein Default-Wechsel; Guard bleibt als Sicherheitsnetz, Feature bleibt opt-in.
 - **2026-11-02:** Cascade-Performance: überlappende ONNX-Batches + Spin aus + Vollbatch-Warmup. Strikt Score-p95 276 ms, Gesamt-p95 357 ms, Qualität unverändert (53/99, 946 Passagen). Stretch 150 ms ist mit jina-tiny auf 4 Kernen rechengebunden nicht erreichbar. Nächste Entscheidung: Deep-Mode opt-in (357 ms) statt Default.
 - **2026-11-02:** Passage-Rerank produktiv hinter `kb.search.passage-rerank.enabled=false` integriert (kein MCP-Schema-Change, Default unverändert). Modell-Gate gefixt (`available()` hängt nicht mehr an `kb.rerank.enabled`); danach Produktionsparität 99/99 mit dem Harness, Support 0,505 gilt auch für den echten Pfad.
+- **2026-11-02:** Conditional Trigger über Score-Margin verworfen: Die Marge ist anti-korreliert mit dem Rerank-Nutzen (0,02 spart 48 Queries, kostet 16,2 pp Support). Nächstes Signal: BM25-/Vektor-Uneinigkeit (W22).
 
 ## Nächste Kandidaten (nach W17/W18)
 
