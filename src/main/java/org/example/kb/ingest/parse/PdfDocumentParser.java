@@ -87,6 +87,10 @@ public class PdfDocumentParser implements DocumentParser {
 
     private static final Pattern TRAILING_PAGE_NUMBER = Pattern.compile("\\s+\\d{1,5}$");
 
+    /** IBM running footer: page number, title, and a Last updated stamp. */
+    private static final Pattern LAST_UPDATED_FOOTER = Pattern.compile(
+            "(?i)^\\d{1,5}\\s+.*\\(last updated: \\d{4}-\\d{2}-\\d{2}\\)$");
+
     /** A leading footnote marker followed by a reference verb is content. */
     private static final Pattern LEADING_FOOTNOTE_REFERENCE = Pattern.compile(
             "(?i)^\\d{1,3}\\s+(?:see|refer(?:\\s+to)?|compare|cf\\.?)\\b.*");
@@ -456,7 +460,10 @@ public class PdfDocumentParser implements DocumentParser {
 
         Set<String> repeated = detectRepeatedHeaderFooterLines(pageLines);
         List<Float> footerBandYs = detectFooterBands(pages, pdf);
-        if (repeated.isEmpty() && footerBandYs.isEmpty()) {
+        boolean hasLastUpdatedFooter = pages.stream()
+                .flatMap(page -> page.lines().stream())
+                .anyMatch(line -> isLastUpdatedFooter(line.text()));
+        if (repeated.isEmpty() && footerBandYs.isEmpty() && !hasLastUpdatedFooter) {
             return pages;
         }
 
@@ -480,6 +487,9 @@ public class PdfDocumentParser implements DocumentParser {
                 PdfLine line = pages.get(pageIndex).lines().get(lineIndex);
                 if (PdfLayoutExtractor.isTableRow(line)) {
                     kept.add(line);
+                    continue;
+                }
+                if (isLastUpdatedFooter(line.text())) {
                     continue;
                 }
                 if (nearAnyBand(line.y(), footerBandYs)
@@ -602,6 +612,10 @@ public class PdfDocumentParser implements DocumentParser {
      * kept. When in doubt the content is kept, because a leftover footer is
      * cosmetic while a removed footnote is data loss.
      */
+    private static boolean isLastUpdatedFooter(String text) {
+        return LAST_UPDATED_FOOTER.matcher(TextNormalizer.normalizeProse(text)).matches();
+    }
+
     private static boolean isFooterFurniture(String text) {
         String normalized = TextNormalizer.normalizeProse(text);
         if (normalized.isEmpty()) {

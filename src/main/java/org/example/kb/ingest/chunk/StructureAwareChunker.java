@@ -12,6 +12,7 @@ import org.example.kb.config.KbProperties;
 import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
+import org.example.kb.ingest.parse.TextNormalizer;
 import org.example.kb.domain.norm.NormSection;
 import org.example.kb.ingest.ChunkDraft;
 import org.springframework.stereotype.Component;
@@ -92,6 +93,9 @@ public class StructureAwareChunker {
             "related reference", "related links", "related tasks", "related information",
             "related concepts", "parent topic");
 
+    /** Entry sub-labels that belong in the body, not in the title or heading path. */
+    private static final Set<String> CATALOG_BODY_LABELS = Set.of("sqlstate", "sqlcode");
+
     /** A caps heading inside an entry is a wrapped title line, not a new section. */
     private static final double CATALOG_TITLE_UPPERCASE_SHARE = 0.6;
     private static final Set<String> BOILERPLATE_HEADINGS = Set.of(
@@ -151,10 +155,18 @@ public class StructureAwareChunker {
                         activeTitleIndex = -1;
                         continue;
                     }
-                    // A caps heading inside an entry is the rest of a title
-                    // that a page/column break split off, not a new section.
-                    if (activeTitleIndex >= 0 && isUpperCaseTitleLine(heading.text())) {
+                    // Only a caps heading immediately after the title may be a
+                    // wrapped title line. Once a body block has been seen, a
+                    // later heading (SQLSTATE, INDEX, ...) is body structure.
+                    if (activeTitleIndex >= 0 && isUpperCaseTitleLine(heading.text())
+                            && !isCatalogBodyLabel(heading.text())) {
                         mergeIntoTitle(segments, activeTitleIndex, heading.text());
+                        continue;
+                    }
+                    activeTitleIndex = -1;
+                    if (isCatalogBodyLabel(heading.text())) {
+                        segments.add(new Segment(TextNormalizer.normalizeProse(heading.text()),
+                                ChunkKind.PROSE, line, line, null, null));
                     }
                     continue;
                 }
@@ -171,6 +183,8 @@ public class StructureAwareChunker {
                 segments.add(toSegment(block, raw, lineStart, lineEnd, blockPage));
                 if (block instanceof NormBlock.CatalogEntry) {
                     activeTitleIndex = segments.size() - 1;
+                } else {
+                    activeTitleIndex = -1;
                 }
             }
 
@@ -240,6 +254,14 @@ public class StructureAwareChunker {
 
     private static String normalize(String text) {
         return text == null ? "" : text.strip().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static boolean isCatalogBodyLabel(String text) {
+        String normalized = normalize(text);
+        if (normalized.endsWith(":")) {
+            normalized = normalized.substring(0, normalized.length() - 1).strip();
+        }
+        return CATALOG_BODY_LABELS.contains(normalized);
     }
 
     private static boolean isCatalogEndHeading(String text) {
@@ -325,6 +347,7 @@ public class StructureAwareChunker {
                     }
                     activeCatalogTitle = part.text();
                     current = new Accumulator();
+                    current.setCatalogTitle(activeCatalogTitle);
                     current.add(part);
                     continue;
                 }
@@ -338,9 +361,11 @@ public class StructureAwareChunker {
                         sectionChunks.add(current);
                         current = null;
                     }
-                    sectionChunks.add(new Accumulator(part));
-                    // A table is not part of the preceding entry's prose.
-                    activeCatalogTitle = null;
+                    Accumulator table = new Accumulator(part);
+                    table.setCatalogTitle(activeCatalogTitle);
+                    sectionChunks.add(table);
+                    // Keep the entry title for the following prose; the table
+                    // itself carries it as heading-path anchor.
                     continue;
                 }
 
@@ -356,9 +381,11 @@ public class StructureAwareChunker {
                             current = null;
                         }
                         for (String group : groups) {
-                            sectionChunks.add(new Accumulator(new Segment(group, ChunkKind.TABLE,
+                            Accumulator table = new Accumulator(new Segment(group, ChunkKind.TABLE,
                                     part.lineStart(), part.lineEnd(), part.pageFrom(),
-                                    part.pageTo())));
+                                    part.pageTo()));
+                            table.setCatalogTitle(activeCatalogTitle);
+                            sectionChunks.add(table);
                         }
                         continue;
                     }
@@ -370,8 +397,9 @@ public class StructureAwareChunker {
                         sectionChunks.add(current);
                         current = null;
                     }
-                    sectionChunks.add(new Accumulator(part));
-                    activeCatalogTitle = null;
+                    Accumulator atomic = new Accumulator(part);
+                    atomic.setCatalogTitle(activeCatalogTitle);
+                    sectionChunks.add(atomic);
                     continue;
                 }
 
@@ -383,6 +411,7 @@ public class StructureAwareChunker {
                             // Keep every part of a long entry retrievable by its
                             // code: the continuation starts with the entry title.
                             current = new Accumulator();
+                            current.setCatalogTitle(activeCatalogTitle);
                             current.add(new Segment(activeCatalogTitle, ChunkKind.PROSE,
                                     part.lineStart(), part.lineStart(),
                                     part.pageFrom(), part.pageTo()));
@@ -395,6 +424,12 @@ public class StructureAwareChunker {
                 }
                 if (current == null) {
                     current = new Accumulator();
+                    if (activeCatalogTitle != null) {
+                        current.setCatalogTitle(activeCatalogTitle);
+                        current.add(new Segment(activeCatalogTitle, ChunkKind.PROSE,
+                                part.lineStart(), part.lineStart(),
+                                part.pageFrom(), part.pageTo()));
+                    }
                 }
                 current.add(part);
             }
@@ -539,13 +574,21 @@ public class StructureAwareChunker {
             Integer pageFrom,
             Integer pageTo) {
         String text = accumulator.text();
+        String chunkHeadingPath = headingPath;
+        String catalogTitle = accumulator.catalogTitle();
+        if (catalogTitle != null && !catalogTitle.isBlank()
+                && (headingPath == null || !headingPath.contains(catalogTitle))) {
+            chunkHeadingPath = headingPath == null || headingPath.isBlank()
+                    ? catalogTitle
+                    : headingPath + " > " + catalogTitle;
+        }
         return new ChunkDraft(
                 ordinal,
                 sectionOrdinal,
                 text,
                 TokenCounter.count(text),
                 accumulator.kind(),
-                headingPath,
+                chunkHeadingPath,
                 accumulator.lineStart(),
                 accumulator.lineEnd(),
                 accumulator.pageFrom() != null ? accumulator.pageFrom() : pageFrom,
@@ -761,6 +804,7 @@ public class StructureAwareChunker {
         private int tokens;
         private Integer pageFrom;
         private Integer pageTo;
+        private String catalogTitle;
 
         private Accumulator() {
         }
@@ -791,6 +835,14 @@ public class StructureAwareChunker {
 
         private int tokens() {
             return tokens;
+        }
+
+        private String catalogTitle() {
+            return catalogTitle;
+        }
+
+        private void setCatalogTitle(String title) {
+            this.catalogTitle = title;
         }
 
         private boolean onlyCatalogEntry() {

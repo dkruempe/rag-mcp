@@ -61,7 +61,8 @@ class SqlCodeEntryChunkingRegressionTest {
      * two-row fragment as {@code TABLE}, and the rest as prose. The retrieval
      * contract is that every chunk carrying the list still names the entry.
      */
-    private static final String KEYWORD_ROW = "ALL AND ANY BETWEEN";
+    private static final Pattern KEYWORD_ROW =
+            Pattern.compile("ALL\\s+AND\\s+ANY\\s+BETWEEN");
     private static final String ENTRY_457 = "-457";
 
     @Test
@@ -82,7 +83,7 @@ class SqlCodeEntryChunkingRegressionTest {
                 .isTrue();
 
         List<ChunkDraft> keywordRows = chunks.stream()
-                .filter(chunk -> chunk.text().contains(KEYWORD_ROW))
+                .filter(chunk -> KEYWORD_ROW.matcher(chunk.text()).find())
                 .toList();
         softly.assertThat(keywordRows)
                 .as("keyword-list rows of -457 must not become an unanchored table fragment")

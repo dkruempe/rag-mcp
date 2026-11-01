@@ -208,6 +208,22 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void removesLastUpdatedRunningFooterInLayoutMode() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithLastUpdatedFooter();
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/codes.pdf"),
+                candidate("Codes"),
+                SourceConfig.defaults());
+
+        assertThat(blocksText(doc.sections().get(0)))
+                .doesNotContain("Last updated")
+                .doesNotContain("Db2 12 for z/OS: Codes")
+                .contains("The body text stays in the section");
+    }
+
+    @Test
     void removesLeadingPageNumberFootersInLayoutMode() throws IOException {
         PdfDocumentParser layoutParser = new PdfDocumentParser(true);
         byte[] pdf = pdfWithLeadingPageNumberFooters(6);
@@ -412,6 +428,29 @@ class PdfDocumentParserTest {
                 "Body text for a page mentions " + keyword + " and is long enough to be extracted.",
                 "Another line for " + keyword
                         + " adds more characters so the page passes the minimum threshold.");
+    }
+
+    private static byte[] pdfWithLastUpdatedFooter() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Codes");
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                drawLine(content, font,
+                        "The body text stays in the section and is long enough to be extracted.",
+                        50, 760);
+                drawLine(content, font,
+                        "A second body line keeps the page above the minimum character threshold.",
+                        50, 742);
+                drawLine(content, font,
+                        "A third body line makes the section unambiguous after footer removal.",
+                        50, 724);
+                drawLine(content, font,
+                        "230  Db2 12 for z/OS: Codes (Last updated: 2026-03-31)", 50, 40);
+            }
+            return save(document);
+        }
     }
 
     private static byte[] pdfWithCatalogueEntry() throws IOException {

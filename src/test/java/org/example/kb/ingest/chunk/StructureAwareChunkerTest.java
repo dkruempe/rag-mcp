@@ -563,6 +563,43 @@ class StructureAwareChunkerTest {
     }
 
     @Test
+    void keepsABodyLabelOutOfTheCatalogueTitle() {
+        NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
+                section(1, "Chapter 2. Error (-) SQL codes",
+                        entry("-917 BIND PACKAGE FAILED"),
+                        prose("The bind fails and the package is not created."),
+                        new NormBlock.Heading("SQLSTATE"),
+                        prose("A body sentence follows the label.")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).singleElement().satisfies(chunk -> assertThat(chunk.text())
+                .startsWith("-917 BIND PACKAGE FAILED")
+                .doesNotStartWith("-917 BIND PACKAGE FAILED SQLSTATE")
+                .contains("SQLSTATE")
+                .contains("The bind fails and the package is not created."));
+    }
+
+    @Test
+    void anchorsATableInsideAnEntryInTextOrHeadingPath() {
+        NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
+                section(1, "Chapter 2. Error (-) SQL codes",
+                        entry("-457 A USER-DEFINED FUNCTION CANNOT BE CALLED"),
+                        prose("Those names are:"),
+                        table("< >    ¬=    ¬>    ¬>\nALL    AND    ANY    BETWEEN"),
+                        prose("DISTINCT SIMILAR UNKNOWN")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).filteredOn(chunk -> chunk.kind() == ChunkKind.TABLE)
+                .singleElement()
+                .satisfies(chunk -> assertThat(chunk.headingPath()).contains("-457"));
+        assertThat(chunks).filteredOn(chunk -> chunk.text().contains("DISTINCT SIMILAR UNKNOWN"))
+                .singleElement()
+                .satisfies(chunk -> assertThat(chunk.text()).startsWith("-457"));
+    }
+
+    @Test
     void neverMergesATinyCatalogueEntryIntoNeighbouringProse() {
         StructureAwareChunker chunker = chunker(350);
         ChunkDraft leadIn = draft(0, 0, ChunkKind.PROSE, "Short lead-in.", 1, 1, null, null);
