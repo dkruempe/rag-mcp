@@ -139,8 +139,8 @@ public class PdfDocumentParser implements DocumentParser {
                 }
                 pageBlocks = pageBlocks(pageLines);
             }
-            List<NormSection> sections = attachBlockPages(
-                    buildSections(pdf, title, pageBlocks, pageExtents), pageBlocks, pageExtents);
+            List<NormSection> sections = splitCatalogEntrySections(attachBlockPages(
+                    buildSections(pdf, title, pageBlocks, pageExtents), pageBlocks, pageExtents));
 
             if (sections.stream().noneMatch(section -> !section.blocks().isEmpty())) {
                 throw new MalformedDocumentException("PDF contains no extractable text (scanned?)");
@@ -316,6 +316,110 @@ public class PdfDocumentParser implements DocumentParser {
                     blockPages));
         }
         return List.copyOf(sectionsWithPages);
+    }
+
+    /**
+     * Splits every section that contains catalogue entries into one section per
+     * entry.
+     *
+     * <p>The Db2 codes catalog prints hundreds of entries inside one chapter
+     * bookmark, so the outline section is {@code "Chapter 2. ..."} for all of
+     * them and {@code sectionOrdinal}/{@code headingPath} cannot tell two
+     * entries apart. This pass runs on the finished sections and leaves the
+     * chunker untouched: the chunker already starts a new chunk at every
+     * {@link NormBlock.CatalogEntry}, and chunks never cross a section boundary,
+     * so the chunk count stays the same. Only the heading level, the anchor and
+     * the page range become entry-precise.
+     *
+     * <p>Content before the first entry stays in the original section. Every
+     * entry owns a section from its title block up to the next entry (or the end
+     * of the parent). If the parent starts with an entry, an empty placeholder
+     * keeps it on the level stack: {@code HeadingPaths} needs the ancestor or
+     * the chapter would disappear from the path. The placeholder has no blocks,
+     * so it produces no chunk and no stored section.
+     */
+    private static List<NormSection> splitCatalogEntrySections(List<NormSection> sections) {
+        List<NormSection> split = new ArrayList<>(sections.size());
+        for (int index = 0; index < sections.size(); index++) {
+            split.addAll(splitCatalogEntrySection(sections.get(index), index));
+        }
+        return List.copyOf(split);
+    }
+
+    private static List<NormSection> splitCatalogEntrySection(NormSection section, int sectionIndex) {
+        List<NormBlock> blocks = section.blocks();
+        List<Integer> entryStarts = new ArrayList<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            if (blocks.get(i) instanceof NormBlock.CatalogEntry) {
+                entryStarts.add(i);
+            }
+        }
+        if (entryStarts.isEmpty()) {
+            return List.of(section);
+        }
+
+        List<NormSection> parts = new ArrayList<>(entryStarts.size() + 1);
+        int firstEntry = entryStarts.get(0);
+        if (firstEntry > 0) {
+            parts.add(sliceSection(section, 0, firstEntry, section.level(),
+                    section.heading(), section.anchor()));
+        } else if (!section.heading().isBlank()) {
+            // Empty chapter placeholder: keeps the ancestor in HeadingPaths.
+            parts.add(new NormSection(section.level(), section.heading(), section.anchor(),
+                    section.pageFrom(), section.pageTo(), List.of(), List.of()));
+        }
+
+        int entryLevel = Math.min(6, section.level() + 1);
+        String parentAnchor = section.anchor() == null || section.anchor().isBlank()
+                ? "section-" + sectionIndex
+                : section.anchor();
+        for (int i = 0; i < entryStarts.size(); i++) {
+            int from = entryStarts.get(i);
+            int to = i + 1 < entryStarts.size() ? entryStarts.get(i + 1) : blocks.size();
+            parts.add(sliceSection(section, from, to, entryLevel,
+                    blocks.get(from).text(), parentAnchor + "-entry-" + (i + 1)));
+        }
+        return parts;
+    }
+
+    /**
+     * Copies a block range of a section into a new section. {@code blockPages}
+     * is sliced in parallel so that every block keeps its own page range; if the
+     * two lists are not aligned (defensive, sections built without pages), the
+     * slice falls back to the section page range.
+     */
+    private static NormSection sliceSection(NormSection section, int from, int to, int level,
+            String heading, String anchor) {
+        List<NormBlock> blocks = section.blocks().subList(from, to);
+        List<NormSection.BlockPage> blockPages = section.blockPages().size() == section.blocks().size()
+                ? section.blockPages().subList(from, to)
+                : List.of();
+
+        Integer pageFrom = null;
+        Integer pageTo = null;
+        for (NormSection.BlockPage blockPage : blockPages) {
+            if (blockPage == null) {
+                continue;
+            }
+            if (blockPage.pageFrom() != null) {
+                pageFrom = pageFrom == null
+                        ? blockPage.pageFrom()
+                        : Math.min(pageFrom, blockPage.pageFrom());
+            }
+            if (blockPage.pageTo() != null) {
+                pageTo = pageTo == null
+                        ? blockPage.pageTo()
+                        : Math.max(pageTo, blockPage.pageTo());
+            }
+        }
+        return new NormSection(
+                level,
+                heading,
+                anchor,
+                pageFrom != null ? pageFrom : section.pageFrom(),
+                pageTo != null ? pageTo : section.pageTo(),
+                blocks,
+                blockPages);
     }
 
     /** Fallback: one level-1 section per usable page. */

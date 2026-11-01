@@ -504,28 +504,29 @@ class StructureAwareChunkerTest {
 
     @Test
     void endsTheCatalogueEntryBreadcrumbAtANonBodyHeading() {
-        String foreign = ("Related material alpha bravo charlie delta echo foxtrot ".repeat(12))
-                .strip();
+        String body = ("alpha bravo charlie delta echo foxtrot ".repeat(15)).strip();
+        String links = ("Related material about binding packages and plan stability "
+                + "alpha bravo charlie delta echo foxtrot ").repeat(4).strip();
         NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
                 section(1, "Chapter 2. Error (-) SQL codes",
                         entry("-917 BIND PACKAGE FAILED"),
-                        prose("The bind fails and the package is not created."),
+                        prose(body),
                         new NormBlock.Heading("Related reference"),
-                        prose(foreign)));
+                        prose(links)));
 
-        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
 
-        assertThat(chunks).hasSizeGreaterThan(1);
-        assertThat(chunks).anySatisfy(chunk -> assertThat(chunk.text())
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks.get(0).text())
+                .as("entry chunk must not carry the related-reference tail: %s", chunks.get(0))
                 .startsWith("-917 BIND PACKAGE FAILED")
-                .contains("The bind fails"));
-        assertThat(chunks)
-                .filteredOn(chunk -> chunk.ordinal() > 0
-                        && chunk.text().contains("Related material"))
-                .isNotEmpty()
-                .allSatisfy(chunk -> assertThat(chunk.text())
-                        .as("entry title leaked into a later chunk: %s", chunk)
-                        .doesNotStartWith("-917 BIND PACKAGE FAILED"));
+                .contains("alpha bravo charlie")
+                .doesNotContain("Related material")
+                .isNotEqualTo("-917 BIND PACKAGE FAILED");
+        assertThat(chunks.get(1).text())
+                .as("link chunk must not inherit the entry title: %s", chunks.get(1))
+                .contains("Related material")
+                .doesNotStartWith("-917 BIND PACKAGE FAILED");
     }
 
     @Test

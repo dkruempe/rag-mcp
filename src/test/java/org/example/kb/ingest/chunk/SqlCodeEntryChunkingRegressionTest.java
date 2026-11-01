@@ -72,7 +72,8 @@ class SqlCodeEntryChunkingRegressionTest {
     void keepsSqlCodeEntryTitleWithItsBody() throws IOException {
         assumeTrue(Files.isRegularFile(CODES_BOOK), "Db2 z/OS codes book PDF not available");
 
-        List<ChunkDraft> chunks = chunks(parseCodesBook());
+        NormDoc doc = parseCodesBook();
+        List<ChunkDraft> chunks = chunks(doc);
 
         SoftAssertions softly = new SoftAssertions();
         softly.assertThat(answered(chunks, BIND_TITLE, BIND_BODY))
@@ -83,6 +84,24 @@ class SqlCodeEntryChunkingRegressionTest {
                 .as("no chunk names -913 and contains its body [%s]; the title is a standalone "
                         + "title-only fragment", DEADLOCK_BODY)
                 .isTrue();
+
+        ChunkDraft bindAnswer = chunks.stream()
+                .filter(chunk -> BIND_TITLE.matcher(chunk.text()).find()
+                        && chunk.text().contains(BIND_BODY))
+                .findFirst()
+                .orElse(null);
+        softly.assertThat(bindAnswer)
+                .as("no chunk names -917 and contains its body [%s]", BIND_BODY)
+                .isNotNull();
+        if (bindAnswer != null) {
+            softly.assertThat(doc.sections().get(bindAnswer.sectionOrdinal()).heading())
+                    .as("the -917 chunk must belong to its entry section, not to the whole chapter")
+                    .contains("-917 BIND PACKAGE FAILED");
+            softly.assertThat(bindAnswer.headingPath())
+                    .as("the entry heading must follow the chapter in the heading path")
+                    .contains("Chapter 2")
+                    .contains("-917 BIND PACKAGE FAILED");
+        }
 
         List<ChunkDraft> keywordRows = chunks.stream()
                 .filter(chunk -> KEYWORD_ROW.matcher(chunk.text()).find())

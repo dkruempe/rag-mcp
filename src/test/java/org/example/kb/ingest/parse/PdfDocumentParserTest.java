@@ -17,6 +17,7 @@ import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.MalformedDocumentException;
 import org.example.kb.ingest.RawDocument;
 import org.example.kb.ingest.SourceConfig;
+import org.example.kb.ingest.chunk.HeadingPaths;
 import org.example.kb.ingest.chunk.StructureAwareChunker;
 import org.example.kb.config.KbProperties;
 import org.junit.jupiter.api.Test;
@@ -197,14 +198,75 @@ class PdfDocumentParserTest {
                 candidate("Codes"),
                 SourceConfig.defaults());
 
-        assertThat(doc.sections()).hasSize(1);
-        assertThat(doc.sections().get(0).blocks())
+        NormSection entrySection = doc.sections().stream()
+                .filter(section -> section.heading().equals("-917 BIND PACKAGE FAILED"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(entrySection.level()).isEqualTo(2);
+        assertThat(entrySection.blocks())
                 .anySatisfy(block -> assertThat(block)
                         .isInstanceOf(NormBlock.CatalogEntry.class)
                         .extracting(NormBlock::text)
                         .isEqualTo("-917 BIND PACKAGE FAILED"));
-        assertThat(blocksText(doc.sections().get(0)))
+        assertThat(blocksText(entrySection))
                 .contains("The bind fails and the package is not created.");
+        // The parent is kept as an empty placeholder so the page stays in the path.
+        assertThat(doc.sections())
+                .anySatisfy(section -> assertThat(section.heading()).isEqualTo("Page 1"));
+    }
+
+    @Test
+    void splitsCatalogEntriesIntoOneSectionPerEntry() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithCatalogEntriesAndChapter();
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/codes.pdf"),
+                candidate("Codes"),
+                SourceConfig.defaults());
+
+        NormSection chapter = section(doc, "Chapter 2. Error Codes");
+        NormSection bind = section(doc, "-917 BIND PACKAGE FAILED");
+        NormSection resource = section(doc, "-904 RESOURCE UNAVAILABLE");
+
+        assertThat(chapter.level()).isEqualTo(1);
+        assertThat(bind.level()).isEqualTo(2);
+        assertThat(resource.level()).isEqualTo(2);
+        assertThat(bind.anchor()).isEqualTo(chapter.anchor() + "-entry-1");
+        assertThat(resource.anchor()).isEqualTo(chapter.anchor() + "-entry-2");
+
+        assertThat(bind.pageFrom()).isEqualTo(1);
+        assertThat(bind.pageTo()).isEqualTo(1);
+        assertThat(bind.blocks()).isNotEmpty();
+        assertThat(bind.blockPages()).hasSameSizeAs(bind.blocks());
+        assertThat(resource.blockPages()).hasSameSizeAs(resource.blocks());
+
+        assertThat(bind.blocks().get(0))
+                .isInstanceOf(NormBlock.CatalogEntry.class)
+                .extracting(NormBlock::text)
+                .isEqualTo("-917 BIND PACKAGE FAILED");
+        assertThat(resource.blocks().get(0))
+                .isInstanceOf(NormBlock.CatalogEntry.class)
+                .extracting(NormBlock::text)
+                .isEqualTo("-904 RESOURCE UNAVAILABLE");
+
+        assertThat(blocksText(bind))
+                .contains("The bind fails")
+                .doesNotContain("-904 RESOURCE UNAVAILABLE");
+        assertThat(blocksText(resource))
+                .contains("The requested resource")
+                .doesNotContain("-917 BIND PACKAGE FAILED");
+
+        assertThat(HeadingPaths.compute(doc)).contains(
+                "Codes > Chapter 2. Error Codes > -917 BIND PACKAGE FAILED",
+                "Codes > Chapter 2. Error Codes > -904 RESOURCE UNAVAILABLE");
+
+        List<ChunkDraft> chunks = new StructureAwareChunker(new KbProperties()).chunk(doc);
+        assertThat(chunks)
+                .filteredOn(chunk -> chunk.text().contains("The bind fails"))
+                .singleElement()
+                .satisfies(chunk -> assertThat(chunk.headingPath())
+                        .isEqualTo("Codes > Chapter 2. Error Codes > -917 BIND PACKAGE FAILED"));
     }
 
     @Test
@@ -473,6 +535,42 @@ class PdfDocumentParserTest {
         }
     }
 
+    private static byte[] pdfWithCatalogEntriesAndChapter() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Codes");
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            PDType1Font body = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                drawLine(content, bold, "Chapter 2. Error Codes", 50, 780, 16f);
+                drawLine(content, bold, "-917 BIND PACKAGE FAILED", 50, 740);
+                drawLine(content, body,
+                        "The bind fails and the package is not created. Retry later.",
+                        50, 722);
+                drawLine(content, body,
+                        "A second body line keeps the entry above the minimum text threshold.",
+                        50, 704);
+                drawLine(content, bold, "-904 RESOURCE UNAVAILABLE", 50, 670);
+                drawLine(content, body,
+                        "The requested resource is not available. This line is long enough.",
+                        50, 652);
+                drawLine(content, body,
+                        "A second body line keeps this entry above the minimum threshold.",
+                        50, 634);
+            }
+
+            PDDocumentOutline outline = new PDDocumentOutline();
+            document.getDocumentCatalog().setDocumentOutline(outline);
+            PDOutlineItem chapter = new PDOutlineItem();
+            chapter.setTitle("Chapter 2. Error Codes");
+            chapter.setDestination(page);
+            outline.addLast(chapter);
+
+            return save(document);
+        }
+    }
+
     private static byte[] pdfWithTitle(String infoTitle, List<List<String>> pages) throws IOException {
         try (PDDocument document = new PDDocument()) {
             if (infoTitle != null) {
@@ -731,6 +829,13 @@ class PdfDocumentParserTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         document.save(out);
         return out.toByteArray();
+    }
+
+    private static NormSection section(NormDoc doc, String heading) {
+        return doc.sections().stream()
+                .filter(section -> heading.equals(section.heading()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no section with heading: " + heading));
     }
 
     private static String blocksText(NormSection section) {

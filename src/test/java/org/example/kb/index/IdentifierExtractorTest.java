@@ -42,6 +42,16 @@ class IdentifierExtractorTest {
     }
 
     @Test
+    void extractsRowsThatStartWithALowerCasePlaceholder() {
+        assertThat(IdentifierExtractor.extract(
+                "-204 name IS AN UNDEFINED NAME. The object is not defined in the Db2 subsystem."))
+                .contains("sqlcode -204", "sqlcode 204");
+        assertThat(IdentifierExtractor.extract(
+                "-205 column-name IS NOT A COLUMN OF TABLE table-name"))
+                .contains("sqlcode -205", "sqlcode 205");
+    }
+
+    @Test
     void bareQueryCodeIsRecognizedOnlyOnTheQuerySide() {
         assertThat(IdentifierExtractor.extractQuery("-917"))
                 .containsExactly("sqlcode -917", "sqlcode 917", "-917");

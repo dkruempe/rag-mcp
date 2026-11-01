@@ -43,10 +43,12 @@ import org.springframework.stereotype.Component;
  *       breadcrumb so every part of a long entry carries its code. The
  *       exception is a standalone table or oversized atomic block as the first
  *       body block; atomicity wins there. A non-body heading such as
- *       {@code Related reference} ends the entry, so following text does not
- *       inherit the title. The breadcrumb is section-local, so without an
- *       outline (one section per page) a title at a page foot does not carry
- *       to the next page.</li>
+ *       {@code Related reference} ends the entry: it flushes the entry chunk,
+ *       so the following link text neither inherits the title nor shares its
+ *       token budget. A title that never got a body block is kept rather than
+ *       flushed as a title-only chunk. The breadcrumb is section-local, so
+ *       without an outline (one section per page) a title at a page foot does
+ *       not carry to the next page.</li>
  *   <li>A chunk normally packs consecutive blocks of the same kind. Mixing
  *       kinds is allowed; the resulting chunk then reports {@link ChunkKind#PROSE}
  *       because its structure is no longer homogeneous.</li>
@@ -155,9 +157,8 @@ public class StructureAwareChunker {
                 }
                 if (block instanceof NormBlock.Heading heading) {
                     if (isCatalogEndHeading(heading.text())) {
-                        // Related links are not part of the entry body: stop
-                        // repeating the title, but keep the text in the normal
-                        // prose flow so the chunk budget stays stable.
+                        // Related links are not part of the entry body: close
+                        // the entry chunk so the link text gets its own budget.
                         segments.add(new Segment("", ChunkKind.PROSE, line, line,
                                 null, null, false, true));
                         activeTitleIndex = -1;
@@ -346,8 +347,17 @@ public class StructureAwareChunker {
                 int tokens = TokenCounter.count(part.text());
 
                 if (part.catalogEntryEnd()) {
-                    // Related links end the entry body. Keep the text in the
-                    // current chunk flow, but stop repeating the old title.
+                    // Related links end the entry body: flush the entry so the
+                    // following link prose gets its own budget instead of
+                    // competing with the body. Consecutive link headings stay in
+                    // one link chunk, and a title that never got a body block
+                    // keeps the link text rather than becoming a title-only
+                    // chunk.
+                    if (activeCatalogTitle != null && current != null
+                            && !current.onlyCatalogEntry()) {
+                        sectionChunks.add(current);
+                        current = null;
+                    }
                     activeCatalogTitle = null;
                     continue;
                 }

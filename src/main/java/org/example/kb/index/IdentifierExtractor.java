@@ -32,6 +32,18 @@ public final class IdentifierExtractor {
      */
     private static final Pattern SQL_CODE_ROW = Pattern.compile(
             "(?m)^\\s*-(\\d{3,5})[ \\t]+[A-Z0-9(]");
+
+    /**
+     * A catalog row may start with a lower-case placeholder
+     * ({@code -204 name IS AN UNDEFINED NAME}). The upper-case-only pattern
+     * above misses those, so a second pass accepts any row whose text still has
+     * enough upper-case mass to be a title. A prose sentence such as
+     * {@code -917 was returned by Db2} stays below that bar.
+     */
+    private static final Pattern SQL_CODE_ROW_ANY = Pattern.compile(
+            "(?m)^\\s*-(\\d{3,5})[ \\t]+(\\S.*)$");
+
+    private static final double MIN_TITLE_UPPERCASE_SHARE = 0.30;
     /**
      * A query that is (or names) one bare code, e.g. "-917" or "  -917 ".
      * The lookarounds require the code to stand on its own, so date ranges
@@ -78,6 +90,12 @@ public final class IdentifierExtractor {
         while (rows.find()) {
             addSqlCode(identifiers, rows.group(1));
         }
+        Matcher looseRows = SQL_CODE_ROW_ANY.matcher(text);
+        while (looseRows.find()) {
+            if (looksLikeCatalogTitle(looseRows.group(2))) {
+                addSqlCode(identifiers, looseRows.group(1));
+            }
+        }
         return identifiers;
     }
 
@@ -102,6 +120,21 @@ public final class IdentifierExtractor {
             identifiers.add("-" + digits);
         }
         return identifiers;
+    }
+
+    private static boolean looksLikeCatalogTitle(String text) {
+        int letters = 0;
+        int uppercase = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char value = text.charAt(i);
+            if (Character.isLetter(value)) {
+                letters++;
+                if (Character.isUpperCase(value)) {
+                    uppercase++;
+                }
+            }
+        }
+        return letters > 0 && (double) uppercase / letters >= MIN_TITLE_UPPERCASE_SHARE;
     }
 
     private static void addSqlCode(Set<String> identifiers, String digits) {
