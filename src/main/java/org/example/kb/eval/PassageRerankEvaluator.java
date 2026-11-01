@@ -95,7 +95,8 @@ public class PassageRerankEvaluator {
     /**
      * Scores the retained passages of every candidate chunk of every query. A
      * model batch covers all passages of one query: the ONNX model batches
-     * internally, and one call per query keeps the per-query latency honest.
+     * internally and overlaps those batches, and one call per query keeps the
+     * per-query latency honest.
      */
     public Report run(Path queryFile) throws IOException {
         if (!model.available()) {
@@ -111,7 +112,9 @@ public class PassageRerankEvaluator {
         String source = queryFile.toAbsolutePath().normalize().toString();
         List<PiSampler.QueryRow> queries = PiSampler.parseQueries(
                 Files.readString(queryFile), source);
-        model.score("warmup", List.of("warmup passage"));
+        // Warm up with worst-case shapes: full batches of long passages compile the
+        // batch kernels before the first measured query. Never part of p50/p95.
+        model.score("warmup", warmupPassages(properties.getRerank()));
 
         List<ResultRow> rows = new ArrayList<>();
         List<Long> retrievalMs = new ArrayList<>(queries.size());
@@ -250,6 +253,18 @@ public class PassageRerankEvaluator {
                 RetrievalMetrics.percentile(totalMs, 50),
                 RetrievalMetrics.percentile(totalMs, 95),
                 List.copyOf(emptyQueries), List.copyOf(rows));
+    }
+
+    /** Long passages in full batches so the first measured query is not the cold one. */
+    private static List<String> warmupPassages(KbProperties.Rerank rerank) {
+        int count = Math.max(2, rerank.getBatchSize() * 2);
+        String sentence = "the quick brown fox jumps over the lazy dog ";
+        String body = sentence.repeat(Math.max(1, rerank.getMaxLength() / 9));
+        List<String> passages = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            passages.add(body);
+        }
+        return passages;
     }
 
     /** Model input: heading path, then the passage body. */

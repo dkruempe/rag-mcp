@@ -21,7 +21,7 @@ Aufräumen ohne ausdrückliche Freigabe.
 |---|---|---|---|
 | W17 | Passage-Rerank-Kaskade (Top-5 × 2 Passagen, jina-tiny) | **gemessen**: Support@1 0,202 → 0,505, p50/p95 279/365 ms | `w17-passage-cascade` |
 | W18 | Auto-Correct-Guard gegen Falschkorrekturen | **gemessen**: 0/10 Falschkorrekturen, aber 10/11 hilfreiche Korrekturen verworfen → bleibt aus | `w18-autocorrect-guard` |
-| W19 | Cascade-Performance (Batching, Tokenizer, Threads) | läuft | `w19-cascade-perf` |
+| W19 | Cascade-Performance (Batching, Tokenizer, Threads) | **gemessen**: Score-p95 276 ms, Gesamt-p95 357 ms; Stretch 150 ms mit diesem Modell nicht erreichbar | `w19-cascade-perf` |
 | W16 | Passage-Rerank Volltest | **gemessen**: Support 0,232 → 0,596, p95 4,4 s | `w16-passage-rerank` |
 
 ## Entscheidungslog
@@ -32,6 +32,7 @@ Aufräumen ohne ausdrückliche Freigabe.
 - **2026-11-01:** Support-Rate nach Cleanup: LLM 0,798, Mensch 0,646, Persona-B 0,606, adjudiziert 0,596. LLM überschätzt (kappa 0,535); Persona-B vs Mensch kappa 0,828.
 - **2026-11-01:** Passage-Rerank-Kaskade: Support@1 0,202 → 0,505, p50/p95 279/365 ms. Qualitäts-Gate erreicht, Latenz-Gate knapp verfehlt.
 - **2026-11-01:** Auto-Correct-Guard: Falschkorrekturen 4/10 → 0/10, aber nur 1/11 hilfreiche Korrekturen übernommen. Kein Default-Wechsel; Guard bleibt als Sicherheitsnetz, Feature bleibt opt-in.
+- **2026-11-02:** Cascade-Performance: überlappende ONNX-Batches + Spin aus + Vollbatch-Warmup. Strikt Score-p95 276 ms, Gesamt-p95 357 ms, Qualität unverändert (53/99, 946 Passagen). Stretch 150 ms ist mit jina-tiny auf 4 Kernen rechengebunden nicht erreichbar. Nächste Entscheidung: Deep-Mode opt-in (357 ms) statt Default.
 
 ## Nächste Kandidaten (nach W17/W18)
 

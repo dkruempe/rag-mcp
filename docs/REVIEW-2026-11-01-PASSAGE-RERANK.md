@@ -95,4 +95,42 @@ Ziel p95 ≤ 300 ms, perspektivisch ≤ 150 ms.
   strenger als die frühere Best-of-5-Quote 0,596.
 - Die 6 Verschlechterungen sind echte Zielkonflikte (z. B. `81612`, `43501`),
   keine Rauschfälle.
-- Kein Produktionscode geändert; der Harness ist offline (`passage-eval`).
+- Phase 1 hat keinen Produktionspfad geändert; der Harness ist offline (`passage-eval`).
+  Der Performance-Pass (§7) ändert nur die Cross-Encoder-Inferenz selbst.
+
+## 7. Performance-Pass (2026-11-02)
+
+Gemessen mit unverändertem Korpus und denselben 99 Queries, 946 gescorten
+Passagen, `jina-reranker-v1-tiny-en`, Top-5 × 2 Passagen. Host: 4-Kern-Xeon,
+fremde Container, Load 2–6; p50/p95 je Stufe aus `passage-rerank.md`.
+
+| Stufe / Konfiguration | p50 | p95 |
+|---|---:|---:|
+| Baseline 192 / threads 2 / batch 5 (Load ≈2) | 277 ms | 355 ms |
+| davon Score | 225 ms | 283 ms |
+| Baseline, gleiche Last wie unten (Load ≈5) | 295 ms | 383 ms |
+| **192 / threads 3 / batch 5 (neu)** | **244 ms** | **357 ms** |
+| davon Score | 189 ms | 276 ms |
+| 160 / threads 3 / batch 5 (neu) | 232 ms | 332 ms |
+| davon Score | 183 ms | 247 ms |
+
+- **Was geholfen hat:** die zwei ONNX-Batches einer Query laufen jetzt
+  überlappen statt nacheinander (Score-p50 −15 %); idle Intra-Op-Threads
+  drehen nicht mehr heiß (`session.intra_op.allow_spinning=0`), das senkt
+  vor allem die Retrieval-p95 bei `threads>2` (123 → 91 ms); Warmup mit
+  vollen, langen Batches statt einer Passage.
+- **Was nicht geholfen hat:** `threads=4` (p50 gut, p95 durch Fremdlast
+  schlechter), `batch-size` 10/20 (mehr Padding, langsamer), Arena-Allocator
+  und Memory-Pattern aus (neutral bis schlechter), Sortieren der Passagen
+  nach Länge (−19 % Pad-Token, aber andere Logits).
+- **Wichtig:** dieser ONNX-Export ist **padding-empfindlich**. Jede Änderung
+  der Batch-Zusammensetzung (Sortieren, `batch-size` 10/20) verschiebt die
+  Logits messbar (bis 0,16) und damit Top-1 (55/99 bzw. 56/99). Deshalb
+  bleibt die Batch-Zusammensetzung unverändert; nur Überlappung, Spin und
+  Warmup sind score-neutral (CSV bit-identisch, 53/99).
+- `max-length=128` wäre ~15 % schneller, kippt aber Top-1 auf 61/99 und ist
+  damit keine Option. `max-length=160` hält 53/99, kürzt aber 88 der 946
+  Eingaben (9 %) am Ende ab.
+- **Fazit:** das p95-Ziel ≤300 ms ist auf diesem Host mit unverändertem
+  Score-Set nicht erreicht; p50 sinkt um ~12–17 %, p95 um ~5–15 %.
+

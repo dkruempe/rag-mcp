@@ -147,6 +147,13 @@ kb:
   # Offline passage cascade for --kb.mode=passage-eval. Candidates bound the
   # retrieval window, max-passages-per-chunk bounds the cross-encoder inputs
   # after the lexical prefilter. Ranking and the MCP schema are unchanged.
+  # Measured 2026-11-02 (jina-reranker-v1-tiny-en, 99 queries, 946 passages,
+  # 4-core shared Xeon): kb.rerank.threads=3 with the harness defaults above is
+  # the fastest set that keeps top-1 at 53/99; max-length=160 trims the p95 tail
+  # but truncates 9% of the inputs, max-length=192 is bit-identical to the
+  # pre-optimization scores. The evaluator scores a query in one call and the
+  # model overlaps its internal batches, so batch-size stays 5 (10 or 20 only
+  # add padding and change the logits of this export).
   passage:
     candidates: ${KB_PASSAGE_CANDIDATES:5}
     max-passages-per-chunk: ${KB_PASSAGE_MAX_PASSAGES_PER_CHUNK:2}

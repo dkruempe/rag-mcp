@@ -9,6 +9,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import ai.djl.huggingface.tokenizers.Encoding;
@@ -34,8 +39,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Loading is lazy and a missing model degrades to "no rerank" with a single
  * warning instead of failing startup. Scoring is synchronized because the ONNX
- * session and the tokenizer are shared; single-user loopback traffic does not
- * benefit from parallel inference here.
+ * session and the tokenizer are shared; the internal batches of one call still
+ * overlap on the session's intra-op pool.
  */
 @Component
 public class OnnxCrossEncoderModel implements CrossEncoderModel {
@@ -52,6 +57,7 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
     private volatile OrtSession session;
     private volatile HuggingFaceTokenizer tokenizer;
     private volatile String outputName;
+    private volatile java.util.concurrent.ExecutorService parallelPool;
 
     public OnnxCrossEncoderModel(KbProperties properties) {
         this.config = properties.getRerank();
@@ -96,10 +102,38 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
             }
             double[] scores = new double[passages.size()];
             int batchSize = Math.max(1, config.getBatchSize());
+            int batches = (encodings.size() + batchSize - 1) / batchSize;
+            if (batches <= 1) {
+                double[] batch = scoreBatch(encodings);
+                System.arraycopy(batch, 0, scores, 0, batch.length);
+                return scores;
+            }
+            // One run per batch, but the runs overlap: the session's intra-op pool
+            // schedules two independent graphs instead of one, which keeps the
+            // cores busy while a single small batch cannot. Rows, masks and batch
+            // composition stay unchanged, so the logits are identical.
+            int parallelism = Math.min(2, batches);
+            List<Future<double[]>> futures = new ArrayList<>(batches);
+            List<Integer> starts = new ArrayList<>(batches);
             for (int start = 0; start < encodings.size(); start += batchSize) {
-                int end = Math.min(encodings.size(), start + batchSize);
-                double[] batch = scoreBatch(encodings.subList(start, end));
-                System.arraycopy(batch, 0, scores, start, batch.length);
+                int from = start;
+                int to = Math.min(encodings.size(), start + batchSize);
+                starts.add(from);
+                futures.add(parallelPool(parallelism).submit(
+                        () -> scoreBatch(encodings.subList(from, to))));
+            }
+            for (int index = 0; index < futures.size(); index++) {
+                double[] batch;
+                try {
+                    batch = futures.get(index).get();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Rerank batch interrupted", e);
+                } catch (ExecutionException e) {
+                    throw new IllegalStateException("Rerank batch failed: "
+                            + e.getCause(), e.getCause());
+                }
+                System.arraycopy(batch, 0, scores, starts.get(index), batch.length);
             }
             return scores;
         } catch (RuntimeException e) {
@@ -214,6 +248,10 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
             options.setIntraOpNumThreads(Math.max(1, config.getThreads()));
             options.setInterOpNumThreads(1);
+            // A single query at a time on loopback: idle worker threads must sleep
+            // instead of spinning while Lucene/DB work runs between two searches.
+            options.addConfigEntry("session.intra_op.allow_spinning", "0");
+            options.addConfigEntry("session.inter_op.allow_spinning", "0");
             session = environment().createSession(modelPath.toString(), options);
             tokenizer = HuggingFaceTokenizer.builder()
                     .optTokenizerPath(tokenizerPath)
@@ -241,9 +279,28 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
         return OrtEnvironment.getEnvironment();
     }
 
+    private synchronized ExecutorService parallelPool(int threads) {
+        if (parallelPool == null || ((ThreadPoolExecutor) parallelPool)
+                .getMaximumPoolSize() < threads) {
+            if (parallelPool != null) {
+                parallelPool.shutdownNow();
+            }
+            parallelPool = Executors.newFixedThreadPool(threads, runnable -> {
+                Thread thread = new Thread(runnable, "rerank-batch");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        return parallelPool;
+    }
+
     @Override
     @PreDestroy
     public synchronized void close() {
+        if (parallelPool != null) {
+            parallelPool.shutdownNow();
+            parallelPool = null;
+        }
         if (tokenizer != null) {
             tokenizer.close();
             tokenizer = null;
