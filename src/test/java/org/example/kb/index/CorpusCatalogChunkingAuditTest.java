@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -137,11 +139,25 @@ class CorpusCatalogChunkingAuditTest {
 
     private static void audit(int docId, List<Chunk> chunks, List<String> titleOnly,
             List<String> orphanCodes) {
+        List<Chunk> ordered = new ArrayList<>(chunks);
+        ordered.sort(Comparator.comparingInt(Chunk::ordinal));
+        Map<Integer, Set<String>> codesByOrdinal = new LinkedHashMap<>();
+        for (Chunk chunk : ordered) {
+            codesByOrdinal.put(chunk.ordinal(), codes(chunk.body()));
+        }
+
         Set<Chunk> fragments = new LinkedHashSet<>();
-        for (Chunk chunk : chunks) {
+        for (Chunk chunk : ordered) {
             boolean structural = "table".equals(chunk.kind()) || "list".equals(chunk.kind());
             boolean noBodyWords = !LOWER_STOPWORD.matcher(chunk.body()).find();
-            if (chunk.tokenEstimate() < SHORT_CHUNK_TOKENS
+            Set<String> codes = codesByOrdinal.getOrDefault(chunk.ordinal(), Set.of());
+            Set<String> previous = codesByOrdinal.getOrDefault(chunk.ordinal() - 1, Set.of());
+            // A breadcrumb tail of a long entry repeats the title after a chunk
+            // that already carried the code; that is the intended continuation,
+            // not a title/body split.
+            boolean continuation = codes.stream().anyMatch(previous::contains);
+            if (!continuation
+                    && chunk.tokenEstimate() < SHORT_CHUNK_TOKENS
                     && CODE_LINE.matcher(firstLine(chunk.body())).matches()
                     && (structural || noBodyWords)) {
                 fragments.add(chunk);
@@ -156,12 +172,12 @@ class CorpusCatalogChunkingAuditTest {
 
         Set<String> fragmentCodes = new LinkedHashSet<>();
         for (Chunk fragment : fragments) {
-            fragmentCodes.addAll(codes(fragment.body()));
+            fragmentCodes.addAll(codesByOrdinal.getOrDefault(fragment.ordinal(), Set.of()));
         }
         Set<String> codesWithBody = new LinkedHashSet<>();
-        for (Chunk chunk : chunks) {
+        for (Chunk chunk : ordered) {
             if (!fragments.contains(chunk)) {
-                codesWithBody.addAll(codes(chunk.body()));
+                codesWithBody.addAll(codesByOrdinal.getOrDefault(chunk.ordinal(), Set.of()));
             }
         }
         for (String code : fragmentCodes) {

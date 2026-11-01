@@ -6,13 +6,11 @@ Doc 113, *Db2 12 for z/OS: Codes*.
 **Bezug:** [ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md) ·
 [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) ·
 [REVIEW-2026-10-31-PDF-EXTRACTION.md](REVIEW-2026-10-31-PDF-EXTRACTION.md).
-**Status:** Review abgeschlossen. **Fix nicht umgesetzt.** Zwei Regressionstests
-sind neu, laufen im Default-Suite-Pfad und sind **bewusst rot**:
-`SqlCodeEntryChunkingRegressionTest` (Produktionspipeline, 2 Failures) und
-`CorpusCatalogChunkingAuditTest` (alle 205 Dokumente, 532 Title-only-Chunks /
-498 orphan codes). `mvn test` bleibt rot, bis der Fix landet. Die Änderungen
-liegen im Worktree-Branch `review/chunking-corpus` und werden nach dem
-Fix-Merge per Cherry-Pick übernommen.
+**Status:** Fix umgesetzt (Arbeitsbaum des Fix-Agenten, noch nicht committet).
+Die Review-Artefakte sind per Cherry-Pick als `133202a` übernommen.
+`SqlCodeEntryChunkingRegressionTest` ist grün; `CorpusCatalogChunkingAuditTest`
+ist gegen den alten Index erwartungsgemäß noch rot (532/498) bis zum
+Re-Ingest. Details und Messwerte: §9.
 
 ## 1. Ausgangsbeobachtung
 
@@ -205,6 +203,10 @@ korpusweit:
    (kein kleingeschriebenes Funktionswort),
 2. kein `-NNN`-Code, der ausschließlich in solchen Titel-Chunks vorkommt.
 
+Ein **Breadcrumb-Tail** eines langen Eintrags (Titel wiederholt im Folge-Chunk,
+der vorherige Chunk trägt den Code bereits) zählt nicht als Verletzung; der
+Fix erzeugt solche Tail-Chunks bewusst für Einträge > 350 Tokens.
+
 ```bash
 mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test
 ```
@@ -320,6 +322,44 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
 | Chunk-Hash ändert viele Docs | Re-Embedding-Kosten | erst `db2-zos`, Hash-Cache, Threads=2/Batch=8 |
 | Entry-Mixing bleibt | falsche Antwort aus Nachbar-Code | Zielmetrik „Chunks mit ≥ 2 Titeln“, Eval `error`-Kategorie |
 | Zitate weiter kapitelweit | UI springt an Kapitelanfang | P2 nur bei Bedarf; `pageFrom/pageTo` pro Block bleiben korrekt |
+
+## 9. Nachtrag: Fix und Verifikation (2026-11-01)
+
+Der Fix-Agent hat P1 im Arbeitsbaum umgesetzt (noch nicht committet):
+
+- `NormBlock.CatalogEntry` + `PdfBlockKind.CATALOG_ENTRY`.
+- `PdfLayoutExtractor` erkennt den umbrochenen Titel als **einen** Block.
+- `StructureAwareChunker` startet am Eintrag einen neuen Chunk, hält den Body
+  im selben Chunk und wiederholt den Titel als Breadcrumb, wenn ein Eintrag
+  über das Budget läuft.
+- `docs/ARCHITECTURE.md` und die Parser-/Chunker-Tests sind mitgezogen.
+
+**Verifikation (ausgeführt 2026-11-01, Arbeitsbaum mit Fix):**
+
+| Prüfung | Ergebnis |
+|---|---|
+| `mvn -B -ntp -Dtest='SqlCodeEntryChunkingRegressionTest,StructureAwareChunkerTest,PdfLayoutExtractorTest,PdfDocumentParserTest' test` | **75/75 grün**, 0 Failures. Der Pipeline-Test ist grün (vorher 2 Failures). |
+| In-Memory-Pipeline über **alle 24 IBM-PDFs** (Parser + Chunker, gleiche Defaults), Audit-Logik wie `CorpusCatalogChunkingAuditTest` | **33 920 Chunks, 0 Title-only-Verletzungen, 0 orphan codes**. Doc 113: 2 986 Chunks (vorher 3 300), 0/0. |
+| `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test` | **rot: 532 / 498** — erwartet, der Live-Index ist noch der alte. |
+
+Die sechs im In-Memory-Lauf zunächst auffälligen Doc-113-Chunks sind
+**Breadcrumb-Tails** langer Einträge (`-159`, `-229`, `-330`, `-353`, `-365`,
+`-518`): der vorherige Chunk enthält den Code und den Body, der Tail wiederholt
+nur den Titel plus Tail-Inhalt (z. B. SQLSTATE). Der Audit toleriert sie über
+die Adjazenz-Regel; die 532/498 im alten Index bleiben unverändert rot.
+
+**Offen:** Der Korpus-Test wird erst nach Re-Ingest grün:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/ibm-manuals.yml \
+  --kb.mode=batch --kb.source=ibm-zos --kb.full-rescan=true \
+  --kb.embedding.threads=2 --kb.embedding.batch-size=8
+KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
+mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test
+```
+
+P2 (Sektion pro Eintrag) bleibt optional; P0 ist mit dem Fix nicht mehr nötig.
 
 ## Anhang A: Messmethode
 
