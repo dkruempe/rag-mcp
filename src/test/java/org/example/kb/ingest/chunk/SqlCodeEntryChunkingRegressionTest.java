@@ -55,6 +55,15 @@ class SqlCodeEntryChunkingRegressionTest {
             Pattern.compile("-913\\s+UNSUCCESSFUL EXECUTION");
     private static final String DEADLOCK_BODY = "The application was the victim in a deadlock";
 
+    /**
+     * The {@code -457} entry prints a multi-column keyword list. Its rows are
+     * laid out as ragged columns, so the layout parser emits row 1 as prose, a
+     * two-row fragment as {@code TABLE}, and the rest as prose. The retrieval
+     * contract is that every chunk carrying the list still names the entry.
+     */
+    private static final String KEYWORD_ROW = "ALL AND ANY BETWEEN";
+    private static final String ENTRY_457 = "-457";
+
     @Test
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     void keepsSqlCodeEntryTitleWithItsBody() throws IOException {
@@ -71,7 +80,31 @@ class SqlCodeEntryChunkingRegressionTest {
                 .as("no chunk names -913 and contains its body [%s]; the title is a standalone "
                         + "title-only fragment", DEADLOCK_BODY)
                 .isTrue();
+
+        List<ChunkDraft> keywordRows = chunks.stream()
+                .filter(chunk -> chunk.text().contains(KEYWORD_ROW))
+                .toList();
+        softly.assertThat(keywordRows)
+                .as("keyword-list rows of -457 must not become an unanchored table fragment")
+                .isNotEmpty()
+                .allMatch(SqlCodeEntryChunkingRegressionTest::anchored);
+
+        List<ChunkDraft> keywordTail = chunks.stream()
+                .filter(chunk -> chunk.text().contains("DISTINCT")
+                        && chunk.text().contains("SIMILAR")
+                        && chunk.text().contains("UNKNOWN"))
+                .toList();
+        softly.assertThat(keywordTail)
+                .as("the tail of the -457 keyword list must still name the entry")
+                .isNotEmpty()
+                .allMatch(SqlCodeEntryChunkingRegressionTest::anchored);
+
         softly.assertAll();
+    }
+
+    /** Text or heading path names the entry; either anchor is retrievable. */
+    private static boolean anchored(ChunkDraft chunk) {
+        return chunk.text().contains(ENTRY_457) || chunk.headingPath().contains(ENTRY_457);
     }
 
     /**

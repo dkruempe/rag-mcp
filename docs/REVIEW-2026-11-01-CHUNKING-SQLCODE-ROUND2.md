@@ -6,8 +6,9 @@ dieser Doku.
 **Bezug:** [REVIEW-2026-11-01-CHUNKING-SQLCODE.md](REVIEW-2026-11-01-CHUNKING-SQLCODE.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md).
 **Status:** Fix wirkt. Kernbefunde C2–C5 behoben, C1/C7/C8 (Rest)/C9 offen.
-**Ein neuer Befund F1** (mittel): der Chunker klebt Body-Labels wie `SQLSTATE`
-an Entry-Titel. Details §4.
+**Zwei neue Befunde:** F1 (mittel) — Body-Labels wie `SQLSTATE` werden an
+Entry-Titel geklebt (§4); F2 (mittel) — die Keyword-Liste von `-457` zerfällt
+in drei unverknüpfte Chunks (§8).
 
 ## 1. Ergebnis in einem Satz
 
@@ -154,6 +155,7 @@ Titel, und der Titel-Anker ist nicht mehr der Katalogtitel.
 | C8 | **teilweise** | `Related …` setzt den Breadcrumb zurück; Link-Texte bleiben im Prosa-Fluss und teilen das Budget (Rest offen). |
 | C9 | **offen** | Answerability misst Termabdeckung im Einzel-Chunk, nicht Identifier-Erreichbarkeit; codegenauer A/B fehlt. |
 | F1 | **neu, mittel** | siehe §4. |
+| F2 | **neu, mittel** | `-457`-Keyword-Liste zerfällt in Prosa + TABLE + Prosa; Tabellen-/Tail-Chunk ohne Eintragsanker (§8). |
 
 **Doku-Hygiene:** Der Status-Absatz der Runde-1-Doku
 (`docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md:9-15`) sagt zuerst „Corpus-Audit
@@ -188,6 +190,64 @@ gelöscht werden; §9 ist korrekt.
    einen Chunk mit Titel+Body liefern; `kb_health` muss 35 615 Chunks und
    `indexed_at` nach dem Re-Ingest zeigen.
 5. Optional: C1/P2 (Entry-Sektionen) und codegenauer A/B (C9).
+
+## 8. Nachtrag (2026-11-01): F2 — Keyword-Liste von `-457` zerfällt in drei Chunks
+
+**Meldung:** „Those names are: = < > >= <= … ALL AND ANY BETWEEN … danach
+die Informationen nicht mehr gefunden, obwohl sie zusammengehören.“
+
+**Befund.** Doc 113, Seite 130, Eintrag `-457 A USER-DEFINED FUNCTION OR
+USER-DEFINED TYPE CANNOT BE CALLED …`:
+
+| Chunk | Ord. | Kind | Inhalt |
+|---|---:|---|---|
+| 499957 | 347 | prose | Titel + Erklärung + „Those names are:“ + erste Listenzeile `= < > >= <=` |
+| 499958 | 348 | **table** | nur `< > ¬= ¬> ¬>` und `ALL AND ANY BETWEEN` — **ohne `-457`** |
+| 499959 | 349 | prose | Rest der Liste (`DISTINCT … UNKNOWN`) + Erklärung + `42939` — **ohne `-457`** |
+
+**Kein Datenverlust.** Chunk 349 existiert und ist per Nachbar-Read
+erreichbar. Aber: Suche nach „Those names are“ liefert nur 347 (Snippet endet
+vor der Liste); Suche nach „ALL AND ANY BETWEEN“ liefert nur den Tabellen-Chunk
+348 ohne `-457`-Kontext; 349 ist an keine der beiden Phrasen gekoppelt. Für
+Snippets/Answerability wirkt das wie eine fehlende Information.
+
+**Ursache.**
+
+1. **Layout:** Die Liste ist mehrspaltig und ragged. Zeile 1 hat 5 Zellen,
+   Zeile 2 nur 4 → `tableEnd`/`columnsLookAligned` erkennt Zeile 1 nicht als
+   Tabelle. Zeilen 2–3 sind ein 4-Spalten-Block → `TABLE`. Der Rest hat 1–4
+   Zellen → Prosa. Ein semantischer Block wird so physisch dreigeteilt.
+2. **Chunker:** IBM-Tabellen bleiben atomar (`standaloneTables`), und
+   `activeCatalogTitle` wird bei `TABLE` zurückgesetzt
+   (`StructureAwareChunker.java:336-344`). Dadurch tragen 348 und 349 weder
+   Titel noch `-457`-Identifier.
+
+**Abgrenzung.** Doc 113 hat 9 `TABLE`-Chunks. Nur Ord. 348 ist dieser
+Listen-Fragment; die übrigen 8 sind echte Tabellen (Seiten 9, 10, 133, 1204,
+1355, 1389, 1391, 1392). Ein Fix darf die nicht zu Prosa degradieren.
+
+**Test.** `SqlCodeEntryChunkingRegressionTest` erweitert:
+
+- jeder Chunk mit `ALL AND ANY BETWEEN` muss `-457` in Text **oder**
+  `heading_path` tragen;
+- der Listen-Tail (`DISTINCT` + `SIMILAR` + `UNKNOWN`) ebenso.
+
+Rot verifiziert (13,5 s, **2 neue Failures**), die bisherigen
+`-917`/`-913`-Assertions bleiben grün. Der Test akzeptiert sowohl eine
+Parser-Lösung (Liste als ein Block) als auch eine Chunker-Lösung (Anker im
+Text oder Heading-Pfad).
+
+**Empfehlung.**
+
+1. Parser: ragged mehrspaltige Keyword-Listen als `ListItems` erkennen oder
+   kurze headerlose `TABLE`-Fragmente zwischen Prosa wieder in Prosa
+   zusammenführen. Danach bleibt die Liste ein Block und passt mit dem
+   `-457`-Kopf in einen Chunk bzw. in einen Breadcrumb-Chunk.
+2. Alternativ Chunker: `activeCatalogTitle` bei einer **kurzen, headerlosen**
+   Tabelle im Eintrag nicht zurücksetzen; Tabellen-Chunk und Folge-Prosa
+   erhalten den Eintrag als Heading-Pfad/Breadcrumb.
+3. Danach Re-Ingest `ibm-zos`; `CorpusCatalogChunkingAuditTest` muss 0/0
+   bleiben.
 
 ## Anhang: Messmethode und Befehle
 
