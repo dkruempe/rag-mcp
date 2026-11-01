@@ -98,6 +98,14 @@ public class StructureAwareChunker {
 
     /** A caps heading inside an entry is a wrapped title line, not a new section. */
     private static final double CATALOG_TITLE_UPPERCASE_SHARE = 0.6;
+
+    /**
+     * A very short, headerless table inside a catalogue entry is a ragged
+     * keyword-list fragment, not a real IBM table. Keep it in the entry prose so
+     * the list stays anchored; larger tables remain atomic.
+     */
+    private static final int CATALOG_TABLE_FRAGMENT_TOKENS = 12;
+    private static final int CATALOG_TABLE_FRAGMENT_LINES = 3;
     private static final Set<String> BOILERPLATE_HEADINGS = Set.of(
             "contents", "notices", "trademarks", "index", "preface",
             "about this book", "bibliography");
@@ -256,6 +264,14 @@ public class StructureAwareChunker {
         return text == null ? "" : text.strip().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
     }
 
+    private static boolean isCatalogTableFragment(Segment part, int tokens) {
+        if (tokens > CATALOG_TABLE_FRAGMENT_TOKENS) {
+            return false;
+        }
+        long lines = part.text().lines().filter(line -> !line.isBlank()).count();
+        return lines >= 2 && lines <= CATALOG_TABLE_FRAGMENT_LINES;
+    }
+
     private static boolean isCatalogBodyLabel(String text) {
         String normalized = normalize(text);
         if (normalized.endsWith(":")) {
@@ -347,7 +363,6 @@ public class StructureAwareChunker {
                     }
                     activeCatalogTitle = part.text();
                     current = new Accumulator();
-                    current.setCatalogTitle(activeCatalogTitle);
                     current.add(part);
                     continue;
                 }
@@ -356,16 +371,14 @@ public class StructureAwareChunker {
                 // prose turns the chunk kind into PROSE and the reader loses
                 // the table. Keep it standalone so the renderer can use a real
                 // <table> (or a preformatted fallback for PDF column text).
-                if (part.kind() == ChunkKind.TABLE && standaloneTables) {
+                if (part.kind() == ChunkKind.TABLE && standaloneTables
+                        && !(activeCatalogTitle != null
+                                && isCatalogTableFragment(part, tokens))) {
                     if (current != null) {
                         sectionChunks.add(current);
                         current = null;
                     }
-                    Accumulator table = new Accumulator(part);
-                    table.setCatalogTitle(activeCatalogTitle);
-                    sectionChunks.add(table);
-                    // Keep the entry title for the following prose; the table
-                    // itself carries it as heading-path anchor.
+                    sectionChunks.add(new Accumulator(part));
                     continue;
                 }
 
@@ -381,11 +394,9 @@ public class StructureAwareChunker {
                             current = null;
                         }
                         for (String group : groups) {
-                            Accumulator table = new Accumulator(new Segment(group, ChunkKind.TABLE,
+                            sectionChunks.add(new Accumulator(new Segment(group, ChunkKind.TABLE,
                                     part.lineStart(), part.lineEnd(), part.pageFrom(),
-                                    part.pageTo()));
-                            table.setCatalogTitle(activeCatalogTitle);
-                            sectionChunks.add(table);
+                                    part.pageTo())));
                         }
                         continue;
                     }
@@ -397,9 +408,7 @@ public class StructureAwareChunker {
                         sectionChunks.add(current);
                         current = null;
                     }
-                    Accumulator atomic = new Accumulator(part);
-                    atomic.setCatalogTitle(activeCatalogTitle);
-                    sectionChunks.add(atomic);
+                    sectionChunks.add(new Accumulator(part));
                     continue;
                 }
 
@@ -411,7 +420,6 @@ public class StructureAwareChunker {
                             // Keep every part of a long entry retrievable by its
                             // code: the continuation starts with the entry title.
                             current = new Accumulator();
-                            current.setCatalogTitle(activeCatalogTitle);
                             current.add(new Segment(activeCatalogTitle, ChunkKind.PROSE,
                                     part.lineStart(), part.lineStart(),
                                     part.pageFrom(), part.pageTo()));
@@ -424,12 +432,6 @@ public class StructureAwareChunker {
                 }
                 if (current == null) {
                     current = new Accumulator();
-                    if (activeCatalogTitle != null) {
-                        // Text after an atomic block gets the entry as
-                        // heading-path anchor, not as duplicated title text:
-                        // a title without body would look like a fragment.
-                        current.setCatalogTitle(activeCatalogTitle);
-                    }
                 }
                 current.add(part);
             }
@@ -574,21 +576,13 @@ public class StructureAwareChunker {
             Integer pageFrom,
             Integer pageTo) {
         String text = accumulator.text();
-        String chunkHeadingPath = headingPath;
-        String catalogTitle = accumulator.catalogTitle();
-        if (catalogTitle != null && !catalogTitle.isBlank()
-                && (headingPath == null || !headingPath.contains(catalogTitle))) {
-            chunkHeadingPath = headingPath == null || headingPath.isBlank()
-                    ? catalogTitle
-                    : headingPath + " > " + catalogTitle;
-        }
         return new ChunkDraft(
                 ordinal,
                 sectionOrdinal,
                 text,
                 TokenCounter.count(text),
                 accumulator.kind(),
-                chunkHeadingPath,
+                headingPath,
                 accumulator.lineStart(),
                 accumulator.lineEnd(),
                 accumulator.pageFrom() != null ? accumulator.pageFrom() : pageFrom,
@@ -804,7 +798,6 @@ public class StructureAwareChunker {
         private int tokens;
         private Integer pageFrom;
         private Integer pageTo;
-        private String catalogTitle;
 
         private Accumulator() {
         }
@@ -835,14 +828,6 @@ public class StructureAwareChunker {
 
         private int tokens() {
             return tokens;
-        }
-
-        private String catalogTitle() {
-            return catalogTitle;
-        }
-
-        private void setCatalogTitle(String title) {
-            this.catalogTitle = title;
         }
 
         private boolean onlyCatalogEntry() {

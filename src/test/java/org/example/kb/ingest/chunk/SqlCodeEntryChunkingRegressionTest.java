@@ -1,5 +1,6 @@
 package org.example.kb.ingest.chunk;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.util.regex.Pattern;
 
 import org.assertj.core.api.SoftAssertions;
 import org.example.kb.config.KbProperties;
+import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.norm.NormDoc;
 import org.example.kb.ingest.ChunkDraft;
 import org.example.kb.ingest.IngestCandidate;
@@ -99,6 +101,13 @@ class SqlCodeEntryChunkingRegressionTest {
                 .as("the tail of the -457 keyword list must still name the entry")
                 .isNotEmpty()
                 .allMatch(SqlCodeEntryChunkingRegressionTest::anchored);
+
+        softly.assertThat(chunks)
+                .as("a real IBM table inside an entry must stay TABLE")
+                .anySatisfy(chunk -> {
+                    assertThat(chunk.kind()).isEqualTo(ChunkKind.TABLE);
+                    assertThat(chunk.text()).contains("BIGINT");
+                });
 
         softly.assertAll();
     }

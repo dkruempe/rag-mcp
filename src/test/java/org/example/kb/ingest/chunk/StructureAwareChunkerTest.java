@@ -581,7 +581,7 @@ class StructureAwareChunkerTest {
     }
 
     @Test
-    void anchorsATableInsideAnEntryInTextOrHeadingPath() {
+    void foldsAShortKeywordTableFragmentIntoTheEntryBody() {
         NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
                 section(1, "Chapter 2. Error (-) SQL codes",
                         entry("-457 A USER-DEFINED FUNCTION CANNOT BE CALLED"),
@@ -591,12 +591,12 @@ class StructureAwareChunkerTest {
 
         List<ChunkDraft> chunks = chunker(350).chunk(doc);
 
-        assertThat(chunks).filteredOn(chunk -> chunk.kind() == ChunkKind.TABLE)
+        assertThat(chunks).noneMatch(chunk -> chunk.kind() == ChunkKind.TABLE);
+        assertThat(chunks).filteredOn(chunk -> chunk.text().contains("ALL")
+                        && chunk.text().contains("BETWEEN"))
                 .singleElement()
-                .satisfies(chunk -> assertThat(chunk.headingPath()).contains("-457"));
-        assertThat(chunks).filteredOn(chunk -> chunk.text().contains("DISTINCT SIMILAR UNKNOWN"))
-                .singleElement()
-                .satisfies(chunk -> assertThat(chunk.headingPath()).contains("-457"));
+                .satisfies(chunk -> assertThat(chunk.text()).startsWith("-457")
+                        .contains("DISTINCT SIMILAR UNKNOWN"));
     }
 
     @Test
