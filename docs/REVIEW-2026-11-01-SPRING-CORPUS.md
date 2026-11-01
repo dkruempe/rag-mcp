@@ -117,8 +117,14 @@ Label-Stände:
 
 A vs. B: beobachtete Übereinstimmung 0,919, **Cohen's kappa 0,828** (8
 Widersprüche). Damit ist die Definition stabil genug für eine Arbeitsrate;
-B ist aber ein Modell mit Persona, kein Mensch. Die belastbare Spanne liegt
-bei **0,60–0,65**, ein strikt adjudizierter Wert bei ~0,60.
+B ist aber ein Modell mit Persona, kein Mensch.
+
+**Final adjudiziert:** 59/99 = **0,596**. Entscheidungen der acht
+Widersprüche: `117570`, `22767`, `23967`, `34905`, `51460`, `87739` → 0
+(Heading-only bzw. Nutzung statt Mechanismus); `26630` → 0 (kein
+Exception-Abschnitt); `62243` → 1 (Heading definiert VSAM, Snippet nennt
+Verwendung). Nach Produkt: Spring Boot 5/9 = 0,556, COBOL 0,667, Db2 LUW
+0,667, CICS 0,565, z/OS 0,444, Spring Batch 0,800.
 
 Der menschliche Stand ist strenger: 35 Zeilen sind `0`, u. a. falsches
 Produkt/Abschnitt, nur-Topic, Pointer-only und fehlende Kernaussage. Gegen den

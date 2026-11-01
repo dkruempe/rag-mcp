@@ -88,9 +88,8 @@ and the disagreement ids.
   only") and re-run before training or switching any default. Do not average the
   two annotators and call it ground truth.
 
-Current state (post-cleanup, 2026-11-01): LLM pass 79/99 = 0.798; human A
-**64/99 = 0.646** (Spring Boot 5/9); blind model-persona B **60/99 = 0.606**.
-A vs. B agrees on 0.919 of rows with **kappa 0.828** (8 disagreements), so the
-definition is stable enough for a working estimate of **0.60–0.65**. B is a
+Current state (post-cleanup, 2026-11-01): LLM pass 0.798; human A 0.646;
+blind model-persona B 0.606; A vs. B kappa 0.828 (8 disagreements). The eight
+disagreements were adjudicated to **59/99 = 0.596** (Spring Boot 5/9). B is a
 model with a persona, not a human; a true human B is still open. Human vs. LLM
 is only kappa 0.535, so do not use the LLM pass as ground truth.
