@@ -35,6 +35,8 @@ public class PiSampler {
     private final QueryLogRepository queryLog;
     private final SearchService searchService;
     private final KbProperties properties;
+    /** Top-5 evidence rows for a fixed query list; only written in rescore mode. */
+    private final List<Evidence> evidence = new ArrayList<>();
 
     public PiSampler(QueryLogRepository queryLog, SearchService searchService,
             KbProperties properties) {
@@ -52,11 +54,15 @@ public class PiSampler {
     public Report run(int samples, long seed) throws IOException {
         String queryFile = properties.getEval().getPiQueries();
         boolean fromLog = queryFile == null || queryFile.isBlank();
+        evidence.clear();
         List<Sample> out = fromLog ? sampleLog(samples, seed) : rescore(Path.of(queryFile));
         Path csv = outputPath();
         Files.createDirectories(csv.getParent());
         Files.writeString(csv, renderCsv(out));
         Report report = summarize(out, seed);
+        if (!fromLog) {
+            Files.writeString(csv.resolveSibling("pi-evidence.md"), renderEvidence(evidence));
+        }
         if (fromLog) {
             // The summary describes the uniform log sample; a fixed query list
             // only refreshes evidence and must not overwrite that summary.
@@ -94,6 +100,14 @@ public class PiSampler {
                 null, null, null, 300);
         SearchService.SearchExplanation explanation = searchService.explain(request);
         SearchResult result = explanation.result();
+        int rank = 0;
+        for (SearchHit hit : result.hits()) {
+            if (++rank > 5) {
+                break;
+            }
+            evidence.add(new Evidence(id, query, rank, hit.chunkId(), hit.docId(), hit.title(),
+                    hit.headingPath(), hit.product(), hit.snippet()));
+        }
         SearchHit top = result.hits().isEmpty() ? null : result.hits().get(0);
         boolean answerable = explanation.mixed() != null
                 ? explanation.mixed().answerable()
@@ -110,6 +124,37 @@ public class PiSampler {
 
     /** One fixed query row from {@code kb.eval.pi-queries}. */
     record QueryRow(long id, String query, String mode) {
+    }
+
+    /** One of the five ranked passages a labeler has to judge. */
+    record Evidence(long id, String query, int rank, long chunkId, long docId, String title,
+            String heading, String product, String snippet) {
+    }
+
+    /**
+     * Human-readable top-5 evidence for a fixed query list. The labeler reads
+     * one block per query instead of guessing from a single snippet.
+     */
+    static String renderEvidence(List<Evidence> rows) {
+        StringBuilder out = new StringBuilder("# pi evidence\n\n");
+        Map<Long, List<Evidence>> byId = new LinkedHashMap<>();
+        for (Evidence row : rows) {
+            byId.computeIfAbsent(row.id(), ignored -> new ArrayList<>()).add(row);
+        }
+        for (Map.Entry<Long, List<Evidence>> entry : byId.entrySet()) {
+            List<Evidence> hits = entry.getValue();
+            out.append("## ").append(entry.getKey()).append(" — ")
+                    .append(hits.get(0).query()).append("\n\n");
+            for (Evidence hit : hits) {
+                out.append(hit.rank()).append(". **").append(hit.title()).append("**");
+                if (hit.heading() != null && !hit.heading().isBlank()) {
+                    out.append(" — ").append(hit.heading());
+                }
+                out.append("\n\n> ").append(hit.snippet() == null ? ""
+                        : hit.snippet().replace("\n", " ")).append("\n\n");
+            }
+        }
+        return out.toString();
     }
 
     /**

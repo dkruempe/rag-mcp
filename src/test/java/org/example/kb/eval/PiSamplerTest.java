@@ -78,6 +78,10 @@ class PiSamplerTest {
         assertThat(lines).hasSize(3);
         assertThat(lines.get(1)).contains(",,lock table statement");
         assertThat(lines.get(2)).contains(",,lock table statement");
+        String evidence = Files.readString(tempDir.resolve("pi-evidence.md"));
+        assertThat(evidence).contains("## 7 — How do I lock, a table?");
+        assertThat(evidence).contains("1. **Locking Manual** — Locking Manual > LOCK TABLE");
+        assertThat(evidence).contains("> lock table statement");
     }
 
     @Test
