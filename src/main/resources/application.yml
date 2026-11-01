@@ -49,6 +49,11 @@ kb:
     # untouched. A hypothesis, not a measured optimum: see
     # docs/PLAN-DOC-AUTHORITY.md.
     doc-authority-boost: ${KB_SEARCH_DOC_AUTHORITY_BOOST:0.0}
+    # Hybrid only: downrank Antora navigation pages (.../index.adoc) and the
+    # generated application-properties appendix. 0.0 disables each penalty.
+    # Try 0.5 for Spring before changing the default.
+    navigation-penalty: ${KB_SEARCH_NAVIGATION_PENALTY:0.5}
+    appendix-penalty: ${KB_SEARCH_APPENDIX_PENALTY:0.5}
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
       # small multilingual embedding; heading rerank and phrase boosts do the

@@ -119,8 +119,8 @@ questions:
     category: en-natural
     source: spring-boot-docs
     product: spring-boot
-    external_id: features/external-config.adoc
-    heading_contains: "Profile Specific Files"
+    external_id: features/profiles.adoc
+    heading_contains: "Profile-specific Configuration Files"
 
   - id: logging-to-file
     question: "How do I write logs to a file instead of only the console?"

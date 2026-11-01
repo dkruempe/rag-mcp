@@ -351,6 +351,18 @@ public class KbProperties {
          * disables the prior and keeps the fused order unchanged.
          */
         private double docAuthorityBoost = 0.0;
+        /**
+         * Hybrid only: multiplier for Antora navigation pages
+         * ({@code .../index.adoc}, {@code .../index.html}). 0 disables it;
+         * 0.5 halves their fused score so an intro page cannot outrank a
+         * section that answers the question.
+         */
+        private double navigationPenalty = 0.5;
+        /**
+         * Hybrid only: multiplier for the generated application-properties
+         * appendix (a 200-chunk reference list). 0 disables it.
+         */
+        private double appendixPenalty = 0.5;
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.9;
         private int maxChunksPerDoc = 2;
@@ -481,6 +493,22 @@ public class KbProperties {
 
         public void setDocAuthorityBoost(double docAuthorityBoost) {
             this.docAuthorityBoost = docAuthorityBoost;
+        }
+
+        public double getNavigationPenalty() {
+            return navigationPenalty;
+        }
+
+        public void setNavigationPenalty(double navigationPenalty) {
+            this.navigationPenalty = navigationPenalty;
+        }
+
+        public double getAppendixPenalty() {
+            return appendixPenalty;
+        }
+
+        public void setAppendixPenalty(double appendixPenalty) {
+            this.appendixPenalty = appendixPenalty;
         }
 
         public double getRrfBm25WeightUnscoped() {

@@ -106,7 +106,38 @@ vs. Appendix) vor weiteren Ranking-Experimenten zu bereinigen.
 Caveat: Die Labels sind ein LLM-First-Pass (`pi-labels-llm.csv`, Kappa 0,788 gegen
 einen zweiten Annotator), keine menschlich adjudizierte Ground Truth.
 
-## 7. Reproduktion
+## 7. Umsetzung 2026-11-01
+
+| Maßnahme | Ergebnis |
+|---|---|
+| `navigation-penalty=0.5` (Antora-Indexseiten) | Spring MRR 0,795 → **0,810** |
+| `appendix-penalty=0.5` (App-Properties) | Spring MRR 0,795 → **0,820** |
+| beide Penalties | Spring MRR **0,835** |
+| Gold-Hygiene `profile-specific-files` → `features/profiles.adoc` / „Profile-specific Configuration Files“ | Spring MRR **0,856** |
+| How-to-Quelle `v4.0.9` → `main` | 28 Docs / 221 Chunks neu, 2 Docs gelöscht; Korpus **205 Docs / 35 837 Chunks**; MRR unverändert 0,856 |
+
+Beide Penalties sind jetzt Default `0.5`; `0` schaltet sie ab. IBM, Spring Batch und
+Chunking bleiben unverändert (0,981/0,865, 1,000/0,964, 1,000/0,899).
+
+**Rest-Misses (8):** `lazy-init` (How-to Database Initialization), `actuator-exposure`
+(Rang 2 im richtigen Dokument), `logging-to-file` (Rang 2 im richtigen Dokument),
+`application-arguments`, `spring-nl-server-port`, `de-websockets`, `de-ssl-keystore`,
+`de-devtools-restart`. Das sind überwiegend Abschnitts-/How-to-Konkurrenz, keine
+fehlenden Dokumente.
+
+**Noch offen:** Die Answer-Support-Rate 0,333 für Spring Boot stammt aus den alten
+99 Labels und muss nach der Korpusänderung neu gelabelt werden; MRR und Support
+sind nicht dasselbe.
+
+**Deployment-Hinweis:** Die Versionsangleichung ist **DB-Zustand**, nicht Code.
+In der Ziel-Instanz die Quelle `spring-boot-howto` im Admin-Editor von
+`ref=v4.0.9` auf `ref=main` stellen (oder dieselbe Änderung in
+`SA.SOURCE.CONFIG_JSON` vornehmen) und danach
+`--kb.mode=batch --kb.source=spring-boot-howto --kb.full-rescan=true` plus
+`--kb.mode=rebuild-index` laufen lassen. Ohne diesen Schritt bleibt dort die
+How-to-Quelle auf `v4.0.9`; die Penalties und die Gold-Hygiene wirken trotzdem.
+
+## 8. Reproduktion
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor

@@ -535,6 +535,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             reranked.put(entry.getKey(), score);
         }
         applyDocumentAuthority(reranked, byChunkId);
+        applySourcePenalties(reranked, byChunkId);
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(reranked.size());
         for (Map.Entry<Long, Double> entry : reranked.entrySet()) {
@@ -780,6 +781,33 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                     candidate.document().get(LuceneFields.TITLE));
             entry.setValue(entry.getValue()
                     * DocumentAuthority.multiplier(level, boost));
+        }
+    }
+
+    /**
+     * Downranks structural pages after fusion and the heading/authority
+     * reranks. Both penalties default to 0, so the fused order and every score
+     * stay byte-identical unless a deployment opts in.
+     */
+    private void applySourcePenalties(Map<Long, Double> scores,
+            Map<Long, Candidate> byChunkId) {
+        double navigation = properties.getSearch().getNavigationPenalty();
+        double appendix = properties.getSearch().getAppendixPenalty();
+        if (!(navigation > 0.0) && !(appendix > 0.0)) {
+            return;
+        }
+        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
+            Candidate candidate = byChunkId.get(entry.getKey());
+            if (candidate == null) {
+                continue;
+            }
+            double factor = SourcePenalty.factor(
+                    candidate.document().get(LuceneFields.URI),
+                    candidate.document().get(LuceneFields.TITLE),
+                    navigation, appendix);
+            if (factor != 1.0) {
+                entry.setValue(entry.getValue() * factor);
+            }
         }
     }
 

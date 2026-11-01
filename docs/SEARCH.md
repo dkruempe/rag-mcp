@@ -97,6 +97,11 @@ Query
 - **Gemischte Queries:** Beide IBM-Heading-Signale laufen nur, wenn `product` selbst ein
   IBM-Produkt ist. Ohne Produktfilter würde z. B. `Spring Batch` ein z/OS-Batch-Kapitel
   gegen Spring-Seiten pushen, die den Boost nie erhalten.
+- **Strukturseiten:** `navigation-penalty` (Default 0,5) halbiert Antora-Indexseiten
+  (`.../index.adoc`, `.../index.html`); `appendix-penalty` (0,5) dämpft den generierten
+  App-Properties-Appendix. Beide wirken nur im Hybrid und nur auf diese URIs. Gemessen:
+  Spring MRR 0,795 → 0,835; IBM, Spring Batch und Chunking unverändert. `0` schaltet
+  die jeweilige Penalty ab.
 - **Vektor-Degeneration:** Chunks mit weniger als zwei Buchstaben (`©`, `5.6`, Datumszeilen)
   bleiben per BM25 auffindbar, erhalten aber keinen Body-/Heading-Vektor. Ihr Mini-Embedding
   ist sonst zu fast jeder Query ähnlich und verdrängt per RRF den korrekten BM25-Treffer.
@@ -479,16 +484,17 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-report \
 
 ### Aktueller Stand 2026-11-01 (wichtig)
 
-> Der Dev-Index hat inzwischen **207 Dokumente / 35 836 Chunks**: 118
-> `spring-boot` (89 Reference, 28 How-to, 1 App-Properties-Appendix), 63
-> `spring-batch`, 24 IBM. Die Tabellen in diesem Abschnitt stammen aus Runde 4
+> Der Dev-Index hat inzwischen **205 Dokumente / 35 837 Chunks**: 118
+> `spring-boot` (89 Reference, 28 How-to auf `main`, 1 App-Properties-Appendix),
+> 63 `spring-batch`, 24 IBM. Die Tabellen in diesem Abschnitt stammen aus Runde 4
 > (2026-10-29, 178 Dokumente / 35 371 Chunks) und sind **historisch**.
 >
-> Aktuell gemessen: IBM 162 **0,981/0,865**, Spring 33 **1,000/0,795**,
+> Aktuell gemessen: IBM 162 **0,981/0,865**, Spring 33 **1,000/0,856**,
 > Spring Batch 22 **1,000/0,964**, Chunking 29 **1,000/0,899**, Deutsch 35
-> **0,971/0,694**. Ein A/B mit dem Code vor/nach dem Suchqualitäts-Review auf
-> demselben Index ist auf allen fünf Sets identisch; die Differenz zu den
-> Tabellen unten ist Korpuswachstum, kein Ranking-Regress.
+> **0,971/0,710**. Der reine Review-Code war auf allen fünf Sets identisch; die
+> Spring-Verbesserung kommt aus der Navigation-/Appendix-Penalty und der
+> Gold-Hygiene (`profile-specific-files`), nicht aus Ranking-Gewichten. Die
+> Differenz zu den Tabellen unten ist Korpuswachstum, kein Ranking-Regress.
 
 ### Messwerte Runde 4 (2026-10-29, historisch)
 
