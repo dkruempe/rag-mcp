@@ -524,10 +524,10 @@ class SearchServiceTest {
         when(((TermVocabulary) index).suggest(List.of("profle")))
                 .thenReturn(List.of("profile"));
         when(index.search(any(SearchRequest.class), any())).thenReturn(
-                new SearchOutcome(List.of(hit(811L, 42L, 1.0, "a profile passage")),
-                        1, "hybrid"),
+                new SearchOutcome(List.of(hit(811L, 42L, 1.0, "a passage about rows")),
+                        1, "keyword"),
                 new SearchOutcome(List.of(hit(812L, 42L, 1.0, "profiles passage")),
-                        1, "hybrid"));
+                        1, "keyword"));
         KbProperties properties = new KbProperties();
         properties.getSearch().setAutoCorrect(true);
         SearchService service = serviceWith(index, expander(), properties);
@@ -539,6 +539,94 @@ class SearchServiceTest {
         assertThat(captured.getAllValues().get(0).query()).isEqualTo("profle");
         assertThat(captured.getAllValues().get(1).query()).isEqualTo("profile");
         assertThat(result.expandedQuery()).isEqualTo("profile");
+    }
+
+    @Test
+    void acceptsACorrectionThatLiftsTheTermIntoTheTopHit() throws Exception {
+        SearchIndex index = mock(SearchIndex.class,
+                withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).knows("savepiont")).thenReturn(false);
+        when(((TermVocabulary) index).suggest(List.of("savepiont")))
+                .thenReturn(List.of("savepoint"));
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(hit(821L, 42L, 1.0, "rollback notes")), 1, "keyword"),
+                new SearchOutcome(List.of(hit(822L, 43L, 1.0, "SAVEPOINT releases locks.")),
+                        1, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("savepiont", 5, 0, null));
+
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+        assertThat(result.expandedQuery()).isEqualTo("savepoint");
+        assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(822L);
+    }
+
+    @Test
+    void rejectsACorrectionThatDoesNotChangeTheTopHit() throws Exception {
+        SearchIndex index = mock(SearchIndex.class,
+                withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).knows("savepiont")).thenReturn(false);
+        when(((TermVocabulary) index).suggest(List.of("savepiont")))
+                .thenReturn(List.of("savepoint"));
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(hit(831L, 42L, 1.0, "rollback notes")), 1, "keyword"),
+                new SearchOutcome(List.of(hit(832L, 43L, 1.0, "rollback notes")), 1, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("savepiont", 5, 0, null));
+
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+        assertThat(result.expandedQuery()).isEqualTo("savepiont");
+        assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(831L);
+    }
+
+    @Test
+    void doesNotTurnAnOffCorpusHelmQuestionIntoHelp() throws Exception {
+        SearchIndex index = mock(SearchIndex.class,
+                withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).suggest(anyList())).thenReturn(List.of("help"));
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(hit(841L, 42L, 1.0, "Kubernetes ingress routing")),
+                        1, "keyword"),
+                new SearchOutcome(List.of(hit(842L, 43L, 1.0, "Actuator endpoints")),
+                        1, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(
+                request("How do I configure a Kubernetes ingress with Helm?", 5, 0, null));
+
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+        assertThat(result.expandedQuery())
+                .isEqualTo("How do I configure a Kubernetes ingress with Helm?");
+        assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(841L);
+    }
+
+    @Test
+    void rejectsACorrectionThatLosesReachableMatches() throws Exception {
+        SearchIndex index = mock(SearchIndex.class,
+                withSettings().extraInterfaces(TermVocabulary.class));
+        when(((TermVocabulary) index).knows("savepiont")).thenReturn(false);
+        when(((TermVocabulary) index).suggest(List.of("savepiont")))
+                .thenReturn(List.of("savepoint"));
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(hit(851L, 42L, 1.0, "rollback notes")), 3, "keyword"),
+                new SearchOutcome(List.of(hit(852L, 43L, 1.0, "SAVEPOINT releases locks.")),
+                        1, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAutoCorrect(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(request("savepiont", 5, 0, null));
+
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+        assertThat(result.expandedQuery()).isEqualTo("savepiont");
+        assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(851L);
     }
 
     @Test

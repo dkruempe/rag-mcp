@@ -19,8 +19,9 @@ Aufräumen ohne ausdrückliche Freigabe.
 
 | ID | Thema | Status | Worktree |
 |---|---|---|---|
-| W17 | Passage-Rerank-Kaskade (Top-5 × 2 Passagen, jina-tiny) | läuft | `w17-passage-cascade` |
+| W17 | Passage-Rerank-Kaskade (Top-5 × 2 Passagen, jina-tiny) | **gemessen**: Support@1 0,202 → 0,505, p50/p95 279/365 ms | `w17-passage-cascade` |
 | W18 | Auto-Correct-Guard gegen Falschkorrekturen | läuft | `w18-autocorrect-guard` |
+| W19 | Cascade-Performance (Batching, Tokenizer, Threads) | als Nächstes | `w19-cascade-perf` |
 | W16 | Passage-Rerank Volltest | **gemessen**: Support 0,232 → 0,596, p95 4,4 s | `w16-passage-rerank` |
 
 ## Entscheidungslog

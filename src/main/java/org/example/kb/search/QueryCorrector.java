@@ -32,28 +32,43 @@ public final class QueryCorrector {
     }
 
     /**
+     * A rewritten query plus the replacement terms it introduced. The terms are
+     * lower-case, the same form the vocabulary uses, so callers can check
+     * whether a correction actually surfaced in a hit.
+     */
+    public record Correction(String query, Set<String> terms) {
+    }
+
+    /**
      * Rewrites every token that has exactly one best vocabulary candidate.
      * Returns empty when nothing would change, so callers do not retry the same
      * query twice.
      */
     public Optional<String> correct(String query) {
+        return correction(query).map(Correction::query);
+    }
+
+    /** Same rewrite as {@link #correct}, also reporting the replaced terms. */
+    public Optional<Correction> correction(String query) {
         if (query == null || query.isBlank()) {
             return Optional.empty();
         }
         Matcher matcher = TOKEN.matcher(query);
         StringBuilder corrected = new StringBuilder();
-        boolean changed = false;
+        Set<String> replacements = new LinkedHashSet<>();
         while (matcher.find()) {
             String token = matcher.group();
             String replacement = correctionFor(token);
             if (replacement != null) {
-                changed = true;
+                replacements.add(replacement);
             }
             matcher.appendReplacement(corrected, Matcher.quoteReplacement(
                     replacement == null ? token : replacement));
         }
         matcher.appendTail(corrected);
-        return changed ? Optional.of(corrected.toString()) : Optional.empty();
+        return replacements.isEmpty()
+                ? Optional.empty()
+                : Optional.of(new Correction(corrected.toString(), Set.copyOf(replacements)));
     }
 
     /**

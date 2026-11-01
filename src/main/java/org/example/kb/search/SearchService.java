@@ -131,16 +131,26 @@ public class SearchService {
         if (properties.getSearch().isAutoCorrect()
                 && IdentifierExtractor.extractQuery(request.query()).isEmpty()
                 && hasUnknownToken(request.query())) {
-            Optional<String> corrected = correct(request.query());
+            Optional<QueryCorrector.Correction> corrected = correct(request.query());
             if (corrected.isPresent()) {
-                log.info("Auto-corrected query to \"{}\"", corrected.get());
-                request = resolveAutoScope(new SearchRequest(corrected.get(), request.topK(),
+                SearchRequest correctedRequest = resolveAutoScope(new SearchRequest(
+                        corrected.get().query(), request.topK(),
                         request.mode(), request.product(), request.lang(), request.licenseTag(),
                         request.maxSnippetTokens(), request.offset(), request.version(),
                         request.expand()));
-                effective = expandedRequest(request);
-                german = ZeroHitDiagnosis.looksGerman(request.query());
-                outcome = retrieve(request, effective, german, start);
+                SearchRequest correctedEffective = expandedRequest(correctedRequest);
+                SearchOutcome correctedOutcome = retrieve(correctedRequest, correctedEffective,
+                        ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start);
+                if (correctionHelps(outcome, correctedOutcome, corrected.get().terms())) {
+                    log.info("Auto-corrected query to \"{}\"", corrected.get().query());
+                    request = correctedRequest;
+                    effective = correctedEffective;
+                    german = ZeroHitDiagnosis.looksGerman(request.query());
+                    outcome = correctedOutcome;
+                } else {
+                    log.info("Rejected auto-correction to \"{}\": top hit did not improve",
+                            corrected.get().query());
+                }
             }
         }
         String expanded = effective.query();
@@ -345,11 +355,46 @@ public class SearchService {
      * Spelling correction needs a vocabulary. Alternative indexes and test
      * doubles that only implement {@link SearchIndex} simply get no suggestion.
      */
-    private Optional<String> correct(String query) {
+    private Optional<QueryCorrector.Correction> correct(String query) {
         if (!(index instanceof TermVocabulary vocabulary)) {
             return Optional.empty();
         }
-        return new QueryCorrector(vocabulary).correct(query);
+        return new QueryCorrector(vocabulary).correction(query);
+    }
+
+    /**
+     * A correction is only taken when it demonstrably helps: every replaced term
+     * must appear in the corrected top hit's title, heading or snippet, none of
+     * them may already appear in the original top hit, and the corrected query
+     * must not lose reachable matches. Without this, a small vocabulary turns
+     * off-corpus words into plausible ones (Helm to help, Rust to rus).
+     */
+    private static boolean correctionHelps(SearchOutcome original, SearchOutcome corrected,
+            Set<String> terms) {
+        if (terms.isEmpty() || corrected.totalMatches() < original.totalMatches()) {
+            return false;
+        }
+        SearchHit correctedTop = corrected.hits().isEmpty() ? null : corrected.hits().get(0);
+        if (correctedTop == null) {
+            return false;
+        }
+        String correctedText = hitText(correctedTop);
+        SearchHit originalTop = original.hits().isEmpty() ? null : original.hits().get(0);
+        String originalText = originalTop == null ? "" : hitText(originalTop);
+        for (String term : terms) {
+            if (!correctedText.contains(term) || originalText.contains(term)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Lower-case title, heading path and snippet: the evidence a reader sees first. */
+    private static String hitText(SearchHit hit) {
+        return String.join(" ",
+                hit.title() == null ? "" : hit.title(),
+                hit.headingPath() == null ? "" : hit.headingPath(),
+                hit.snippet() == null ? "" : hit.snippet()).toLowerCase(Locale.ROOT);
     }
 
     private boolean hasUnknownToken(String query) {

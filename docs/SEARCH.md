@@ -299,7 +299,10 @@ her; `query_log.product` zeigt das effektive Produkt.
 Suche, ob ein Inhaltstoken im Indexvokabular fehlt (Titel, Heading oder Body). Fehlt eines
 und enthält die Query keinen technischen Identifier, wird genau eine eindeutige Korrektur
 versucht und einmal neu gesucht. Die korrigierte Query steht in `expanded_query`. Der
-Default ist `false`.
+Default ist `false`. Übernommen wird die Korrektur nur, wenn jeder Korrekturterm im Top-1
+des korrigierten Laufs (Titel, Heading oder Snippet) auftaucht, im Top-1 des Originallaufs
+fehlt und die Zahl erreichbarer Treffer nicht sinkt. Sonst bleibt es beim Original: Query,
+Ranking und `expanded_query` ändern sich nicht.
 
 ## MCP-Vertrag
 

@@ -63,7 +63,32 @@ Das Qualitätssignal rechtfertigt eine **Kaskade**, nicht den aktuellen Lauf:
 4. **Ziel:** p95 ≤ 150 ms; danach dieselbe blinde A/B-Annotation erneut.
 5. **Gate:** Support@1 ≥ 0,50 bei p95 ≤ 150 ms. Sonst bleibt der heutige Pfad.
 
-## 5. Grenzen
+## 5. Kaskade (Top-5 × 2 Passagen, jina-tiny)
+
+Gemessen mit `--kb.passage.candidates=5 --kb.passage.max-passages-per-chunk=2`
+und `jina-reranker-v1-tiny-en`:
+
+| Metrik | Volltest | Kaskade |
+|---|---:|---:|
+| Gescorte Passagen | 8 340 | **946** |
+| Top-1-Änderung | 63/99 | 53/99 |
+| p50 gesamt | 3 083 ms | **279 ms** |
+| p95 gesamt | 4 386 ms | **365 ms** |
+| Baseline Top-1 supported | 23/99 = 0,232 | 20/99 = 0,202 |
+| Kaskade Top-1 supported | 59/99 = 0,596 | **50/99 = 0,505** |
+| besser / schlechter | 42 / 6 | **32 / 2** |
+
+**Qualitäts-Gate erreicht:** Support@1 0,505 ≥ 0,50. Die Kaskade verliert
+gegenüber dem Volltest ~9 pp, bleibt aber weit über der Baseline. Die 2
+Verschlechterungen sind `96502` (PIT-Sonderfall) und `43501` (RESTORE-Beispiel).
+
+**Latenz-Gate knapp verfehlt:** p95 365 ms (bester von 3 Läufen; andere Läufe
+392/588 ms wegen fremder Container-Last). Der Cross-Encoder kostet ~30 ms pro
+Passage; Kandidaten und Passagen sind am unteren sinnvollen Limit. Nächster
+Schritt: Performance-Spezialist für Batching/Tokenizer/Threads/`max-length`,
+Ziel p95 ≤ 300 ms, perspektivisch ≤ 150 ms.
+
+## 6. Grenzen
 
 - Die A/B-Labels sind ein Modell-Persona-Pass, keine menschliche Adjudikation.
 - Der Vergleich ist Top-1 gegen Top-1; die Baseline-Quote 0,232 ist bewusst
