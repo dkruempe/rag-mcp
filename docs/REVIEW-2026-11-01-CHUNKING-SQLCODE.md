@@ -13,9 +13,9 @@ umgesetzt, P0 ist damit entbehrlich, P2 bleibt optional. Der Corpus-Audit ist
 nach dem Re-Ingest grün (§9). Offen sind C1, C7, C8 (Rest), C9 und der
 Code-Erreichbarkeits-A/B.
 Die Review-Artefakte sind per Cherry-Pick als `133202a` übernommen.
-`SqlCodeEntryChunkingRegressionTest` ist grün; `CorpusCatalogChunkingAuditTest`
-ist gegen den alten Index erwartungsgemäß noch rot (532/498) bis zum
-Re-Ingest. Details und Messwerte: §9.
+`SqlCodeEntryChunkingRegressionTest` ist grün; der opt-in
+`CorpusCatalogChunkingAuditTest` ist nach dem Re-Ingest ebenfalls grün.
+Details und Messwerte: §9.
 
 ## 1. Ausgangsbeobachtung
 

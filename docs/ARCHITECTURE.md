@@ -71,9 +71,13 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   Überlauf-Chunk wiederholt den Titel als Breadcrumb (sektionslokal). Steht der Titel noch
   allein, bleibt der erste Body-Teil auch bei leichtem Budget-Überlauf bei ihm, damit kein
   titel-only Chunk entsteht; Entry-Chunks werden außerdem nie in benachbarte Prosa
-  gemerged. End-Headings wie `Related reference`/`Related links` setzen den Breadcrumb
-  zurück, damit spätere Prosa den Titel nicht erbt. Eine atomare IBM-Tabelle bleibt
-  weiterhin ein eigener Chunk; ist sie der erste Body-Block, entfällt der Breadcrumb. Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
+  gemerged. Nur ein Caps-Heading **unmittelbar** nach dem Titel gilt als umbrochene
+  Titelzeile; `SQLSTATE`/`SQLCODE` und andere Body-Labels bleiben im Body. Eine sehr
+  kurze, headerlose Tabelle (≤ 12 Tokens, ≤ 3 Zeilen) innerhalb eines Eintrags ist ein
+  Keyword-Listen-Fragment und bleibt in der Entry-Prosa; echte IBM-Tabellen bleiben
+  atomar. End-Headings wie `Related reference`/`Related links` setzen den Breadcrumb
+  zurück, damit spätere Prosa den Titel nicht erbt. Für IBM-Produkte verwirft
+  `kb.ingest.drop-boilerplate` (Default an) vorher
   Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography und TOC-artige
   Abschnitte; in Phase 1 sanken die Chunks dadurch von 30 382 auf 28 613, ohne die
   IBM-160-Messung zu verändern. Nach dem Parser-Fix-Re-Ingest sind es **27 497
@@ -89,8 +93,10 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   er ≥ 25 % Großbuchstaben. Über Seiten-/Spaltenumbrüche laufende Caps-Titelzeilen werden
   zusammengeführt. Echte Tabellenblöcke werden zuerst erkannt; bei zweizelligen fetten
   Codetabellen verhindert ein eigener Guard die Entry-Erkennung. Danach greift die
-  Entry-Erkennung vor der Bold-Body-Heuristik. Der Titel bleibt ein Block, damit
-  Titel und Erklärung nicht getrennt werden. Zweispaltige Seiten erkennt er an einer wiederkehrenden mittigen
+  Entry-Erkennung vor der Bold-Body-Heuristik. Laufende IBM-Footer der Form
+  `<page> <title> (Last updated: YYYY-MM-DD)` entfernt der `PdfDocumentParser`
+  als Seitenfurniture. Der Titel bleibt ein Block, damit Titel und Erklärung
+  nicht getrennt werden. Zweispaltige Seiten erkennt er an einer wiederkehrenden mittigen
   Zeilenkante und liest sie spaltenweise (links vollständig, dann rechts), damit
   SQLCODE-Kataloge nicht zeilenweise verschränkt werden. `kb.ingest.pdf-layout=true`
   ist seit `5a0169a` Default. `NormBlock.Heading`

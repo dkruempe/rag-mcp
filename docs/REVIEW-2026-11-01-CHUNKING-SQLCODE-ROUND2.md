@@ -6,12 +6,10 @@
 Doku und einen roten Regressionstest (`363b8f0`).
 **Bezug:** [REVIEW-2026-11-01-CHUNKING-SQLCODE.md](REVIEW-2026-11-01-CHUNKING-SQLCODE.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md).
-**Status:** Fix wirkt. Kernbefunde C2–C5 behoben, C1/C7/C8 (Rest)/C9 offen.
-**Zwei neue Befunde:** F1 (mittel) — Body-Labels wie `SQLSTATE` werden an
-Entry-Titel geklebt (§4); F2 (mittel) — die Keyword-Liste von `-457` zerfällt
-in drei unverknüpfte Chunks (§8). F2 ist als **roter Test** fixiert:
-`mvn test` ist deshalb aktuell rot (1 Test, 2 Failures), bis der F2-Fix
-landet.
+**Status (Nachtrag 2026-11-01):** F1, F2 und C7 sind behoben und
+re-ingested. `mvn test` ist wieder grün (1034/0/5), der Index-Audit ist 0/0.
+C1/C8 (Rest)/C9 bleiben offen. Der ursprüngliche Reviewstand (F2 roter Test)
+bleibt unten als Befund erhalten; der Fix steht in §9.
 
 ## 1. Ergebnis in einem Satz
 
@@ -340,3 +338,55 @@ mvn -B -ntp test
 mvn -B -ntp -Dtest='CorpusCatalogChunkingAuditTest,CorpusCatalogChunkingAuditRulesTest' \
   -Dkb.audit.corpus=true test
 ```
+
+
+## 9. Nachtrag: F1, F2 und C7 behoben (2026-11-01)
+
+**F1 — Body-Labels am Titel.** Der Chunker merged nur noch ein Caps-Heading
+**unmittelbar** nach dem `CatalogEntry` als Titel-Fortsetzung. Body-Blöcke
+setzen den Titel-Merge-Zustand zurück; `SQLSTATE`/`SQLCODE` werden als
+Body-Zeile ausgegeben. Regressionstest:
+`StructureAwareChunkerTest.keepsABodyLabelOutOfTheCatalogueTitle`.
+Messung Doc 113: Entry-Heading-Pfade, die auf `SQLSTATE` enden: **0** (vorher
+811 SQLSTATE-Merges); die verbleibenden Treffer sind echte Titel wie
+`-056 AN SQLSTATE OR SQLCODE VARIABLE …`.
+
+**F2 — Keyword-Liste `-457`.** Eine sehr kurze, headerlose Tabelle
+(≤ 12 Tokens, ≤ 3 Zeilen) innerhalb eines `CatalogEntry` ist ein
+Keyword-Listen-Fragment und wird in den Entry-Prosa-Fluss gefaltet. Die
+echten IBM-Tabellen bleiben `TABLE` (Doc 113: 8 Tabellen, darunter `-473`).
+Regressionstest: `SqlCodeEntryChunkingRegressionTest` (+ Tabellen-Gegenprobe)
+sowie `StructureAwareChunkerTest.foldsAShortKeywordTableFragmentIntoTheEntryBody`.
+Der `-457`-Eintrag ist jetzt **ein** Prosa-Chunk mit Intro, Liste und Tail.
+
+**C7 — Running-Footer.** `PdfDocumentParser` entfernt Zeilen der Form
+`<page> <title> (Last updated: YYYY-MM-DD)` im Layout-Pfad. Test:
+`PdfDocumentParserTest.removesLastUpdatedRunningFooterInLayoutMode`.
+Doc 113: **0** Chunks mit Footer (vorher 681).
+
+### Re-Ingest und Abnahme
+
+```text
+source=ibm-zos fullRescan=true
+candidates=5 changed=5 failed=0 skipped=0
+Job COMPLETED
+```
+
+| Prüfung | Ergebnis |
+|---|---|
+| `mvn -B -ntp test` | **1034 Tests, 0 Failures, 5 skipped** |
+| `CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true` | **grün**, 0/0 |
+| Doctor | READY, 35 595 Chunks, Doc 113 **2 969** (vorher 2 989), Coverage 1,0, orphaned 0 |
+| Eval IBM 162 | **0.981 / 0.871**, strict **0.963 / 0.857**, p95 89 ms |
+| Eval Chunking 29 | **1.000 / 0.899**, p95 119–185 ms (3 von 4 Läufen ≤ 150 ms) |
+| Index-Smoke `-457` | Liste + Tail anchored, `anchored=1/1` |
+| Index-Smoke `-917`/`-913`/`-803` | jeweils Titel + Body im selben Chunk |
+| Footer im Index | **0** |
+
+Die IBM-Recall-Abweichung zur 0,988-Baseline bleibt bestehen (zwei deutsche
+Misses in unveränderten CICS-/COBOL-Dokumenten); MRR und strict MRR liegen
+über Baseline. Der MCP-HTTP-Server war lokal nicht erreichbar; der
+Docker-Deploy bleibt offen. Der lokale Index-Smoke ist grün.
+
+**Commits:** `9f05f40` (F1/F2/C7), `089f509` (keine titel-only Tails),
+`ec1b301` (ragged Keyword-Tabelle in Prosa falten).
