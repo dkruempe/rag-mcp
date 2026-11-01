@@ -1,0 +1,209 @@
+# Review Runde 2 — SQL-Code-Chunking nach dem Fix, 2026-11-01
+
+**Scope:** Verifikation des Fixes `a573b8e` (Parser/Chunker) und `ceff266`
+(Doku/Eval) gegen den neu ingestierten lokalen Index. Kein neuer Code außer
+dieser Doku.
+**Bezug:** [REVIEW-2026-11-01-CHUNKING-SQLCODE.md](REVIEW-2026-11-01-CHUNKING-SQLCODE.md) ·
+[ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md).
+**Status:** Fix wirkt. Kernbefunde C2–C5 behoben, C1/C7/C8 (Rest)/C9 offen.
+**Ein neuer Befund F1** (mittel): der Chunker klebt Body-Labels wie `SQLSTATE`
+an Entry-Titel. Details §4.
+
+## 1. Ergebnis in einem Satz
+
+Die 532 Title-only-Chunks und 498 orphan codes sind auf **0/0**; der
+`-917`- und der `-913`-Eintrag liegen mit Body im selben Chunk; alle 204
+übrigen Dokumente sind chunkzahl-identisch; Suite 1031/0/5 grün. Der Fix ist
+inhaltlich tragfähig, hat aber einen ungetesteten Heading-Merge-Nebeneffekt.
+
+## 2. Verifikation (eigene Läufe, 2026-11-01)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `mvn -B -ntp test` | **1031 Tests, 0 Failures, 0 Errors, 5 Skipped**, BUILD SUCCESS (1:20 min) |
+| `mvn -B -ntp -Dtest='CorpusCatalogChunkingAuditTest,CorpusCatalogChunkingAuditRulesTest' -Dkb.audit.corpus=true test` | **7/7 grün** (Audit 3,0 s; Regeln 0,03 s) |
+| `CorpusCatalogChunkingAuditTest` ohne Property | skipped (opt-in, wie AGENTS.md) |
+| Lokaler Index `data/lucene` | **205 Docs, 35 615 Chunks** (vorher 35 926); Doc 113 **2 989** (vorher 3 300) |
+| Title-only / orphan (Audit-Regel) | **0 / 0** |
+| Doc 113 Token-Verteilung | p50 314, p95 345, max 493; **9/2 989** > 350 Tokens |
+| `-917` (Keyword) im Index | Chunk Ord. **696**, 134 Tokens: Titel + vollständiger Body |
+| `-913` im Index | Chunk Ord. **695**, 382 Tokens: Titel + Body; kein TABLE-Fragment mehr |
+| `-803` im Index | Ord. **634–636**: drei Breadcrumb-Teile, jeweils Titel + eigener Body-Abschnitt |
+| Eval-Gates (Log `data/logs/kb.log`, 13:48–13:49) | 29 Fragen **1.000/0.899**, p95 111 ms; 162 Fragen **0.981/0.861**, p95 86/89 ms |
+| Doctor (Log/Review §9) | READY, `embedding_coverage_ratio=1.0`, `orphaned_embeddings=0` |
+
+**Nicht neu ausgeführt:** Eval/Doctor-CLI. `serve` hält den `$KB_HOME`-Lock;
+die Zahlen stammen aus dem protokollierten Lauf des Fix-Agenten. Die
+strict-Werte (`0.963/0.848`) sind nur aus der Review-Doku übernommen, nicht
+separat im Log verifiziert.
+
+**MCP/Docker:** Der laufende MCP-Server liefert noch den alten Index
+(`kb_health`: 35 926 Chunks, `indexed_at` 06:47; Suche `-917` → alter Chunk
+492567). Das ist der angekündigte ausstehende Docker-Deploy, **kein
+Code-Befund**. Nach dem Deploy müssen `kb_health` und `-917`/`-803` gegen
+35 615 Chunks geprüft werden.
+
+## 3. Messung vorher/nachher
+
+Pre-Fix: alter Index bzw. alter Parser/Chunker im Review-Worktree
+(`3cfbeab`), Doc 113, gleiche Defaults (`pdf-layout=true`, 350 Tokens).
+Post-Fix: neuer Live-Index bzw. neuer Parser/Chunker.
+
+| Metrik (Doc 113) | vorher | nachher |
+|---|---:|---:|
+| Chunks | 3 300 | **2 989** |
+| Title-only-Chunks (Audit) | 532 | **0** |
+| Orphan codes | 498 | **0** |
+| p50 / p95 / max Tokens | 311 / 345 / 493 | 314 / 345 / 493 |
+| Chunks > 350 Tokens | 6 | 9 |
+| Chunks mit ≥ 2 Titelzeilen | 44 | **11** |
+| Chunks mit Running-Footer | 681 | **681** |
+| Doppelte Body-Sätze (≥ 80 Zeichen) | 726 | **673** |
+
+Interpretation:
+
+- **Budget:** keine Regression. Die 9 Überschreitungen sind der bewusste
+  „Titel behält ersten Body-Teil“-Fall; max 493 Tokens war schon vorher
+  identisch (atomare Blöcke).
+- **Duplikate:** 673 statt 726 doppelte Body-Sätze; die Top-Treffer sind
+  Quelltext-Boilerplate („For information about identifying and reporting the
+  problem …“ ×1468, Diagnose-Checklisten), keine Vervielfachung durch
+  Breadcrumbs. Breadcrumbs wiederholen nur den Titel.
+- **Footer:** 681 Chunks mit `Db2 12 for z/OS: Codes (Last updated …)` —
+  unverändert und damit **kein Fix-Regress**, aber C7 bleibt real.
+
+**Andere Dokumente unverändert.** Stichprobe der Per-Doc-Chunkzahlen
+(alt → neu): CICS 90–97 `1797/426/550/1286/906/629/838/1104` unverändert;
+COBOL `1405/2276`; Db2 `957/4065/1948/555/1159/1656/892/170/4655`;
+z/OS `191/990/1254/1225`; nur Doc 113 `3300 → 2989`. Die Gesamtdifferenz
+−311 entspricht exakt Doc 113; Spring (1 692) und alle übrigen 204 Dokumente
+sind chunkzahl-identisch.
+
+## 4. Neuer Befund F1 (mittel) — Body-Labels werden an Entry-Titel geklebt
+
+**Beobachtung.** Der Chunker merged `NormBlock.Heading`-Blöcke in den zuletzt
+gesehenen `CatalogEntry`-Titel, solange kein `Related …`-Heading den Zustand
+zurücksetzt. Dadurch enthält der Anker vieler Einträge das Body-Label
+`SQLSTATE`:
+
+```text
+ord=696  -917 BIND PACKAGE FAILED SQLSTATE An error has occurred which prevents …
+ord=695  -913 UNSUCCESSFUL EXECUTION … RESOURCE NAME resource-name SQLSTATE
+```
+
+**Messung.** Parser+Chunker über Doc 113, Zählung der tatsächlich
+stattfindenden Merges:
+
+| Kennzahl | Wert |
+|---|---:|
+| Heading-Merges in Entry-Titel | **913** |
+| davon mit mindestens einem Block zwischen Titel und Heading | **905** |
+| verschiedene gemergte Heading-Texte | 98 |
+| häufigster Text | `SQLSTATE` (**811×**) |
+| weitere | `SQLSTATE:` (2), `Values SQLSTATE` (2), `INDEX`, `ROW PERMISSION`, `TABLE`, `BIND PACKAGE command`, `ALTER INDEX ADD COLUMN`, … |
+
+`SQLSTATE` ist kein umbrochener Titel, sondern die Überschrift vor dem
+SQLSTATE-Wert. Der Merge ist also in mindestens 811 Fällen semantisch falsch.
+
+**Ursache.** `StructureAwareChunker.java`:
+
+- `activeTitleIndex` wird beim `CatalogEntry` gesetzt (`:138`, `:172-174`),
+- bei `Related reference/links` zurückgesetzt (`:144-152`),
+- aber **nicht** zurückgesetzt, wenn dazwischen Body-Blöcke kommen.
+- Jedes spätere `NormBlock.Heading` mit Caps-Anteil ≥ 0,6 wird in den Titel
+  gemerged (`:154-158`), unabhängig von Abstand oder Body dazwischen.
+
+Der Parser liefert `SQLSTATE` als `HEADING` (fett, caps). Der Chunker hätte
+den Text als Body-Label in den Fluss geben müssen; stattdessen landet er im
+Titel, und der Titel-Anker ist nicht mehr der Katalogtitel.
+
+**Wirkung.**
+
+- Titel-/Breadcrumb-Text und Heading-Rerank sehen `SQLSTATE` als Teil des
+  Eintrags; 811 Einträge teilen dieses zusätzliche Token.
+- Body-Überschriften werden aus dem Body-Fluss entfernt und in den Titel
+  verschoben. Kein Textverlust, aber falsche Struktur.
+- Exakte Code-Suche (`-917`, `-803`) bleibt funktionsfähig, weil der Code am
+  Titel-Anfang steht; der Audit bleibt 0/0. Deshalb **mittel**, nicht hoch.
+- Betroffen ist nur Doc 113, weil `CATALOG_ENTRY` nur dort entsteht.
+
+**Empfehlung.**
+
+1. `activeTitleIndex` nach dem ersten Body-Block zurücksetzen; nur ein
+   **unmittelbar** folgendes Heading (Abstand 0) als Titel-Fortsetzung
+   mergen. Seiten-/Spaltenumbrüche gehören in den Parser
+   (`mergePageBreakCatalogTitle`), nicht in den Chunker.
+2. Alternativ Labels wie `SQLSTATE`/`SQLCODE` als Body-Zeile emittieren statt
+   in den Titel zu mergen.
+3. Regressionstest: `CatalogEntry("-917 …")` → `Prose("Body …")` →
+   `Heading("SQLSTATE")` darf den Titel nicht verändern; der Text muss im
+   Body-Chunk bleiben. Ein Test dafür fehlt heute (kein `SQLSTATE`-Fall in
+   `StructureAwareChunkerTest`).
+
+## 5. Restbefunde aus Runde 1
+
+| ID | Status | Beleg / Wirkung |
+|---|---|---|
+| C1 | **offen** | Doc 113 bleibt eine Outline-Sektion (Chapter 2); Chunk 696 hat `section_ordinal=13`, `heading_path` endet bei „Chapter 2. Error (−) SQL codes“. Zitate/Heading-Rerank sind nicht eintragsgenau; P2 optional. |
+| C2 | **behoben** | 532 → 0 Title-only-Chunks; mehrzeilige Titel sind ein `CATALOG_ENTRY`-Block. |
+| C3 | **behoben, Grenze** | Einzeilige Titel mit ≥ 25 % Caps werden erkannt; reine Sentence-Case-Einzeiler bleiben Prosa (bewusste Grenze, im Korpus nicht beobachtet). |
+| C4 | **behoben** | Entry startet Chunk, Body bleibt, Breadcrumb bei Überlauf; 154 Codes über mehrere Chunks, 11 statt 44 Mehrfachtitel. |
+| C5 | **behoben für Prosa** | `-917`/`-913`/`-803` tragen Code + Body; atomare Tabellen/übergroße Blöcke bleiben Ausnahme. |
+| C6 | **unverändert** | `heading-context=false`; Body-Vektoren ohne Heading-Pfad. Durch den Titel im Body weniger kritisch. |
+| C7 | **offen** | 681/2 989 Chunks mit Running-Footer (vorher 681). Doc-Titel/Seitenzahl konkurriert mit Suchbegriffen; eigener Fix (Footer-Band) + Test empfohlen. |
+| C8 | **teilweise** | `Related …` setzt den Breadcrumb zurück; Link-Texte bleiben im Prosa-Fluss und teilen das Budget (Rest offen). |
+| C9 | **offen** | Answerability misst Termabdeckung im Einzel-Chunk, nicht Identifier-Erreichbarkeit; codegenauer A/B fehlt. |
+| F1 | **neu, mittel** | siehe §4. |
+
+**Doku-Hygiene:** Der Status-Absatz der Runde-1-Doku
+(`docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md:9-15`) sagt zuerst „Corpus-Audit
+nach Re-Ingest grün“ und danach „ist gegen den alten Index noch rot
+(532/498) bis zum Re-Ingest“. Der zweite Satz ist überholt und sollte
+gelöscht werden; §9 ist korrekt.
+
+## 6. Regressionsprüfung
+
+- **Andere Dokumente:** keine Chunkzahl-Änderung außer Doc 113 (§3).
+- **Chunk-Kinds Doc 113:** prose 2 970, table 9, list 10; keine
+  `CATALOG_ENTRY`-Kinds im Index (Chunker mappt auf PROSE).
+- **Metadaten:** 0 Chunks ohne `page_from/page_to`; die geprüften Chunks
+  liegen auf Seiten 221–241.
+- **Breadcrumbs:** `-803` und `-159` geprüft; drei Teile, jeweils Titel +
+  eigener Body-Abschnitt, kein doppelter Body.
+- **Mittige Titel:** 11 Chunks mit ≥ 2 Titelzeilen; Stichproben mittiger
+  Titelzeilen sind Cross-Reference-/Reason-Code-Listen (z. B. `-904` im
+  `-923`-Umfeld), keine verpassten Katalogeinträge.
+- **Embeddings:** Health/Doctor laut Log 100 % Coverage; der Re-Ingest hat
+  laut §9 1 337 verwaiste Cache-Zeilen gepruned.
+
+## 7. Empfehlung
+
+1. **F1 beheben** (Reset nach Body-Block bzw. Label in den Body) und mit
+   einem Chunker-Test absichern. Nur Doc 113 betroffen; ein Re-Ingest von
+   `ibm-zos` genügt.
+2. **C7** angehen: Running-Footer im Layout-Parser zuverlässig entfernen
+   (681 Chunks) und mit einem Seiten-/Chunk-Test absichern.
+3. Runde-1-Statusabsatz bereinigen (Doku-Hygiene).
+4. Danach Docker deployen und MCP-Smoke: `-917`, `-803`, `-913` müssen je
+   einen Chunk mit Titel+Body liefern; `kb_health` muss 35 615 Chunks und
+   `indexed_at` nach dem Re-Ingest zeigen.
+5. Optional: C1/P2 (Entry-Sektionen) und codegenauer A/B (C9).
+
+## Anhang: Messmethode und Befehle
+
+- Index: `DirectoryReader` + `MultiBits.getLiveDocs` auf `data/lucene`,
+  StoredFields `doc_id_s`, `ord`, `chunk_kind`, `body`, `section_ordinal`,
+  `page_from/page_to`. Keine Schreiboperation.
+- Token: `TokenCounter`-Regel (Nicht-Whitespace-Zeichen / 4); die frühere
+  `body.length()/4`-Schätzung überschätzt und wurde hier nicht verwendet.
+- Pre-Fix-Vergleich: Parser/Chunker aus dem Review-Worktree `3cfbeab`
+  (gleiche Defaults) auf `data/ibm/zos/db2z_12_codesbook.pdf`.
+- Titel-Merge-Zählung: `NormDoc`-Blöcke je Sektion; `activeTitleIndex`-Logik
+  nachgebildet (`CatalogEntry` setzt, `Related`/Body setzt nicht zurück,
+  Caps-Heading merged).
+
+```bash
+mvn -B -ntp test
+mvn -B -ntp -Dtest='CorpusCatalogChunkingAuditTest,CorpusCatalogChunkingAuditRulesTest' \
+  -Dkb.audit.corpus=true test
+```
