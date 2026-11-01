@@ -50,7 +50,18 @@ after reading the evidence; empty rows are excluded from kappa, not counted as 0
 1. Open `data/eval/pi-label-sheet.csv` (99 rows, shuffled).
 2. Fill `supported` with `1` or `0`. Do not look at `answerable_mixed` - it is
    not in the sheet on purpose.
-3. Run:
+3. Re-run the same query ids against a changed index before annotating again:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-sample \
+  --kb.eval.pi-queries=data/eval/pi-label-sheet.csv \
+  --kb.eval.pi-out=data/eval/pi-sample-post.csv
+```
+
+   The new CSV keeps the same columns and the same ids; `supported` is empty
+   again. Compare the `top5` titles with the old `top5_titles` to see how much
+   the evidence moved, and re-label only what changed.
+4. Run:
 
 ```bash
 scripts/pi-kappa.py data/eval/pi-label-sheet.csv data/eval/pi-labels-llm.csv

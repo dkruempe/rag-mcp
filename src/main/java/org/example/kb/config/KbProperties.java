@@ -1229,6 +1229,12 @@ public class KbProperties {
         /** Phase 1: sampled queries for the pi estimate (0 disables the mode). */
         private int piSamples = 500;
         private long piSeed = 42L;
+        /**
+         * Optional fixed query list for {@code pi-sample}: CSV with at least
+         * {@code id,query} and an optional {@code mode}. Empty keeps the
+         * uniform sample from the query log.
+         */
+        private String piQueries;
         private String piOut;
         /** Annotated pi-sample CSV for {@code --kb.mode=pi-report}. */
         private String piLabels;
@@ -1307,6 +1313,14 @@ public class KbProperties {
 
         public void setPiSeed(long piSeed) {
             this.piSeed = piSeed;
+        }
+
+        public String getPiQueries() {
+            return piQueries;
+        }
+
+        public void setPiQueries(String piQueries) {
+            this.piQueries = piQueries;
         }
 
         public String getPiOut() {

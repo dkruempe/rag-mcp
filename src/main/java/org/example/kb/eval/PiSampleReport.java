@@ -230,7 +230,7 @@ public final class PiSampleReport {
         return fields.get(index);
     }
 
-    private static List<List<String>> splitRecords(String text, String source) {
+    static List<List<String>> splitRecords(String text, String source) {
         List<List<String>> records = new ArrayList<>();
         List<String> fields = new ArrayList<>();
         StringBuilder field = new StringBuilder();

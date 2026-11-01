@@ -50,33 +50,127 @@ public class PiSampler {
     }
 
     public Report run(int samples, long seed) throws IOException {
-        List<QueryLogRepository.QueryLogRow> rows = queryLog.sample(samples, seed);
-        List<Sample> out = new ArrayList<>(rows.size());
-        for (QueryLogRepository.QueryLogRow row : rows) {
-            SearchRequest request = new SearchRequest(row.queryText(), 10, row.mode(),
-                    null, null, null, 300);
-            SearchService.SearchExplanation explanation = searchService.explain(request);
-            SearchResult result = explanation.result();
-            SearchHit top = result.hits().isEmpty() ? null : result.hits().get(0);
-            boolean answerable = explanation.mixed() != null
-                    ? explanation.mixed().answerable()
-                    : result.answerable();
-            out.add(new Sample(row.id(), row.queryText(), row.mode(), result.mode(),
-                    top == null ? null : top.docId(),
-                    top == null ? null : top.title(),
-                    top == null ? null : top.headingPath(),
-                    top5(result.hits()),
-                    top == null ? null : top.product(),
-                    result.hits().size(), answerable, result.confidence(),
-                    top == null ? null : top.snippet()));
-        }
+        String queryFile = properties.getEval().getPiQueries();
+        boolean fromLog = queryFile == null || queryFile.isBlank();
+        List<Sample> out = fromLog ? sampleLog(samples, seed) : rescore(Path.of(queryFile));
         Path csv = outputPath();
         Files.createDirectories(csv.getParent());
         Files.writeString(csv, renderCsv(out));
         Report report = summarize(out, seed);
-        Files.writeString(csv.resolveSibling("pi-sample.md"), renderMarkdown(report));
+        if (fromLog) {
+            // The summary describes the uniform log sample; a fixed query list
+            // only refreshes evidence and must not overwrite that summary.
+            Files.writeString(csv.resolveSibling("pi-sample.md"), renderMarkdown(report));
+        }
         log.info("pi-sample: {} queries written to {}", out.size(), csv);
         return report;
+    }
+
+    /** Uniform sample from the query log (the historical behaviour). */
+    private List<Sample> sampleLog(int samples, long seed) {
+        List<QueryLogRepository.QueryLogRow> rows = queryLog.sample(samples, seed);
+        List<Sample> out = new ArrayList<>(rows.size());
+        for (QueryLogRepository.QueryLogRow row : rows) {
+            out.add(search(row.id(), row.queryText(), row.mode()));
+        }
+        return out;
+    }
+
+    /** Fixed query list: re-run every row against the current index. */
+    private List<Sample> rescore(Path file) throws IOException {
+        String source = file.toAbsolutePath().normalize().toString();
+        List<QueryRow> rows = parseQueries(Files.readString(file), source);
+        List<Sample> out = new ArrayList<>(rows.size());
+        for (QueryRow row : rows) {
+            String mode = row.mode() == null ? properties.getEval().getMode() : row.mode();
+            out.add(search(row.id(), row.query(), mode));
+        }
+        log.info("pi-sample: rescored {} fixed queries from {}", out.size(), source);
+        return out;
+    }
+
+    private Sample search(long id, String query, String requestedMode) {
+        SearchRequest request = new SearchRequest(query, 10, requestedMode,
+                null, null, null, 300);
+        SearchService.SearchExplanation explanation = searchService.explain(request);
+        SearchResult result = explanation.result();
+        SearchHit top = result.hits().isEmpty() ? null : result.hits().get(0);
+        boolean answerable = explanation.mixed() != null
+                ? explanation.mixed().answerable()
+                : result.answerable();
+        return new Sample(id, query, requestedMode, result.mode(),
+                top == null ? null : top.docId(),
+                top == null ? null : top.title(),
+                top == null ? null : top.headingPath(),
+                top5(result.hits()),
+                top == null ? null : top.product(),
+                result.hits().size(), answerable, result.confidence(),
+                top == null ? null : top.snippet());
+    }
+
+    /** One fixed query row from {@code kb.eval.pi-queries}. */
+    record QueryRow(long id, String query, String mode) {
+    }
+
+    /**
+     * Header-based CSV reading: columns are looked up by name, quoted fields may
+     * contain commas, doubled quotes and line breaks, and a UTF-8 BOM plus CRLF
+     * endings are tolerated. {@code id} and {@code query} are required,
+     * {@code mode} is optional.
+     */
+    static List<QueryRow> parseQueries(String content, String source) {
+        String text = content.startsWith("\uFEFF") ? content.substring(1) : content;
+        text = text.replace("\r\n", "\n");
+        List<List<String>> records = PiSampleReport.splitRecords(text, source);
+        if (records.isEmpty()) {
+            throw new IllegalArgumentException(source + ": empty CSV, header line is missing");
+        }
+        List<String> header = new ArrayList<>(records.get(0).size());
+        for (String column : records.get(0)) {
+            header.add(column.trim().toLowerCase(Locale.ROOT));
+        }
+        int idIndex = requireColumn(header, "id", source);
+        int queryIndex = requireColumn(header, "query", source);
+        int modeIndex = header.indexOf("mode");
+
+        List<QueryRow> rows = new ArrayList<>();
+        for (int index = 1; index < records.size(); index++) {
+            List<String> fields = records.get(index);
+            if (fields.size() == 1 && fields.get(0).isBlank()) {
+                continue;
+            }
+            int recordNumber = index + 1;
+            String id = field(fields, idIndex, source, recordNumber).trim();
+            long numericId;
+            try {
+                numericId = Long.parseLong(id);
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException(source + ": record " + recordNumber
+                        + ": id '" + id + "' is not a number", ex);
+            }
+            String query = field(fields, queryIndex, source, recordNumber);
+            String mode = modeIndex < 0 ? null
+                    : field(fields, modeIndex, source, recordNumber).trim();
+            rows.add(new QueryRow(numericId, query, mode == null || mode.isBlank() ? null : mode));
+        }
+        return rows;
+    }
+
+    private static int requireColumn(List<String> header, String name, String source) {
+        int index = header.indexOf(name);
+        if (index < 0) {
+            throw new IllegalArgumentException(source + ": missing column '" + name
+                    + "' (header: " + String.join(",", header) + ")");
+        }
+        return index;
+    }
+
+    private static String field(List<String> fields, int index, String source, int record) {
+        if (index >= fields.size()) {
+            throw new IllegalArgumentException(source + ": record " + record + " has "
+                    + fields.size() + " column(s), expected at least " + (index + 1));
+        }
+        return fields.get(index);
     }
 
     public record Report(int sampled, int withHits, int answerable, long seed,

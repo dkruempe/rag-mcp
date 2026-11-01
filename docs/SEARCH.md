@@ -456,6 +456,21 @@ ignoriert leere Labels und schreibt `$KB_HOME/eval/pi-support.md` plus `.json` m
 als 0 zu zählen. Der Modus läuft vor Spring, ohne Datenbank und ohne Suchlauf; er nimmt
 keinen Instanz-Lock und funktioniert deshalb auch bei laufendem `serve`.
 
+Mit `--kb.eval.pi-queries=<csv>` sucht `pi-sample` statt der Log-Stichprobe eine feste
+Query-Liste erneut gegen den aktuellen Index. Das CSV wird per Header gelesen (UTF-8-BOM,
+CRLF, Quotes und Kommas in Feldern sind erlaubt) und braucht mindestens `id,query`; eine
+optionale `mode`-Spalte überschreibt `kb.eval.mode`. Die Ausgabe hat dieselben Spalten wie
+die Stichprobe, inklusive einer leeren `supported`-Spalte, und eignet sich damit direkt für
+`pi-report`. Fehlt die `query`-Spalte, bricht der Lauf mit einer Fehlermeldung ab. So lässt
+sich die Support-Rate nach einem Index- oder Chunking-Umbau auf denselben IDs neu
+annotieren.
+
+```bash
+KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-sample \
+  --kb.eval.pi-queries=data/eval/pi-label-sheet.csv \
+  --kb.eval.pi-out=data/eval/pi-sample-post.csv
+```
+
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-report \
   --kb.eval.pi-labels=data/eval/pi-sample.csv

@@ -225,6 +225,9 @@ kb:
     # estimate. 0 disables the pi-sample mode.
     pi-samples: ${KB_PI_SAMPLES:500}
     pi-seed: ${KB_PI_SEED:42}
+    # Optional fixed query list for pi-sample: CSV with id,query and an
+    # optional mode column. Empty keeps the uniform sample from the query log.
+    pi-queries: ${KB_PI_QUERIES:}
     # Annotated pi-sample CSV for --kb.mode=pi-report (empty disables the mode).
     pi-labels: ${KB_PI_LABELS:}
     # output-dir defaults to ${kb.home}/eval
