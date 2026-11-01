@@ -20,8 +20,8 @@ Aufräumen ohne ausdrückliche Freigabe.
 | ID | Thema | Status | Worktree |
 |---|---|---|---|
 | W17 | Passage-Rerank-Kaskade (Top-5 × 2 Passagen, jina-tiny) | **gemessen**: Support@1 0,202 → 0,505, p50/p95 279/365 ms | `w17-passage-cascade` |
-| W18 | Auto-Correct-Guard gegen Falschkorrekturen | läuft | `w18-autocorrect-guard` |
-| W19 | Cascade-Performance (Batching, Tokenizer, Threads) | als Nächstes | `w19-cascade-perf` |
+| W18 | Auto-Correct-Guard gegen Falschkorrekturen | **gemessen**: 0/10 Falschkorrekturen, aber 10/11 hilfreiche Korrekturen verworfen → bleibt aus | `w18-autocorrect-guard` |
+| W19 | Cascade-Performance (Batching, Tokenizer, Threads) | läuft | `w19-cascade-perf` |
 | W16 | Passage-Rerank Volltest | **gemessen**: Support 0,232 → 0,596, p95 4,4 s | `w16-passage-rerank` |
 
 ## Entscheidungslog
@@ -30,6 +30,8 @@ Aufräumen ohne ausdrückliche Freigabe.
 - **2026-11-01:** Navigation-/Appendix-Penalty 0,5 + Gold-Hygiene; Spring MRR 0,795 → 0,856.
 - **2026-11-01:** Passage-Rerank Volltest stark (+36,4 pp Support@1), aber p95 4,4 s → Kaskade.
 - **2026-11-01:** Support-Rate nach Cleanup: LLM 0,798, Mensch 0,646, Persona-B 0,606, adjudiziert 0,596. LLM überschätzt (kappa 0,535); Persona-B vs Mensch kappa 0,828.
+- **2026-11-01:** Passage-Rerank-Kaskade: Support@1 0,202 → 0,505, p50/p95 279/365 ms. Qualitäts-Gate erreicht, Latenz-Gate knapp verfehlt.
+- **2026-11-01:** Auto-Correct-Guard: Falschkorrekturen 4/10 → 0/10, aber nur 1/11 hilfreiche Korrekturen übernommen. Kein Default-Wechsel; Guard bleibt als Sicherheitsnetz, Feature bleibt opt-in.
 
 ## Nächste Kandidaten (nach W17/W18)
 
