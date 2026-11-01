@@ -1,0 +1,114 @@
+package org.example.kb.ingest.chunk;
+
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+import org.assertj.core.api.SoftAssertions;
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.norm.NormDoc;
+import org.example.kb.ingest.ChunkDraft;
+import org.example.kb.ingest.IngestCandidate;
+import org.example.kb.ingest.RawDocument;
+import org.example.kb.ingest.parse.PdfDocumentParser;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+/**
+ * Red-before-fix regression test for the SQL-code catalogue of the Db2 z/OS
+ * codes book. See {@code docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md}.
+ *
+ * <p>The catalogue prints each entry as a bold title ({@code -917 BIND PACKAGE
+ * FAILED}) followed by its body. Today the title and body are split:</p>
+ * <ul>
+ *   <li>multi-line bold titles are classified as {@code TABLE} and become a
+ *       standalone title-only chunk ({@code -913});</li>
+ *   <li>single-line titles stay in prose and fall at the end of a full chunk,
+ *       while the body starts the next chunk without repeating the code
+ *       ({@code -917}).</li>
+ * </ul>
+ *
+ * <p>The test drives the real pipeline (layout parser → outline sections →
+ * chunker) on the real PDF and asserts the retrieval unit, not an
+ * implementation detail: the chunk that names an entry must also contain the
+ * sentence that answers it. Any correct fix (parser block kind, chunker
+ * boundary, title breadcrumb) passes; no synthetic fixture can drift from the
+ * production parse.</p>
+ *
+ * <p>Skipped when the corpus is absent, like the other real-PDF tests. The
+ * full-book parse takes about 12 s and ~750 MB, so this is the only test that
+ * parses an entire IBM manual; the page-level tests stay fast.</p>
+ */
+class SqlCodeEntryChunkingRegressionTest {
+
+    private static final Path CODES_BOOK = Path.of("data/ibm/zos/db2z_12_codesbook.pdf");
+
+    private static final Pattern BIND_TITLE = Pattern.compile("-917\\s+BIND PACKAGE FAILED");
+    private static final String BIND_BODY = "The bind fails and the package is not created.";
+
+    private static final Pattern DEADLOCK_TITLE =
+            Pattern.compile("-913\\s+UNSUCCESSFUL EXECUTION");
+    private static final String DEADLOCK_BODY = "The application was the victim in a deadlock";
+
+    @Test
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
+    void keepsSqlCodeEntryTitleWithItsBody() throws IOException {
+        assumeTrue(Files.isRegularFile(CODES_BOOK), "Db2 z/OS codes book PDF not available");
+
+        List<ChunkDraft> chunks = chunks(parseCodesBook());
+
+        SoftAssertions softly = new SoftAssertions();
+        softly.assertThat(answered(chunks, BIND_TITLE, BIND_BODY))
+                .as("no chunk names -917 and contains its body [%s]; the title ends a chunk and "
+                        + "the follow-up chunk has no code", BIND_BODY)
+                .isTrue();
+        softly.assertThat(answered(chunks, DEADLOCK_TITLE, DEADLOCK_BODY))
+                .as("no chunk names -913 and contains its body [%s]; the title is a standalone "
+                        + "title-only fragment", DEADLOCK_BODY)
+                .isTrue();
+        softly.assertAll();
+    }
+
+    /**
+     * The retrieval contract: one chunk must both name the entry and answer it.
+     * Cross-reference tables elsewhere in the book may repeat the title without
+     * the body; they must not satisfy the assertion on their own.
+     */
+    private static boolean answered(List<ChunkDraft> chunks, Pattern title, String body) {
+        return chunks.stream()
+                .filter(chunk -> title.matcher(chunk.text()).find())
+                .anyMatch(chunk -> chunk.text().contains(body));
+    }
+
+    private static NormDoc parseCodesBook() throws IOException {
+        Path pdf = CODES_BOOK.toAbsolutePath();
+        IngestCandidate candidate = new IngestCandidate(
+                "db2z-12-codes",
+                pdf.toUri().toString(),
+                "Db2 12 for z/OS: Codes",
+                "db2-zos",
+                "12",
+                "en",
+                "application/pdf");
+        return new PdfDocumentParser(properties())
+                .parse(new RawDocument(Files.readAllBytes(pdf), "application/pdf",
+                        pdf.toUri().toString()), candidate, null);
+    }
+
+    private static List<ChunkDraft> chunks(NormDoc doc) {
+        return new StructureAwareChunker(properties()).chunk(doc);
+    }
+
+    private static KbProperties properties() {
+        KbProperties properties = new KbProperties();
+        properties.getIngest().setPdfLayout(true);
+        properties.getIngest().setDropBoilerplate(true);
+        properties.getIngest().setChunkTokens(350);
+        return properties;
+    }
+}
