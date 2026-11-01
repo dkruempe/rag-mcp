@@ -596,7 +596,7 @@ class StructureAwareChunkerTest {
                 .satisfies(chunk -> assertThat(chunk.headingPath()).contains("-457"));
         assertThat(chunks).filteredOn(chunk -> chunk.text().contains("DISTINCT SIMILAR UNKNOWN"))
                 .singleElement()
-                .satisfies(chunk -> assertThat(chunk.text()).startsWith("-457"));
+                .satisfies(chunk -> assertThat(chunk.headingPath()).contains("-457"));
     }
 
     @Test

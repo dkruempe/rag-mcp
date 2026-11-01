@@ -425,10 +425,10 @@ public class StructureAwareChunker {
                 if (current == null) {
                     current = new Accumulator();
                     if (activeCatalogTitle != null) {
+                        // Text after an atomic block gets the entry as
+                        // heading-path anchor, not as duplicated title text:
+                        // a title without body would look like a fragment.
                         current.setCatalogTitle(activeCatalogTitle);
-                        current.add(new Segment(activeCatalogTitle, ChunkKind.PROSE,
-                                part.lineStart(), part.lineStart(),
-                                part.pageFrom(), part.pageTo()));
                     }
                 }
                 current.add(part);
