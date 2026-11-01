@@ -17,6 +17,23 @@ import org.junit.jupiter.api.Test;
 class OnnxCrossEncoderModelTest {
 
     @Test
+    void availabilityDoesNotDependOnTheRerankFeatureFlag() {
+        Path modelPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.onnx");
+        Path tokenizerPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json");
+        assumeTrue(Files.isRegularFile(modelPath) && Files.isRegularFile(tokenizerPath),
+                "rerank model not downloaded");
+
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(false);
+        properties.getRerank().setModelPath(modelPath.toAbsolutePath().toString());
+        properties.getRerank().setTokenizerPath(tokenizerPath.toAbsolutePath().toString());
+
+        try (OnnxCrossEncoderModel model = new OnnxCrossEncoderModel(properties)) {
+            assertThat(model.available()).isTrue();
+        }
+    }
+
+    @Test
     void ranksTheRelevantPassageHigher() {
         Path modelPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.onnx");
         Path tokenizerPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json");

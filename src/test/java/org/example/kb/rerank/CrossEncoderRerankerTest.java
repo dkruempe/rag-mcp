@@ -30,6 +30,21 @@ class CrossEncoderRerankerTest {
     }
 
     @Test
+    void disabledFeatureSkipsEvenWhenTheModelIsAvailable() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(false);
+        properties.getRerank().setProducts(List.of("db2"));
+        FakeModel model = new FakeModel(new double[] {3.0, 0.1});
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L));
+        List<SearchHit> result = reranker.rerank("lock table", "db2", hits);
+
+        assertThat(result).isSameAs(hits);
+        assertThat(model.calls).isZero();
+    }
+
+    @Test
     void skipsProductsOutsideTheConfiguredScope() {
         KbProperties properties = new KbProperties();
         FakeModel model = new FakeModel(new double[] {3.0, 0.1});

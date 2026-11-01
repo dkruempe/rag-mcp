@@ -88,6 +88,14 @@ Passage; Kandidaten und Passagen sind am unteren sinnvollen Limit. Nächster
 Schritt: Performance-Spezialist für Batching/Tokenizer/Threads/`max-length`,
 Ziel p95 ≤ 300 ms, perspektivisch ≤ 150 ms.
 
+**Produktionsparität:** Der erste Integrationslauf zeigte keine Änderung, weil
+`OnnxCrossEncoderModel.available()` an `kb.rerank.enabled` gekoppelt war: Wer den
+Chunk-Reranker abschaltete, schaltete auch das geteilte Modell für die
+Passage-Kaskade ab. Der Fix entkoppelt die Modell-Verfügbarkeit von
+`kb.rerank.enabled`; danach matcht der produktive Pfad den Harness in
+**99/99** Doc/Titel/Heading/Snippet. Die Support-Rate **0,505** gilt damit auch
+für die Produktion.
+
 ## 6. Grenzen
 
 - Die A/B-Labels sind ein Modell-Persona-Pass, keine menschliche Adjudikation.

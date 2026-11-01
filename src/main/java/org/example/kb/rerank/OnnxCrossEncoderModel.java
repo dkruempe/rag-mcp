@@ -72,7 +72,10 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
 
     @Override
     public boolean available() {
-        if (!config.isEnabled() || failed) {
+        // Model availability is independent of the chunk-rerank feature flag:
+        // the opt-in passage cascade shares this model while the chunk reranker
+        // may be disabled. CrossEncoderReranker gates its own feature flag.
+        if (failed) {
             return false;
         }
         if (!Files.isRegularFile(modelPath) || !Files.isRegularFile(tokenizerPath)) {
