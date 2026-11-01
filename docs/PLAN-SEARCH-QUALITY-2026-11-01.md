@@ -494,6 +494,7 @@ W4 (Release-Gate, Prozessschutz).
 |---|---|---|
 | Spring-Einbruch | **erledigt** | Ursache: 29 neue Spring-Docs; Code A/B identisch; Report `REVIEW-2026-11-01-SPRING-CORPUS.md` |
 | Spring-Cleanup | **erledigt** | Navigation-/Appendix-Penalty 0,5 + Gold-Hygiene + How-to-Ref `main`; Spring MRR **0,795 → 0,856**, IBM/SB/Chunking unverändert |
+| Passage-Rerank | **Phase 1 gemessen** | Top-1-Support **0,232 → 0,596** (+36,4 pp), aber p95 **4,4 s**; Kaskade (Top-5 × 2 Passagen, jina-tiny) nötig; Report `REVIEW-2026-11-01-PASSAGE-RERANK.md` |
 | Baseline `docs/SEARCH.md` | **erledigt** | Aktueller Stand oben, alte Tabelle als historisch markiert |
 | W7 Doc-Authority | **gemessen** | IBM COBOL +3,5 pp; Spring/Spring Batch 0; bleibt aus |
 | W8 Typo | **gemessen** | 11er-Set R 0,727→0,909, MRR 0,682→0,818; 4/10 Falsch-Korrekturen → bleibt aus |
