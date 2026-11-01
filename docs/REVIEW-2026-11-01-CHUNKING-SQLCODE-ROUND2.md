@@ -6,10 +6,12 @@
 Doku und einen roten Regressionstest (`363b8f0`).
 **Bezug:** [REVIEW-2026-11-01-CHUNKING-SQLCODE.md](REVIEW-2026-11-01-CHUNKING-SQLCODE.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md).
-**Status (Nachtrag 2026-11-01):** F1, F2 und C7 sind behoben und
-re-ingested. `mvn test` ist wieder grün (1034/0/5), der Index-Audit ist 0/0.
-C1/C8 (Rest)/C9 bleiben offen. Der ursprüngliche Reviewstand (F2 roter Test)
-bleibt unten als Befund erhalten; der Fix steht in §9.
+**Status (Nachtrag 2026-11-01):** F1, F2, C7, C1, C8 und die
+C9-Reachability-Testlücke sind behoben und re-ingested. `mvn test` ist grün
+(1037/0/6), der Index-Audit ist 0/0. C6 bleibt unverändert; das
+Answerability-Gate selbst und der codegenaue A/B sind noch offen. Der
+ursprüngliche Reviewstand (F2 roter Test) bleibt unten als Befund erhalten;
+die Fixes stehen in §9/§10.
 
 ## 1. Ergebnis in einem Satz
 
@@ -390,3 +392,58 @@ Docker-Deploy bleibt offen. Der lokale Index-Smoke ist grün.
 
 **Commits:** `9f05f40` (F1/F2/C7), `089f509` (keine titel-only Tails),
 `ec1b301` (ragged Keyword-Tabelle in Prosa falten).
+
+
+## 10. Nachtrag: C1, C8 und C9-Reachability (2026-11-01)
+
+**C1 — Entry-genaue Sektionen.** `PdfDocumentParser` splittet die fertigen
+Sektionen an `NormBlock.CatalogEntry`-Grenzen. Jeder Eintrag wird eine eigene
+`NormSection` (`heading` = Titel, `level = min(6, parent+1)`, eigener Anchor,
+eigene Seiten). Der Chunker bleibt unverändert; die Chunk-Zahl bleibt gleich.
+Doc 113: **55 → 873 Sektionen**, davon 818 Entry-Sektionen, 2 969 Chunks vor
+C8. `section_ordinal` und `heading_path` sind jetzt eintragsgenau:
+`… > Chapter 2. Error (−) SQL codes > -917 BIND PACKAGE FAILED`.
+Tests: `PdfDocumentParserTest` (Entry-Split, Seiten, BlockPages),
+`SqlCodeEntryChunkingRegressionTest` (Heading-Pfad des `-917`-Chunks).
+
+**C8 — Related-Link-Tails.** Ein `Related reference/links/tasks/...`-Heading
+flusht den Entry-Chunk, sofern er nicht nur aus dem Titel besteht. Die
+Link-Prosa startet einen eigenen Chunk ohne Entry-Titel; aufeinanderfolgende
+Related-Headings sammeln sich in einem Link-Chunk. Doc 113: **2 969 → 3 210
+Chunks** (+241), Audit weiter 0/0. Test:
+`StructureAwareChunkerTest.endsTheCatalogueEntryBreadcrumbAtANonBodyHeading`
+(genau 2 Chunks, Entry ohne Link-Material, Link ohne Titel).
+
+**C9 — Reachability-Audit.** `IdentifierExtractor` erkennt jetzt auch
+Katalogzeilen mit lowercase-Platzhaltern (`-204 name IS AN UNDEFINED NAME`)
+über eine Caps-Masse-Regel; reine Prosa (`-917 was returned by Db2`) bleibt
+ausgeschlossen. Neuer opt-in Test
+`SqlCodeReachabilityAuditTest` (`-Dkb.audit.reachability=true`) prüft für
+Doc 113 jeden Titel-Code auf Body + `sqlcode -NNN`-Posting:
+**818/818 Codes erreichbar, 0 fehlend**, 23 Codes nur über Heading-Pfad/Body
+diagnostiziert. Das Answerability-Gate selbst bleibt unverändert; der
+codegenaue Query-A/B ist noch nicht gelaufen.
+
+### Re-Ingest und Abnahme (final)
+
+```text
+source=ibm-zos fullRescan=true
+candidates=5 changed=5 failed=0 skipped=0
+Job COMPLETED
+```
+
+| Prüfung | Ergebnis |
+|---|---|
+| `mvn -B -ntp test` | **1037 Tests, 0 Failures, 6 skipped** |
+| `CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true` | **grün**, 0/0 |
+| `SqlCodeReachabilityAuditTest -Dkb.audit.reachability=true` | **grün**, 818/818, 0 missing |
+| Doctor | READY, **35 836 Chunks**, Doc 113 **3 210**, Coverage 1,0, orphaned 0 |
+| Eval IBM 162 | **0.981 / 0.871**, strict **0.963 / 0.857**, p95 89 ms |
+| Eval Chunking 29 | **1.000 / 0.899**, p95 118 ms |
+| Index-Smoke `-457` | Liste + Tail anchored, `anchored=1/1` |
+| Index-Smoke `-917`/`-913`/`-803` | Titel + Body, Heading-Pfad eintragsgenau |
+| Footer im Index | **0** |
+
+**Commits:** `1bd6d15` (C1/C8/C9), davor `9f05f40`, `089f509`, `ec1b301`.
+C6 (Heading-Vektoren ohne Heading-Pfad) bleibt unverändert; der
+MCP-/Docker-Deploy liegt beim Betreiber.

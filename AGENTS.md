@@ -29,6 +29,8 @@ mvn -B -ntp -DskipTests package     # jar only
 - `CorpusCatalogChunkingAuditTest` is opt-in against the live index:
   `mvn -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test`; it is red until
   a `--kb.full-rescan=true` has rebuilt the chunking.
+- `SqlCodeReachabilityAuditTest` is opt-in:
+  `mvn -Dtest=SqlCodeReachabilityAuditTest -Dkb.audit.reachability=true test`.
 - `target/` and `data/` are gitignored. Never commit `data/`, model files, logs, or
   `hs_err_pid*.log`.
 
