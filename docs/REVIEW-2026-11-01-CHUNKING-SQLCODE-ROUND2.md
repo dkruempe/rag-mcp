@@ -1,27 +1,33 @@
 # Review Runde 2 — SQL-Code-Chunking nach dem Fix, 2026-11-01
 
 **Scope:** Verifikation des Fixes `a573b8e` (Parser/Chunker) und `ceff266`
-(Doku/Eval) gegen den neu ingestierten lokalen Index. Kein neuer Code außer
-dieser Doku.
+(Doku/Eval) gegen den neu ingestierten lokalen Index, plus Nachtrag F2
+(Keyword-Liste `-457`). Kein Produktionscode geändert; diese Runde ergänzt
+Doku und einen roten Regressionstest (`363b8f0`).
 **Bezug:** [REVIEW-2026-11-01-CHUNKING-SQLCODE.md](REVIEW-2026-11-01-CHUNKING-SQLCODE.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md).
 **Status:** Fix wirkt. Kernbefunde C2–C5 behoben, C1/C7/C8 (Rest)/C9 offen.
 **Zwei neue Befunde:** F1 (mittel) — Body-Labels wie `SQLSTATE` werden an
 Entry-Titel geklebt (§4); F2 (mittel) — die Keyword-Liste von `-457` zerfällt
-in drei unverknüpfte Chunks (§8).
+in drei unverknüpfte Chunks (§8). F2 ist als **roter Test** fixiert:
+`mvn test` ist deshalb aktuell rot (1 Test, 2 Failures), bis der F2-Fix
+landet.
 
 ## 1. Ergebnis in einem Satz
 
 Die 532 Title-only-Chunks und 498 orphan codes sind auf **0/0**; der
 `-917`- und der `-913`-Eintrag liegen mit Body im selben Chunk; alle 204
-übrigen Dokumente sind chunkzahl-identisch; Suite 1031/0/5 grün. Der Fix ist
-inhaltlich tragfähig, hat aber einen ungetesteten Heading-Merge-Nebeneffekt.
+übrigen Dokumente sind chunkzahl-identisch. Vor dem F2-Test war die Suite
+1031/0/5 grün. Der Fix ist inhaltlich tragfähig, hat aber zwei Nacharbeiten:
+den Heading-Merge-Nebeneffekt F1 und die fragmentierte Keyword-Liste F2
+(roter Test).
 
 ## 2. Verifikation (eigene Läufe, 2026-11-01)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `mvn -B -ntp test` | **1031 Tests, 0 Failures, 0 Errors, 5 Skipped**, BUILD SUCCESS (1:20 min) |
+| `mvn -B -ntp test` (vor F2-Test) | **1031 Tests, 0 Failures, 0 Errors, 5 Skipped**, BUILD SUCCESS (1:20 min) |
+| `mvn -B -ntp -Dtest=SqlCodeEntryChunkingRegressionTest test` (nach F2-Test) | **rot: 1 Test, 2 Failures** (`-457`-Keyword-Liste); die `-917`/`-913`-Assertions bleiben grün |
 | `mvn -B -ntp -Dtest='CorpusCatalogChunkingAuditTest,CorpusCatalogChunkingAuditRulesTest' -Dkb.audit.corpus=true test` | **7/7 grün** (Audit 3,0 s; Regeln 0,03 s) |
 | `CorpusCatalogChunkingAuditTest` ohne Property | skipped (opt-in, wie AGENTS.md) |
 | Lokaler Index `data/lucene` | **205 Docs, 35 615 Chunks** (vorher 35 926); Doc 113 **2 989** (vorher 3 300) |
@@ -32,6 +38,7 @@ inhaltlich tragfähig, hat aber einen ungetesteten Heading-Merge-Nebeneffekt.
 | `-803` im Index | Ord. **634–636**: drei Breadcrumb-Teile, jeweils Titel + eigener Body-Abschnitt |
 | Eval-Gates (Log `data/logs/kb.log`, 13:48–13:49) | 29 Fragen **1.000/0.899**, p95 111 ms; 162 Fragen **0.981/0.861**, p95 86/89 ms |
 | Doctor (Log/Review §9) | READY, `embedding_coverage_ratio=1.0`, `orphaned_embeddings=0` |
+| MCP nach Deploy | **aktuell**: 35 615 Chunks, `indexed_at` 12:58, Coverage 1,0; `-457`-Fall reproduziert |
 
 **Nicht neu ausgeführt:** Eval/Doctor-CLI. `serve` hält den `$KB_HOME`-Lock;
 die Zahlen stammen aus dem protokollierten Lauf des Fix-Agenten. Die
@@ -180,16 +187,18 @@ gelöscht werden; §9 ist korrekt.
 
 ## 7. Empfehlung
 
-1. **F1 beheben** (Reset nach Body-Block bzw. Label in den Body) und mit
+1. **F2 beheben** (Keyword-Liste `-457`): roter Test in
+   `SqlCodeEntryChunkingRegressionTest`; Fix-Optionen und Abnahme in §8.
+   Danach Re-Ingest `ibm-zos`.
+2. **F1 beheben** (Reset nach Body-Block bzw. Label in den Body) und mit
    einem Chunker-Test absichern. Nur Doc 113 betroffen; ein Re-Ingest von
-   `ibm-zos` genügt.
-2. **C7** angehen: Running-Footer im Layout-Parser zuverlässig entfernen
+   `ibm-zos` genügt. F1 und F2 können in einem Re-Ingest zusammen laufen.
+3. **C7** angehen: Running-Footer im Layout-Parser zuverlässig entfernen
    (681 Chunks) und mit einem Seiten-/Chunk-Test absichern.
-3. Runde-1-Statusabsatz bereinigen (Doku-Hygiene).
-4. Danach Docker deployen und MCP-Smoke: `-917`, `-803`, `-913` müssen je
-   einen Chunk mit Titel+Body liefern; `kb_health` muss 35 615 Chunks und
-   `indexed_at` nach dem Re-Ingest zeigen.
-5. Optional: C1/P2 (Entry-Sektionen) und codegenauer A/B (C9).
+4. Runde-1-Statusabsatz bereinigen (Doku-Hygiene).
+5. MCP-Smoke nach Deploy: `-917`, `-803`, `-913` und `-457` prüfen;
+   `kb_health` muss 35 615 Chunks und `indexed_at` nach dem Re-Ingest zeigen.
+6. Optional: C1/P2 (Entry-Sektionen) und codegenauer A/B (C9).
 
 ## 8. Nachtrag (2026-11-01): F2 — Keyword-Liste von `-457` zerfällt in drei Chunks
 
@@ -222,6 +231,25 @@ Snippets/Answerability wirkt das wie eine fehlende Information.
    (`StructureAwareChunker.java:336-344`). Dadurch tragen 348 und 349 weder
    Titel noch `-457`-Identifier.
 
+**Quelltext der Liste** (eine semantische Einheit, Seite 130):
+
+```text
+Those names are:
+=        <         >         >=        <=
+ < >    ¬=        ¬>        ¬>
+ALL      AND       ANY       BETWEEN
+DISTINCT
+EXCEPT   EXISTS    FALSE     FOR
+FROM
+IN       IS        LIKE      MATCH
+NOT
+NULL     ONLY      OR        OVERLAPS
+SIMILAR
+SOME     TABLE     TRUE      TYPE
+UNIQUE
+UNKNOWN
+```
+
 **Abgrenzung.** Doc 113 hat 9 `TABLE`-Chunks. Nur Ord. 348 ist dieser
 Listen-Fragment; die übrigen 8 sind echte Tabellen (Seiten 9, 10, 133, 1204,
 1355, 1389, 1391, 1392). Ein Fix darf die nicht zu Prosa degradieren.
@@ -248,6 +276,51 @@ Text oder Heading-Pfad).
    erhalten den Eintrag als Heading-Pfad/Breadcrumb.
 3. Danach Re-Ingest `ibm-zos`; `CorpusCatalogChunkingAuditTest` muss 0/0
    bleiben.
+
+### 8.1 Fix-Auftrag (Definition of Done)
+
+**Eingang:** `SqlCodeEntryChunkingRegressionTest` ist rot (2 Failures,
+`-457`-Keyword-Liste). Die bestehenden `-917`/`-913`-Assertions sind grün und
+dürfen nicht regressieren.
+
+**Muss:**
+
+1. Jeder Chunk, der Zeilen der `-457`-Liste enthält (`ALL AND ANY BETWEEN`,
+   `DISTINCT … SIMILAR … UNKNOWN`), trägt `-457` in `text` **oder**
+   `heading_path`. Kein unankierter Tabellen-/Tail-Chunk.
+2. Die Liste bleibt vollständig: kein Listeneintrag darf verschwinden oder
+   doppelt in mehreren Chunks stehen (Stichprobe: `= < > >= <=`, `¬= ¬>`,
+   `ALL … BETWEEN`, `DISTINCT … UNKNOWN`).
+3. Die 8 echten Tabellen in Doc 113 bleiben `TABLE` (Seiten 9, 10, 133, 1204,
+   1355, 1389, 1391, 1392); nur das ragged Listen-Fragment (Ord. 348) darf
+   seinen Block-Typ/Anker ändern.
+4. Alle 204 übrigen Dokumente bleiben chunkzahl-identisch; Doc 113 bleibt bei
+   ~2 989 Chunks (Toleranz nur durch den F2-Fix selbst).
+
+**Nicht-Ziele:** C1 (Entry-Sektionen), C7 (Footer), F1 (SQLSTATE-Merge),
+Budget-Änderung, neue Overlaps.
+
+**Abnahme:**
+
+```bash
+mvn -B -ntp -Dtest=SqlCodeEntryChunkingRegressionTest test   # grün, 1 Test
+mvn -B -ntp test                                             # grün, Audit skipped
+mvn -B -ntp -Dtest='CorpusCatalogChunkingAuditTest,CorpusCatalogChunkingAuditRulesTest' \
+  -Dkb.audit.corpus=true test                                # grün, 0/0
+```
+
+Danach Re-Ingest `ibm-zos` (`--kb.full-rescan=true`, Threads 2/Batch 8) und
+MCP-Smoke:
+
+- `-457` liefert Chunks mit `-457`-Anker für Intro, Liste und Tail.
+- `kb_get_document` zeigt die Liste vollständig und ohne Dubletten.
+- `CorpusCatalogChunkingAuditTest` bleibt 0/0.
+
+**Korpusweite Warnung:** Eine breite Heuristik findet **2 139** kurze
+`TABLE`-Chunks nach Prosa (CICS/COBOL/Db2, u. a. echte Tabellen). Ein
+pauschales „Tabelle in Prosa mergen“ ist daher **nicht** zulässig; der
+Fix muss auf ragged/headerlose Listen im `CatalogEntry`-Kontext oder auf
+gleichartige Zellen-Listen begrenzt sein.
 
 ## Anhang: Messmethode und Befehle
 
