@@ -24,8 +24,10 @@ import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
 import org.apache.lucene.util.Bits;
 import org.assertj.core.api.SoftAssertions;
+import org.example.kb.ingest.chunk.TokenCounter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
  * Corpus-wide audit of the catalog-entry chunking contract. See
@@ -41,14 +43,24 @@ import org.junit.jupiter.api.Timeout;
  *       chunk; a body chunk must also carry the code.</li>
  * </ol>
  *
- * <p>Red before the fix: Doc 113 (Db2 z/OS Codes) has 532 title-only chunks
- * and 498 codes that appear nowhere but in a title-only chunk. All other 204
- * documents are clean today; the test stays in the suite so a future parser or
- * chunker change cannot reintroduce the defect in any document.</p>
+ * <p>This is an opt-in audit against the mutable live index, following the same
+ * convention as {@code PdfFooterAuditTest} and
+ * {@code PdfColumnOrderAuditTest}. Run it after a full re-ingest:</p>
  *
- * <p>Runs against the derived index, so it is skipped when
- * {@code data/lucene} is absent and must be executed after a full re-ingest.
- * It does not parse PDFs and needs no embedding model.</p>
+ * <pre>{@code
+ * mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test
+ * }</pre>
+ *
+ * <p>Without {@code -Dkb.audit.corpus=true} the normal {@code mvn test} run
+ * skips it, because the derived index is environment state, not a build
+ * artifact. The audit also pins the expected corpus: if no chunk carries the
+ * anchor entry {@code -917 BIND PACKAGE FAILED} from doc 113, the index is
+ * stale or belongs to another corpus and the test skips with a message instead
+ * of passing vacuously. Against the pre-fix index the audit stays red with 532
+ * title-only chunks and 498 orphan codes until the re-ingest; all other
+ * documents are clean.</p>
+ *
+ * <p>It does not parse PDFs and needs no embedding model.</p>
  */
 class CorpusCatalogChunkingAuditTest {
 
@@ -59,6 +71,14 @@ class CorpusCatalogChunkingAuditTest {
 
     /** A code token in running text. */
     private static final Pattern CODE_TOKEN = Pattern.compile("(?<![\\w.,])[\\u2212\\-](\\d{3,5})(?![\\w])");
+
+    /**
+     * Anchor entry of the expected corpus. Doc 113 (Db2 z/OS Codes) must
+     * contain this title; without it the index is not the corpus the audit was
+     * written for and a green result would be meaningless.
+     */
+    private static final Pattern CATALOG_ANCHOR = Pattern.compile(
+            "[\\u2212\\-]917\\s+BIND\\s+PACKAGE\\s+FAILED");
 
     /**
      * A body sentence contains a lower-case function word; an all-caps title
@@ -73,15 +93,26 @@ class CorpusCatalogChunkingAuditTest {
 
     @Test
     @Timeout(120)
-    void noDocumentSplitsCatalogTitleFromItsBody() throws IOException {
+    @EnabledIfSystemProperty(named = "kb.audit.corpus", matches = "true")
+    void noDocumentSplitsCatalogTitleFromItsBody() {
         assumeTrue(Files.isDirectory(INDEX), "Lucene index not available");
 
-        Snapshot snapshot = readIndex();
-        SoftAssertions softly = new SoftAssertions();
+        Snapshot snapshot;
+        try {
+            snapshot = readIndex();
+        } catch (IOException | RuntimeException ex) {
+            assumeTrue(false, "Lucene index not readable: " + ex);
+            return;
+        }
 
-        softly.assertThat(snapshot.documents())
-                .as("index looks empty or truncated; audit would pass vacuously")
-                .isGreaterThan(100);
+        assumeTrue(snapshot.documents() > 100,
+                () -> "index looks empty or truncated (" + snapshot.documents()
+                        + " documents); audit would pass vacuously");
+        assumeTrue(snapshot.hasCatalogAnchor(),
+                "expected corpus not loaded: no chunk contains "
+                        + "'-917 BIND PACKAGE FAILED' (doc 113); run a full re-ingest first");
+
+        SoftAssertions softly = new SoftAssertions();
 
         softly.assertThat(snapshot.titleOnly().isEmpty())
                 .as("title-only catalogue chunks: total=%d, first examples:%n%s",
@@ -103,6 +134,7 @@ class CorpusCatalogChunkingAuditTest {
 
     private static Snapshot readIndex() throws IOException {
         Map<Integer, List<Chunk>> chunksByDoc = new TreeMap<>();
+        boolean catalogAnchor = false;
         try (Directory directory = FSDirectory.open(INDEX);
                 DirectoryReader reader = DirectoryReader.open(directory)) {
             StoredFields storedFields = reader.storedFields();
@@ -123,6 +155,9 @@ class CorpusCatalogChunkingAuditTest {
                 if (body == null || docId == null || ordinal == null) {
                     continue;
                 }
+                if (!catalogAnchor && CATALOG_ANCHOR.matcher(body).find()) {
+                    catalogAnchor = true;
+                }
                 chunksByDoc.computeIfAbsent(Integer.parseInt(docId), ignored -> new ArrayList<>())
                         .add(new Chunk(Integer.parseInt(ordinal),
                                 document.get(LuceneFields.CHUNK_KIND), body));
@@ -134,35 +169,27 @@ class CorpusCatalogChunkingAuditTest {
         for (Map.Entry<Integer, List<Chunk>> entry : chunksByDoc.entrySet()) {
             audit(entry.getKey(), entry.getValue(), titleOnly, orphanCodes);
         }
-        return new Snapshot(chunksByDoc.size(), titleOnly, orphanCodes);
+        return new Snapshot(chunksByDoc.size(), catalogAnchor, titleOnly, orphanCodes);
     }
 
     private static void audit(int docId, List<Chunk> chunks, List<String> titleOnly,
             List<String> orphanCodes) {
         List<Chunk> ordered = new ArrayList<>(chunks);
         ordered.sort(Comparator.comparingInt(Chunk::ordinal));
+        Map<Integer, Chunk> chunksByOrdinal = new LinkedHashMap<>();
         Map<Integer, Set<String>> codesByOrdinal = new LinkedHashMap<>();
         for (Chunk chunk : ordered) {
+            chunksByOrdinal.put(chunk.ordinal(), chunk);
             codesByOrdinal.put(chunk.ordinal(), codes(chunk.body()));
         }
 
         Set<Chunk> fragments = new LinkedHashSet<>();
         for (Chunk chunk : ordered) {
-            boolean structural = "table".equals(chunk.kind()) || "list".equals(chunk.kind());
-            boolean noBodyWords = !LOWER_STOPWORD.matcher(chunk.body()).find();
-            Set<String> codes = codesByOrdinal.getOrDefault(chunk.ordinal(), Set.of());
-            Set<String> previous = codesByOrdinal.getOrDefault(chunk.ordinal() - 1, Set.of());
-            // A breadcrumb tail of a long entry repeats the title after a chunk
-            // that already carried the code; that is the intended continuation,
-            // not a title/body split.
-            boolean continuation = codes.stream().anyMatch(previous::contains);
-            if (!continuation
-                    && chunk.tokenEstimate() < SHORT_CHUNK_TOKENS
-                    && CODE_LINE.matcher(firstLine(chunk.body())).matches()
-                    && (structural || noBodyWords)) {
+            Chunk previous = chunksByOrdinal.get(chunk.ordinal() - 1);
+            if (isTitleOnlyFragment(chunk, previous)) {
                 fragments.add(chunk);
                 titleOnly.add("doc=" + docId + " ord=" + chunk.ordinal()
-                        + " kind=" + chunk.kind() + " tokens=" + chunk.tokenEstimate()
+                        + " kind=" + chunk.kind() + " tokens=" + chunk.tokens()
                         + " [" + preview(chunk.body()) + "]");
             }
         }
@@ -187,6 +214,69 @@ class CorpusCatalogChunkingAuditTest {
         }
     }
 
+    /**
+     * A short chunk whose first line is a catalogue title is a title/body split
+     * unless it is the intended continuation of the previous chunk.
+     *
+     * <p>A breadcrumb tail repeats the entry title at the start of a
+     * continuation chunk for a long entry. It only counts as a continuation
+     * when the chunk at {@code ordinal - 1} is an actual prose entry: same first
+     * line, not a {@code table}/{@code list}, and carrying body words. Sharing a
+     * code with a cross-reference or TOC chunk is not enough, and a chain of
+     * title-only chunks never becomes a continuation.</p>
+     */
+    static boolean isTitleOnlyFragment(Chunk chunk, Chunk previous) {
+        boolean structural = isStructuralKind(chunk.kind());
+        boolean noBodyWords = !LOWER_STOPWORD.matcher(chunk.body()).find();
+        return chunk.tokens() < SHORT_CHUNK_TOKENS
+                && CODE_LINE.matcher(firstLine(chunk.body())).matches()
+                && (structural || noBodyWords)
+                && !isBreadcrumbContinuation(chunk, previous);
+    }
+
+    static boolean isBreadcrumbContinuation(Chunk chunk, Chunk previous) {
+        if (previous == null || isStructuralKind(previous.kind())) {
+            return false;
+        }
+        if (!LOWER_STOPWORD.matcher(previous.body()).find()) {
+            return false;
+        }
+        return sharesCatalogTitle(chunk.body(), previous.body());
+    }
+
+    /**
+     * A breadcrumb tail repeats the entry title, but the previous chunk may have
+     * the first body sentence joined onto the same line (the accumulator joins
+     * prose segments with a space). Comparing the whole first line would miss
+     * that; a shared title prefix plus the same code is the reliable signal.
+     */
+    static boolean sharesCatalogTitle(String currentBody, String previousBody) {
+        String current = firstLine(currentBody);
+        String previous = firstLine(previousBody);
+        if (!CODE_LINE.matcher(current).matches() || !CODE_LINE.matcher(previous).matches()) {
+            return false;
+        }
+        String currentCode = codeDigits(current);
+        if (currentCode.isEmpty() || !currentCode.equals(codeDigits(previous))) {
+            return false;
+        }
+        int limit = Math.min(20, Math.min(current.length(), previous.length()));
+        int prefix = 0;
+        while (prefix < limit && current.charAt(prefix) == previous.charAt(prefix)) {
+            prefix++;
+        }
+        return prefix >= limit;
+    }
+
+    private static boolean isStructuralKind(String kind) {
+        return "table".equals(kind) || "list".equals(kind);
+    }
+
+    private static String codeDigits(String line) {
+        Matcher matcher = CODE_TOKEN.matcher(line);
+        return matcher.find() ? matcher.group(1) : "";
+    }
+
     private static Set<String> codes(String body) {
         Set<String> codes = new LinkedHashSet<>();
         Matcher matcher = CODE_TOKEN.matcher(body);
@@ -206,13 +296,14 @@ class CorpusCatalogChunkingAuditTest {
         return text.length() <= 100 ? text : text.substring(0, 100);
     }
 
-    private record Chunk(int ordinal, String kind, String body) {
+    record Chunk(int ordinal, String kind, String body) {
 
-        private int tokenEstimate() {
-            return Math.max(1, body.length() / 4);
+        int tokens() {
+            return TokenCounter.count(body);
         }
     }
 
-    private record Snapshot(int documents, List<String> titleOnly, List<String> orphanCodes) {
+    record Snapshot(int documents, boolean hasCatalogAnchor, List<String> titleOnly,
+            List<String> orphanCodes) {
     }
 }

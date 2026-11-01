@@ -89,11 +89,224 @@ class PdfLayoutExtractorTest {
         List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
 
         assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.HEADING);
-        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.TABLE);
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.CATALOG_ENTRY);
         assertThat(blocks.get(0).text())
                 .contains("-803")
                 .contains("IS INVALID BECAUSE THE INDEX")
                 .contains("CONSTRAINS COLUMNS OF THE TABLE");
+    }
+
+    @Test
+    void keepsSingleLineCatalogueEntryTitleWhole() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720,
+                    "-917            BIND PACKAGE FAILED");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 690,
+                    "The bind fails and the package is not created.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).text()).isEqualTo("-917 BIND PACKAGE FAILED");
+        assertThat(blocks.get(1).kind()).isEqualTo(PdfBlockKind.PROSE);
+        assertThat(blocks.get(1).text())
+                .isEqualTo("The bind fails and the package is not created.");
+    }
+
+    @Test
+    void keepsSixLineCatalogueEntryTitleWhole() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 760,
+                    "-803            AN INSERTED OR UPDATED VALUE");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 748,
+                    "IS INVALID BECAUSE THE INDEX");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 736,
+                    "IN INDEX SPACE indexspace-name");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 724,
+                    "CONSTRAINS COLUMNS OF THE");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 712,
+                    "TABLE SO NO TWO ROWS CAN");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 700,
+                    "CONTAIN DUPLICATE VALUES");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 12, 50, 670,
+                    "Explanation");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 640,
+                    "The table is the object of the insert or update.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).text())
+                .isEqualTo("-803 AN INSERTED OR UPDATED VALUE IS INVALID BECAUSE THE INDEX "
+                        + "IN INDEX SPACE indexspace-name CONSTRAINS COLUMNS OF THE TABLE SO NO "
+                        + "TWO ROWS CAN CONTAIN DUPLICATE VALUES")
+                .doesNotContain("\n");
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.TABLE);
+    }
+
+    @Test
+    void keepsCatalogueTitleStartingWithLowercasePlaceholders() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720,
+                    "-396            object-type object-name");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 708,
+                    "ATTEMPTED TO EXECUTE AN SQL");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 696,
+                    "STATEMENT DURING FINAL CALL");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 660,
+                    "A user-defined function invoked the statement.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).text())
+                .isEqualTo("-396 object-type object-name ATTEMPTED TO EXECUTE AN SQL "
+                        + "STATEMENT DURING FINAL CALL");
+    }
+
+    @Test
+    void keepsSentenceCaseCatalogueTitleAcrossLines() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720,
+                    "-20276          The XML namespace prefix xml-");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 708,
+                    "namespace-prefix is not valid.");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 696,
+                    "Reason code = reason-code");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 12, 50, 660,
+                    "Explanation");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 630,
+                    "The XML namespace prefix violates the constraint.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).text())
+                .isEqualTo("-20276 The XML namespace prefix xml- namespace-prefix is not valid. "
+                        + "Reason code = reason-code");
+    }
+
+    @Test
+    void mergesCatalogueTitleAcrossAPageBreak() throws IOException {
+        byte[] pdf = pdf(
+                page -> {
+                    text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720,
+                            "-115           A PREDICATE IS INVALID");
+                    text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 708,
+                            "BECAUSE THE COMPARISON");
+                    text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 696,
+                            "OPERATOR operator IS FOLLOWED");
+                    text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 684,
+                            "BY A PARENTHESIZED LIST OR");
+                },
+                page -> {
+                    text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 760,
+                            "BY ANY OR ALL WITHOUT A");
+                    text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 748,
+                            "SUBQUERY");
+                    text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 12, 50, 710,
+                            "Explanation");
+                    text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 680,
+                            "A simple comparison must not be followed by a list of items.");
+                });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).text())
+                .contains("BY A PARENTHESIZED LIST OR")
+                .contains("BY ANY OR ALL WITHOUT A SUBQUERY");
+        assertThat(blocks.get(0).pageFrom()).isEqualTo(1);
+        assertThat(blocks.get(0).pageTo()).isEqualTo(2);
+    }
+
+    @Test
+    void keepsBoldProseRunWithoutCodePrefixOutOfCatalogueEntries() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720,
+                    "A BOLD MESSAGE THAT IS NOT A CODE ENTRY");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 708,
+                    "AND CONTINUES ON ANOTHER BOLD LINE");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 90, 696,
+                    "WITHOUT A NEGATIVE SQL CODE");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 660,
+                    "Regular explanation text follows the message.");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.PROSE);
+        assertThat(blocks.get(0).text())
+                .contains("A BOLD MESSAGE THAT IS NOT A CODE ENTRY")
+                .contains("WITHOUT A NEGATIVE SQL CODE");
+    }
+
+    @Test
+    void keepsBoldCodeTableRowsOutOfCatalogueEntries() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720, "Code");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 220, 720, "Meaning");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 380, 720, "Class");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 702,
+                    "-801 COLUMN");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 220, 702,
+                    "UNDEFINED");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 380, 702, "42");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 684,
+                    "-802 COLUMN");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 220, 684,
+                    "AMBIGUOUS");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 380, 684, "42");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.TABLE);
+        assertThat(blocks.get(0).text()).contains("-801").contains("-802");
+    }
+
+    @Test
+    void keepsTwoColumnBoldCodeTableOutOfCatalogueEntries() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 720,
+                    "-801 COLUMN");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 220, 720, "UNDEFINED");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 702,
+                    "-802 COLUMN");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 220, 702, "UNDEFINED");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 50, 684,
+                    "-803 COLUMN");
+            text(page, Standard14Fonts.FontName.HELVETICA_BOLD, 10, 220, 684, "UNDEFINED");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).kind()).isEqualTo(PdfBlockKind.TABLE);
+        assertThat(blocks.get(0).text())
+                .contains("-801")
+                .contains("-802")
+                .contains("-803");
+    }
+
+    @Test
+    void rejectsCatalogueEntryStartLineBeyondTheTitleCap() {
+        String overlong = "-917 " + "A".repeat(410);
+        PdfPage page = new PdfPage(1, List.of(
+                new PdfLine(overlong, 50, 720, 300, 10f, true, false, 1),
+                new PdfLine("Regular body text follows the overlong bold title line.",
+                        50, 690, 300, 10f, false, false, 1)));
+
+        List<PdfBlock> blocks = extractor.classify(List.of(page));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.CATALOG_ENTRY);
+        assertThat(blocks.get(0).text()).contains("-917").contains("AAA");
     }
 
     @Test

@@ -33,8 +33,19 @@ import org.springframework.stereotype.Component;
  *       hundreds of unrelated keys. IBM tables stay whole, so the IBM path is
  *       unaffected.</li>
  *   <li>Prose is split at sentence boundaries first and only then at word
- *       boundaries. A single word longer than the budget is still emitted whole,
- *       so a prose chunk may exceed the budget by at most one word.</li>
+ *       boundaries. A single word longer than the budget is still emitted whole.
+ *       A catalogue-entry title that is still alone also keeps its first body
+ *       piece even when the pair exceeds the budget, because a title-only chunk
+ *       is worse than a small overshoot.</li>
+ *   <li>A {@link NormBlock.CatalogEntry} starts a new chunk. Its body stays in
+ *       the same chunk, and later overflow chunks repeat the title as a
+ *       breadcrumb so every part of a long entry carries its code. The
+ *       exception is a standalone table or oversized atomic block as the first
+ *       body block; atomicity wins there. A non-body heading such as
+ *       {@code Related reference} ends the entry, so following text does not
+ *       inherit the title. The breadcrumb is section-local, so without an
+ *       outline (one section per page) a title at a page foot does not carry
+ *       to the next page.</li>
  *   <li>A chunk normally packs consecutive blocks of the same kind. Mixing
  *       kinds is allowed; the resulting chunk then reports {@link ChunkKind#PROSE}
  *       because its structure is no longer homogeneous.</li>
@@ -61,8 +72,28 @@ public class StructureAwareChunker {
     private static final Pattern SENTENCE_SEPARATOR = Pattern.compile("(?<=[.!?])\\s+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
+    /**
+     * A chunk that starts with a catalogue entry title names the entry it
+     * belongs to. Such chunks are retrieval units by themselves and are never
+     * folded into a neighbouring tiny prose chunk.
+     */
+    private static final Pattern CATALOG_ENTRY_TITLE =
+            Pattern.compile("^[\\u2212-]\\d{3,5}\\s+\\S");
+
     private static final Set<String> IBM_PRODUCTS = Set.of(
             "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos");
+
+    /**
+     * Headings that close a catalogue entry. Everything else inside the entry
+     * body (Explanation, System action, SQLSTATE, wrapped title lines) keeps the
+     * title as the breadcrumb of the following overflow chunks.
+     */
+    private static final Set<String> CATALOG_END_HEADINGS = Set.of(
+            "related reference", "related links", "related tasks", "related information",
+            "related concepts", "parent topic");
+
+    /** A caps heading inside an entry is a wrapped title line, not a new section. */
+    private static final double CATALOG_TITLE_UPPERCASE_SHARE = 0.6;
     private static final Set<String> BOILERPLATE_HEADINGS = Set.of(
             "contents", "notices", "trademarks", "index", "preface",
             "about this book", "bibliography");
@@ -104,9 +135,27 @@ public class StructureAwareChunker {
             List<Segment> segments = new ArrayList<>();
             List<NormBlock> blocks = section.blocks();
             List<NormSection.BlockPage> blockPages = section.blockPages();
+            int activeTitleIndex = -1;
             for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
                 NormBlock block = blocks.get(blockIndex);
-                if (block == null || block instanceof NormBlock.Heading) {
+                if (block == null) {
+                    continue;
+                }
+                if (block instanceof NormBlock.Heading heading) {
+                    if (isCatalogEndHeading(heading.text())) {
+                        // Related links are not part of the entry body: stop
+                        // repeating the title, but keep the text in the normal
+                        // prose flow so the chunk budget stays stable.
+                        segments.add(new Segment("", ChunkKind.PROSE, line, line,
+                                null, null, false, true));
+                        activeTitleIndex = -1;
+                        continue;
+                    }
+                    // A caps heading inside an entry is the rest of a title
+                    // that a page/column break split off, not a new section.
+                    if (activeTitleIndex >= 0 && isUpperCaseTitleLine(heading.text())) {
+                        mergeIntoTitle(segments, activeTitleIndex, heading.text());
+                    }
                     continue;
                 }
                 String raw = block.text();
@@ -120,6 +169,9 @@ public class StructureAwareChunker {
                         ? blockPages.get(blockIndex)
                         : null;
                 segments.add(toSegment(block, raw, lineStart, lineEnd, blockPage));
+                if (block instanceof NormBlock.CatalogEntry) {
+                    activeTitleIndex = segments.size() - 1;
+                }
             }
 
             if (segments.isEmpty()) {
@@ -190,6 +242,47 @@ public class StructureAwareChunker {
         return text == null ? "" : text.strip().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
     }
 
+    private static boolean isCatalogEndHeading(String text) {
+        String normalized = normalize(text);
+        normalized = normalized.replaceFirst("\\s+\\d{1,4}$", "").strip();
+        if (normalized.endsWith(":")) {
+            normalized = normalized.substring(0, normalized.length() - 1).strip();
+        }
+        return CATALOG_END_HEADINGS.contains(normalized);
+    }
+
+    private static boolean isUpperCaseTitleLine(String text) {
+        String value = text == null ? "" : text.strip();
+        if (value.isEmpty() || value.length() > 200) {
+            return false;
+        }
+        int letters = 0;
+        int uppercase = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (Character.isLetter(character)) {
+                letters++;
+                if (Character.isUpperCase(character)) {
+                    uppercase++;
+                }
+            }
+        }
+        return letters > 0 && (double) uppercase / letters >= CATALOG_TITLE_UPPERCASE_SHARE;
+    }
+
+    private static void mergeIntoTitle(List<Segment> segments, int index, String text) {
+        if (index < 0 || index >= segments.size()) {
+            return;
+        }
+        Segment title = segments.get(index);
+        if (!title.catalogEntry()) {
+            return;
+        }
+        String merged = (title.text() + " " + text.strip()).strip();
+        segments.set(index, new Segment(merged, title.kind(),
+                title.lineStart(), title.lineEnd(), title.pageFrom(), title.pageTo(), true));
+    }
+
     private int emitSection(
             List<Segment> segments,
             int sectionOrdinal,
@@ -201,15 +294,40 @@ public class StructureAwareChunker {
             boolean standaloneTables) {
 
         Accumulator current = null;
+        String activeCatalogTitle = null;
         List<Accumulator> sectionChunks = new ArrayList<>();
 
         for (Segment segment : segments) {
             List<Segment> parts = segment.kind() == ChunkKind.PROSE
+                    && !segment.catalogEntry()
+                    && !segment.catalogEntryEnd()
                     ? splitProse(segment)
                     : List.of(segment);
 
             for (Segment part : parts) {
                 int tokens = TokenCounter.count(part.text());
+
+                if (part.catalogEntryEnd()) {
+                    // Related links end the entry body. Keep the text in the
+                    // current chunk flow, but stop repeating the old title.
+                    activeCatalogTitle = null;
+                    continue;
+                }
+
+                // A catalogue entry title is the retrieval anchor of its body:
+                // flush whatever precedes it and start a chunk with the title.
+                // The body follows in the same chunk unless the budget is
+                // exceeded; in that case the continuation repeats the title.
+                if (part.catalogEntry()) {
+                    if (current != null) {
+                        sectionChunks.add(current);
+                        current = null;
+                    }
+                    activeCatalogTitle = part.text();
+                    current = new Accumulator();
+                    current.add(part);
+                    continue;
+                }
 
                 // A table is a structural unit. Merging it into surrounding
                 // prose turns the chunk kind into PROSE and the reader loses
@@ -221,6 +339,8 @@ public class StructureAwareChunker {
                         current = null;
                     }
                     sectionChunks.add(new Accumulator(part));
+                    // A table is not part of the preceding entry's prose.
+                    activeCatalogTitle = null;
                     continue;
                 }
 
@@ -251,12 +371,27 @@ public class StructureAwareChunker {
                         current = null;
                     }
                     sectionChunks.add(new Accumulator(part));
+                    activeCatalogTitle = null;
                     continue;
                 }
 
                 if (current != null && current.tokens() + tokens > maxTokens) {
-                    sectionChunks.add(current);
-                    current = null;
+                    if (!current.onlyCatalogEntry()) {
+                        sectionChunks.add(current);
+                        current = null;
+                        if (activeCatalogTitle != null) {
+                            // Keep every part of a long entry retrievable by its
+                            // code: the continuation starts with the entry title.
+                            current = new Accumulator();
+                            current.add(new Segment(activeCatalogTitle, ChunkKind.PROSE,
+                                    part.lineStart(), part.lineStart(),
+                                    part.pageFrom(), part.pageTo()));
+                        }
+                    }
+                    // A title that is still alone keeps its first body piece
+                    // even if the pair slightly exceeds the budget. Flushing
+                    // here would emit a title-only chunk, which is exactly the
+                    // fragment the entry rule exists to prevent.
                 }
                 if (current == null) {
                     current = new Accumulator();
@@ -324,11 +459,20 @@ public class StructureAwareChunker {
         return merged;
     }
 
+    private static boolean startsCatalogEntry(String text) {
+        return text != null && CATALOG_ENTRY_TITLE.matcher(text.stripLeading()).find();
+    }
+
     private boolean mergeable(ChunkDraft first, ChunkDraft second) {
         if (first.kind() != ChunkKind.PROSE || second.kind() != ChunkKind.PROSE) {
             return false;
         }
         if (first.sectionOrdinal() != second.sectionOrdinal()) {
+            return false;
+        }
+        // A catalogue entry names its body. Merging it into a neighbouring
+        // chunk would either bury the title or combine two unrelated entries.
+        if (startsCatalogEntry(first.text()) || startsCatalogEntry(second.text())) {
             return false;
         }
         return TokenCounter.count(first.text() + " " + second.text()) <= maxTokens;
@@ -429,6 +573,9 @@ public class StructureAwareChunker {
         if (block instanceof NormBlock.ListItems) {
             return new Segment(raw, ChunkKind.LIST, lineStart, lineEnd, pageFrom, pageTo);
         }
+        if (block instanceof NormBlock.CatalogEntry) {
+            return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo, true);
+        }
         return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo);
     }
 
@@ -449,6 +596,11 @@ public class StructureAwareChunker {
      * (modulo trimming at chunk edges).
      */
     private List<Segment> splitProse(Segment block) {
+        if (block.catalogEntry()) {
+            // The title is the entry's anchor; it must not lose its marker or
+            // be split away from the chunk start.
+            return List.of(block);
+        }
         String text = block.text().strip();
         List<String> pieces = splitText(text);
         if (pieces.isEmpty()) {
@@ -585,7 +737,17 @@ public class StructureAwareChunker {
     }
 
     private record Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
-            Integer pageFrom, Integer pageTo) {
+            Integer pageFrom, Integer pageTo, boolean catalogEntry, boolean catalogEntryEnd) {
+
+        private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
+                Integer pageFrom, Integer pageTo) {
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, false, false);
+        }
+
+        private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
+                Integer pageFrom, Integer pageTo, boolean catalogEntry) {
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, catalogEntry, false);
+        }
     }
 
     private record Sentence(String separator, String text) {
@@ -629,6 +791,10 @@ public class StructureAwareChunker {
 
         private int tokens() {
             return tokens;
+        }
+
+        private boolean onlyCatalogEntry() {
+            return segments.size() == 1 && segments.get(0).catalogEntry();
         }
 
         private int lineStart() {

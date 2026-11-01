@@ -11,6 +11,13 @@ package org.example.kb.ingest.parse;
  */
 public enum PdfBlockKind {
     HEADING,
+    /**
+     * One bold catalogue entry title, for example {@code -917 BIND PACKAGE
+     * FAILED}. The title stays a single block so the chunker can keep it with
+     * the entry body instead of turning it into a table fragment or letting it
+     * drift to the end of an unrelated prose chunk.
+     */
+    CATALOG_ENTRY,
     PROSE,
     CODE,
     TABLE,

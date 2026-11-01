@@ -61,6 +61,10 @@ class StructureAwareChunkerTest {
         return new NormBlock.ListItems(List.of(items));
     }
 
+    private static NormBlock entry(String text) {
+        return new NormBlock.CatalogEntry(text);
+    }
+
     @Test
     void computesHeadingPathsWithLevelStack() {
         NormDoc doc = doc("Manual",
@@ -456,6 +460,120 @@ class StructureAwareChunkerTest {
                 .extracting(ChunkDraft::text)
                 .allMatch(text -> !text.startsWith("LOCK TABLE LOCK TABLE"))
                 .anyMatch(text -> text.contains("acquires a lock"));
+    }
+
+    @Test
+    void startsANewChunkAtACatalogueEntryAndKeepsItsBody() {
+        NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
+                section(1, "Chapter 2. Error (-) SQL codes",
+                        prose("Some preceding prose that still has room in its chunk."),
+                        entry("-917 BIND PACKAGE FAILED"),
+                        prose("The bind fails and the package is not created.")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).hasSize(2);
+        assertThat(chunks.get(0).text())
+                .contains("preceding prose")
+                .doesNotContain("-917");
+        assertThat(chunks.get(1).text())
+                .startsWith("-917 BIND PACKAGE FAILED")
+                .contains("The bind fails and the package is not created.");
+        assertThat(chunks.get(1).kind()).isEqualTo(ChunkKind.PROSE);
+    }
+
+    @Test
+    void repeatsTheCatalogueEntryTitleInAnOverflowContinuation() {
+        String body = ("alpha bravo charlie delta echo foxtrot ".repeat(12)).strip();
+        NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
+                section(1, "Chapter 2. Error (-) SQL codes",
+                        entry("-917 BIND PACKAGE FAILED"),
+                        prose(body)));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        assertThat(chunks).allSatisfy(chunk -> {
+            assertThat(chunk.text()).startsWith("-917 BIND PACKAGE FAILED");
+            assertThat(chunk.text().strip())
+                    .as("title-only fragment: %s", chunk)
+                    .isNotEqualTo("-917 BIND PACKAGE FAILED");
+        });
+        assertThat(chunks.get(0).text()).contains("alpha");
+    }
+
+    @Test
+    void endsTheCatalogueEntryBreadcrumbAtANonBodyHeading() {
+        String foreign = ("Related material alpha bravo charlie delta echo foxtrot ".repeat(12))
+                .strip();
+        NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
+                section(1, "Chapter 2. Error (-) SQL codes",
+                        entry("-917 BIND PACKAGE FAILED"),
+                        prose("The bind fails and the package is not created."),
+                        new NormBlock.Heading("Related reference"),
+                        prose(foreign)));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        assertThat(chunks).anySatisfy(chunk -> assertThat(chunk.text())
+                .startsWith("-917 BIND PACKAGE FAILED")
+                .contains("The bind fails"));
+        assertThat(chunks)
+                .filteredOn(chunk -> chunk.ordinal() > 0
+                        && chunk.text().contains("Related material"))
+                .isNotEmpty()
+                .allSatisfy(chunk -> assertThat(chunk.text())
+                        .as("entry title leaked into a later chunk: %s", chunk)
+                        .doesNotStartWith("-917 BIND PACKAGE FAILED"));
+    }
+
+    @Test
+    void keepsTheCatalogueEntryBreadcrumbAcrossBodyHeadings() {
+        String body = ("alpha bravo charlie delta echo foxtrot ".repeat(12)).strip();
+        NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
+                section(1, "Chapter 2. Error (-) SQL codes",
+                        entry("-917 BIND PACKAGE FAILED"),
+                        new NormBlock.Heading("Explanation"),
+                        prose(body)));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        assertThat(chunks).allSatisfy(chunk -> assertThat(chunk.text())
+                .startsWith("-917 BIND PACKAGE FAILED"));
+    }
+
+    @Test
+    void mergesACapsTitleContinuationHeadingIntoTheEntry() {
+        NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
+                section(1, "Chapter 2. Error (-) SQL codes",
+                        entry("-115 A PREDICATE IS INVALID"),
+                        new NormBlock.Heading("BY ANY OR ALL WITHOUT A SUBQUERY"),
+                        new NormBlock.Heading("Explanation"),
+                        prose("A simple comparison must not be followed by a list of items.")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).singleElement().satisfies(chunk -> {
+            assertThat(chunk.text())
+                    .startsWith("-115 A PREDICATE IS INVALID BY ANY OR ALL WITHOUT A SUBQUERY")
+                    .contains("A simple comparison must not be followed by a list of items.");
+        });
+    }
+
+    @Test
+    void neverMergesATinyCatalogueEntryIntoNeighbouringProse() {
+        StructureAwareChunker chunker = chunker(350);
+        ChunkDraft leadIn = draft(0, 0, ChunkKind.PROSE, "Short lead-in.", 1, 1, null, null);
+        ChunkDraft entry = draft(1, 0, ChunkKind.PROSE,
+                "-917 BIND PACKAGE FAILED The bind fails and the package is not created.",
+                2, 2, null, null);
+
+        List<ChunkDraft> merged = chunker.mergeTinyProse(List.of(leadIn, entry));
+
+        assertThat(merged).hasSize(2);
+        assertThat(merged.get(1).text()).startsWith("-917 BIND PACKAGE FAILED");
     }
 
     @Test

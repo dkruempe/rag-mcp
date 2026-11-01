@@ -20,25 +20,25 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /**
- * Red-before-fix regression test for the SQL-code catalogue of the Db2 z/OS
- * codes book. See {@code docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md}.
+ * Regression test for the SQL-code catalogue of the Db2 z/OS codes book. See
+ * {@code docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md}.
  *
  * <p>The catalogue prints each entry as a bold title ({@code -917 BIND PACKAGE
- * FAILED}) followed by its body. Today the title and body are split:</p>
+ * FAILED}) followed by its body. The test protects the invariant that failed
+ * before the entry-aware fix: the chunk that names an entry must also contain
+ * the sentence that answers it. The two former failure modes stay covered:</p>
  * <ul>
- *   <li>multi-line bold titles are classified as {@code TABLE} and become a
- *       standalone title-only chunk ({@code -913});</li>
- *   <li>single-line titles stay in prose and fall at the end of a full chunk,
- *       while the body starts the next chunk without repeating the code
- *       ({@code -917}).</li>
+ *   <li>{@code -913}: a multi-line bold title became a standalone title-only
+ *       {@code TABLE} chunk;</li>
+ *   <li>{@code -917}: a single-line title stayed in prose at the end of a full
+ *       chunk, while the body started the next chunk without the code.</li>
  * </ul>
  *
  * <p>The test drives the real pipeline (layout parser → outline sections →
  * chunker) on the real PDF and asserts the retrieval unit, not an
- * implementation detail: the chunk that names an entry must also contain the
- * sentence that answers it. Any correct fix (parser block kind, chunker
- * boundary, title breadcrumb) passes; no synthetic fixture can drift from the
- * production parse.</p>
+ * implementation detail. Any correct implementation (parser block kind,
+ * chunker boundary, title breadcrumb) passes; no synthetic fixture can drift
+ * from the production parse.</p>
  *
  * <p>Skipped when the corpus is absent, like the other real-PDF tests. The
  * full-book parse takes about 12 s and ~750 MB, so this is the only test that

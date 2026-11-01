@@ -237,6 +237,7 @@ public class PdfDocumentParser implements DocumentParser {
                     .filter(line -> !line.isBlank())
                     .toList());
             case HEADING -> new NormBlock.Heading(TextNormalizer.normalizeProse(text));
+            case CATALOG_ENTRY -> new NormBlock.CatalogEntry(TextNormalizer.normalizeProse(text));
             case CAPTION, PROSE -> new NormBlock.Prose(TextNormalizer.normalizeProse(text));
         };
     }

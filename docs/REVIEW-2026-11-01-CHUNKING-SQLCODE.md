@@ -6,7 +6,11 @@ Doc 113, *Db2 12 for z/OS: Codes*.
 **Bezug:** [ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md) ·
 [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) ·
 [REVIEW-2026-10-31-PDF-EXTRACTION.md](REVIEW-2026-10-31-PDF-EXTRACTION.md).
-**Status:** Fix umgesetzt (Arbeitsbaum des Fix-Agenten, noch nicht committet).
+**Status:** Fix umgesetzt und committet (2026-11-01); diese Doku ist am
+2026-11-01 an den Ist-Stand angepasst. Die Review-Befunde bleiben als Befunde
+stehen — umgesetzte und offene Punkte sind je Abschnitt markiert. P1 ist
+umgesetzt, P0 ist damit entbehrlich, P2 bleibt optional. Offen sind der grüne
+Corpus-Audit (opt-in, erst nach Re-Ingest) sowie C1, C7, C8 (Rest) und C9.
 Die Review-Artefakte sind per Cherry-Pick als `133202a` übernommen.
 `SqlCodeEntryChunkingRegressionTest` ist grün; `CorpusCatalogChunkingAuditTest`
 ist gegen den alten Index erwartungsgemäß noch rot (532/498) bis zum
@@ -28,8 +32,9 @@ einen Treffer, Chunk `492567`, Ordinal 850, `[113:L12153-L12182]`:
 
 Das ist strukturell, nicht größenbedingt: der `-917`-Eintrag hat ca.
 140–150 Tokens und passt in das 350-Token-Budget. Reproduktion mit dem
-aktuellen Quellstand (Produkt `db2-zos`, 350 Tokens) erzeugt denselben Chunk
-850 mit 321 Tokens; der Folge-Chunk enthält den Body ohne Code.
+damaligen Quellstand (vor dem Fix, Produkt `db2-zos`, 350 Tokens) erzeugte
+denselben Chunk 850 mit 321 Tokens; der Folge-Chunk enthielt den Body ohne
+Code. Mit dem Fix liegt der Body im Eintrags-Chunk (§9).
 
 ## 2. Messung
 
@@ -38,7 +43,7 @@ Methode: Live-Dokumente aus `data/lucene` mit `DirectoryReader` +
 `body`, `line_start`), keine Schreiboperation, kein Reindex. Code-Skizze in
 [Anhang A](#anhang-a-messmethode).
 
-Doc 113, aktueller Stand (Index-Generation 139, 3 300 Chunks):
+Doc 113, alter Live-Index (Index-Generation 139, 3 300 Chunks; vor dem Fix):
 
 | Metrik | Wert |
 |---|---|
@@ -61,7 +66,7 @@ sind ~1,5 % der Chunks des Codes-Buchs, tragen aber die exakten Identifier.
 Wichtig für die Bewertung: `LuceneSearchIndexTest.codesChunkWithLateRow`
 (`src/test/java/org/example/kb/index/LuceneSearchIndexTest.java:254-266`)
 prüft nur Snippet/Ranking auf einem **synthetischen** Chunk. Der Test ist grün,
-obwohl der reale Parser genau diesen Chunk erzeugt. Die Chunking-Eval
+obwohl der reale Parser vor dem Fix genau diesen Chunk erzeugte. Die Chunking-Eval
 (`docs/SEARCH.md`, 29 Fragen, `error`-Kategorie) ist zu klein, um die 498
 nicht erreichbaren Codes sichtbar zu machen.
 
@@ -79,6 +84,9 @@ nicht erreichbaren Codes sichtbar zu machen.
 | C8 | 🔵 | `PdfLayoutExtractor.java` (Related-Links) | Link-Tails (`Lock contention … DSNT500I …`) werden als Prosa an den Eintrag gepackt und konkurrieren mit dem Body um das Budget. |
 | C9 | 🔵 | Messdesign | Answerability/`confidence` misst Termabdeckung im **einen** Hit, nicht die Erreichbarkeit des Bodys. 498 nicht erreichbare Codes bleiben unsichtbar. |
 
+Die Zeilennummern beziehen sich auf den Stand **vor** dem Fix; den Status je
+Befund führt §9.
+
 Der `TABLE`-Workaround aus C2 ist historisch begründet: der Kommentar in
 `PdfLayoutExtractor.java:913-916` nennt ausdrücklich, dass eine
 Heading-Klassifikation den `-803`-Text „in tiny blocks“ zerlegt hat. Ein Fix
@@ -87,39 +95,58 @@ Block bleiben, der Body Prosa.
 
 ## 4. Lösungen
 
-### P0 — Retrieval-Stopgap (kein Reindex)
+### P0 — Retrieval-Stopgap (nicht umgesetzt, mit P1 entbehrlich)
 
 `kb_search` erkennt Titel-Fragment-Hits (`chunk_kind=table`, Body matcht
 `^[−-]\d{3,5}\s+[A-Z]`, < 60 Tokens) und liefert den Folge-Chunk als
 `continuation` mit. Behebt das Leseproblem sofort, ändert aber weder Ranking
-noch Identifier-Erreichbarkeit. Nur als Zwischenschritt.
+noch Identifier-Erreichbarkeit. Nur als Zwischenschritt gedacht; mit dem
+umgesetzten P1 (§9) nicht mehr nötig.
 
-### P1 — Entry-aware Ingestion (empfohlen)
+### P1 — Entry-aware Ingestion (umgesetzt, §9)
 
-**Parser**
+**Parser** _(umgesetzt)_
 
-1. Neuer Block `CATALOG_ENTRY` (oder `HEADING` mit explizitem Entry-Flag),
-   erkannt **vor** `boldBodyRunEnd`:
-   - erste Zeile fett, Body-Größe, `^[−-]\d{3,5}\b`, Folgetext überwiegend
-     uppercase;
-   - Folgezeilen sammeln, solange fett, gleiche Größe, Baseline-Abstand
-     ≤ 1,6 × Median-Zeilenhöhe und uppercase/kein Satzende;
-   - der gesamte Titel wird **ein** Block (`normalizeProse`), nie `TABLE`.
+1. Neuer Block `CATALOG_ENTRY` (kein `HEADING`-Flag), erkannt **nach** der
+   Tabellenerkennung und **vor** `boldBodyRunEnd`:
+   - erste Zeile fett, höchstens Body-Größe (+ 0,75 pt), nicht monospaced,
+     `^[−-]\d{3,5}\b` und mindestens ein Buchstabe;
+   - Folgezeilen sammeln, solange fett, nicht monospaced, gleiche Größe
+     (± 0,3 pt), Baseline-Abstand ≥ 0 und ≤ 1,6 × Median-Zeilenhöhe und die
+     Zeile beginnt keinen neuen Code;
+   - der Titel ist auf **12 Zeilen / 400 Zeichen** begrenzt; er wird **ein**
+     Block (`normalizeProse`), nie `TABLE`.
+   - zweizellige fette Codetabellen werden vor der Entry-Erkennung abgefangen
+     (zwei Zellen je Zeile, erste zwei Zellstarts aligned); über Seiten-/
+     Spaltenumbrüche laufende Caps-Titelzeilen werden zusammengeführt.
+   - Groß-/Kleinschreibung: ein **mehrzeiliger** Titel darf Sentence Case sein
+     (`-20276 The XML namespace prefix …`) — die Umbruchzeilen belegen die
+     Titelform. Nur ein **einzeiliger** Titel braucht ≥ 25 % Großbuchstaben,
+     weil er sonst nicht von Prosa zu unterscheiden ist. Ein Kriterium
+     „kein Satzende“ gibt es nicht.
 2. `PdfDocumentParser.toNormBlock` (`:227-242`) mappt den Block auf
    `NormBlock.CatalogEntry(text)`.
-3. Regressionstests: 1-, 3- und 6-zeiliger Titel; fetter Body-Run ohne
-   Code-Präfix bleibt `PROSE` (Schutz gegen die alte `-803`-Zersplitterung).
+3. Regressionstests: 1-, 3- und 6-zeiliger Titel, Sentence-Case-Titel,
+   Platzhalter in Kleinschreibung (`-396 object-type object-name`),
+   Seitenumbruch-Titel; fetter Body-Run ohne Code-Präfix bleibt `PROSE`,
+   ausgerichtete fette Codetabellen bleiben `TABLE` (Schutz gegen die alte
+   `-803`-Zersplitterung).
 
-**Chunker**
+**Chunker** _(umgesetzt)_
 
 1. `CatalogEntry`-Segment: laufenden Chunk flushen, neuen Chunk mit dem Titel
    beginnen; danach Prosa/Code/Liste bis zum Budget weiterpacken.
 2. Überläuft ein Eintrag, Folge-Chunk mit dem Titel als Breadcrumb beginnen
    („-917 BIND PACKAGE FAILED“), damit jeder Teil-Chunk den Code trägt.
+   Der Breadcrumb ist sektionslokal und entfällt, wenn der erste Body-Block
+   atomar ist (Tabelle oder übergroßer Block) — Atomarität gewinnt.
 3. Ganze kleine Einträge bleiben gebündelt (kein Zwang zu 80-Token-Chunks,
-   `MIN_CHUNK_TOKENS` bleibt für Resttexte).
-4. Optional: `headingPath` des Chunks um den Entry-Titel ergänzen. Das gibt
-   Identifier (`sqlcode -917`), Heading-Rerank und UI-Breadcrumb automatisch.
+   `MIN_CHUNK_TOKENS` bleibt für Resttexte); `mergeTinyProse` merged
+   Entry-Chunks nie in benachbarte Prosa. Ein titel-only Chunk wird
+   vermieden: Steht der Titel noch allein, bleibt der erste Body-Teil auch
+   dann bei ihm, wenn das Paar das Budget leicht überschreitet.
+4. Heading-Pfad um den Entry-Titel ergänzen: **nicht umgesetzt**, bleibt
+   optionale Erweiterung. Identifier kommen über den Titel im Chunk-Text.
 
 **Zielmetriken**
 
@@ -131,6 +158,11 @@ noch Identifier-Erreichbarkeit. Nur als Zwischenschritt.
 | Chunks mit ≥ 2 Entry-Titeln | 77 | ~0 (nur kleine, verwandte Codes) |
 | `-917`-Keyword: Body im selben Chunk | nein | ja |
 | `-803`-Keyword: Body erreichbar | nein | ja |
+
+Die beiden Kernzielwerte (0 Titel-only-Fragmente, 0 orphan codes) sind im
+In-Memory-Lauf über alle 24 IBM-PDFs erreicht (§9); den `-917`/`-913`-Fall
+deckt der Pipeline-Test ab. Die Spalte „heute“ beschreibt weiterhin den alten
+Live-Index und ändert sich erst mit dem Re-Ingest.
 
 ### P2 — Synthetische Sektion pro Eintrag (optional)
 
@@ -198,20 +230,27 @@ eine bewusste Scope-Grenze dieses Reviews, keine Entwarnung.
 liest `data/lucene`, gruppiert die StoredFields pro `doc_id_s` und prüft
 korpusweit:
 
-1. kein kurzer Chunk (< 120 Tokens), dessen erste Zeile `-NNN <Text>` ist und
-   der entweder strukturell `table`/`list` ist oder keinen Body-Satz enthält
-   (kein kleingeschriebenes Funktionswort),
+1. kein kurzer Chunk (`TokenCounter.count` < 120), dessen erste Zeile
+   `-NNN <Text>` mit mindestens einem Buchstaben ist und der entweder
+   strukturell `table`/`list` ist oder keinen Body-Satz enthält (kein
+   kleingeschriebenes Funktionswort),
 2. kein `-NNN`-Code, der ausschließlich in solchen Titel-Chunks vorkommt.
 
-Ein **Breadcrumb-Tail** eines langen Eintrags (Titel wiederholt im Folge-Chunk,
-der vorherige Chunk trägt den Code bereits) zählt nicht als Verletzung; der
-Fix erzeugt solche Tail-Chunks bewusst für Einträge > 350 Tokens.
+Als Fortsetzung gilt nur ein **Breadcrumb-Tail**: der unmittelbare Vorgänger
+(Ordinal − 1) beginnt mit demselben Titel-Präfix (mind. 20 Zeichen, gleicher
+Code), ist kein `table`/`list` und enthält Body-Wörter. Ein TOC-/Cross-
+Reference-Chunk, der den Code nur nennt, oder eine Kette von Titel-Chunks
+unterdrückt den Befund nicht.
+
+Der Audit ist **opt-in** (`-Dkb.audit.corpus=true`), weil er den mutierbaren
+Live-Index liest; die Default-Suite skippt ihn. Der Anker `-917 BIND PACKAGE
+FAILED` (Doc 113) verhindert ein vakuöses Grün bei fremdem/leerem Index.
 
 ```bash
-mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test
+mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test
 ```
 
-Erwartetes Rot (verifiziert 2026-11-01):
+Erwartetes Rot (verifiziert 2026-11-01, alter Live-Index):
 
 ```text
 Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 2.03 s
@@ -224,13 +263,15 @@ doc=113 code=-056
 ```
 
 Der Test ist bewusst **indexbasiert**: Er prüft das Ergebnis, das Nutzer über
-MCP sehen, und deckt alle Dokumente in ~3 s ab. Er wird erst nach
-`--kb.full-rescan=true` grün. Die Produktionspipeline prüft parallel
-`SqlCodeEntryChunkingRegressionTest` ohne Re-Ingest. Ein Guard
-(`documents > 100`) verhindert ein vakues Grün bei leerem/abgeschnittenem
-Index.
+MCP sehen. Er wird erst nach `--kb.full-rescan=true` grün; der Code-Fix
+allein ändert den Index nicht. Die Produktionspipeline prüft parallel
+`SqlCodeEntryChunkingRegressionTest` ohne Re-Ingest. **Status:** weiterhin
+offen (opt-in rot bis Re-Ingest, §9); die Default-Suite bleibt grün.
 
-## 6. Roter Regressionstest
+## 6. Regressionstest (vor dem Fix rot)
+
+**Status:** mit P1 grün (§9). Der Abschnitt dokumentiert den roten
+Ausgangslauf und bleibt als Befund erhalten.
 
 **Datei:** `src/test/java/org/example/kb/ingest/chunk/SqlCodeEntryChunkingRegressionTest.java`
 **Test:** `keepsSqlCodeEntryTitleWithItsBody`
@@ -249,7 +290,7 @@ wiederholen, erfüllen den Vertrag nicht.
 mvn -B -ntp -Dtest=SqlCodeEntryChunkingRegressionTest test
 ```
 
-**Erwartetes Rot (verifiziert 2026-11-01, aktueller Quellstand):**
+**Rot vor dem Fix (verifiziert 2026-11-01, damaliger Quellstand):**
 
 ```text
 Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 13.09 s
@@ -260,43 +301,46 @@ Multiple Failures (2 failures)
  deadlock]; the title is a standalone title-only fragment]
 ```
 
-Der Test wird grün, sobald P1 (oder ein äquivalenter Fix) Titel und Body im
-selben Chunk hält. Beide Assertions sind Sammel-Assertions
-(`SoftAssertions`), damit der rote Lauf **beide** Fehlermodi zeigt.
+Der Test wurde mit P1 grün (§9). Beide Assertions sind Sammel-Assertions
+(`SoftAssertions`), damit der rote Lauf **beide** Fehlermodi zeigte.
 
 **Kosten:** Der Test parst das komplette 1 414-Seiten-PDF: ~12 s,
 ~750 MB Heap, `@Timeout(120 s)`. Bei fehlendem Korpus wird er — wie die
 übrigen Real-PDF-Tests — per `assumeTrue` geskippt.
 
-**Nicht ausgeführt:** `mvn test` (die volle Suite). Sie ist mit den beiden
-roten Tests bewusst rot; ein Vollauf ist erst nach dem Fix sinnvoll. Die
-bestehenden Chunker-/Parser-Tests wurden nicht verändert. Einzeln ausgeführt:
+**Später ausgeführt:** die volle Suite (`mvn test`) mit **1031 Tests,
+0 Failures, 5 skipped** (§9). Der 75-Test-Lauf aus §9 war der erste Nachfix;
+nach Breadcrumb-/Tabellen-/Page-Break-Nachfix sind es 81 Pipeline-Tests plus
+6 synthetische Audit-Regeltests. Vor dem Fix einzeln ausgeführt:
 `StructureAwareChunkerTest` + `PdfLayoutExtractorTest` = 50/50 grün,
 `CorpusCatalogChunkingAuditTest` = rot (~2 s, siehe §5).
 
 ## 7. Rollout und Abnahme
 
-1. P1 implementieren; `SqlCodeEntryChunkingRegressionTest` (Pipeline) und
-   `CorpusCatalogChunkingAuditTest` (alle Dokumente) müssen grün sein.
-2. Korpus-Audit als Gate: 532 Title-only-Chunks → 0, 498 orphan codes → 0;
-   alle 204 übrigen Dokumente bleiben bei 0. Die 823-Code-Erreichbarkeit
-   (heute 325/823 mit Code in einem Body-Chunk) wird damit automatisch
-   mitgeprüft.
-3. A/B auf `db2-zos` (nur dieses Buch reicht für den Nachweis):
+1. **[x] umgesetzt** — P1 implementiert und committet;
+   `SqlCodeEntryChunkingRegressionTest` (Pipeline) ist grün (§9). Der
+   `CorpusCatalogChunkingAuditTest` (alle Dokumente) ist opt-in und bleibt bis
+   zum Re-Ingest rot.
+2. **[ ] offen** — Korpus-Audit als Gate: 532 Title-only-Chunks → 0, 498
+   orphan codes → 0; alle 204 übrigen Dokumente bleiben bei 0. Die
+   823-Code-Erreichbarkeit (Ausgangslage: 325/823 mit Code in einem
+   Body-Chunk) wird damit automatisch mitgeprüft.
+3. **[ ] offen** — A/B auf `db2-zos` (nur dieses Buch reicht für den Nachweis):
    Keyword-Recall/MRR je Code, dann hybrid.
-4. Gates (Baseline `docs/SEARCH.md`, 2026-10-29): Chunking 29 `1.000/0.899`;
-   IBM 162 `0.988/0.858`; strict `0.969/0.845`; p95 hybrid ≤ 150 ms
-   (Phase-2-Gate). Keine Regression.
+4. **[ ] offen** — Gates (Baseline `docs/SEARCH.md`, 2026-10-29): Chunking 29
+   `1.000/0.899`; IBM 162 `0.988/0.858`; strict `0.969/0.845`; p95 hybrid
+   ≤ 150 ms (Phase-2-Gate). Keine Regression.
 
 ```bash
-mvn -B -ntp -Dtest='SqlCodeEntryChunkingRegressionTest,CorpusCatalogChunkingAuditTest' test
+mvn -B -ntp -Dtest=SqlCodeEntryChunkingRegressionTest test
+mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test
 ```
 
 **Re-Ingest:** Parser-/Chunker-Änderungen brauchen
 `--kb.full-rescan=true`; `rebuild-index` reicht nicht (AGENTS.md). Der
-Embedding-Cache greift per Chunk-Hash, geändert sind zunächst ~3 300 von
-35 926 Chunks (~9 %). ONNX-Sicherheit: `--kb.embedding.threads=2
---kb.embedding.batch-size=8`.
+Embedding-Cache greift per Chunk-Hash; betroffen ist vor allem Doc 113
+(vorher 3 300, mit Fix 2 989 Chunks; §9) von 35 926.
+ONNX-Sicherheit: `--kb.embedding.threads=2 --kb.embedding.batch-size=8`.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -317,38 +361,80 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
 
 | Risiko | Wirkung | Gegenmaßnahme |
 |---|---|---|
-| Titel-Erkennung zu breit | Body-Zeilen werden Titel, Textverlust | Uppercase-/Satzende-/Gap-Kriterien; Tests für den alten `-803`-Fall |
+| Titel-Erkennung zu breit | Body-Zeilen werden Titel, Textverlust | Fett + höchstens Body-Größe (+ 0,75 pt) + nicht monospaced + gleiche Schriftgröße + Zeilenabstand ≤ 1,6 × Median + max. 12 Zeilen/400 Zeichen; mehrzeilig darf Sentence Case sein, einzeilig braucht ≥ 25 % Großbuchstaben; Tests für den alten `-803`-Fall |
 | Titel-Erkennung zu eng | `-917`-Klasse bleibt Prosa | Test deckt 1-zeiligen Titel ab; Regex `[−-]\d{3,5}\b` |
+| Einzeiliger Sentence-Case-Titel | bleibt Prosa, weil ohne Umbruch das Formsignal fehlt | bewusste Grenze; mehrzeilige Titel sind abgedeckt |
+| Titel vor atomarem Block | Titel steht allein, Body liegt im Tabellen-/Code-Chunk | Atomarität hat Vorrang; im Korpus-Lauf nicht beobachtet (0/0, §9) |
 | Chunk-Hash ändert viele Docs | Re-Embedding-Kosten | erst `db2-zos`, Hash-Cache, Threads=2/Batch=8 |
 | Entry-Mixing bleibt | falsche Antwort aus Nachbar-Code | Zielmetrik „Chunks mit ≥ 2 Titeln“, Eval `error`-Kategorie |
 | Zitate weiter kapitelweit | UI springt an Kapitelanfang | P2 nur bei Bedarf; `pageFrom/pageTo` pro Block bleiben korrekt |
 
 ## 9. Nachtrag: Fix und Verifikation (2026-11-01)
 
-Der Fix-Agent hat P1 im Arbeitsbaum umgesetzt (noch nicht committet):
+Der Fix ist umgesetzt und committet:
 
 - `NormBlock.CatalogEntry` + `PdfBlockKind.CATALOG_ENTRY`.
-- `PdfLayoutExtractor` erkennt den umbrochenen Titel als **einen** Block.
+- `PdfLayoutExtractor` erkennt den umbrochenen Titel als **einen** Block:
+  echte Tabellen zuerst, dann die Entry-Erkennung vor der
+  Bold-Body-Heuristik; einzeilige Titel nur mit ≥ 25 % Großbuchstaben,
+  mehrzeilige auch in Sentence Case; maximal 12 Zeilen/400 Zeichen.
+  Zwei-Zellen-Tabellen werden vor der Entry-Erkennung abgefangen, die
+  Startzeile unterliegt demselben Cap.
 - `StructureAwareChunker` startet am Eintrag einen neuen Chunk, hält den Body
   im selben Chunk und wiederholt den Titel als Breadcrumb, wenn ein Eintrag
-  über das Budget läuft.
-- `docs/ARCHITECTURE.md` und die Parser-/Chunker-Tests sind mitgezogen.
+  über das Budget läuft. Steht der Titel noch allein, bleibt der erste
+  Body-Teil bei ihm (kein titel-only Chunk). Ein End-Heading (z. B.
+  `Related reference`) setzt den Breadcrumb zurück, damit spätere Prosa den
+  Titel nicht erbt; der Link-Text bleibt im normalen Prosa-Fluss (C8-Rest
+  offen).
+- Nachreview-Nachfix: Breadcrumb endet an `Related …`-Headings (kein
+  Titel-Leak in spätere Chunks), Caps-Titelzeilen über Seiten-/Spaltenumbrüche
+  werden zusammengeführt, zweizellige Codetabellen bleiben `TABLE`, der
+  Titel-Cap gilt auch für die Startzeile (400 Zeichen).
+- `CorpusCatalogChunkingAuditTest` ist opt-in (`-Dkb.audit.corpus=true`),
+  verankert Doc 113 und toleriert Breadcrumb-Tails nur noch über gleichen
+  Titel-Präfix + Body im Vorgänger; `CorpusCatalogChunkingAuditRulesTest`
+  deckt die Regeln synthetisch ab.
+- `docs/ARCHITECTURE.md` beschreibt Blockart und Chunker-Regel; diese
+  Review-Doku ist an den Ist-Stand angepasst (§4, §5, §8).
+- Die Parser-/Chunker-Tests sind mitgezogen.
 
-**Verifikation (ausgeführt 2026-11-01, Arbeitsbaum mit Fix):**
+**Befundstatus:**
+
+| ID | Status |
+|---|---|
+| C1 (Outline-Sektion = Kapitel) | **offen** — Entry-Grenzen existieren im Sektionsmodell weiterhin nicht; P2 wäre die Lösung. |
+| C2 (mehrzeilige Titel als `TABLE`) | **behoben** — `CATALOG_ENTRY` vor `boldBodyRunEnd`, ganzer Titel ein Block. |
+| C3 (einzeiliger Titel bleibt Prosa) | **behoben** — einzeiliger Titel wird `CATALOG_ENTRY`, wenn er ≥ 25 % Großbuchstaben hat. |
+| C4 (keine Entry-Grenze im Chunker) | **behoben** — Entry startet Chunk, Body bleibt, Breadcrumb bei Überlauf. |
+| C5 (Body ohne Code-Posting) | **behoben für Prosa-Body** — der Titel steht im selben Chunk; atomare Folge-Blöcke (Tabelle/übergroß) bekommen bewusst keinen Breadcrumb. |
+| C6 (`heading-context=false`) | **unverändert** — Body-Vektoren enthalten den Heading-Pfad weiterhin nicht. |
+| C7 (Running-Footer im Body) | **offen**. |
+| C8 (Link-Tails konkurrieren ums Budget) | **teilweise behoben** — `Related reference`/`Related links` setzen den Breadcrumb zurück; der Link-Text bleibt aber im Prosa-Fluss und konkurriert weiter ums Budget (Rest offen). |
+| C9 (Answerability misst Erreichbarkeit nicht) | **offen**. |
+
+**Verifikation (ausgeführt 2026-11-01, committeter Fix):**
 
 | Prüfung | Ergebnis |
 |---|---|
-| `mvn -B -ntp -Dtest='SqlCodeEntryChunkingRegressionTest,StructureAwareChunkerTest,PdfLayoutExtractorTest,PdfDocumentParserTest' test` | **75/75 grün**, 0 Failures. Der Pipeline-Test ist grün (vorher 2 Failures). |
-| In-Memory-Pipeline über **alle 24 IBM-PDFs** (Parser + Chunker, gleiche Defaults), Audit-Logik wie `CorpusCatalogChunkingAuditTest` | **33 920 Chunks, 0 Title-only-Verletzungen, 0 orphan codes**. Doc 113: 2 986 Chunks (vorher 3 300), 0/0. |
-| `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test` | **rot: 532 / 498** — erwartet, der Live-Index ist noch der alte. |
+| `mvn -B -ntp -Dtest='SqlCodeEntryChunkingRegressionTest,StructureAwareChunkerTest,PdfLayoutExtractorTest,PdfDocumentParserTest' test` | **81/81 grün**, 0 Failures (nach Breadcrumb-/Tabellen-/Cap-/Page-Break-Nachfix). |
+| `CorpusCatalogChunkingAuditRulesTest` (synthetische Audit-Regeln) | **6/6 grün** (Breadcrumb-Tail, TOC-Cross-Reference, Numerik-Tabelle, Tabellen-Fragment, Titel-Kette, zusammengefügte Body-Zeile). |
+| In-Memory-Pipeline über **alle 24 IBM-PDFs** (Parser + Chunker, gleiche Defaults), Audit-Logik wie `CorpusCatalogChunkingAuditTest` | **33 923 Chunks, 1 raw Tail → 0 Verletzungen, 0 orphan codes**. Doc 113: 2 989 Chunks (vorher 3 300), 0/0. |
+| `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test` | **rot: 532 / 498** — erwartet, der Live-Index ist noch der alte. |
+| `mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test` (ohne Property) | **1 skipped** — der Audit ist opt-in. |
+| `mvn -B -ntp test` | **1031 Tests, 0 Failures, 5 skipped** — der Live-Index-Audit ist der fünfte Skip. |
 
-Die sechs im In-Memory-Lauf zunächst auffälligen Doc-113-Chunks sind
-**Breadcrumb-Tails** langer Einträge (`-159`, `-229`, `-330`, `-353`, `-365`,
-`-518`): der vorherige Chunk enthält den Code und den Body, der Tail wiederholt
-nur den Titel plus Tail-Inhalt (z. B. SQLSTATE). Der Audit toleriert sie über
-die Adjazenz-Regel; die 532/498 im alten Index bleiben unverändert rot.
+Der eine im In-Memory-Lauf auffällige Doc-113-Chunk ist ein
+**Breadcrumb-Tail** eines langen Eintrags (`-159`): der vorherige Chunk enthält
+den Code und den Body, der Tail wiederholt den Titel plus Tail-Inhalt
+(SQLSTATE). Der Audit toleriert ihn über die Adjazenz-Regel (gleicher
+Titel-Präfix, vorheriger Prosa-Chunk mit Body); die 532/498 im alten Index
+bleiben unverändert rot.
 
-**Offen:** Der Korpus-Test wird erst nach Re-Ingest grün:
+**Offen:**
+
+- Der Korpus-Test wird erst nach Re-Ingest grün (der Fix allein ändert den
+  Index nicht):
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -356,10 +442,11 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.mode=batch --kb.source=ibm-zos --kb.full-rescan=true \
   --kb.embedding.threads=2 --kb.embedding.batch-size=8
 KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
-mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test
+mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test
 ```
 
-P2 (Sektion pro Eintrag) bleibt optional; P0 ist mit dem Fix nicht mehr nötig.
+- P2 (Sektion pro Eintrag) bleibt optional; P0 ist mit dem Fix nicht mehr nötig.
+- C1, C7, C8 (Rest) und C9 sind offen; A/B und Gates aus §7 sind noch nicht gelaufen.
 
 ## Anhang A: Messmethode
 
@@ -391,7 +478,8 @@ IngestCandidate cand = new IngestCandidate("db2z-12-codes", uri.toString(),
         "Db2 12 for z/OS: Codes", "db2-zos", "12", "en", "application/pdf");
 NormDoc doc = new PdfDocumentParser(props).parse(raw, cand, null);
 List<ChunkDraft> chunks = new StructureAwareChunker(props).chunk(doc);
-// -> 3 300 Chunks, 532 Titel-Fragmente, Chunk 850 = der MCP-Treffer
+// -> vor dem Fix: 3 300 Chunks, 532 Titel-Fragmente, Chunk 850 = der MCP-Treffer
+// -> mit Fix: 2 989 Chunks, 0 Titel-Fragmente, 0 orphan codes (§9)
 ```
 
 ## Anhang B — Belegstellen
@@ -410,11 +498,11 @@ List<ChunkDraft> chunks = new StructureAwareChunker(props).chunk(doc);
 ## Anhang C — Befehle dieses Reviews
 
 ```bash
-# roter Pipeline-Test (Doc 113, echter Parser + Chunker)
+# Pipeline-Test (Doc 113, echter Parser + Chunker): vor dem Fix rot, mit Fix grün
 mvn -B -ntp -Dtest=SqlCodeEntryChunkingRegressionTest test
 
-# roter Korpus-Audit (alle 205 Dokumente, Live-Index)
-mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest test
+# Korpus-Audit (alle Dokumente, Live-Index, opt-in): rot bis zum Re-Ingest
+mvn -B -ntp -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test
 
 # Messung/Harness (Wegwerf, nicht im Repo)
 mvn -q -o -DskipTests dependency:build-classpath -Dmdep.outputFile=/tmp/opencode/cp.txt
@@ -424,5 +512,6 @@ java -cp "target/classes:$(cat /tmp/opencode/cp.txt)" /tmp/opencode/ParseCheck2.
 Der Harness nutzt dieselben Defaults wie die Produktion
 (`pdfLayout=true`, `dropBoilerplate=true`, `chunk-tokens=350`,
 Produkt `db2-zos`). Ohne Produktfilter schaltet der Chunker auf den
-Nicht-IBM-Pfad (Tabellen werden in Prosa gemerged) und reproduziert den
-Fehler **nicht** — das ist beim Nachmessen zu beachten.
+Nicht-IBM-Pfad (Tabellen werden in Prosa gemerged); die Messung vor dem Fix
+reproduzierte den Fehler dort **nicht** — das ist beim Nachmessen der
+Ausgangslage zu beachten.

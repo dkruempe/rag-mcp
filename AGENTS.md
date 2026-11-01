@@ -26,6 +26,9 @@ mvn -B -ntp -DskipTests package     # jar only
 - All modes append to `$KB_HOME/logs/kb.log`; tests write there too. Error lines can be
   test fixtures, not the running process. Native JVM crashes go to `hs_err_pid*.log`.
 - `PdfFooterAuditTest` is opt-in: `mvn -Dtest=PdfFooterAuditTest -Dkb.audit.pdf=true test`.
+- `CorpusCatalogChunkingAuditTest` is opt-in against the live index:
+  `mvn -Dtest=CorpusCatalogChunkingAuditTest -Dkb.audit.corpus=true test`; it is red until
+  a `--kb.full-rescan=true` has rebuilt the chunking.
 - `target/` and `data/` are gitignored. Never commit `data/`, model files, logs, or
   `hs_err_pid*.log`.
 

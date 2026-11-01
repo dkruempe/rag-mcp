@@ -15,6 +15,14 @@ public sealed interface NormBlock {
     }
 
     /**
+     * Title of one catalogue entry, for example {@code -917 BIND PACKAGE
+     * FAILED}. The chunker starts a new chunk at every entry so the title and
+     * the text that answers it stay retrievable together.
+     */
+    record CatalogEntry(String text) implements NormBlock {
+    }
+
+    /**
      * A heading line recognised by the layout parser. It is kept in the block
      * stream so section assignment can split a page at the heading; the chunker
      * does not emit it as body text because the section already carries it in

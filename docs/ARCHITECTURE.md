@@ -62,18 +62,35 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   und setzt sie auf `DELETED`.
 - **ingest** holt das Dokument (HTTP mit `If-None-Match`/`If-Modified-Since`, Dateien über
   den Content-Hash), parst, chunkt und schreibt Dokument, Abschnitte und Chunks in einer
-  Transaktion. Jeder Chunk erbt dabei `page_from`/`page_to` aus seinem Abschnitt. Unverändert
+  Transaktion. Jeder Chunk trägt `page_from`/`page_to` aus den Seiten seiner Blöcke;
+  fehlen die Blockseiten, fällt er auf den Abschnittsbereich zurück. Unverändert
   ⇒ kein `rev`-Bump.
 - **Chunking:** `StructureAwareChunker` schneidet in 350-Token-Chunks, ohne Code-Blöcke zu
-  zerteilen. Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
+  zerteilen. Jeder `NormBlock.CatalogEntry` (SQLCODE-Katalogtitel wie `-917 BIND PACKAGE
+  FAILED`) beginnt einen neuen Chunk; der folgende Body bleibt beim Titel, und ein
+  Überlauf-Chunk wiederholt den Titel als Breadcrumb (sektionslokal). Steht der Titel noch
+  allein, bleibt der erste Body-Teil auch bei leichtem Budget-Überlauf bei ihm, damit kein
+  titel-only Chunk entsteht; Entry-Chunks werden außerdem nie in benachbarte Prosa
+  gemerged. End-Headings wie `Related reference`/`Related links` setzen den Breadcrumb
+  zurück, damit spätere Prosa den Titel nicht erbt. Eine atomare IBM-Tabelle bleibt
+  weiterhin ein eigener Chunk; ist sie der erste Body-Block, entfällt der Breadcrumb. Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
   Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography und TOC-artige
   Abschnitte; in Phase 1 sanken die Chunks dadurch von 30 382 auf 28 613, ohne die
   IBM-160-Messung zu verändern. Nach dem Parser-Fix-Re-Ingest sind es **27 497
   Chunks, davon 26 665 mit Seitenbereich**; der Rest bleibt `NULL` (u. a. HTML ohne
   Seitenmetadaten).
 - **PDF-Layout (Default an):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
-  Fettdruck und X-/Y-Position Blöcke (`HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST`,
-  `CAPTION`). Zweispaltige Seiten erkennt er an einer wiederkehrenden mittigen
+  Fettdruck und X-/Y-Position Blöcke (`HEADING`, `CATALOG_ENTRY`, `PROSE`, `CODE`, `TABLE`,
+  `LIST`, `CAPTION`). Ein `CATALOG_ENTRY` ist ein SQLCODE-Katalogtitel (ein- oder
+  mehrzeilig), erkannt als fett, höchstens Body-Größe (+ 0,75 pt), nicht monospaced,
+  `^[−-]\d{3,5}\b`; Folgezeilen nur bei gleicher Schriftgröße (± 0,3 pt) und
+  Zeilenabstand ≤ 1,6 × Median. Der Titel ist auf
+  12 Zeilen/400 Zeichen begrenzt; mehrzeilig darf er Sentence Case sein, einzeilig braucht
+  er ≥ 25 % Großbuchstaben. Über Seiten-/Spaltenumbrüche laufende Caps-Titelzeilen werden
+  zusammengeführt. Echte Tabellenblöcke werden zuerst erkannt; bei zweizelligen fetten
+  Codetabellen verhindert ein eigener Guard die Entry-Erkennung. Danach greift die
+  Entry-Erkennung vor der Bold-Body-Heuristik. Der Titel bleibt ein Block, damit
+  Titel und Erklärung nicht getrennt werden. Zweispaltige Seiten erkennt er an einer wiederkehrenden mittigen
   Zeilenkante und liest sie spaltenweise (links vollständig, dann rechts), damit
   SQLCODE-Kataloge nicht zeilenweise verschränkt werden. `kb.ingest.pdf-layout=true`
   ist seit `5a0169a` Default. `NormBlock.Heading`

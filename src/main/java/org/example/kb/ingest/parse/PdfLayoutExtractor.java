@@ -184,6 +184,33 @@ public final class PdfLayoutExtractor {
     /** A bold body run that starts with a SQL error code is a table row. */
     private static final Pattern SQL_CODE_ROW = Pattern.compile("^-\\d{3,5}\\b.*");
 
+    /** First line of a catalogue entry: a code followed by its message. */
+    private static final Pattern CATALOG_ENTRY_START =
+            Pattern.compile("^[\\u2212-]\\d{3,5}\\b.*");
+
+    /** Entry titles wrap tightly; a larger gap starts body text. */
+    private static final double CATALOG_ENTRY_TITLE_GAP_FACTOR = 1.6;
+
+    /** Title continuation lines must keep the title's font size. */
+    private static final float CATALOG_ENTRY_SIZE_TOLERANCE = 0.3f;
+
+    /**
+     * Minimum share of uppercase letters in a title line. Catalogue messages
+     * are set in caps but contain lower-case placeholders such as
+     * {@code resource-name} and {@code record-id}, so the share is well below
+     * one. Bold prose sentences sit far below this threshold.
+     */
+    private static final double CATALOG_ENTRY_UPPERCASE_SHARE = 0.25;
+
+    /**
+     * A title is a label, not a paragraph; these caps bound runaway runs. Real
+     * Db2 codes titles are at most 340 characters, so 400 leaves headroom while
+     * keeping a long title-only chunk well under the 120-token corpus-audit
+     * threshold. The cap also applies to the start line.
+     */
+    private static final int MAX_CATALOG_TITLE_LINES = 12;
+    private static final int MAX_CATALOG_TITLE_LENGTH = 400;
+
     public PdfLayoutExtractor() {
     }
 
@@ -895,7 +922,7 @@ public final class PdfLayoutExtractor {
                 continue;
             }
             List<PdfLine> lines = page.lines();
-            int index = 0;
+            int index = mergePageBreakCatalogTitle(blocks, lines, stats);
             while (index < lines.size()) {
                 PdfLine line = lines.get(index);
                 if (TextNormalizer.normalizeProse(line.text()).isEmpty()) {
@@ -907,6 +934,19 @@ public final class PdfLayoutExtractor {
                 if (tableEnd >= index) {
                     blocks.add(block(PdfBlockKind.TABLE, lines, index, tableEnd, true));
                     index = tableEnd + 1;
+                    continue;
+                }
+
+                // Catalogue entries start with a bold code title. Detect them
+                // before the bold-body rule: the old workaround kept the title
+                // whole by calling it a TABLE (and thereby detached it from its
+                // body), while a single-line title fell through to prose and
+                // ended up at the tail of whatever chunk preceded it. A real
+                // aligned table was already consumed above.
+                int catalogEnd = catalogEntryEnd(lines, index, stats);
+                if (catalogEnd >= index) {
+                    blocks.add(block(PdfBlockKind.CATALOG_ENTRY, lines, index, catalogEnd, false));
+                    index = catalogEnd + 1;
                     continue;
                 }
 
@@ -1128,6 +1168,209 @@ public final class PdfLayoutExtractor {
     }
 
     private record Cell(String text, int start) {
+    }
+
+    // ------------------------------------------------------------------
+    // Catalogue entry detection
+    // ------------------------------------------------------------------
+
+    /**
+     * Returns the last visual line of a catalogue entry title, or {@code -1}
+     * when {@code start} is not an entry start.
+     *
+     * <p>The Db2 codes catalog prints {@code -917 BIND PACKAGE FAILED} and its
+     * longer variants in bold body text. The code prefix is essential for an
+     * exact identifier search, so the whole title must stay one block. The
+     * continuation rules are deliberately narrow: bold, same font size, the
+     * normal title leading, and a mostly-uppercase line. A bold multi-line
+     * prose run without a code prefix therefore still takes
+     * the existing {@link #boldBodyRunEnd} path and is never shredded into
+     * headings.</p>
+     */
+    private static int catalogEntryEnd(List<PdfLine> lines, int start, Stats stats) {
+        // A two-column table does not reach tableEnd (it needs three cells), so
+        // its bold code rows would otherwise each look like an entry start.
+        if (isTwoColumnTableStart(lines, start)) {
+            return -1;
+        }
+        PdfLine first = lines.get(start);
+        if (!isCatalogEntryStart(first, stats)) {
+            return -1;
+        }
+        String firstText = TextNormalizer.normalizeProse(first.text());
+        // The cap must also protect the first line: a start line that cannot be
+        // a real title is not an entry, even when it carries the code prefix.
+        if (firstText.length() > MAX_CATALOG_TITLE_LENGTH) {
+            return -1;
+        }
+        int end = start;
+        StringBuilder title = new StringBuilder(firstText);
+        while (end + 1 < lines.size() && end - start + 1 < MAX_CATALOG_TITLE_LINES) {
+            PdfLine current = lines.get(end);
+            PdfLine next = lines.get(end + 1);
+            if (!isCatalogEntryContinuation(next, first)) {
+                break;
+            }
+            double gap = next.y() - current.y();
+            double limit = CATALOG_ENTRY_TITLE_GAP_FACTOR * stats.medianLineHeight();
+            if (gap < 0 || gap > limit) {
+                break;
+            }
+            String continuation = TextNormalizer.normalizeProse(next.text());
+            if (title.length() + 1 + continuation.length() > MAX_CATALOG_TITLE_LENGTH) {
+                break;
+            }
+            title.append(' ').append(continuation);
+            end++;
+        }
+        // A title may start with lower-case placeholders only
+        // ("-396 object-type object-name"); the caps come from the wrapped
+        // continuation. A single-line title has no continuation to prove its
+        // shape, so it must show the caps itself; a multi-line bold code run is
+        // a title even when it is sentence-case.
+        boolean titleLike = end > start
+                || uppercaseShare(title.toString()) >= CATALOG_ENTRY_UPPERCASE_SHARE;
+        return titleLike ? end : -1;
+    }
+
+    /**
+     * Continues a catalogue title that a page break split. A long bold title
+     * can end at the bottom of one page and resume with an upper-case line at
+     * the top of the next; without this merge the remainder looks like a
+     * heading and the entry body loses its title.
+     *
+     * @return number of lines consumed from the start of {@code lines}
+     */
+    private static int mergePageBreakCatalogTitle(List<PdfBlock> blocks, List<PdfLine> lines,
+            Stats stats) {
+        if (blocks.isEmpty() || lines.isEmpty()) {
+            return 0;
+        }
+        PdfBlock previous = blocks.get(blocks.size() - 1);
+        if (previous.kind() != PdfBlockKind.CATALOG_ENTRY
+                || previous.pageTo() >= lines.get(0).page()
+                || !endsWithContinuationSignal(previous.text())) {
+            return 0;
+        }
+        PdfLine first = lines.get(0);
+        if (!first.bold() || first.monospaced()) {
+            return 0;
+        }
+        float size = first.fontSize();
+        StringBuilder merged = new StringBuilder(previous.text());
+        int index = 0;
+        while (index < lines.size()) {
+            PdfLine line = lines.get(index);
+            if (!line.bold() || line.monospaced()
+                    || Math.abs(line.fontSize() - size) > CATALOG_ENTRY_SIZE_TOLERANCE) {
+                break;
+            }
+            String text = TextNormalizer.normalizeProse(line.text());
+            if (text.isEmpty() || CATALOG_ENTRY_START.matcher(text).matches()) {
+                break;
+            }
+            // A new entry body starts in title case, not in caps. Only a caps
+            // run is a plausible continuation of the previous title.
+            if (uppercaseShare(text) < CATALOG_ENTRY_UPPERCASE_SHARE) {
+                break;
+            }
+            if (merged.length() + 1 + text.length() > MAX_CATALOG_TITLE_LENGTH) {
+                break;
+            }
+            if (index > 0) {
+                double gap = line.y() - lines.get(index - 1).y();
+                if (gap < 0 || gap > CATALOG_ENTRY_TITLE_GAP_FACTOR * stats.medianLineHeight()) {
+                    break;
+                }
+            }
+            merged.append(' ').append(text);
+            index++;
+        }
+        if (index == 0) {
+            return 0;
+        }
+        blocks.set(blocks.size() - 1, new PdfBlock(
+                PdfBlockKind.CATALOG_ENTRY,
+                TextNormalizer.normalizeProse(merged.toString()),
+                previous.pageFrom(),
+                lines.get(index - 1).page()));
+        return index;
+    }
+
+    /**
+     * Recognises the first two rows of a two-column table. {@link #tableEnd}
+     * only accepts rows with at least three cells, so a two-column table falls
+     * through to the bold-body path; this guard keeps its code rows from being
+     * read as catalogue entry titles.
+     *
+     * <p>Both rows need at least two cells, and the starts of the first two
+     * cells must line up within {@link #TABLE_X_TOLERANCE}. A real entry title
+     * has its code in the first cell and a wrapped continuation without a
+     * second aligned cell on the following line, so it does not match.</p>
+     */
+    private static boolean isTwoColumnTableStart(List<PdfLine> lines, int start) {
+        if (start + 1 >= lines.size()) {
+            return false;
+        }
+        PdfLine first = lines.get(start);
+        PdfLine second = lines.get(start + 1);
+        List<Cell> firstCells = cells(first);
+        List<Cell> secondCells = cells(second);
+        if (firstCells.size() < 2 || secondCells.size() < 2) {
+            return false;
+        }
+        return sameColumnStart(first, firstCells.get(0), second, secondCells.get(0))
+                && sameColumnStart(first, firstCells.get(1), second, secondCells.get(1));
+    }
+
+    private static boolean sameColumnStart(PdfLine firstLine, Cell firstCell,
+            PdfLine secondLine, Cell secondCell) {
+        return Math.abs(cellStartX(firstLine, firstCell) - cellStartX(secondLine, secondCell))
+                <= TABLE_X_TOLERANCE;
+    }
+
+    private static boolean isCatalogEntryStart(PdfLine line, Stats stats) {
+        if (line == null || !line.bold() || line.monospaced()) {
+            return false;
+        }
+        if (line.fontSize() > stats.bodyFontSize() + 0.75f) {
+            return false;
+        }
+        String text = TextNormalizer.normalizeProse(line.text());
+        if (!CATALOG_ENTRY_START.matcher(text).matches()) {
+            return false;
+        }
+        return HAS_LETTER.matcher(text).find();
+    }
+
+    private static boolean isCatalogEntryContinuation(PdfLine line, PdfLine first) {
+        if (line == null || !line.bold() || line.monospaced()) {
+            return false;
+        }
+        if (Math.abs(line.fontSize() - first.fontSize()) > CATALOG_ENTRY_SIZE_TOLERANCE) {
+            return false;
+        }
+        String text = TextNormalizer.normalizeProse(line.text());
+        if (text.isEmpty() || text.length() > MAX_BOLD_HEADING_LENGTH) {
+            return false;
+        }
+        // A new code starts the next entry, not a continuation of this title.
+        return !CATALOG_ENTRY_START.matcher(text).matches();
+    }
+
+    private static double uppercaseShare(String text) {
+        int letters = 0;
+        int uppercase = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char value = text.charAt(i);
+            if (Character.isLetter(value)) {
+                letters++;
+                if (Character.isUpperCase(value)) {
+                    uppercase++;
+                }
+            }
+        }
+        return letters == 0 ? 0d : (double) uppercase / letters;
     }
 
     // ------------------------------------------------------------------

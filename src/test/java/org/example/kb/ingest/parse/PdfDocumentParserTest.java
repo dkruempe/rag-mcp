@@ -188,6 +188,26 @@ class PdfDocumentParserTest {
     }
 
     @Test
+    void mapsLayoutCatalogueEntryIntoTheSection() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        byte[] pdf = pdfWithCatalogueEntry();
+
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdf, "application/pdf", "https://example.test/codes.pdf"),
+                candidate("Codes"),
+                SourceConfig.defaults());
+
+        assertThat(doc.sections()).hasSize(1);
+        assertThat(doc.sections().get(0).blocks())
+                .anySatisfy(block -> assertThat(block)
+                        .isInstanceOf(NormBlock.CatalogEntry.class)
+                        .extracting(NormBlock::text)
+                        .isEqualTo("-917 BIND PACKAGE FAILED"));
+        assertThat(blocksText(doc.sections().get(0)))
+                .contains("The bind fails and the package is not created.");
+    }
+
+    @Test
     void removesLeadingPageNumberFootersInLayoutMode() throws IOException {
         PdfDocumentParser layoutParser = new PdfDocumentParser(true);
         byte[] pdf = pdfWithLeadingPageNumberFooters(6);
@@ -392,6 +412,26 @@ class PdfDocumentParserTest {
                 "Body text for a page mentions " + keyword + " and is long enough to be extracted.",
                 "Another line for " + keyword
                         + " adds more characters so the page passes the minimum threshold.");
+    }
+
+    private static byte[] pdfWithCatalogueEntry() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Codes");
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            PDType1Font body = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                drawLine(content, bold, "-917 BIND PACKAGE FAILED", 50, 760);
+                drawLine(content, body,
+                        "The bind fails and the package is not created. This line is long enough.",
+                        50, 730);
+                drawLine(content, body,
+                        "Another body line keeps the page above the minimum character threshold.",
+                        50, 712);
+            }
+            return save(document);
+        }
     }
 
     private static byte[] pdfWithTitle(String infoTitle, List<List<String>> pages) throws IOException {
