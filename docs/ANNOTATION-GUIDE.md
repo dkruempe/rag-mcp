@@ -31,6 +31,12 @@ after reading the evidence; empty rows are excluded from kappa, not counted as 0
   thing, it cannot answer it - even if every surrounding word appears.
 - **Inference only**: you could derive the answer from two passages that never
   state it. Count 0; the gate has to be defensible from a citation.
+- **Pointer-only**: a passage that says "this section describes …" or only
+  announces the topic. Count 0; the fact itself must be stated.
+- **One-sided comparison**: the question asks "A vs. B" and the passage only
+  describes one side. Count 0 unless that side answers the asked difference.
+- **Related value only**: the passage shows a neighbouring status, flag, or
+  parameter but not the one the question names. Count 0.
 
 ## Worked examples
 
@@ -82,6 +88,8 @@ and the disagreement ids.
   only") and re-run before training or switching any default. Do not average the
   two annotators and call it ground truth.
 
-Current state: `pi-labels-llm.csv` holds the first-pass labels of an LLM judge
-(99 rows, pi = 0.788). They were produced from the same query ids but the
-pre-ingest evidence snapshot, so a handful of Spring rows may have shifted.
+Current state (post-cleanup, 2026-11-01): the LLM pass gives 79/99 = 0.798; the
+single human annotator gives **64/99 = 0.646** (Spring Boot 5/9). Human vs LLM
+agrees on 0.808 of rows with **kappa 0.535** (< 0.7), so the LLM pass is too
+generous and the 0.646 is not yet validated. An independent second annotator on
+the same 99 rows is open; do not treat 0.646 as ground truth.

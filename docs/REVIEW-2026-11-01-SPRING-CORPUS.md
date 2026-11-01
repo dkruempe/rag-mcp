@@ -106,13 +106,21 @@ vs. Appendix) vor weiteren Ranking-Experimenten zu bereinigen.
 Caveat: Die Labels sind ein LLM-First-Pass (`pi-labels-llm.csv`, Kappa 0,788 gegen
 einen zweiten Annotator), keine menschlich adjudizierte Ground Truth.
 
-**Nach dem Cleanup** (gleiche 99 IDs, Hybrid, aktueller Korpus, neuer LLM-Pass
-`pi-labels-llm-post.csv`): **79/99 = 0,798** supported. Nach Produkt: COBOL 1,000,
-Spring Batch 1,000, CICS 0,870, **Spring Boot 7/9 = 0,778**, Db2 LUW 0,733,
-z/OS 0,667. Die Spring-Boot-Rate steigt damit von 0,333 auf 0,778, aber die
-Zusammensetzung hat sich geändert (nur noch 9 statt 15 Spring-Top-Hits, weil
-Auto-Scope die Fragen häufiger dem genannten Produkt zuordnet). Der Wert ist ein
-LLM-Pass, keine menschliche Adjudikation.
+**Nach dem Cleanup** (gleiche 99 IDs, Hybrid, aktueller Korpus) gibt es zwei
+Label-Stände:
+
+| Stand | supported | Rate | Spring Boot |
+|---|---:|---:|---:|
+| LLM-Pass `pi-labels-llm-post.csv` | 79/99 | 0,798 | 7/9 = 0,778 |
+| Menschlicher Einzel-Annotator A | **64/99** | **0,646** | **5/9 = 0,556** |
+
+Der menschliche Stand ist strenger: 35 Zeilen sind `0`, u. a. falsches
+Produkt/Abschnitt, nur-Topic, Pointer-only und fehlende Kernaussage. Gegen den
+LLM-Pass beträgt die beobachtete Übereinstimmung 0,808, **Cohen's kappa 0,535**
+(< 0,7). Der LLM-Pass überschätzt die Support-Rate damit um ~15 Prozentpunkte.
+Die Selbstkonsistenz A=B (kappa 1,0) ist **kein** Inter-Annotator-Nachweis; eine
+unabhängige zweite Person fehlt noch. Die 0,646 sind daher eine
+Einzel-Annotator-Rate, keine validierte Ground Truth.
 
 ## 7. Umsetzung 2026-11-01
 

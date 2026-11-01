@@ -478,11 +478,12 @@ ein Default braucht einen Guard gegen Falsch-Korrekturen.
 MRR 0,492. Mehrdeutige Produktfragen bleiben ungescoped (Unit-Tests); der Satz liegt
 unter `src/main/resources/eval/questions-cross-product.yaml`.
 
-**W3 Answer-Support** (99 LLM-gelabelte Zeilen): vor dem Cleanup **78/99 = 0,788**,
-Spring Boot **0,333**; nach dem Cleanup **79/99 = 0,798**, Spring Boot **7/9 = 0,778**.
-Die Zusammensetzung änderte sich (9 statt 15 Spring-Top-Hits, Auto-Scope). Details:
+**W3 Answer-Support** (99 Zeilen): LLM-Pass **79/99 = 0,798**, Spring Boot 7/9;
+menschlicher Einzel-Annotator **64/99 = 0,646**, Spring Boot **5/9 = 0,556**.
+Human-vs-LLM: Übereinstimmung 0,808, **Cohen's kappa 0,535** — der LLM-Pass
+überschätzt um ~15 pp. Die Selbstkonsistenz A=B (kappa 1,0) ist kein
+Inter-Annotator-Nachweis; eine unabhängige zweite Person fehlt. Details:
 [REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md).
-Caveat: LLM-First-Pass, nicht menschlich adjudiziert.
 
 **Ohne messbaren Qualitätsgewinn:** W5 (Snippet-Fallback, nur Robustheit),
 W6 (Hot-Reload, Betrieb), W3 (Report-Werkzeug, `pi-sample.csv` hat 0 Labels),
