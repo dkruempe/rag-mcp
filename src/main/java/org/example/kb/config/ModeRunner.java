@@ -10,6 +10,7 @@ import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalReport;
 import org.example.kb.eval.EvalRunner;
+import org.example.kb.eval.PassageRerankEvaluator;
 import org.example.kb.eval.PiSampleReport;
 import org.example.kb.eval.RerankFormatEvaluator;
 import org.example.kb.eval.RerankFormatEvaluator.FormatMetrics;
@@ -42,8 +43,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Dispatch for
- * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|pi-sample|pi-report|
- * load-test|duplicate-report|stdio|status|doctor|retry-failed|preflight|preview}.
+ * {@code --kb.mode=batch|rebuild-index|backup|eval|rerank-eval|passage-eval|pi-sample|
+ * pi-report|load-test|duplicate-report|stdio|status|doctor|retry-failed|preflight|preview}.
  * Web mode (serve) never enters this class.
  */
 @Component
@@ -59,6 +60,7 @@ public class ModeRunner {
     private final SnapshotService snapshots;
     private final EvalRunner evalRunner;
     private final RerankFormatEvaluator rerankFormatEvaluator;
+    private final PassageRerankEvaluator passageRerankEvaluator;
     private final org.example.kb.eval.PiSampler piSampler;
     private final RuntimeStatusService runtimeStatus;
     private final SourceRepository sources;
@@ -73,7 +75,9 @@ public class ModeRunner {
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
             KbProperties properties, IndexMaintenanceService maintenance, BackupService backupService,
             SnapshotService snapshots, EvalRunner evalRunner,
-            RerankFormatEvaluator rerankFormatEvaluator, org.example.kb.eval.PiSampler piSampler,
+            RerankFormatEvaluator rerankFormatEvaluator,
+            PassageRerankEvaluator passageRerankEvaluator,
+            org.example.kb.eval.PiSampler piSampler,
             RuntimeStatusService runtimeStatus,
             SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
@@ -87,6 +91,7 @@ public class ModeRunner {
         this.snapshots = snapshots;
         this.evalRunner = evalRunner;
         this.rerankFormatEvaluator = rerankFormatEvaluator;
+        this.passageRerankEvaluator = passageRerankEvaluator;
         this.piSampler = piSampler;
         this.runtimeStatus = runtimeStatus;
         this.sources = sources;
@@ -107,6 +112,7 @@ public class ModeRunner {
                 case "export" -> runExport();
                 case "eval" -> runEval();
                 case "rerank-eval" -> runRerankEval();
+                case "passage-eval" -> runPassageEval();
                 case "pi-sample" -> runPiSample();
                 case "pi-report" -> runPiReport();
                 case "status" -> runStatus(false);
@@ -474,6 +480,43 @@ public class ModeRunner {
         logFormats("top-" + report.topN() + " (production)", report.metricK(),
                 report.overallTopN());
         return report.validQuestions() == 0 ? 2 : 0;
+    }
+
+    /**
+     * Offline passage-level rerank harness. Splits the hybrid top-20 of a fixed
+     * query list into sentence windows, scores each window with the production
+     * cross-encoder and writes the best passage per chunk. No ranking change;
+     * a missing model is an exit-2 error, never a silent empty report.
+     */
+    private int runPassageEval() throws Exception {
+        String queries = properties.getEval().getPassageQueries();
+        if (queries == null || queries.isBlank()) {
+            System.out.println("passage-eval: kb.eval.passage-queries is not set; "
+                    + "no report written");
+            return 2;
+        }
+        Path file = Path.of(queries).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(file)) {
+            System.out.println("passage-eval: query file not found: " + file);
+            return 2;
+        }
+        if (!passageRerankEvaluator.modelAvailable()) {
+            System.out.println("passage-eval: cross-encoder model unavailable "
+                    + "(kb.rerank.enabled / kb.rerank.model-path); no report written");
+            return 2;
+        }
+        PassageRerankEvaluator.Report report = passageRerankEvaluator.runAndWrite(file);
+        System.out.println(String.format(java.util.Locale.ROOT,
+                "passage-eval: %d queries, %d passages scored, %d rows, "
+                        + "top-1 changed %d/%d (%.3f), p50/p95 total %d/%d ms",
+                report.queries(), report.passagesScored(), report.rows().size(),
+                report.top1Changed(), report.top1Comparable(), report.top1ChangeRate(),
+                report.totalP50Ms(), report.totalP95Ms()));
+        log.info("Passage rerank eval: {} queries from {}, model {}, passages {}, "
+                        + "top-1 changed {}/{}",
+                report.queries(), report.queryFile(), report.modelId(),
+                report.passagesScored(), report.top1Changed(), report.top1Comparable());
+        return report.queries() == 0 ? 2 : 0;
     }
 
     private static void logFormats(String scope, int metricK,

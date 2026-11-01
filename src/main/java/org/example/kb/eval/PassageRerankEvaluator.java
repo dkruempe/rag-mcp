@@ -1,0 +1,331 @@
+package org.example.kb.eval;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.SearchHit;
+import org.example.kb.domain.SearchRequest;
+import org.example.kb.domain.SearchResult;
+import org.example.kb.eval.PassageSplitter.Passage;
+import org.example.kb.rerank.CrossEncoderModel;
+import org.example.kb.search.SearchService;
+import org.example.kb.store.ChunkRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Offline passage-level rerank harness. For a fixed query list it takes the
+ * un-reranked hybrid top-20, splits every chunk with {@link PassageSplitter},
+ * scores each passage with the production cross-encoder, keeps the best
+ * passage per chunk and ranks the chunks by that score.
+ *
+ * <p>This is measurement only: it does not touch {@code SearchService},
+ * {@code SearchHit}, the MCP schema or any ranking. The CSV keeps the
+ * un-reranked top-1 as baseline columns so support@1 can be annotated against
+ * today's behaviour; the markdown reports latency and how often the top-1 chunk
+ * changes. It refuses to run without a model instead of inventing numbers.
+ */
+@Service
+public class PassageRerankEvaluator {
+
+    private static final Logger log = LoggerFactory.getLogger(PassageRerankEvaluator.class);
+
+    /** Candidate window per query; {@code SearchRequest.MAX_TOP_K}. */
+    public static final int CANDIDATES = 20;
+    /** Passages written per query. */
+    public static final int OUTPUT_PASSAGES = 5;
+    private static final int SNIPPET_TOKENS = 300;
+
+    private final ChunkRepository chunks;
+    private final SearchService searchService;
+    private final CrossEncoderModel model;
+    private final KbProperties properties;
+
+    public PassageRerankEvaluator(ChunkRepository chunks, SearchService searchService,
+            CrossEncoderModel model, KbProperties properties) {
+        this.chunks = chunks;
+        this.searchService = searchService;
+        this.model = model;
+        this.properties = properties;
+    }
+
+    /** False when the model files are missing or reranking is disabled. */
+    public boolean modelAvailable() {
+        return model.available();
+    }
+
+    /**
+     * Runs the harness and writes {@code passage-rerank.csv}/{@code .md} to
+     * {@code kb.eval.output-dir} (default {@code $KB_HOME/eval}).
+     *
+     * @throws IllegalStateException when the cross-encoder is unavailable
+     */
+    public Report runAndWrite(Path queryFile) throws IOException {
+        Report report = run(queryFile);
+        Path outputDir = outputDir();
+        Files.createDirectories(outputDir);
+        Files.writeString(outputDir.resolve("passage-rerank.csv"), renderCsv(report.rows()));
+        Files.writeString(outputDir.resolve("passage-rerank.md"), renderMarkdown(report));
+        log.info("Passage rerank report written to {}", outputDir.resolve("passage-rerank.md"));
+        return report;
+    }
+
+    /**
+     * Scores every candidate chunk of every query. A model batch covers all
+     * passages of one query: the ONNX model batches internally, and one call
+     * per query keeps the per-query latency honest.
+     */
+    public Report run(Path queryFile) throws IOException {
+        if (!model.available()) {
+            throw new IllegalStateException("Cross-encoder model '" + model.modelId()
+                    + "' is unavailable (kb.rerank.enabled / kb.rerank.model-path); "
+                    + "passage-eval needs it and will not report guessed numbers");
+        }
+        String source = queryFile.toAbsolutePath().normalize().toString();
+        List<PiSampler.QueryRow> queries = PiSampler.parseQueries(
+                Files.readString(queryFile), source);
+        model.score("warmup", List.of("warmup passage"));
+
+        List<ResultRow> rows = new ArrayList<>();
+        List<Long> retrievalMs = new ArrayList<>(queries.size());
+        List<Long> splitMs = new ArrayList<>(queries.size());
+        List<Long> scoreMs = new ArrayList<>(queries.size());
+        List<Long> totalMs = new ArrayList<>(queries.size());
+        List<String> emptyQueries = new ArrayList<>();
+        int queriesWithHits = 0;
+        int chunksRanked = 0;
+        int passagesScored = 0;
+        int unscoredChunks = 0;
+        int top1Changed = 0;
+        int top1Comparable = 0;
+
+        for (PiSampler.QueryRow query : queries) {
+            long totalStart = System.nanoTime();
+            String mode = query.mode() == null ? "hybrid" : query.mode();
+
+            long searchStart = System.nanoTime();
+            SearchResult result = searchService.explain(new SearchRequest(
+                    query.query(), CANDIDATES, mode, null, null, null, SNIPPET_TOKENS)).result();
+            retrievalMs.add(elapsedMs(searchStart));
+
+            List<SearchHit> hits = result.hits();
+            SearchHit baselineTop = hits.isEmpty() ? null : hits.get(0);
+            if (hits.isEmpty()) {
+                emptyQueries.add(String.valueOf(query.id()));
+            } else {
+                queriesWithHits++;
+            }
+
+            long splitStart = System.nanoTime();
+            List<ChunkPassages> perChunk = new ArrayList<>(hits.size());
+            for (SearchHit hit : hits) {
+                String body = chunks.findById(hit.chunkId())
+                        .map(ChunkRecord::text)
+                        .orElse(hit.snippet());
+                perChunk.add(new ChunkPassages(hit, PassageSplitter.split(body)));
+            }
+            splitMs.add(elapsedMs(splitStart));
+
+            List<String> inputs = new ArrayList<>();
+            for (ChunkPassages chunk : perChunk) {
+                for (Passage passage : chunk.passages()) {
+                    inputs.add(input(chunk.hit().headingPath(), passage.text()));
+                }
+            }
+            long scoreStart = System.nanoTime();
+            double[] scores = inputs.isEmpty() ? new double[0] : model.score(query.query(), inputs);
+            scoreMs.add(elapsedMs(scoreStart));
+            if (scores.length != inputs.size()) {
+                throw new IllegalStateException("Model returned " + scores.length
+                        + " scores for " + inputs.size() + " passages (query " + query.id() + ")");
+            }
+            passagesScored += scores.length;
+
+            List<ScoredChunk> ranked = new ArrayList<>(perChunk.size());
+            int passageIndex = 0;
+            for (ChunkPassages chunk : perChunk) {
+                Passage best = null;
+                double bestScore = Double.NEGATIVE_INFINITY;
+                for (Passage passage : chunk.passages()) {
+                    double score = scores[passageIndex++];
+                    if (best == null || score > bestScore) {
+                        best = passage;
+                        bestScore = score;
+                    }
+                }
+                if (best == null) {
+                    unscoredChunks++;
+                } else {
+                    ranked.add(new ScoredChunk(chunk.hit(), best, bestScore));
+                }
+            }
+            // Stable sort: equal scores keep the un-reranked retrieval order.
+            ranked.sort(Comparator.comparingDouble(ScoredChunk::score).reversed());
+            chunksRanked += ranked.size();
+            if (!ranked.isEmpty()) {
+                top1Comparable++;
+                if (baselineTop == null || ranked.get(0).hit().chunkId() != baselineTop.chunkId()) {
+                    top1Changed++;
+                }
+            }
+
+            int rank = 0;
+            for (ScoredChunk chunk : ranked) {
+                rank++;
+                if (rank > OUTPUT_PASSAGES) {
+                    break;
+                }
+                rows.add(new ResultRow(query.id(), query.query(), rank,
+                        chunk.hit().docId(), chunk.hit().chunkId(), chunk.hit().title(),
+                        chunk.hit().headingPath(), chunk.passage().text(),
+                        chunk.passage().charStart(), chunk.passage().charEnd(), chunk.score(),
+                        baselineTop == null ? null : baselineTop.title(),
+                        baselineTop == null ? null : baselineTop.snippet()));
+            }
+            totalMs.add(elapsedMs(totalStart));
+        }
+
+        return new Report(Instant.now().toString(), source, model.modelId(),
+                queries.size(), queriesWithHits, passagesScored, chunksRanked, unscoredChunks,
+                top1Changed, top1Comparable,
+                top1Comparable == 0 ? 0.0 : (double) top1Changed / top1Comparable,
+                RetrievalMetrics.percentile(retrievalMs, 50),
+                RetrievalMetrics.percentile(retrievalMs, 95),
+                RetrievalMetrics.percentile(splitMs, 50),
+                RetrievalMetrics.percentile(splitMs, 95),
+                RetrievalMetrics.percentile(scoreMs, 50),
+                RetrievalMetrics.percentile(scoreMs, 95),
+                RetrievalMetrics.percentile(totalMs, 50),
+                RetrievalMetrics.percentile(totalMs, 95),
+                List.copyOf(emptyQueries), List.copyOf(rows));
+    }
+
+    /** Model input: heading path, then the passage body. */
+    private static String input(String heading, String passage) {
+        if (heading == null || heading.isBlank()) {
+            return passage;
+        }
+        return heading.strip() + "\n" + passage;
+    }
+
+    private static long elapsedMs(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
+    }
+
+    private Path outputDir() {
+        String configured = properties.getEval().getOutputDir();
+        if (configured != null && !configured.isBlank()) {
+            return Path.of(configured).toAbsolutePath().normalize();
+        }
+        return Path.of(properties.getHome(), "eval").toAbsolutePath().normalize();
+    }
+
+    /** One output row: a ranked chunk with its best passage and the baseline top-1. */
+    public record ResultRow(long id, String query, int rank, long docId, long chunkId,
+            String title, String heading, String passage, int charStart, int charEnd,
+            double passageScore, String baselineTop1Title, String baselineTop1Snippet) {
+    }
+
+    /** Aggregate used for logging, the markdown report and the unit test. */
+    public record Report(String generatedAt, String queryFile, String modelId, int queries,
+            int queriesWithHits, int passagesScored, int chunksRanked, int unscoredChunks,
+            int top1Changed, int top1Comparable, double top1ChangeRate,
+            long retrievalP50Ms, long retrievalP95Ms,
+            long splitP50Ms, long splitP95Ms,
+            long scoreP50Ms, long scoreP95Ms,
+            long totalP50Ms, long totalP95Ms,
+            List<String> emptyQueries, List<ResultRow> rows) {
+    }
+
+    static String renderCsv(List<ResultRow> rows) {
+        StringBuilder out = new StringBuilder(4096);
+        out.append("id,query,rank,doc_id,chunk_id,title,heading,passage,char_start,char_end,")
+                .append("passage_score,baseline_top1_title,baseline_top1_snippet\n");
+        for (ResultRow row : rows) {
+            out.append(row.id()).append(',')
+                    .append(quote(row.query())).append(',')
+                    .append(row.rank()).append(',')
+                    .append(row.docId()).append(',')
+                    .append(row.chunkId()).append(',')
+                    .append(quote(row.title())).append(',')
+                    .append(quote(row.heading())).append(',')
+                    .append(quote(row.passage())).append(',')
+                    .append(row.charStart()).append(',')
+                    .append(row.charEnd()).append(',')
+                    .append(String.format(Locale.ROOT, "%.4f", row.passageScore())).append(',')
+                    .append(quote(row.baselineTop1Title())).append(',')
+                    .append(quote(row.baselineTop1Snippet())).append('\n');
+        }
+        return out.toString();
+    }
+
+    static String renderMarkdown(Report report) {
+        StringBuilder out = new StringBuilder(2048);
+        out.append("# Passage rerank\n\n");
+        out.append("- Generated: ").append(report.generatedAt()).append('\n');
+        out.append("- Queries: `").append(report.queryFile()).append("`\n");
+        out.append("- Model: `").append(report.modelId()).append("`\n");
+        out.append("- Candidates per query: ").append(CANDIDATES)
+                .append(", output passages per query: ").append(OUTPUT_PASSAGES).append('\n');
+        out.append("- Queries: ").append(report.queries()).append(" (with hits ")
+                .append(report.queriesWithHits()).append(", empty ")
+                .append(report.queries() - report.queriesWithHits()).append(")\n");
+        out.append("- Chunks ranked: ").append(report.chunksRanked())
+                .append(", passages scored: ").append(report.passagesScored())
+                .append(", unscored chunks: ").append(report.unscoredChunks()).append('\n');
+        out.append("- Top-1 changed vs un-reranked baseline: ")
+                .append(report.top1Changed()).append('/').append(report.top1Comparable())
+                .append(" (").append(format(report.top1ChangeRate())).append(")\n\n");
+        out.append("| Stage | p50 | p95 |\n");
+        out.append("|---|---|---|\n");
+        out.append("| Retrieval | ").append(report.retrievalP50Ms()).append(" ms | ")
+                .append(report.retrievalP95Ms()).append(" ms |\n");
+        out.append("| Split | ").append(report.splitP50Ms()).append(" ms | ")
+                .append(report.splitP95Ms()).append(" ms |\n");
+        out.append("| Score | ").append(report.scoreP50Ms()).append(" ms | ")
+                .append(report.scoreP95Ms()).append(" ms |\n");
+        out.append("| Total | ").append(report.totalP50Ms()).append(" ms | ")
+                .append(report.totalP95Ms()).append(" ms |\n\n");
+        out.append("Passages are scored as `heading_path + \"\\n\" + passage` with the raw "
+                + "query. Baseline columns in the CSV are the un-reranked top-1 hit, so "
+                + "support@1 can be annotated against today's behaviour.\n");
+        if (!report.emptyQueries().isEmpty()) {
+            out.append("\nQueries without hits: ")
+                    .append(String.join(", ", report.emptyQueries())).append('\n');
+        }
+        return out.toString();
+    }
+
+    private static String format(double value) {
+        return String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    private static String quote(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        boolean needsQuotes = value.indexOf(',') >= 0 || value.indexOf('"') >= 0
+                || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
+        if (!needsQuotes) {
+            return value;
+        }
+        return '"' + value.replace("\"", "\"\"") + '"';
+    }
+
+    /** A hit plus the passages the splitter produced for its chunk. */
+    private record ChunkPassages(SearchHit hit, List<Passage> passages) {
+    }
+
+    /** A chunk with its best-scoring passage. */
+    private record ScoredChunk(SearchHit hit, Passage passage, double score) {
+    }
+}

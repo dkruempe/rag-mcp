@@ -1238,6 +1238,11 @@ public class KbProperties {
         private String piOut;
         /** Annotated pi-sample CSV for {@code --kb.mode=pi-report}. */
         private String piLabels;
+        /**
+         * Fixed query list for {@code --kb.mode=passage-eval}: CSV with at least
+         * {@code id,query} and an optional {@code mode}. Empty disables the mode.
+         */
+        private String passageQueries;
 
         public String getFile() {
             return file;
@@ -1337,6 +1342,14 @@ public class KbProperties {
 
         public void setPiLabels(String piLabels) {
             this.piLabels = piLabels;
+        }
+
+        public String getPassageQueries() {
+            return passageQueries;
+        }
+
+        public void setPassageQueries(String passageQueries) {
+            this.passageQueries = passageQueries;
         }
 
         public String getNegatives() {

@@ -230,6 +230,9 @@ kb:
     pi-queries: ${KB_PI_QUERIES:}
     # Annotated pi-sample CSV for --kb.mode=pi-report (empty disables the mode).
     pi-labels: ${KB_PI_LABELS:}
+    # Fixed query list for --kb.mode=passage-eval: CSV with id,query and an
+    # optional mode column (default mode hybrid). Empty disables the mode.
+    passage-queries: ${KB_EVAL_PASSAGE_QUERIES:}
     # output-dir defaults to ${kb.home}/eval
   # Read-only capacity probe (--kb.mode=load-test). Runs the real SearchService
   # in-process and writes ${kb.home}/eval/load-test.md. `queries` is the total

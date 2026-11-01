@@ -22,6 +22,7 @@ import org.example.kb.domain.DuplicateTitleGroup;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.eval.EvalRunner;
+import org.example.kb.eval.PassageRerankEvaluator;
 import org.example.kb.eval.RerankFormatEvaluator;
 import org.example.kb.index.IndexMaintenanceService;
 import org.example.kb.ingest.preflight.PreflightReport;
@@ -54,6 +55,8 @@ class ModeRunnerTest {
     private final SnapshotService snapshotService = mock(SnapshotService.class);
     private final EvalRunner evalRunner = mock(EvalRunner.class);
     private final RerankFormatEvaluator rerankFormatEvaluator = mock(RerankFormatEvaluator.class);
+    private final PassageRerankEvaluator passageRerankEvaluator =
+            mock(PassageRerankEvaluator.class);
     private final org.example.kb.eval.PiSampler piSampler = mock(org.example.kb.eval.PiSampler.class);
     private final RuntimeStatusService runtimeStatus = mock(RuntimeStatusService.class);
     private final SourceRepository sources = mock(SourceRepository.class);
@@ -65,8 +68,8 @@ class ModeRunnerTest {
     private final LoadTestRunner loadTest = mock(LoadTestRunner.class);
 
     private final ModeRunner runner = new ModeRunner(jobLauncher, ingestJob, properties, maintenance,
-            backupService, snapshotService, evalRunner, rerankFormatEvaluator, piSampler,
-            runtimeStatus,
+            backupService, snapshotService, evalRunner, rerankFormatEvaluator,
+            passageRerankEvaluator, piSampler, runtimeStatus,
             sources, documents, skippedItems, preflight, progressServer, textLint, loadTest);
 
     @Test
@@ -176,6 +179,27 @@ class ModeRunnerTest {
         when(loadTest.runAndWrite()).thenReturn(loadReport(2));
 
         assertThat(runner.run("load-test")).isEqualTo(1);
+    }
+
+    @Test
+    void passageEvalWithoutAModelReturnsTwo(@TempDir Path tempDir) throws Exception {
+        Path queries = tempDir.resolve("queries.csv");
+        Files.writeString(queries, "id,query\n1,first query\n");
+        properties.getEval().setPassageQueries(queries.toString());
+        when(passageRerankEvaluator.modelAvailable()).thenReturn(false);
+
+        assertThat(runner.run("passage-eval")).isEqualTo(2);
+
+        verify(passageRerankEvaluator, never()).runAndWrite(any());
+    }
+
+    @Test
+    void passageEvalWithoutAQueryFileReturnsTwo() throws Exception {
+        properties.getEval().setPassageQueries("");
+
+        assertThat(runner.run("passage-eval")).isEqualTo(2);
+
+        verify(passageRerankEvaluator, never()).runAndWrite(any());
     }
 
     private static LoadTestReport loadReport(int errors) {
