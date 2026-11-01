@@ -113,6 +113,12 @@ Label-Stände:
 |---|---:|---:|---:|
 | LLM-Pass `pi-labels-llm-post.csv` | 79/99 | 0,798 | 7/9 = 0,778 |
 | Menschlicher Einzel-Annotator A | **64/99** | **0,646** | **5/9 = 0,556** |
+| Blinde Persona-B (Modell, unabhängig) | **60/99** | **0,606** | — |
+
+A vs. B: beobachtete Übereinstimmung 0,919, **Cohen's kappa 0,828** (8
+Widersprüche). Damit ist die Definition stabil genug für eine Arbeitsrate;
+B ist aber ein Modell mit Persona, kein Mensch. Die belastbare Spanne liegt
+bei **0,60–0,65**, ein strikt adjudizierter Wert bei ~0,60.
 
 Der menschliche Stand ist strenger: 35 Zeilen sind `0`, u. a. falsches
 Produkt/Abschnitt, nur-Topic, Pointer-only und fehlende Kernaussage. Gegen den
