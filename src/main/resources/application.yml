@@ -122,6 +122,12 @@ kb:
       max-passages-per-chunk: ${KB_SEARCH_PASSAGE_RERANK_MAX_PASSAGES_PER_CHUNK:2}
       # Comma-separated product scope; empty means every product.
       products: ${KB_SEARCH_PASSAGE_RERANK_PRODUCTS:}
+      # Relative top-1/top-2 score margin up to which the cascade runs.
+      # <= 0 always reranks (old behaviour); > 0 reranks only when
+      # (top1 - top2) / top1 is at most this value. 1.0 keeps always-rerank.
+      trigger-margin: ${KB_SEARCH_PASSAGE_RERANK_TRIGGER_MARGIN:1.0}
+      # With fewer hits than this the margin cannot be trusted; always rerank.
+      min-hits: ${KB_SEARCH_PASSAGE_RERANK_MIN_HITS:2}
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
     warmup: ${KB_EMBEDDING_WARMUP:true}

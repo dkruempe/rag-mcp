@@ -763,7 +763,8 @@ public class KbProperties {
          * splits the top candidates into passages, keeps the lexically best
          * ones per chunk, scores them with the production cross-encoder and
          * ranks the chunks by their best passage. Off by default; the MCP
-         * schema and the default ranking are unchanged.
+         * schema and the default ranking are unchanged. An optional relative
+         * top-1/top-2 margin gate keeps confident queries out of the cascade.
          */
         public static class PassageRerank {
             private boolean enabled = false;
@@ -773,6 +774,16 @@ public class KbProperties {
             private int maxPassagesPerChunk = 2;
             /** Product scope; an empty list means every product. */
             private List<String> products = new ArrayList<>();
+            /**
+             * Relative top-1/top-2 score margin up to which the cascade runs.
+             * {@code <= 0} always reranks (old behaviour); {@code > 0} reranks
+             * only when {@code (top1 - top2) / top1} is at most this value.
+             * The default 1.0 keeps the old always-rerank behaviour because a
+             * relative margin cannot exceed 1 for non-negative scores.
+             */
+            private double triggerMargin = 1.0;
+            /** With fewer hits than this the margin cannot be trusted; always rerank. */
+            private int minHits = 2;
 
             public boolean isEnabled() {
                 return enabled;
@@ -804,6 +815,22 @@ public class KbProperties {
 
             public void setProducts(List<String> products) {
                 this.products = products == null ? new ArrayList<>() : new ArrayList<>(products);
+            }
+
+            public double getTriggerMargin() {
+                return triggerMargin;
+            }
+
+            public void setTriggerMargin(double triggerMargin) {
+                this.triggerMargin = triggerMargin;
+            }
+
+            public int getMinHits() {
+                return minHits;
+            }
+
+            public void setMinHits(int minHits) {
+                this.minHits = Math.max(1, minHits);
             }
         }
     }

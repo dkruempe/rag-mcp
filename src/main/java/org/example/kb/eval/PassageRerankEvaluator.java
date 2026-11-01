@@ -17,6 +17,7 @@ import org.example.kb.domain.SearchResult;
 import org.example.kb.eval.PassageSplitter.Passage;
 import org.example.kb.rerank.CrossEncoderModel;
 import org.example.kb.rerank.PassageLexicalScorer;
+import org.example.kb.rerank.PassageReranker;
 import org.example.kb.search.SearchService;
 import org.example.kb.store.ChunkRepository;
 import org.slf4j.Logger;
@@ -35,8 +36,9 @@ import org.springframework.stereotype.Service;
  * {@code SearchHit}, the MCP schema or any ranking. The CSV keeps the
  * un-reranked top-1 as baseline columns so support@1 can be annotated against
  * today's behaviour; the markdown reports latency per stage and how often the
- * top-1 chunk changes. It refuses to run without a model instead of inventing
- * numbers.
+ * top-1 chunk changes. A configured trigger margin skips the split/score
+ * stages for confident queries and keeps their retrieval order. It refuses to
+ * run without a model instead of inventing numbers.
  */
 @Service
 public class PassageRerankEvaluator {
@@ -97,6 +99,10 @@ public class PassageRerankEvaluator {
         int candidates = settings.getCandidates();
         int maxPerChunk = settings.getMaxPassagesPerChunk();
         boolean prefilter = settings.isLexicalPrefilter();
+        KbProperties.Search.PassageRerank trigger =
+                properties.getSearch().getPassageRerank();
+        double triggerMargin = trigger.getTriggerMargin();
+        int minHits = trigger.getMinHits();
 
         String source = queryFile.toAbsolutePath().normalize().toString();
         List<PiSampler.QueryRow> queries = PiSampler.parseQueries(
@@ -118,6 +124,8 @@ public class PassageRerankEvaluator {
         int unscoredChunks = 0;
         int top1Changed = 0;
         int top1Comparable = 0;
+        int triggeredQueries = 0;
+        int scoredQueries = 0;
 
         for (PiSampler.QueryRow query : queries) {
             long totalStart = System.nanoTime();
@@ -134,6 +142,38 @@ public class PassageRerankEvaluator {
                 emptyQueries.add(String.valueOf(query.id()));
             } else {
                 queriesWithHits++;
+            }
+            double baselineTop1Score = hits.isEmpty() ? 0.0 : hits.get(0).score();
+            double baselineTop2Score = hits.size() < 2 ? 0.0 : hits.get(1).score();
+            double margin = baselineTop1Score > 0.0
+                    ? (baselineTop1Score - baselineTop2Score) / baselineTop1Score : 0.0;
+            boolean triggered = PassageReranker.shouldRerank(hits, triggerMargin, minHits);
+            if (triggered) {
+                triggeredQueries++;
+            }
+            if (!triggered) {
+                // Confident retrieval: keep the order and skip split/prefilter/score.
+                if (!hits.isEmpty()) {
+                    top1Comparable++;
+                }
+                int rank = 0;
+                for (SearchHit hit : hits) {
+                    rank++;
+                    if (rank > OUTPUT_PASSAGES) {
+                        break;
+                    }
+                    rows.add(new ResultRow(query.id(), query.query(), rank,
+                            hit.docId(), hit.chunkId(), hit.title(), hit.headingPath(),
+                            hit.snippet(), 0, 0, 0.0, 0.0,
+                            baselineTop == null ? null : baselineTop.title(),
+                            baselineTop == null ? null : baselineTop.snippet(),
+                            false, baselineTop1Score, baselineTop2Score, margin));
+                }
+                totalMs.add(elapsedMs(totalStart));
+                continue;
+            }
+            if (!hits.isEmpty()) {
+                scoredQueries++;
             }
 
             long splitStart = System.nanoTime();
@@ -221,16 +261,19 @@ public class PassageRerankEvaluator {
                         chunk.passage().charStart(), chunk.passage().charEnd(), chunk.score(),
                         chunk.lexicalScore(),
                         baselineTop == null ? null : baselineTop.title(),
-                        baselineTop == null ? null : baselineTop.snippet()));
+                        baselineTop == null ? null : baselineTop.snippet(),
+                        true, baselineTop1Score, baselineTop2Score, margin));
             }
             totalMs.add(elapsedMs(totalStart));
         }
 
         return new Report(Instant.now().toString(), source, model.modelId(),
-                candidates, maxPerChunk, prefilter,
+                candidates, maxPerChunk, prefilter, triggerMargin, minHits,
                 queries.size(), queriesWithHits, passagesScored, chunksRanked, unscoredChunks,
                 top1Changed, top1Comparable,
                 top1Comparable == 0 ? 0.0 : (double) top1Changed / top1Comparable,
+                triggeredQueries, scoredQueries,
+                queries.isEmpty() ? 0.0 : (double) triggeredQueries / queries.size(),
                 RetrievalMetrics.percentile(retrievalMs, 50),
                 RetrievalMetrics.percentile(retrievalMs, 95),
                 RetrievalMetrics.percentile(splitMs, 50),
@@ -280,14 +323,18 @@ public class PassageRerankEvaluator {
     public record ResultRow(long id, String query, int rank, long docId, long chunkId,
             String title, String heading, String passage, int charStart, int charEnd,
             double passageScore, double lexicalScore,
-            String baselineTop1Title, String baselineTop1Snippet) {
+            String baselineTop1Title, String baselineTop1Snippet,
+            boolean triggered, double baselineTop1Score, double baselineTop2Score,
+            double margin) {
     }
 
     /** Aggregate used for logging, the markdown report and the unit test. */
     public record Report(String generatedAt, String queryFile, String modelId,
             int candidates, int maxPassagesPerChunk, boolean lexicalPrefilter,
+            double triggerMargin, int minHits,
             int queries, int queriesWithHits, int passagesScored, int chunksRanked,
             int unscoredChunks, int top1Changed, int top1Comparable, double top1ChangeRate,
+            int triggeredQueries, int scoredQueries, double triggerRate,
             long retrievalP50Ms, long retrievalP95Ms,
             long splitP50Ms, long splitP95Ms,
             long prefilterP50Ms, long prefilterP95Ms,
@@ -300,7 +347,8 @@ public class PassageRerankEvaluator {
         StringBuilder out = new StringBuilder(4096);
         out.append("id,query,rank,doc_id,chunk_id,title,heading,passage,char_start,char_end,")
                 .append("passage_score,baseline_top1_title,baseline_top1_snippet,")
-                .append("lexical_score\n");
+                .append("lexical_score,triggered,baseline_top1_score,baseline_top2_score,")
+                .append("margin\n");
         for (ResultRow row : rows) {
             out.append(row.id()).append(',')
                     .append(quote(row.query())).append(',')
@@ -315,7 +363,11 @@ public class PassageRerankEvaluator {
                     .append(String.format(Locale.ROOT, "%.4f", row.passageScore())).append(',')
                     .append(quote(row.baselineTop1Title())).append(',')
                     .append(quote(row.baselineTop1Snippet())).append(',')
-                    .append(String.format(Locale.ROOT, "%.4f", row.lexicalScore())).append('\n');
+                    .append(String.format(Locale.ROOT, "%.4f", row.lexicalScore())).append(',')
+                    .append(row.triggered()).append(',')
+                    .append(String.format(Locale.ROOT, "%.4f", row.baselineTop1Score())).append(',')
+                    .append(String.format(Locale.ROOT, "%.4f", row.baselineTop2Score())).append(',')
+                    .append(String.format(Locale.ROOT, "%.4f", row.margin())).append('\n');
         }
         return out.toString();
     }
@@ -331,9 +383,15 @@ public class PassageRerankEvaluator {
         out.append("- Passages per chunk: ").append(report.maxPassagesPerChunk())
                 .append(", lexical prefilter: ")
                 .append(report.lexicalPrefilter() ? "on" : "off").append('\n');
+        out.append("- Trigger margin: ").append(format(report.triggerMargin()))
+                .append(" (<= 0 always reranks), min hits: ")
+                .append(report.minHits()).append('\n');
         out.append("- Queries: ").append(report.queries()).append(" (with hits ")
                 .append(report.queriesWithHits()).append(", empty ")
-                .append(report.queries() - report.queriesWithHits()).append(")\n");
+                .append(report.queries() - report.queriesWithHits()).append(')')
+                .append(", triggered: ").append(report.triggeredQueries())
+                .append(" (").append(format(report.triggerRate())).append(')')
+                .append(", scored: ").append(report.scoredQueries()).append('\n');
         out.append("- Chunks ranked: ").append(report.chunksRanked())
                 .append(", passages scored: ").append(report.passagesScored())
                 .append(", unscored chunks: ").append(report.unscoredChunks()).append('\n');
@@ -354,7 +412,9 @@ public class PassageRerankEvaluator {
                 .append(report.totalP95Ms()).append(" ms |\n\n");
         out.append("Passages are scored as `heading_path + \"\\n\" + passage` with the raw "
                 + "query. Baseline columns in the CSV are the un-reranked top-1 hit, so "
-                + "support@1 can be annotated against today's behaviour.\n");
+                + "support@1 can be annotated against today's behaviour. Rows with "
+                + "`triggered=false` keep the retrieval order; their `passage_score` "
+                + "and `lexical_score` stay 0, so only the row order is meaningful.\n");
         if (!report.emptyQueries().isEmpty()) {
             out.append("\nQueries without hits: ")
                     .append(String.join(", ", report.emptyQueries())).append('\n');

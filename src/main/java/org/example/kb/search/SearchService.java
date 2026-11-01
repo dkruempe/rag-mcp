@@ -324,10 +324,12 @@ public class SearchService {
             SearchOutcome outcome = index.search(effective, queryVector);
             // Opt-in passage cascade. The harness that measured support@1 0.505
             // scores the caller's query, so the raw query is passed through
-            // instead of the glossary-expanded one.
+            // instead of the glossary-expanded one. The margin trigger keeps
+            // confident retrievals out of the expensive cross-encoder.
             if ("hybrid".equals(outcome.mode())
                     && properties.getSearch().getPassageRerank().isEnabled()
-                    && passageReranker.appliesTo(request.product())) {
+                    && passageReranker.appliesTo(request.product())
+                    && passageReranker.shouldRerank(outcome.hits())) {
                 outcome = new SearchOutcome(
                         passageReranker.rerank(request.query(), outcome.hits(),
                                 request.maxSnippetTokens()),

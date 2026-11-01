@@ -849,6 +849,38 @@ Gemessen mit jina-reranker-v1-tiny-en (Top-5 Chunks × 2 Passagen): **Support@1 
 bei **279 ms p50 / 365 ms p95**. Wegen dieser Latenz und des noch nicht Default-reifen
 Support@1 bleibt der Pfad opt-in; MCP-Schema und Default-Ranking sind unverändert.
 
+### Trigger für unsichere Queries (2026-11-02)
+
+`kb.search.passage-rerank.trigger-margin` (`KB_SEARCH_PASSAGE_RERANK_TRIGGER_MARGIN`,
+Default `1.0`) begrenzt die Kaskade auf Queries mit kleiner Fusions-Marge:
+`<= 0` rerankt immer, `> 0` nur wenn `(top1 - top2) / top1 <= trigger-margin`.
+`kb.search.passage-rerank.min-hits` (Default 2) erzwingt den Rerank bei weniger
+Treffern, weil die Marge dann nicht berechenbar ist. Der Default 1.0 behält das
+alte Immer-Rerank-Verhalten, weil eine relative Marge bei nicht-negativen Scores
+nicht über 1 liegt. Der Harness schreibt pro Query `triggered`, `margin`,
+`baseline_top1_score` und `baseline_top2_score` und überspringt Split/Score für
+nicht getriggerte Queries.
+
+Sweep auf denselben 99 Queries (jina-tiny, `threads=3`, `max-length=192`); die
+Support-Schätzung nimmt pro Query das Kaskaden-Label, wenn getriggert, sonst das
+Baseline-Label aus der vorhandenen blinden A/B-Annotation:
+
+| trigger-margin | Trigger | p50 / p95 | Support@1 |
+|---:|---:|---:|---:|
+| 0 (immer) | 99/99 | 241 / 370 ms | 0,505 |
+| 0,02 | 51/99 | 146 / 373 ms | 0,343 |
+| 0,05 | 74/99 | 214 / 392 ms | 0,444 |
+| 0,10 | 89/99 | 245 / 371 ms | 0,475 |
+| 0,20 | 94/99 | 232 / 337 ms | 0,485 |
+
+Die Marge ist ein schlechter Qualitäts-Trigger: Bei 0,02 werden 48 Queries
+übersprungen, davon sind nur 9 mit der Baseline unterstützt (Rerank: 25). Sie
+senkt vor allem den p50; der p95 bleibt bei ~370 ms, weil mehr als 5 % der
+Queries weiterhin die Kaskade treffen. `0,05` ist der beste Kompromiss für
+latenzempfindliche Aufrufer (−11 % p50, −6,1 pp Support), verfehlt aber das
+Support-Ziel von 0,50. Default bleibt daher `enabled=false` und
+`trigger-margin=1.0`.
+
 ## Grenzen
 
 - Kein AppCDS. Query-Vektoren liegen in einem kleinen LRU (Default 256, nur `queryVector`,

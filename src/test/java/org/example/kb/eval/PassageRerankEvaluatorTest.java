@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
@@ -70,14 +73,15 @@ class PassageRerankEvaluatorTest {
         assertThat(lines).hasSize(5);
         assertThat(lines.get(0)).isEqualTo("id,query,rank,doc_id,chunk_id,title,heading,passage,"
                 + "char_start,char_end,passage_score,baseline_top1_title,"
-                + "baseline_top1_snippet,lexical_score");
+                + "baseline_top1_snippet,lexical_score,triggered,baseline_top1_score,"
+                + "baseline_top2_score,margin");
         // Query 1: the rerank lifts chunk 10 over the retrieval top-1 (chunk 11).
         assertThat(lines.get(1)).startsWith("1,first query,1,100,10,Answer Book,");
         assertThat(lines.get(1)).contains("The answer is right here.");
         assertThat(lines.get(1)).contains(",5.0000,Baseline Book,baseline snippet,");
         // "first query" has no token in answer or heading, so the lexical score
-        // stays 0.
-        assertThat(lines.get(1)).endsWith(",0.0000");
+        // stays 0; both hits score 1.0, so the trigger fires.
+        assertThat(lines.get(1)).endsWith(",0.0000,true,1.0000,1.0000,0.0000");
         assertThat(lines.get(2)).startsWith("1,first query,2,100,11,Baseline Book,");
         assertThat(lines.get(2)).contains(",0.1000,");
         // Query 2 keeps its retrieval order; the empty mode falls back to hybrid.
@@ -86,8 +90,62 @@ class PassageRerankEvaluatorTest {
 
         String md = Files.readString(tempDir.resolve("out/passage-rerank.md"));
         assertThat(md).contains("Top-1 changed vs un-reranked baseline: 1/2 (0.500)");
+        assertThat(md).contains("triggered: 2 (1.000), scored: 2");
         assertThat(md).contains("| Retrieval |").contains("| Split |")
                 .contains("| Prefilter |").contains("| Score |").contains("| Total |");
+    }
+
+    @Test
+    void triggerMarginSkipsScoringForConfidentQueries() throws Exception {
+        stubModel();
+        stubChunks();
+        when(chunks.findById(30L)).thenReturn(Optional.of(chunk(30L, 300L,
+                "Opening paragraph. Delta answer.")));
+        when(search.explain(any(SearchRequest.class))).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            List<SearchHit> hits;
+            if (request.query().startsWith("confident")) {
+                hits = List.of(
+                        hit(11L, 100L, "Baseline Book", "Baseline > Filler",
+                                "baseline snippet", 1.0),
+                        hit(10L, 100L, "Answer Book", "Answer > Section",
+                                "answer snippet", 0.5));
+            } else {
+                hits = List.of(
+                        hit(30L, 300L, "Delta Book", "Delta > Section", "delta snippet", 1.0),
+                        hit(31L, 300L, "Delta Filler", "Delta > Filler", "filler snippet", 0.98));
+            }
+            return SearchService.SearchExplanation.of(new SearchResult(
+                    request.query(), request.query(), hits, hits.size(), hits.size(), false,
+                    request.mode(), Instant.EPOCH));
+        });
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.toString());
+        properties.getEval().setOutputDir(tempDir.resolve("out").toString());
+        properties.getSearch().getPassageRerank().setTriggerMargin(0.05);
+        Path queries = tempDir.resolve("queries.csv");
+        Files.writeString(queries, "id,query,mode\n"
+                + "1,confident query,hybrid\n"
+                + "2,unsure query,hybrid\n");
+
+        PassageRerankEvaluator.Report report = new PassageRerankEvaluator(
+                chunks, search, model, properties).runAndWrite(queries);
+
+        assertThat(report.triggeredQueries()).isEqualTo(1);
+        assertThat(report.scoredQueries()).isEqualTo(1);
+        assertThat(report.triggerRate()).isEqualTo(0.5);
+        // The confident query never reaches the model; warmup and the unsure
+        // query do.
+        verify(model).score(eq("unsure query"), anyList());
+        verify(model, never()).score(eq("confident query"), anyList());
+
+        String csv = Files.readString(tempDir.resolve("out/passage-rerank.csv"));
+        // Confident query keeps its retrieval order and is marked not triggered.
+        assertThat(csv).contains("1,confident query,1,100,11,Baseline Book,")
+                .contains(",false,1.0000,0.5000,0.5000");
+        // The unsure query is scored and keeps the baseline columns.
+        assertThat(csv).contains("2,unsure query,1,300,30,Delta Book,")
+                .contains(",true,1.0000,0.9800,0.0200");
     }
 
     @Test
@@ -225,7 +283,12 @@ class PassageRerankEvaluatorTest {
 
     private static SearchHit hit(long chunkId, long docId, String title, String heading,
             String snippet) {
+        return hit(chunkId, docId, title, heading, snippet, 1.0);
+    }
+
+    private static SearchHit hit(long chunkId, long docId, String title, String heading,
+            String snippet, double score) {
         return new SearchHit(chunkId, docId, title, "uri", "db2", "11.5", "GIT_REPO",
-                "APACHE2", "en", heading, 1.0, snippet, 1, 2);
+                "APACHE2", "en", heading, score, snippet, 1, 2);
     }
 }

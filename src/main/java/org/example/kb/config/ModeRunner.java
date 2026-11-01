@@ -508,9 +508,10 @@ public class ModeRunner {
         }
         PassageRerankEvaluator.Report report = passageRerankEvaluator.runAndWrite(file);
         System.out.println(String.format(java.util.Locale.ROOT,
-                "passage-eval: %d queries, %d passages scored, %d rows, "
+                "passage-eval: %d queries, %d triggered, %d passages scored, %d rows, "
                         + "top-1 changed %d/%d (%.3f), p50/p95 total %d/%d ms",
-                report.queries(), report.passagesScored(), report.rows().size(),
+                report.queries(), report.triggeredQueries(), report.passagesScored(),
+                report.rows().size(),
                 report.top1Changed(), report.top1Comparable(), report.top1ChangeRate(),
                 report.totalP50Ms(), report.totalP95Ms()));
         log.info("Passage rerank eval: {} queries from {}, model {}, passages {}, "

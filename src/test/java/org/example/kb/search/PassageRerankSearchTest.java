@@ -122,6 +122,22 @@ class PassageRerankSearchTest {
     }
 
     @Test
+    void confidentRetrievalSkipsTheCascade() throws Exception {
+        // Scores 0.9 and 0.8 give a relative margin of 0.111 > 0.05.
+        List<SearchHit> hits = List.of(hit(1L, "first snippet"), hit(2L, "second snippet"));
+        stubIndex(hits);
+        when(model.available()).thenReturn(true);
+        KbProperties properties = enabledProperties();
+        properties.getSearch().getPassageRerank().setTriggerMargin(0.05);
+        SearchService service = service(properties, new PassageReranker(chunks, model, properties));
+
+        SearchResult result = service.search(hybridRequest(null));
+
+        assertThat(result.hits()).containsExactlyElementsOf(hits);
+        verify(model, never()).score(anyString(), anyList());
+    }
+
+    @Test
     void productFilterSkipsUnconfiguredProducts() throws Exception {
         List<SearchHit> hits = List.of(hit(1L, "first snippet"), hit(2L, "second snippet"));
         stubIndex(hits);

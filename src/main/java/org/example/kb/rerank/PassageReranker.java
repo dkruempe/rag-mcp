@@ -73,6 +73,35 @@ public class PassageReranker {
     }
 
     /**
+     * True when the cascade should run: fewer than {@code min-hits} results
+     * (the margin needs two hits), or the relative top-1/top-2 score margin
+     * does not exceed {@code trigger-margin}. A non-positive margin keeps the
+     * old always-rerank behaviour.
+     */
+    public boolean shouldRerank(List<SearchHit> hits) {
+        return shouldRerank(hits, config.getTriggerMargin(), config.getMinHits());
+    }
+
+    /** Shared trigger used by the production path and the offline harness. */
+    public static boolean shouldRerank(List<SearchHit> hits, double triggerMargin, int minHits) {
+        if (triggerMargin <= 0.0) {
+            return true;
+        }
+        int minimum = Math.max(1, minHits);
+        if (hits == null || hits.size() < minimum || hits.size() < 2) {
+            return true;
+        }
+        double top1 = hits.get(0).score();
+        double top2 = hits.get(1).score();
+        // Zero or non-finite top-1 scores carry no usable relative margin.
+        if (!(top1 > 0.0)) {
+            return true;
+        }
+        double margin = (top1 - top2) / top1;
+        return margin <= triggerMargin;
+    }
+
+    /**
      * Returns the same hits with the candidate prefix reordered by the best
      * passage score. Hits without a passage keep their original position after
      * the scored ones; hits beyond {@code candidates} are appended unchanged.
