@@ -1,0 +1,1142 @@
+# Potenzialanalyse: `kb` — lokale RAG-Wissensbibliothek
+
+**Stand:** 2026-11-02  
+**Basis:** Commit `2825b23` (`docs(search): document the passage-rerank delivery decision`)  
+**Arbeitsbaum:** `/home/dominik/.local/share/opencode/worktree/31681c/potential-analyse`  
+**Auftrag:** Projekt analysieren, Potenziale ableiten, nach größtem Effekt ordnen, dokumentieren.
+
+> **Ergebnis in einem Satz:** Das Projekt ist technisch weit über dem üblichen
+> Prototyp-Stand — 1.165 grüne Tests, gemessene Suchqualität, saubere Architektur. Die
+> größten unausgeschöpften Potenziale liegen nicht mehr im Retrieval selbst, sondern in
+> **Antwortvertrauen, Datenintegrität und Reproduzierbarkeit der Messungen**. Der stärkste
+> bereits gemessene Qualitätshebel (Passage-Rerank) ist fertig, aber noch nicht
+> ausgeliefert.
+
+**Die fünf Entscheidungen, die den größten Unterschied machen:**
+
+1. **Answerability-Gate härten** — 14,3 % falsche „answerable“-Urteile sind der teuerste
+   Fehler des Systems (P1).
+2. **`deep`-Modus ausliefern** — der fertige Passage-Rerank verdoppelt den Top-1-Support
+   und kostet nur die Clients, die ihn wählen (P2).
+3. **Backup vollständig machen** — ohne `raw/` ist ein Restore kein Restore (P3).
+4. **Ingestion automatisieren** — eine still veraltete Bibliothek ist gefährlicher als
+   eine, die gelegentlich ausfällt (P4).
+5. **Messungen fingerprinten und Doku generieren** — sonst optimieren mehrere Agenten
+   gegen unterschiedliche Korpora und veraltete Zahlen (P6/P7).
+
+---
+
+## 1. Vorgehen und Evidenzbasis
+
+### 1.1 Methode
+
+1. **Struktur lesen:** `README.md`, `AGENTS.md`, `docs/ARCHITECTURE.md`,
+   `docs/SEARCH.md`, `docs/OPERATIONS.md`, `docs/DEVELOPMENT.md`, `PLAN.md`,
+   `docs/OPTIMIZATION-LOOP.md`, die Entscheidungs- und Review-Dokumente.
+2. **Code prüfen:** Paketstruktur, zentrale Klassen, Konfiguration, Schema, CI,
+   Docker, Skripte.
+3. **Behauptungen verifizieren:** jede Aussage in diesem Dokument hat eine Quelle
+   (Datei:Zeile, Messwert oder ausgeführter Befehl). Schätzungen sind als solche
+   markiert.
+4. **Baseline ausführen:** vollständige Testsuite in diesem Arbeitsbaum.
+5. **Priorisieren:** Wirkung × Risikoreduktion × Hebelwirkung, geteilt durch Aufwand
+   und Risiko (Heuristik, keine Scheingenauigkeit).
+
+### 1.2 Ausgeführte Verifikation
+
+```text
+mvn -B -ntp test
+→ Tests run: 1165, Failures: 0, Errors: 0, Skipped: 16
+→ BUILD SUCCESS, Total time: 01:11 min
+→ exit=0
+```
+
+Damit ist der im `README.md:80` behauptete Stand (1.165 Tests, 0 Fehler) für diesen
+Commit reproduziert. Die Angabe `docs/README.md:98` (**438** Tests) ist veraltet.
+
+### 1.3 Grenzen dieser Analyse
+
+- **Kein Live-Korpus:** `data/` ist gitignored und im Arbeitsbaum nicht vorhanden.
+  Suchqualität wird aus den dokumentierten Messungen bewertet, nicht neu gemessen.
+- **ONNX-Modelle fehlen:** Modellabhängige Tests werden übersprungen (16 Skips). Die
+  Latenz- und Qualitätswerte stammen aus den dokumentierten Läufen.
+- **Kein Docker-Lauf:** Die Umgebung hat keinen `docker.sock`-Zugriff; Docker- und
+  Compose-Aussagen sind Konfigurationsanalyse.
+- **Kein Produktionszugriff:** Betriebsrisiken werden aus Code und Runbooks abgeleitet.
+- Der Hauptarbeitsbaum `/home/dominik/rag-mcp` enthält uncommittete
+  Doku-Umstrukturierungen (`docs/archive/…`). Diese Analyse bewertet den **committeten
+  Stand** `2825b23`; die Umstrukturierung ist ein Schritt in die richtige Richtung und
+  wird in P7 positiv berücksichtigt.
+
+**Threats to validity:**
+
+- **Construct validity:** Die Support-Metrik (0,596) beruht teils auf Modell-/Persona-
+  Labels; der LLM-Pass überschätzt (κ 0,535). Die FPR-Seite ist mit 300 verifizierten
+  Negativen belastbarer als die TPR-Seite.
+- **External validity:** Alle Qualitätswerte stammen aus einem Dev-Korpus mit 178
+  Dokumenten; Produktionskorpora können andere Produktmischungen haben.
+- **Internal validity:** Ohne Live-Lauf sind Latenz- und Cache-Aussagen aus Code und
+  dokumentierten Messungen abgeleitet, nicht neu gemessen.
+- **Conclusion validity:** Die Rangfolge ist eine begründete Heuristik; die Wirkung
+  einzelner Maßnahmen (z. B. Scheduler) ist plausibel, aber nicht experimentell belegt.
+
+---
+
+## 2. Projektbild in Zahlen
+
+| Dimension | Wert | Quelle |
+|---|---:|---|
+| Main-Java-Dateien | 241 | `find src/main/java` |
+| Main-LOC | 42.516 | `wc -l` |
+| Testklassen | 137 | `find src/test/java` |
+| Test-LOC | 29.478 | `wc -l` |
+| Tests (Commit `2825b23`) | 1.165, 0 Fehler, 16 Skips | `mvn -B -ntp test` |
+| Testlaufzeit | 71 s | ebd. |
+| Dokumentation | 39 Markdown-Dateien, ca. 14.100 Zeilen | `docs/*.md`, `PLAN.md`, `README.md`, `AGENTS.md` |
+| Shell-Skripte | 15 | `scripts/` |
+| Konfigurations-Knöpfe | 76 Umgebungs-/Platzhalter-Variablen | `application.yml` |
+| Datenbank | Derby 10.17.1.0 (Default), H2 2.3.232 (optional) | `pom.xml` |
+| Suche | Lucene 10.5.2, BM25 + HNSW, e5-base 768 dim | `pom.xml`, `docs/SEARCH.md` |
+| MCP | 6 Lese-Tools + 2 optionale Ingest-Tools | `README.md:225-236` |
+| Dokumentierter Korpus | 178 Dokumente / 34.791 Chunks (Dev-Index) | `docs/SEARCH.md:623` |
+| IBM-Qualität | Recall@10 0,988 / MRR@10 0,858 | `docs/SEARCH.md:525` |
+| Top-1-Support (adjudiziert) | 0,596 (59/99) | `docs/OPTIMIZATION-LOOP.md:11` |
+| Answerability FPR/TPR | 14,3 % / 91,2 % (300 Sonden) | `docs/PLAN-SEARCH-QUALITY-2026-11-01.md:429` |
+
+**Einordnung:** Das ist kein Prototyp. Es ist ein betriebsfähiges Single-Host-System mit
+ungewöhnlich hoher Messdisziplin. Die Potenziale liegen entsprechend nicht in
+„Grundlagen nachholen“, sondern in der **letzten Meile** und in der **Skalierung der
+Arbeitsweise** (mehrere Agenten, mehr Betrieb, mehr Korpus).
+
+**Was bereits gut ist und nicht überoptimiert werden sollte:**
+
+- **Klare Store-Trennung:** Derby/H2 als System of Record, Lucene als jederzeit
+  rebuildbarer Index. Dieses Modell trägt alle vorgeschlagenen Änderungen.
+- **Ehrliche Messkultur:** Flags bleiben aus, bis eine Messung sie rechtfertigt;
+  verworfene Experimente werden dokumentiert (`docs/OPTIMIZATION-LOOP.md`).
+- **Defensive Suche:** Ohne Modell fällt `hybrid` sichtbar auf `keyword` zurück; keine
+  stillen Fehler.
+- **Sicherheitsgrundlage:** CSRF, escapte Inhalte, keine Inline-Scripts, Admin opt-in,
+  MCP-Ingest doppelt geschaltet.
+- **Testbarkeit:** 1.165 Tests in 71 s, In-Memory-DB, keine Netzabhängigkeit — eine
+  seltene Kombination.
+
+---
+
+## 3. Wirkungsmodell und Bewertungsraster
+
+### 3.1 Dimensionen
+
+| Dimension | Frage | Warum sie zählt |
+|---|---|---|
+| **Antwortvertrauen** | Kann ein LLM dem Treffer und dem `answerable`-Urteil trauen? | Kernversprechen des Produkts: prüfbare Belege statt Modellbehauptung. |
+| **Datenintegrität** | Überlebt der Korpus einen Restore? | IBM-PDFs sind teilweise nicht reproduzierbar beschaffbar; Verlust ist irreversibel. |
+| **Verfügbarkeit** | Bleibt der eine Prozess stabil? | Ein Prozess pro `KB_HOME`; ein nativer Crash ist ein Totalausfall. |
+| **Entwicklungsgeschwindigkeit** | Können mehrere Agenten parallel ändern, ohne sich zu blockieren? | Der Auftrag nennt explizit mehrere Agenten; Merge-Kosten sind real. |
+| **Betriebskosten** | Wächst der Speicher unbegrenzt? Bleibt der Dienst beobachtbar? | Lokaler Betrieb heißt: niemand räumt hinterher. |
+
+### 3.2 Heuristik
+
+- **Wirkung 1–5:** erwarteter Beitrag zum Produkt- oder Betriebsziel.
+- **Aufwand S/M/L:** grobe Umsetzungsschätzung (S ≤ 1 Tag, M ≤ 1 Woche, L > 1 Woche).
+- **Risiko:** technisches/regulatorisches Risiko der Umsetzung.
+- **Evidenz:** A = gemessen, B = Code/Konfiguration, C = Ableitung.
+- **Hebel:** Wirkung pro Aufwand; „hoch“ bedeutet: kleiner Eingriff, großer oder
+  vielfacher Nutzen.
+
+Die Reihenfolge ist **nach Wirkung**, nicht nach Aufwand. Quick Wins stehen separat in
+Abschnitt 6.
+
+---
+
+## 4. Rangliste der Potenziale
+
+| Rang | Potenzial | Dimension | Wirkung | Aufwand | Risiko | Evidenz | Hebel |
+|---:|---|---|---:|---|---|---|---|
+| **P1** | Answerability-Gate: FPR 14,3 % → ≤ 5–10 % bei TPR ≥ 90 % | Antwortvertrauen | 5 | M–L | mittel | A | hoch |
+| **P2** | `deep`-Modus für Passage-Rerank ausliefern | Antwortvertrauen | 5 | M | niedrig–mittel | A | sehr hoch |
+| **P3** | Backup/Restore vollständig: Raw-Blobs + Restore-Prüfung | Datenintegrität | 5 | M | niedrig | B | hoch |
+| **P4** | Ingestion-Automatik + Freshness-SLO | Verfügbarkeit/Produkt | 4 | S–M | mittel | B | sehr hoch |
+| **P5** | ONNX-/Prozess-Härtung gegen SIGSEGV | Verfügbarkeit | 4 | S–M | niedrig | A/B | hoch |
+| **P6** | Messintegrität: Corpus-Fingerprint + Baseline-Pinning | Entwicklungsgeschwindigkeit | 4 | S | niedrig | A/B | sehr hoch |
+| **P7** | Dokumentations-Wahrheit: generierter Status + Doc-Lint | Entwicklungsgeschwindigkeit | 4 | S–M | niedrig | A | sehr hoch |
+| **P8** | CI-Qualitätsgate: Fixture-Eval, Coverage, SCA/SBOM, Wrapper | Entwicklungsgeschwindigkeit | 4 | M | niedrig | B | hoch |
+| **P9** | Retention/GC für Raw-Blobs und `query_log` | Betriebskosten | 3 | S | niedrig | B | hoch |
+| **P10** | Observability: Prometheus, SLOs, Alarme | Betriebskosten | 3 | S | niedrig | B | hoch |
+| **P11** | PDF-Viewer: Page-Cache statt Voll-Parse pro Seite | Produkt/UX | 3 | M | niedrig–mittel | B | mittel |
+| **P12** | Merge-Hotspots entschärfen (`KbProperties`, `KbToolCatalog`) | Entwicklungsgeschwindigkeit | 3 | L | mittel | B | mittel |
+| **P13** | Korpus-Hygiene: Navigation/Appendix/Prosa-Artefakte | Antwortvertrauen | 3 | M | mittel | A/B | mittel |
+| **P14** | Admin-Security: Rate-Limit, CSP, Audit-Ansicht | Sicherheit | 3 | S–M | niedrig | B | hoch |
+| **P15** | Release/Packaging: Version, Tags, Changelog, `jpackage` | Produkt | 2 | M | niedrig | B | niedrig–mittel |
+
+**Interpretation der Spitze:** P1–P3 sind die drei Stellen, an denen ein Fehler nicht
+nur „schlechter rankt“, sondern **falsch antwortet** oder **Daten verliert**. P4–P8 sind
+Verstärker: Sie machen die vorhandene Qualität nutzbar, haltbar und schneller
+weiterentwickelbar.
+
+---
+
+## 5. Die größten Potenziale im Detail
+
+### P1 — Answerability-Gate: von 14,3 % auf ≤ 5–10 % FPR
+
+**Befund**
+
+- Der Gate `mixed` erreicht auf 300 Sonden **FPR 14,3 % / TPR 91,2 %**; das Ziel
+  „≤ 10 % bei TPR ≥ 90 %“ ist verfehlt
+  (`docs/PLAN-SEARCH-QUALITY-2026-11-01.md:429`, `:468`).
+- Der strengere Audit-Maßstab „≤ 5 % FPR bei TPR ≥ 90 %“ ist ebenfalls nicht erreicht;
+  der beste Betriebspunkt lag bei 4,7 % FPR, aber nur 80 % TPR
+  (`docs/AUDIT-2026-10-29-KB-MCP.md:294-333`).
+- Die verbleibenden False Positives sind **lexikalische Near-Misses**: Die Wörter der
+  Frage kommen im fremden Produkt vor, die Entität fehlt. Prosa-FPs bleiben, weil die
+  Coverage ungewichtet ist (`docs/AUDIT-2026-10-29-KB-MCP.md:362`).
+- Der Gate nutzt bereits erklärbare Regeln (Coverage, Identifier, Produkt-Mismatch,
+  `identifier_absent`, `offset_exhausted`); ein absoluter Score-Schwellwert ist bewusst
+  verworfen (`src/main/java/org/example/kb/search/Answerability.java:14-75`).
+
+**Warum das die höchste Wirkung hat**
+
+`kb_search` liefert `answerable`/`confidence` an das LLM. Ein falsches `answerable=true`
+ist der teuerste Fehler des Systems: Der Client bekommt plausible Belege, die aber aus
+dem falschen Produkt oder Abschnitt stammen, und formuliert daraus eine falsche Antwort
+mit scheinbar sauberer Zitation. Bei einem Korpus aus IBM-Handbüchern ist die
+Wortüberlappung zwischen Db2, CICS und COBOL groß — genau deshalb reicht Coverage allein
+nicht.
+
+**Lösungsansatz**
+
+1. **Labels trennen und härten:** Der FPR-Teil ist mit 300 verifizierten Negativen gut
+   abgesichert (`docs/AUDIT-2026-10-29-KB-MCP.md:257`). Die TPR-/Support-Seite ist
+   teilweise Modell-/Persona-bewertet; der LLM-Pass überschätzt (κ 0,535,
+   `docs/OPTIMIZATION-LOOP.md:36`). Ein doppelt annotiertes Positiv-Set (mind. 100) mit
+   Cohens κ macht den Trade-off belastbar.
+2. **Features ergänzen, nicht Schwellen senken:**
+   - Produkt-Prior (vorhanden) + **Dokument-Autorität** (Reference > Guide > Redbook)
+     als Feature, nicht als reiner Ranking-Boost.
+   - **Heading-Overlap** zwischen Frage und `heading_path` (bereits berechnet, aber
+     nicht im Gate genutzt).
+   - **Top-1/Top-2-Margin** und **BM25-/Vektor-Einigkeit** als Konfidenz-Feature.
+   - **Identifier-Zwang** auch für kommandoartige Fragen (`EXEC CICS …`).
+3. **Kalibrierung statt Handschwelle:** `kb.eval.split` (tune/validate) ist vorhanden;
+   ein logistisches Modell auf den Features, trainiert nur auf dem Tune-Split, mit
+   berichtetem FPR/TPR auf dem Validate-Split.
+4. **Fallback-Verhalten:** Wenn das Modell fehlt oder unsicher ist, muss der Gate
+   konservativ `answerable=false` liefern; die Treffer bleiben sichtbar.
+
+**Aufwand/Risiko:** M–L. Das Risiko ist ein TPR-Verlust: Strengere Gates verlieren
+bereits heute echte deutsche/COBOL-Fragen (`src/main/resources/application.yml:88`).
+Deshalb: Tune/Validate, keine Default-Umstellung ohne Messung.
+
+**Messgröße / Definition of Done**
+
+- FPR ≤ 10 % bei TPR ≥ 90 % auf dem eingefrorenen 300-Sonden-Set.
+- Zusätzlich ausgewiesen: FPR ≤ 5 % bei TPR ≥ 90 % als Stretch-Ziel.
+- `query_log`-Sample: Anteil `answerable=true` mit späterem Nutzer-Feedback (falls
+  vorhanden) bzw. manueller Stichprobe.
+- Keine Regression der fünf Standard-Eval-Sets.
+
+**Abhängigkeiten:** P6 (Messintegrität) und P7 (Label-Dokumentation), damit die Zahlen
+vergleichbar bleiben.
+
+---
+
+### P2 — `deep`-Modus für Passage-Rerank ausliefern
+
+**Befund**
+
+- Die Passage-Rerank-Kaskade hebt **Top-1-Support von 0,202 auf 0,505** bei
+  p50/p95 **279/357 ms** (`docs/OPTIMIZATION-LOOP.md:22`, `:37`).
+- Der volle Rerank erreicht **0,596**, kostet aber **4,4 s p95** und ist damit kein
+  Default (`docs/OPTIMIZATION-LOOP.md:29`).
+- Conditional Trigger wurden gemessen und **verworfen**: Score-Margin und
+  BM25-/Vektor-Uneinigkeit sparen genau die Queries, bei denen der Rerank hilft
+  (`docs/OPTIMIZATION-LOOP.md:39-40`, `docs/DECISION-PASSAGE-RERANK.md:20-30`).
+- Die Empfehlung liegt fertig vor: **Option C, `mode=deep` als Opt-in**, Default
+  unverändert (`docs/DECISION-PASSAGE-RERANK.md:40-60`).
+- `deep` ist im Code **nicht implementiert** (kein `deep` in `SearchRequest`/MCP-Schema;
+  `SearchRequest.MAX_TOP_K=20`, `MAX_OFFSET=180`,
+  `src/main/java/org/example/kb/domain/SearchRequest.java:18-22`).
+
+**Warum das die zweithöchste Wirkung hat**
+
+Es ist der **größte bereits gemessene Qualitätshebel** des Projekts: mehr als eine
+Verdopplung des Top-1-Supports. Weil er opt-in ist, entsteht keine Latenzregression für
+bestehende Clients. Der Nutzer (bzw. das LLM) kann bei schwierigen Fragen bewusst
+Tiefe kaufen — ein sauberes Produktversprechen statt eines globalen Kompromisses.
+
+**Lösungsansatz**
+
+1. `SearchRequest`/MCP-Schema um `mode=deep` erweitern (additiv, keine Breaking Change).
+2. `deep` löst intern auf `hybrid` + `PassageReranker` auf; Produkt-Scope optional.
+3. Antwortfelder: `requested_mode=deep`, `mode=hybrid`, `passage_reranked=true`,
+   `score_kind=passage_rerank` (oder Score-Felder bewusst weglassen — die Entscheidung
+   nennt genau diese Offenheit, `docs/DECISION-PASSAGE-RERANK.md:53-61`).
+4. Fallback ohne Modell: `deep` → `hybrid`, sichtbar im Feld `mode`.
+5. UI: Modus-Auswahl „schnell / tief“; MCP: Tool-Beschreibung mit Latenzhinweis.
+6. Tests: `deep` ohne Modell fällt zurück; `deep` mit Modell rerankt; `hybrid` bleibt
+   ranggleich; MCP-Schema-Validierung.
+
+**Aufwand/Risiko:** M. Risiko niedrig–mittel: Modellpräsenz, Latenz, veränderte
+Score-Semantik. Kein Default-Wechsel, daher kein Bestandsrisiko.
+
+**Messgröße / Definition of Done**
+
+- Support@1 ≥ 0,50 im `deep`-Modus auf dem 99-Label-Set.
+- p95 ≤ 400 ms (Zielkorridor; 357 ms gemessen).
+- `hybrid`/`keyword`/`vector` unverändert (0 Rang-Diffs in den Standard-Sets).
+- Kein MCP-Schema-Bruch für bestehende Clients.
+
+**Abhängigkeiten:** P6 (Fingerprint, damit der 0,505-Wert auf dem richtigen Korpus
+steht), P1 (Gate muss auch für `deep` gelten).
+
+---
+
+### P3 — Backup/Restore vollständig machen
+
+**Befund**
+
+- `SnapshotService.export` packt **nur die Datenbank** (`derby/kb` bzw. `h2/kb.zip`)
+  plus `manifest.json`; `raw/` ist nicht enthalten
+  (`src/main/java/org/example/kb/ops/SnapshotService.java:58-103`).
+- `AGENTS.md` warnt selbst: Nach einem Restore ohne `raw/` liefern die PDF-Endpunkte
+  **404**, bis die Blobs kopiert oder die Dokumente neu eingelesen werden
+  (`AGENTS.md`, „Sources and ingestion“; `README.md:322-324` beschreibt nur den
+  DB-Backup ohne Lucene).
+- Raw-Blobs sind content-addressed und werden **nie gelöscht**
+  (`src/main/java/org/example/kb/ingest/fetch/FileBlobStore.java:26-45`); ein Restore
+  kann alte Versionen also nicht rekonstruieren, wenn die Quelle nicht mehr erreichbar
+  ist.
+- IBM-Handbücher sind urheberrechtlich geschützt, und IBM drosselt Live-Downloads; ein
+  erneuter Download ist nicht garantiert (`README.md:341-346`).
+
+**Warum das die höchste Risikowirkung hat**
+
+Ein „Backup“, das die Originale nicht enthält, ist kein Restore, sondern ein
+Datenbank-Snapshot. Der Schaden tritt selten ein, dann aber irreversibel: Zitate und
+PDF-Links funktionieren nicht mehr, und der Korpus ist möglicherweise nicht
+reproduzierbar. Für ein Nachschlagewerk ist das der kritischste Betriebsfehler.
+
+**Lösungsansatz**
+
+1. **Variante A (klein):** Export um ein `raw-manifest.json` mit
+   `documentId → rawPath → sha256 → size` erweitern und `scripts/kb-verify-restore.sh`
+   um eine PDF-Stichprobe ergänzen (Status + `HEAD /document/{id}/pdf`).
+2. **Variante B (vollständig):** `--kb.export.include-raw=true` streamt `raw/` ins ZIP
+   (oder in ein separates Volume/Verzeichnis), mit Größen- und Zeitbudget. Standard
+   bleibt DB-only, um Backups klein zu halten; die Doku nennt klar, wann A und wann B
+   nötig ist.
+3. **Restore-Drill automatisieren:** `doctor`/`status` nach Restore prüfen nicht nur
+   Derby/Lucene, sondern auch, ob eine Stichprobe von `raw_path` auflösbar ist.
+4. **RPO/RTO dokumentieren:** Wie viel Korpusänderung darf verloren gehen? Wie lange
+   dauert ein Restore inkl. Rebuild?
+
+**Aufwand/Risiko:** M. Risiko: Backup-Größe (raw kann mehrere GB umfassen) und
+Exportdauer. Durch Opt-in, Streaming und Kompression beherrschbar.
+
+**Messgröße / Definition of Done**
+
+- Restore-Drill: 100 % der Stichprobe (z. B. 20 Dokumente) liefert PDF-Status 200.
+- Manifest enthält für jedes Dokument `rawPath`/`sha256`; fehlende Blobs werden
+  gemeldet, nicht ignoriert.
+- Dokumentierte Backup-Strategie: DB-only vs. DB+raw, mit Größen- und Zeitangabe.
+
+**Abhängigkeiten:** P9 (Raw-GC darf keine noch referenzierten Blobs löschen).
+
+---
+
+### P4 — Ingestion-Automatik und Freshness-SLO
+
+**Befund**
+
+- Es gibt **keinen Scheduler im Prozess**; Ingestion läuft über `batch` oder das
+  guarded `kb_ingest` im `serve`-JVM (`README.md:352`; kein `@Scheduled`/`cron` in
+  `src/main`).
+- Laufzeit-Ingestion ist vorhanden und wird über zwei Flags geschützt
+  (`kb.admin.enabled` **und** `kb.admin.ingest-enabled`,
+  `src/main/resources/application.yml:214-222`), inklusive `AdminJobService` und
+  Fortschritt (`kb_ingest_status`).
+- Betrieb: Compose startet nur `serve`; ein zweiter `batch`-Container gegen denselben
+  Index ist verboten (`docker-compose.yml:1-12`).
+
+**Warum das hohe Wirkung hat**
+
+Eine Wissensbibliothek, die still veraltet, ist gefährlicher als eine, die gelegentlich
+ausfällt: Das LLM zitiert eine alte Version mit scheinbar gültigem Beleg. Die manuelle
+Erinnerung „jetzt mal wieder `batch` laufen lassen“ ist ein Prozessrisiko, das mit der
+Zahl der Quellen wächst. Die technische Grundlage (Laufzeit-Ingest im selben JVM) ist
+bereits vorhanden — es fehlt die zeitliche Steuerung und die Sichtbarkeit der Frische.
+
+**Lösungsansatz**
+
+1. **Opt-in-Scheduler** im `serve`-Prozess (Vorschlag): `kb.ingest.schedule.cron`
+   (leer = aus), `zone`, `sources`/`products`-Allowlist, `full-rescan=false` als Default.
+2. **Guardrails:** Ein-Job-Lock wiederverwenden; bei laufendem Job überspringen;
+   maximale Laufzeit; Embedding-Threads 2/Batch 8 erzwingen (ONNX-Sicherheit); kein
+   `full-rescan` per Cron.
+3. **Freshness sichtbar machen:** `kb_health`/`/status` melden
+   `last_successful_ingest`, `age_hours`, `next_run`, `last_error`; Dashboard-Karte.
+4. **Admin-UI:** „Jetzt aktualisieren“-Button (existiert implizit über `kb_ingest`),
+   plus Zeitplan-Anzeige.
+5. **Benachrichtigung:** Bei wiederholtem Fehlschlag DEGRADED + Log/Webhook (optional).
+
+**Aufwand/Risiko:** S–M. Risiko: Ein langer Ingest im `serve`-JVM konkurriert mit
+Suchanfragen um CPU/ONNX und kann den p95 treffen. Deshalb: Zeitfenster, Drosselung,
+Sichtbarkeit, Default aus. Ein separater Worker-Prozess wäre die saubere
+Skalierungsvariante, würde die Ein-Prozess-Architektur aber aufweichen und ist für den
+aktuellen Umfang nicht nötig.
+
+**Messgröße / Definition of Done**
+
+- Freshness-Lag p95 (Zeit seit letztem erfolgreichen Ingest) < definiertem SLO
+  (z. B. 24 h für tägliche Quellen).
+- Erfolgsquote der geplanten Läufe ≥ 99 %; jeder Fehlschlag ist in `kb_health` sichtbar.
+- Such-p95 während eines geplanten Ingests bleibt unter dem vereinbarten Gate
+  (z. B. ≤ 2× Baseline).
+
+**Abhängigkeiten:** P5 (ONNX-Stabilität), P10 (Metriken/Alarme).
+
+---
+
+### P5 — ONNX- und Prozess-Härtung gegen SIGSEGV
+
+**Befund**
+
+- `threads=4`/`batch-size=16` führten zu einem **nativen SIGSEGV in
+  `libonnxruntime.so`**; die sicheren Werte sind 2/8 (`AGENTS.md:73`, `README.md`).
+- Die Defaults sind inzwischen 2/8
+  (`src/main/resources/application.yml:152`), aber beide Werte sind über
+  Umgebungsvariablen/CLI frei änderbar. Ein Operator kann den Prozess mit einer
+  „Optimierung“ zum Absturz bringen.
+- Es gibt **einen Prozess pro `KB_HOME`**; ein Crash beendet Suche, UI und MCP
+  gleichzeitig (`README.md:92-95`, `docs/ARCHITECTURE.md:220-237`).
+- Compose hat `restart: unless-stopped` (`docker-compose.yml`), aber ein Neustart löst
+  nicht die Ursache und kann bei wiederholtem Crash eine Schleife erzeugen.
+
+**Warum das hohe Wirkung hat**
+
+Ein nativer Crash ist aus Java nicht abfangbar. Die einzige Verteidigung sind
+**Wertebegrenzung, Selbsttest und Isolation**. Bei einem lokalen Dienst, den mehrere
+Clients gleichzeitig nutzen, ist ein Absturz während einer Ingestion besonders
+schädlich: Der Index kann in einem Zwischenzustand sein, und der Rebuild dauert.
+
+**Lösungsansatz**
+
+1. **Harte Obergrenzen im Code:** `threads` auf ≤ 2 und `batch-size` auf ≤ 8 clampen
+   (oder Start verweigern mit klarer Meldung), unabhängig von der Konfiguration.
+2. **Startup-Selbsttest:** Ein fester Satz wird embedded; bei Ladefehler oder Exception
+   fällt der Dienst auf `keyword` zurück und meldet DEGRADED (kein harter Startabbruch).
+   Ein nativer SIGSEGV lässt sich so nicht abfangen — dafür sind die Guardrails und die
+   Isolation da.
+3. **JVM-Flags:** `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log`,
+   `-XX:+HeapDumpOnOutOfMemoryError`, `-XX:HeapDumpPath=…`; im Dockerfile/Entrypoint
+   dokumentieren.
+4. **Supervisor-Policy:** Compose `restart: on-failure:5` statt `unless-stopped` plus
+   Healthcheck, damit eine Crash-Schleife sichtbar wird.
+5. **Mittelfristig:** Embedding in einen separaten Worker-Prozess auslagern (Isolation,
+   eigener Speicher, kontrollierter Neustart) — größerer Eingriff, nur wenn die
+   Guardrails nicht reichen.
+
+**Aufwand/Risiko:** S für 1–4, M für 5. Risiko niedrig.
+
+**Messgröße / Definition of Done**
+
+- 72 h Dauerbetrieb ohne `hs_err_pid*.log` bei Standard- und Grenzwert-Konfiguration.
+- Startup-Selbsttest vorhanden; `kb_health` meldet `embedding: fallback` bei Ausfall.
+- Crash-Schleife wird nach 5 Versuchen gestoppt und ist im Health-Status sichtbar.
+
+**Abhängigkeiten:** Keine; kann sofort umgesetzt werden.
+
+---
+
+### P6 — Messintegrität: Corpus-Fingerprint und Baseline-Pinning
+
+**Befund**
+
+- `EvalReport` enthält `generatedAt`, `evalFile`, `topK`, `mode`, Metriken und
+  Ergebnisse — aber **keinen Korpus-Fingerprint**: keine Dokument-/Chunk-Zahl, keine
+  Index-Generation, keinen Watermark, keinen Commit, kein Modell
+  (`src/main/java/org/example/kb/eval/EvalReport.java:10-31`).
+- `scripts/eval-gate.sh` ordnet Reports über den **Basename** der Eval-Datei zu; bei
+  gleichem Dateinamen aber anderem Korpus vergleicht es also Äpfel mit Birnen.
+- Genau dieser Effekt ist dokumentiert: Spring fiel von 0,902 auf 0,795, **weil 29 neue
+  Spring-Dokumente im Dev-Korpus lagen**, nicht wegen einer Code-Änderung
+  (`docs/PLAN-SEARCH-QUALITY-2026-11-01.md:425-435`).
+- Die Dokumentation enthält dadurch mehrere, scheinbar widersprüchliche Metriktabellen
+  (IBM 0,994/0,870 vs. 0,988/0,858 vs. 0,981/0,865), die jeweils auf anderen
+  Korpusständen beruhen (`docs/SEARCH.md:525-570`, `README.md:201-219`).
+- Der Dev-Index hat 178 Dokumente / 34.791 Chunks (`docs/SEARCH.md:623`), `AGENTS.md`
+  nennt 35.371 Chunks — auch das ist Korpusdrift, keine Code-Änderung.
+
+**Warum das hohe Hebelwirkung hat**
+
+Das Projekt trifft Entscheidungen ausschließlich über Messungen („kein Default-Wechsel
+ohne Messung“, `docs/OPTIMIZATION-LOOP.md:5`). Wenn die Messung nicht eindeutig sagt,
+**welcher Korpus** gemessen wurde, sind Regressionen nicht von Korpuswachstum zu
+unterscheiden. Das führt zu falschen Schlüssen, verschwendeten Experimenten und
+Vertrauensverlust in die eigene Baseline — besonders bei mehreren Agenten, die
+gleichzeitig an Qualität arbeiten. Der Fix ist klein und wirkt auf **jede** künftige
+Messung.
+
+**Lösungsansatz**
+
+1. `EvalReport` erweitern:
+   ```text
+   corpus: { documents, chunks, sections, indexGeneration, watermark }
+   commit, appVersion, schemaVersion
+   embeddingModel, rerankModel
+   ```
+   Die Werte sind über `StatsService`, die `index_state`-Tabelle und
+   `DocumentRepository` verfügbar.
+2. `eval-gate.sh`: Fingerprint vergleichen. Bei Abweichung **nicht** still vergleichen,
+   sondern `exit 2` mit klarer Meldung („Baseline gehört zu anderem Korpus“) oder
+   bewusstes `--allow-corpus-drift`.
+3. **Baseline pro Korpus-Hash** ablegen (`data/eval/baseline/<fingerprint>/…`), nicht
+   global.
+4. `eval-summary.md` aus den Reports generieren (eine Tabelle, ein Stand, ein Link).
+5. In `docs/SEARCH.md` nur noch die **aktuelle** Tabelle führen; alte Tabellen als
+   historisch markieren (die Umstrukturierung im Hauptarbeitsbaum geht bereits in diese
+   Richtung).
+
+**Aufwand/Risiko:** S. Risiko niedrig. Keine Verhaltensänderung der Suche.
+
+**Messgröße / Definition of Done**
+
+- 100 % der neuen Eval-Reports enthalten den Fingerprint.
+- `eval-gate.sh` verweigert den Vergleich bei abweichendem Fingerprint.
+- Jede Zahl in `docs/SEARCH.md` ist einem Fingerprint/Commit zuordenbar.
+- Kein „unerklärter Delta“-Fall mehr in Review-Dokumenten.
+
+**Abhängigkeiten:** Keine; sollte **vor** P1/P2 laufen.
+
+---
+
+### P7 — Dokumentations-Wahrheit: generierter Status und Doc-Lint
+
+**Befund**
+
+Die Dokumentation ist umfangreich (39 Dateien, ca. 14.100 Zeilen), aber nicht
+widerspruchsfrei. Beispiele mit direkter Auswirkung auf Agenten und Menschen:
+
+| Widerspruch | Stelle A | Stelle B |
+|---|---|---|
+| Testanzahl | `README.md:80` / `AGENTS.md:16`: **1.165** (verifiziert) | `docs/README.md:98`: **438** |
+| Schema-Version | `README.md:48,60`: **v3** | `docs/ARCHITECTURE.md:158`: **v4** |
+| Cross-Encoder-Default | `README.md:56,296,342`: **aus** | `src/main/resources/application.yml:158`: **an**, aber nur für `spring-batch` |
+| Compose-DB | `docs/README.md:87`: **H2-Default** | `docker-compose.yml`: **Derby-Default** |
+| Registry-Variablen | `docs/DEVELOPMENT.md`: `vars.REGISTRY`, `secrets.REGISTRY_USERNAME/PASSWORD` | `.gitea/workflows/build-and-push.yml:112-113`: `vars.REG_USER`, `vars.REG_PASS` |
+| Korpusgröße | `AGENTS.md`: 35.371 Chunks | `docs/SEARCH.md:623`: 34.791 Chunks |
+
+`AGENTS.md` sagt selbst: „Do not blindly trust prose metrics or old roadmap/status
+sections“ und listet bekannte veraltete Stellen. Das ist ehrlich, aber es verlagert die
+Prüfpflicht auf jeden Agenten — und genau das skaliert bei mehreren Agenten nicht.
+
+**Warum das hohe Hebelwirkung hat**
+
+Ein Agent, der `docs/README.md` liest, hält 438 Tests für den Stand und schließt aus
+einem grünen Lauf etwas Falsches. Ein Agent, der `README.md` liest, glaubt, der
+Cross-Encoder sei aus, und „optimiert“ ihn erneut. Ein Agent, der `docs/README.md` zum
+Docker-Setup liest, erwartet H2 und debuggt Derby. Das sind keine kosmetischen Fehler:
+Sie kosten Zeit, erzeugen falsche PRs und untergraben die Messdisziplin. Bei einem
+einzelnen Entwickler ist das ärgerlich; bei mehreren Agenten ist es ein
+Multiplikator für Fehlarbeit.
+
+**Lösungsansatz**
+
+1. **Generierte Statusdatei** `docs/STATUS.md` (oder ein Block in `README.md`), erzeugt
+   aus:
+   - `mvn test` (Surefire-Summary),
+   - `git rev-parse --short HEAD`,
+   - `application.yml` (Defaults),
+   - dem letzten Eval-Report inkl. Fingerprint (P6),
+   - `schema_version` aus der DB.
+   Ein Skript `scripts/update-status.sh` schreibt sie; CI prüft, ob sie zum Code passt.
+2. **Doc-Lint in CI:** relative Links, Code-Fences, Konfigurationsschlüssel
+   (`kb.*` muss in `application.yml` existieren), Zahlenclaims (Testanzahl,
+   Schema-Version) gegen die generierte Statusdatei.
+3. **Eine Quelle pro Fakt:** `README.md` wird Einstieg + Link; Details bleiben in
+   `docs/`. Historische Pläne/Reviews wandern nach `docs/archive/` (im Hauptarbeitsbaum
+   bereits begonnen) und tragen einen Status-Header „historisch, nicht aktuell“.
+4. **ADR-Index:** `docs/decisions/README.md` mit Datum, Status
+   (accepted/superseded), Kontext, Entscheidung, Konsequenz. Die vorhandenen
+   `DECISION-*.md` sind schon fast ADRs; es fehlt der Index und der Status.
+5. **PR-Vorlage:** „Welche Doku-Aussage ändert sich? Welcher Test/Eval belegt es?“
+   Damit Doku-Änderungen nicht nachgelagert, sondern Teil des Diffs sind.
+
+**Aufwand/Risiko:** S–M. Risiko niedrig. Der größte Aufwand ist die einmalige
+Konsolidierung, nicht die Technik.
+
+**Messgröße / Definition of Done**
+
+- Doc-Lint grün; keine der oben gelisteten Widersprüche mehr vorhanden.
+- `docs/STATUS.md` wird bei jedem Release automatisch aktualisiert.
+- Jede Metrik in der Doku nennt Commit/Fingerprint.
+- Ein neuer Agent findet in ≤ 10 Minuten den aktuellen Stand (Testzahl, Schema,
+  Defaults, letzte Eval).
+
+**Abhängigkeiten:** P6 (Fingerprint), P8 (CI führt den Lint aus).
+
+---
+
+### P8 — CI-Qualitätsgate: Fixture-Eval, Coverage, SCA/SBOM, Wrapper
+
+**Befund**
+
+- Der Gitea-Workflow macht `mvn -B -ntp test`, dann `package -DskipTests`, dann
+  Docker-Build/Push (`.gitea/workflows/build-and-push.yml:56-60`).
+- **Kein Maven Wrapper** (`mvnw`/`mvnw.cmd` fehlen); Maven wird im CI per `apt-get`
+  installiert, mit Fallback-Logik (`.gitea/workflows/build-and-push.yml:18-40`).
+  Das ist nicht reproduzierbar und hängt vom Runner-Image ab.
+- **Keine Coverage** (kein JaCoCo), **keine statische Analyse** (kein SpotBugs/
+  Checkstyle/ErrorProne), **keine Dependency-Schwachstellenprüfung**, **keine SBOM**
+  (kein CycloneDX/OWASP) — `pom.xml` enthält nur Spring Boot und Compiler-Plugins.
+- **Kein Eval in CI:** `scripts/release-check.sh` überspringt den Eval ohne
+  `KB_RELEASE_EVAL=1` und braucht einen lokalen Korpus; auf dem Runner gibt es keinen
+  Index (`docs/PLAN-SEARCH-QUALITY-2026-11-01.md:404-410`).
+- Registry-Ziel ist eine **hartcodierte interne IP** (`10.0.0.2:5000`,
+  `.gitea/workflows/build-and-push.yml:15`); die Doku nennt andere Variablen.
+
+**Warum das hohe Hebelwirkung hat**
+
+Die Testsuite ist stark, aber sie schützt nur, was sie kennt. Ohne Coverage sieht
+niemand, welche Pakete ungetestet sind. Ohne SCA/SBOM weiß niemand, ob eine
+Lucene-/PDFBox-/ONNX-Version eine bekannte Lücke hat. Ohne Fixture-Eval kann keine
+Ranking-Änderung automatisch geprüft werden — genau deshalb sind Qualitätsregressionen
+heute manuell und korpusabhängig. Der Maven-Wrapper ist der billigste Schritt zu
+„läuft auf jedem Rechner gleich“.
+
+**Lösungsansatz**
+
+1. **Maven Wrapper** einchecken; CI nutzt `./mvnw -B -ntp verify`.
+2. **JaCoCo** zunächst nur als Report (kein Gate), Ziel: Baseline sichtbar machen;
+   danach Gate auf geänderte Pakete.
+3. **SpotBugs** (oder ErrorProne) mit kleinem, kuratiertem Regelwerk; Start mit
+   `-Dspotbugs.failOnError=false`, dann schrittweise verschärfen.
+4. **CycloneDX** (`mvn cyclonedx:makeAggregateBom`) und **OWASP Dependency-Check**
+   (oder Dependabot/Renovate); SBOM als CI-Artefakt.
+5. **Fixture-Eval:** kleines, deterministisches Korpus-Fixture (10–20 Dokumente,
+   keyword-only, kein ONNX) + 20 Gold-Fragen; `mvn -Dtest=FixtureEvalTest test` oder
+   ein CLI-Lauf im CI. Damit laufen Ranking-Smoke-Tests ohne den großen Korpus.
+6. **Docker:** Basisimages per Digest pinnen, `docker build` in PRs, Registry-IP
+   konfigurierbar machen (`vars.REGISTRY`), Tags aus Git-Tags ableiten (sobald
+   Releases existieren, siehe P15).
+
+**Aufwand/Risiko:** M. Risiko niedrig–mittel (Build-Zeit, Plugin-Rauschen). Der
+Fixture-Eval ist der anspruchsvollste Teil, weil er deterministisch sein muss.
+
+**Messgröße / Definition of Done**
+
+- CI läuft mit `./mvnw verify` in < 10 Minuten.
+- Coverage-Baseline veröffentlicht; kein Absinken um > 2 pp ohne Begründung.
+- 0 High/Critical CVEs in direkten Dependencies (oder dokumentierte Ausnahme).
+- Fixture-Eval grün bei jeder PR; Ranking-Delta sichtbar.
+- Docker-Build in PRs; Push nur auf `main`/Tags.
+
+**Abhängigkeiten:** P6 (Fixture-Eval braucht Fingerprint), P7 (Statusdatei).
+
+---
+
+### P9 — Retention und GC für Raw-Blobs und `query_log`
+
+**Befund**
+
+- `FileBlobStore.store` schreibt content-addressed, **ohne Delete/GC**
+  (`src/main/java/org/example/kb/ingest/fetch/FileBlobStore.java:26-45`). Bei jedem
+  Re-Ingest mit geänderten Bytes bleibt die alte Version liegen.
+- `query_log` ist append-only; es gibt **keine Retention** im Code
+  (`src/main/java/org/example/kb/store/jdbc/JdbcQueryLogRepository.java:20-44`).
+  Gespeichert werden `query_text` (bis 2.000 Zeichen) und `expanded_query` — also
+  potenziell interne Begriffe, Kundennamen oder Fehlermeldungen.
+- Logs sind bereits rotiert (100 MB/Datei, 7 Tage, 700 MB gesamt,
+  `src/main/resources/logback-spring.xml:17-22`); für `raw/` und `query_log` fehlt
+  das Äquivalent.
+
+**Warum das mittlere–hohe Wirkung hat**
+
+Ein lokaler Dienst läuft jahrelang. Content-addressed Blobs wachsen monoton; jede
+Parser-/Chunker-Änderung erzeugt neue Hashes, ohne die alten zu löschen. `query_log`
+wächst mit jeder Suche und ist gleichzeitig ein Datenschutzthema. Beides ist billig zu
+beheben, solange es klein ist, und teuer, wenn die Platte voll ist.
+
+**Lösungsansatz**
+
+1. `--kb.mode=doctor --prune-raw` (oder ein eigener Modus) berechnet die Menge der in
+   `document.raw_path` referenzierten Blobs, vergleicht sie mit `raw/` und löscht
+   Unreferenzierte — **nur mit `--dry-run`-Default** und expliziter Freigabe.
+2. `query_log`-Retention: `kb.query-log.retention-days` (Default z. B. 180, `0` = aus);
+   vor dem Löschen aggregierte Statistik (Counts, p50/p95, answerable-Rate) in eine
+   kleine `query_stats_daily`-Tabelle schreiben, damit `kb_stats` weiter funktioniert.
+3. Datenschutz: `query_text` optional hashen/truncaten; dokumentieren, was geloggt wird.
+4. Betrieb: `doctor` meldet `raw_bytes`, `orphan_bytes`, `query_log_rows`,
+   `oldest_query_age`.
+
+**Aufwand/Risiko:** S. Risiko niedrig, wenn Dry-Run und Referenzprüfung vorhanden sind.
+**Nicht** löschen, was von einem `DELETED`-Dokument noch für ein Restore gebraucht
+werden könnte — deshalb Referenz über alle Dokumente, nicht nur aktive.
+
+**Messgröße / Definition of Done**
+
+- `orphan_bytes` nach GC = 0 (oder dokumentierte Ausnahme).
+- `query_log_rows` bleibt unter dem konfigurierten Fenster.
+- `doctor` zeigt beide Werte und den letzten GC-Lauf.
+
+**Abhängigkeiten:** P3 (Restore-/Aufbewahrungsstrategie).
+
+---
+
+### P10 — Observability: Prometheus, SLOs, Alarme
+
+**Befund**
+
+- `KbMetrics` existiert und misst Suchlatenz, Treffer, Ingest-Dauer und
+  Index-Catch-up (`src/main/java/org/example/kb/ops/KbMetrics.java:1-70`).
+- Actuator exponiert `health,info,metrics` (`src/main/resources/application.yml:333`),
+  aber es gibt **keinen Prometheus-Registry** in `pom.xml`; damit ist kein
+  Standard-Scrape möglich.
+- Es gibt kein Dashboard, keine SLO-Definition und keine Alarme. `kb_health` liefert
+  eine gute Momentaufnahme, aber keine Zeitreihe.
+- `query_log` und `kb_stats` liefern Offline-Kennzahlen (zero-hit, answerable, p50/p95
+  pro Produkt) — sie werden aber nicht automatisch ausgewertet.
+
+**Warum das mittlere–hohe Wirkung hat**
+
+Das System hat genau einen Prozess. Ohne Zeitreihen sieht niemand, dass der p95
+schleichend steigt, der Index driftet oder die Ingestion seit drei Tagen scheitert.
+Die Daten sind bereits da; es fehlt der Export und die Schwellwertdefinition.
+
+**Lösungsansatz**
+
+1. `micrometer-registry-prometheus` hinzufügen; `/actuator/prometheus` freigeben.
+2. SLOs definieren:
+   - Such-p95 (getrennt nach Modus/Produkt) ≤ 150 ms (IBM/Spring), ≤ 300 ms (deep).
+   - Fehlerrate < 0,1 %.
+   - Ingest-Erfolgsquote ≥ 99 %; Freshness-Lag < 24 h.
+   - Index-Drift (`kb_health`) = 0.
+3. Grafana-Dashboard (JSON im Repo) mit den vorhandenen Metriken + `query_log`-Stats.
+4. Alarme: `kb_health` DEGRADED, `hs_err_pid*` vorhanden, Disk > 80 %, Ingest-Fehler,
+   p95 > SLO für 15 min.
+5. Optional: strukturierte JSON-Logs für maschinelle Auswertung.
+
+**Aufwand/Risiko:** S. Risiko niedrig.
+
+**Messgröße / Definition of Done**
+
+- Prometheus scrapet `kb`; Dashboard zeigt die vier SLOs.
+- Alarm bei DEGRADED und p95-Verletzung getestet (künstlich ausgelöst).
+- MTTD (Mean Time To Detect) < 5 min für einen simulierten Index-Drift.
+
+**Abhängigkeiten:** Keine.
+
+---
+
+### P11 — PDF-Viewer: Page-Cache statt Voll-Parse pro Seite
+
+**Befund**
+
+- `PdfPageService` öffnet für jede **nicht gecachte** Seite das vollständige PDF mit
+  `Loader.loadPDF(...)` (`src/main/java/org/example/kb/web/pdf/PdfPageService.java:104`,
+  `:173`).
+- Der Cache ist klein und flüchtig: 32 Seiten, 16 Bilder, 256 Seitenzahlen
+  (`src/main/java/org/example/kb/web/pdf/PdfPageService.java:44-50`). Bei einem
+  1.414-Seiten-Dokument (Doc 113, `AGENTS.md`) thrash't der Cache beim Scrollen.
+- Der Code kommentiert selbst: „The full document is opened per request with PDFBox“
+  (`src/main/java/org/example/kb/web/pdf/PdfPageService.java:33-40`).
+
+**Warum das mittlere Wirkung hat**
+
+Die UI ist der einzige Weg, einen Beleg visuell zu prüfen. Wenn der Seitenwechsel
+sekundenlang dauert oder die CPU sättigt, leidet die Kernaufgabe „Zitat nachschlagen“.
+Das ist kein Ranking-, sondern ein Erlebnisproblem — aber ein sehr sichtbares.
+
+**Lösungsansatz**
+
+1. **Persistenter Page-Cache:** Extrahierte Einzelseiten-PDFs/PNGs unter
+   `$KB_HOME/pagecache/<contentHash>/<page>` ablegen, mit Größenlimit und LRU-Metadaten.
+   Bei erneutem Zugriff kein PDF-Parse.
+2. **Alternativ: Dokument-Pool:** Eine kleine, synchronisierte Map
+   `contentHash → PDDocument` mit begrenzter Größe; PDFBox ist nicht thread-safe, also
+   Zugriff serialisieren. Das spart den XRef-Parse, kostet Speicher.
+3. **Pre-Rendering optional:** Beim Ingest die ersten N Seiten (oder alle Seiten eines
+   als „wichtig“ markierten Dokuments) vorrendern — nur mit explizitem Opt-in, weil
+   Speicher/CPU.
+4. **Messung:** TTFB pro Seite, Cache-Hit-Rate, CPU während Scroll.
+
+**Aufwand/Risiko:** M. Risiko: Cache-Invalidierung bei Content-Änderung (Hash im Pfad
+löst das), Speicherplatz. Niedrig–mittel.
+
+**Messgröße / Definition of Done**
+
+- TTFB p95 für eine neue Seite < 300 ms (heute: voller Parse, Größenordnung
+  dokumentieren).
+- Cache-Hit-Rate > 80 % beim Scrollen durch 50 Seiten.
+- Kein Speicherleck über 1.000 Seitenwechsel.
+
+**Abhängigkeiten:** Keine.
+
+---
+
+### P12 — Merge-Hotspots entschärfen
+
+**Befund**
+
+- Die größten Dateien sind zentral und werden von fast jeder Änderung berührt:
+  `KbToolCatalog.java` 1.905 Zeilen, `PdfLayoutExtractor.java` 1.823,
+  `KbProperties.java` 1.766, `LuceneSearchIndex.java` 1.269,
+  `StructureAwareChunker.java` 870, `SearchService.java` 501.
+- `application.yml` hat 346 Zeilen und 76 Konfigurations-Platzhalter.
+- Der Suchqualitäts-Plan nennt erwartete Merge-Konflikte genau in
+  `KbProperties.java`, `application.yml`, `SearchService.java`,
+  `ZeroHitDiagnosis.java` (`docs/PLAN-SEARCH-QUALITY-2026-11-01.md:433-440`).
+
+**Warum das mittlere Wirkung hat**
+
+Bei einem einzelnen Entwickler sind große Dateien vor allem ein Lesbarkeitsproblem.
+Bei mehreren Agenten sind sie ein **Serialisierungspunkt**: Jeder Agent, der eine
+Eigenschaft oder ein MCP-Tool ändert, fasst dieselbe Datei an. Das erzeugt Konflikte,
+Review-Last und „verlorene“ Änderungen. Die Arbeit ist nicht dringend, aber sie
+vervielfacht den Nutzen aller anderen Änderungen.
+
+**Lösungsansatz**
+
+1. `KbProperties` in domänenspezifische `@ConfigurationProperties`-Klassen splitten
+   (`SearchProperties`, `IngestProperties`, `EmbeddingProperties`, `RerankProperties`,
+   `McpProperties`, `AdminProperties`, `EvalProperties`), gemeinsame Basis separat.
+   Bindung kompatibel halten (`kb.*` bleibt).
+2. `KbToolCatalog` in einen Handler pro Tool + gemeinsame Formatierungs-Helfer
+   aufteilen; Tests pro Tool.
+3. `application.yml` in Profil-Dateien oder klar kommentierte Blöcke; eine generierte
+   Konfigurationsreferenz aus den Metadaten.
+4. **Regel für Agenten:** Ein Hotspot pro PR; Änderungen an `KbProperties` und
+   `application.yml` in derselben PR, aber getrennt von Suchlogik.
+
+**Aufwand/Risiko:** L. Risiko mittel (Refactor ohne Verhaltensänderung, Bindung,
+Tests). Nur mit voller Testsuite und in kleinen Schritten.
+
+**Messgröße / Definition of Done**
+
+- Keine Datei > 800 Zeilen in `config/` und `mcp/`.
+- Merge-Konflikte pro Woche sinken (subjektiv, aber messbar über Git).
+- Konfigurationsreferenz automatisch generiert.
+
+**Abhängigkeiten:** P7/P8 (Tests und Doku müssen den Refactor absichern).
+
+---
+
+### P13 — Korpus-Hygiene: Navigation, Appendix, Prosa-Artefakte
+
+**Befund**
+
+- Navigationsseiten und der generierte Spring-Boot-Appendix verzerren das Ranking;
+  deswegen existieren `navigation-penalty` und `appendix-penalty` (Default 0,5,
+  `src/main/resources/application.yml:55`).
+- Der Korpus-Lint hat **74 Prosa-Artefakte** gefunden; der Fix braucht einen Rescan und
+  ist nicht umgesetzt (`docs/PLAN-SEARCH-QUALITY-2026-11-01.md:511-512`).
+- Der Spring-MRR-Einbruch von 0,902 auf 0,795 wurde durch 29 neue Dokumente verursacht,
+  nicht durch Code (`docs/PLAN-SEARCH-QUALITY-2026-11-01.md:495`).
+- Boilerplate-Filter und Multi-Heading-Split sind bereits aktiv und haben viel gebracht
+  (`docs/ARCHITECTURE.md:68-115`).
+
+**Warum das mittlere Wirkung hat**
+
+Jedes Navigationselement, das als Chunk im Index liegt, kann eine Antwort „gewinnen“,
+obwohl es keine Antwort enthält. Penalties sind ein Pflaster; die saubere Lösung ist,
+solche Seiten gar nicht erst zu indexieren. Das ist ein Qualitätshebel, der ohne
+Ranking-Tuning wirkt — aber er braucht einen Full-Rescan und ist riskant, weil er
+echte Inhalte treffen kann.
+
+**Lösungsansatz**
+
+1. Ingest-Filter für erkennbare Navigationsseiten (Antora `index.adoc`, „Previous/Next“,
+   reine Linklisten) und generierte Appendizes — **produktspezifisch**, opt-in.
+2. `doctor`-Lint erweitern: Link-Dichte, fehlende Prosa, wiederholte Boilerplate;
+   Report mit Beispielen.
+3. A/B auf dem vollständigen Eval-Set; erst dann Default ändern.
+4. Rescan-Plan: `--kb.full-rescan=true`, Embedding-Threads 2/Batch 8, Doctor danach.
+
+**Aufwand/Risiko:** M. Risiko mittel (False Removals). Nur mit A/B und Rollback
+(`rebuild-index` reicht nicht, weil der Filter beim Parsen greift).
+
+**Messgröße / Definition of Done**
+
+- Anteil Navigations-Chunks im Index < 1 %.
+- Prosa-Artefakte < 10 (heute 74).
+- Kein Rückgang von Recall/MRR in den fünf Standard-Sets.
+
+**Abhängigkeiten:** P6 (Fingerprint), P8 (Fixture-Eval).
+
+---
+
+### P14 — Admin-Security: Rate-Limit, CSP, Audit-Ansicht
+
+**Befund**
+
+- Der Admin-UI-Plan nennt offen: **Login-/Job-Start-Rate-Limit**, Audit-Ansicht,
+  OIDC/Reverse-Proxy (`docs/ADMIN-UI-PLAN.md:4`, `:327`).
+- CSRF ist aktiv, Frame-Options `SAMEORIGIN`, Session 60 min
+  (`src/main/java/org/example/kb/admin/AdminSecurityConfiguration.java:31-70`).
+- Es gibt **keine Content-Security-Policy**; nur `X-Content-Type-Options: nosniff` bei
+  PDF-Endpunkten.
+- MCP-Token ist standardmäßig leer; im Container bindet der Dienst auf `0.0.0.0`,
+  veröffentlicht aber nur Loopback (`docker-compose.yml`). Ein Fehlsetup (Port
+  veröffentlicht, Token leer) öffnet Suche und ggf. Ingest.
+
+**Warum das mittlere Wirkung hat**
+
+Das System ist lokal, aber nicht notwendigerweise single-user. Admin-Rechte erlauben
+Ingest, Rebuild, Backup und Quellenänderung. Ein fehlendes Rate-Limit ist bei
+Loopback-Betrieb verkraftbar, bei Reverse-Proxy/OIDC aber ein echtes Risiko. CSP ist
+billig und passt zur „keine Inline-Scripts“-Architektur.
+
+**Lösungsansatz**
+
+1. Login-Rate-Limit (z. B. 5 Fehlversuche/Minute, Lockout 15 min) und Job-Start-Limit.
+2. CSP-Header (`default-src 'self'; img-src 'self' data:; style-src 'self';
+   script-src 'self'`) — die App hat keine Inline-Scripts/CDNs.
+3. Audit-Ansicht für Admin-Jobs und sicherheitsrelevante Aktionen (Login, Quelle
+   ändern, Import, Rebuild).
+4. Startup-Warnung/Refuse, wenn `kb.mcp.host` nicht Loopback ist und `KB_MCP_TOKEN`
+   leer.
+5. Doku: Reverse-Proxy-/OIDC-Variante beschreiben.
+
+**Aufwand/Risiko:** S–M. Risiko niedrig.
+
+**Messgröße / Definition of Done**
+
+- Security-Header-Scan zeigt CSP, `X-Content-Type-Options`, `Referrer-Policy`.
+- Rate-Limit-Test: 6. Fehlversuch wird blockiert.
+- Audit-Log enthält die fünf kritischen Aktionen.
+- Kein Start mit `0.0.0.0` + leerem Token ohne Warnung.
+
+**Abhängigkeiten:** Keine.
+
+---
+
+### P15 — Release/Packaging: Version, Tags, Changelog, `jpackage`
+
+**Befund**
+
+- Version ist `0.1.0-SNAPSHOT` (`pom.xml`); es gibt **keine Git-Tags**
+  (`git tag` leer).
+- Kein Changelog, keine Release Notes, kein `jpackage`-Paket; das `README.md` nennt
+  `jpackage` als offen (`README.md:362`).
+- Docker-Tags: `sha-<short>` und `latest`, optional Git-Tag
+  (`.gitea/workflows/build-and-push.yml`). Das ist ein guter Anfang, aber ohne
+  Semver-Tag ist „latest“ die einzige stabile Referenz.
+
+**Warum das niedrige–mittlere Wirkung hat**
+
+Für den lokalen Betrieb ist ein Jar ausreichend. Für Weitergabe, Rollback und
+Support ist ein versionierter Release mit Changelog und reproduzierbarem Image aber
+wichtig. Es ist kein Qualitätshebel, sondern Betriebshygiene.
+
+**Lösungsansatz**
+
+1. Semver einführen; `main`-Merge → `x.y.z`-Tag → Image-Tag + Release Notes.
+2. Changelog aus Conventional Commits generieren (die Commit-Historie ist bereits
+   sauber).
+3. `jpackage` optional für macOS/Windows/Linux; nicht prioritär.
+4. Image-Digest im Release dokumentieren.
+
+**Aufwand/Risiko:** M. Risiko niedrig.
+
+**Messgröße / Definition of Done**
+
+- Jeder Release hat Tag, Changelog, Image-Digest und SBOM.
+- Rollback auf den vorherigen Tag ist in < 5 Minuten möglich.
+
+---
+
+## 6. Quick Wins (≤ 1 Tag)
+
+| Quick Win | Wirkung | Aufwand | Wo |
+|---|---|---|---|
+| Corpus-Fingerprint in `EvalReport` + Gate-Check | verhindert falsche Qualitätsentscheidungen | S | P6 |
+| Sechs Doku-Widersprüche korrigieren (Testzahl, Schema, Rerank, Compose, Registry, Korpusgröße) | sofortige Vertrauenswürdigkeit | S | P7 |
+| ONNX `threads`/`batch-size` hart clampen | verhindert SIGSEGV durch Fehlkonfiguration | S | P5 |
+| `doctor --prune-raw --dry-run` + `raw_bytes`/`orphan_bytes` | macht Speicherwachstum sichtbar | S | P9 |
+| Prometheus-Registry + `/actuator/prometheus` | Observability ohne Architekturänderung | S | P10 |
+| Login-Rate-Limit (5/min, 15 min Lockout) | schließt bekanntes Admin-Risiko | S | P14 |
+| CSP-Header ergänzen | billige Härtung, passt zur Architektur | S | P14 |
+| Maven Wrapper einchecken | reproduzierbarer Build | S | P8 |
+| Startup-Warnung bei `0.0.0.0` + leerem MCP-Token | verhindert offenes MCP | S | P14 |
+| `raw-manifest.json` im Export + PDF-Stichprobe im Restore-Skript | Restore wird prüfbar | S | P3 |
+| `docs/STATUS.md` Generator (erste Version) | eine Wahrheit für Agenten | S | P7 |
+
+---
+
+## 7. Roadmap
+
+### 0–30 Tage: Vertrauen und Messbarkeit
+
+**Ziel:** Keine falschen Entscheidungen mehr, keine offensichtlichen Betriebsrisiken.
+
+1. **P6** Corpus-Fingerprint + Baseline-Pinning.
+2. **P7** Doku-Widersprüche fixen, `docs/STATUS.md` einführen, Doc-Lint starten.
+3. **P9** Retention/GC (Dry-Run + Report).
+4. **P10** Prometheus + SLO-Dashboard-Grundgerüst.
+5. **P14** Rate-Limit + CSP + Startup-Warnung.
+6. **P5** ONNX-Guardrails + Startup-Selbsttest.
+7. **P3** Manifest + Restore-Stichprobe (Variante A).
+
+**Gate:** `mvn test` grün; Doc-Lint grün; ein Restore-Drill mit PDF-Stichprobe
+erfolgreich; Prometheus scrapet.
+
+### 30–90 Tage: Antwortqualität ausliefern
+
+**Ziel:** Die vorhandenen Qualitätshebel werden für Nutzer wirksam.
+
+1. **P2** `deep`-Modus implementieren, testen, dokumentieren, im UI/MCP anbieten.
+2. **P1** Answerability-Features + Kalibrierung; Ziel FPR ≤ 10 % bei TPR ≥ 90 %.
+3. **P4** Scheduler + Freshness-SLO (Default aus, Opt-in).
+4. **P8** CI: Wrapper, JaCoCo, SBOM, Fixture-Eval.
+5. **P3** Variante B (Raw im Export) falls die Stichprobe zeigt, dass Quellen nicht
+   reproduzierbar sind.
+
+**Gate:** `deep` Support@1 ≥ 0,50; Answerability-Ziel erreicht oder dokumentiert
+verfehlt; CI < 10 min; Freshness sichtbar.
+
+### 90–180 Tage: Skalierung der Arbeitsweise
+
+**Ziel:** Mehr Agenten, mehr Korpus, mehr Betrieb ohne linearen Aufwand.
+
+1. **P12** `KbProperties`/`KbToolCatalog` splitten (in kleinen, getesteten Schritten).
+2. **P13** Korpus-Hygiene + Rescan.
+3. **P11** Page-Cache.
+4. **P15** Release-Prozess.
+5. Optional: Embedding-Worker als Isolation (P5, Variante 5).
+
+**Gate:** Keine Datei > 800 Zeilen in den Hotspot-Paketen; Merge-Konflikte messbar
+reduziert; Page-TTFB < 300 ms; erster versionierter Release.
+
+---
+
+## 8. Bewusst nicht empfohlen
+
+| Nicht empfohlen | Begründung |
+|---|---|
+| **Globaler Cross-Encoder als Default** | Für IBM gemessen negativ (MRR 0,858 → 0,843) und ~4× Latenz; nur `spring-batch` profitiert (`src/main/resources/application.yml:154-157`). |
+| **Externe Vektor-DB / Microservices** | Widerspricht den Nicht-Zielen (lokal, ein Prozess, keine Cloud) und löst kein aktuelles Problem (`docs/ARCHITECTURE.md:258-264`). |
+| **Derby→H2-Migration** | Kein Qualitätsgewinn, hohes Risiko, H2 ist optional und ohne Credentials/Restore-Drill. Erst wenn H2 produktiv werden soll. |
+| **LLM-Antwortsynthese im Server** | Bewusste Architekturentscheidung: Der Server liefert Belege, das LLM formuliert. Würde Haftung und Halluzination in den Server verlagern. |
+| **Auto-Correct als Default** | 4/10 Falschkorrekturen auf Off-Corpus-Fragen; bleibt opt-in (`docs/OPTIMIZATION-LOOP.md:38`). |
+| **Budget 500 / bge-m3** | Gemessen ohne Gewinn bzw. 2,5–4× langsamer; nicht erneut testen, ohne neue Hardware. |
+| **Vollständige Doku-Neuordnung in einem Schritt** | Die vorhandene Umstrukturierung (`docs/archive/…`) ist der richtige Weg; ein Big-Bang-Rewrite erzeugt mehr Drift. |
+| **Multi-Tenant / Benutzerverwaltung** | Explizites Nicht-Ziel; würde Auth, Isolation und Betriebskomplexität vervielfachen. |
+
+---
+
+## 9. Governance für mehrere Agenten
+
+Der Auftrag nennt mehrere Agenten. Das ist kein Nebenaspekt, sondern der Grund, warum
+P6/P7/P8 hoch gerankt sind (und P12 langfristig den gleichen Zweck erfüllt). Konkrete
+Regeln:
+
+1. **Ein Worktree pro Aufgabe.** Dieser Analyse-Worktree ist ein Beispiel; keine
+   direkten Änderungen im Hauptarbeitsbaum, solange andere Agenten dort arbeiten.
+2. **Hotspot-Disziplin:** `KbProperties.java`, `application.yml`, `SearchService.java`,
+   `KbToolCatalog.java` sind serialisierte Ressourcen. Ein Agent pro Hotspot und PR;
+   Änderungen ankündigen, bevor rebased wird.
+3. **Evidenz-Pflicht:** Jede PR nennt Befehl, Ergebnis und — bei Suchänderungen —
+   den Eval-Fingerprint. „Fühlt sich besser an“ ist kein Kriterium.
+4. **Default-Schutz:** Neue Qualitätshebel starten als Flag (`false`), werden gemessen
+   und erst dann Default. Das ist bereits gelebte Praxis (`passage-rerank`,
+   `auto-correct`, `doc-authority`).
+5. **Ein Fakt, eine Quelle:** Testzahlen, Schema-Version und Defaults kommen aus
+   `docs/STATUS.md` (generiert), nicht aus Prosa.
+6. **Definition of Done** für jede Änderung:
+   - Test grün (gezielt + voll),
+   - Eval-Gate grün oder begründete Abweichung,
+   - Doku aktualisiert (mind. `docs/STATUS.md`/ADRs),
+   - keine neuen TODOs, keine stillen Fallbacks,
+   - Rollback-Pfad genannt (Flag, Rebuild, Restore).
+7. **Maven/ONNX serialisieren:** `flock /tmp/opencode/kb-mvn.lock` und
+   Embedding-Threads 2/Batch 8, wie in `docs/OPTIMIZATION-LOOP.md:55-59` beschrieben.
+8. **Keine destruktiven Aufräumarbeiten** ohne Freigabe (Worktrees, `data/`,
+   `git clean`).
+
+---
+
+## 10. Offene Fragen an den Auftraggeber
+
+Diese Fragen ändern die Priorisierung, nicht die Analyse:
+
+1. **Primärnutzer:** Ein einzelner Entwickler oder ein Team? Bei Teambetrieb steigen
+   P10 (Observability), P14 (Security) und P4 (Freshness) im Rang.
+2. **Latenzbudget:** Sind 357 ms p95 für `deep` akzeptabel, oder muss `deep` unter
+   300 ms bleiben? Das entscheidet, ob die Kaskade reicht oder ein kleineres Modell
+   nötig ist.
+3. **Reproduzierbarkeit der Quellen:** Sind die IBM-PDFs erneut beschaffbar? Wenn nein,
+   ist P3 (Raw-Backup) sofort kritisch, nicht „mittelfristig“.
+4. **Deutsch als Produktziel:** Wenn deutsche Freitext-Fragen first-class werden
+   sollen, braucht es einen eigenen Arbeitsstrang (Übersetzungs-Cache, Gold-Set,
+   Latenz). Heute ist Deutsch ein dokumentierter Kompromiss (MRR 0,68 vs. 0,86).
+5. **H2-Status:** Experiment oder produktiver Backend? Wenn produktiv: Credentials,
+   Restore-Drill und Migration klären; sonst als experimentell markieren und nicht
+   weiter ausbauen.
+6. **Label-Budget:** Wer adjudiziert die Answerability-/Support-Labels menschlich?
+   Ohne dieses Budget bleibt P1 bei Modell-/Persona-Labels und damit bei begrenzter
+   Aussagekraft (`docs/OPTIMIZATION-LOOP.md:36`).
+
+---
+
+## 11. Evidenzverzeichnis (Auswahl)
+
+| Aussage | Quelle |
+|---|---|
+| 1.165 Tests, 0 Fehler, 16 Skips | `mvn -B -ntp test`, dieser Lauf; `README.md:80` |
+| 438 Tests (veraltet) | `docs/README.md:98` |
+| Schema v3 vs. v4 | `README.md:48,60` vs. `docs/ARCHITECTURE.md:158` |
+| Cross-Encoder Default | `README.md:56,296,342` vs. `src/main/resources/application.yml:158` |
+| Compose H2 vs. Derby | `docs/README.md:87` vs. `docker-compose.yml` |
+| Registry-Variablen | `docs/DEVELOPMENT.md:65` vs. `.gitea/workflows/build-and-push.yml:112-113` |
+| Answerability FPR 14,3 %/TPR 91,2 % | `docs/PLAN-SEARCH-QUALITY-2026-11-01.md:429`, `:468` |
+| Strengeres 5 %/90 %-Ziel verfehlt | `docs/AUDIT-2026-10-29-KB-MCP.md:294-333` |
+| Passage-Rerank 0,202 → 0,505, 279/357 ms | `docs/OPTIMIZATION-LOOP.md:22`, `:37` |
+| Voller Rerank 0,596 bei 4,4 s | `docs/OPTIMIZATION-LOOP.md:29` |
+| `deep`-Empfehlung | `docs/DECISION-PASSAGE-RERANK.md:40-60` |
+| Kein `deep` im Code | `src/main/java/org/example/kb/domain/SearchRequest.java:18-22` |
+| Export ohne `raw/` | `src/main/java/org/example/kb/ops/SnapshotService.java:58-103` |
+| PDF 404 nach Restore | `AGENTS.md`, „Sources and ingestion“ |
+| Kein Raw-GC | `src/main/java/org/example/kb/ingest/fetch/FileBlobStore.java:26-45` |
+| `query_log` ohne Retention | `src/main/java/org/example/kb/store/jdbc/JdbcQueryLogRepository.java:20-44` |
+| Kein Scheduler | `README.md:352`; kein `@Scheduled`/`cron` in `src/main` |
+| SIGSEGV bei 4/16 | `AGENTS.md:73` |
+| Ein Prozess pro Home | `README.md:92-95`, `docs/ARCHITECTURE.md:220-237` |
+| EvalReport ohne Fingerprint | `src/main/java/org/example/kb/eval/EvalReport.java:10-31` |
+| Gate matcht per Basename | `scripts/eval-gate.sh` |
+| Korpus-Drift erklärt Spring-Abfall | `docs/PLAN-SEARCH-QUALITY-2026-11-01.md:425-426`, `:495` |
+| 178 Dokumente / 34.791 Chunks | `docs/SEARCH.md:623` |
+| PDF-Parse pro Seite | `src/main/java/org/example/kb/web/pdf/PdfPageService.java:104`, `:173` |
+| Cache-Größen 32/16/256 | ebd. `:44-50` |
+| Keine Coverage/SCA/SBOM | `pom.xml`, `.gitea/workflows/build-and-push.yml` |
+| Kein Maven Wrapper | `mvnw`/`mvnw.cmd` fehlen |
+| Admin-Rate-Limit offen | `docs/ADMIN-UI-PLAN.md:4`, `:327` |
+| Keine CSP | `src/main/java/org/example/kb/admin/AdminSecurityConfiguration.java:31-70` (nur Frame-Options) |
+| Metriken vorhanden, kein Prometheus | `src/main/java/org/example/kb/ops/KbMetrics.java`; `pom.xml` |
+| Merge-Hotspots | `wc -l`; `docs/PLAN-SEARCH-QUALITY-2026-11-01.md:433-440` |
+| 74 Prosa-Artefakte | `docs/PLAN-SEARCH-QUALITY-2026-11-01.md:511-512` |
+| Version 0.1.0-SNAPSHOT, keine Tags | `pom.xml`; `git tag` leer |
+
+---
+
+## 12. Fazit
+
+`kb` ist ein ungewöhnlich reifes Projekt: klare Architektur, echte Messungen, saubere
+Trennung von System of Record und abgeleitetem Index, und eine Testsuite, die den Namen
+verdient. Die nächste Stufe ist keine neue Technologie, sondern **Konsequenz**:
+
+- **Vertrauen:** Das `answerable`-Urteil muss so belastbar werden wie die Zitate.
+- **Vollständigkeit:** Ein Backup ohne Originale ist kein Backup.
+- **Aktualität:** Eine Wissensbibliothek muss von selbst frisch bleiben.
+- **Reproduzierbarkeit:** Jede Qualitätszahl braucht einen Korpus-Fingerprint.
+- **Wahrheit:** Dokumentation muss aus dem Code generiert oder gegen ihn geprüft werden.
+
+Wenn diese fünf Punkte stehen, ist das System nicht nur technisch gut, sondern auch
+**betreibbar und beweisbar gut** — die Voraussetzung dafür, dass mehrere Agenten und
+Menschen parallel daran arbeiten können, ohne die Qualität zu verwässern.
+
+---
+
+*Analyse erstellt im separaten Worktree `potential-analyse` auf Basis von Commit
+`2825b23`. Alle Schätzungen sind als Aufwand/Heuristik markiert; alle Messwerte stammen
+aus dem Repository oder dem dokumentierten Testlauf.*
