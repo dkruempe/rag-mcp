@@ -21,6 +21,13 @@ import org.example.kb.search.SearchFilterOptions.FilterOption;
  */
 public final class SearchPageRenderer {
 
+    /**
+     * A result page must stay bounded even when a PDF table chunk is atomic.
+     * Larger presentations fall back to the query-focused plain snippet; the
+     * reader still shows the full structured body.
+     */
+    private static final int MAX_PRESENTATION_CHARS = 200_000;
+
     private SearchPageRenderer() {
     }
 
@@ -356,7 +363,8 @@ public final class SearchPageRenderer {
         }
         html.append("</p>\n")
                 .append("</div>\n</div>\n");
-        if (presentation != null && !presentation.isBlank()) {
+        if (presentation != null && !presentation.isBlank()
+                && presentation.length() <= MAX_PRESENTATION_CHARS) {
             html.append("<div class=\"hit-presentation chunk-presentation\">")
                     .append(presentation).append("</div>\n");
         } else {

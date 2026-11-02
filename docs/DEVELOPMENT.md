@@ -88,7 +88,7 @@ src/main/java/org/example/kb/
 │   ├── parse/              PDF, PdfLayoutExtractor (HEADING/PROSE/CODE/TABLE/LIST/CAPTION),
 │   │                       HTML, AsciiDoc, Markdown, Confluence
 │   ├── chunk/              StructureAwareChunker (inkl. IBM-Boilerplate-Filter), HeadingPaths
-│   ├── present/            AsciiDocPresentationRenderer, SourceAssetService
+│   ├── present/            AsciiDoc-/PDF-Chunk-Präsentation, SourceAssetService
 │   ├── preflight/          read-only Preflight/Preview
 │   └── batch/              Steps, Reader/Processor/Writer, Digest
 ├── search/                 SearchService, QueryExpander, DocumentService, Stats
@@ -125,7 +125,7 @@ Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch o
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
 | DB-Backend | `config/DatabaseBootstrap` (Produkt/Schema), `KbRuntime` (nur Derby-Properties), `ops/BackupService` (Derby/H2) |
 | Chunk-Seitenbereiche | `ChunkDraft`, `ChunkRecord`, `StructureAwareChunker`, `DocumentIngestWriter`, `JdbcChunkRepository`, `LuceneFields`, `SearchHit` |
-| Quellzeilen/Präsentation/Assets | `AsciiDocParser`, `StructureAwareChunker`, `DocumentIngestProcessor`, `ingest/present/AsciiDocPresentationRenderer`, `SourceAssetService`, `document_asset`, `DocumentSourceController` (`/document/{id}/source`, `/document/{id}/source/raw`), `DocumentAssetController` (`/document/{id}/asset`) |
+| Quellzeilen/Präsentation/Assets | `AsciiDocParser`, `StructureAwareChunker`, `DocumentIngestProcessor`, `ingest/present/AsciiDocPresentationRenderer`, `PdfChunkPresentationRenderer`, `present/ChunkBodyRenderer`, `SourceAssetService`, `document_asset`, `DocumentSourceController` (`/document/{id}/source`, `/document/{id}/source/raw`), `DocumentAssetController` (`/document/{id}/asset`) |
 | Glossar | `resources/db/seed-term-alias.sql`, `QueryExpander` |
 
 ## Schema-Migration

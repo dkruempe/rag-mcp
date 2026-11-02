@@ -24,6 +24,7 @@ import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
+import org.example.kb.ingest.present.PdfChunkPresentationRenderer;
 import org.example.kb.ingest.present.SourceAssetService;
 import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.SourceConfigCodec;
@@ -122,6 +123,8 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
                     : assets.capture(document.id(), raw, sourceText);
             capturedAssets = List.copyOf(assetMap.values());
             chunks = addPresentation(chunks, sourceText, document.id(), assetMap);
+        } else if (isPdf(raw, candidate)) {
+            chunks = addPdfPresentation(chunks);
         }
         return new ChangedDocument(document, contentHash, raw.mime(), rawPath, raw.etag(),
                 raw.lastModified(), normDoc, chunks, capturedAssets);
@@ -151,6 +154,24 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
         }).toList();
     }
 
+    /**
+     * PDFs have no source-line map, but their chunk kind and text are enough to
+     * preserve code indentation, tables and lists in search/reader. The
+     * original page remains the home for graphics and vectors.
+     */
+    private static List<ChunkDraft> addPdfPresentation(List<ChunkDraft> chunks) {
+        return chunks.stream().map(chunk -> {
+            try {
+                String html = PdfChunkPresentationRenderer.render(chunk);
+                return html.isBlank() ? chunk : chunk.withPresentation(null, null, html);
+            } catch (RuntimeException e) {
+                log.warn("Cannot render PDF presentation for chunk {}: {}", chunk.ordinal(),
+                        e.getMessage());
+                return chunk;
+            }
+        }).toList();
+    }
+
     private static boolean isAsciiDoc(RawDocument raw, IngestCandidate candidate) {
         String mime = raw.mime() == null ? "" : raw.mime().toLowerCase(Locale.ROOT);
         if (mime.startsWith("text/asciidoc") || mime.startsWith("text/x-asciidoc")) {
@@ -158,5 +179,23 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
         }
         String uri = candidate.uri() == null ? "" : candidate.uri().toLowerCase(Locale.ROOT);
         return uri.endsWith(".adoc") || uri.endsWith(".asciidoc") || uri.endsWith(".ad");
+    }
+
+    private static boolean isPdf(RawDocument raw, IngestCandidate candidate) {
+        String mime = raw.mime() == null ? "" : raw.mime().toLowerCase(Locale.ROOT)
+                .split(";", 2)[0].strip();
+        if ("application/pdf".equals(mime)) {
+            return true;
+        }
+        String uri = candidate.uri() == null ? "" : candidate.uri().toLowerCase(Locale.ROOT);
+        int query = uri.indexOf('?');
+        if (query >= 0) {
+            uri = uri.substring(0, query);
+        }
+        int fragment = uri.indexOf('#');
+        if (fragment >= 0) {
+            uri = uri.substring(0, fragment);
+        }
+        return uri.endsWith(".pdf");
     }
 }

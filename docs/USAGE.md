@@ -328,6 +328,21 @@ exakten Chunk-Link (`?chunk=…`); bei PDFs zusätzlich die physische Seite
 Abschnitts-Cards und Seiten-/Zeilenbereiche; `?lines=` bleibt als Fallback erhalten. Für
 exakte PDF-Seiten ist nach Parser-/Chunk-Änderungen ein Full-Rescan nötig.
 
+### PDF-Struktur in Suchtreffern
+
+IBM-PDF-Chunks werden beim Ingest ebenfalls als `chunk.presentation` vorgerendert.
+Suchtreffer und Reader zeigen dadurch:
+
+- Code mit erhaltener Einrückung (`<pre>`),
+- Tabellen als echte Tabelle oder als spaltenerhaltender `<pre>`-Fallback,
+- Listen als echte Listen statt als eine Textzeile,
+- Absätze und gemischte Prosa/Listen sauber getrennt.
+
+Original-Layout, Grafiken und Vektoren bleiben ausschließlich im vorhandenen
+PDF-Viewer (`/document/{id}/pdf/view?page=N`). Die Präsentation ändert keinen
+Chunk-Text, Hash oder Vektor; für bestehende PDF-Dokumente ist nach diesem Update
+einmalig `--kb.full-rescan=true` nötig.
+
 ### Quelltext-Viewer (AsciiDoc)
 
 Bei textbasierten Quellen führt der Quelltext-Viewer zum Original; bei AsciiDoc zusätzlich
@@ -349,8 +364,8 @@ Der Dokumentkopf öffnet den Viewer auch für andere textbasierte Originale (Mar
 
 Quellzeilen, Präsentation und Assets entstehen beim Parsen. Für bereits ingestierte
 Dokumente ist deshalb einmalig `--kb.full-rescan=true` nötig; `rebuild-index` allein
-reicht nicht. Alte Zeilen bleiben `NULL`, und die UI fällt auf das bisherige Verhalten
-zurück.
+reicht nicht. Alte Zeilen bleiben `NULL`, und die UI rendert sie über den gemeinsamen
+`ChunkBodyRenderer` als Fallback.
 
 ## Clients verbinden
 

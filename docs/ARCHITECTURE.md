@@ -224,9 +224,12 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   Beim Ingest erfasste Bilder kommen ausschließlich über
   `/document/{docId}/asset?path=<logicalPath>`; der Pfad ist nur ein Lookup-Schlüssel in
   `document_asset` und wird nie direkt im Dateisystem aufgelöst.
-  Suche und Reader rendern `chunk.presentation`, wenn es gesetzt ist; Zeilen ohne
-  Präsentation (ältere Daten/Index oder Nicht-AsciiDoc-Quellen) fallen auf den bisherigen
-  Snippet-/Prosa-Pfad zurück. `GET /assets/app.css`
+  Suche und Reader rendern `chunk.presentation`, wenn es gesetzt ist. AsciiDoc liefert
+  die Quelltext-Präsentation, PDF-Chunks eine aus `kind` und Text erzeugte Struktur
+  (Code, Tabellen, Listen, Absätze); Grafiken bleiben im seitenweisen PDF-Viewer.
+  Zeilen ohne Präsentation (ältere Daten/Index) rendert derselbe gemeinsame
+  `ChunkBodyRenderer` als Fallback; der Snippet-Pfad bleibt für nicht darstellbare
+  Treffer. `GET /assets/app.css`
   und `GET /assets/app.js` liefern die lokalen Assets; es gibt keine externen Fonts,
   kein CDN und keinen Build.
   Light/Dark-Theme, Sticky-Header, mobile Navigation, Cards, Badges, Tabellen und

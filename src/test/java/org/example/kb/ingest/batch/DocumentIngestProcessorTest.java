@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SourceKind;
@@ -125,6 +126,33 @@ class DocumentIngestProcessorTest {
             assertThat(chunk.sourceLineStart()).isEqualTo(1);
             assertThat(chunk.sourceLineEnd()).isEqualTo(2);
             assertThat(chunk.presentation()).contains("Hello <strong>world</strong>.");
+        });
+    }
+
+    @Test
+    void pdfIngestAttachesPresentationWithoutSourceLines() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        connector.result = new RawDocument("%PDF-1.7".getBytes(),
+                "application/pdf; charset=binary", "file:///a.pdf?download=1", null, null,
+                null);
+        DocumentParser parser = mock(DocumentParser.class);
+        when(parsers.forDocument(any(), any())).thenReturn(parser);
+        when(parser.parse(any(), any(), any())).thenReturn(new NormDoc("a.pdf",
+                "file:///a.pdf", "Demo", "cics", "6.1", "en", "TEST",
+                "application/pdf", List.of(new NormSection(1, "Demo", null, null, null,
+                        List.of(new NormBlock.Code("if (x) {\n    run();\n}", "java"))))));
+        when(blobs.store(any(), any())).thenReturn("raw/x");
+        DocumentIngestProcessor processor = processor(connector);
+
+        ChangedDocument changed = (ChangedDocument) processor.process(document("oldhash"));
+
+        assertThat(changed.chunks()).singleElement().satisfies(chunk -> {
+            assertThat(chunk.kind()).isEqualTo(ChunkKind.CODE);
+            assertThat(chunk.sourceLineStart()).isNull();
+            assertThat(chunk.sourceLineEnd()).isNull();
+            assertThat(chunk.presentation()).isNotBlank();
+            assertThat(chunk.presentation())
+                    .contains("<pre class=\"code-block\"><code>if (x) {\n    run();\n}");
         });
     }
 

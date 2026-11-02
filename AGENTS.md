@@ -112,6 +112,13 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   `X-Frame-Options: SAMEORIGIN`; do not restore `DENY`.
 - `PdfPageService` caches 32 rendered pages and page counts; first access to a page still
   parses the full PDF with PDFBox.
+- PDF chunks get a pre-rendered `chunk.presentation` at ingest via
+  `PdfChunkPresentationRenderer` and the shared `ChunkBodyRenderer`: code keeps
+  indentation, tables keep columns, lists become real lists, and prose keeps paragraphs.
+  The PDF page viewer remains the only place for original graphics/vectors. Old rows
+  without `presentation` are rendered by the same shared `ChunkBodyRenderer` (not
+  byte-identical to the pre-refactor reader); changes require `--kb.full-rescan=true`,
+  not `rebuild-index`.
 
 ## Text/AsciiDoc specifics
 
