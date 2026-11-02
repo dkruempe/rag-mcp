@@ -26,6 +26,7 @@ ohne Enddatum.
 | [2026-10-31-mcp-hardening.md](2026-10-31-mcp-hardening.md) | MCP nach Black-Box-Audit härten | offen | reproduzierte Befunde geschlossen |
 | [2026-11-01-doc-authority.md](2026-11-01-doc-authority.md) | Dokument-Autorität (W7) | Flag umgesetzt, Default aus | Entscheidung Flag an/aus, mit Messung |
 | [2026-11-01-search-quality.md](2026-11-01-search-quality.md) | Suchqualität nach Google-Review, acht Pakete | Umsetzung läuft | alle Pakete gemessen, angenommen oder verworfen |
+| [2026-11-02-potenzialanalyse.md](2026-11-02-potenzialanalyse.md) | Potenziale nach Effekt priorisieren | vorgeschlagen | Top-Potenziale entschieden und in Pläne/Backlog überführt |
 
 ## Backlog aus archivierten Plänen
 
