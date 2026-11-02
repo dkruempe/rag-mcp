@@ -108,6 +108,30 @@ class JdbcChunkRepositoryTest {
         assertThat(empty.overlappingChunks()).isZero();
     }
 
+    @Test
+    void persistsAndReadsSourceLineRangesAndPresentation() {
+        String html = "<pre class=\"source-code\">x</pre>";
+        long withPresentation = chunks.insert(new ChunkRecord(0L, docId, sectionId, 1,
+                "text with presentation", 3, "hash-p", ChunkKind.PROSE, 10, 12, null, null,
+                5, 7, html));
+        long plain = chunks.insert(new ChunkRecord(0L, docId, sectionId, 2, "plain", 1,
+                "hash-q", ChunkKind.PROSE, 20, 22));
+
+        ChunkRecord reloaded = chunks.findById(withPresentation).orElseThrow();
+        assertThat(reloaded.sourceLineStart()).isEqualTo(5);
+        assertThat(reloaded.sourceLineEnd()).isEqualTo(7);
+        assertThat(reloaded.presentation()).isEqualTo(html);
+
+        ChunkRecord without = chunks.findById(plain).orElseThrow();
+        assertThat(without.sourceLineStart()).isNull();
+        assertThat(without.sourceLineEnd()).isNull();
+        assertThat(without.presentation()).isNull();
+
+        assertThat(chunks.findPresentationsByIds(List.of(withPresentation, plain)))
+                .containsOnlyKeys(Long.valueOf(withPresentation))
+                .containsEntry(Long.valueOf(withPresentation), html);
+    }
+
     private ChunkRecord chunk(int ordinal, Integer pageFrom, Integer pageTo) {
         return new ChunkRecord(0L, docId, sectionId, ordinal, "LOCK TABLE text " + ordinal, 3,
                 "hash-" + ordinal, ChunkKind.PROSE, 10, 12, pageFrom, pageTo);

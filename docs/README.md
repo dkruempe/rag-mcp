@@ -45,6 +45,7 @@ Ordners aus erreichbar.
 | [SYNC.md](SYNC.md) | Dev→Prod-Sync per Backup-Bundle, Admin-Upload, Offline-Swap, Rollback | Betrieb |
 | [LATENCY.md](LATENCY.md) | Latenzmessungen je Korpus und Modus | Entwicklung |
 | [ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md) | Label-Regeln für Answerability-Gold | Qualität |
+| [USABILITY-ASCII-STRUCTURE-PLAN.md](USABILITY-ASCII-STRUCTURE-PLAN.md) | AsciiDoc-Quellzeilen, vorgerenderte Chunk-Präsentation, Bild-Assets und Quelltext-Viewer (Schema v5, umgesetzt) | Produkt, Entwicklung |
 
 ## Entscheidungen, Pläne, Archiv
 
@@ -80,7 +81,7 @@ Ordners aus erreichbar.
 | **Dokument** | Eine logische Seite oder ein Handbuch (`document`). |
 | **Abschnitt** | Ein Heading-Knoten (`section`), z. B. „SQL Reference > LOCK TABLE“. |
 | **Chunk** | Sucheinheit (`chunk`), 1..n pro Abschnitt. |
-| **Zeile** | Zeile im normalisierten Text, nicht im PDF-Layout. Bei PDFs ist zusätzlich der Seitenbereich (`page_from`/`page_to`) prüfbar. |
+| **Zeile** | Normalisierte Zeile im Chunk-Text (`line_start`/`line_end`), die Zitationen und MCP verwenden. Bei textbasierten Quellen zusätzlich die 1-basierte Originalzeile der Datei (`source_line_start`/`source_line_end`); bei PDFs ist der Seitenbereich (`page_from`/`page_to`) prüfbar. |
 | **Serve** | Langlebiger Web-/MCP-Prozess (`--kb.mode=serve`). |
 | **Batch** | Einmaliger Nicht-Web-Prozess für Ingestion, Rebuild, Backup oder Evaluation. |
 | **Zitation** | `[doc_id:Lx-Ly]`, auflösbar über `kb_get_document` und `/document/{docId}#Lx-Ly`. |
@@ -89,7 +90,7 @@ Ordners aus erreichbar.
 
 - Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs und
   IBM-PDF-Handbücher.
-- Persistenz: Derby ist Default (Schema v4); H2 2.3.232 ist optional über `KB_DB_URL`,
+- Persistenz: Derby ist Default (Schema v5); H2 2.3.232 ist optional über `KB_DB_URL`,
   ohne automatische Derby→H2-Migration.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
   Produktanker; Cross-Encoder standardmäßig nur für `spring-batch` aktiv; für IBM aus.
@@ -97,6 +98,9 @@ Ordners aus erreichbar.
   standardmäßig deaktiviert.
 - UI: Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
+  Bei textbasierten Originalen zusätzlich der Quelltext-Viewer
+  (`/document/{id}/source?line=N`, `#L<n>`, `/source/raw`) und beim Ingest erfasste Bilder
+  über `/document/{id}/asset?path=…`.
   Bei `kb.admin.enabled=true` zusätzlich `/admin` mit Login für Ingestion, Rebuild,
   Backup, Eval, Quellen und Preflight.
 - Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit Derby-Default, H2 optional,

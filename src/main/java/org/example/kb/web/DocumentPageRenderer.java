@@ -133,6 +133,9 @@ public final class DocumentPageRenderer {
         if (hasOriginalPdf(document)) {
             html.append("<a class=\"btn pdf-link\" href=\"/document/").append(document.id())
                     .append("/pdf\" target=\"_blank\" rel=\"noopener\">Open original PDF</a>\n");
+        } else if (hasOriginalText(document)) {
+            html.append("<a class=\"btn source-link\" href=\"/document/").append(document.id())
+                    .append("/source\" target=\"_blank\" rel=\"noopener\">Open original ASCII source</a>\n");
         }
         html.append("<a class=\"btn\" href=\"/search\">Back to search</a>\n")
                 .append("</div>\n")
@@ -150,6 +153,20 @@ public final class DocumentPageRenderer {
         }
         String uri = document.uri() == null ? "" : document.uri().toLowerCase(Locale.ROOT);
         return uri.endsWith(".pdf");
+    }
+
+    /** True when the stored original is a text source the ASCII viewer can show. */
+    static boolean hasOriginalText(DocumentRecord document) {
+        if (document.rawPath() == null || document.rawPath().isBlank()) {
+            return false;
+        }
+        String mime = document.mime() == null ? "" : document.mime().toLowerCase(Locale.ROOT);
+        if (mime.contains("asciidoc") || mime.contains("markdown") || mime.startsWith("text/plain")) {
+            return true;
+        }
+        String uri = document.uri() == null ? "" : document.uri().toLowerCase(Locale.ROOT);
+        return uri.endsWith(".adoc") || uri.endsWith(".asciidoc") || uri.endsWith(".ad")
+                || uri.endsWith(".md") || uri.endsWith(".txt");
     }
 
     private static void metaItem(StringBuilder html, String label, String value, boolean code) {
@@ -359,6 +376,16 @@ public final class DocumentPageRenderer {
             html.append(pdfPageLink(document, chunk.pageFrom(),
                     "PDF p. " + chunk.pageFrom())).append("\n");
         }
+        if (chunk.sourceLineStart() != null) {
+            int end = chunk.sourceLineEnd() == null ? chunk.sourceLineStart()
+                    : chunk.sourceLineEnd();
+            html.append("<a class=\"source-page-link\" href=\"/document/").append(document.id())
+                    .append("/source?line=").append(chunk.sourceLineStart())
+                    .append("#L").append(chunk.sourceLineStart())
+                    .append("\" target=\"_blank\" rel=\"noopener\">Source L")
+                    .append(chunk.sourceLineStart()).append("-L").append(end)
+                    .append("</a>\n");
+        }
         html.append("</div>\n");
         appendChunkBody(html, chunk);
         html.append("</div>\n");
@@ -366,6 +393,11 @@ public final class DocumentPageRenderer {
 
     private static void appendChunkBody(StringBuilder html, ChunkRecord chunk) {
         String text = chunk.text() == null ? "" : chunk.text();
+        if (chunk.presentation() != null && !chunk.presentation().isBlank()) {
+            html.append("<div class=\"chunk-presentation\">")
+                    .append(chunk.presentation()).append("</div>\n");
+            return;
+        }
         if (chunk.kind() == ChunkKind.TABLE) {
             appendTable(html, text);
             return;

@@ -225,6 +225,51 @@ class StructureAwareChunkerTest {
     }
 
     @Test
+    void propagatesBlockSourceLinesAsMinAndMaxOntoAChunk() {
+        NormSection section = new NormSection(1, "Intro", "anchor-intro", null, null,
+                List.of(prose("First paragraph about locking."),
+                        prose("Second paragraph about lock modes.")),
+                List.of(),
+                List.of(new NormSection.BlockSource(10, 10),
+                        new NormSection.BlockSource(20, 20)));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc("Manual", section));
+
+        assertThat(chunks).singleElement().satisfies(chunk -> {
+            assertThat(chunk.sourceLineStart()).isEqualTo(10);
+            assertThat(chunk.sourceLineEnd()).isEqualTo(20);
+        });
+    }
+
+    @Test
+    void mapsSplitProsePiecesInsideTheirBlockSourceRange() {
+        String proseText = ("Alpha beta gamma delta epsilon zeta eta theta iota kappa. ")
+                .repeat(12).strip();
+        NormSection section = new NormSection(1, "Prose", "anchor-prose", null, null,
+                List.of(prose(proseText)),
+                List.of(),
+                List.of(new NormSection.BlockSource(100, 140)));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("Manual", section));
+
+        assertThat(chunks).hasSizeGreaterThan(1);
+        Integer previousStart = null;
+        for (ChunkDraft chunk : chunks) {
+            assertThat(chunk.sourceLineStart()).isNotNull();
+            assertThat(chunk.sourceLineEnd()).isNotNull();
+            assertThat(chunk.sourceLineStart()).isBetween(100, 140);
+            assertThat(chunk.sourceLineEnd())
+                    .isBetween(chunk.sourceLineStart(), 140);
+            if (previousStart != null) {
+                assertThat(chunk.sourceLineStart()).isGreaterThanOrEqualTo(previousStart);
+            }
+            previousStart = chunk.sourceLineStart();
+        }
+        assertThat(chunks.get(0).sourceLineStart()).isEqualTo(100);
+        assertThat(chunks.get(chunks.size() - 1).sourceLineEnd()).isEqualTo(140);
+    }
+
+    @Test
     void keepsOversizedTablesInOneChunk() {
         StringBuilder markdown = new StringBuilder("| name | value |\n| --- | --- |\n");
         for (int i = 0; i < 30; i++) {

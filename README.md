@@ -38,9 +38,10 @@ Vollständige Landkarte: **[docs/README.md](docs/README.md)**.
 
 Der vertikale Pfad steht und ist gemessen:
 
-- **Persistenz:** Derby-Schema v4 (Chunk-Seitenbereiche, `admin_job`, `query_log`-Answerability)
-  bleibt Default; **H2 2.3.232 optional** über `KB_DB_URL` / `--kb.db.url`
-  (`jdbc:h2:file:…;AUTO_SERVER=TRUE`).
+- **Persistenz:** Derby-Schema v5 (`chunk.page_from`/`page_to`, `admin_job`,
+  `query_log`-Answerability, `chunk.source_line_start`/`source_line_end`/`presentation`,
+  `document_asset`) bleibt Default; **H2 2.3.232 optional** über `KB_DB_URL` /
+  `--kb.db.url` (`jdbc:h2:file:…;AUTO_SERVER=TRUE`).
   `DatabaseBootstrap` erkennt das Produkt und nutzt für Spring Batch `schema-h2.sql`;
   das Anwendungsschema ist geteilt. Keine automatische Derby→H2-Datenmigration.
 - **Ingestion:** Git-Repos, HTML-/PDF-Verzeichnisse, Confluence Data Center/Server,
@@ -52,7 +53,7 @@ Der vertikale Pfad steht und ist gemessen:
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`;
   `kb_ingest` für Laufzeit-Ingestion im `serve`-JVM, standardmäßig deaktiviert.
 - **Belege:** Zeilenbereich plus bei PDFs `pages` (`from`/`to`), in der UI `S. 1764-1764`;
-  Schema v4 migriert bestehende v1–v3-Datenbanken automatisch.
+  Schema v5 migriert bestehende v1–v4-Datenbanken automatisch.
 - **UI:** Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status, Suche
   und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
   Light/Dark-Theme und mobiler Navigation. Bei `KB_ADMIN_ENABLED=true` zusätzlich

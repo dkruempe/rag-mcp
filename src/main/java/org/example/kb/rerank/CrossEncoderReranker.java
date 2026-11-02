@@ -105,7 +105,8 @@ public class CrossEncoderReranker {
                 hit.productVersion(), hit.sourceKind(), hit.licenseTag(), hit.lang(),
                 hit.headingPath(), score, hit.snippet(), hit.lineStart(), hit.lineEnd(),
                 hit.pageFrom(), hit.pageTo(), hit.keywordRank(), hit.vectorRank(),
-                hit.chunkKind(), hit.sectionOrdinal());
+                hit.chunkKind(), hit.sectionOrdinal(), hit.rawScore(), hit.scoreBoost(),
+                hit.sourceLineStart(), hit.sourceLineEnd());
     }
 
     /** Bounded display score; ordering uses the raw logit. */

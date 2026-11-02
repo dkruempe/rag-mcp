@@ -35,7 +35,14 @@ public record SearchHit(
          * Effective multiplier that produced {@link #score}: {@code score / rawScore},
          * 1.0 when no boost was applied.
          */
-        double scoreBoost) {
+        double scoreBoost,
+        /**
+         * 1-based first line in the original source file. Null for non-text
+         * sources and for rows indexed before the source-locator migration.
+         */
+        Integer sourceLineStart,
+        /** 1-based last line in the original source file; null when unknown. */
+        Integer sourceLineEnd) {
 
     /**
      * Compatibility constructor for callers that only carry chunk provenance
@@ -48,7 +55,7 @@ public record SearchHit(
             String chunkKind, Integer sectionOrdinal) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
                 headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, keywordRank,
-                vectorRank, chunkKind, sectionOrdinal, score, 1.0);
+                vectorRank, chunkKind, sectionOrdinal, score, 1.0, null, null);
     }
 
     /**
@@ -62,7 +69,7 @@ public record SearchHit(
             Integer pageFrom, Integer pageTo, Integer keywordRank, Integer vectorRank) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
                 headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, keywordRank,
-                vectorRank, null, null, score, 1.0);
+                vectorRank, null, null, score, 1.0, null, null);
     }
 
     /**
@@ -75,7 +82,7 @@ public record SearchHit(
             Integer pageFrom, Integer pageTo) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
                 headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, null, null,
-                null, null, score, 1.0);
+                null, null, score, 1.0, null, null);
     }
 
     /** Compatibility constructor for hits without page information. */
@@ -84,7 +91,18 @@ public record SearchHit(
             String headingPath, double score, String snippet, int lineStart, int lineEnd) {
         this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
                 headingPath, score, snippet, lineStart, lineEnd, null, null, null, null, null, null,
-                score, 1.0);
+                score, 1.0, null, null);
+    }
+
+    /** Compatibility constructor without source-line locators. */
+    public SearchHit(long chunkId, long docId, String title, String uri, String product,
+            String productVersion, String sourceKind, String licenseTag, String lang,
+            String headingPath, double score, String snippet, int lineStart, int lineEnd,
+            Integer pageFrom, Integer pageTo, Integer keywordRank, Integer vectorRank,
+            String chunkKind, Integer sectionOrdinal, Double rawScore, double scoreBoost) {
+        this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
+                headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, keywordRank,
+                vectorRank, chunkKind, sectionOrdinal, rawScore, scoreBoost, null, null);
     }
 
     /** Raw score for display: the pre-boost value, or the final score when unknown. */

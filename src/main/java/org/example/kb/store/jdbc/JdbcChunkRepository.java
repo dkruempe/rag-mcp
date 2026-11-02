@@ -27,13 +27,17 @@ public class JdbcChunkRepository implements ChunkRepository {
             rs.getInt("line_start"),
             rs.getInt("line_end"),
             (Integer) rs.getObject("page_from", Integer.class),
-            (Integer) rs.getObject("page_to", Integer.class));
+            (Integer) rs.getObject("page_to", Integer.class),
+            (Integer) rs.getObject("source_line_start", Integer.class),
+            (Integer) rs.getObject("source_line_end", Integer.class),
+            rs.getString("presentation"));
 
     private static final String INDEXABLE_SELECT = """
             SELECT c.id AS chunk_id, c.chunk_hash, c.doc_id, d.uri, d.title, s.heading_path, c.text AS body,
                    d.product, d.product_ver, src.kind AS source_kind, d.license_tag, d.lang,
                    c.ordinal, c.kind, s.ordinal AS section_ordinal,
-                   c.line_start, c.line_end, c.page_from, c.page_to
+                   c.line_start, c.line_end, c.page_from, c.page_to,
+                   c.source_line_start, c.source_line_end
             FROM chunk c
             JOIN document d ON d.id = c.doc_id
             JOIN source src ON src.id = d.source_id
@@ -61,7 +65,9 @@ public class JdbcChunkRepository implements ChunkRepository {
             (Integer) rs.getObject("page_from", Integer.class),
             (Integer) rs.getObject("page_to", Integer.class),
             chunkKindOrNull(rs.getString("kind")),
-            (Integer) rs.getObject("section_ordinal", Integer.class));
+            (Integer) rs.getObject("section_ordinal", Integer.class),
+            (Integer) rs.getObject("source_line_start", Integer.class),
+            (Integer) rs.getObject("source_line_end", Integer.class));
 
     private final JdbcClient jdbc;
 
@@ -78,9 +84,11 @@ public class JdbcChunkRepository implements ChunkRepository {
     public long insert(ChunkRecord chunk) {
         jdbc.sql("""
                 INSERT INTO chunk (doc_id, section_id, ordinal, text, token_count, chunk_hash, kind,
-                                   line_start, line_end, page_from, page_to)
+                                   line_start, line_end, page_from, page_to,
+                                   source_line_start, source_line_end, presentation)
                 VALUES (:docId, :sectionId, :ordinal, :text, :tokenCount, :chunkHash, :kind,
-                        :lineStart, :lineEnd, :pageFrom, :pageTo)
+                        :lineStart, :lineEnd, :pageFrom, :pageTo,
+                        :sourceLineStart, :sourceLineEnd, :presentation)
                 """)
                 .param("docId", chunk.docId())
                 .param("sectionId", chunk.sectionId(), Types.BIGINT)
@@ -93,6 +101,9 @@ public class JdbcChunkRepository implements ChunkRepository {
                 .param("lineEnd", chunk.lineEnd())
                 .param("pageFrom", chunk.pageFrom(), Types.INTEGER)
                 .param("pageTo", chunk.pageTo(), Types.INTEGER)
+                .param("sourceLineStart", chunk.sourceLineStart(), Types.INTEGER)
+                .param("sourceLineEnd", chunk.sourceLineEnd(), Types.INTEGER)
+                .param("presentation", chunk.presentation(), Types.CLOB)
                 .update();
         return jdbc.sql("SELECT id FROM chunk WHERE doc_id = :docId AND ordinal = :ordinal")
                 .param("docId", chunk.docId())
@@ -177,6 +188,28 @@ public class JdbcChunkRepository implements ChunkRepository {
                 .param("afterId", afterChunkId)
                 .query(INDEXED_CHUNK_MAPPER)
                 .list();
+    }
+
+    @Override
+    public java.util.Map<Long, String> findPresentationsByIds(List<Long> chunkIds) {
+        if (chunkIds == null || chunkIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        List<Long> ids = chunkIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, String> result = new java.util.LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT id, presentation FROM chunk
+                WHERE id IN (:ids) AND presentation IS NOT NULL
+                """)
+                .param("ids", ids)
+                .query((rs, rowNum) -> java.util.Map.entry(rs.getLong("id"),
+                        rs.getString("presentation")))
+                .list()
+                .forEach(entry -> result.put(entry.getKey(), entry.getValue()));
+        return result;
     }
 
     @Override

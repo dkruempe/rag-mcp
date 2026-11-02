@@ -119,6 +119,12 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   schließt die letzte Vokabularlücke. Nach Re-Ingest steht IBM 160 bei **0,994/0,870**.
   Details:
   [PDF-QUALITY.md](PDF-QUALITY.md).
+- **Textquellen (AsciiDoc):** `AsciiDocParser` merkt sich pro Block die 1-basierte
+  Originalzeile; der `StructureAwareChunker` übernimmt Minimum/Maximum als
+  `source_line_start`/`source_line_end`. `AsciiDocPresentationRenderer` erzeugt daraus beim
+  Ingest ein sicheres HTML-Fragment (`presentation`); `SourceAssetService` kopiert lokale
+  `image::…[]`-Bilder in den BlobStore und verzeichnet sie in `document_asset`. Chunk-Text,
+  Hash, Embeddings und Lucene-Analyse bleiben unverändert.
 - **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
   Watermark.
 
@@ -154,14 +160,15 @@ nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby
 | `source` | Quelle (Git, Confluence, PDF/HTML-Verzeichnis, IBM Docs), Lizenz, Konfiguration |
 | `document` | Eine logische Seite/ein Handbuch, Content-Hash, `rev`, Status |
 | `section` | Heading-Hierarchie, `heading_path`, Seitenbereich |
-| `chunk` | Sucheinheit mit Text, Zeilenbereich, Seitenbereich (`page_from`/`page_to`), Typ und Hash |
+| `chunk` | Sucheinheit mit Text, normalisiertem Zeilenbereich, Seitenbereich (`page_from`/`page_to`), optionalem Originalzeilenbereich (`source_line_start`/`source_line_end`), vorgerendertem Anzeige-HTML (`presentation`), Typ und Hash |
+| `document_asset` | Lokal erfasste Bilder textbasierter Quellen (`doc_id`, `logical_path`, `blob_path` im `raw/`-BlobStore, `mime`, `size`); der logische Pfad ist nur ein Lookup-Schlüssel |
 | `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
 | `index_state` | Kopplung Derby ↔ Lucene |
 | `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz sowie Answerability-Entscheidung (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) |
 | `term_alias` | Glossar Deutsch → Englisch |
 | `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
 | `admin_job` | Web-getriggerte Admin-Jobs, Status, Fortschritt und Historie |
-| `schema_version` | Schema-Version (aktuell 4), idempotente v1→v4-Migration mit Backfill und additiven `query_log`-Spalten, Fail-fast nur bei neuerer Version |
+| `schema_version` | Schema-Version (aktuell 5), idempotente v1→v5-Migration mit Backfill, additiven `query_log`-Spalten und v5-Quellzeilen/`presentation`/`document_asset`, Fail-fast nur bei neuerer Version |
 
 Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 
@@ -208,7 +215,18 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   same-origin iframe ein, damit auch sehr große PDFs scrollbar bleiben; das vollständige
   PDF bleibt für Druck und Zoom verlinkt.
   Der Reader springt über `?chunk=<id>#chunk-<id>` exakt zum zitierten Chunk; das
-  Original-PDF erhält Layout, Grafiken und Vektoren bytegenau. `GET /assets/app.css`
+  Original-PDF erhält Layout, Grafiken und Vektoren bytegenau.
+  Für textbasierte Originale (AsciiDoc, Markdown, `text/plain`) zeigt der Quelltext-Viewer
+  `/document/{docId}/source?line=N` die Rohdatei zeilennummeriert mit `#L<n>`-Ankern;
+  `?highlight=Lx-Ly` hebt einen Bereich hervor, `/document/{docId}/source/raw` liefert die
+  Datei als `text/plain`. Suchtreffer verlinken „Open ASCII source at line N“, der Reader
+  pro Chunk „Source Lx-Ly“ (jeweils nur bei gesetzten Quellzeilen).
+  Beim Ingest erfasste Bilder kommen ausschließlich über
+  `/document/{docId}/asset?path=<logicalPath>`; der Pfad ist nur ein Lookup-Schlüssel in
+  `document_asset` und wird nie direkt im Dateisystem aufgelöst.
+  Suche und Reader rendern `chunk.presentation`, wenn es gesetzt ist; Zeilen ohne
+  Präsentation (ältere Daten/Index oder Nicht-AsciiDoc-Quellen) fallen auf den bisherigen
+  Snippet-/Prosa-Pfad zurück. `GET /assets/app.css`
   und `GET /assets/app.js` liefern die lokalen Assets; es gibt keine externen Fonts,
   kein CDN und keinen Build.
   Light/Dark-Theme, Sticky-Header, mobile Navigation, Cards, Badges, Tabellen und

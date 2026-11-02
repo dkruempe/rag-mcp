@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.zip.ZipFile;
 
+import org.example.kb.config.DatabaseBootstrap;
 import org.example.kb.config.KbProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -73,8 +74,10 @@ class SnapshotServiceTest {
     void schemaCompatibilityIsForwardOnly() {
         assertThat(SnapshotService.isCompatibleSchema(3)).isTrue();
         assertThat(SnapshotService.isCompatibleSchema(2)).isTrue();
-        assertThat(SnapshotService.isCompatibleSchema(4)).isTrue();
-        assertThat(SnapshotService.isCompatibleSchema(5)).isFalse();
+        assertThat(SnapshotService.isCompatibleSchema(
+                DatabaseBootstrap.CURRENT_SCHEMA_VERSION)).isTrue();
+        assertThat(SnapshotService.isCompatibleSchema(
+                DatabaseBootstrap.CURRENT_SCHEMA_VERSION + 1L)).isFalse();
         assertThat(SnapshotService.isCompatibleSchema(-1)).isFalse();
     }
 }

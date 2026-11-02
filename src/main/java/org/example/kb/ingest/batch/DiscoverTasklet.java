@@ -16,6 +16,7 @@ import org.example.kb.ingest.connector.ConnectorRegistry;
 import org.example.kb.ingest.connector.Discovery;
 import org.example.kb.ingest.connector.SourceConnector;
 import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentAssetRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
 import org.example.kb.store.SourceRepository;
@@ -42,16 +43,24 @@ public class DiscoverTasklet implements Tasklet {
     private final DocumentRepository documents;
     private final ChunkRepository chunks;
     private final SectionRepository sections;
+    private final DocumentAssetRepository assets;
     private final String sourceName;
 
     public DiscoverTasklet(SourceRepository sources, ConnectorRegistry connectors,
             DocumentRepository documents, ChunkRepository chunks, SectionRepository sections,
             String sourceName) {
+        this(sources, connectors, documents, chunks, sections, null, sourceName);
+    }
+
+    public DiscoverTasklet(SourceRepository sources, ConnectorRegistry connectors,
+            DocumentRepository documents, ChunkRepository chunks, SectionRepository sections,
+            DocumentAssetRepository assets, String sourceName) {
         this.sources = sources;
         this.connectors = connectors;
         this.documents = documents;
         this.chunks = chunks;
         this.sections = sections;
+        this.assets = assets;
         this.sourceName = sourceName;
     }
 
@@ -185,6 +194,9 @@ public class DiscoverTasklet implements Tasklet {
             documents.markDeleted(docId, documents.nextRev(), now);
             chunks.deleteByDocId(docId);
             sections.deleteByDocId(docId);
+            if (assets != null) {
+                assets.deleteByDocId(docId);
+            }
             deleted++;
             log.info("Source '{}': document {} ({}) disappeared, marked DELETED",
                     source.name(), docId, externalId);

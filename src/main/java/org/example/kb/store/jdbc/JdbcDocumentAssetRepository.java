@@ -1,0 +1,82 @@
+package org.example.kb.store.jdbc;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.example.kb.domain.DocumentAsset;
+import org.example.kb.store.DocumentAssetRepository;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class JdbcDocumentAssetRepository implements DocumentAssetRepository {
+
+    private static final RowMapper<DocumentAsset> MAPPER = (rs, rowNum) -> new DocumentAsset(
+            rs.getLong("doc_id"),
+            rs.getString("logical_path"),
+            rs.getString("blob_path"),
+            rs.getString("mime"),
+            rs.getLong("size"));
+
+    private final JdbcClient jdbc;
+
+    public JdbcDocumentAssetRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public void replaceForDoc(long docId, List<DocumentAsset> assets) {
+        jdbc.sql("DELETE FROM document_asset WHERE doc_id = :docId")
+                .param("docId", docId)
+                .update();
+        if (assets == null) {
+            return;
+        }
+        for (DocumentAsset asset : assets) {
+            jdbc.sql("""
+                    INSERT INTO document_asset (doc_id, logical_path, blob_path, mime, size)
+                    VALUES (:docId, :logicalPath, :blobPath, :mime, :size)
+                    """)
+                    .param("docId", docId)
+                    .param("logicalPath", asset.logicalPath())
+                    .param("blobPath", asset.blobPath())
+                    .param("mime", asset.mime())
+                    .param("size", asset.size())
+                    .update();
+        }
+    }
+
+    @Override
+    public void deleteByDocId(long docId) {
+        jdbc.sql("DELETE FROM document_asset WHERE doc_id = :docId")
+                .param("docId", docId)
+                .update();
+    }
+
+    @Override
+    public Optional<DocumentAsset> find(long docId, String logicalPath) {
+        return jdbc.sql("""
+                SELECT doc_id, logical_path, blob_path, mime, size
+                FROM document_asset
+                WHERE doc_id = :docId AND logical_path = :logicalPath
+                """)
+                .param("docId", docId)
+                .param("logicalPath", logicalPath)
+                .query(MAPPER)
+                .optional();
+    }
+
+    @Override
+    public List<DocumentAsset> findByDocId(long docId) {
+        return jdbc.sql("""
+                SELECT doc_id, logical_path, blob_path, mime, size
+                FROM document_asset
+                WHERE doc_id = :docId
+                ORDER BY logical_path
+                """)
+                .param("docId", docId)
+                .query(MAPPER)
+                .list();
+    }
+}

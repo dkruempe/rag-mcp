@@ -1,6 +1,7 @@
 package org.example.kb.store;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.example.kb.domain.ChunkRecord;
@@ -42,6 +43,14 @@ public interface ChunkRepository {
     }
 
     List<IndexedChunk> findIndexableAfter(long afterChunkId, int limit);
+
+    /**
+     * Pre-rendered presentation fragments for a result page, keyed by chunk id.
+     * One query, no chunk bodies; chunks without a presentation are omitted.
+     */
+    default Map<Long, String> findPresentationsByIds(List<Long> chunkIds) {
+        return Map.of();
+    }
 
     long count();
 

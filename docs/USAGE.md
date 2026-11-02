@@ -68,11 +68,14 @@ Danach:
 `raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
 `application.yml` an.
 
-Eine bestehende Datenbank mit Schema v1–v3 wird beim Start automatisch und idempotent auf
-**Schema v4** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item` und die
-Answerability-Spalten in `query_log` kommen additiv dazu. Chunk-Hashes und Embeddings
-bleiben unverändert; für die Anzeige im Lucene-Index danach `--kb.mode=rebuild-index`
-ausführen.
+Eine bestehende Datenbank mit Schema v1–v4 wird beim Start automatisch und idempotent auf
+**Schema v5** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item`, die
+Answerability-Spalten in `query_log` sowie
+`chunk.source_line_start`/`source_line_end`/`presentation` und `document_asset` kommen
+additiv dazu. Chunk-Hashes und Embeddings bleiben unverändert; für die Anzeige im
+Lucene-Index danach `--kb.mode=rebuild-index` ausführen. Quellzeilen, Präsentation und
+Assets entstehen beim Parsen und benötigen für bestehende Dokumente einmalig
+`--kb.full-rescan=true`.
 
 ## Docker (optional)
 
@@ -325,6 +328,30 @@ exakten Chunk-Link (`?chunk=…`); bei PDFs zusätzlich die physische Seite
 Abschnitts-Cards und Seiten-/Zeilenbereiche; `?lines=` bleibt als Fallback erhalten. Für
 exakte PDF-Seiten ist nach Parser-/Chunk-Änderungen ein Full-Rescan nötig.
 
+### Quelltext-Viewer (AsciiDoc)
+
+Bei textbasierten Quellen führt der Quelltext-Viewer zum Original; bei AsciiDoc zusätzlich
+direkt zur zitierten Zeile:
+
+- Suchtreffer: „Open ASCII source at line N“ →
+  `/document/{id}/source?line=N#L<N>` (nur wenn `source_line_start` gesetzt ist).
+- Leser: pro Chunk „Source Lx-Ly“, im Dokumentkopf „Open original ASCII source“.
+- Direkt: `/document/108/source?line=120#L120`; `?highlight=L120-L140` hebt einen Bereich
+  hervor. Jede Zeile hat einen eigenen `#L<n>`-Anker, auch ohne JavaScript.
+- Rohdatei: `/document/108/source/raw` (`text/plain`).
+
+Der Dokumentkopf öffnet den Viewer auch für andere textbasierte Originale (Markdown,
+`text/plain`), dann ohne Zeilensprung. Der HTML-Viewer verarbeitet Dateien bis 16 MB; über
+20.000 Zeilen wird gekürzt und auf die Rohdatei verwiesen. Beim Ingest werden lokale
+`image::…[]`-Bilder aus Git-/Verzeichnisquellen in den BlobStore kopiert und über
+`/document/{id}/asset?path=…` ausgeliefert. Diese Version liefert nur Rasterbilder (`png`,
+`jpg/jpeg`, `gif`, `webp`) bis 10 MB; SVG und externe URLs bleiben außen vor.
+
+Quellzeilen, Präsentation und Assets entstehen beim Parsen. Für bereits ingestierte
+Dokumente ist deshalb einmalig `--kb.full-rescan=true` nötig; `rebuild-index` allein
+reicht nicht. Alte Zeilen bleiben `NULL`, und die UI fällt auf das bisherige Verhalten
+zurück.
+
 ## Clients verbinden
 
 **OpenCode** (`opencode.json`):
@@ -496,8 +523,9 @@ Aus `doc_id`, Chunk-ID und Zeilenbereich des Chunks. `kb_get_document` und
 wird markiert. `?lines=` bleibt als Fallback kompatibel. Bei PDFs liefert `kb_search`
 zusätzlich `pages` (`from`/`to`); `/document/{docId}/pdf/view?page=N` öffnet die
 physische Originalseite im seitenweisen Viewer mit erhaltener Struktur und Grafik;
-das vollständige PDF bleibt unter `/document/{docId}/pdf`. Eine v1-Datenbank wird beim
-Start automatisch auf Schema v2 migriert und aus `section` zurückgefüllt.
+das vollständige PDF bleibt unter `/document/{docId}/pdf`. Eine bestehende Datenbank wird
+beim Start automatisch auf die aktuelle Schema-Version migriert; v1/v2 erhalten dabei den
+Seitenbereich aus `section` zurückgefüllt.
 
 **Kann ich die Suche ohne Server testen?**
 Ja: `--kb.mode=eval` gegen ein Golden-Set, `--kb.mode=preflight`/`preview` für Quellen.

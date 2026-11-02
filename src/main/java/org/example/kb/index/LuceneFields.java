@@ -27,6 +27,9 @@ final class LuceneFields {
     static final String LINE_END = "line_end";
     static final String PAGE_FROM = "page_from";
     static final String PAGE_TO = "page_to";
+    /** 1-based line range in the original text source, when known. */
+    static final String SOURCE_LINE_START = "source_line_start";
+    static final String SOURCE_LINE_END = "source_line_end";
 
     private LuceneFields() {
     }

@@ -20,6 +20,7 @@ import org.example.kb.ingest.UnchangedDocument;
 import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.ingest.chunk.HeadingPaths;
 import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentAssetRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
 import org.example.kb.util.Hashes;
@@ -39,20 +40,28 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
     private final DocumentRepository documents;
     private final SectionRepository sections;
     private final ChunkRepository chunks;
+    private final DocumentAssetRepository assets;
     private final long writePauseMs;
     private final IngestProgressTracker progress;
     private StepExecution stepExecution;
 
     public DocumentIngestWriter(DocumentRepository documents, SectionRepository sections,
             ChunkRepository chunks, long writePauseMs) {
-        this(documents, sections, chunks, writePauseMs, null);
+        this(documents, sections, chunks, null, writePauseMs, null);
     }
 
     public DocumentIngestWriter(DocumentRepository documents, SectionRepository sections,
             ChunkRepository chunks, long writePauseMs, IngestProgressTracker progress) {
+        this(documents, sections, chunks, null, writePauseMs, progress);
+    }
+
+    public DocumentIngestWriter(DocumentRepository documents, SectionRepository sections,
+            ChunkRepository chunks, DocumentAssetRepository assets, long writePauseMs,
+            IngestProgressTracker progress) {
         this.documents = documents;
         this.sections = sections;
         this.chunks = chunks;
+        this.assets = assets;
         this.writePauseMs = Math.max(0, writePauseMs);
         this.progress = progress;
     }
@@ -116,6 +125,9 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
 
         chunks.deleteByDocId(docId);
         sections.deleteByDocId(docId);
+        if (assets != null) {
+            assets.replaceForDoc(docId, changed.assets());
+        }
         List<String> headingPaths = HeadingPaths.compute(changed.normDoc());
         Map<Integer, Long> sectionIds = insertSections(docId, changed.normDoc().sections(),
                 headingPaths, sectionOrdinalsWithChunks(changed.chunks()));
@@ -135,7 +147,10 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
                     draft.lineStart(),
                     draft.lineEnd(),
                     draft.pageFrom(),
-                    draft.pageTo()));
+                    draft.pageTo(),
+                    draft.sourceLineStart(),
+                    draft.sourceLineEnd(),
+                    draft.presentation()));
         }
     }
 

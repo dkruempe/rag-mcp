@@ -51,6 +51,12 @@ final class LuceneDocumentFactory {
         if (chunk.pageTo() != null) {
             doc.add(new StoredField(LuceneFields.PAGE_TO, chunk.pageTo()));
         }
+        if (chunk.sourceLineStart() != null) {
+            doc.add(new StoredField(LuceneFields.SOURCE_LINE_START, chunk.sourceLineStart()));
+        }
+        if (chunk.sourceLineEnd() != null) {
+            doc.add(new StoredField(LuceneFields.SOURCE_LINE_END, chunk.sourceLineEnd()));
+        }
 
         // Newlines keep line-anchored catalog rows ("-917 BIND PACKAGE ...") at
         // the start of the body recognizable as rows, not as prose.

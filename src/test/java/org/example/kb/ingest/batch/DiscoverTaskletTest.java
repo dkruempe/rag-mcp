@@ -25,6 +25,7 @@ import org.example.kb.ingest.connector.ConnectorRegistry;
 import org.example.kb.ingest.connector.Discovery;
 import org.example.kb.ingest.connector.SourceConnector;
 import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentAssetRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SectionRepository;
 import org.example.kb.store.SourceRepository;
@@ -64,9 +65,10 @@ class DiscoverTaskletTest {
         when(documents.findBySourceAndExternalId(1L, "103")).thenReturn(Optional.of(deleted));
         when(documents.findExternalIdsBySource(1L)).thenReturn(List.of("101", "102", "103"));
         when(documents.nextRev()).thenReturn(42L);
+        DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
 
-        new DiscoverTasklet(sources, connectors, documents, chunks, sections, "confluence")
-                .execute(null, chunkContext);
+        new DiscoverTasklet(sources, connectors, documents, chunks, sections, assets,
+                "confluence").execute(null, chunkContext);
 
         verify(documents, never()).markPendingForSource(anyLong());
         verify(documents).markPending(10L);
@@ -74,6 +76,7 @@ class DiscoverTaskletTest {
         verify(documents).markDeleted(eq(12L), eq(42L), any());
         verify(chunks).deleteByDocId(12L);
         verify(sections).deleteByDocId(12L);
+        verify(assets).deleteByDocId(12L);
         assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.CANDIDATES_KEY))
                 .isEqualTo(1);
         assertThat(stepExecution.getExecutionContext().getInt(IngestDigest.DELETED_KEY))

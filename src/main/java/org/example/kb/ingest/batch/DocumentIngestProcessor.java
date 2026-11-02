@@ -1,7 +1,11 @@
 package org.example.kb.ingest.batch;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
+import org.example.kb.domain.DocumentAsset;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.domain.norm.NormDoc;
@@ -19,11 +23,15 @@ import org.example.kb.ingest.connector.SourceConnector;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
 import org.example.kb.ingest.parse.ParserRegistry;
+import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
+import org.example.kb.ingest.present.SourceAssetService;
 import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.SourceConfigCodec;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SourceRepository;
 import org.example.kb.util.Hashes;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.batch.item.ItemProcessor;
 
 /**
@@ -33,6 +41,8 @@ import org.springframework.batch.item.ItemProcessor;
  */
 public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, IngestOutcome> {
 
+    private static final Logger log = LoggerFactory.getLogger(DocumentIngestProcessor.class);
+
     private final SourceRepository sources;
     private final DocumentRepository documents;
     private final ConnectorRegistry connectors;
@@ -40,11 +50,20 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
     private final StructureAwareChunker chunker;
     private final BlobStore blobs;
     private final SourceConfigCodec configCodec;
+    private final SourceAssetService assets;
+    private final AsciiDocPresentationRenderer presentation;
     private boolean fullRescan;
 
     public DocumentIngestProcessor(SourceRepository sources, DocumentRepository documents,
             ConnectorRegistry connectors, ParserRegistry parsers, StructureAwareChunker chunker,
             BlobStore blobs, SourceConfigCodec configCodec) {
+        this(sources, documents, connectors, parsers, chunker, blobs, configCodec, null, null);
+    }
+
+    public DocumentIngestProcessor(SourceRepository sources, DocumentRepository documents,
+            ConnectorRegistry connectors, ParserRegistry parsers, StructureAwareChunker chunker,
+            BlobStore blobs, SourceConfigCodec configCodec, SourceAssetService assets,
+            AsciiDocPresentationRenderer presentation) {
         this.sources = sources;
         this.documents = documents;
         this.connectors = connectors;
@@ -52,6 +71,8 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
         this.chunker = chunker;
         this.blobs = blobs;
         this.configCodec = configCodec;
+        this.assets = assets;
+        this.presentation = presentation;
     }
 
     public void setFullRescan(boolean fullRescan) {
@@ -93,7 +114,49 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
             throw new MalformedDocumentException("Document " + document.id() + " produced no chunks");
         }
         String rawPath = blobs.store(raw.content(), contentHash);
+        List<DocumentAsset> capturedAssets = List.of();
+        if (isAsciiDoc(raw, candidate)) {
+            String sourceText = new String(raw.content(), StandardCharsets.UTF_8);
+            Map<String, DocumentAsset> assetMap = assets == null
+                    ? Map.of()
+                    : assets.capture(document.id(), raw, sourceText);
+            capturedAssets = List.copyOf(assetMap.values());
+            chunks = addPresentation(chunks, sourceText, document.id(), assetMap);
+        }
         return new ChangedDocument(document, contentHash, raw.mime(), rawPath, raw.etag(),
-                raw.lastModified(), normDoc, chunks);
+                raw.lastModified(), normDoc, chunks, capturedAssets);
+    }
+
+    private List<ChunkDraft> addPresentation(List<ChunkDraft> chunks, String sourceText, long docId,
+            Map<String, DocumentAsset> assetMap) {
+        if (presentation == null) {
+            return chunks;
+        }
+        return chunks.stream().map(chunk -> {
+            if (chunk.sourceLineStart() == null || chunk.sourceLineEnd() == null) {
+                return chunk;
+            }
+            try {
+                String html = presentation.render(sourceText, chunk.sourceLineStart(),
+                        chunk.sourceLineEnd(), docId, assetMap);
+                return html.isBlank() ? chunk : chunk.withPresentation(chunk.sourceLineStart(),
+                        chunk.sourceLineEnd(), html);
+            } catch (RuntimeException e) {
+                // Presentation is optional; a malformed source window must not
+                // turn a successful ingest into a failed document.
+                log.warn("Cannot render presentation for document {} chunk {}: {}", docId,
+                        chunk.ordinal(), e.getMessage());
+                return chunk;
+            }
+        }).toList();
+    }
+
+    private static boolean isAsciiDoc(RawDocument raw, IngestCandidate candidate) {
+        String mime = raw.mime() == null ? "" : raw.mime().toLowerCase(Locale.ROOT);
+        if (mime.startsWith("text/asciidoc") || mime.startsWith("text/x-asciidoc")) {
+            return true;
+        }
+        String uri = candidate.uri() == null ? "" : candidate.uri().toLowerCase(Locale.ROOT);
+        return uri.endsWith(".adoc") || uri.endsWith(".asciidoc") || uri.endsWith(".ad");
     }
 }

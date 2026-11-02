@@ -65,9 +65,24 @@ CREATE TABLE chunk (
   line_end      INT NOT NULL,
   page_from     INT,
   page_to       INT,
+  source_line_start INT,
+  source_line_end   INT,
+  presentation  CLOB,
   CONSTRAINT uq_chunk UNIQUE (doc_id, ordinal)
 );
 CREATE INDEX ix_chunk_hash ON chunk (chunk_hash);
+
+-- Local assets referenced by a text source (for example AsciiDoc images).
+-- The blob path is content-addressed under $KB_HOME/raw and is never resolved
+-- from a request parameter directly.
+CREATE TABLE document_asset (
+  doc_id        BIGINT NOT NULL REFERENCES document(id),
+  logical_path  VARCHAR(1000) NOT NULL,
+  blob_path     VARCHAR(1000) NOT NULL,
+  mime          VARCHAR(100) NOT NULL,
+  size          BIGINT NOT NULL,
+  CONSTRAINT pk_document_asset PRIMARY KEY (doc_id, logical_path)
+);
 
 CREATE TABLE embedding (
   chunk_hash    CHAR(64) NOT NULL,

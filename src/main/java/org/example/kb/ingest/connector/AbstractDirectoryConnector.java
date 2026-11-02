@@ -90,7 +90,7 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
                         + "' resolves outside source root " + base);
             }
             return new RawDocument(Files.readAllBytes(realFile), candidate.mime(),
-                    candidate.uri());
+                    candidate.uri(), null, null, realFile, base);
         } catch (IOException e) {
             throw new ConnectorException("Cannot read " + file + ": " + e.getMessage(), e);
         }

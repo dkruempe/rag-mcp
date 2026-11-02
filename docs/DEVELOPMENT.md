@@ -88,6 +88,7 @@ src/main/java/org/example/kb/
 │   ├── parse/              PDF, PdfLayoutExtractor (HEADING/PROSE/CODE/TABLE/LIST/CAPTION),
 │   │                       HTML, AsciiDoc, Markdown, Confluence
 │   ├── chunk/              StructureAwareChunker (inkl. IBM-Boilerplate-Filter), HeadingPaths
+│   ├── present/            AsciiDocPresentationRenderer, SourceAssetService
 │   ├── preflight/          read-only Preflight/Preview
 │   └── batch/              Steps, Reader/Processor/Writer, Digest
 ├── search/                 SearchService, QueryExpander, DocumentService, Stats
@@ -95,7 +96,8 @@ src/main/java/org/example/kb/
 ├── mcp/                    Tool-Katalog, HTTP/stdio, Token, Admin-Ingest
 ├── admin/                  Admin-UI, AdminJobService, Security, Quellen/Backup/Eval-Seiten
 ├── progress/               IngestProgressTracker, optionaler Batch-Progress-Server
-├── web/                    PageChrome, read-only Dashboard/Status/Suche/Dokument
+├── web/                    PageChrome, read-only Dashboard/Status/Suche/Dokument,
+│                           DocumentSourceController/-Renderer, DocumentAssetController
 ├── ops/                    Backup, Metriken, Ingest-Listener
 └── util/                   Hashes
 ```
@@ -123,21 +125,28 @@ Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch o
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
 | DB-Backend | `config/DatabaseBootstrap` (Produkt/Schema), `KbRuntime` (nur Derby-Properties), `ops/BackupService` (Derby/H2) |
 | Chunk-Seitenbereiche | `ChunkDraft`, `ChunkRecord`, `StructureAwareChunker`, `DocumentIngestWriter`, `JdbcChunkRepository`, `LuceneFields`, `SearchHit` |
+| Quellzeilen/Präsentation/Assets | `AsciiDocParser`, `StructureAwareChunker`, `DocumentIngestProcessor`, `ingest/present/AsciiDocPresentationRenderer`, `SourceAssetService`, `document_asset`, `DocumentSourceController` (`/document/{id}/source`, `/document/{id}/source/raw`), `DocumentAssetController` (`/document/{id}/asset`) |
 | Glossar | `resources/db/seed-term-alias.sql`, `QueryExpander` |
 
 ## Schema-Migration
 
-`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **3**. Die v1→v2-Migration ist additiv,
-die v3-Migration ergänzt `admin_job`; beide laufen beim Start:
+`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **5**. Die Migrationen sind additiv
+und laufen beim Start:
 
-- `chunk.page_from`/`page_to` werden nur ergänzt, wenn die Spalten fehlen.
+- v1→v2: `chunk.page_from`/`page_to` werden nur ergänzt, wenn die Spalten fehlen.
 - Backfill aus `section.page_from/page_to` für Chunks mit `section_id`.
-- `schema_version` wird auf 3 gesetzt; `admin_job` wird für bestehende Datenbanken ergänzt.
-- Die Migration ist idempotent; ein zweiter Start ändert nichts.
+- v3 ergänzt `admin_job`, v4 die Answerability-Spalten in `query_log`.
+- v5 ergänzt `chunk.source_line_start`, `chunk.source_line_end`, `chunk.presentation`
+  (CLOB) und die Tabelle `document_asset`.
+- `schema_version` wird auf 5 gesetzt; die Migration ist idempotent, ein zweiter Start
+  ändert nichts.
 - Fail-fast nur, wenn die gespeicherte Version **neuer** als das Binary ist.
 
 Kein Chunk-Hash-Change, kein Re-Embedding. Nach der Migration `--kb.mode=rebuild-index`,
-damit die Lucene-StoredFields die Seiten enthalten. Tests: `DatabaseBootstrapTest`
+damit die Lucene-StoredFields die Seiten enthalten. Die neuen Quellzeilen, Präsentationen
+und Assets entstehen jedoch erst beim Parsen: Für bestehende Dokumente ist zusätzlich
+`--kb.full-rescan=true` nötig; `rebuild-index` allein re-parst nicht. Tests:
+`DatabaseBootstrapTest`
 (frische DB, v1→v2 mit Backfill, doppelte Migration), `JdbcChunkRepositoryTest`,
 `LuceneSearchIndexTest`, `KbToolCatalogContractTest`.
 
@@ -281,15 +290,15 @@ WP3 nicht. Danach mit `pdf-layout=true` und `chunk-tokens=350` neu ingestieren u
 
 | Ebene | Beispiele |
 |---|---|
-| Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory |
-| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v2 inkl. Backfill (`DatabaseBootstrapTest`) |
+| Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory, `AsciiDocPresentationRenderer`, `SourceAssetService` |
+| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v5 inkl. Backfill (`DatabaseBootstrapTest`), `document_asset` |
 | H2 | Produkterkennung, geteiltes `schema.sql`, `schema-h2.sql` für Spring Batch, H2-Store-/Batch-Smoke, H2-`BACKUP TO` |
 | PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Multi-Heading-Split (mehrere Starts pro Seite), Text vor dem ersten Heading und Fallback. |
 | Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks, Seitenfelder im Hit |
 | Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, Digest |
 | MCP | Tool-Handler, Contract-Tests (`pages` vorhanden/`null`), Citation-Auflösung |
 | Eval | Loader, Metriken, HitMatcher, Live-Eval; `questions-ibm-chunking.yaml` deckt die Kategorien table/code/error/multi-page/syntax/heading ab |
-| UI | MockMvc für Dashboard/Status/Suche/Dokument, gemeinsame Shell (`PageChrome`), statische Assets, Routen, Escaping |
+| UI | MockMvc für Dashboard/Status/Suche/Dokument, Quelltext-Viewer (`DocumentSourceControllerTest`), Assets (`DocumentAssetControllerTest`), gemeinsame Shell (`PageChrome`), statische Assets, Routen, Escaping |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest` |
 
 Regeln:

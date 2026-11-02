@@ -113,6 +113,26 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - `PdfPageService` caches 32 rendered pages and page counts; first access to a page still
   parses the full PDF with PDFBox.
 
+## Text/AsciiDoc specifics
+
+- `AsciiDocParser` records 1-based source line ranges per block; `StructureAwareChunker`
+  propagates them to `ChunkDraft.sourceLineStart`/`sourceLineEnd` (min/max of the
+  contributing blocks). `chunk.line_start`/`line_end` stay the normalized citation lines.
+- `AsciiDocPresentationRenderer` pre-renders `chunk.presentation` at ingest; search and
+  reader only consume the stored HTML. Do not parse AsciiDoc or scan raw files in the
+  search/reader hot path, and never emit unescaped source HTML.
+- `SourceAssetService` captures local `image::...[]` references from git/directory sources
+  into the blob store and records them in `document_asset`. Only raster images
+  (`png`, `jpg/jpeg`, `gif`, `webp`) up to 10 MB are served; SVG and remote URLs are out.
+  `/document/{id}/asset?path=...` is a lookup in `document_asset`, never a filesystem path.
+- Source viewer: `/document/{id}/source?line=N` (line-numbered, `#L<n>`, `?highlight=Lx-Ly`),
+  `/document/{id}/source/raw` (`text/plain`). Limits: 16 MB and 20,000 lines for the HTML
+  viewer.
+- **Parser source-line, chunker propagation, presentation, or asset changes require
+  `--kb.full-rescan=true`.** `rebuild-index` reuses stored chunks and does not re-parse.
+  Old rows keep `source_line_*`/`presentation` as `NULL` and `document_asset` empty; the
+  UI falls back to the previous snippet/prose rendering.
+
 ## Search and evaluation
 
 - Modes: `keyword` (BM25), `vector` (KNN), `hybrid` (BM25 + KNN → RRF → heading rerank →

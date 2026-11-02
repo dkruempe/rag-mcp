@@ -32,7 +32,9 @@ public record IndexedChunk(
         Integer pageFrom,
         Integer pageTo,
         ChunkKind kind,
-        Integer sectionOrdinal) {
+        Integer sectionOrdinal,
+        Integer sourceLineStart,
+        Integer sourceLineEnd) {
 
     /** Compatibility constructor for callers that only carry the body vector. */
     public IndexedChunk(long chunkId, String chunkHash, long docId, String uri, String title,
@@ -41,7 +43,7 @@ public record IndexedChunk(
             int lineEnd, float[] vector) {
         this(chunkId, chunkHash, docId, uri, title, headingPath, body, product, productVersion,
                 sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, null, null, null,
-                null, null);
+                null, null, null, null);
     }
 
     /** Compatibility constructor for callers with both vectors but no pages. */
@@ -51,7 +53,7 @@ public record IndexedChunk(
             int lineEnd, float[] vector, float[] headingVector) {
         this(chunkId, chunkHash, docId, uri, title, headingPath, body, product, productVersion,
                 sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, headingVector,
-                null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     /** Compatibility constructor for callers with pages but no provenance fields. */
@@ -62,19 +64,32 @@ public record IndexedChunk(
             Integer pageTo) {
         this(chunkId, chunkHash, docId, uri, title, headingPath, body, product, productVersion,
                 sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, headingVector,
-                pageFrom, pageTo, null, null);
+                pageFrom, pageTo, null, null, null, null);
+    }
+
+    /** Compatibility constructor for callers with kind/section but no source locators. */
+    public IndexedChunk(long chunkId, String chunkHash, long docId, String uri, String title,
+            String headingPath, String body, String product, String productVersion,
+            String sourceKind, String licenseTag, String lang, int ordinal, int lineStart,
+            int lineEnd, float[] vector, float[] headingVector, Integer pageFrom,
+            Integer pageTo, ChunkKind kind, Integer sectionOrdinal) {
+        this(chunkId, chunkHash, docId, uri, title, headingPath, body, product, productVersion,
+                sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd, vector, headingVector,
+                pageFrom, pageTo, kind, sectionOrdinal, null, null);
     }
 
     public IndexedChunk withVector(float[] newVector) {
         return new IndexedChunk(chunkId, chunkHash, docId, uri, title, headingPath, body, product,
                 productVersion, sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd,
-                newVector, headingVector, pageFrom, pageTo, kind, sectionOrdinal);
+                newVector, headingVector, pageFrom, pageTo, kind, sectionOrdinal,
+                sourceLineStart, sourceLineEnd);
     }
 
     public IndexedChunk withHeadingVector(float[] newHeadingVector) {
         return new IndexedChunk(chunkId, chunkHash, docId, uri, title, headingPath, body, product,
                 productVersion, sourceKind, licenseTag, lang, ordinal, lineStart, lineEnd,
-                vector, newHeadingVector, pageFrom, pageTo, kind, sectionOrdinal);
+                vector, newHeadingVector, pageFrom, pageTo, kind, sectionOrdinal,
+                sourceLineStart, sourceLineEnd);
     }
 
     public boolean hasVector() {

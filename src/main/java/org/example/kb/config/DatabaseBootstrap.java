@@ -30,7 +30,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 4;
+    public static final int CURRENT_SCHEMA_VERSION = 5;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -106,6 +106,8 @@ public class DatabaseBootstrap implements InitializingBean {
         ensureSkippedItemTable(connection);
         ensureAdminJobTable(connection);
         ensureQueryLogColumns(connection);
+        ensureSourcePresentationColumns(connection);
+        ensureDocumentAssetTable(connection);
 
         if (recorded == null) {
             // Pre-versioning databases still need the additive v2 columns.
@@ -117,7 +119,7 @@ public class DatabaseBootstrap implements InitializingBean {
 
         if (recorded < CURRENT_SCHEMA_VERSION) {
             migrateToV2(connection);
-            insertSchemaVersion(connection, "query log answerability columns");
+            insertSchemaVersion(connection, "source locators and presentation");
             log.info("Schema migrated from version {} to {}", recorded, CURRENT_SCHEMA_VERSION);
         }
     }
@@ -261,6 +263,40 @@ public class DatabaseBootstrap implements InitializingBean {
         addColumnIfMissing(connection, "QUERY_LOG", "EXPANDED_QUERY", "VARCHAR(2000)");
         addColumnIfMissing(connection, "QUERY_LOG", "TOP_SCORE", "DOUBLE");
         addColumnIfMissing(connection, "QUERY_LOG", "RESULT_MODE", "VARCHAR(16)");
+    }
+
+    /**
+     * Additive v5 migration: source line locators plus the pre-rendered chunk
+     * presentation. Old rows keep {@code NULL} and the UI falls back to the
+     * previous plain-text rendering.
+     */
+    private void ensureSourcePresentationColumns(Connection connection) throws SQLException {
+        if (!tableExists(connection, "CHUNK")) {
+            return;
+        }
+        addColumnIfMissing(connection, "CHUNK", "SOURCE_LINE_START", "INT");
+        addColumnIfMissing(connection, "CHUNK", "SOURCE_LINE_END", "INT");
+        addColumnIfMissing(connection, "CHUNK", "PRESENTATION", "CLOB");
+    }
+
+    /** Additive v5 table for locally captured text-source assets (images). */
+    private void ensureDocumentAssetTable(Connection connection) throws SQLException {
+        if (tableExists(connection, "DOCUMENT_ASSET")) {
+            return;
+        }
+        log.info("Creating document_asset table");
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    CREATE TABLE document_asset (
+                      doc_id        BIGINT NOT NULL REFERENCES document(id),
+                      logical_path  VARCHAR(1000) NOT NULL,
+                      blob_path     VARCHAR(1000) NOT NULL,
+                      mime          VARCHAR(100) NOT NULL,
+                      size          BIGINT NOT NULL,
+                      CONSTRAINT pk_document_asset PRIMARY KEY (doc_id, logical_path)
+                    )
+                    """);
+        }
     }
 
     private void seedIndexState(Connection connection) throws SQLException {

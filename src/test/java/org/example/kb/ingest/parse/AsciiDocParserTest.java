@@ -102,6 +102,39 @@ class AsciiDocParserTest {
     }
 
     @Test
+    void recordsOneBasedSourceLineRangesForProseCodeTableAndListBlocks() {
+        NormDoc doc = parser.parse(
+                new RawDocument(SAMPLE.getBytes(StandardCharsets.UTF_8), "text/asciidoc",
+                        "file:///repo/docs/index.adoc"),
+                candidate(), config());
+
+        NormSection build = doc.sections().get(0);
+        assertThat(build.blocks()).hasSameSizeAs(build.blockSources());
+        assertThat(build.blockSources()).singleElement().satisfies(source -> {
+            // Paragraph plus admonition are merged into one prose block.
+            assertThat(source.lineFrom()).isEqualTo(7);
+            assertThat(source.lineTo()).isEqualTo(8);
+        });
+
+        NormSection maven = doc.sections().get(1);
+        assertThat(maven.blocks()).hasSameSizeAs(maven.blockSources());
+        assertThat(maven.blockSources()).hasSize(3);
+
+        NormSection.BlockSource code = maven.blockSources().get(0);
+        // The range starts at the [source,xml] attribute and includes both fences.
+        assertThat(code.lineFrom()).isEqualTo(12);
+        assertThat(code.lineTo()).isEqualTo(17);
+
+        NormSection.BlockSource table = maven.blockSources().get(1);
+        assertThat(table.lineFrom()).isEqualTo(19);
+        assertThat(table.lineTo()).isEqualTo(22);
+
+        NormSection.BlockSource list = maven.blockSources().get(2);
+        assertThat(list.lineFrom()).isEqualTo(24);
+        assertThat(list.lineTo()).isEqualTo(25);
+    }
+
+    @Test
     void parsesCellPerLineTablesWithColumnCount() {
         String text = """
                 = Demo

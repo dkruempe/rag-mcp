@@ -272,7 +272,7 @@ public class PassageReranker {
                 hit.headingPath(), score, truncate(passage.text(), maxSnippetTokens),
                 hit.lineStart(), hit.lineEnd(), hit.pageFrom(), hit.pageTo(),
                 hit.keywordRank(), hit.vectorRank(), hit.chunkKind(), hit.sectionOrdinal(),
-                hit.rawScore(), hit.scoreBoost());
+                hit.rawScore(), hit.scoreBoost(), hit.sourceLineStart(), hit.sourceLineEnd());
     }
 
     /** Cuts at a word boundary; the splitter already bounds a passage near 120 tokens. */

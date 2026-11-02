@@ -2832,3 +2832,243 @@ body {
     padding-top: env(safe-area-inset-top, 0px);
   }
 }
+
+/* --------------------------------------------------------------------------
+   Structured source excerpts and original-source viewer
+
+   Chunk presentations are generated at ingest. They keep code indentation,
+   list nesting, tables and local figures; the raw viewer shows the original
+   file as preformatted, escaped text.
+   -------------------------------------------------------------------------- */
+
+.chunk-presentation {
+  color: var(--text-2);
+  font-size: 0.94rem;
+  line-height: 1.68;
+}
+
+.hit-presentation {
+  max-height: 34rem;
+  margin: 0.55rem 0 0.75rem;
+  padding: 0.7rem 0.8rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.chunk-presentation p,
+.hit-presentation p {
+  margin: 0 0 0.65rem;
+}
+
+.chunk-presentation p:last-child,
+.hit-presentation p:last-child {
+  margin-bottom: 0;
+}
+
+.chunk-presentation .source-heading,
+.hit-presentation .source-heading {
+  margin: 0.9rem 0 0.45rem;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.chunk-presentation .source-code,
+.hit-presentation .source-code,
+.source-literal {
+  margin: 0.55rem 0;
+  white-space: pre;
+}
+
+.chunk-presentation .source-literal,
+.hit-presentation .source-literal {
+  padding: 0.7rem 0.85rem;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.source-list {
+  display: grid;
+  gap: 0.22rem;
+  margin: 0.45rem 0;
+}
+
+.source-list-item {
+  display: flex;
+  gap: 0.45rem;
+  padding-left: calc((var(--source-depth, 1) - 1) * 1.2rem);
+}
+
+.source-list-marker {
+  flex: 0 0 1.1rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.source-description {
+  margin: 0.45rem 0;
+}
+
+.source-description dt {
+  font-weight: 650;
+}
+
+.source-description dd {
+  margin: 0 0 0.35rem 1.1rem;
+}
+
+.source-admonition,
+.source-directive,
+.source-image-missing {
+  margin: 0.55rem 0;
+  padding: 0.55rem 0.7rem;
+  border-left: 3px solid var(--info-border);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-3);
+}
+
+.source-directive {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.source-image-missing {
+  color: var(--warning-fg);
+  background: var(--warning-bg);
+  border-left-color: var(--warning-border);
+}
+
+.source-figure {
+  margin: 0.75rem 0;
+  text-align: center;
+}
+
+.source-figure img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.source-figure figcaption,
+.source-caption {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.source-link,
+.source-page-link,
+.hit-source {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.source-page-link {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.source-page-link:hover {
+  text-decoration: underline;
+}
+
+.source-main {
+  max-width: 100rem;
+}
+
+.source-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1rem;
+  margin: 0 0 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.source-line-form {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.source-line-form input {
+  width: 7rem;
+}
+
+.source-hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.source-card {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.source-lines {
+  margin: 0;
+  padding: 0.65rem 0;
+  list-style: none;
+  counter-reset: source-line;
+}
+
+.source-line {
+  display: flex;
+  min-width: max-content;
+  padding: 0 0.9rem 0 0;
+  line-height: 1.55;
+}
+
+.source-line.is-highlighted {
+  background: var(--brand-soft);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+.source-line:target {
+  background: var(--warning-bg);
+  box-shadow: inset 3px 0 0 var(--warning-border);
+}
+
+.source-line-number {
+  flex: 0 0 4.2rem;
+  padding-right: 0.85rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+}
+
+.source-line code {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  white-space: pre;
+}
+
+@media (max-width: 760px) {
+  .hit-presentation {
+    max-height: 26rem;
+  }
+
+  .source-line-number {
+    flex-basis: 3.1rem;
+    padding-right: 0.55rem;
+  }
+
+  .source-hint {
+    display: none;
+  }
+}

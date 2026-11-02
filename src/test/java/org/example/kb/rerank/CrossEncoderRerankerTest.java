@@ -74,6 +74,30 @@ class CrossEncoderRerankerTest {
     }
 
     @Test
+    void keepsSourceLineLocatorsWhenReordering() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        properties.getRerank().setProducts(List.of("spring-batch"));
+        properties.getRerank().setTopN(2);
+        CrossEncoderReranker reranker = new CrossEncoderReranker(
+                new FakeModel(new double[] {0.1, 3.0}), properties);
+        SearchHit first = new SearchHit(1L, 1L, "Spring Batch", "https://example.test/a",
+                "spring-batch", "6.0", "GIT_REPO", "APACHE2", "en", "Chunk", 0.05,
+                "chunk", 10, 20, null, null, null, null, "prose", 0, 0.05, 1.0, 100, 110);
+        SearchHit second = new SearchHit(2L, 2L, "Spring Batch", "https://example.test/b",
+                "spring-batch", "6.0", "GIT_REPO", "APACHE2", "en", "Reader", 0.04,
+                "reader", 30, 40, null, null, null, null, "prose", 1, 0.04, 1.0, 200, 210);
+
+        List<SearchHit> result = reranker.rerank("chunk", "spring-batch",
+                List.of(first, second));
+
+        assertThat(result).extracting(SearchHit::sourceLineStart)
+                .containsExactly(200, 100);
+        assertThat(result).extracting(SearchHit::sourceLineEnd)
+                .containsExactly(210, 110);
+    }
+
+    @Test
     void leavesSpringResultsUntouched() {
         KbProperties properties = new KbProperties();
         properties.getRerank().setEnabled(true);

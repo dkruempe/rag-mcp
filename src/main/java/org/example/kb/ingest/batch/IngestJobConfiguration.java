@@ -61,8 +61,10 @@ public class IngestJobConfiguration {
     @org.springframework.batch.core.configuration.annotation.StepScope
     public Tasklet discoverTasklet(SourceRepository sources, ConnectorRegistry connectors,
             DocumentRepository documents, ChunkRepository chunks, SectionRepository sections,
+            org.example.kb.store.DocumentAssetRepository assets,
             @Value("#{jobParameters['source']}") String sourceName) {
-        return new DiscoverTasklet(sources, connectors, documents, chunks, sections, sourceName);
+        return new DiscoverTasklet(sources, connectors, documents, chunks, sections, assets,
+                sourceName);
     }
 
     @Bean
@@ -85,18 +87,22 @@ public class IngestJobConfiguration {
     public DocumentIngestProcessor documentIngestProcessor(SourceRepository sources,
             DocumentRepository documents, ConnectorRegistry connectors, ParserRegistry parsers,
             StructureAwareChunker chunker, BlobStore blobs, SourceConfigCodec configCodec,
+            org.example.kb.ingest.present.SourceAssetService assets,
+            org.example.kb.ingest.present.AsciiDocPresentationRenderer presentation,
             @Value("#{jobParameters['fullRescan']}") String fullRescan) {
         DocumentIngestProcessor processor = new DocumentIngestProcessor(
-                sources, documents, connectors, parsers, chunker, blobs, configCodec);
+                sources, documents, connectors, parsers, chunker, blobs, configCodec, assets,
+                presentation);
         processor.setFullRescan(Boolean.parseBoolean(fullRescan));
         return processor;
     }
 
     @Bean
     public DocumentIngestWriter documentIngestWriter(DocumentRepository documents,
-            SectionRepository sections, ChunkRepository chunks, KbProperties properties,
+            SectionRepository sections, ChunkRepository chunks,
+            org.example.kb.store.DocumentAssetRepository assets, KbProperties properties,
             IngestProgressTracker progressTracker) {
-        return new DocumentIngestWriter(documents, sections, chunks,
+        return new DocumentIngestWriter(documents, sections, chunks, assets,
                 properties.getIngest().getWritePauseMs(), progressTracker);
     }
 

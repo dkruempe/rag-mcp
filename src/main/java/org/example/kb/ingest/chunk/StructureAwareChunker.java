@@ -149,6 +149,7 @@ public class StructureAwareChunker {
             List<Segment> segments = new ArrayList<>();
             List<NormBlock> blocks = section.blocks();
             List<NormSection.BlockPage> blockPages = section.blockPages();
+            List<NormSection.BlockSource> blockSources = section.blockSources();
             int activeTitleIndex = -1;
             for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
                 NormBlock block = blocks.get(blockIndex);
@@ -189,7 +190,9 @@ public class StructureAwareChunker {
                 NormSection.BlockPage blockPage = blockPages != null && blockIndex < blockPages.size()
                         ? blockPages.get(blockIndex)
                         : null;
-                segments.add(toSegment(block, raw, lineStart, lineEnd, blockPage));
+                NormSection.BlockSource blockSource = blockSources != null
+                        && blockIndex < blockSources.size() ? blockSources.get(blockIndex) : null;
+                segments.add(toSegment(block, raw, lineStart, lineEnd, blockPage, blockSource));
                 if (block instanceof NormBlock.CatalogEntry) {
                     activeTitleIndex = segments.size() - 1;
                 } else {
@@ -318,8 +321,9 @@ public class StructureAwareChunker {
             return;
         }
         String merged = (title.text() + " " + text.strip()).strip();
-        segments.set(index, new Segment(merged, title.kind(),
-                title.lineStart(), title.lineEnd(), title.pageFrom(), title.pageTo(), true));
+        segments.set(index, new Segment(merged, title.kind(), title.lineStart(), title.lineEnd(),
+                title.pageFrom(), title.pageTo(), title.sourceLineStart(), title.sourceLineEnd(),
+                true, false));
     }
 
     private int emitSection(
@@ -537,7 +541,10 @@ public class StructureAwareChunker {
                 first.lineStart(),
                 second.lineEnd(),
                 minPage(first.pageFrom(), second.pageFrom()),
-                maxPage(first.pageTo(), second.pageTo()));
+                maxPage(first.pageTo(), second.pageTo()),
+                minPage(first.sourceLineStart(), second.sourceLineStart()),
+                maxPage(first.sourceLineEnd(), second.sourceLineEnd()),
+                first.presentation());
     }
 
     private static ChunkDraft renumber(ChunkDraft draft, int ordinal) {
@@ -551,7 +558,10 @@ public class StructureAwareChunker {
                 draft.lineStart(),
                 draft.lineEnd(),
                 draft.pageFrom(),
-                draft.pageTo());
+                draft.pageTo(),
+                draft.sourceLineStart(),
+                draft.sourceLineEnd(),
+                draft.presentation());
     }
 
     private static Integer minPage(Integer first, Integer second) {
@@ -596,7 +606,10 @@ public class StructureAwareChunker {
                 accumulator.lineStart(),
                 accumulator.lineEnd(),
                 accumulator.pageFrom() != null ? accumulator.pageFrom() : pageFrom,
-                accumulator.pageTo() != null ? accumulator.pageTo() : pageTo);
+                accumulator.pageTo() != null ? accumulator.pageTo() : pageTo,
+                accumulator.sourceLineStart(),
+                accumulator.sourceLineEnd(),
+                null);
     }
 
     /**
@@ -604,26 +617,33 @@ public class StructureAwareChunker {
      * lists are left alone; only code is wrapped.
      */
     private Segment toSegment(NormBlock block, String raw, int lineStart, int lineEnd,
-            NormSection.BlockPage blockPage) {
+            NormSection.BlockPage blockPage, NormSection.BlockSource blockSource) {
         Integer pageFrom = blockPage == null ? null : blockPage.pageFrom();
         Integer pageTo = blockPage == null ? null : blockPage.pageTo();
+        Integer sourceFrom = blockSource == null ? null : blockSource.lineFrom();
+        Integer sourceTo = blockSource == null ? null : blockSource.lineTo();
         if (block instanceof NormBlock.Code code) {
             String text = raw;
             if (TokenCounter.count(text) > maxTokens && !text.stripLeading().startsWith("```")) {
                 text = fence(text, code.language());
             }
-            return new Segment(text, ChunkKind.CODE, lineStart, lineEnd, pageFrom, pageTo);
+            return new Segment(text, ChunkKind.CODE, lineStart, lineEnd, pageFrom, pageTo,
+                    sourceFrom, sourceTo, false, false);
         }
         if (block instanceof NormBlock.Table) {
-            return new Segment(raw, ChunkKind.TABLE, lineStart, lineEnd, pageFrom, pageTo);
+            return new Segment(raw, ChunkKind.TABLE, lineStart, lineEnd, pageFrom, pageTo,
+                    sourceFrom, sourceTo, false, false);
         }
         if (block instanceof NormBlock.ListItems) {
-            return new Segment(raw, ChunkKind.LIST, lineStart, lineEnd, pageFrom, pageTo);
+            return new Segment(raw, ChunkKind.LIST, lineStart, lineEnd, pageFrom, pageTo,
+                    sourceFrom, sourceTo, false, false);
         }
         if (block instanceof NormBlock.CatalogEntry) {
-            return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo, true);
+            return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo,
+                    sourceFrom, sourceTo, true, false);
         }
-        return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo);
+        return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo,
+                sourceFrom, sourceTo, false, false);
     }
 
     private static String fence(String text, String language) {
@@ -656,7 +676,8 @@ public class StructureAwareChunker {
 
         if (pieces.size() == 1) {
             return List.of(new Segment(pieces.get(0), ChunkKind.PROSE, block.lineStart(),
-                    block.lineEnd(), block.pageFrom(), block.pageTo()));
+                    block.lineEnd(), block.pageFrom(), block.pageTo(), block.sourceLineStart(),
+                    block.sourceLineEnd(), false, false));
         }
 
         int totalNewlines = newlineCount(text);
@@ -672,17 +693,60 @@ public class StructureAwareChunker {
 
         List<Segment> result = new ArrayList<>(pieces.size());
         int previousBoundary = 0;
+        int cursor = 0;
+        int previousSourceEnd = -1;
         for (int i = 0; i < pieces.size(); i++) {
             int start = block.lineStart() + previousBoundary;
             int end = block.lineStart() + boundaries[i];
             if (end < start) {
                 end = start;
             }
+            int pieceStart = text.indexOf(pieces.get(i), cursor);
+            if (pieceStart < 0) {
+                pieceStart = cursor;
+            }
+            int pieceEnd = Math.min(text.length(), pieceStart + pieces.get(i).length());
+            cursor = pieceEnd;
+            Integer[] source = sourceSlice(block, text.length(), pieceStart, pieceEnd);
+            if (source[0] != null && source[1] != null) {
+                Integer to = block.sourceLineEnd();
+                int sourceStart = source[0];
+                if (previousSourceEnd >= 0 && to != null) {
+                    sourceStart = Math.max(sourceStart, Math.min(to, previousSourceEnd + 1));
+                }
+                int sourceEnd = Math.max(sourceStart, source[1]);
+                source[0] = sourceStart;
+                source[1] = sourceEnd;
+                previousSourceEnd = sourceEnd;
+            }
             result.add(new Segment(pieces.get(i), ChunkKind.PROSE, start, end,
-                    block.pageFrom(), block.pageTo()));
+                    block.pageFrom(), block.pageTo(), source[0], source[1], false, false));
             previousBoundary = boundaries[i];
         }
         return result;
+    }
+
+    /**
+     * Maps a character range inside one prose block onto the block's source
+     * line range. The mapping is proportional because the parser normalizes
+     * soft-wrapped prose into one line. It is only a jump target; the viewer
+     * still shows the real source lines.
+     */
+    private static Integer[] sourceSlice(Segment block, int textLength, int charStart,
+            int charEnd) {
+        Integer from = block.sourceLineStart();
+        Integer to = block.sourceLineEnd();
+        if (from == null || to == null) {
+            return new Integer[] {null, null};
+        }
+        if (textLength <= 0 || to <= from) {
+            return new Integer[] {from, to};
+        }
+        int start = from + (int) Math.floor((double) (to - from) * charStart / textLength);
+        int end = from + (int) Math.ceil((double) (to - from) * charEnd / textLength);
+        start = Math.max(from, Math.min(to, start));
+        end = Math.max(start, Math.min(to, end));
+        return new Integer[] {start, end};
     }
 
     private List<String> splitText(String text) {
@@ -784,16 +848,23 @@ public class StructureAwareChunker {
     }
 
     private record Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
-            Integer pageFrom, Integer pageTo, boolean catalogEntry, boolean catalogEntryEnd) {
+            Integer pageFrom, Integer pageTo, Integer sourceLineStart, Integer sourceLineEnd,
+            boolean catalogEntry, boolean catalogEntryEnd) {
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo) {
-            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, false, false);
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, false, false);
         }
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo, boolean catalogEntry) {
-            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, catalogEntry, false);
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, catalogEntry, false);
+        }
+
+        private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
+                Integer pageFrom, Integer pageTo, boolean catalogEntry, boolean catalogEntryEnd) {
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, catalogEntry,
+                    catalogEntryEnd);
         }
     }
 
@@ -808,6 +879,8 @@ public class StructureAwareChunker {
         private int tokens;
         private Integer pageFrom;
         private Integer pageTo;
+        private Integer sourceLineStart;
+        private Integer sourceLineEnd;
 
         private Accumulator() {
         }
@@ -826,6 +899,22 @@ public class StructureAwareChunker {
             if (segment.pageTo() != null) {
                 pageTo = pageTo == null ? segment.pageTo() : Math.max(pageTo, segment.pageTo());
             }
+            if (segment.sourceLineStart() != null) {
+                sourceLineStart = sourceLineStart == null ? segment.sourceLineStart()
+                        : Math.min(sourceLineStart, segment.sourceLineStart());
+            }
+            if (segment.sourceLineEnd() != null) {
+                sourceLineEnd = sourceLineEnd == null ? segment.sourceLineEnd()
+                        : Math.max(sourceLineEnd, segment.sourceLineEnd());
+            }
+        }
+
+        private Integer sourceLineStart() {
+            return sourceLineStart;
+        }
+
+        private Integer sourceLineEnd() {
+            return sourceLineEnd;
         }
 
         private Integer pageFrom() {

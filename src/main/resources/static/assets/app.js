@@ -817,4 +817,19 @@
       }
     });
   });
+
+  /* ----------------------------------------------------------------------
+     Source viewer: scroll to ?line=N when the URL has no fragment.
+     ---------------------------------------------------------------------- */
+
+  const sourceViewer = document.querySelector("[data-source-viewer]");
+  if (sourceViewer && !window.location.hash) {
+    const line = Number(sourceViewer.dataset.line || "0");
+    if (line > 0) {
+      const target = document.getElementById("L" + line);
+      if (target) {
+        target.scrollIntoView({ block: "center" });
+      }
+    }
+  }
 })();

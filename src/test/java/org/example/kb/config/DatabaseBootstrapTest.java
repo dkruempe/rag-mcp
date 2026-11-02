@@ -74,6 +74,52 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void migratesV4ToV5WithSourceColumnsPresentationAndAssetTable() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        long docId = insertDocument(dataSource, "text-topic");
+        long sectionId = insertSection(dataSource, docId, null, null);
+        insertChunk(dataSource, docId, sectionId, 1);
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE chunk DROP COLUMN source_line_start");
+            statement.executeUpdate("ALTER TABLE chunk DROP COLUMN source_line_end");
+            statement.executeUpdate("ALTER TABLE chunk DROP COLUMN presentation");
+            statement.executeUpdate("DROP TABLE document_asset");
+            statement.executeUpdate("UPDATE schema_version SET version = 4");
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(columnExists(dataSource, "CHUNK", "SOURCE_LINE_START")).isTrue();
+        assertThat(columnExists(dataSource, "CHUNK", "SOURCE_LINE_END")).isTrue();
+        assertThat(columnExists(dataSource, "CHUNK", "PRESENTATION")).isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            rs.next();
+            assertThat(rs.getInt(1)).isEqualTo(2);
+            assertThat(rs.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT source_line_start, source_line_end, presentation FROM chunk")) {
+            rs.next();
+            assertThat(rs.getObject("source_line_start")).isNull();
+            assertThat(rs.getObject("source_line_end")).isNull();
+            assertThat(rs.getString("presentation")).isNull();
+        }
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM document_asset")) {
+            rs.next();
+            assertThat(rs.getInt(1)).isZero();
+        }
+    }
+
+    @Test
     void repeatedMigrationIsIdempotent() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

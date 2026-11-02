@@ -65,14 +65,19 @@ public class AsciiDocParser implements DocumentParser {
         String fence = "";
         StringBuilder code = new StringBuilder();
         String pendingLanguage = "";
+        int codeStartLine = -1;
 
         boolean inTable = false;
         List<String> tableLines = new ArrayList<>();
         Integer pendingTableColumns = null;
+        int tableStartLine = -1;
 
         String pendingAnchor = null;
+        int pendingBlockStart = -1;
 
-        for (String rawLine : lines) {
+        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
+            int lineNo = lineIndex + 1;
+            String rawLine = lines.get(lineIndex);
             String line = rawLine.stripTrailing();
             String trimmed = line.strip();
 
@@ -84,10 +89,11 @@ public class AsciiDocParser implements DocumentParser {
             }
             if (inCode) {
                 if (isClosingFence(trimmed, fence)) {
-                    builder.addCode(code.toString(), pendingLanguage);
+                    builder.addCode(code.toString(), pendingLanguage, codeStartLine, lineNo);
                     code.setLength(0);
                     inCode = false;
                     pendingLanguage = "";
+                    codeStartLine = -1;
                 } else {
                     code.append(line).append('\n');
                 }
@@ -95,9 +101,10 @@ public class AsciiDocParser implements DocumentParser {
             }
             if (inTable) {
                 if (trimmed.startsWith("|===")) {
-                    builder.addTable(tableLines, pendingTableColumns);
+                    builder.addTable(tableLines, pendingTableColumns, tableStartLine, lineNo);
                     tableLines.clear();
                     pendingTableColumns = null;
+                    tableStartLine = -1;
                     inTable = false;
                 } else {
                     tableLines.add(rawLine);
@@ -107,11 +114,13 @@ public class AsciiDocParser implements DocumentParser {
 
             if (trimmed.isEmpty()) {
                 builder.flushAll();
+                pendingBlockStart = -1;
                 continue;
             }
             if (trimmed.startsWith("////")) {
                 inCommentBlock = true;
                 builder.flushAll();
+                pendingBlockStart = -1;
                 continue;
             }
             if (trimmed.startsWith("//")) {
@@ -120,6 +129,8 @@ public class AsciiDocParser implements DocumentParser {
             if (trimmed.startsWith("|===")) {
                 builder.flushAll();
                 inTable = true;
+                tableStartLine = pendingBlockStart > 0 ? pendingBlockStart : lineNo;
+                pendingBlockStart = -1;
                 tableLines.clear();
                 continue;
             }
@@ -127,12 +138,17 @@ public class AsciiDocParser implements DocumentParser {
                 builder.flushAll();
                 inCode = true;
                 fence = trimmed;
+                codeStartLine = pendingBlockStart > 0 ? pendingBlockStart : lineNo;
+                pendingBlockStart = -1;
                 code.setLength(0);
                 continue;
             }
             Matcher sourceAttribute = SOURCE_ATTRIBUTE.matcher(trimmed);
             if (sourceAttribute.matches()) {
                 pendingLanguage = sourceAttribute.group(1) == null ? "" : sourceAttribute.group(1).strip();
+                if (pendingBlockStart < 0) {
+                    pendingBlockStart = lineNo;
+                }
                 continue;
             }
             if (INCLUDE.matcher(trimmed).matches()) {
@@ -148,6 +164,7 @@ public class AsciiDocParser implements DocumentParser {
                     builder.startSection(1, cleanInline(documentTitle.group(1)), pendingAnchor);
                     pendingAnchor = null;
                 }
+                pendingBlockStart = -1;
                 continue;
             }
             Matcher heading = HEADING.matcher(trimmed);
@@ -155,6 +172,7 @@ public class AsciiDocParser implements DocumentParser {
                 int level = Math.max(1, heading.group(1).length() - 1);
                 builder.startSection(level, cleanInline(heading.group(2)), pendingAnchor);
                 pendingAnchor = null;
+                pendingBlockStart = -1;
                 continue;
             }
             Matcher anchor = ANCHOR.matcher(trimmed);
@@ -167,6 +185,9 @@ public class AsciiDocParser implements DocumentParser {
                 if (columns != null) {
                     pendingTableColumns = columns;
                 }
+                if (pendingBlockStart < 0) {
+                    pendingBlockStart = lineNo;
+                }
                 continue; // block attribute (role, cols, options, ...)
             }
             if (isAttributeLine(trimmed) || isConditional(trimmed)) {
@@ -174,6 +195,7 @@ public class AsciiDocParser implements DocumentParser {
             }
             if (trimmed.equals("'''") || trimmed.equals("***") || trimmed.equals("---")) {
                 builder.flushAll();
+                pendingBlockStart = -1;
                 continue;
             }
 
@@ -181,8 +203,10 @@ public class AsciiDocParser implements DocumentParser {
             if (image.matches()) {
                 String alt = cleanInline(image.group(2));
                 if (!alt.isBlank()) {
-                    builder.addProse("Image: " + alt);
+                    int from = pendingBlockStart > 0 ? pendingBlockStart : lineNo;
+                    builder.addProse("Image: " + alt, from, lineNo);
                 }
+                pendingBlockStart = -1;
                 continue;
             }
 
@@ -191,12 +215,13 @@ public class AsciiDocParser implements DocumentParser {
                 builder.flushProse();
                 String item = cleanInline(listItem.group(3));
                 if (!item.isBlank()) {
-                    builder.addListItem(item, !listItem.group(1).isEmpty());
+                    builder.addListItem(item, !listItem.group(1).isEmpty(), lineNo, lineNo);
                 }
+                pendingBlockStart = -1;
                 continue;
             }
             if (builder.hasList() && !line.isEmpty() && Character.isWhitespace(line.charAt(0))) {
-                builder.appendToLastListItem(cleanInline(trimmed));
+                builder.appendToLastListItem(cleanInline(trimmed), lineNo);
                 continue;
             }
 
@@ -204,7 +229,8 @@ public class AsciiDocParser implements DocumentParser {
             if (admonition.matches()) {
                 builder.flushList();
                 builder.addProse(admonition.group(1).toUpperCase(Locale.ROOT) + ": "
-                        + cleanInline(admonition.group(2)));
+                        + cleanInline(admonition.group(2)), lineNo, lineNo);
+                pendingBlockStart = -1;
                 continue;
             }
             if (trimmed.startsWith("+") && trimmed.length() == 1) {
@@ -213,12 +239,20 @@ public class AsciiDocParser implements DocumentParser {
             if (trimmed.startsWith(".") && trimmed.length() > 1
                     && !Character.isWhitespace(trimmed.charAt(1))
                     && Character.isUpperCase(trimmed.charAt(1))) {
+                if (pendingBlockStart < 0) {
+                    pendingBlockStart = lineNo;
+                }
                 continue; // block title
             }
 
-            builder.addProse(cleanInline(trimmed));
+            builder.addProse(cleanInline(trimmed), lineNo, lineNo);
+            pendingBlockStart = -1;
         }
 
+        // Deliberately keep the old behaviour for an unterminated fence/table:
+        // dropping the partial block preserves the existing chunk text, hash
+        // and embedding for malformed documents. The source viewer still shows
+        // the raw file.
         builder.finish(raw, config);
         if (builder.documentTitle == null && builder.sections.isEmpty()) {
             throw new MalformedDocumentException("AsciiDoc document contains no readable content");
@@ -325,8 +359,14 @@ public class AsciiDocParser implements DocumentParser {
         private final IngestCandidate candidate;
         private final List<NormSection> sections = new ArrayList<>();
         private final List<NormBlock> blocks = new ArrayList<>();
+        private final List<NormSection.BlockSource> blockSources = new ArrayList<>();
         private final List<String> prose = new ArrayList<>();
         private final List<String> listItems = new ArrayList<>();
+
+        private int proseFrom = -1;
+        private int proseTo = -1;
+        private int listFrom = -1;
+        private int listTo = -1;
 
         private String documentTitle;
         private int sectionLevel = 1;
@@ -337,31 +377,41 @@ public class AsciiDocParser implements DocumentParser {
             this.candidate = candidate;
         }
 
-        private void addProse(String text) {
-            if (text != null && !text.isBlank()) {
-                prose.add(text);
+        private void addProse(String text, int from, int to) {
+            if (text == null || text.isBlank()) {
+                return;
             }
+            prose.add(text);
+            proseFrom = proseFrom < 0 ? from : Math.min(proseFrom, from);
+            proseTo = Math.max(proseTo, to);
         }
 
         private void flushProse() {
             if (!prose.isEmpty()) {
                 blocks.add(new NormBlock.Prose(String.join(" ", prose)));
+                blockSources.add(new NormSection.BlockSource(
+                        proseFrom < 0 ? null : proseFrom, proseTo < 0 ? null : proseTo));
                 prose.clear();
+                proseFrom = -1;
+                proseTo = -1;
             }
         }
 
-        private void addListItem(String item, boolean nested) {
+        private void addListItem(String item, boolean nested, int from, int to) {
             if (nested && !listItems.isEmpty()) {
                 listItems.set(listItems.size() - 1, listItems.get(listItems.size() - 1) + " " + item);
             } else {
                 listItems.add(item);
             }
+            listFrom = listFrom < 0 ? from : Math.min(listFrom, from);
+            listTo = Math.max(listTo, to);
         }
 
-        private void appendToLastListItem(String continuation) {
+        private void appendToLastListItem(String continuation, int line) {
             if (!listItems.isEmpty() && !continuation.isBlank()) {
                 listItems.set(listItems.size() - 1,
                         listItems.get(listItems.size() - 1) + " " + continuation);
+                listTo = Math.max(listTo, line);
             }
         }
 
@@ -372,7 +422,11 @@ public class AsciiDocParser implements DocumentParser {
         private void flushList() {
             if (!listItems.isEmpty()) {
                 blocks.add(new NormBlock.ListItems(List.copyOf(listItems)));
+                blockSources.add(new NormSection.BlockSource(
+                        listFrom < 0 ? null : listFrom, listTo < 0 ? null : listTo));
                 listItems.clear();
+                listFrom = -1;
+                listTo = -1;
             }
         }
 
@@ -381,14 +435,15 @@ public class AsciiDocParser implements DocumentParser {
             flushList();
         }
 
-        private void addCode(String code, String language) {
+        private void addCode(String code, String language, int from, int to) {
             String text = code.stripTrailing();
             if (!text.isBlank()) {
                 blocks.add(new NormBlock.Code(text, language == null ? "" : language));
+                blockSources.add(new NormSection.BlockSource(from, to));
             }
         }
 
-        private void addTable(List<String> tableLines, Integer requestedColumns) {
+        private void addTable(List<String> tableLines, Integer requestedColumns, int from, int to) {
             int columns = requestedColumns != null && requestedColumns > 0
                     ? requestedColumns
                     : inferColumns(tableLines);
@@ -412,6 +467,7 @@ public class AsciiDocParser implements DocumentParser {
             }
             flushAll();
             blocks.add(new NormBlock.Table(markdown.toString().strip()));
+            blockSources.add(new NormSection.BlockSource(from, to));
         }
 
         /**
@@ -531,8 +587,9 @@ public class AsciiDocParser implements DocumentParser {
         private void addSectionIfNotEmpty() {
             if (!blocks.isEmpty() || (sectionHeading != null && !sectionHeading.isBlank())) {
                 sections.add(new NormSection(sectionLevel, sectionHeading, sectionAnchor,
-                        null, null, List.copyOf(blocks)));
+                        null, null, List.copyOf(blocks), List.of(), List.copyOf(blockSources)));
                 blocks.clear();
+                blockSources.clear();
             }
         }
 

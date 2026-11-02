@@ -488,6 +488,29 @@ class DocumentPageControllerTest {
     }
 
     @Test
+    void rendersStoredPresentationAndSourceLineLinkInTheReader() throws Exception {
+        SectionRecord section = new SectionRecord(12, 1, null, 3, 3, "Source", "source", 5, 6);
+        ChunkRecord chunk = new ChunkRecord(103, 1, 12L, 3, "RAW_TEXT", 12, "h3",
+                ChunkKind.PROSE, 30, 32, null, null, 42, 44,
+                "<div class=\"chunk-presentation\">RENDERED_READER</div>");
+        SectionDetail detail = new SectionDetail(section, List.of(chunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
+
+        MvcResult response = mockMvc.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<div class=\"chunk-presentation\">RENDERED_READER</div>");
+        assertThat(html).doesNotContain("RAW_TEXT");
+        assertThat(html).doesNotContain("<p class=\"prose\">RAW_TEXT");
+        assertThat(html).contains(
+                "<a class=\"source-page-link\" href=\"/document/1/source?line=42#L42\"");
+        assertThat(html).contains(">Source L42-L44</a>");
+    }
+
+    @Test
     void returnsTheSharedNotFoundPage() throws Exception {
         when(documentService.get(eq(99L), isNull(), eq(2000))).thenReturn(Optional.empty());
 

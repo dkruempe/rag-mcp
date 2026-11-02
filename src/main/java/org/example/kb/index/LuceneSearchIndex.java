@@ -668,7 +668,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 doc.get(LuceneFields.CHUNK_KIND),
                 intOrNull(doc, LuceneFields.SECTION_ORDINAL),
                 rawScore,
-                scoreBoost);
+                scoreBoost,
+                intOrNull(doc, LuceneFields.SOURCE_LINE_START),
+                intOrNull(doc, LuceneFields.SOURCE_LINE_END));
     }
 
     /** Number of query content tokens that also occur in the passage body. */

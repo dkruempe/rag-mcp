@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
@@ -19,6 +20,7 @@ import org.example.kb.domain.SearchResult;
 import org.example.kb.search.SearchFilterOptions;
 import org.example.kb.search.SearchFilterService;
 import org.example.kb.search.SearchService;
+import org.example.kb.store.ChunkRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -30,17 +32,19 @@ class SearchPageControllerTest {
 
     private SearchService searchService;
     private SearchFilterService filterService;
+    private ChunkRepository chunks;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         searchService = mock(SearchService.class);
         filterService = mock(SearchFilterService.class);
+        chunks = mock(ChunkRepository.class);
         when(filterService.options()).thenReturn(SearchFilterOptions.merge(
                 List.of("cics", "db2", "internal"), List.of("en", "de"),
                 List.of("IBM_INTERNAL", "PUBLIC_WEB")));
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new SearchPageController(searchService, filterService))
+                .standaloneSetup(new SearchPageController(searchService, filterService, chunks))
                 .build();
     }
 
@@ -359,6 +363,31 @@ class SearchPageControllerTest {
         assertThat(html).contains("<code>mode=keyword</code>");
         assertThat(html).doesNotContain("index <offline>");
         assertThat(html).contains("Search the knowledge base");
+    }
+
+    @Test
+    void replacesTheSnippetWithPresentationHtmlAndAddsASourceLineLink() throws Exception {
+        SearchHit hit = new SearchHit(10, 1, "Spring Guide", "https://example.test/guide.adoc",
+                "spring-boot", "4.0", "GIT", "APACHE2", "en", "Build", 0.91,
+                "PLAIN SNIPPET TEXT", 10, 12, null, null, null, null, "prose", 0, 0.9, 1.0,
+                37, 39);
+        when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
+                "build", "build", List.of(hit), 1, 1, false, "hybrid",
+                Instant.parse("2026-10-25T10:00:00Z")));
+        when(chunks.findPresentationsByIds(any())).thenReturn(Map.of(10L,
+                "<div class=\"chunk-presentation\">RENDERED_CODE</div>"));
+
+        MvcResult response = mockMvc.perform(get("/search").param("q", "build"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<div class=\"chunk-presentation\">RENDERED_CODE</div>");
+        assertThat(html).doesNotContain("PLAIN SNIPPET TEXT");
+        assertThat(html).contains(
+                "<a class=\"hit-source\" href=\"/document/1/source?line=37#L37\"");
+        assertThat(html).contains("Open ASCII source at line 37");
+        verify(chunks).findPresentationsByIds(any());
     }
 
     private static int count(String haystack, String needle) {

@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class H2BootstrapTest {
 
     @Test
-    void createsAppAndBatchTablesAndRecordsSchemaVersion4() throws Exception {
+    void createsAppAndBatchTablesAndRecordsCurrentSchemaVersion() throws Exception {
         DataSource dataSource = memoryDatabase();
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -29,10 +29,14 @@ class H2BootstrapTest {
         assertThat(tableNames(dataSource)).contains(
                 "SOURCE", "DOCUMENT", "SECTION", "CHUNK", "EMBEDDING", "INDEX_STATE",
                 "QUERY_LOG", "TERM_ALIAS", "SKIPPED_ITEM", "ADMIN_JOB", "SCHEMA_VERSION",
+                "DOCUMENT_ASSET",
                 "BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_STEP_EXECUTION",
                 "BATCH_STEP_EXECUTION_CONTEXT");
-        assertThat(schemaVersion(dataSource)).isEqualTo(4);
+        assertThat(columnNames(dataSource, "CHUNK")).contains(
+                "SOURCE_LINE_START", "SOURCE_LINE_END", "PRESENTATION");
+        assertThat(schemaVersion(dataSource))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         assertThat(count(dataSource, "schema_version")).isEqualTo(1);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
         assertThat(count(dataSource, "term_alias")).isGreaterThan(100);
@@ -45,7 +49,8 @@ class H2BootstrapTest {
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
 
-        assertThat(schemaVersion(dataSource)).isEqualTo(4);
+        assertThat(schemaVersion(dataSource))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         assertThat(count(dataSource, "schema_version")).isEqualTo(1);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
     }
@@ -73,7 +78,8 @@ class H2BootstrapTest {
         assertThat(columnNames(dataSource, "QUERY_LOG")).contains(
                 "PRODUCT", "ANSWERABLE", "CONFIDENCE", "ANSWERABILITY_METHOD",
                 "TOP_CHUNK_ID", "EXPANDED_QUERY", "TOP_SCORE", "RESULT_MODE");
-        assertThat(schemaVersion(dataSource)).isEqualTo(4);
+        assertThat(schemaVersion(dataSource))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement();
                 ResultSet rs = statement.executeQuery(

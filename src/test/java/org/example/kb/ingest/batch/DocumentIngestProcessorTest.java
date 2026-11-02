@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.example.kb.domain.DocumentRecord;
@@ -31,6 +32,8 @@ import org.example.kb.ingest.connector.TransientConnectorException;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
 import org.example.kb.ingest.parse.ParserRegistry;
+import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
+import org.example.kb.ingest.present.SourceAssetService;
 import org.example.kb.ingest.SourceConfigCodec;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.SourceRepository;
@@ -91,6 +94,38 @@ class DocumentIngestProcessorTest {
         assertThat(changed.etag()).isEqualTo("\"v2\"");
         assertThat(changed.lastModified()).isEqualTo("Thu, 22 Oct 2026 07:28:00 GMT");
         assertThat(changed.chunks()).isNotEmpty();
+    }
+
+    @Test
+    void asciiDocIngestAttachesSourceLinesAndPresentation() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        String source = "= Demo\nHello *world*.\n";
+        connector.result = new RawDocument(source.getBytes(), "text/asciidoc",
+                "file:///a.adoc", null, null, null);
+        DocumentParser parser = mock(DocumentParser.class);
+        when(parsers.forDocument(any(), any())).thenReturn(parser);
+        when(parser.parse(any(), any(), any())).thenReturn(new NormDoc("a.adoc",
+                "file:///a.adoc", "Demo", "spring-boot", "4.0", "en", "TEST",
+                "text/asciidoc", List.of(new NormSection(1, "Demo", null, null, null,
+                        List.of(new NormBlock.Prose("Hello *world*.")), List.of(),
+                        List.of(new NormSection.BlockSource(1, 2))))));
+        when(blobs.store(any(), any())).thenReturn("raw/x");
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        SourceAssetService assets = mock(SourceAssetService.class);
+        when(assets.capture(any(Long.class), any(), any())).thenReturn(Map.of());
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(sources, documents,
+                new ConnectorRegistry(List.of(connector)), parsers,
+                new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()),
+                assets, new AsciiDocPresentationRenderer());
+
+        ChangedDocument changed = (ChangedDocument) processor.process(document("oldhash"));
+
+        assertThat(changed.chunks()).singleElement().satisfies(chunk -> {
+            assertThat(chunk.sourceLineStart()).isEqualTo(1);
+            assertThat(chunk.sourceLineEnd()).isEqualTo(2);
+            assertThat(chunk.presentation()).contains("Hello <strong>world</strong>.");
+        });
     }
 
     @Test

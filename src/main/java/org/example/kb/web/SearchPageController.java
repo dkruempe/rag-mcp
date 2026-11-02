@@ -1,9 +1,13 @@
 package org.example.kb.web;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
+import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
+import org.example.kb.store.ChunkRepository;
 import org.example.kb.search.SearchFilterOptions;
 import org.example.kb.search.SearchFilterService;
 import org.example.kb.search.SearchService;
@@ -27,10 +31,18 @@ public class SearchPageController {
 
     private final SearchService searchService;
     private final SearchFilterService filterService;
+    private final ChunkRepository chunks;
 
     public SearchPageController(SearchService searchService, SearchFilterService filterService) {
+        this(searchService, filterService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SearchPageController(SearchService searchService, SearchFilterService filterService,
+            ChunkRepository chunks) {
         this.searchService = searchService;
         this.filterService = filterService;
+        this.chunks = chunks;
     }
 
     @GetMapping(value = "/search", produces = MediaType.TEXT_HTML_VALUE)
@@ -64,7 +76,24 @@ public class SearchPageController {
             error = message(e);
         }
         return SearchPageRenderer.render(query, requestedMode, requestedProduct, requestedLang,
-                requestedLicense, requestedTopK, options, result, error);
+                requestedLicense, requestedTopK, options, result, error, presentations(result));
+    }
+
+    /**
+     * Presentation HTML is optional. A missing database, old rows or a legacy
+     * index simply fall back to the plain snippet.
+     */
+    private Map<Long, String> presentations(SearchResult result) {
+        if (chunks == null || result == null || result.hits() == null || result.hits().isEmpty()) {
+            return Map.of();
+        }
+        try {
+            List<Long> ids = result.hits().stream().map(SearchHit::chunkId).toList();
+            Map<Long, String> presentations = chunks.findPresentationsByIds(ids);
+            return presentations == null ? Map.of() : presentations;
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
     }
 
     /**

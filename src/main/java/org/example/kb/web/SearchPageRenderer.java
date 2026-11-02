@@ -34,6 +34,17 @@ public final class SearchPageRenderer {
     public static String render(String query, String requestedMode, String product, String lang,
             String licenseTag, int topK, SearchFilterOptions options, SearchResult result,
             String error) {
+        return render(query, requestedMode, product, lang, licenseTag, topK, options, result,
+                error, Map.of());
+    }
+
+    /**
+     * @param presentations pre-rendered chunk HTML keyed by chunk id; empty for
+     *                      old rows or non-text sources
+     */
+    public static String render(String query, String requestedMode, String product, String lang,
+            String licenseTag, int topK, SearchFilterOptions options, SearchResult result,
+            String error, Map<Long, String> presentations) {
         String q = query == null ? "" : query;
         String mode = requestedMode == null || requestedMode.isBlank() ? "hybrid" : requestedMode;
         SearchFilterOptions filters = options == null ? SearchFilterOptions.defaults() : options;
@@ -55,7 +66,7 @@ public final class SearchPageRenderer {
             if (result.hits().isEmpty()) {
                 appendZeroHits(html, q);
             } else {
-                appendResults(html, result);
+                appendResults(html, result, presentations == null ? Map.of() : presentations);
             }
         }
 
@@ -242,7 +253,8 @@ public final class SearchPageRenderer {
                 .append("</section>\n");
     }
 
-    private static void appendResults(StringBuilder html, SearchResult result) {
+    private static void appendResults(StringBuilder html, SearchResult result,
+            Map<Long, String> presentations) {
         Map<Long, List<RankedHit>> byDocument = new LinkedHashMap<>();
         int rank = 0;
         for (SearchHit hit : result.hits()) {
@@ -264,13 +276,13 @@ public final class SearchPageRenderer {
                 .append("</div>\n");
 
         for (Map.Entry<Long, List<RankedHit>> group : byDocument.entrySet()) {
-            appendDocumentGroup(html, group.getKey(), group.getValue());
+            appendDocumentGroup(html, group.getKey(), group.getValue(), presentations);
         }
         html.append("</section>\n");
     }
 
     private static void appendDocumentGroup(StringBuilder html, long docId,
-            List<RankedHit> rankedHits) {
+            List<RankedHit> rankedHits, Map<Long, String> presentations) {
         SearchHit first = rankedHits.get(0).hit();
         String title = blankTo(first.title(), "(untitled document)");
         String product = joined(first.product(), first.productVersion());
@@ -315,12 +327,12 @@ public final class SearchPageRenderer {
                 .append("</header>\n")
                 .append("<ol class=\"hit-list\">\n");
         for (RankedHit ranked : rankedHits) {
-            appendHit(html, ranked);
+            appendHit(html, ranked, presentations.get(ranked.hit().chunkId()));
         }
         html.append("</ol>\n</article>\n");
     }
 
-    private static void appendHit(StringBuilder html, RankedHit ranked) {
+    private static void appendHit(StringBuilder html, RankedHit ranked, String presentation) {
         SearchHit hit = ranked.hit();
         String citation = hit.citation();
         String deepLink = "/document/" + hit.docId() + "?chunk=" + hit.chunkId()
@@ -343,9 +355,15 @@ public final class SearchPageRenderer {
             html.append(" &middot; S. ").append(PageChrome.escape(hit.pageRange()));
         }
         html.append("</p>\n")
-                .append("</div>\n</div>\n")
-                .append("<p class=\"snippet\">").append(PageChrome.escape(snippet)).append("</p>\n")
-                .append("<div class=\"hit-footer\">\n")
+                .append("</div>\n</div>\n");
+        if (presentation != null && !presentation.isBlank()) {
+            html.append("<div class=\"hit-presentation chunk-presentation\">")
+                    .append(presentation).append("</div>\n");
+        } else {
+            html.append("<p class=\"snippet\">").append(PageChrome.escape(snippet))
+                    .append("</p>\n");
+        }
+        html.append("<div class=\"hit-footer\">\n")
                 .append("<span class=\"citation\"><code>").append(PageChrome.escape(citation))
                 .append("</code> <button class=\"copy-button\" type=\"button\" data-copy=\"")
                 .append(PageChrome.escape(citation))
@@ -354,6 +372,9 @@ public final class SearchPageRenderer {
                 .append("\">Open document</a>\n")
                 .append("<a class=\"hit-open\" href=\"").append(deepLink)
                 .append("\">Open exact lines <span aria-hidden=\"true\">&rarr;</span></a>\n");
+        if (hit.sourceLineStart() != null) {
+            appendSourceLink(html, hit.docId(), hit.sourceLineStart(), "hit-source");
+        }
         if (hit.pageFrom() != null) {
             appendPdfPageLink(html, hit.docId(), hit.pageFrom(), "hit-pdf");
         }
@@ -364,6 +385,13 @@ public final class SearchPageRenderer {
      * Links to the page-wise PDF viewer, never the full original PDF. The page
      * is rendered in a new tab so the search results stay in place.
      */
+    private static void appendSourceLink(StringBuilder html, long docId, int line, String cssClass) {
+        html.append("<a class=\"").append(cssClass).append("\" href=\"/document/").append(docId)
+                .append("/source?line=").append(line).append("#L").append(line)
+                .append("\" target=\"_blank\" rel=\"noopener\">Open ASCII source at line ")
+                .append(line).append("</a>\n");
+    }
+
     private static void appendPdfPageLink(StringBuilder html, long docId, int page, String cssClass) {
         html.append("<a class=\"").append(cssClass).append("\" href=\"/document/").append(docId)
                 .append("/pdf/view?page=").append(page)

@@ -130,7 +130,8 @@ public class GitRepositoryConnector implements SourceConnector {
     public RawDocument fetch(SourceRecord source, IngestCandidate candidate) {
         Path file = checkoutPath(source).resolve(candidate.externalId()).normalize();
         try {
-            return new RawDocument(Files.readAllBytes(file), candidate.mime(), candidate.uri());
+            return new RawDocument(Files.readAllBytes(file), candidate.mime(), candidate.uri(),
+                    null, null, file, checkoutPath(source));
         } catch (IOException e) {
             throw new ConnectorException("Cannot read repository file " + file + ": " + e.getMessage(), e);
         }
