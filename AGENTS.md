@@ -7,7 +7,8 @@ derived index, a read-only web UI and an MCP server. Single Java 21 / Spring Boo
 application, packaged as **`target/kb.jar`**. No Gradle, no Maven wrapper, no frontend
 build; `src/main/resources/static/assets/app.{css,js}` are hand-written.
 
-Start with `README.md`, `docs/ARCHITECTURE.md`, `docs/SEARCH.md`, and `docs/DEVELOPMENT.md`.
+Start with `docs/README.md` (documentation hub), then `docs/ARCHITECTURE.md`,
+`docs/SEARCH.md`, and `docs/DEVELOPMENT.md`.
 When prose and code/scripts disagree, trust the code/scripts.
 
 ## Build and test
@@ -33,6 +34,8 @@ mvn -B -ntp -DskipTests package     # jar only
   `mvn -Dtest=SqlCodeReachabilityAuditTest -Dkb.audit.reachability=true test`.
 - `target/` and `data/` are gitignored. Never commit `data/`, model files, logs, or
   `hs_err_pid*.log`.
+- `scripts/check-docs.sh` validates documentation links, front matter and lifecycle
+  rules. Run it after touching `docs/`, `README.md`, or `PLAN.md`; CI runs it too.
 
 ## Runtime model and commands
 
@@ -179,6 +182,44 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
 - CSRF stays enabled even when admin is disabled (except `/mcp`). No inline scripts or
   CDN; use `app.js` progressive enhancement.
 
+## Documentation
+
+Single hub: `docs/README.md`. Everything else is either reachable from it or from the
+README of its folder. No second doc index in `README.md` or `PLAN.md`.
+
+Layout:
+
+| Path | Holds | Lifecycle |
+|---|---|---|
+| `docs/*.md` (flat) | Living reference for behavior that is true today | maintained, never archived |
+| `docs/decisions/` | Architecture/product decisions | immutable once accepted |
+| `docs/plans/` | Open work with an exit criterion | removed when closed |
+| `docs/archive/{plans,reviews,reports}/` | Closed, dated artifacts | immutable, never edited |
+| `PLAN.md` (root) | Target picture and history (appendices A–J) | not authoritative |
+
+Rules:
+
+1. **Dated artifacts never go into `docs/` root.** Plans, reviews, audits and reports
+   belong in `plans/` or `archive/`. The `PLAN-`/`REVIEW-`/`AUDIT-`/`DECISION-` prefixes
+   are banned
+   in the docs root; `scripts/check-docs.sh` fails on them.
+2. **Naming.** Decisions: `ADR-NNNN-slug.md`. Plans/reviews/reports:
+   `YYYY-MM-DD-slug.md` so `ls` sorts chronologically. Reference docs keep a stable
+   topic name. `plans/OPTIMIZATION-LOOP.md` is the only allowed permanent plan.
+3. **Front matter is mandatory** for every `docs/**/*.md`:
+   `status` (`active`, `accepted`, `proposed`, `superseded`, `archived`), `updated`
+   (`YYYY-MM-DD`), `supersedes: []`, optional `superseded_by`.
+4. **Archive only after transfer.** Open items move to the backlog in
+   `docs/plans/README.md` first; valid facts move into the reference docs. Archived files
+   are not corrected afterwards — a correction is a new file that `supersedes` the old one.
+5. **One source of truth.** Behavior and config: code plus `src/main/resources/application.yml`,
+   described in `docs/USAGE.md`/`docs/ARCHITECTURE.md`. Metrics and baseline:
+   `docs/SEARCH.md`. Do not duplicate either table in a plan or in `README.md`.
+6. **Every new doc is linked** from `docs/README.md` or from the README of its folder,
+   otherwise the checker fails. Add the row in the same commit as the file.
+7. **Verify with `scripts/check-docs.sh`** before committing (`exit 0` and the
+   `docs check OK` line). CI runs the same script.
+
 ## Repository map
 
 - `KbApplication` / `KbRuntime` / `config/ModeRunner`: pre-Spring modes, lock, dispatch.
@@ -198,4 +239,5 @@ Do not blindly trust prose metrics or old roadmap/status sections:
 - Docker/Gitea registry variable names in docs can lag the actual workflow.
 - `docs/ARCHITECTURE.md`/`PLAN.md` PENDING-replay descriptions are older than the current
   catch-up code.
-- `docs/USABILITY-ROADMAP.md` is historical, not current behavior.
+- Everything under `docs/archive/` is historical by definition. Never cite an archived
+  plan, review or report as current behavior or current metrics.

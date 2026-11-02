@@ -1,9 +1,15 @@
+---
+status: archived
+updated: 2026-11-01
+supersedes: []
+---
+
 # Review — PDF-Extraktion (`ingest/parse`), 2026-10-31
 
 **Scope:** `src/main/java/org/example/kb/ingest/parse/Pdf*.java` +
 `TextNormalizer.java` (2 983 Zeilen).
-**Bezug:** [ARCHITECTURE.md](ARCHITECTURE.md) · [PDF-QUALITY.md](PDF-QUALITY.md) ·
-[SOURCES.md](SOURCES.md).
+**Bezug:** [ARCHITECTURE.md](../../ARCHITECTURE.md) · [PDF-QUALITY.md](../../PDF-QUALITY.md) ·
+[SOURCES.md](../../SOURCES.md).
 **Status:** Review abgeschlossen. Fixes am 2026-11-01 umgesetzt und verifiziert
 (11/11 Regressionstests grün, 1007 Tests ohne Failures, Audit grün, keine
 Commits). R2 ist strikt paritätisch umgesetzt; kurze Fußnoten,

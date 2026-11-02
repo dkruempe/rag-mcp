@@ -1,7 +1,13 @@
+---
+status: archived
+updated: 2026-11-02
+supersedes: []
+---
+
 # Review: Passage-Rerank A/B (2026-11-01)
 
-**Bezug:** [PLAN-SEARCH-QUALITY-2026-11-01.md](PLAN-SEARCH-QUALITY-2026-11-01.md) ·
-[ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md)
+**Bezug:** [PLAN-SEARCH-QUALITY-2026-11-01.md](../../plans/2026-11-01-search-quality.md) ·
+[ANNOTATION-GUIDE.md](../../ANNOTATION-GUIDE.md)
 **Status:** Phase 1 gemessen. Qualitätssignal stark, Latenz nicht produktionsfähig.
 
 ## 1. Aufbau

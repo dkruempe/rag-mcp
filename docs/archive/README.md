@@ -1,0 +1,39 @@
+---
+status: active
+updated: 2026-11-02
+supersedes: []
+---
+
+# Archiv
+
+Abgeschlossene, datierte Artefakte. Sie werden **nicht mehr gepflegt** und nicht
+inhaltlich korrigiert; Fehler darin bleiben stehen. Gültige Aussagen wandern vor dem
+Archivieren in die Referenzdocs, offene Reste in den Backlog von
+[../plans/README.md](../plans/README.md).
+
+## Pläne
+
+| Datei | Ergebnis |
+|---|---|
+| [plans/2026-10-25-usability-roadmap.md](plans/2026-10-25-usability-roadmap.md) | P0–P3, read-only Website und Admin-UI-Kern umgesetzt; P4-Rest/P5 → Backlog |
+| [plans/2026-10-25-chunking-phase2.md](plans/2026-10-25-chunking-phase2.md) | WP1 Chunk-Seitenbereiche und WP2 Multi-Heading-Split aktiv; WP3 Budget-Chunking verworfen |
+| [plans/2026-10-25-chunking-phase2-implementation.md](plans/2026-10-25-chunking-phase2-implementation.md) | Umsetzung WP1/WP2, WP3 getestet und nicht übernommen |
+| [plans/2026-10-25-platform.md](plans/2026-10-25-platform.md) | H2 optional, Docker/Gitea, Laufzeit-Ingestion; Registry-Push blieb ungetestet |
+| [plans/2026-10-26-admin-ui.md](plans/2026-10-26-admin-ui.md) | Admin-UI Phase 0–3 umgesetzt; optionale Punkte → Backlog |
+
+## Reviews
+
+| Datei | Ergebnis |
+|---|---|
+| [reviews/2026-10-31-pdf-extraction.md](reviews/2026-10-31-pdf-extraction.md) | Review der PDF-Extraktion; Befunde flossen in PDF-QUALITY.md |
+| [reviews/2026-11-01-chunking-sqlcode.md](reviews/2026-11-01-chunking-sqlcode.md) | Chunking der SQL-Code-Kataloge an Doc 113; Fixes abgeleitet |
+| [reviews/2026-11-01-chunking-sqlcode-round2.md](reviews/2026-11-01-chunking-sqlcode-round2.md) | Verifikation der Fixes am neu ingestierten Index |
+| [reviews/2026-11-01-passage-rerank.md](reviews/2026-11-01-passage-rerank.md) | Support@1 0,232 → 0,596, p95 4,4 s → Kaskade nötig |
+| [reviews/2026-11-01-spring-corpus.md](reviews/2026-11-01-spring-corpus.md) | MRR-Abfall durch Korpuswachstum und Gold-Abdeckung erklärt, nicht durch Code |
+
+## Berichte
+
+| Datei | Ergebnis |
+|---|---|
+| [reports/2026-10-29-mcp-audit.md](reports/2026-10-29-mcp-audit.md) | 12 Audit-Behauptungen geprüft: 6 halten, 4 falsch, 2 fehldiagnostiziert |
+| [reports/2026-10-25-quality-report.md](reports/2026-10-25-quality-report.md) | Gold-Hygiene und Duplikate auf dem alten Index (27 617 Chunks), historischer Vorher-Stand |

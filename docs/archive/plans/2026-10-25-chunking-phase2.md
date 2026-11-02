@@ -1,14 +1,20 @@
+---
+status: archived
+updated: 2026-10-26
+supersedes: []
+---
+
 # Chunking/Parser Phase 2 — Plan
 
 **Stand:** 2026-10-25
-**Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
+**Bezug:** [SEARCH.md](../../SEARCH.md) · [ARCHITECTURE.md](../../ARCHITECTURE.md) · [PLAN.md §7.6](../../../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../../../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
 **Status:** WP1 und WP2 aktiv; WP3 negativ und nicht übernommen
 
 > **Historischer Snapshot (Stand vor Parser-Fix/Re-Ingest).** Die Messwerte in diesem
 > Dokument (IBM 160 0,881/0,745, Chunking-MRR 0,925) und der Teststand (329 Tests) sind
 > der Stand **nach** dem Multi-Heading-Split, aber **vor** Gold-Hygiene und Parser-Fix.
 > Sie sind kein aktueller Vergleichsmaßstab. **Aktuelle Baseline:**
-> [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
+> [PDF-QUALITY.md §10.4](../../PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
 > (IBM 0,994/0,870; Chunking 0,966/0,888; 438 Tests, lokal verifiziert).
 > Die historischen Tabellen bleiben unverändert.
 
@@ -191,7 +197,7 @@ Phase 2 ist abgeschlossen. **WP1 und WP2 sind aktiv**, WP3 wurde getestet und ni
 hatten **27 das Gold-Dokument in den Top-10**, aber **0 den Gold-Abschnitt**. **13 der 28**
 hatten den Gold-Abschnitt im Index, aber mit **null Chunks**: Die seitenweise Zuordnung gab
 die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt; Geschwister-Abschnitte auf
-derselben Seite blieben leer. Details: [PDF-QUALITY.md](PDF-QUALITY.md).
+derselben Seite blieben leer. Details: [PDF-QUALITY.md](../../PDF-QUALITY.md).
 
 **Fix: Multi-Heading-Split (aktiv).**
 
@@ -212,7 +218,7 @@ derselben Seite blieben leer. Details: [PDF-QUALITY.md](PDF-QUALITY.md).
 | Spring 30 | 1,000 | 0,903 | 132 ms |
 
 Vorher: IBM 0,825/0,704, Chunking 0,966/0,834. strict IBM: 0,856/0,728. Kategorien und
-Produktwerte: [PDF-QUALITY.md](PDF-QUALITY.md#5-ergebnis-2026-10-25-hybrid-top-10).
+Produktwerte: [PDF-QUALITY.md](../../PDF-QUALITY.md#5-ergebnis-2026-10-25-hybrid-top-10).
 
 ### WP3 — Strukturbewusstes Chunking (getestet, nicht übernommen)
 

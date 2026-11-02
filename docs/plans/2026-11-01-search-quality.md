@@ -1,8 +1,14 @@
+---
+status: active
+updated: 2026-11-01
+supersedes: []
+---
+
 # Plan: Suchqualität nach Google-Search-Review (2026-11-01)
 
 **Status:** Umsetzung läuft. Acht Pakete, je ein eigener Git-Worktree.
-**Bezug:** [SEARCH.md](SEARCH.md) · [AUDIT-2026-10-29-KB-MCP.md](AUDIT-2026-10-29-KB-MCP.md) ·
-[PLAN-GERMAN-EXECUTION.md](PLAN-GERMAN-EXECUTION.md) · [../AGENTS.md](../AGENTS.md)
+**Bezug:** [SEARCH.md](../SEARCH.md) · [AUDIT-2026-10-29-KB-MCP.md](../archive/reports/2026-10-29-mcp-audit.md) ·
+[PLAN-GERMAN-EXECUTION.md](2026-10-31-german-execution.md) · [../AGENTS.md](../../AGENTS.md)
 **Methode:** Code- und Doku-Review. Keine neuen Messläufe in diesem Plan; alle Zahlen
 stammen aus dem Repository. Wo eine Zahl fehlt, steht „nicht gemessen“, nicht „geschätzt“.
 
@@ -13,11 +19,11 @@ MMR, fixiertes Evidence-Fenster, testverankerte Invarianten. Die größten Lück
 nicht im Ranking, sondern in drei Stellen:
 
 1. **Default-Pfad ohne Produkt-Scope.** Der MCP-Default ruft `kb_search` ohne `product`
-   ([SEARCH.md](SEARCH.md), Abschnitt „Gefiltert vs. ungefiltert“). Dieselben Fragen
+   ([SEARCH.md](../SEARCH.md), Abschnitt „Gefiltert vs. ungefiltert“). Dieselben Fragen
    verlieren ungescoped 15–25 MRR-Punkte; produktgebundene Glossar-Aliase und
    Canonical Rules feuern gar nicht (`QueryExpander.java`).
 2. **Answerability-Präzision.** `mixed` liegt bei FPR 15,3 % / TPR 91,3 %
-   ([SEARCH.md](SEARCH.md), „Mixed-Gate“). Für einen LLM-Client ist das die
+   ([SEARCH.md](../SEARCH.md), „Mixed-Gate“). Für einen LLM-Client ist das die
    Halluzinationsquelle: ~1 von 6,5 Off-Corpus-Fragen gilt als beantwortbar.
 3. **Messung endet am Abschnitt.** Das Eval prüft eine Gold-Sektion; nDCG ist dort
    mathematisch MRR (`RetrievalMetrics.java`). Es gibt keine Metrik für „die Passage
@@ -47,7 +53,7 @@ Daraus folgen acht Pakete. Reihenfolge = erwarteter Nutzen, nicht Aufwand.
 dieses Produkt automatisch gesetzt. Kein stilles Raten bei Mehrdeutigkeit.
 
 **Befund:** Ungescpot verliert Spring MRR 0,902 → 0,651, Spring Batch 0,854 → 0,675
-([SEARCH.md](SEARCH.md)). `ZeroHitDiagnosis.suggestedProduct` erkennt Produkte bereits,
+([SEARCH.md](../SEARCH.md)). `ZeroHitDiagnosis.suggestedProduct` erkennt Produkte bereits,
 nutzt das Ergebnis aber nur im Zero-Hit-Text.
 
 **Umsetzung:**
@@ -86,7 +92,7 @@ Mehrdeutigkeits-Sperre und späterer `--kb.eval.ignore-product=true`-Vergleich.
 **Ziel:** Eine Frage, die Produkt P nennt, darf nicht durch einen Treffer aus Produkt Q
 `answerable=true` werden.
 
-**Befund:** `mixed` FPR 15,3 % ([SEARCH.md](SEARCH.md)). Die verbleibenden False
+**Befund:** `mixed` FPR 15,3 % ([SEARCH.md](../SEARCH.md)). Die verbleibenden False
 Positives sind lexikalische Near-Misses; ein Produkt-Prior fehlt.
 
 **Umsetzung:**
@@ -164,7 +170,7 @@ Korpus-Update.
 **Befund:** CI führt nur `mvn test` aus (`.gitea/workflows/build-and-push.yml`). Eval
 ist manuell. `scripts/reload-and-eval.sh` läuft IBM, Spring, Spring Batch, Chunking —
 **nicht** `questions-de-freeform.yaml`. Ein stiller Rang-Kipp nach Korpusänderung ist
-dokumentiert (`cics-abend-handling`, [SEARCH.md](SEARCH.md)).
+dokumentiert (`cics-abend-handling`, [SEARCH.md](../SEARCH.md)).
 
 **Umsetzung:**
 - `scripts/eval-gate.sh <run-dir> [baseline-dir]`: vergleicht je Set
@@ -268,10 +274,10 @@ blind zu ändern.
 
 **Befund:** COBOL verliert, weil Gold und Top-1 in Language Reference vs. Programming
 Guide liegen; der Heading-Rerank wirkt nur innerhalb eines Dokuments
-([SEARCH.md](SEARCH.md), „Grenzen“). COBOL-nDCG im Rerank-Experiment: 0,803.
+([SEARCH.md](../SEARCH.md), „Grenzen“). COBOL-nDCG im Rerank-Experiment: 0,803.
 
 **Umsetzung:**
-- Design-Dokument `docs/PLAN-DOC-AUTHORITY.md`: Quellen, Signale, Grenzen, Messplan.
+- Design-Dokument `docs/plans/2026-11-01-doc-authority.md`: Quellen, Signale, Grenzen, Messplan.
 - Neues Flag `kb.search.doc-authority-boost` (Default `0.0` = aus).
 - Neue Klasse `index/DocumentAuthority`: Titel-Heuristik
   `language reference`/`reference` = 1,0, `programming guide`/`guide` = 0,8,
@@ -482,7 +488,7 @@ unter `src/main/resources/eval/questions-cross-product.yaml`.
 Persona-B (Modell) 0,606; A-vs-B **kappa 0,828**. Final adjudiziert:
 **59/99 = 0,596**, Spring Boot **5/9 = 0,556**. Der LLM-Pass überschätzt
 (A-vs-LLM kappa 0,535); B ist ein Modell, kein Mensch. Details:
-[REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md).
+[REVIEW-2026-11-01-SPRING-CORPUS.md](../archive/reviews/2026-11-01-spring-corpus.md).
 
 **Ohne messbaren Qualitätsgewinn:** W5 (Snippet-Fallback, nur Robustheit),
 W6 (Hot-Reload, Betrieb), W3 (Report-Werkzeug, `pi-sample.csv` hat 0 Labels),

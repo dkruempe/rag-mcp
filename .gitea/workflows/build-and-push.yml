@@ -25,6 +25,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check docs structure
+        run: scripts/check-docs.sh
+
       - name: Set up Maven
         shell: bash
         run: |

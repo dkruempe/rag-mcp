@@ -1,14 +1,20 @@
+---
+status: archived
+updated: 2026-10-26
+supersedes: []
+---
+
 # Qualitätsbericht: Gold-Hygiene und Korpus-Duplikate
 
 > **Historischer Stand – vor Parser-Fix/Re-Ingest.** Alle Zahlen in diesem Bericht
 > beziehen sich auf den **alten Index mit 27 617 Chunks** (146/160, 0,913/0,802).
 > Sie bleiben als Vorher-Stand gültig, sind aber **nicht** die aktuelle Baseline und
 > dürfen nicht direkt mit späteren Läufen verglichen werden.
-> **Aktuelle Baseline:** [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
+> **Aktuelle Baseline:** [PDF-QUALITY.md §10.4](../../PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
 > (27 497 Chunks, 159/160, 0,994/0,870).
 
 **Stand:** 2026-10-25
-**Bezug:** [PLATFORM-PLAN.md](PLATFORM-PLAN.md) · [PDF-QUALITY.md](PDF-QUALITY.md) · [SEARCH.md](SEARCH.md)
+**Bezug:** [PLATFORM-PLAN.md](../plans/2026-10-25-platform.md) · [PDF-QUALITY.md](../../PDF-QUALITY.md) · [SEARCH.md](../../SEARCH.md)
 **Status:** umgesetzt (Commit `6986619`); nur Gold-Labels, keine Frage, kein Index und keine Gewichte geändert
 **Basis:** IBM 160, Hybrid, Top-10, damalige Derby-DB (27 617 Chunks, Stand vor Parser-Fix/Re-Ingest)
 

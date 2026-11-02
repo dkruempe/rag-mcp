@@ -1,11 +1,17 @@
+---
+status: archived
+updated: 2026-11-01
+supersedes: []
+---
+
 # Review — Chunking der SQL-Code-Kataloge, 2026-11-01
 
 **Scope:** `ingest/parse` (`PdfLayoutExtractor`, `PdfDocumentParser`,
 `PdfOutlineParser`) + `ingest/chunk` (`StructureAwareChunker`) am Beispiel von
 Doc 113, *Db2 12 for z/OS: Codes*.
-**Bezug:** [ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md) ·
-[CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) ·
-[REVIEW-2026-10-31-PDF-EXTRACTION.md](REVIEW-2026-10-31-PDF-EXTRACTION.md).
+**Bezug:** [ARCHITECTURE.md](../../ARCHITECTURE.md) · [SEARCH.md](../../SEARCH.md) ·
+[CHUNKING-PHASE2.md](../plans/2026-10-25-chunking-phase2.md) ·
+[REVIEW-2026-10-31-PDF-EXTRACTION.md](2026-10-31-pdf-extraction.md).
 **Status:** Fix umgesetzt und committet (2026-11-01); diese Doku ist am
 2026-11-01 an den Ist-Stand angepasst. Die Review-Befunde bleiben als Befunde
 stehen — umgesetzte und offene Punkte sind je Abschnitt markiert. P1 ist

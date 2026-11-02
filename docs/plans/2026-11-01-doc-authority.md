@@ -1,7 +1,13 @@
+---
+status: active
+updated: 2026-11-01
+supersedes: []
+---
+
 # Plan: Dokument-Autorität (W7)
 
 **Status:** Design + Flag umgesetzt, Default aus.
-**Bezug:** [PLAN-SEARCH-QUALITY-2026-11-01.md](PLAN-SEARCH-QUALITY-2026-11-01.md) · [SEARCH.md](SEARCH.md) · [../AGENTS.md](../AGENTS.md)
+**Bezug:** [PLAN-SEARCH-QUALITY-2026-11-01.md](2026-11-01-search-quality.md) · [SEARCH.md](../SEARCH.md) · [../AGENTS.md](../../AGENTS.md)
 **Methode:** Design und Code. Keine neuen Messläufe in diesem Dokument; die
 Stufen sind eine Hypothese.
 
@@ -11,13 +17,13 @@ COBOL verliert Fragen, weil Gold und Top-1 in verschiedenen Handbüchern
 liegen: die Language Reference ist die normative Stelle, der Top-1 kommt oft aus
 dem Programming Guide. Der Heading-Rerank kann das nicht reparieren, weil er
 Sektionen **innerhalb** eines Dokuments vergleicht (Heading-Token und
-Heading-Vektor sind pro Dokument normalisiert, siehe [SEARCH.md](SEARCH.md),
+Heading-Vektor sind pro Dokument normalisiert, siehe [SEARCH.md](../SEARCH.md),
 „Fusion und Reranking"). Der Korpus enthält für dieselbe Frage mehrere
 legitime, near-duplicate Handbücher; RRF sieht nur Ränge und damit keinen
 Unterschied zwischen „Reference" und „Guide".
 
 Belegte Größenordnung aus dem Rerank-Experiment: COBOL-nDCG 0,803
-([PLAN-SEARCH-QUALITY-2026-11-01.md](PLAN-SEARCH-QUALITY-2026-11-01.md),
+([PLAN-SEARCH-QUALITY-2026-11-01.md](2026-11-01-search-quality.md),
 W7). Es ist keine Aussage darüber, wie viel ein Titel-Prior bringt.
 
 ## Signale

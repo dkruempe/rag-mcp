@@ -1,6 +1,12 @@
+---
+status: archived
+updated: 2026-11-01
+supersedes: []
+---
+
 # Review: Spring-MRR-Einbruch und Korpuswachstum (2026-11-01)
 
-**Bezug:** [SEARCH.md](SEARCH.md) · [PLAN-SEARCH-QUALITY-2026-11-01.md](PLAN-SEARCH-QUALITY-2026-11-01.md)
+**Bezug:** [SEARCH.md](../../SEARCH.md) · [PLAN-SEARCH-QUALITY-2026-11-01.md](../../plans/2026-11-01-search-quality.md)
 **Frage:** Warum steht Spring im aktuellen Lauf bei MRR 0,795, in der Doku aber bei 0,902?
 **Antwort:** Der Korpus ist gewachsen (178 → 207 Dokumente). Der Code ist auf demselben
 Index nachweislich neutral. Ein Teil des Abfalls ist Gold-Abdeckung, ein Teil ein echter

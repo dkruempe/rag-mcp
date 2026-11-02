@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Regression tests anchored on the real IBM corpus for
- * {@code docs/REVIEW-2026-10-31-PDF-EXTRACTION.md} R4. They were written red
+ * {@code docs/archive/reviews/2026-10-31-pdf-extraction.md} R4. They were written red
  * before the fix and lock the behavior afterwards.
  *
  * <p>Inline footnote markers are set at 7 pt and raised ~3.3-4.0 pt above a

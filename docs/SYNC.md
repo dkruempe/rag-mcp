@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-10-26
+supersedes: []
+---
+
 # Dev → Prod Sync
 
 Ziel: den in der Entwicklung aktualisierten Korpus kontrolliert nach `kb.intern`

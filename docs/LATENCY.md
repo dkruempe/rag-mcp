@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-10-28
+supersedes: []
+---
+
 # Latenzmessung
 
 ## Aktueller Stand 2026-10-28

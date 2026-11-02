@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-11-01
+supersedes: []
+---
+
 # Annotation guide: answerability
 
 One question, one bit:

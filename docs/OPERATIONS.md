@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-10-31
+supersedes: []
+---
+
 # Betrieb
 
 Kurz-Runbook für die lokale Wissensbibliothek. Maßgeblich sind `application.yml` und der
@@ -9,7 +15,7 @@ Code; das Zielbild steht in [PLAN.md](../PLAN.md) §11. Alle Pfade beziehen sich
 - [ARCHITECTURE.md](ARCHITECTURE.md) – Komponenten und DB/Lucene-Konsistenz
 - [USAGE.md](USAGE.md) – Modi und Troubleshooting
 - [DOCKER.md](DOCKER.md) – Container, Volume-Backup, Healthcheck
-- [H2-SPIKE.md](H2-SPIKE.md) – H2-Entscheidung und offene Punkte
+- [H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md) – H2-Entscheidung und offene Punkte
 - [SEARCH.md](SEARCH.md) – Evaluation und Tuning
 
 ## Grundregeln

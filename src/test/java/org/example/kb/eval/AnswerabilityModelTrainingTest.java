@@ -19,7 +19,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * Opt-in training run against the live index. Collects positives from the IBM
  * gold set (hit@10 subset) and negatives from the probe file, fits the
  * calibrated gate, writes the serialised model and prints the out-of-fold
- * audit that is recorded in {@code docs/AUDIT-2026-10-29-KB-MCP.md}.
+ * audit that is recorded in {@code docs/archive/reports/2026-10-29-mcp-audit.md}.
  *
  * <pre>
  * KB_HOME=/path/to/data mvn -Dtest=AnswerabilityModelTrainingTest \

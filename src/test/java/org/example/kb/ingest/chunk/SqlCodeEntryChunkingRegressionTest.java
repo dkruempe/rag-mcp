@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Timeout;
 
 /**
  * Regression test for the SQL-code catalogue of the Db2 z/OS codes book. See
- * {@code docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md}.
+ * {@code docs/archive/reviews/2026-11-01-chunking-sqlcode.md}.
  *
  * <p>The catalogue prints each entry as a bold title ({@code -917 BIND PACKAGE
  * FAILED}) followed by its body. The test protects the invariant that failed

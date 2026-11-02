@@ -1,8 +1,14 @@
+---
+status: archived
+updated: 2026-10-26
+supersedes: []
+---
+
 # Usability-Roadmap
 
 **Stand:** 2026-10-25
-**Bezug:** [PLAN.md](../PLAN.md), [README.md](../README.md)
-**Status:** P0–P3, read-only Website (Q3.1–Q3.3) und Admin-UI (Phase 0–2 plus Phase-3-Kern) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Packaging (`jpackage`) offen. Details und bewusste Grenzen: [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md).
+**Bezug:** [PLAN.md](../../../PLAN.md), [README.md](../../../README.md)
+**Status:** P0–P3, read-only Website (Q3.1–Q3.3) und Admin-UI (Phase 0–2 plus Phase-3-Kern) umgesetzt; P4-Rest (Modell-Manager, Leitplanken) und P5-Packaging (`jpackage`) offen. Details und bewusste Grenzen: [ADMIN-UI-PLAN.md](2026-10-26-admin-ui.md).
 
 ## Leitprinzip
 

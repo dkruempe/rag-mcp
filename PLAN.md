@@ -2,7 +2,7 @@
 
 **Version:** 2.2 · **Datum:** 2026-10-25 · **Status:** umgesetzt (Welle 0–3, Qualitätsrunden 1–4, Usability Q3.1–Q3.3, Chunking/Parser Phase 1/2, Plattform-/Qualitätsrunde, Parser-Folgefix); MRR-Ziel 0,70 mit e5-base und Produktankern übertroffen (**0,870** nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes, 0,745 nach Layout); Website als read-only Shell mit lokalem CSS/JS; Chunk-Seitenbereiche aktiv (Schema v3, admin_job), **Multi-Heading-Split aktiv**; **H2 2.3.232 optional** (Derby Default), **Docker/Gitea** und Laufzeit-Ingestion über `kb_ingest`; 438 Tests, 0 Fehler; Restpunkte in Anhang A/F/G/H/I/J
 **Arbeitstitel:** `kb` (Knowledge Base)
-**Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/DOCKER.md](docs/DOCKER.md) · [docs/H2-SPIKE.md](docs/H2-SPIKE.md) · [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) · [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) · [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25) · [Anhang I](#anhang-i-chunkingparser-phase-2-2026-10-25) · [Anhang J](#anhang-j-plattform--und-qualitätsrunde-2026-10-25)
+**Bezug:** [README.md](README.md) · [docs/README.md](docs/README.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/USAGE.md](docs/USAGE.md) · [docs/SEARCH.md](docs/SEARCH.md) · [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) · [docs/SOURCES.md](docs/SOURCES.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) · [docs/DOCKER.md](docs/DOCKER.md) · [docs/decisions/2026-10-25-h2-vs-sqlite.md](docs/decisions/2026-10-25-h2-vs-sqlite.md) · [docs/archive/reports/2026-10-25-quality-report.md](docs/archive/reports/2026-10-25-quality-report.md) · [docs/archive/plans/2026-10-25-platform.md](docs/archive/plans/2026-10-25-platform.md) · [docs/archive/plans/2026-10-25-usability-roadmap.md](docs/archive/plans/2026-10-25-usability-roadmap.md) · [Anhang H](#anhang-h-chunking-und-website-2026-10-25) · [Anhang I](#anhang-i-chunkingparser-phase-2-2026-10-25) · [Anhang J](#anhang-j-plattform--und-qualitätsrunde-2026-10-25)
 
 > **Lesart.** Der Plan beschreibt das Zielbild. Wo der aktuelle Code davon abweicht, steht
 > das ausdrücklich als **Ist-Stand** oder **offen** daneben. Anhang A listet alle bekannten
@@ -147,7 +147,7 @@ Derby-URLs, `BackupService` nutzt H2 `BACKUP TO`. **Die Ein-JVM-Regel bleibt fü
 bestehen:** H2 `AUTO_SERVER=TRUE` erlaubt mehrere DB-Prozesse, aber es gibt weiterhin nur
 einen `IndexWriter` pro Index; der Instanz-Lock schützt das `KB_HOME`. Kein
 Derby→H2-Datenimport, H2 braucht ein frisches Home und läuft derzeit ohne
-Benutzer/Passwort. Details: [docs/H2-SPIKE.md](docs/H2-SPIKE.md).
+Benutzer/Passwort. Details: [docs/decisions/2026-10-25-h2-vs-sqlite.md](docs/decisions/2026-10-25-h2-vs-sqlite.md).
 
 ### ADR-3: Offizielles MCP Java SDK statt Spring-AI-Starter
 
@@ -1476,7 +1476,7 @@ die Datei. `kb.db.page-cache-pages` existiert nicht als Property: Der Page-Cache
 Batch `schema-h2.sql`, das Anwendungsschema `schema.sql` ist geteilt. `KbRuntime` setzt
 Derby-Systemproperties nur bei Derby-URLs, `BackupService` nutzt H2 `BACKUP TO`. Keine
 automatische Datenmigration, H2 braucht ein frisches `KB_HOME`; Benutzer/Passwort sind
-derzeit leer. Details: [docs/H2-SPIKE.md](docs/H2-SPIKE.md).
+derzeit leer. Details: [docs/decisions/2026-10-25-h2-vs-sqlite.md](docs/decisions/2026-10-25-h2-vs-sqlite.md).
 
 JVM-Start (Werte aus `KbRuntime`, nicht zwingend als `-D` nötig):
 ```
@@ -1543,18 +1543,11 @@ existieren nur als Konzept oder sind in andere Klassen eingebettet.
 
 ### Dokumentationsstruktur
 
-| Datei | Inhalt |
-|---|---|
-| `README.md` | Einstieg, Wofür/Wie/Architektur in Kurzform, Verzweigung in die docs |
-| `docs/README.md` | Doku-Hub, Lesepfade, Begriffe |
-| `docs/USAGE.md` | Wofür, Schnellstart, Quellen, Modi, UI, MCP, Troubleshooting |
-| `docs/ARCHITECTURE.md` | Systembild, Komponenten, Datenfluss, Datenmodell, ADRs |
-| `docs/SOURCES.md` | Connectoren, Konfiguration, Änderungserkennung, Lizenzen |
-| `docs/SEARCH.md` | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning |
-| `docs/DEVELOPMENT.md` | Build, Tests, Projektstruktur, Erweiterung, Debugging |
-| `docs/OPERATIONS.md` | Backup/Restore, Rebuild, Logs, Health |
-| `docs/USABILITY-ROADMAP.md` | Umgesetzte/offene Usability-Arbeit |
-| `PLAN.md` | Zielbild, ADRs, Datenmodell, Qualitätsrunden, Risiken |
+Lebende Referenz liegt flach in `docs/`, datierte Arbeit in `docs/plans/`,
+`docs/decisions/` und `docs/archive/`. Maßgeblich ist der Hub
+[docs/README.md](docs/README.md) zusammen mit den Regeln in
+[AGENTS.md](AGENTS.md#dokumentation). Die frühere Tabelle an dieser Stelle war
+dreifach redundant und ist entfernt.
 
 ### Datenverzeichnis
 
@@ -1789,7 +1782,7 @@ PDF-Parser zweimal bauen.
 2. **Datenbank:** Derby ist Default; H2 2.3.232 ist optional implementiert
    (`KB_DB_URL`, `AUTO_SERVER=TRUE`) und getestet. Offen: keine Derby→H2-Datenmigration,
    leere H2-Zugangsdaten, kein H2-Restore-Drill; Lucene bleibt Single-Writer, der
-   Instanz-Lock bleibt. Details: [docs/H2-SPIKE.md](docs/H2-SPIKE.md).
+   Instanz-Lock bleibt. Details: [docs/decisions/2026-10-25-h2-vs-sqlite.md](docs/decisions/2026-10-25-h2-vs-sqlite.md).
 3. **IBM-Zugang:** Liegt eine IBMid mit EULA-Zustimmung für Documentation Offline vor? Sonst
    Scope auf Redbooks reduzieren.
 4. **Confluence-Variante:** Data Center/Server (PAT, REST v1, `start`/`limit`) ist implementiert.
@@ -1826,7 +1819,7 @@ PDF-Parser zweimal bauen.
 ## 16. Usability-Roadmap
 
 Die detaillierte Usability-Planung liegt in
-[docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md). Sie ergänzt diesen Plan, ersetzt ihn
+[docs/archive/plans/2026-10-25-usability-roadmap.md](docs/archive/plans/2026-10-25-usability-roadmap.md). Sie ergänzt diesen Plan, ersetzt ihn
 nicht.
 
 **Leitprinzip:** Erst Wahrheit und Selbsterklärung, dann Oberfläche. Jede Funktion soll
@@ -1962,14 +1955,14 @@ Die Tabelle ist die verbindliche Abweichungsliste. „Plan“ meint das Zielbild
 | A9 | Confluence | REST v2, Cursor, `version.number` | REST v1, `start`/`limit`, voller ID-Sweep | P4: v2/Cursor oder bewusst bei v1 bleiben |
 | A10 | Spring-Docs | Nav-Datei als Reihenfolge, Sitemap-Fallback | JGit-Clone; Nav-Datei im Docs-/Repo-Root ordnet Kandidaten, Pfad-Sortierung bleibt Fallback | P2/P4: Nav-Parser umgesetzt (Q1.3); Sitemap-Fallback offen |
 | A11 | IBM | Offline-Import/EULA, automatische Sitemap | Sitemap wird bei leerem `configJson.sitemap` aus `baseUri` (`/docs/{lang}/{lib}/…` → `/docs/{lang}/{lib}/0/sitemap.xml`) abgeleitet; nur HTML | P3: Import-Werkzeug + Dokumentation offen |
-| A12 | Suche | MMR (λ=0.9), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default **0,9**; Jaccard auf Body-Token, Doc-Cap 2 bzw. produktbezogen 4 für IBM); keyword/vector ohne MMR, aber mit demselben produktbezogenen Doc-Cap; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts (englische und deutsche Stoppwörter), englisch gestemmter Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND; **seit 2026-10-25** zusätzlich IBM-only Heading-Vektor-Rerank (`kb.search.heading-vector-boost`, Default **3,0**; Heading-Vektoren im Embedding-Cache mit Suffix `#heading`, als StoredField in Lucene), **e5-base 768 dim** als Default-Embedding sowie Produktanker in `LuceneQueryFactory` (COBOL-Statements → Language Reference, Db2 SQL-Statements → SQL Reference, Db2-CLP-Kommandos → Command Reference, z/OS-Facility-Begriffe → passende Headings) und der **PDF-Multi-Heading-Split** (`kb.ingest.pdf-layout=true`) | 10-Fragen-Dev-Set 1,000/1,000 (unverändert); **160-Fragen-Gold-Set nach Gold-Hygiene** Recall **0,913** / MRR **0,802**, p95 137 ms (strikte Substring-Prüfung: 0,888/0,786). Layout-Messung davor: 0,881/0,745 (strict 0,856/0,728). Kategorien: identifier 0,958/0,934, en-natural 0,902/0,728, de-paraphrase 0,867/0,795. Spring 1,000/**0,903** (Tradeoff gegenüber 0,933 mit e5-small, Anhang F). Verbleibende Misses sind Retrieval-/Chunking-Fälle, keine Gold-Fehler; 0 Fragen entfernt. COBOL bleibt schwach, weil Gold und Top-1 oft in verschiedenen Handbüchern liegen. MRR-Optionen und Messwerte: §7.5, Anhang F/I/J, [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md). |
+| A12 | Suche | MMR (λ=0.9), `license_tag`-Filter, NFKC | MMR im Hybrid-Modus umgesetzt (`kb.search.mmr-lambda`, Default **0,9**; Jaccard auf Body-Token, Doc-Cap 2 bzw. produktbezogen 4 für IBM); keyword/vector ohne MMR, aber mit demselben produktbezogenen Doc-Cap; `license_tag`-Filter und NFKC umgesetzt; `kb_search` liefert Query-Transparenz und Zero-Hit-Diagnose; für IBM-PDFs OR-Semantik, technische Phrase-Boosts (englische und deutsche Stoppwörter), englisch gestemmter Heading-Token-Rerank, Identifier-Fallback, Db2-SQLCODE-Lexikon und CICS-Kommando-Boost; Spring bleibt AND; **seit 2026-10-25** zusätzlich IBM-only Heading-Vektor-Rerank (`kb.search.heading-vector-boost`, Default **3,0**; Heading-Vektoren im Embedding-Cache mit Suffix `#heading`, als StoredField in Lucene), **e5-base 768 dim** als Default-Embedding sowie Produktanker in `LuceneQueryFactory` (COBOL-Statements → Language Reference, Db2 SQL-Statements → SQL Reference, Db2-CLP-Kommandos → Command Reference, z/OS-Facility-Begriffe → passende Headings) und der **PDF-Multi-Heading-Split** (`kb.ingest.pdf-layout=true`) | 10-Fragen-Dev-Set 1,000/1,000 (unverändert); **160-Fragen-Gold-Set nach Gold-Hygiene** Recall **0,913** / MRR **0,802**, p95 137 ms (strikte Substring-Prüfung: 0,888/0,786). Layout-Messung davor: 0,881/0,745 (strict 0,856/0,728). Kategorien: identifier 0,958/0,934, en-natural 0,902/0,728, de-paraphrase 0,867/0,795. Spring 1,000/**0,903** (Tradeoff gegenüber 0,933 mit e5-small, Anhang F). Verbleibende Misses sind Retrieval-/Chunking-Fälle, keine Gold-Fehler; 0 Fragen entfernt. COBOL bleibt schwach, weil Gold und Top-1 oft in verschiedenen Handbüchern liegen. MRR-Optionen und Messwerte: §7.5, Anhang F/I/J, [docs/archive/reports/2026-10-25-quality-report.md](docs/archive/reports/2026-10-25-quality-report.md). |
 | A13 | Performance | Caffeine, AppCDS, Heap ≤ 3 GB | nicht vorhanden, Heap-Empfehlung 3 GB; Eval trennt Warmup von Messung; Serve lädt das ONNX-Modell beim Start blockierend (`@PostConstruct`, `kb.embedding.warmup`), der Webserver nimmt erst danach Requests an | Warm p95: IBM 160-Fragen 130 ms, Spring 133 ms; Startup mit Modell ~10 s, dafür erster Call ohne Modelllast. |
 | A14 | Health | `derby_rev >= MAX(rev)` + Chunk-Vergleich | entspricht; `DEGRADED` bei `index_lag`, `DOWN` bei nicht erreichbarem Store; Details enthalten `failed_documents` (`DocumentStatus.FAILED`) und `unresolved_skipped_items`; sind sie > 0, wird `DEGRADED` mit Retry-Hinweis gemeldet, bei zusätzlichem Index-Lag nennt `next_step` beide Schritte | Usability-Fix §16 umgesetzt; `kb status`, `kb_health` und Statusseite teilen dieselbe Sicht |
 | A15 | Betrieb | kein Scheduler, Backup nur bei gestopptem Daemon | entspricht; zusätzlich `scripts/kb-backup.sh`, `scripts/kb-verify-restore.sh` (Derby-Restore-Drill mit Temp-Home), `docs/OPERATIONS.md`, rollierende Logs (7 Tage/100 MB), Micrometer-Metriken für Suche, Ingest und Index-Catch-up, Docker/Compose und Gitea-Workflow. H2-Backup über `BACKUP TO` (`kb.zip`), H2-Restore-Drill offen | P4/P6; Restore-Drill monatlich, H2-Drill und lokaler Docker-Build offen |
 | A16 | Modi | `serve`, `batch`, `rebuild-index`, `backup`, `eval`, `stdio`, `status`, `doctor`, `retry-failed`, `init`, `connect`, `probe`, `preflight`, `preview` | entspricht; `init`/`connect`/`probe` laufen vor Spring ohne Derby/Lock (probe auch bei laufendem `serve`); `preflight`/`preview` sind read-only; unbekannte Modi und `stdio` ohne stdio-Transport enden mit Exit 2 | §3/§9/§11/README dokumentiert; read-only UI: `/`, `/status`, `/dashboard`, `/search`, `/document/{id}` |
 | A17 | Citation | `[doc_id:Lx-Ly]` | `[10422:L42-L58]` | Beispiel in §8.2 angeglichen |
 | A18 | Versionen | PDFBox 3.0.8, jsoup 1.23.2, kein Sandbox/Caffeine | entspricht | Keine Abweichung |
-| A19 | Datenbank | Derby ist Default; H2 nur dokumentierter Ausweg | H2 2.3.232 optional implementiert (`KB_DB_URL`/`--kb.db.url`, `AUTO_SERVER=TRUE`); `DatabaseBootstrap` wählt `schema-h2.sql`, `KbRuntime` setzt Derby-Properties nur bei Derby, `BackupService` nutzt `BACKUP TO`; portable Seeds; keine Datenmigration, leere H2-Zugangsdaten, kein H2-Restore-Drill | Anhang J, [docs/H2-SPIKE.md](docs/H2-SPIKE.md); Lucene bleibt Single-Writer |
+| A19 | Datenbank | Derby ist Default; H2 nur dokumentierter Ausweg | H2 2.3.232 optional implementiert (`KB_DB_URL`/`--kb.db.url`, `AUTO_SERVER=TRUE`); `DatabaseBootstrap` wählt `schema-h2.sql`, `KbRuntime` setzt Derby-Properties nur bei Derby, `BackupService` nutzt `BACKUP TO`; portable Seeds; keine Datenmigration, leere H2-Zugangsdaten, kein H2-Restore-Drill | Anhang J, [docs/decisions/2026-10-25-h2-vs-sqlite.md](docs/decisions/2026-10-25-h2-vs-sqlite.md); Lucene bleibt Single-Writer |
 | A20 | Deployment | nur lokaler JVM-Betrieb | Multi-Stage-`Dockerfile` (non-root UID 10001, `/data`, Port 8080, Healthcheck), Compose mit H2-Default und Loopback, Gitea-Workflow mit optionalem Registry-Push | Anhang J, [docs/DOCKER.md](docs/DOCKER.md); lokaler Docker-Build mangels `docker.sock`-Recht offen |
 
 ## Anhang B: Änderungen in Version 1.1
@@ -2293,7 +2286,7 @@ vollständiges IBM-Re-Embedding. **In Phase 2 umgesetzt und gemessen: siehe Anha
 
 ## Anhang I: Chunking/Parser Phase 2 (2026-10-25)
 
-**Ziel.** Drei Pakete aus [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md): WP1
+**Ziel.** Drei Pakete aus [docs/archive/plans/2026-10-25-chunking-phase2.md](docs/archive/plans/2026-10-25-chunking-phase2.md): WP1
 Chunk-Seitenbereiche ohne Re-Embedding, WP2 Layout-Blöcke mit Abschnittssplit, WP3
 strukturbewusstes Chunking mit Budget 350/500. Der erste WP2-Versuch (Single-Heading-Split)
 wurde keyword geprüft; der erfolgreiche Multi-Heading-Split danach hybrid auf dem
@@ -2422,7 +2415,7 @@ Der vorherige Doku-Stand ist `3bda58b`.
 - 14 verbleibende Misses haben einen existierenden Abschnitt in der DB; zwei betreffen
   leere Spezialabschnitte (`cics-return-immediate`, `db2-cfg-applheapsz`) und sind
   Chunking-/Retrieval-Baustellen, keine Gold-Fehler. Details:
-  [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md).
+  [docs/archive/reports/2026-10-25-quality-report.md](docs/archive/reports/2026-10-25-quality-report.md).
 
 ### J2 — H2/SQLite-Entscheidung
 
@@ -2439,7 +2432,7 @@ Der vorherige Doku-Stand ist `3bda58b`.
   selben JVM.
 - **SQLite verworfen:** kein Spring-Batch-Schema, schwächere Parallelität, Typ-/CLOB-Risiken.
 - Tests: H2-Schema/Bootstrap/Store/Batch-Smoke; Gesamtlauf **334 Tests, 0 Fehler**.
-  Details: [docs/H2-SPIKE.md](docs/H2-SPIKE.md).
+  Details: [docs/decisions/2026-10-25-h2-vs-sqlite.md](docs/decisions/2026-10-25-h2-vs-sqlite.md).
 
 ### J3 — Docker und Gitea
 

@@ -1,11 +1,17 @@
+---
+status: archived
+updated: 2026-11-01
+supersedes: []
+---
+
 # Review Runde 2 — SQL-Code-Chunking nach dem Fix, 2026-11-01
 
 **Scope:** Verifikation des Fixes `a573b8e` (Parser/Chunker) und `ceff266`
 (Doku/Eval) gegen den neu ingestierten lokalen Index, plus Nachtrag F2
 (Keyword-Liste `-457`). Kein Produktionscode geändert; diese Runde ergänzt
 Doku und einen roten Regressionstest (`363b8f0`).
-**Bezug:** [REVIEW-2026-11-01-CHUNKING-SQLCODE.md](REVIEW-2026-11-01-CHUNKING-SQLCODE.md) ·
-[ARCHITECTURE.md](ARCHITECTURE.md) · [SEARCH.md](SEARCH.md).
+**Bezug:** [REVIEW-2026-11-01-CHUNKING-SQLCODE.md](2026-11-01-chunking-sqlcode.md) ·
+[ARCHITECTURE.md](../../ARCHITECTURE.md) · [SEARCH.md](../../SEARCH.md).
 **Status (Nachtrag 2026-11-01):** F1, F2, C7, C1, C8 und die
 C9-Reachability-Testlücke sind behoben und re-ingested. `mvn test` ist grün
 (1037/0/6), der Index-Audit ist 0/0. C6 bleibt unverändert; das
@@ -165,7 +171,7 @@ Titel, und der Titel-Anker ist nicht mehr der Katalogtitel.
 | F2 | **neu, mittel** | `-457`-Keyword-Liste zerfällt in Prosa + TABLE + Prosa; Tabellen-/Tail-Chunk ohne Eintragsanker (§8). |
 
 **Doku-Hygiene:** Der Status-Absatz der Runde-1-Doku
-(`docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md:9-15`) sagt zuerst „Corpus-Audit
+(`docs/archive/reviews/2026-11-01-chunking-sqlcode.md:9-15`) sagt zuerst „Corpus-Audit
 nach Re-Ingest grün“ und danach „ist gegen den alten Index noch rot
 (532/498) bis zum Re-Ingest“. Der zweite Satz ist überholt und sollte
 gelöscht werden; §9 ist korrekt.

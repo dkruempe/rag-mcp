@@ -1,6 +1,12 @@
+---
+status: active
+updated: 2026-10-29
+supersedes: []
+---
+
 # Plan: Suche/MCP härten (Stand 2026-10-28)
 
-**Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [LATENCY.md](LATENCY.md) · [AGENTS.md](../AGENTS.md)
+**Bezug:** [SEARCH.md](../SEARCH.md) · [ARCHITECTURE.md](../ARCHITECTURE.md) · [LATENCY.md](../LATENCY.md) · [AGENTS.md](../../AGENTS.md)
 **Anlass:** Externe Agenten-Bewertung des MCP-Servers (`kb_search`) auf dem aktuellen `main`
 (4817ab3). Diese Datei prüft die Befunde gegen den Code und leitet die Reihenfolge der
 Arbeit ab.
@@ -301,7 +307,7 @@ die Bodies bereits tokenisiert sind.
    `target/kb.jar` ausrollen/Container neu starten, damit die Änderungen greifen.
 2. **Spring-Pinning anwenden:** `ref` in der Admin-UI auf `v4.0.9`/`v6.0.6` setzen und
    `--kb.mode=batch --kb.source=<name> --kb.full-rescan=true` fahren (Befehle in
-   [SOURCES.md](SOURCES.md)).
+   [SOURCES.md](../SOURCES.md)).
 3. **IBM-Handbücher:** JCL Reference, CICS Messages & Codes, DB2 Utilities und COBOL
    Language Reference liegen nicht im Repo und müssen als PDFs beschafft werden.
 4. **Embedding-Cache:** nach dem Deployment einmal `--kb.mode=doctor` laufen lassen

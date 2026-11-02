@@ -22,24 +22,17 @@ OCR-Pipeline oder Ersatz für ein vollständiges Retrieval-Framework.
 
 ## Dokumentation
 
+Vollständige Landkarte: **[docs/README.md](docs/README.md)**.
+
 | Dokument | Inhalt |
 |---|---|
-| **[docs/README.md](docs/README.md)** | Doku-Hub, Lesepfade, Begriffe |
 | [docs/USAGE.md](docs/USAGE.md) | Wofür, Schnellstart, Quellen, Modi, UI, MCP, Troubleshooting |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene, Datenmodell, ADRs |
-| [docs/SOURCES.md](docs/SOURCES.md) | Git, HTML/PDF, Confluence, IBM Docs/PDFs, Lizenzen |
-| [docs/SEARCH.md](docs/SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. Chunking-Set), Tuning |
-| [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md) | IBM-PDF-Analyse, Multi-Heading-Split, finale Metriken, verworfene Varianten |
-| [docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Multi-Heading-Split, Budget-A/B, Ergebnis |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, Docker/Gitea, neue Connectoren/Parser |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore (Derby/H2), Docker-Volume, Rebuild, Logs, Health, Laufzeit-Ingestion |
-| [docs/DOCKER.md](docs/DOCKER.md) | Image, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen |
-| [docs/SYNC.md](docs/SYNC.md) | Dev→Prod-Sync per Backup-Bundle, Admin-Upload, Offline-Swap, Rollback |
-| [docs/H2-SPIKE.md](docs/H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, offene Migrationspunkte |
-| [docs/PLATFORM-PLAN.md](docs/PLATFORM-PLAN.md) | Arbeitsplan und Status-Snapshot für Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion (historisch) |
-| [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) | Gold-Hygiene und IBM-160-Messung auf dem alten Index (historischer Stand vor Parser-Fix), Korpus-Duplikate |
-| [docs/USABILITY-ROADMAP.md](docs/USABILITY-ROADMAP.md) | Read-only UI, Preflight/Digest, offene Punkte |
-| [PLAN.md](PLAN.md) | Zielbild, ADRs, Datenmodell, Qualitätsrunden, Plattformrunde, Risiken |
+| [docs/SEARCH.md](docs/SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning, Messwerte |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, Tests, Projektstruktur, Erweiterung, Debugging |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/Restore, Rebuild, Logs, Health, Docker |
+| [docs/decisions/](docs/decisions/README.md) · [docs/plans/](docs/plans/README.md) · [docs/archive/](docs/archive/README.md) | Entscheidungen, laufende Arbeit, abgeschlossene Artefakte |
+| [PLAN.md](PLAN.md) | Zielbild und Historie; bei Widerspruch gelten Code und die Referenzdocs |
 
 ## Status
 
@@ -207,7 +200,7 @@ ist ein dokumentierter Tradeoff.
 
 Die **reine Layout-Messung** vor der Gold-Hygiene bleibt **0,881/0,745** (strict
 0,856/0,728); die Gold-Hygiene änderte nur Bewertungslabels, keine Gewichte, keinen Index und
-keine Frage. Details: [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md),
+keine Frage. Details: [docs/archive/reports/2026-10-25-quality-report.md](docs/archive/reports/2026-10-25-quality-report.md),
 [docs/SEARCH.md](docs/SEARCH.md#aktuelle-messwerte-2026-10-25-e5-base--produktanker--multi-heading-split).
 
 Chunking-Phase 2: Seitenbereiche sind aktiv; der **Multi-Heading-Split** ist Default
@@ -215,7 +208,7 @@ Chunking-Phase 2: Seitenbereiche sind aktiv; der **Multi-Heading-Split** ist Def
 den Chunking-MRR von 0,834 auf **0,925**. Der frühere Single-Heading-Split war flach
 (0,911 → 0,910); Budget 500 blieb ohne Gewinn (0,911 → 0,911). Details:
 [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md),
-[docs/CHUNKING-PHASE2.md](docs/CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
+[docs/archive/plans/2026-10-25-chunking-phase2.md](docs/archive/plans/2026-10-25-chunking-phase2.md#8-ergebnis-2026-10-25).
 
 Chunking, Boilerplate-Filter, Layout-Extraktor und die Kategorie-Messwerte:
 [docs/SEARCH.md](docs/SEARCH.md#chunking-und-parser-phase-12).
@@ -304,7 +297,7 @@ kb:
 ein frisches `KB_HOME` (keine Datenmigration) und läuft derzeit ohne Benutzer/Passwort.
 `AUTO_SERVER` hilft nur bei mehreren DB-Prozessen; wegen des einzelnen Lucene-Schreibers
 bleibt es bei einem `serve`-Prozess pro Home. Details:
-[docs/H2-SPIKE.md](docs/H2-SPIKE.md), [docs/DOCKER.md](docs/DOCKER.md).
+[docs/decisions/2026-10-25-h2-vs-sqlite.md](docs/decisions/2026-10-25-h2-vs-sqlite.md), [docs/DOCKER.md](docs/DOCKER.md).
 
 Vollständige Referenz: [PLAN.md §9](PLAN.md#9-konfiguration),
 [docs/SEARCH.md](docs/SEARCH.md).

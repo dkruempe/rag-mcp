@@ -1,6 +1,12 @@
+---
+status: active
+updated: 2026-11-02
+supersedes: []
+---
+
 # Suche und Evaluation
 
-**Bezug:** [Dokumentations-Hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
+**Bezug:** [Dokumentations-Hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
 
 ## Suchmodi
 
@@ -659,7 +665,7 @@ Zitationen werden weiterhin über `doc_id` und Zeilenbereich aufgelöst.
 Die frühere Phase-1-Baseline (IBM 0,825/0,704, Chunking 0,966/0,834) bleibt als
 Vorher-Stand dokumentiert; den Layout-Gewinn brachte der Multi-Heading-Split
 ([PDF-QUALITY.md](PDF-QUALITY.md)), den restlichen Sprung die Gold-Hygiene
-([QUALITY-REPORT.md](QUALITY-REPORT.md)).
+([QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md)).
 
 **Korpus-Duplikate:** 0 Dokumente mit identischem `content_hash`, 0
 dokumentübergreifende `chunk_hash`-Gruppen. Drei Intra-Dokument-Paare liegen in Dokument
@@ -761,7 +767,7 @@ Fettdruck und X-/Y-Position Blöcke vom Typ `HEADING`, `PROSE`, `CODE`, `TABLE`,
 im Db2-Keyword-A/B flach (**0,911 → 0,910**). Der **Multi-Heading-Split** teilt eine Seite
 an jedem Outline-Heading, das auf ihr beginnt; Text davor bleibt beim vorherigen Abschnitt.
 Er ist aktiv und die erfolgreiche Variante. Details:
-[CHUNKING-PHASE2.md](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25),
+[CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md#8-ergebnis-2026-10-25),
 [PDF-QUALITY.md](PDF-QUALITY.md).
 
 #### Phase 2 (2026-10-25)
@@ -965,7 +971,7 @@ Kompromiss.
 
 ## Messinvarianten (2026-10-29)
 
-Audit und Reproduktionen: `docs/AUDIT-2026-10-29-KB-MCP.md`. Diese Eigenschaften
+Audit und Reproduktionen: `docs/archive/reports/2026-10-29-mcp-audit.md`. Diese Eigenschaften
 sind jetzt Test-verankert und dürfen nicht wieder aufgeweicht werden:
 
 1. `total_matches` ist unabhängig von `top_k` und `offset`: fester BM25-Kandidatenpool
@@ -1006,7 +1012,7 @@ v2 FPR 5,0 % / TPR 75,0 %; calibrated (10:1-Kostenschwelle 0,9091)
 FPR 0,7 % / TPR 40,6 %, Brier 0,0768, AUROC 0,9551. Bestpunkt bei FPR ≤ 5 %:
 TPR 80,0 % (Schwelle 0,6375). Ziel bleibt FPR ≤ 5 % bei TPR ≥ 90 %; keine
 Variante erreicht es, deshalb bleibt v1 Default. Details und CV-Tabelle in
-`docs/AUDIT-2026-10-29-KB-MCP.md`.
+`docs/archive/reports/2026-10-29-mcp-audit.md`.
 
 ### Online-Metriken
 
@@ -1020,7 +1026,7 @@ statt einer stillen 0; die strukturierten Felder heißen `zero_hit_rate`, `answe
 
 ## Cross-Encoder IBM: Eingabeformat-Experiment (2026-10-30)
 
-Frage aus `docs/PLAN-ANSWERABILITY-2026-10-30.md` (Phase 4): Wird der vorhandene
+Frage aus `docs/plans/2026-10-30-answerability.md` (Phase 4): Wird der vorhandene
 Cross-Encoder für IBM nutzbar, wenn er statt des langen Chunks ein kompaktes
 Query/Passage-Paar sieht? Gemessen mit `--kb.mode=rerank-eval`
 (`RerankFormatEvaluator`), Modell `mmarco-mMiniLMv2-L12-H384-v1` (vorhanden unter

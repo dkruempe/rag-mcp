@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-10-30
+supersedes: []
+---
+
 # Plan: answerability as a decision problem (2026-10-30)
 
 Status: proposal. The gate exists (v1/v2/calibrated) and is measured on 300
@@ -75,7 +81,7 @@ anything. Do not proceed with a noisy label set.
 - Paired bootstrap over queries for every difference; report CI, not point
   estimates.
 
-Deliverable: `docs/DECISION-ANSWERABILITY.md` with the cost table and the chosen
+Deliverable: `docs/decisions/2026-10-31-answerability.md` with the cost table and the chosen
 default; config change only after that.
 
 Acceptance: the chosen gate beats v1 on expected cost with a CI that excludes 0.

@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-11-02
+supersedes: []
+---
+
 # Suchoptimierung: laufender Loop (ab 2026-11-01)
 
 **Mandat:** Suche kontinuierlich verbessern, neue Lösungen prüfen, messen, verwerfen

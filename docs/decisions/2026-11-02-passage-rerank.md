@@ -1,7 +1,13 @@
+---
+status: proposed
+updated: 2026-11-02
+supersedes: []
+---
+
 # Entscheidung: Passage-Rerank ausliefern? (2026-11-02)
 
-**Bezug:** [REVIEW-2026-11-01-PASSAGE-RERANK.md](REVIEW-2026-11-01-PASSAGE-RERANK.md) ·
-[OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) · [SEARCH.md](SEARCH.md)
+**Bezug:** [REVIEW-2026-11-01-PASSAGE-RERANK.md](../archive/reviews/2026-11-01-passage-rerank.md) ·
+[OPTIMIZATION-LOOP.md](../plans/OPTIMIZATION-LOOP.md) · [SEARCH.md](../SEARCH.md)
 
 ## Kurzfassung
 

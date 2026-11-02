@@ -1,6 +1,12 @@
+---
+status: active
+updated: 2026-10-31
+supersedes: []
+---
+
 # Ausführungsplan Deutsch-Retrieval (2026-10-31)
 
-Konkretisierung von `docs/PLAN-GERMAN.md`. Hardware ist fix: **Intel Xeon
+Konkretisierung von `docs/plans/2026-10-31-german.md`. Hardware ist fix: **Intel Xeon
 E3-1225 v3, 4 Kerne, AVX2/F16C, kein AVX-512, kein VNNI**. Jede Phase hat ein
 Latenz-Gate, nicht nur ein Qualitäts-Gate.
 

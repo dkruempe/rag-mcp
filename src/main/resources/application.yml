@@ -47,7 +47,7 @@ kb:
     # (reference 1.0, guide 0.8, redbook 0.6, other 0.7). The fused score is
     # multiplied by 1 + boost * (level - 0.7); 0.0 (default) leaves the ranking
     # untouched. A hypothesis, not a measured optimum: see
-    # docs/PLAN-DOC-AUTHORITY.md.
+    # docs/plans/2026-11-01-doc-authority.md.
     doc-authority-boost: ${KB_SEARCH_DOC_AUTHORITY_BOOST:0.0}
     # Hybrid only: downrank Antora navigation pages (.../index.adoc) and the
     # generated application-properties appendix. 0.0 disables each penalty.

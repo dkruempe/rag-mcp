@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-11-01
+supersedes: []
+---
+
 # Verwendung
 
 **Bezug:** [README.md](../README.md) · [Dokumentations-Hub](README.md) · [SOURCES.md](SOURCES.md) · [SEARCH.md](SEARCH.md)
@@ -102,7 +108,7 @@ java -jar target/kb.jar --kb.db.url='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
 - `AUTO_SERVER=TRUE` erlaubt mehrere DB-Prozesse, aber **nicht** mehrere Lucene-Writer.
   Es bleibt bei einem `serve`-Prozess pro `KB_HOME`.
 - Backup: H2 nutzt `BACKUP TO` und schreibt `kb.zip`; der Restore-Drill ist für H2 noch
-  offen ([H2-SPIKE.md](H2-SPIKE.md), [OPERATIONS.md](OPERATIONS.md#backup)).
+  offen ([H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md), [OPERATIONS.md](OPERATIONS.md#backup)).
 
 ## Quellen anbinden
 
@@ -268,7 +274,7 @@ strict 0,975/0,856. Die reine Layout-Messung davor bleibt **0,881/0,745**; die 1
 korrigierten Gold-Labels änderten weder Index noch Gewichte, nur die Bewertung.
 Kategorien: identifier 1,000/0,910, en-natural 0,988/0,829, de-paraphrase
 1,000/0,917. Spring 30 bleibt 1,000/0,903. Details: [PDF-QUALITY.md](PDF-QUALITY.md),
-[QUALITY-REPORT.md](QUALITY-REPORT.md), [SEARCH.md](SEARCH.md).
+[QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md), [SEARCH.md](SEARCH.md).
 
 Phase 2 hat die Chunk-Seitenbereiche aktiviert (`S. 1764-1764` in der UI, `pages` in
 `kb_search`) und den **Multi-Heading-Split** als Default (`kb.ingest.pdf-layout=true`):
@@ -276,7 +282,7 @@ IBM 160 0,825/0,704 → **0,881/0,745**, Chunking MRR 0,834 → **0,925**, Sprin
 Parser-Fix und Gruppen-Fixes hoben IBM auf **0,994/0,870**; Chunking-Recall
 blieb 0,966, MRR liegt nach Rangwechseln bei 0,888. Das 500-Token-Budget blieb ohne
 Gewinn (0,911 → 0,911) und ist nicht aktiviert. Details:
-[CHUNKING-PHASE2.md](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25).
+[CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md#8-ergebnis-2026-10-25).
 
 ## Server und Oberfläche
 

@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-10-31
+supersedes: []
+---
+
 # Plan: MCP-Härtung nach Black-Box-Audit (2026-10-31)
 
 Grundlage: externes Audit mit ~50 Aufrufen. Zwei Befunde sind reproduziert und

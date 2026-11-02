@@ -1,0 +1,37 @@
+---
+status: active
+updated: 2026-11-02
+supersedes: []
+---
+
+# Laufende Pläne
+
+Hier steht nur Arbeit, die **offen** ist. Ist ein Plan erledigt, werden offene Reste
+in den Backlog unten übernommen und die Datei nach
+[../archive/plans/](../archive/plans/) verschoben (Status `archived`).
+
+Naming: `YYYY-MM-DD-slug.md`. Ausnahme: `OPTIMIZATION-LOOP.md` ist ein Dauerläufer
+ohne Enddatum.
+
+## Aktiv
+
+| Datei | Ziel | Status | Exit-Kriterium |
+|---|---|---|---|
+| [OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) | Suche messbar verbessern, ohne Default-Regression | Dauerläufer | kein Exit; Nordstern-Metriken in der Datei |
+| [2026-10-28-search-hardening.md](2026-10-28-search-hardening.md) | Suche/MCP nach externer Bewertung härten | offen | Befunde abgearbeitet oder verworfen |
+| [2026-10-29-mcp-trust.md](2026-10-29-mcp-trust.md) | MCP-Vertrauen und Quellen-Scoping (Runde 3) | offen | Pakete A/B umgesetzt oder verworfen |
+| [2026-10-30-answerability.md](2026-10-30-answerability.md) | Answerability als Kostenentscheidung | teilweise entschieden | siehe [../decisions/2026-10-31-answerability.md](../decisions/2026-10-31-answerability.md) |
+| [2026-10-31-german.md](2026-10-31-german.md) | Deutsches Retrieval verbessern | offen | MRR auf freien deutschen Fragen steigt ohne Latenzverlust |
+| [2026-10-31-german-execution.md](2026-10-31-german-execution.md) | Umsetzung des Deutsch-Plans mit Latenz-Gates | offen | Phasen mit Gate erledigt |
+| [2026-10-31-mcp-hardening.md](2026-10-31-mcp-hardening.md) | MCP nach Black-Box-Audit härten | offen | reproduzierte Befunde geschlossen |
+| [2026-11-01-doc-authority.md](2026-11-01-doc-authority.md) | Dokument-Autorität (W7) | Flag umgesetzt, Default aus | Entscheidung Flag an/aus, mit Messung |
+| [2026-11-01-search-quality.md](2026-11-01-search-quality.md) | Suchqualität nach Google-Review, acht Pakete | Umsetzung läuft | alle Pakete gemessen, angenommen oder verworfen |
+
+## Backlog aus archivierten Plänen
+
+| Punkt | Herkunft | Zustand |
+|---|---|---|
+| Usability P4-Rest: Modell-Manager, Leitplanken | [../archive/plans/2026-10-25-usability-roadmap.md](../archive/plans/2026-10-25-usability-roadmap.md) | offen, kein Plan |
+| Usability P5: Packaging via `jpackage` | ebenda | offen, kein Plan |
+| Gitea-Registry-Push verifizieren | [../archive/plans/2026-10-25-platform.md](../archive/plans/2026-10-25-platform.md) | Workflow existiert, Push ungetestet |
+| Admin-UI optional: OIDC/Reverse-Proxy, Management-Sidecar, Login-Rate-Limit, Filter in der Job-Historie | [../archive/plans/2026-10-26-admin-ui.md](../archive/plans/2026-10-26-admin-ui.md) | offen, optional |

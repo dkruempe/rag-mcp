@@ -1,6 +1,12 @@
+---
+status: accepted
+updated: 2026-10-31
+supersedes: []
+---
+
 # Entscheidung: Answerability-Gate (2026-10-31)
 
-Phase 2 und 3 des Plans (`docs/PLAN-ANSWERABILITY-2026-10-30.md`). Grundlage sind
+Phase 2 und 3 des Plans (`docs/plans/2026-10-30-answerability.md`). Grundlage sind
 99 gelabelte Traffic-Queries, nicht die 300 synthetischen Sonden.
 
 ## Labels

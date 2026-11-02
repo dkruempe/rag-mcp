@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Phase 1 of {@code docs/PLAN-ANSWERABILITY-2026-10-30.md}: sample logged
+ * Phase 1 of {@code docs/plans/2026-10-30-answerability.md}: sample logged
  * queries, re-run them, and export the evidence for blind annotation.
  *
  * <p>The sample is uniform over the whole log, so old rows without a product

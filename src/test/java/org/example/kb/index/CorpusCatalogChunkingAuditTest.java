@@ -31,7 +31,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
  * Corpus-wide audit of the catalog-entry chunking contract. See
- * {@code docs/REVIEW-2026-11-01-CHUNKING-SQLCODE.md} §5.
+ * {@code docs/archive/reviews/2026-11-01-chunking-sqlcode.md} §5.
  *
  * <p>Every IBM manual that prints entries as a bold title plus a body must keep
  * both in one retrieval unit. The test reads the live Lucene index, groups the

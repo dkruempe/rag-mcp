@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-11-01
+supersedes: []
+---
+
 # Entwicklung
 
 **Bezug:** [Dokumentations-Hub](README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md](../PLAN.md)
@@ -40,7 +46,7 @@ Anwendungsschema `schema.sql` ist geteilt. `KbRuntime` setzt Derby-Properties nu
 Derby-URLs, `BackupService` nutzt H2 `BACKUP TO`. Keine Datenmigration Derby→H2, keine
 H2-Zugangsdaten (Benutzer/Passwort leer), kein H2-Restore-Drill. Tests:
 `DatabaseBootstrapTest`, Store-/Batch-Smoke-Tests auf H2. Details:
-[H2-SPIKE.md](H2-SPIKE.md).
+[H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md).
 
 ## Docker und Gitea
 
@@ -321,7 +327,7 @@ Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-quali
 - Plattform-/Qualitätsrunde: Gold-Hygiene (19 Labels, IBM 0,881/0,745 → **0,913/0,802**,
   0 Fragen entfernt), Duplikat-Report (0 exakte Korpus-Duplikate), optionale H2-Implementierung,
   Docker/Gitea. Details in [PLAN.md Anhang J](../PLAN.md#anhang-j-plattform--und-qualitätsrunde-2026-10-25),
-  [QUALITY-REPORT.md](QUALITY-REPORT.md), [PLATFORM-PLAN.md](PLATFORM-PLAN.md).
+  [QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md), [PLATFORM-PLAN.md](archive/plans/2026-10-25-platform.md).
 - Multi-Page-Tables + Voll-Re-Ingest (2026-10-27): IBM 160 **0,994/0,858**
   (strict 0,975/0,844), Spring 30 **1,000/0,897**, Chunking **1,000/0,881**;
   35.143 aktive Chunks, 113 Dokumente inkl. Db2 z/OS Codes (Sidecar `product=db2-zos`).

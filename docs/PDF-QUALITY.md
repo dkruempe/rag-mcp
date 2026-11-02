@@ -1,7 +1,13 @@
+---
+status: active
+updated: 2026-10-30
+supersedes: []
+---
+
 # PDF-Qualität: IBM-Handbücher und der Layout-Split
 
 **Stand:** 2026-10-25
-**Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
+**Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
 **Status:** Multi-Heading-Split aktiv; Parser-Folgefixes, Re-Ingest, CICS-Alias und Gruppen-Fixes am 2026-10-25/26 abgeschlossen (IBM 0,994/0,870; Chunking 0,966/0,888)
 
 > **Aktuelle Baseline: §10.4** – nach Parser-Fix, Re-Ingest, CICS-Alias und den
@@ -11,7 +17,7 @@
 > (lokal verifiziert). Die Abschnitte §2–§8 und §10.1–§10.3 sind historische
 > Zwischenstände (vor Gold-Hygiene bzw. vor Parser-Fix) und bleiben als Vorher-Stand
 > erhalten; sie sind kein aktueller Vergleichsmaßstab. Der Gold-Hygiene-Bericht
-> beschreibt den noch älteren Index: [QUALITY-REPORT.md](QUALITY-REPORT.md)
+> beschreibt den noch älteren Index: [QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md)
 > (historisch, 27 617 Chunks).
 
 ## 1. Frage
@@ -302,7 +308,7 @@ Basis: `data/eval/gold-clean-final` (IBM 160) und
 ### 10.4 Ergebnis nach Re-Ingest (2026-10-25): aktuelle Baseline
 
 **Dies ist der aktuelle Vergleichsmaßstab.** Alle früheren Zahlen (u. a.
-[QUALITY-REPORT.md](QUALITY-REPORT.md) mit 27 617 Chunks) sind historische
+[QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md) mit 27 617 Chunks) sind historische
 Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (438 Tests, 0 Fehler)
 verifiziert; eine unabhängige CI-Verifikation wird nicht behauptet.
 
@@ -531,7 +537,7 @@ Erwartung: 1 Test, 0 Fehler; der Test schlägt mit dem alten Extraktor fehl
 (`The en`/`vironmental` statt einer Zeile, `An The en` im Block).
 
 Danach die Chunking- und IBM-Eval wie in §10.4 fahren; die Akzeptanz aus
-[MCP-TRUST-PLAN.md](MCP-TRUST-PLAN.md) Paket A2 verlangt Chunking ≥ 1,000/0,909.
+[MCP-TRUST-PLAN.md](plans/2026-10-29-mcp-trust.md) Paket A2 verlangt Chunking ≥ 1,000/0,909.
 
 ## Spaltenfusion in Fehlercode-Einträgen (`db2z_12_codesbook.pdf`, Seite 142, 2026-10-29)
 

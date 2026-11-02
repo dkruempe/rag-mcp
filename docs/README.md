@@ -1,8 +1,17 @@
+---
+status: active
+updated: 2026-11-02
+supersedes: []
+---
+
 # kb — Dokumentation
 
 `kb` ist eine lokale Wissensbibliothek für technische Dokumentation. Ingestion und Suche
 laufen auf einem Rechner, ohne Cloud und ohne externe Dienste. Ein MCP-Server stellt die
 Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
+
+Dies ist der **einzige** Doku-Hub. Jedes Dokument ist von hier oder vom README seines
+Ordners aus erreichbar.
 
 ## Die drei Fragen
 
@@ -12,32 +21,38 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | **Wie verwende ich es?** | `init` → `batch` → `serve` → `connect`; danach `kb_search` im Client oder die read-only Oberfläche unter `http://127.0.0.1:8080/`. | [USAGE.md](USAGE.md) |
 | **Wie funktioniert es?** | Spring Batch holt und chunked Dokumente, Derby (oder optional H2) ist das System of Record, Lucene der abgeleitete Suchindex, ein MCP-Server liefert Belege. | [ARCHITECTURE.md](ARCHITECTURE.md) |
 
-## Dokumentationslandkarte
+## Ordner
+
+| Ordner | Inhalt | Regel |
+|---|---|---|
+| `docs/` (flach) | Lebende Referenz: Verhalten, das heute gilt | wird gepflegt, nie archiviert |
+| [decisions/](decisions/README.md) | Architektur- und Produktentscheidungen | nach Annahme unveränderlich |
+| [plans/](plans/README.md) | Laufende Arbeit mit Exit-Kriterium | nur offene Arbeit |
+| [archive/](archive/README.md) | Abgeschlossene Pläne, Reviews, Berichte | unveränderlich, datiert |
+
+## Referenz
 
 | Dokument | Inhalt | Zielgruppe |
 |---|---|---|
 | [USAGE.md](USAGE.md) | Wofür, Voraussetzungen, Schnellstart, Quellen anbinden, Modi, UI, MCP, Konfiguration, Troubleshooting | Anwender, Betrieb |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene-Konsistenz, Datenmodell, Suchpipeline, ADRs | Entwickler, Architektur |
 | [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
-| [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation (inkl. 29-Fragen-Chunking-Set), Tuning, aktuelle Messwerte | Anwender, Entwicklung |
-| [PDF-QUALITY.md](PDF-QUALITY.md) | Analyse der IBM-PDF-Misses, Multi-Heading-Split, finale Metriken, verworfene Varianten | Entwicklung |
-| [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) | Chunking/Parser Phase 2: Seitenbereiche, Multi-Heading-Split, Budget-A/B, Ergebnis und Entscheidung | Entwicklung |
-| [CHUNKING-PHASE2-IMPLEMENTATION.md](CHUNKING-PHASE2-IMPLEMENTATION.md) | Umsetzungsplan mit Status, Messbefehlen und Ergebnissen je Arbeitspaket | Entwicklung |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, Docker/Gitea, neue Connectoren/Parser, Qualitätsrunden, Debugging | Entwicklung |
-| [OPERATIONS.md](OPERATIONS.md) | Backup/Restore (Derby/H2), Docker-Volume, Rebuild, Logs, Health, Laufzeit-Ingestion, Restore-Drill | Betrieb |
+| [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning, aktuelle Messwerte | Anwender, Entwicklung |
+| [PDF-QUALITY.md](PDF-QUALITY.md) | PDF-Extraktion, Layout-Split, Chunking, verworfene Varianten, Messwerte | Entwicklung |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, neue Connectoren/Parser, Debugging | Entwicklung |
+| [OPERATIONS.md](OPERATIONS.md) | Backup/Restore (Derby/H2), Rebuild, Logs, Health, Laufzeit-Ingestion | Betrieb |
 | [DOCKER.md](DOCKER.md) | Image bauen, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen | Betrieb, Entwicklung |
 | [SYNC.md](SYNC.md) | Dev→Prod-Sync per Backup-Bundle, Admin-Upload, Offline-Swap, Rollback | Betrieb |
-| [H2-SPIKE.md](H2-SPIKE.md) | H2/SQLite-Verifikation, optionale H2-Implementierung, Entscheidung und offene Punkte | Architektur, Betrieb |
-| [PLATFORM-PLAN.md](PLATFORM-PLAN.md) | Status-Snapshot der Plattform- und Qualitätsrunde (historisch, vor Parser-Fix): Gold-Hygiene, H2, Docker, Gitea, Laufzeit-Ingestion | Entwicklung |
-| [QUALITY-REPORT.md](QUALITY-REPORT.md) | Gold-Hygiene und IBM-160-Metriken auf dem alten Index (historisch, vor Parser-Fix), Korpus-Duplikate | Entwicklung, Qualität |
-| [USABILITY-ROADMAP.md](USABILITY-ROADMAP.md) | Umgesetzte und offene Usability-Arbeit; Admin-UI umgesetzt, Packaging offen | Produkt, Entwicklung |
-| [PLAN-SEARCH-QUALITY-2026-11-01.md](PLAN-SEARCH-QUALITY-2026-11-01.md) | Priorisierter Plan aus dem Suchqualitäts-Review: acht Pakete, Worktrees, Hardware- und Merge-Regeln | Produkt, Entwicklung |
-| [REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md) | Warum Spring von 0,902 auf 0,795 fiel: 29 neue Dokumente, Gold-Abdeckung, Navigationsseiten | Entwicklung, Qualität |
-| [REVIEW-2026-11-01-PASSAGE-RERANK.md](REVIEW-2026-11-01-PASSAGE-RERANK.md) | Passage-Rerank A/B: Top-1-Support 0,232 → 0,596, aber 4,4 s p95; Kaskade nötig | Entwicklung, Qualität |
-| [OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) | Laufender Optimierungs-Loop: Nordstern-Metriken, Experimente, Entscheidungslog, Guardrails | Produkt, Entwicklung |
-| [DECISION-PASSAGE-RERANK.md](DECISION-PASSAGE-RERANK.md) | Optionen für die Auslieferung: Flag aus, global, `mode=deep`; Empfehlung und offene Punkte | Produkt, Entwicklung |
-| [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md) | Plan für Admin-UI im Docker-Betrieb: Jobs, Quellen, Backups, Eval, Sicherheit und Phasen | Produkt, Entwicklung, Betrieb |
-| [../PLAN.md](../PLAN.md) | Zielbild, Architekturentscheidungen, Datenmodell, Qualitätsrunden, Risiken | Architektur, Entwicklung |
+| [LATENCY.md](LATENCY.md) | Latenzmessungen je Korpus und Modus | Entwicklung |
+| [ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md) | Label-Regeln für Answerability-Gold | Qualität |
+
+## Entscheidungen, Pläne, Archiv
+
+- [decisions/README.md](decisions/README.md) — was entschieden wurde und warum
+- [plans/README.md](plans/README.md) — was gerade läuft, mit Exit-Kriterium und Backlog
+- [archive/README.md](archive/README.md) — was abgeschlossen ist, mit Ergebnis in einer Zeile
+- [../PLAN.md](../PLAN.md) — Zielbild und Historie (Anhänge A–J); bei Widerspruch gelten
+  Code, `application.yml` und die Referenzdocs oben
 
 ## Empfohlene Lesepfade
 
@@ -56,7 +71,7 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 1. [ARCHITECTURE.md](ARCHITECTURE.md)
 2. [SEARCH.md](SEARCH.md)
 3. [DEVELOPMENT.md](DEVELOPMENT.md)
-4. [PLAN.md](../PLAN.md)
+4. [decisions/README.md](decisions/README.md)
 
 ## Begriffe
 
@@ -86,15 +101,10 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
   Backup, Eval, Quellen und Preflight.
 - Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit H2-Default,
   Gitea-Actions für Test/Build/Registry-Push.
-- Qualität: IBM 160 nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes Recall@10 **0,994** /
-  MRR@10 **0,870** (strict 0,975/0,856); Spring 30 1,000/0,903;
-  Chunking-Regressionsset (29 Fragen) 0,966/**0,888**. Frühere Layout-Messung:
-  0,881/0,745.
-- Chunking: IBM-Boilerplate-Filter aktiv; Chunk-Seitenbereiche aktiv (Schema v2, `pages`
-  in MCP/UI); **Multi-Heading-Split aktiv** (`kb.ingest.pdf-layout=true`), Budget 500
-  ohne Gewinn und aus ([Details](PDF-QUALITY.md), [Phase 2](CHUNKING-PHASE2.md#8-ergebnis-2026-10-25)).
-- Korpus: 0 exakte Dokument-Duplikate, 0 dokumentübergreifende Chunk-Duplikate; drei
-  Intra-Dokument-Paare in Dokument 101 (`SNAPDB`) sind legitim.
-- Tests: **438**, 0 Fehler (1 opt-in PDF-Audit wird normal übersprungen).
+- Qualität: Baseline und Messwerte stehen in [SEARCH.md](SEARCH.md).
+- Tests: aktueller Stand in `target/surefire-reports`; die Zahl im README ist maßgeblich.
 
-Details und Messwerte: [../PLAN.md](../PLAN.md), [SEARCH.md](SEARCH.md).
+## Dokumentation pflegen
+
+Regeln, Front-Matter, Naming und Lifecycle stehen in [AGENTS.md](../AGENTS.md#dokumentation).
+Prüfen mit `scripts/check-docs.sh`.

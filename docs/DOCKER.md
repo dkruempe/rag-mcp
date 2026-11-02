@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-10-29
+supersedes: []
+---
+
 # Docker-Betrieb
 
 Container-Image für `kb` inklusive Compose-Setup und Gitea-Registry-Deployment.

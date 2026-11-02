@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-11-01
+supersedes: []
+---
+
 # Architektur
 
 **Bezug:** [PLAN.md](../PLAN.md) · [README.md](../README.md) · [Dokumentations-Hub](README.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
@@ -234,7 +240,7 @@ Bug, sondern die Folge der Derby-Entscheidung. Mit H2 und `AUTO_SERVER=TRUE` sin
 Instanz-Lock schützt das Home. Für den laufenden Betrieb bleibt es deshalb bei einem
 `serve`-Prozess pro `KB_HOME`. Details:
 [PLAN.md ADR-2](../PLAN.md#adr-2-ein-jvm-prozess-embedded-derby-verträgt-nur-einen),
-[H2-SPIKE.md](H2-SPIKE.md).
+[H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md).
 
 **Docker:** ein Container (`kb`) mit einem `/data`-Volume für DB, Lucene, Modelle, Logs und
 Backups. Der Host-Port bleibt Loopback; `KB_ADMIN_ENABLED=true` erlaubt Laufzeit-Ingestion

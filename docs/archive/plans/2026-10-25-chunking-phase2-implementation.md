@@ -1,14 +1,20 @@
+---
+status: archived
+updated: 2026-10-26
+supersedes: []
+---
+
 # Chunking/Parser Phase 2 — Umsetzungsplan
 
 **Stand:** 2026-10-25
-**Bezug:** [CHUNKING-PHASE2.md](CHUNKING-PHASE2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
+**Bezug:** [CHUNKING-PHASE2.md](2026-10-25-chunking-phase2.md) · [PLAN.md §7.6](../../../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../../../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
 **Status:** WP1 und WP2 umgesetzt/aktiv; WP3 getestet, nicht übernommen
 
 > **Historischer Snapshot (Stand vor Parser-Fix/Re-Ingest).** Die Ergebnisse unten
 > (IBM 160 0,881/0,745, Chunking-MRR 0,925, 329 Tests) sind der Stand **nach** dem
 > Multi-Heading-Split, aber **vor** Gold-Hygiene und Parser-Fix. Sie sind kein aktueller
 > Vergleichsmaßstab. **Aktuelle Baseline:**
-> [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
+> [PDF-QUALITY.md §10.4](../../PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)
 > (IBM 0,994/0,870; Chunking 0,966/0,888; 438 Tests, lokal verifiziert).
 > Die historischen Tabellen bleiben unverändert.
 
@@ -194,7 +200,7 @@ mit dem Multi-Heading-Split erfüllt, mit dem Single-Heading-Split nicht.
   Geschwister-Abschnitte werden gefüllt. IBM 160 **0,825/0,704 → 0,881/0,745**,
   Chunking-Set MRR **0,834 → 0,925**, Spring unverändert 1,000/0,903.
 - Der Layout-Parser ist Default (`true`); der vollständige IBM-Lauf lief hybrid.
-- Details: [PDF-QUALITY.md](PDF-QUALITY.md).
+- Details: [PDF-QUALITY.md](../../PDF-QUALITY.md).
 
 ```bash
 # Aktiver Pfad: Layout-Parser ist Default; explizit setzen für den Repro-Lauf

@@ -1,3 +1,9 @@
+---
+status: active
+updated: 2026-11-01
+supersedes: []
+---
+
 # Quellen und Connectoren
 
 **Bezug:** [Dokumentations-Hub](README.md) · [USAGE.md](USAGE.md) · [PLAN.md §6.3](../PLAN.md#63-quellen-connectoren)

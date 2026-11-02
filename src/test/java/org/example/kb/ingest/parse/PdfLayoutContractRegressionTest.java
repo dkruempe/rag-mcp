@@ -26,10 +26,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Red regression tests for the findings in
- * {@code docs/REVIEW-2026-10-31-PDF-EXTRACTION.md}.
+ * {@code docs/archive/reviews/2026-10-31-pdf-extraction.md}.
  *
  * <p>These tests lock the expected behavior for the findings in
- * {@code docs/REVIEW-2026-10-31-PDF-EXTRACTION.md}. They were written red
+ * {@code docs/archive/reviews/2026-10-31-pdf-extraction.md}. They were written red
  * before the fixes and stay green afterwards; if one fails, the corresponding
  * contract regressed. The fixtures are deliberately small: the IBM corpus has
  * no rotated pages, no {@code CropBox != MediaBox} pages and no pages below the
