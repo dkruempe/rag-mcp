@@ -107,9 +107,11 @@ behoben: `docs/README.md:105` verweist für den aktuellen Stand auf
 | Suche | Lucene 10.5.2, BM25 + HNSW, e5-base 768 dim | `pom.xml`, `docs/SEARCH.md` |
 | MCP | 6 Lese-Tools + 2 optionale Ingest-Tools | `README.md:220-229` |
 | Dokumentierter Korpus | 178 Dokumente / 34.791 Chunks (Dev-Index) | `docs/SEARCH.md:629` |
-| IBM-Qualität | Recall@10 0,988 / MRR@10 0,858 | `docs/SEARCH.md:531` |
 | Top-1-Support (adjudiziert) | 0,596 (59/99) | `docs/plans/OPTIMIZATION-LOOP.md:17` |
 | Answerability FPR/TPR | 14,3 % / 91,2 % (300 Sonden) | `docs/plans/2026-11-01-search-quality.md:435` |
+
+Die vollständige Qualitäts-Baseline (IBM 162, Chunking, Spring, Spring Batch) steht in
+`docs/SEARCH.md:531` und wird hier nicht dupliziert.
 
 **Einordnung:** Das ist kein Prototyp. Es ist ein betriebsfähiges Single-Host-System mit
 ungewöhnlich hoher Messdisziplin. Die Potenziale liegen entsprechend nicht in
