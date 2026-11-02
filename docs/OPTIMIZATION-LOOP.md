@@ -24,7 +24,8 @@ Aufräumen ohne ausdrückliche Freigabe.
 | W19 | Cascade-Performance (Batching, Tokenizer, Threads) | **gemessen**: Score-p95 276 ms, Gesamt-p95 357 ms; Stretch 150 ms mit diesem Modell nicht erreichbar | `w19-cascade-perf` |
 | W20 | Passage-Rerank produktiv, Flag `kb.search.passage-rerank.enabled=false` | **integriert**, Produktionsparität 99/99, Support 0,505, Default aus | `w20-passage-prod` |
 | W21 | Conditional Trigger über Top-1/Top-2-Margin | **gemessen**: Margin anti-korreliert; 0,05 spart 25 % Scoring, kostet 6,1 pp Support | `w21-conditional-rerank` |
-| W22 | Conditional Trigger über BM25-/Vektor-Uneinigkeit | läuft | `w22-disagreement-trigger` |
+| W22 | Conditional Trigger über BM25-/Vektor-Uneinigkeit | **gemessen**: jede Einsparung kostet Support; verworfen | `w22-disagreement-trigger` |
+| W23 | Entscheidung `mode=deep` vs. global vs. Flag aus | offen, siehe `DECISION-PASSAGE-RERANK.md` | – |
 | W16 | Passage-Rerank Volltest | **gemessen**: Support 0,232 → 0,596, p95 4,4 s | `w16-passage-rerank` |
 
 ## Entscheidungslog

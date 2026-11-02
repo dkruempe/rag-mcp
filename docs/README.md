@@ -35,6 +35,7 @@ Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
 | [REVIEW-2026-11-01-SPRING-CORPUS.md](REVIEW-2026-11-01-SPRING-CORPUS.md) | Warum Spring von 0,902 auf 0,795 fiel: 29 neue Dokumente, Gold-Abdeckung, Navigationsseiten | Entwicklung, Qualität |
 | [REVIEW-2026-11-01-PASSAGE-RERANK.md](REVIEW-2026-11-01-PASSAGE-RERANK.md) | Passage-Rerank A/B: Top-1-Support 0,232 → 0,596, aber 4,4 s p95; Kaskade nötig | Entwicklung, Qualität |
 | [OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) | Laufender Optimierungs-Loop: Nordstern-Metriken, Experimente, Entscheidungslog, Guardrails | Produkt, Entwicklung |
+| [DECISION-PASSAGE-RERANK.md](DECISION-PASSAGE-RERANK.md) | Optionen für die Auslieferung: Flag aus, global, `mode=deep`; Empfehlung und offene Punkte | Produkt, Entwicklung |
 | [ADMIN-UI-PLAN.md](ADMIN-UI-PLAN.md) | Plan für Admin-UI im Docker-Betrieb: Jobs, Quellen, Backups, Eval, Sicherheit und Phasen | Produkt, Entwicklung, Betrieb |
 | [../PLAN.md](../PLAN.md) | Zielbild, Architekturentscheidungen, Datenmodell, Qualitätsrunden, Risiken | Architektur, Entwicklung |
 
