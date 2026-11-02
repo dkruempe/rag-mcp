@@ -45,7 +45,6 @@ Ordners aus erreichbar.
 | [SYNC.md](SYNC.md) | Dev→Prod-Sync per Backup-Bundle, Admin-Upload, Offline-Swap, Rollback | Betrieb |
 | [LATENCY.md](LATENCY.md) | Latenzmessungen je Korpus und Modus | Entwicklung |
 | [ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md) | Label-Regeln für Answerability-Gold | Qualität |
-| [USABILITY-ASCII-STRUCTURE-PLAN.md](USABILITY-ASCII-STRUCTURE-PLAN.md) | AsciiDoc-Quellzeilen, vorgerenderte Chunk-Präsentation, Bild-Assets und Quelltext-Viewer (Schema v5, umgesetzt) | Produkt, Entwicklung |
 
 ## Entscheidungen, Pläne, Archiv
 

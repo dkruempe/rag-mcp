@@ -20,6 +20,7 @@ Archivieren in die Referenzdocs, offene Reste in den Backlog von
 | [plans/2026-10-25-chunking-phase2-implementation.md](plans/2026-10-25-chunking-phase2-implementation.md) | Umsetzung WP1/WP2, WP3 getestet und nicht übernommen |
 | [plans/2026-10-25-platform.md](plans/2026-10-25-platform.md) | H2 optional, Docker/Gitea, Laufzeit-Ingestion; Registry-Push blieb ungetestet |
 | [plans/2026-10-26-admin-ui.md](plans/2026-10-26-admin-ui.md) | Admin-UI Phase 0–3 umgesetzt; optionale Punkte → Backlog |
+| [plans/2026-11-02-usability-ascii-structure.md](plans/2026-11-02-usability-ascii-structure.md) | AsciiDoc-Quellzeilen, vorgerenderte Chunk-Präsentation, Bild-Assets und Quelltext-Viewer umgesetzt; Schema v5 |
 
 ## Reviews
 

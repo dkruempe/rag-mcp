@@ -1,6 +1,13 @@
+---
+status: archived
+updated: 2026-11-02
+supersedes: []
+---
+
 # Usability: ASCII-Quelle und strukturierte Suchtreffer
 
-**Status:** Umgesetzt (Schema v5); alte Daten fallen ohne Full-Rescan auf das bisherige Verhalten zurück.  
+**Stand:** 2026-11-02
+**Status:** Umgesetzt (Schema v5); alte Daten fallen ohne Full-Rescan auf das bisherige Verhalten zurück.
 **Ziel:** Spring-AsciiDoc-Handbücher direkt an der zitierten Stelle als Original öffnen
 und Suchtreffer mit erhaltener Struktur (Einrückung, Code, Listen, Tabellen, Bilder)
 anzeigen – ohne Änderung der Retrieval-Qualität oder der Suchlatenz.
