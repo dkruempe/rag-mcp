@@ -36,9 +36,10 @@ import org.springframework.stereotype.Service;
  * {@code SearchHit}, the MCP schema or any ranking. The CSV keeps the
  * un-reranked top-1 as baseline columns so support@1 can be annotated against
  * today's behaviour; the markdown reports latency per stage and how often the
- * top-1 chunk changes. A configured trigger margin skips the split/score
- * stages for confident queries and keeps their retrieval order. It refuses to
- * run without a model instead of inventing numbers.
+ * top-1 chunk changes. The configured trigger mode ({@code margin},
+ * {@code disagreement} or {@code always}) skips the split/score stages for
+ * untriggered queries and keeps their retrieval order. It refuses to run
+ * without a model instead of inventing numbers.
  */
 @Service
 public class PassageRerankEvaluator {
@@ -103,6 +104,9 @@ public class PassageRerankEvaluator {
                 properties.getSearch().getPassageRerank();
         double triggerMargin = trigger.getTriggerMargin();
         int minHits = trigger.getMinHits();
+        String triggerMode = trigger.getTriggerMode();
+        int rankGap = trigger.getDisagreementRankGap();
+        int minOverlap = trigger.getDisagreementMinOverlap();
 
         String source = queryFile.toAbsolutePath().normalize().toString();
         List<PiSampler.QueryRow> queries = PiSampler.parseQueries(
@@ -112,6 +116,7 @@ public class PassageRerankEvaluator {
         model.score("warmup", warmupPassages(properties.getRerank()));
 
         List<ResultRow> rows = new ArrayList<>();
+        List<TriggerRow> triggerRows = new ArrayList<>(queries.size());
         List<Long> retrievalMs = new ArrayList<>(queries.size());
         List<Long> splitMs = new ArrayList<>(queries.size());
         List<Long> prefilterMs = new ArrayList<>(queries.size());
@@ -147,7 +152,13 @@ public class PassageRerankEvaluator {
             double baselineTop2Score = hits.size() < 2 ? 0.0 : hits.get(1).score();
             double margin = baselineTop1Score > 0.0
                     ? (baselineTop1Score - baselineTop2Score) / baselineTop1Score : 0.0;
-            boolean triggered = PassageReranker.shouldRerank(hits, triggerMargin, minHits);
+            Integer top1KeywordRank = baselineTop == null ? null : baselineTop.keywordRank();
+            Integer top1VectorRank = baselineTop == null ? null : baselineTop.vectorRank();
+            int rankOverlap = PassageReranker.rankOverlap(hits);
+            boolean triggered = PassageReranker.shouldRerank(hits, triggerMode, triggerMargin,
+                    minHits, rankGap, minOverlap);
+            triggerRows.add(new TriggerRow(query.id(), query.query(), triggered,
+                    top1KeywordRank, top1VectorRank, rankOverlap, margin));
             if (triggered) {
                 triggeredQueries++;
             }
@@ -167,7 +178,8 @@ public class PassageRerankEvaluator {
                             hit.snippet(), 0, 0, 0.0, 0.0,
                             baselineTop == null ? null : baselineTop.title(),
                             baselineTop == null ? null : baselineTop.snippet(),
-                            false, baselineTop1Score, baselineTop2Score, margin));
+                            false, top1KeywordRank, top1VectorRank, rankOverlap,
+                            baselineTop1Score, baselineTop2Score, margin));
                 }
                 totalMs.add(elapsedMs(totalStart));
                 continue;
@@ -262,13 +274,15 @@ public class PassageRerankEvaluator {
                         chunk.lexicalScore(),
                         baselineTop == null ? null : baselineTop.title(),
                         baselineTop == null ? null : baselineTop.snippet(),
-                        true, baselineTop1Score, baselineTop2Score, margin));
+                        true, top1KeywordRank, top1VectorRank, rankOverlap,
+                        baselineTop1Score, baselineTop2Score, margin));
             }
             totalMs.add(elapsedMs(totalStart));
         }
 
         return new Report(Instant.now().toString(), source, model.modelId(),
-                candidates, maxPerChunk, prefilter, triggerMargin, minHits,
+                candidates, maxPerChunk, prefilter, triggerMode, triggerMargin, minHits,
+                rankGap, minOverlap,
                 queries.size(), queriesWithHits, passagesScored, chunksRanked, unscoredChunks,
                 top1Changed, top1Comparable,
                 top1Comparable == 0 ? 0.0 : (double) top1Changed / top1Comparable,
@@ -284,7 +298,7 @@ public class PassageRerankEvaluator {
                 RetrievalMetrics.percentile(scoreMs, 95),
                 RetrievalMetrics.percentile(totalMs, 50),
                 RetrievalMetrics.percentile(totalMs, 95),
-                List.copyOf(emptyQueries), List.copyOf(rows));
+                List.copyOf(emptyQueries), List.copyOf(triggerRows), List.copyOf(rows));
     }
 
     /** Long passages in full batches so the first measured query is not the cold one. */
@@ -324,14 +338,21 @@ public class PassageRerankEvaluator {
             String title, String heading, String passage, int charStart, int charEnd,
             double passageScore, double lexicalScore,
             String baselineTop1Title, String baselineTop1Snippet,
-            boolean triggered, double baselineTop1Score, double baselineTop2Score,
+            boolean triggered, Integer top1KeywordRank, Integer top1VectorRank,
+            int rankOverlap, double baselineTop1Score, double baselineTop2Score,
             double margin) {
+    }
+
+    /** Per-query trigger decision, independent of how many output rows it has. */
+    public record TriggerRow(long id, String query, boolean triggered,
+            Integer top1KeywordRank, Integer top1VectorRank, int rankOverlap, double margin) {
     }
 
     /** Aggregate used for logging, the markdown report and the unit test. */
     public record Report(String generatedAt, String queryFile, String modelId,
             int candidates, int maxPassagesPerChunk, boolean lexicalPrefilter,
-            double triggerMargin, int minHits,
+            String triggerMode, double triggerMargin, int minHits,
+            int disagreementRankGap, int disagreementMinOverlap,
             int queries, int queriesWithHits, int passagesScored, int chunksRanked,
             int unscoredChunks, int top1Changed, int top1Comparable, double top1ChangeRate,
             int triggeredQueries, int scoredQueries, double triggerRate,
@@ -340,14 +361,15 @@ public class PassageRerankEvaluator {
             long prefilterP50Ms, long prefilterP95Ms,
             long scoreP50Ms, long scoreP95Ms,
             long totalP50Ms, long totalP95Ms,
-            List<String> emptyQueries, List<ResultRow> rows) {
+            List<String> emptyQueries, List<TriggerRow> triggerRows, List<ResultRow> rows) {
     }
 
     static String renderCsv(List<ResultRow> rows) {
         StringBuilder out = new StringBuilder(4096);
         out.append("id,query,rank,doc_id,chunk_id,title,heading,passage,char_start,char_end,")
                 .append("passage_score,baseline_top1_title,baseline_top1_snippet,")
-                .append("lexical_score,triggered,baseline_top1_score,baseline_top2_score,")
+                .append("lexical_score,triggered,top1_keyword_rank,top1_vector_rank,")
+                .append("rank_overlap,baseline_top1_score,baseline_top2_score,")
                 .append("margin\n");
         for (ResultRow row : rows) {
             out.append(row.id()).append(',')
@@ -365,6 +387,11 @@ public class PassageRerankEvaluator {
                     .append(quote(row.baselineTop1Snippet())).append(',')
                     .append(String.format(Locale.ROOT, "%.4f", row.lexicalScore())).append(',')
                     .append(row.triggered()).append(',')
+                    .append(row.top1KeywordRank() == null ? "" : row.top1KeywordRank())
+                    .append(',')
+                    .append(row.top1VectorRank() == null ? "" : row.top1VectorRank())
+                    .append(',')
+                    .append(row.rankOverlap()).append(',')
                     .append(String.format(Locale.ROOT, "%.4f", row.baselineTop1Score())).append(',')
                     .append(String.format(Locale.ROOT, "%.4f", row.baselineTop2Score())).append(',')
                     .append(String.format(Locale.ROOT, "%.4f", row.margin())).append('\n');
@@ -383,9 +410,15 @@ public class PassageRerankEvaluator {
         out.append("- Passages per chunk: ").append(report.maxPassagesPerChunk())
                 .append(", lexical prefilter: ")
                 .append(report.lexicalPrefilter() ? "on" : "off").append('\n');
-        out.append("- Trigger margin: ").append(format(report.triggerMargin()))
+        out.append("- Trigger mode: ").append(report.triggerMode())
+                .append(", margin: ").append(format(report.triggerMargin()))
                 .append(" (<= 0 always reranks), min hits: ")
-                .append(report.minHits()).append('\n');
+                .append(report.minHits());
+        if (PassageReranker.TRIGGER_DISAGREEMENT.equalsIgnoreCase(report.triggerMode())) {
+            out.append(", rank gap: ").append(report.disagreementRankGap())
+                    .append(", min overlap: ").append(report.disagreementMinOverlap());
+        }
+        out.append('\n');
         out.append("- Queries: ").append(report.queries()).append(" (with hits ")
                 .append(report.queriesWithHits()).append(", empty ")
                 .append(report.queries() - report.queriesWithHits()).append(')')
@@ -410,6 +443,20 @@ public class PassageRerankEvaluator {
                 .append(report.scoreP95Ms()).append(" ms |\n");
         out.append("| Total | ").append(report.totalP50Ms()).append(" ms | ")
                 .append(report.totalP95Ms()).append(" ms |\n\n");
+        if (!report.triggerRows().isEmpty()) {
+            out.append("| id | triggered | kw rank | vec rank | overlap | margin |\n");
+            out.append("|---:|:---:|---:|---:|---:|---:|\n");
+            for (TriggerRow row : report.triggerRows()) {
+                out.append("| ").append(row.id()).append(" | ")
+                        .append(row.triggered()).append(" | ")
+                        .append(row.top1KeywordRank() == null ? "-" : row.top1KeywordRank())
+                        .append(" | ")
+                        .append(row.top1VectorRank() == null ? "-" : row.top1VectorRank())
+                        .append(" | ").append(row.rankOverlap()).append(" | ")
+                        .append(format(row.margin())).append(" |\n");
+            }
+            out.append('\n');
+        }
         out.append("Passages are scored as `heading_path + \"\\n\" + passage` with the raw "
                 + "query. Baseline columns in the CSV are the un-reranked top-1 hit, so "
                 + "support@1 can be annotated against today's behaviour. Rows with "

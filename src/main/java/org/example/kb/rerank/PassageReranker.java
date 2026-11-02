@@ -32,6 +32,13 @@ public class PassageReranker {
 
     private static final Logger log = LoggerFactory.getLogger(PassageReranker.class);
 
+    public static final String TRIGGER_MARGIN = "margin";
+    public static final String TRIGGER_DISAGREEMENT = "disagreement";
+    public static final String TRIGGER_ALWAYS = "always";
+    private static final int OVERLAP_WINDOW = 5;
+    private static final int DEFAULT_RANK_GAP = 5;
+    private static final int DEFAULT_MIN_OVERLAP = 3;
+
     private final ChunkRepository chunks;
     private final CrossEncoderModel model;
     private final KbProperties.Search.PassageRerank config;
@@ -73,17 +80,39 @@ public class PassageReranker {
     }
 
     /**
-     * True when the cascade should run: fewer than {@code min-hits} results
-     * (the margin needs two hits), or the relative top-1/top-2 score margin
-     * does not exceed {@code trigger-margin}. A non-positive margin keeps the
-     * old always-rerank behaviour.
+     * True when the cascade should run. {@code always} reranks every query;
+     * {@code margin} (default) uses the relative top-1/top-2 score margin;
+     * {@code disagreement} reranks when the BM25 and vector branches disagree
+     * about the top-1 or the top-5 overlap is too thin. Fewer than
+     * {@code min-hits} results always trigger.
      */
     public boolean shouldRerank(List<SearchHit> hits) {
-        return shouldRerank(hits, config.getTriggerMargin(), config.getMinHits());
+        return shouldRerank(hits, config.getTriggerMode(), config.getTriggerMargin(),
+                config.getMinHits(), config.getDisagreementRankGap(),
+                config.getDisagreementMinOverlap());
+    }
+
+    /** W21 margin trigger, kept for callers that predate the trigger mode. */
+    public static boolean shouldRerank(List<SearchHit> hits, double triggerMargin, int minHits) {
+        return shouldRerank(hits, TRIGGER_MARGIN, triggerMargin, minHits,
+                DEFAULT_RANK_GAP, DEFAULT_MIN_OVERLAP);
     }
 
     /** Shared trigger used by the production path and the offline harness. */
-    public static boolean shouldRerank(List<SearchHit> hits, double triggerMargin, int minHits) {
+    public static boolean shouldRerank(List<SearchHit> hits, String triggerMode,
+            double triggerMargin, int minHits, int rankGap, int minOverlap) {
+        String mode = triggerMode == null || triggerMode.isBlank()
+                ? TRIGGER_MARGIN : triggerMode.strip().toLowerCase(Locale.ROOT);
+        if (TRIGGER_ALWAYS.equals(mode)) {
+            return true;
+        }
+        if (TRIGGER_DISAGREEMENT.equals(mode)) {
+            int minimum = Math.max(1, minHits);
+            if (hits == null || hits.size() < minimum || hits.size() < 2) {
+                return true;
+            }
+            return disagrees(hits, Math.max(1, rankGap), Math.max(1, minOverlap));
+        }
         if (triggerMargin <= 0.0) {
             return true;
         }
@@ -99,6 +128,37 @@ public class PassageReranker {
         }
         double margin = (top1 - top2) / top1;
         return margin <= triggerMargin;
+    }
+
+    /**
+     * Branch disagreement: the top-1 is missing from one branch, its keyword
+     * and vector ranks are far apart, or fewer than {@code minOverlap} of the
+     * top-5 hits carry both ranks.
+     */
+    private static boolean disagrees(List<SearchHit> hits, int rankGap, int minOverlap) {
+        SearchHit top = hits.get(0);
+        if (top.keywordRank() == null || top.vectorRank() == null) {
+            return true;
+        }
+        if (Math.abs(top.keywordRank() - top.vectorRank()) >= rankGap) {
+            return true;
+        }
+        return rankOverlap(hits) < minOverlap;
+    }
+
+    /** Hits in the top-5 that both the BM25 and the vector branch returned. */
+    public static int rankOverlap(List<SearchHit> hits) {
+        if (hits == null) {
+            return 0;
+        }
+        int overlap = 0;
+        for (int index = 0; index < Math.min(OVERLAP_WINDOW, hits.size()); index++) {
+            SearchHit hit = hits.get(index);
+            if (hit.keywordRank() != null && hit.vectorRank() != null) {
+                overlap++;
+            }
+        }
+        return overlap;
     }
 
     /**

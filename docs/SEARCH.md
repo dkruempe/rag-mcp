@@ -881,6 +881,53 @@ latenzempfindliche Aufrufer (−11 % p50, −6,1 pp Support), verfehlt aber das
 Support-Ziel von 0,50. Default bleibt daher `enabled=false` und
 `trigger-margin=1.0`.
 
+### Uneinigkeit der Retrieval-Zweige (2026-11-02, W22)
+
+`kb.search.passage-rerank.trigger-mode`
+(`KB_SEARCH_PASSAGE_RERANK_TRIGGER_MODE`, Default `margin`) wählt den Trigger:
+`margin` ist das W21-Verhalten, `always` rerankt immer, `disagreement` rerankt,
+wenn BM25- und Vektor-Zweig uneins sind. `disagreement` triggert, wenn der
+Top-1 in einem Zweig fehlt (`keyword_rank`/`vector_rank` null), wenn
+`|keyword_rank - vector_rank| >= disagreement-rank-gap` (Default 5) oder wenn
+weniger als `disagreement-min-overlap` (Default 3) der Top-5 beide Ranks
+tragen. Unbekannte Werte fallen auf `margin` zurück; `min-hits` gilt in allen
+Modi. Der Harness schreibt zusätzlich `top1_keyword_rank`, `top1_vector_rank`
+und `rank_overlap` pro Query in CSV und MD.
+
+Sweep auf denselben 99 Queries (jina-tiny, `threads=3`, `max-length=192`,
+Top-5 × 2); Support-Schätzung wie oben (getriggert → Kaskaden-Label, sonst
+Baseline-Label):
+
+| trigger-mode | gap / overlap | Trigger | p50 / p95 | Top-1 geändert | Support@1 |
+|---|---|---:|---:|---:|---:|
+| always | – | 99/99 | 249 / 371 ms | 53/99 | 0,505 |
+| margin 0,05 | – | 74/99 | 233 / 356 ms | 41/99 | 0,444 |
+| disagreement | 3 / 2 | 72/99 | 216 / 342 ms | 43/99 | 0,404 |
+| disagreement | 3 / 3 | 80/99 | 225 / 386 ms | 47/99 | 0,424 |
+| disagreement | 3 / 4 | 89/99 | 242 / 356 ms | 47/99 | 0,485 |
+| disagreement | 5 / 2 | 60/99 | 196 / 355 ms | 37/99 | 0,354 |
+| disagreement | 5 / 3 | 68/99 | 196 / 340 ms | 41/99 | 0,374 |
+| disagreement | 5 / 4 | 81/99 | 218 / 365 ms | 45/99 | 0,434 |
+| disagreement | 10 / 2 | 48/99 | 90 / 379 ms | 29/99 | 0,323 |
+| disagreement | 10 / 3 | 58/99 | 167 / 372 ms | 34/99 | 0,354 |
+| disagreement | 10 / 4 | 76/99 | 219 / 374 ms | 41/99 | 0,404 |
+
+Die Uneinigkeit zeigt in die falsche Richtung. Bei `5 / 3` (68/99 getriggert,
+Support 0,374) haben die 31 übersprungenen Queries, bei denen beide Zweige den
+gleichen Top-1 finden, mit Kaskade 22/31 Support gegenüber 9/31 ohne; die 32
+Rank-Gap-Trigger kommen von 5/32 auf 17/32. Die Kaskade hilft also gerade dann,
+wenn die Fusion einig ist; jede Einsparung kostet Support. Über alle 99 Queries
+gibt es nur 2 Rerank-Verluste gegen 32 Gewinne. `3 / 4` hält mit 89/99 noch
+0,485, spart aber nur 10 Queries und bringt keinen p50-Gewinn (242 ms).
+`10 / 2` spart 51 Queries, fällt aber auf 0,323. Kein Punkt erreicht 0,50;
+gegenüber `margin 0,05` ist `disagreement` bei ähnlicher Trigger-Rate schlechter
+(0,404 vs. 0,444 bei 76 bzw. 74 Queries).
+
+Empfehlung: `disagreement` nicht als Gate verwenden. Default bleibt
+`trigger-mode=margin`, `trigger-margin=1.0` und `enabled=false`; für
+latenzempfindliche Aufrufer bleibt `margin 0,05` der beste, einfachere
+Kompromiss.
+
 ## Grenzen
 
 - Kein AppCDS. Query-Vektoren liegen in einem kleinen LRU (Default 256, nur `queryVector`,

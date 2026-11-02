@@ -784,6 +784,16 @@ public class KbProperties {
             private double triggerMargin = 1.0;
             /** With fewer hits than this the margin cannot be trusted; always rerank. */
             private int minHits = 2;
+            /**
+             * Trigger strategy: {@code margin} (default, W21), {@code disagreement}
+             * (BM25/vector branch disagreement) or {@code always}. Unknown values
+             * fall back to {@code margin}.
+             */
+            private String triggerMode = "margin";
+            /** Disagreement mode: top-1 keyword/vector rank gap that triggers. */
+            private int disagreementRankGap = 5;
+            /** Disagreement mode: minimum top-5 hits that must carry both ranks. */
+            private int disagreementMinOverlap = 3;
 
             public boolean isEnabled() {
                 return enabled;
@@ -831,6 +841,31 @@ public class KbProperties {
 
             public void setMinHits(int minHits) {
                 this.minHits = Math.max(1, minHits);
+            }
+
+            public String getTriggerMode() {
+                return triggerMode;
+            }
+
+            public void setTriggerMode(String triggerMode) {
+                this.triggerMode = triggerMode == null || triggerMode.isBlank()
+                        ? "margin" : triggerMode.strip();
+            }
+
+            public int getDisagreementRankGap() {
+                return disagreementRankGap;
+            }
+
+            public void setDisagreementRankGap(int disagreementRankGap) {
+                this.disagreementRankGap = Math.max(1, disagreementRankGap);
+            }
+
+            public int getDisagreementMinOverlap() {
+                return disagreementMinOverlap;
+            }
+
+            public void setDisagreementMinOverlap(int disagreementMinOverlap) {
+                this.disagreementMinOverlap = Math.max(1, disagreementMinOverlap);
             }
         }
     }

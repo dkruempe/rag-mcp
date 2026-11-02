@@ -73,7 +73,8 @@ class PassageRerankEvaluatorTest {
         assertThat(lines).hasSize(5);
         assertThat(lines.get(0)).isEqualTo("id,query,rank,doc_id,chunk_id,title,heading,passage,"
                 + "char_start,char_end,passage_score,baseline_top1_title,"
-                + "baseline_top1_snippet,lexical_score,triggered,baseline_top1_score,"
+                + "baseline_top1_snippet,lexical_score,triggered,top1_keyword_rank,"
+                + "top1_vector_rank,rank_overlap,baseline_top1_score,"
                 + "baseline_top2_score,margin");
         // Query 1: the rerank lifts chunk 10 over the retrieval top-1 (chunk 11).
         assertThat(lines.get(1)).startsWith("1,first query,1,100,10,Answer Book,");
@@ -81,7 +82,7 @@ class PassageRerankEvaluatorTest {
         assertThat(lines.get(1)).contains(",5.0000,Baseline Book,baseline snippet,");
         // "first query" has no token in answer or heading, so the lexical score
         // stays 0; both hits score 1.0, so the trigger fires.
-        assertThat(lines.get(1)).endsWith(",0.0000,true,1.0000,1.0000,0.0000");
+        assertThat(lines.get(1)).endsWith(",0.0000,true,,,0,1.0000,1.0000,0.0000");
         assertThat(lines.get(2)).startsWith("1,first query,2,100,11,Baseline Book,");
         assertThat(lines.get(2)).contains(",0.1000,");
         // Query 2 keeps its retrieval order; the empty mode falls back to hybrid.
@@ -142,10 +143,74 @@ class PassageRerankEvaluatorTest {
         String csv = Files.readString(tempDir.resolve("out/passage-rerank.csv"));
         // Confident query keeps its retrieval order and is marked not triggered.
         assertThat(csv).contains("1,confident query,1,100,11,Baseline Book,")
-                .contains(",false,1.0000,0.5000,0.5000");
+                .contains(",false,,,0,1.0000,0.5000,0.5000");
         // The unsure query is scored and keeps the baseline columns.
         assertThat(csv).contains("2,unsure query,1,300,30,Delta Book,")
-                .contains(",true,1.0000,0.9800,0.0200");
+                .contains(",true,,,0,1.0000,0.9800,0.0200");
+    }
+
+    @Test
+    void disagreementTriggerUsesKeywordAndVectorRanks() throws Exception {
+        stubModel();
+        when(chunks.findById(40L)).thenReturn(Optional.of(chunk(40L, 400L,
+                "Opening paragraph. Delta answer.")));
+        when(search.explain(any(SearchRequest.class))).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            List<SearchHit> hits;
+            if (request.query().startsWith("agree")) {
+                hits = List.of(
+                        rankedHit(50L, "agree one", 1.0, 1, 1),
+                        rankedHit(51L, "agree two", 0.9, 2, 2),
+                        rankedHit(52L, "agree three", 0.8, 3, 3),
+                        rankedHit(53L, "agree four", 0.7, 4, 4),
+                        rankedHit(54L, "agree five", 0.6, 5, 5));
+            } else {
+                hits = List.of(
+                        rankedHit(40L, "disagree one", 1.0, 1, 9),
+                        rankedHit(41L, "disagree two", 0.9, 2, 2),
+                        rankedHit(42L, "disagree three", 0.8, 3, 3),
+                        rankedHit(43L, "disagree four", 0.7, 4, 4),
+                        rankedHit(44L, "disagree five", 0.6, 5, 5));
+            }
+            return SearchService.SearchExplanation.of(new SearchResult(
+                    request.query(), request.query(), hits, hits.size(), hits.size(), false,
+                    request.mode(), Instant.EPOCH));
+        });
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.toString());
+        properties.getEval().setOutputDir(tempDir.resolve("out").toString());
+        properties.getSearch().getPassageRerank().setTriggerMode("disagreement");
+        properties.getSearch().getPassageRerank().setDisagreementRankGap(5);
+        properties.getSearch().getPassageRerank().setDisagreementMinOverlap(3);
+        Path queries = tempDir.resolve("queries.csv");
+        Files.writeString(queries, "id,query,mode\n"
+                + "1,agree query,hybrid\n"
+                + "2,disagree query,hybrid\n");
+
+        PassageRerankEvaluator.Report report = new PassageRerankEvaluator(
+                chunks, search, model, properties).runAndWrite(queries);
+
+        assertThat(report.triggerMode()).isEqualTo("disagreement");
+        assertThat(report.triggeredQueries()).isEqualTo(1);
+        assertThat(report.scoredQueries()).isEqualTo(1);
+        assertThat(report.triggerRows()).hasSize(2);
+        assertThat(report.triggerRows().get(0).triggered()).isFalse();
+        assertThat(report.triggerRows().get(0).rankOverlap()).isEqualTo(5);
+        assertThat(report.triggerRows().get(1).triggered()).isTrue();
+        assertThat(report.triggerRows().get(1).top1KeywordRank()).isEqualTo(1);
+        assertThat(report.triggerRows().get(1).top1VectorRank()).isEqualTo(9);
+
+        String csv = Files.readString(tempDir.resolve("out/passage-rerank.csv"));
+        assertThat(csv).contains("1,agree query,1,500,50,Agree Book,")
+                .contains(",false,1,1,5,1.0000,");
+        assertThat(csv).contains("2,disagree query,1,400,40,Disagree Book,")
+                .contains(",true,1,9,5,1.0000,");
+        String md = Files.readString(tempDir.resolve("out/passage-rerank.md"));
+        assertThat(md).contains("Trigger mode: disagreement")
+                .contains("rank gap: 5, min overlap: 3")
+                .contains("| id | triggered | kw rank | vec rank | overlap | margin |")
+                .contains("| 2 | true | 1 | 9 | 5 |");
+        verify(model, never()).score(eq("agree query"), anyList());
     }
 
     @Test
@@ -290,5 +355,13 @@ class PassageRerankEvaluatorTest {
             String snippet, double score) {
         return new SearchHit(chunkId, docId, title, "uri", "db2", "11.5", "GIT_REPO",
                 "APACHE2", "en", heading, score, snippet, 1, 2);
+    }
+
+    private static SearchHit rankedHit(long chunkId, String snippet, double score,
+            Integer keywordRank, Integer vectorRank) {
+        String title = chunkId < 50 ? "Disagree Book" : "Agree Book";
+        return new SearchHit(chunkId, chunkId * 10, title, "uri", "db2", "11.5", "GIT_REPO",
+                "APACHE2", "en", title + " > Section", score, snippet, 1, 2,
+                null, null, keywordRank, vectorRank);
     }
 }

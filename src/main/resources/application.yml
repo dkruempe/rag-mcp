@@ -128,6 +128,12 @@ kb:
       trigger-margin: ${KB_SEARCH_PASSAGE_RERANK_TRIGGER_MARGIN:1.0}
       # With fewer hits than this the margin cannot be trusted; always rerank.
       min-hits: ${KB_SEARCH_PASSAGE_RERANK_MIN_HITS:2}
+      # margin (default, W21), disagreement (BM25 vs. vector branch) or always.
+      trigger-mode: ${KB_SEARCH_PASSAGE_RERANK_TRIGGER_MODE:margin}
+      # disagreement: trigger when the top-1 keyword/vector ranks differ by this.
+      disagreement-rank-gap: ${KB_SEARCH_PASSAGE_RERANK_DISAGREEMENT_RANK_GAP:5}
+      # disagreement: trigger when fewer of the top-5 carry both ranks.
+      disagreement-min-overlap: ${KB_SEARCH_PASSAGE_RERANK_DISAGREEMENT_MIN_OVERLAP:3}
   embedding:
     enabled: ${KB_EMBEDDING_ENABLED:true}
     warmup: ${KB_EMBEDDING_WARMUP:true}

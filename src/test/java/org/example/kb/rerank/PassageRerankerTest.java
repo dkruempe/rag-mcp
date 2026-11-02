@@ -72,6 +72,98 @@ class PassageRerankerTest {
                 .isTrue();
     }
 
+    @Test
+    void alwaysModeIgnoresTheMarginAndTheHits() {
+        KbProperties properties = properties(0.01);
+        properties.getSearch().getPassageRerank().setTriggerMode("always");
+        PassageReranker configured = reranker(properties);
+
+        assertThat(configured.shouldRerank(List.of(hit(1L, 10.0), hit(2L, 1.0)))).isTrue();
+        assertThat(configured.shouldRerank(List.of())).isTrue();
+    }
+
+    @Test
+    void marginModeIgnoresBranchRanks() {
+        // Both branches say rank 1, but the score margin decides in margin mode.
+        KbProperties properties = properties(0.05);
+        PassageReranker configured = reranker(properties);
+
+        assertThat(configured.shouldRerank(List.of(hit(1L, 1.0, 1, 1), hit(2L, 0.5, 2, 2))))
+                .isFalse();
+    }
+
+    @Test
+    void disagreementTriggersWhenTheTop1MissesABranch() {
+        KbProperties properties = disagreementProperties(5, 3);
+        PassageReranker configured = reranker(properties);
+
+        assertThat(configured.shouldRerank(List.of(
+                hit(1L, 1.0, null, 1), hit(2L, 0.9, 2, 2), hit(3L, 0.8, 3, 3),
+                hit(4L, 0.7, 4, 4), hit(5L, 0.6, 5, 5)))).isTrue();
+        assertThat(configured.shouldRerank(List.of(
+                hit(1L, 1.0, 1, null), hit(2L, 0.9, 2, 2), hit(3L, 0.8, 3, 3),
+                hit(4L, 0.7, 4, 4), hit(5L, 0.6, 5, 5)))).isTrue();
+    }
+
+    @Test
+    void disagreementTriggersOnALargeTop1RankGap() {
+        PassageReranker configured = reranker(disagreementProperties(5, 3));
+
+        assertThat(configured.shouldRerank(fullOverlap(5))).isTrue();
+        assertThat(reranker(disagreementProperties(10, 3)).shouldRerank(fullOverlap(5)))
+                .isFalse();
+    }
+
+    @Test
+    void disagreementTriggersWhenTheTop5OverlapIsThin() {
+        PassageReranker configured = reranker(disagreementProperties(10, 3));
+        List<SearchHit> thin = List.of(
+                hit(1L, 1.0, 1, 1), hit(2L, 0.9, 2, 2), hit(3L, 0.8, null, 3),
+                hit(4L, 0.7, null, 4), hit(5L, 0.6, null, 5));
+
+        assertThat(configured.shouldRerank(thin)).isTrue();
+    }
+
+    @Test
+    void disagreementSkipsWhenTop1AndOverlapAgree() {
+        PassageReranker configured = reranker(disagreementProperties(10, 3));
+
+        assertThat(configured.shouldRerank(fullOverlap(5))).isFalse();
+    }
+
+    @Test
+    void disagreementRespectsMinHits() {
+        KbProperties properties = disagreementProperties(10, 3);
+        properties.getSearch().getPassageRerank().setMinHits(6);
+        PassageReranker configured = reranker(properties);
+
+        assertThat(configured.shouldRerank(fullOverlap(5))).isTrue();
+    }
+
+    @Test
+    void unknownTriggerModeFallsBackToMargin() {
+        KbProperties properties = properties(0.05);
+        properties.getSearch().getPassageRerank().setTriggerMode("bogus");
+        PassageReranker configured = reranker(properties);
+
+        assertThat(configured.shouldRerank(List.of(hit(1L, 1.0, 1, 1), hit(2L, 0.5, 2, 2))))
+                .isFalse();
+    }
+
+    private static List<SearchHit> fullOverlap(int rankGap) {
+        return List.of(
+                hit(1L, 1.0, 1, 1 + rankGap), hit(2L, 0.9, 2, 2), hit(3L, 0.8, 3, 3),
+                hit(4L, 0.7, 4, 4), hit(5L, 0.6, 5, 5));
+    }
+
+    private static KbProperties disagreementProperties(int rankGap, int minOverlap) {
+        KbProperties properties = properties(0.01);
+        properties.getSearch().getPassageRerank().setTriggerMode("disagreement");
+        properties.getSearch().getPassageRerank().setDisagreementRankGap(rankGap);
+        properties.getSearch().getPassageRerank().setDisagreementMinOverlap(minOverlap);
+        return properties;
+    }
+
     private static PassageReranker reranker(KbProperties properties) {
         return new PassageReranker(mock(ChunkRepository.class),
                 mock(CrossEncoderModel.class), properties);
@@ -87,5 +179,12 @@ class PassageRerankerTest {
         return new SearchHit(chunkId, chunkId * 10, "Documentation", "uri", "db2", "11.5",
                 "PUBLIC_WEB", "APACHE2", "en", "Manual > Documentation", score, "snippet",
                 1, 2);
+    }
+
+    private static SearchHit hit(long chunkId, double score, Integer keywordRank,
+            Integer vectorRank) {
+        return new SearchHit(chunkId, chunkId * 10, "Documentation", "uri", "db2", "11.5",
+                "PUBLIC_WEB", "APACHE2", "en", "Manual > Documentation", score, "snippet",
+                1, 2, null, null, keywordRank, vectorRank);
     }
 }
