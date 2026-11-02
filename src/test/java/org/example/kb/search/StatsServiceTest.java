@@ -3,12 +3,16 @@ package org.example.kb.search;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
+import org.example.kb.config.RuntimeStatus;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.domain.SourceKind;
@@ -85,6 +89,46 @@ class StatsServiceTest {
         assertThat(stats.sources()).hasSize(1);
         // Deprecated alias still returns distinct vectors, not chunks.
         assertThat(stats.embeddedChunks()).isEqualTo(34_746L);
+    }
+
+    @Test
+    void reusesRuntimeStatusCountsWithoutRepeatingDerbyQueries() {
+        when(embeddings.available()).thenReturn(true);
+        when(embeddings.modelId()).thenReturn("multilingual-e5-small");
+        RuntimeStatus status = new RuntimeStatus(RuntimeStatus.Status.READY, List.of(), "",
+                Map.ofEntries(
+                        Map.entry("documents", 178L),
+                        Map.entry("chunks", 34_791L),
+                        Map.entry("indexed_chunks", 34_791L),
+                        Map.entry("derby_rev", 12L),
+                        Map.entry("lucene_gen", 7L),
+                        Map.entry("indexed_at", "2026-10-24T10:00:00Z"),
+                        Map.entry("embedded_vectors", 34_746L),
+                        Map.entry("covered_chunks", 34_791L),
+                        Map.entry("embedding_coverage_ratio", 1.0),
+                        Map.entry("embedding_model", "multilingual-e5-small"),
+                        Map.entry("failed_documents", 3L),
+                        Map.entry("unresolved_skipped_items", 5L)));
+
+        StatsService.KbStats stats = service.stats(status);
+
+        assertThat(stats.documents()).isEqualTo(178L);
+        assertThat(stats.chunks()).isEqualTo(34_791L);
+        assertThat(stats.indexedChunks()).isEqualTo(34_791L);
+        assertThat(stats.derbyRev()).isEqualTo(12L);
+        assertThat(stats.luceneGen()).isEqualTo(7L);
+        assertThat(stats.embeddedVectors()).isEqualTo(34_746L);
+        assertThat(stats.coveredChunks()).isEqualTo(34_791L);
+        assertThat(stats.failedDocuments()).isEqualTo(3L);
+        assertThat(stats.unresolvedSkippedItems()).isEqualTo(5L);
+        assertThat(stats.queryCount()).isEqualTo(42L);
+
+        verify(chunks, never()).countActive();
+        verify(documents, never()).count();
+        verify(documents, never()).countByStatus(any());
+        verify(skippedItems, never()).countUnresolved();
+        verify(embeddings, never()).cachedCount();
+        verify(embeddings, never()).coveredCount();
     }
 
     @Test

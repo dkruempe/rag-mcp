@@ -12,6 +12,7 @@ import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.store.EmbeddingRepository;
 import org.example.kb.util.Hashes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,8 @@ class JdbcEmbeddingRepositoryTest {
     private final String orphanHash = Hashes.sha256Hex("no longer chunked");
 
     private JdbcEmbeddingRepository embeddings;
+    private JdbcDocumentRepository documents;
+    private long docId;
 
     @BeforeEach
     void setUp() {
@@ -41,12 +44,13 @@ class JdbcEmbeddingRepositoryTest {
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
         JdbcClient jdbc = JdbcClient.create(dataSource);
         embeddings = new JdbcEmbeddingRepository(jdbc);
+        documents = new JdbcDocumentRepository(jdbc);
 
         long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
                 SourceKind.IBM_DOCS, "ibm-db2", "https://www.ibm.com/docs/en/db2",
                 "IBM_COPYRIGHT", "{}", true, null));
         Instant now = Instant.parse("2026-10-28T00:00:00Z");
-        long docId = new JdbcDocumentRepository(jdbc).createPending(new DocumentRecord(0L, sourceId,
+        docId = documents.createPending(new DocumentRecord(0L, sourceId,
                 "/docs/topic", "https://www.ibm.com/docs/topic", "Topic", "db2", "11.5", "en",
                 "text/html", "IBM_COPYRIGHT", "paper-hash", null, null, null, 1L,
                 DocumentStatus.PENDING, now, now));
@@ -96,6 +100,20 @@ class JdbcEmbeddingRepositoryTest {
         // Counting is read-only; a subsequent prune still finds the row.
         assertThat(embeddings.count(MODEL)).isEqualTo(2);
         assertThat(embeddings.deleteOrphans(MODEL)).isEqualTo(1);
+    }
+
+    @Test
+    void coverageReportsVectorsCoveredChunksAndOrphansTogether() {
+        documents.markActive(docId, 2L, Instant.parse("2026-10-28T00:01:00Z"));
+        float[] vector = {1f, 0f, 0f};
+        embeddings.save(bodyHash, MODEL, vector);
+        embeddings.save(orphanHash, MODEL, vector);
+        embeddings.save(bodyHash, "other", vector);
+
+        assertThat(embeddings.coverage(MODEL))
+                .isEqualTo(new EmbeddingRepository.Coverage(2, 1, 1));
+        assertThat(embeddings.coverage("other"))
+                .isEqualTo(new EmbeddingRepository.Coverage(1, 1, 0));
     }
 
     @Test

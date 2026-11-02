@@ -91,6 +91,16 @@ public class EmbeddingService {
         return repository.count(bodyModelId());
     }
 
+    /**
+     * Vector, coverage and orphan counts in one query. Returns zeros when the
+     * embedding model is unavailable, matching the individual count methods.
+     */
+    public EmbeddingRepository.Coverage coverage() {
+        return available()
+                ? repository.coverage(bodyModelId())
+                : new EmbeddingRepository.Coverage(0L, 0L, 0L);
+    }
+
     /** Active chunks whose body vector is already in the cache for this model. */
     public long coveredCount() {
         return available() ? repository.countCovered(bodyModelId()) : 0L;

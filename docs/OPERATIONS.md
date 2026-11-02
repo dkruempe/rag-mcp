@@ -81,7 +81,9 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
   `embedded_vectors`, `embedding_coverage_ratio`, `covered_chunks`, `failed_documents`,
   `unresolved_skipped_items`, `query_count` und pro Quelle `documents`/`chunks`/`versions`.
   `kb_list_sources` bleibt die paging-fähige Quellenliste, `kb_health` die
-  Zustandsampel.
+  Zustandsampel. Die Online-Perzentile (`latency_p50_ms`/`latency_p95_ms`) nutzen die
+  letzten 20 000 `query_log`-Zeilen mit Latenz, damit die Übersicht bei wachsendem
+  Verlauf nicht immer teurer wird.
 - `kb_ingest_status` liefert zusätzlich zu Status/Timings die Spring-Batch-Zähler
   `read_count`, `write_count`, `commit_count`, `read_skip_count`, `write_skip_count`,
   `filter_count`, `failed_count`, `exit_code`, `start_time` und `end_time`.
@@ -94,6 +96,12 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
 
   Exit-Codes: `0` = READY, `1` = DEGRADED, `2` = DOWN/Fehler.
 
+`/status` und `/dashboard` teilen sich einen **10-Sekunden-Snapshot** derselben
+Status-/Statistikwerte. Ein Klick wiederholt die teuren Derby-Abfragen daher nicht;
+die Seite zeigt weiterhin `checked_at` aus dem Snapshot. Der GUI-Snapshot überspringt
+den ANN-Probe (`ann_recall: not_checked`); `/actuator/health`, `doctor`, `status` und
+`kb_health` messen ihn unverändert.
+
 ### ANN-Self-Recall (seit 2026-10)
 
 Abdeckung zählt nur, **dass** ein Vektor existiert. Der ANN-Probe prüft, ob der
@@ -105,7 +113,7 @@ der Graph gebaut wurde; der Probe ist rein lesend.
 
 | Feld | Bedeutung |
 |---|---|
-| `ann_recall` | `hits / samples` (0…1) bzw. `disabled`/`unavailable` |
+| `ann_recall` | `hits / samples` (0…1) bzw. `disabled`/`unavailable`/`not_checked` (GUI) |
 | `ann_recall_hits` | Treffer unter den abgeschlossenen Samples |
 | `ann_recall_samples` | tatsächlich gemessene Samples (kann unter der Konfiguration liegen) |
 | `ann_recall_ci_low` / `ann_recall_ci_high` | Wilson-95-%-Intervall |

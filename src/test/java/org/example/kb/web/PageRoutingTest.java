@@ -1,6 +1,7 @@
 package org.example.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -45,14 +46,16 @@ class PageRoutingTest {
         when(progress.snapshot()).thenReturn(new IngestProgressTracker.Snapshot(
                 IngestProgressTracker.Status.IDLE, "idle", "items", 0, 0, 0, 0, null,
                 "", null, null, null, null, false));
-        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
+        when(runtimeStatus.status(false)).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "No action required.", Map.of()));
-        when(statsService.stats()).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
+        when(statsService.stats(any())).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
                 "model", true, List.of()));
 
+        StatusSnapshotService snapshots =
+                new StatusSnapshotService(runtimeStatus, statsService, 60_000L);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(runtimeStatus, statsService, explorer, progress, new org.example.kb.config.KbProperties()),
-                new StatusPageController(runtimeStatus, statsService)).build();
+                new DashboardPageController(snapshots, explorer, progress, new org.example.kb.config.KbProperties()),
+                new StatusPageController(snapshots)).build();
     }
 
     @Test

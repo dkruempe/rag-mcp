@@ -4,14 +4,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 import org.example.kb.config.KbProperties;
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.progress.IngestProgressTracker.Snapshot;
-import org.example.kb.search.StatsService;
 import org.example.kb.web.DashboardPageRenderer.JobRun;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobInstance;
@@ -33,17 +29,15 @@ public class DashboardPageController {
     static final String JOB_NAME = "ingestJob";
     static final int RECENT_JOBS = 5;
 
-    private final RuntimeStatusService runtimeStatus;
-    private final StatsService stats;
+    private final StatusSnapshotService snapshots;
     private final ObjectProvider<JobExplorer> jobExplorer;
     private final IngestProgressTracker progress;
     private final boolean adminEnabled;
 
-    public DashboardPageController(RuntimeStatusService runtimeStatus, StatsService stats,
+    public DashboardPageController(StatusSnapshotService snapshots,
             ObjectProvider<JobExplorer> jobExplorer, IngestProgressTracker progress,
             KbProperties properties) {
-        this.runtimeStatus = runtimeStatus;
-        this.stats = stats;
+        this.snapshots = snapshots;
         this.jobExplorer = jobExplorer;
         this.progress = progress;
         this.adminEnabled = properties != null && properties.getAdmin() != null
@@ -53,24 +47,7 @@ public class DashboardPageController {
     @GetMapping(value = {"/", "/dashboard"}, produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public String dashboard() {
-        RuntimeStatus status;
-        try {
-            status = runtimeStatus.status();
-        } catch (RuntimeException e) {
-            status = new RuntimeStatus(RuntimeStatus.Status.DOWN,
-                    List.of("Status check failed: " + message(e)),
-                    "Inspect KB_HOME/logs/kb.log and the Derby log, then retry.",
-                    Map.of());
-        }
-
-        StatsService.KbStats snapshot = null;
-        String statsError = null;
-        try {
-            snapshot = stats.stats();
-        } catch (RuntimeException e) {
-            statsError = message(e);
-        }
-
+        StatusSnapshotService.Snapshot snapshot = snapshots.snapshot();
         List<JobRun> jobs = List.of();
         String jobsError = null;
         try {
@@ -89,8 +66,8 @@ public class DashboardPageController {
         } catch (RuntimeException e) {
             progressSnapshot = null;
         }
-        return DashboardPageRenderer.render(status, snapshot, statsError, jobs, jobsError,
-                progressSnapshot, adminEnabled);
+        return DashboardPageRenderer.render(snapshot.status(), snapshot.stats(),
+                snapshot.statsError(), jobs, jobsError, progressSnapshot, adminEnabled);
     }
 
     @GetMapping(value = "/api/dashboard/progress", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -11,11 +11,23 @@ public interface EmbeddingRepository {
 
     long count(String model);
 
+    /**
+     * Vector, coverage and orphan counts for one model. One statement keeps the
+     * three overview numbers consistent with each other and avoids three Derby
+     * round trips.
+     */
+    Coverage coverage(String model);
+
     /** Number of ACTIVE chunks that have a cached vector for this model. */
     long countCovered(String model);
 
     /** Cached rows of this model whose chunk hash no longer exists in {@code chunk}. */
     long countOrphans(String model);
+
+    /** @param vectors cached rows for the model, {@code covered} active chunks with
+     *                 a vector, {@code orphans} cached rows whose chunk is gone */
+    record Coverage(long vectors, long covered, long orphans) {
+    }
 
     /**
      * Deletes cached vectors of this model whose chunk hash is no longer present

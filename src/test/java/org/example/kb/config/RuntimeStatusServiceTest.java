@@ -14,6 +14,7 @@ import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.EmbeddingRepository;
 import org.example.kb.store.IndexStateRepository;
 import org.example.kb.store.SkippedItemRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,12 +58,15 @@ class RuntimeStatusServiceTest {
         when(index.annSelfRecall(anyInt())).thenReturn(SearchIndex.AnnRecall.DISABLED);
     }
 
+    private void stubCoverage(long vectors, long covered, long orphans) {
+        when(embeddings.coverage())
+                .thenReturn(new EmbeddingRepository.Coverage(vectors, covered, orphans));
+    }
+
     @Test
     void reportsReadyWhenEmbeddingCacheCoversActiveChunks() {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(10L);
-        when(embeddings.coveredCount()).thenReturn(10L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(10L, 10L, 0L);
 
         RuntimeStatus status = service.status();
 
@@ -84,9 +88,7 @@ class RuntimeStatusServiceTest {
         when(chunks.countActive()).thenReturn(34_791L);
         when(index.stats()).thenReturn(new SearchIndex.IndexStats(34_791L, 1));
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(34_746L);
-        when(embeddings.coveredCount()).thenReturn(34_791L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(34_746L, 34_791L, 0L);
 
         RuntimeStatus status = service.status();
 
@@ -103,9 +105,7 @@ class RuntimeStatusServiceTest {
     @Test
     void missingCoverageDegradesAndCountsAsIndexLag() {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(8L);
-        when(embeddings.coveredCount()).thenReturn(8L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(8L, 8L, 0L);
 
         RuntimeStatus status = service.status();
 
@@ -123,9 +123,7 @@ class RuntimeStatusServiceTest {
     @Test
     void staleCacheRowsAreInformationalAndKeepStatusReady() {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(98_000L);
-        when(embeddings.coveredCount()).thenReturn(10L);
-        when(embeddings.orphanedCount()).thenReturn(97_990L);
+        stubCoverage(98_000L, 10L, 97_990L);
 
         RuntimeStatus status = service.status();
 
@@ -141,9 +139,7 @@ class RuntimeStatusServiceTest {
     @Test
     void deprecatedAliasesKeepTheirOldMeaningForOneRelease() {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(9L);
-        when(embeddings.coveredCount()).thenReturn(10L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(9L, 10L, 0L);
 
         RuntimeStatus status = service.status();
 
@@ -171,9 +167,7 @@ class RuntimeStatusServiceTest {
     @Test
     void healthySelfRecallStaysReadyAndReportsTheSample() throws Exception {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(10L);
-        when(embeddings.coveredCount()).thenReturn(10L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(10L, 10L, 0L);
         when(index.annSelfRecall(anyInt())).thenReturn(
                 new SearchIndex.AnnRecall(200, 200, 1.0, 0.9812, 1.0, 84L, "measured"));
 
@@ -193,9 +187,7 @@ class RuntimeStatusServiceTest {
     @Test
     void selfRecallBelowTargetDegradesWithTheDocumentedReason() throws Exception {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(10L);
-        when(embeddings.coveredCount()).thenReturn(10L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(10L, 10L, 0L);
         when(index.annSelfRecall(anyInt())).thenReturn(
                 new SearchIndex.AnnRecall(200, 180, 0.9, 0.8509, 0.9361, 120L, "measured"));
 
@@ -216,9 +208,7 @@ class RuntimeStatusServiceTest {
     void zeroSamplesDisablesTheProbeWithoutDegrading() throws Exception {
         properties.getHealth().setAnnRecallSamples(0);
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(10L);
-        when(embeddings.coveredCount()).thenReturn(10L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(10L, 10L, 0L);
 
         RuntimeStatus status = service.status();
 
@@ -231,11 +221,23 @@ class RuntimeStatusServiceTest {
     }
 
     @Test
+    void guiStatusSkipsTheAnnProbeAndReportsNotChecked() throws Exception {
+        when(embeddings.available()).thenReturn(true);
+        stubCoverage(10L, 10L, 0L);
+
+        RuntimeStatus status = service.status(false);
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.READY);
+        assertThat(status.details())
+                .containsEntry("ann_recall", "not_checked")
+                .containsEntry("ann_recall_samples", 0);
+        verify(index, never()).annSelfRecall(anyInt());
+    }
+
+    @Test
     void probeFailureIsInformationalOnly() throws Exception {
         when(embeddings.available()).thenReturn(true);
-        when(embeddings.cachedCount()).thenReturn(10L);
-        when(embeddings.coveredCount()).thenReturn(10L);
-        when(embeddings.orphanedCount()).thenReturn(0L);
+        stubCoverage(10L, 10L, 0L);
         when(index.annSelfRecall(anyInt())).thenThrow(new java.io.IOException("index closed"));
 
         RuntimeStatus status = service.status();

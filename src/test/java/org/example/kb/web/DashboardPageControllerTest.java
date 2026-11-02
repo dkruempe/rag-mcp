@@ -1,6 +1,7 @@
 package org.example.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -56,7 +57,9 @@ class DashboardPageControllerTest {
                 "", null, null, null, null, false));
         when(jobExplorerProvider.getIfAvailable()).thenReturn(jobExplorer);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(runtimeStatus, statsService, jobExplorerProvider, progress, new org.example.kb.config.KbProperties()))
+                new DashboardPageController(
+                        new StatusSnapshotService(runtimeStatus, statsService, 60_000L),
+                        jobExplorerProvider, progress, new org.example.kb.config.KbProperties()))
                 .build();
     }
 
@@ -72,8 +75,8 @@ class DashboardPageControllerTest {
         KbStats stats = new KbStats(12, 34, 34, 8, 7, Instant.parse("2026-10-25T09:59:00Z"),
                 Instant.parse("2026-10-25T10:00:00Z"), 41, 34, "multilingual-e5-small", true,
                 List.of(source));
-        when(runtimeStatus.status()).thenReturn(status);
-        when(statsService.stats()).thenReturn(stats);
+        when(runtimeStatus.status(false)).thenReturn(status);
+        when(statsService.stats(any())).thenReturn(stats);
         when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
                 .thenReturn(List.of());
 
@@ -141,8 +144,8 @@ class DashboardPageControllerTest {
         KbStats stats = new KbStats(12, 34, 30, 8, 7, Instant.parse("2026-10-25T09:59:00Z"),
                 Instant.parse("2026-10-25T10:00:00Z"), 41, 30, "multilingual-e5-small", false,
                 List.of());
-        when(runtimeStatus.status()).thenReturn(status);
-        when(statsService.stats()).thenReturn(stats);
+        when(runtimeStatus.status(false)).thenReturn(status);
+        when(statsService.stats(any())).thenReturn(stats);
         when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
                 .thenReturn(List.of());
 
@@ -175,9 +178,9 @@ class DashboardPageControllerTest {
                 "Embedding LOCK TABLE", Instant.parse("2026-10-25T10:00:00Z"),
                 Instant.parse("2026-10-25T10:10:00Z"), 42L, "ibm-db2", true);
         when(progress.snapshot()).thenReturn(snapshot);
-        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
+        when(runtimeStatus.status(false)).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "No action required.", Map.of()));
-        when(statsService.stats()).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
+        when(statsService.stats(any())).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
                 "model", true, List.of()));
         when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
                 .thenReturn(List.of());
@@ -225,9 +228,9 @@ class DashboardPageControllerTest {
     @Test
     void jobHistoryUnavailableWhenExplorerIsMissing() throws Exception {
         when(jobExplorerProvider.getIfAvailable()).thenReturn(null);
-        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
+        when(runtimeStatus.status(false)).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "No action required.", Map.of()));
-        when(statsService.stats()).thenThrow(new RuntimeException("stats offline"));
+        when(statsService.stats(any())).thenThrow(new RuntimeException("stats offline"));
 
         MvcResult response = mockMvc.perform(get("/dashboard"))
                 .andExpect(status().isOk())
@@ -242,9 +245,9 @@ class DashboardPageControllerTest {
 
     @Test
     void jobHistoryFailureDoesNotFailThePage() throws Exception {
-        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
+        when(runtimeStatus.status(false)).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "No action required.", Map.of()));
-        when(statsService.stats()).thenReturn(new KbStats(0, 0, 0, 0, 0, null, null, 0, 0,
+        when(statsService.stats(any())).thenReturn(new KbStats(0, 0, 0, 0, 0, null, null, 0, 0,
                 "model", false, List.of()));
         when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
                 .thenThrow(new RuntimeException("batch tables missing"));
@@ -259,9 +262,9 @@ class DashboardPageControllerTest {
 
     @Test
     void rendersTheLatestJobExecution() throws Exception {
-        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
+        when(runtimeStatus.status(false)).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "No action required.", Map.of()));
-        when(statsService.stats()).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
+        when(statsService.stats(any())).thenReturn(new KbStats(1, 2, 2, 1, 1, null, null, 3, 2,
                 "model", true, List.of()));
 
         JobInstance instance = new JobInstance(5L, "ingestJob");
@@ -292,8 +295,8 @@ class DashboardPageControllerTest {
                 List.of("<script>alert('reason')</script>"),
                 "<img src=x onerror=alert('next')>",
                 Map.of());
-        when(runtimeStatus.status()).thenReturn(status);
-        when(statsService.stats()).thenThrow(new RuntimeException("<b>stats failed</b>"));
+        when(runtimeStatus.status(false)).thenReturn(status);
+        when(statsService.stats(any())).thenThrow(new RuntimeException("<b>stats failed</b>"));
         when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
                 .thenReturn(List.of());
 

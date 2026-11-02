@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.example.kb.config.RuntimeStatus;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.domain.SourceSummary;
@@ -78,6 +79,81 @@ public class StatsService {
                 coveredChunks,
                 coverageRatio(coveredChunks, chunkCount),
                 onlineMetrics());
+    }
+
+    /**
+     * Stats view for callers that already computed a {@link RuntimeStatus}. The
+     * runtime status contains the same document, chunk and embedding counts, so
+     * the overview pages do not have to run those Derby queries a second time.
+     *
+     * <p>Falls back to the full {@link #stats()} when the status is unavailable
+     * or was produced while Derby was down.</p>
+     */
+    public KbStats stats(RuntimeStatus status) {
+        if (status == null || status.details() == null) {
+            return stats();
+        }
+        Map<String, Object> details = status.details();
+        Long chunkCount = longDetail(details, "chunks");
+        if (chunkCount == null) {
+            return stats();
+        }
+        long documentsCount = longDetail(details, "documents", 0L);
+        long coveredChunks = longDetail(details, "covered_chunks", 0L);
+        double coverage = doubleDetail(details, "embedding_coverage_ratio",
+                coverageRatio(coveredChunks, chunkCount));
+        String embeddingModel = stringDetail(details, "embedding_model");
+        return new KbStats(
+                documentsCount,
+                chunkCount,
+                longDetail(details, "indexed_chunks", -1L),
+                longDetail(details, "derby_rev", 0L),
+                longDetail(details, "lucene_gen", 0L),
+                instantDetail(details, "indexed_at"),
+                Instant.now(),
+                queryLog.count(),
+                longDetail(details, "embedded_vectors", 0L),
+                embeddingModel == null || embeddingModel.isBlank()
+                        ? embeddings.modelId() : embeddingModel,
+                embeddings.available(),
+                this.documents.attachVersions(sources.findAllSummaries()),
+                longDetail(details, "failed_documents", 0L),
+                longDetail(details, "unresolved_skipped_items", 0L),
+                coveredChunks,
+                coverage,
+                onlineMetrics());
+    }
+
+    private static Long longDetail(Map<String, Object> details, String key) {
+        Object value = details.get(key);
+        return value instanceof Number number ? number.longValue() : null;
+    }
+
+    private static long longDetail(Map<String, Object> details, String key, long fallback) {
+        Long value = longDetail(details, key);
+        return value == null ? fallback : value;
+    }
+
+    private static double doubleDetail(Map<String, Object> details, String key, double fallback) {
+        Object value = details.get(key);
+        return value instanceof Number number ? number.doubleValue() : fallback;
+    }
+
+    private static String stringDetail(Map<String, Object> details, String key) {
+        Object value = details.get(key);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static Instant instantDetail(Map<String, Object> details, String key) {
+        String value = stringDetail(details, key);
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(value);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**

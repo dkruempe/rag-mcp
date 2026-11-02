@@ -66,6 +66,15 @@ public class RuntimeStatusService {
     }
 
     public RuntimeStatus status() {
+        return status(true);
+    }
+
+    /**
+     * @param runAnnProbe when false the sampled ANN self-recall is reported as
+     *                    {@code not_checked}; health and CLI keep using the
+     *                    measured variant
+     */
+    public RuntimeStatus status(boolean runAnnProbe) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("checked_at", Instant.now().toString());
 
@@ -131,6 +140,7 @@ public class RuntimeStatusService {
         details.put("chunks", dbChunks);
         details.put("indexed_chunks", luceneChunks);
         details.put("lucene_segments", segments);
+        details.put("lucene_gen", state.luceneGen());
         details.put("derby_rev", state.derbyRev());
         details.put("max_document_rev", maxRev);
         details.put("indexed_at", state.updatedAt() == null ? "" : state.updatedAt().toString());
@@ -140,11 +150,12 @@ public class RuntimeStatusService {
         long orphanedEmbeddings = 0L;
         boolean embeddingAvailable = embeddings.available();
         if (embeddingAvailable) {
-            // Distinct cache rows, not chunks: identical chunk text shares one hash,
-            // so this is usually smaller than the chunk count by design.
-            embeddedVectors = embeddings.cachedCount();
-            coveredChunks = embeddings.coveredCount();
-            orphanedEmbeddings = embeddings.orphanedCount();
+            // One statement keeps vectors, coverage and orphans consistent and
+            // avoids three Derby scans on every status request.
+            var coverage = embeddings.coverage();
+            embeddedVectors = coverage.vectors();
+            coveredChunks = coverage.covered();
+            orphanedEmbeddings = coverage.orphans();
             String modelId = embeddings.modelId();
             details.put("embedding_model", modelId == null ? "" : modelId);
         }
@@ -169,6 +180,7 @@ public class RuntimeStatusService {
         int annSamples = properties.getHealth().getAnnRecallSamples();
         SearchIndex.AnnRecall recall = annSamples <= 0
                 ? SearchIndex.AnnRecall.DISABLED
+                : !runAnnProbe ? SearchIndex.AnnRecall.NOT_CHECKED
                 : probeAnnRecall(annSamples);
         if (recall.measured()) {
             details.put("ann_recall", recall.recall());

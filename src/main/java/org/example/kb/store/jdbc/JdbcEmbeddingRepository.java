@@ -93,11 +93,34 @@ public class JdbcEmbeddingRepository implements EmbeddingRepository {
     }
 
     @Override
+    public Coverage coverage(String model) {
+        return jdbc.sql("""
+                SELECT
+                  (SELECT COUNT(*) FROM embedding WHERE model = :model) AS vectors,
+                  (SELECT COUNT(*) FROM chunk c
+                     JOIN document d ON d.id = c.doc_id
+                    WHERE d.status = 'ACTIVE'
+                      AND EXISTS (SELECT 1 FROM embedding e
+                                   WHERE e.chunk_hash = c.chunk_hash
+                                     AND e.model = :model)) AS covered,
+                  (SELECT COUNT(*) FROM embedding e
+                    WHERE e.model = :model
+                      AND NOT EXISTS (SELECT 1 FROM chunk c
+                                       WHERE c.chunk_hash = e.chunk_hash)) AS orphans
+                FROM (VALUES (1)) AS t (x)
+                """)
+                .param("model", model)
+                .query((rs, rowNum) -> new Coverage(
+                        rs.getLong("vectors"), rs.getLong("covered"), rs.getLong("orphans")))
+                .single();
+    }
+
+    @Override
     public long countOrphans(String model) {
         Long count = jdbc.sql("""
-                SELECT COUNT(*) FROM embedding
-                WHERE model = :model
-                  AND chunk_hash NOT IN (SELECT chunk_hash FROM chunk)
+                SELECT COUNT(*) FROM embedding e
+                WHERE e.model = :model
+                  AND NOT EXISTS (SELECT 1 FROM chunk c WHERE c.chunk_hash = e.chunk_hash)
                 """)
                 .param("model", model)
                 .query(Long.class)
@@ -110,8 +133,9 @@ public class JdbcEmbeddingRepository implements EmbeddingRepository {
         Long count = jdbc.sql("""
                 SELECT COUNT(*) FROM chunk c
                 JOIN document d ON d.id = c.doc_id
-                JOIN embedding e ON e.chunk_hash = c.chunk_hash AND e.model = :model
                 WHERE d.status = 'ACTIVE'
+                  AND EXISTS (SELECT 1 FROM embedding e
+                               WHERE e.chunk_hash = c.chunk_hash AND e.model = :model)
                 """)
                 .param("model", model)
                 .query(Long.class)

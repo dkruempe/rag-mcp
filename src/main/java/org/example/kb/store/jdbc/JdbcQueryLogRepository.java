@@ -96,12 +96,19 @@ public class JdbcQueryLogRepository implements QueryLogRepository {
                 .list();
     }
 
+    /**
+     * Recent latency samples, bounded so the overview pages do not load the
+     * entire query history on every refresh. Percentiles are order-independent,
+     * so the newest rows are as useful as a full scan.
+     */
     @Override
     public java.util.List<LatencySample> latencySamples() {
         return jdbc.sql("""
                 SELECT product, latency_ms
                   FROM query_log
                  WHERE latency_ms IS NOT NULL
+                 ORDER BY id DESC
+                 FETCH FIRST 20000 ROWS ONLY
                 """)
                 .query((rs, rowNum) -> new LatencySample(
                         rs.getString(1), rs.getInt(2)))

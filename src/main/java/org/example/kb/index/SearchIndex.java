@@ -70,6 +70,9 @@ public interface SearchIndex extends AutoCloseable {
                 new AnnRecall(0, 0, 0.0, 0.0, 0.0, 0L, "disabled");
         public static final AnnRecall UNAVAILABLE =
                 new AnnRecall(0, 0, 0.0, 0.0, 0.0, 0L, "unavailable");
+        /** The caller did not ask for the probe; health/CLI still measure it. */
+        public static final AnnRecall NOT_CHECKED =
+                new AnnRecall(0, 0, 0.0, 0.0, 0.0, 0L, "not_checked");
 
         /** True when at least one vector was actually probed. */
         public boolean measured() {
