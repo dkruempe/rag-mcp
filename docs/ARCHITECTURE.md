@@ -49,7 +49,7 @@ DB-Wechsel migriert keine Daten; H2 braucht ein frisches `KB_HOME`.
 | `store` | Repository-Ports und JDBC-Adapter (`JdbcClient`) für Derby/H2 |
 | `index` | Lucene-Adapter, Query-Factory, RRF, MMR, Snippets, Heading-Rerank, Index-Catch-up |
 | `embed` | ONNX-Modell, Tokenizer, Embedding-Cache, Vektor-Codec |
-| `rerank` | optionaler Cross-Encoder (standardmäßig deaktiviert) |
+| `rerank` | optionaler Cross-Encoder (Default: nur `spring-batch`, Top-N) |
 | `ingest` | Connectoren, BlobStore, Parser (inkl. Layout-Extraktor), Chunker, Batch-Steps, Preflight/Preview, Digest |
 | `search` | `SearchService`, `QueryExpander`, `DocumentService`, `StatsService` |
 | `eval` | Golden-Set-Loader, Treffer-Matching, Metriken, Report |

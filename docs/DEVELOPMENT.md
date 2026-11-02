@@ -62,13 +62,13 @@ docker compose down            # Volume kb-data bleibt
 `docker compose up` braucht zusätzlich `KB_ADMIN_PASSWORD` (Compose-`:?`).
 
 Der Build ist zweistufig (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`),
-läuft als UID/GID `10001`, nutzt `/data` und Port 8080 mit Healthcheck. Compose setzt H2
-als Default, `KB_ADMIN_ENABLED=true` und bindet den Host-Port auf Loopback. Ein Container
+läuft als UID/GID `10001`, nutzt `/data` und Port 8080 mit Healthcheck. Compose setzt Derby
+als Default, `KB_ADMIN_ENABLED=true` und bindet den Host-Port auf Loopback. H2 ist optional. Ein Container
 pro Volume, weil Lucene genau einen Schreiber hat. Der lokale Build konnte in dieser
 Umgebung mangels `docker.sock`-Berechtigung nicht ausgeführt werden; Compose-Konfiguration
 und Entrypoint-Syntax wurden validiert. Gitea-Workflow:
 `.gitea/workflows/build-and-push.yml` (`mvn test` → Package → Docker-Build; Login/Push nur
-mit `vars.REGISTRY` und `secrets.REGISTRY_USERNAME/PASSWORD`). Details:
+mit dem Workflow-`REGISTRY` und den Repository-Variablen `REG_USER`/`REG_PASS`). Details:
 [DOCKER.md](DOCKER.md).
 
 ## Projektstruktur
@@ -81,7 +81,7 @@ src/main/java/org/example/kb/
 ├── store/                  Repository-Ports + JDBC-Adapter (Derby/H2)
 ├── index/                  Lucene, QueryFactory, RRF, MMR, Rerank, Catch-up
 ├── embed/                  ONNX-e5, Tokenizer, Embedding-Cache
-├── rerank/                 optionaler Cross-Encoder (default aus)
+├── rerank/                 optionaler Cross-Encoder (Default: nur spring-batch)
 ├── ingest/
 │   ├── connector/          Git, IBM Docs, Confluence, PDF/HTML
 │   ├── fetch/              BlobStore

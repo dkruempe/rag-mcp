@@ -68,9 +68,11 @@ Danach:
 `raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
 `application.yml` an.
 
-Eine bestehende Datenbank mit Schema v1/v2 wird beim Start automatisch und idempotent auf
-**Schema v3** migriert: `chunk.page_from`/`page_to` und `admin_job` kommen additiv dazu. Chunk-Hashes und Embeddings bleiben unverändert;
-für die Anzeige im Lucene-Index danach `--kb.mode=rebuild-index` ausführen.
+Eine bestehende Datenbank mit Schema v1–v3 wird beim Start automatisch und idempotent auf
+**Schema v4** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item` und die
+Answerability-Spalten in `query_log` kommen additiv dazu. Chunk-Hashes und Embeddings
+bleiben unverändert; für die Anzeige im Lucene-Index danach `--kb.mode=rebuild-index`
+ausführen.
 
 ## Docker (optional)
 
@@ -81,13 +83,13 @@ curl -fsS http://127.0.0.1:8080/actuator/health
 ```
 
 Compose startet genau einen `serve`-Container mit `kb-data:/data`, Loopback-Port
-`127.0.0.1:8080`, `KB_ADMIN_ENABLED=true` und H2 als Default:
+`127.0.0.1:8080`, `KB_ADMIN_ENABLED=true` und Derby als Default. H2 ist optional:
 
 ```bash
 KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
 ```
 
-Ohne `KB_DB_URL` greift Derby. Ein zweiter Container auf demselben Volume ist wegen des
+Ohne `KB_DB_URL` bleibt es bei Derby. Ein zweiter Container auf demselben Volume ist wegen des
 Lucene-Schreibers verboten; für Offline-Arbeit den Dienst stoppen und
 `docker compose run --rm kb --kb.mode=…` verwenden. Modell, Backup und Registry:
 [DOCKER.md](DOCKER.md).
@@ -452,7 +454,7 @@ Die wichtigsten Werte:
 | `kb.search.heading-vector-boost` | `14.0` | IBM-only Heading-Rerank; `0` = aus |
 | `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
 | `kb.ingest.pdf-layout` | `true` | PDF-Blöcke aus Font-/Positionsdaten; Multi-Heading-Split füllt leere Abschnitte. `false` ist der Rollback (IBM 160 0,994/0,870 mit `true`) |
-| `kb.rerank.enabled` | `false` | optionaler Cross-Encoder (gemessen negativ) |
+| `kb.rerank.enabled` | `true` | Cross-Encoder; `kb.rerank.products` begrenzt ihn (Default `spring-batch`) |
 | `kb.preflight.limit` | `5` | Kandidaten pro Quelle in `preflight`/`preview` |
 | `kb.progress.port` | `0` | optionaler read-only Fortschritts-Server für `batch`/`rebuild-index`; `0` = aus |
 | `kb.progress.bind` | `127.0.0.1` | Bind-Adresse des Fortschritts-Servers |
@@ -500,6 +502,8 @@ Start automatisch auf Schema v2 migriert und aus `section` zurückgefüllt.
 **Kann ich die Suche ohne Server testen?**
 Ja: `--kb.mode=eval` gegen ein Golden-Set, `--kb.mode=preflight`/`preview` für Quellen.
 
-**Warum ist der Cross-Encoder aus?**
-Er wurde auf dem IBM-160er-Set gemessen und blieb unter 0,705 MRR bzw. über dem
-p95-Budget. Details: [SEARCH.md](SEARCH.md#cross-encoder-option-b).
+**Warum ist der Cross-Encoder nur für Spring Batch an?**
+Auf dem IBM-160er-Set blieb er unter 0,705 MRR bzw. über dem p95-Budget. Für Spring
+Batch hebt er MRR 0,854 → 0,941 bei p95 284 ms; deshalb ist er dort standardmäßig auf
+dem Top-N aktiv (`kb.rerank.products=spring-batch`). Details:
+[SEARCH.md](SEARCH.md#cross-encoder-option-b).

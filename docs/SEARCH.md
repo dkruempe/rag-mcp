@@ -435,8 +435,9 @@ sowie
 (22 Fragen zur Spring-Batch-6.0-Referenz).
 
 Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,854**, p95 **152 ms**.
-Optional mit Cross-Encoder-Rerank (`kb.rerank.enabled=true`, Top-10): MRR **0,938**,
-p95 **778 ms**. Der Reranker bleibt standardmäßig aus.
+Mit Cross-Encoder-Rerank (`kb.rerank.enabled=true`, Top-10): MRR **0,938**, p95 **778 ms**.
+Der Default nutzt den Reranker nur für `spring-batch` und nur auf dem Top-N
+(`top-n=5`, p95 284 ms); die Top-10-Messung ist der Voll-Rerank-Vergleich.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -626,9 +627,11 @@ Treffer bleiben auf demselben Rang mit präziserem Heading im selben Dokument. D
 COBOL-Fragen rutschen innerhalb der Top-5: `cobol-nat-elementary-moves` 3 → 4,
 `cobol-nat-picture-editing` 3 → 5, `cobol-nat-declaratives` 4 → 5 (bleibt HIT).
 
-Der aktuelle Dev-Index hat **178 Dokumente / 34.791 aktive Chunks**, inklusive
-**Db2 12 for z/OS Codes** (Sidecar: `product=db2-zos`, `version=12`) und der
-**Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks). Zwei IBM-Misses bleiben:
+Der Dev-Index-Stand dieses Abschnitts (2026-10-28) war **178 Dokumente / 34.791
+aktive Chunks**, inklusive **Db2 12 for z/OS Codes** (Sidecar: `product=db2-zos`,
+`version=12`) und der **Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks).
+Aktueller Stand: siehe [Aktueller Stand 2026-11-01](#aktueller-stand-2026-11-01-wichtig)
+(205 Dokumente / 35 837 Chunks). Zwei IBM-Misses bleiben:
 `cics-define-file` und `db2-ha-hadr` (Heading-/Rangproblem, kein Korpusverlust).
 Eval-Reports: `data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
 (lokal, `data/` ist gitignored); der 2026-10-28-Lauf mit 3,0 liegt unter
@@ -819,7 +822,7 @@ zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
 | exakte Identifier | `identifier-boost=true`, Produktfilter setzen | – |
 | deutsche Fragen | `term_alias` pflegen, `glossary-max-terms` ↑ | keine Modelländerung nötig |
 | anderes Embedding | e5-small (384) / e5-base (768) / bge-m3 (1024) | neuer Index + Neu-Embedding bei Dimensionswechsel |
-| Reranking | `kb.rerank.*` (Cross-Encoder) | gemessen negativ, standardmäßig aus |
+| Reranking | `kb.rerank.*` (Cross-Encoder) | für IBM gemessen negativ; Default nur `spring-batch` |
 
 Jede Änderung gegen das Golden-Set messen, nicht nach Gefühl. Für Tuning/Validierung
 80/80 splitten (`--kb.eval.split=tune|validate --kb.eval.split-seed=42`); das 160er-Set
@@ -827,8 +830,9 @@ nicht gleichzeitig zum Tunen und Validieren verwenden.
 
 ## Cross-Encoder (Option B)
 
-Die Infrastruktur liegt bereit (`kb.rerank.*`, `scripts/download-reranker.sh`), ist aber
-**deaktiviert**. Gemessene Varianten:
+Die Infrastruktur liegt bereit (`kb.rerank.*`, `scripts/download-reranker.sh`). Für IBM
+ist sie **deaktiviert** (gemessen negativ); für `spring-batch` ist sie standardmäßig auf
+dem Top-N aktiv. Gemessene IBM-Varianten:
 
 | Modell | MRR@10 | p95 warm |
 |---|---|---|

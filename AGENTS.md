@@ -159,10 +159,13 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - CLI eval takes a filesystem path and defaults to
   `src/test/resources/eval/questions.yaml`; default mode is `keyword`, so pass
   `--kb.eval.mode=hybrid` for the documented metrics.
-- Current baseline is in `docs/SEARCH.md` (2026-10-29, round 4, 35 371 chunks):
-  IBM 162 `0.988/0.858`, strict `0.969/0.845`; chunking 29 `1.000/0.899`;
-  Spring 33 `1.000/0.902` (30 unscoped `0.967/0.662`); Spring Batch 22 `1.000/0.941`
-  with rerank (0.854 without; unscoped `0.909/0.675`); mixed unscoped `0.850/0.662`.
+- Baseline and current corpus live in `docs/SEARCH.md`. The 2026-10-29 round-4 table
+  was measured on 35 371 chunks; the 2026-11-01 dev index has 35 837 chunks; the
+  2026-10-28 snapshot had 34 791. Do not compare numbers across those corpora.
+  Round-4: IBM 162 `0.988/0.858`,
+  strict `0.969/0.845`; chunking 29 `1.000/0.899`; Spring 33 `1.000/0.902`
+  (30 unscoped `0.967/0.662`); Spring Batch 22 `1.000/0.941` with rerank
+  (0.854 without; unscoped `0.909/0.675`); mixed unscoped `0.850/0.662`.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \

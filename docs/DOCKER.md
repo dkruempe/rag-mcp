@@ -410,19 +410,19 @@ Der `.kb.lock` im Home verhindert einen zweiten Prozess; Derby meldet zusätzlic
 
 Workflow: [`.gitea/workflows/build-and-push.yml`](../.gitea/workflows/build-and-push.yml).
 
-Repository- oder Organisations-**Variablen** in Gitea:
+Registry-Host und Image-Name stehen als `env` im Workflow:
 
-| Variable | Pflicht | Beispiel | Bedeutung |
-|---|---|---|---|
-| `REGISTRY` | für Push | `registry.example.org` | Host ohne `https://` und ohne Slash |
-| `IMAGE_NAME` | nein | `team/kb` | Default `kb` |
+| Workflow-Env | Wert im Repo | Bedeutung |
+|---|---|---|
+| `REGISTRY` | `10.0.0.2:5000` | Registry-Host ohne `https://` und ohne Slash |
+| `IMAGE_NAME` | `kb` | Image-Name |
 
-**Secrets** (nur für Login/Push):
+Für Login/Push liest der Workflow zwei Repository-Variablen:
 
-| Secret | Bedeutung |
+| Variable | Bedeutung |
 |---|---|
-| `REGISTRY_USERNAME` | Registry-Benutzer |
-| `REGISTRY_PASSWORD` | Token/Passwort |
+| `REG_USER` | Registry-Benutzer (`vars.REG_USER`) |
+| `REG_PASS` | Token/Passwort (`vars.REG_PASS`) |
 
 Ablauf:
 
@@ -431,9 +431,9 @@ Ablauf:
 2. Pull Request: nur Test, Package und Docker-Build, **kein** Login/Push.
 3. Tags im Registry: `latest`, `sha-<7 Zeichen>` und – bei einem Git-Tag – der
    Tag-Name selbst.
-4. Ist `REGISTRY` leer, baut der Workflow das Image weiterhin, überspringt aber Login
-   und Push mit einer Warnung. Es sind keine Registry- oder Secret-Werte im Repo
-   hinterlegt.
+4. Zugangsdaten liegen nicht im Repo, sondern in den Gitea-Variablen `REG_USER` und
+   `REG_PASS`. Eine Änderung des Registry-Hosts erfordert eine Änderung des
+   Workflow-`env`, nicht einer Repository-Variable.
 
 Beispiel-Pull:
 

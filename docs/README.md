@@ -89,17 +89,17 @@ Ordners aus erreichbar.
 
 - Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs und
   IBM-PDF-Handbücher.
-- Persistenz: Derby ist Default (Schema v3); H2 2.3.232 ist optional über `KB_DB_URL`,
+- Persistenz: Derby ist Default (Schema v4); H2 2.3.232 ist optional über `KB_DB_URL`,
   ohne automatische Derby→H2-Migration.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
-  Produktanker; Cross-Encoder optional, standardmäßig aus.
+  Produktanker; Cross-Encoder standardmäßig nur für `spring-batch` aktiv; für IBM aus.
 - MCP: fünf Lese-Tools plus guarded `kb_ingest`; Laufzeit-Ingestion im `serve`-JVM,
   standardmäßig deaktiviert.
 - UI: Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
   gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
   Bei `kb.admin.enabled=true` zusätzlich `/admin` mit Login für Ingestion, Rebuild,
   Backup, Eval, Quellen und Preflight.
-- Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit H2-Default,
+- Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit Derby-Default, H2 optional,
   Gitea-Actions für Test/Build/Registry-Push.
 - Qualität: Baseline und Messwerte stehen in [SEARCH.md](SEARCH.md).
 - Tests: aktueller Stand in `target/surefire-reports`; die Zahl im README ist maßgeblich.

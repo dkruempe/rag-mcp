@@ -38,19 +38,21 @@ Vollständige Landkarte: **[docs/README.md](docs/README.md)**.
 
 Der vertikale Pfad steht und ist gemessen:
 
-- **Persistenz:** Derby-Schema v3 (Chunk-Seitenbereiche, admin_job) bleibt Default; **H2 2.3.232
-  optional** über `KB_DB_URL` / `--kb.db.url` (`jdbc:h2:file:…;AUTO_SERVER=TRUE`).
+- **Persistenz:** Derby-Schema v4 (Chunk-Seitenbereiche, `admin_job`, `query_log`-Answerability)
+  bleibt Default; **H2 2.3.232 optional** über `KB_DB_URL` / `--kb.db.url`
+  (`jdbc:h2:file:…;AUTO_SERVER=TRUE`).
   `DatabaseBootstrap` erkennt das Produkt und nutzt für Spring Batch `schema-h2.sql`;
   das Anwendungsschema ist geteilt. Keine automatische Derby→H2-Datenmigration.
 - **Ingestion:** Git-Repos, HTML-/PDF-Verzeichnisse, Confluence Data Center/Server,
   IBM-Docs-Sitemaps, IBM-PDF-Handbücher; Hash-/ETag-Idempotenz, Löschungserkennung,
   `ingest-digest`.
 - **Suche:** BM25 + HNSW (`multilingual-e5-base`, 768 dim), RRF, Heading-Vektor-Rerank,
-  MMR, Produktanker; Cross-Encoder optional, standardmäßig **aus** (gemessen negativ).
+  MMR, Produktanker; Cross-Encoder standardmäßig **nur für `spring-batch`** aktiv
+  (`kb.rerank.products`); für IBM gemessen negativ.
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`;
   `kb_ingest` für Laufzeit-Ingestion im `serve`-JVM, standardmäßig deaktiviert.
 - **Belege:** Zeilenbereich plus bei PDFs `pages` (`from`/`to`), in der UI `S. 1764-1764`;
-  Schema v3 migriert bestehende v1/v2-Datenbanken automatisch.
+  Schema v4 migriert bestehende v1–v3-Datenbanken automatisch.
 - **UI:** Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status, Suche
   und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
   Light/Dark-Theme und mobiler Navigation. Bei `KB_ADMIN_ENABLED=true` zusätzlich
@@ -286,7 +288,8 @@ kb:
     drop-boilerplate: true      # IBM-TOC/Notices/Index/Preface auslassen
     pdf-layout: true            # Multi-Heading-Split; Default, IBM 0,994/0,870
   rerank:
-    enabled: false              # Cross-Encoder, gemessen negativ
+    enabled: true               # Cross-Encoder; nur für kb.rerank.products
+    products: spring-batch      # IBM bleibt aus (gemessen negativ)
   preflight:
     limit: 5
     preview-chunks: 3
@@ -332,7 +335,7 @@ Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 ## Bekannte Grenzen
 
 - Vektorsuche braucht einen manuellen Modell-Download; ohne Modell bleibt BM25.
-- Cross-Encoder ist gemessen negativ und deaktiviert.
+- Cross-Encoder ist für IBM gemessen negativ; standardmäßig nur für `spring-batch` aktiv.
 - IBM Live-Docs drosseln; PDF-Weg ist für Bulk-Importe stabiler.
 - Confluence: REST v1, keine Anhänge/Bilder/Kommentare; exotische Makros werden entfernt.
 - AsciiDoc-Includes/Partials werden nicht aufgelöst; Git nur per HTTPS.
@@ -349,8 +352,8 @@ Docker/Gitea-Befehle: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
   `AUTO_SERVER=TRUE` löst nur den DB-Mehrprozesszugriff, nicht den einzelnen Lucene-Writer.
 - Docker/Gitea sind implementiert; der lokale Docker-Build konnte mangels
   `docker.sock`-Berechtigung nicht ausgeführt werden. Compose-Konfiguration und
-  Entrypoint-Syntax wurden validiert. Registry-Push läuft nur mit `vars.REGISTRY` und
-  `secrets.REGISTRY_USERNAME/PASSWORD`.
+  Entrypoint-Syntax wurden validiert. Registry-Push nutzt den im Workflow gesetzten
+  `REGISTRY`-Host und die Repository-Variablen `REG_USER`/`REG_PASS`.
 - bge-m3 bleibt zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms); nicht implementiert.
 - Admin-UI ist implementiert, aber standardmäßig aus; `jpackage` bleibt offen. Die
   Read-only-Website ist ohne Login nutzbar, `/admin` und `/api/admin/**` brauchen Login

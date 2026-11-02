@@ -57,7 +57,7 @@ mvn -B -ntp test
 → exit=0
 ```
 
-Damit ist der im `README.md:73` behauptete Stand (1.165 Tests, 0 Fehler) für diesen
+Damit ist der im `README.md:75` behauptete Stand (1.165 Tests, 0 Fehler) für diesen
 Commit reproduziert. Die neue Doku-Regel hat den früheren Testzahl-Widerspruch bereits
 behoben: `docs/README.md:105` verweist für den aktuellen Stand auf
 `target/surefire-reports` und das README.
@@ -105,13 +105,13 @@ behoben: `docs/README.md:105` verweist für den aktuellen Stand auf
 | Konfigurations-Knöpfe | 76 Umgebungs-/Platzhalter-Variablen | `application.yml` |
 | Datenbank | Derby 10.17.1.0 (Default), H2 2.3.232 (optional) | `pom.xml` |
 | Suche | Lucene 10.5.2, BM25 + HNSW, e5-base 768 dim | `pom.xml`, `docs/SEARCH.md` |
-| MCP | 6 Lese-Tools + 2 optionale Ingest-Tools | `README.md:220-229` |
-| Dokumentierter Korpus | 178 Dokumente / 34.791 Chunks (Dev-Index) | `docs/SEARCH.md:629` |
+| MCP | 6 Lese-Tools + 2 optionale Ingest-Tools | `README.md:220-231` |
+| Dokumentierter Korpus | 205 Dokumente / 35.837 Chunks (Dev-Index 2026-11-01) | `docs/SEARCH.md:512` |
 | Top-1-Support (adjudiziert) | 0,596 (59/99) | `docs/plans/OPTIMIZATION-LOOP.md:17` |
 | Answerability FPR/TPR | 14,3 % / 91,2 % (300 Sonden) | `docs/plans/2026-11-01-search-quality.md:435` |
 
 Die vollständige Qualitäts-Baseline (IBM 162, Chunking, Spring, Spring Batch) steht in
-`docs/SEARCH.md:531` und wird hier nicht dupliziert.
+`docs/SEARCH.md:532` und wird hier nicht dupliziert.
 
 **Einordnung:** Das ist kein Prototyp. Es ist ein betriebsfähiges Single-Host-System mit
 ungewöhnlich hoher Messdisziplin. Die Potenziale liegen entsprechend nicht in
@@ -194,7 +194,7 @@ weiterentwickelbar.
 
 - Der Gate `mixed` erreicht auf 300 Sonden **FPR 14,3 % / TPR 91,2 %**; das Ziel
   „≤ 10 % bei TPR ≥ 90 %“ ist verfehlt
-  (`docs/plans/2026-11-01-search-quality.md:435`, `:468`).
+  (`docs/plans/2026-11-01-search-quality.md:435`, `:474`).
 - Der strengere Maßstab des historischen MCP-Audits (2026-10-29), „≤ 5 % FPR bei
   TPR ≥ 90 %“, ist ebenfalls nicht erreicht; der beste Betriebspunkt lag bei 4,7 % FPR,
   aber nur 80 % TPR (`docs/archive/reports/2026-10-29-mcp-audit.md:300-339`).
@@ -256,7 +256,7 @@ vergleichbar bleiben.
 **Befund**
 
 - Die Passage-Rerank-Kaskade hebt **Top-1-Support von 0,202 auf 0,505** bei
-  p50/p95 **279/357 ms** (`docs/plans/OPTIMIZATION-LOOP.md:28`, `:37`).
+  p50/p95 **279/357 ms** (`docs/plans/OPTIMIZATION-LOOP.md:28`, `:30`).
 - Der volle Rerank erreicht **0,596**, kostet aber **4,4 s p95** und ist damit kein
   Default (`docs/plans/OPTIMIZATION-LOOP.md:35`).
 - Conditional Trigger wurden gemessen und **verworfen**: Score-Margin und
@@ -311,14 +311,14 @@ steht), P1 (Gate muss auch für `deep` gelten).
   (`src/main/java/org/example/kb/ops/SnapshotService.java:58-103`).
 - `AGENTS.md` warnt selbst: Nach einem Restore ohne `raw/` liefern die PDF-Endpunkte
   **404**, bis die Blobs kopiert oder die Dokumente neu eingelesen werden
-  (`AGENTS.md`, „Sources and ingestion“; `README.md:315-317` beschreibt nur den
+  (`AGENTS.md`, „Sources and ingestion“; `README.md:318-320` beschreibt nur den
   DB-Backup ohne Lucene).
 - Raw-Blobs sind content-addressed und werden **nie gelöscht**
   (`src/main/java/org/example/kb/ingest/fetch/FileBlobStore.java:26-45`); ein Restore
   kann alte Versionen also nicht rekonstruieren, wenn die Quelle nicht mehr erreichbar
   ist.
 - IBM-Handbücher sind urheberrechtlich geschützt, und IBM drosselt Live-Downloads; ein
-  erneuter Download ist nicht garantiert (`README.md:332-340`).
+  erneuter Download ist nicht garantiert (`README.md:335-343`).
 
 **Warum das die höchste Risikowirkung hat**
 
@@ -360,7 +360,7 @@ Exportdauer. Durch Opt-in, Streaming und Kompression beherrschbar.
 **Befund**
 
 - Es gibt **keinen Scheduler im Prozess**; Ingestion läuft über `batch` oder das
-  guarded `kb_ingest` im `serve`-JVM (`README.md:345`; kein `@Scheduled`/`cron` in
+  guarded `kb_ingest` im `serve`-JVM (`README.md:348`; kein `@Scheduled`/`cron` in
   `src/main`).
 - Laufzeit-Ingestion ist vorhanden und wird über zwei Flags geschützt
   (`kb.admin.enabled` **und** `kb.admin.ingest-enabled`,
@@ -419,7 +419,7 @@ aktuellen Umfang nicht nötig.
   Umgebungsvariablen/CLI frei änderbar. Ein Operator kann den Prozess mit einer
   „Optimierung“ zum Absturz bringen.
 - Es gibt **einen Prozess pro `KB_HOME`**; ein Crash beendet Suche, UI und MCP
-  gleichzeitig (`README.md:85-88`, `docs/ARCHITECTURE.md:226-243`).
+  gleichzeitig (`README.md:87-90`, `docs/ARCHITECTURE.md:226-243`).
 - Compose hat `restart: unless-stopped` (`docker-compose.yml`), aber ein Neustart löst
   nicht die Ursache und kann bei wiederholtem Crash eine Schleife erzeugen.
 
@@ -474,9 +474,10 @@ schädlich: Der Index kann in einem Zwischenzustand sein, und der Rebuild dauert
   (`docs/plans/2026-11-01-search-quality.md:425-437`).
 - Die Dokumentation enthält dadurch mehrere, scheinbar widersprüchliche Metriktabellen
   (IBM 0,994/0,870 vs. 0,988/0,858 vs. 0,981/0,865), die jeweils auf anderen
-  Korpusständen beruhen (`docs/SEARCH.md:531-576`, `README.md:201-219`).
-- Der Dev-Index hat 178 Dokumente / 34.791 Chunks (`docs/SEARCH.md:629`), `AGENTS.md`
-  nennt 35.371 Chunks — auch das ist Korpusdrift, keine Code-Änderung.
+  Korpusständen beruhen (`docs/SEARCH.md:532-577`, `README.md:203-221`).
+- `docs/SEARCH.md` nennt 205 Dokumente / 35.837 Chunks (Dev-Index 2026-11-01), 35.371
+  Chunks für die Runde-4-Baseline und 34.791 für den 2026-10-28-Snapshot. Diese Zahlen
+  sind Korpusstände, keine Code-Regression.
 
 **Warum das hohe Hebelwirkung hat**
 
@@ -525,20 +526,22 @@ Messung.
 
 **Befund**
 
+> **Status 2026-11-02:** Die fünf Widersprüche unten sind behoben. Die Tabelle
+> dokumentiert den Vorher-Stand; die Referenzdocs sind jetzt untereinander konsistent.
+> Die Doku-Reform hat Front Matter, Lifecycle-Regeln und `scripts/check-docs.sh`
+> bereits eingeführt. Offen bleibt die generierte Statusdatei und der automatische
+> Abgleich von Zahlenclaims.
+
 Die Dokumentation ist umfangreich (41 Dateien ohne diese Analyse, ca. 14.100 Zeilen),
-aber nicht widerspruchsfrei. Beispiele mit direkter Auswirkung auf Agenten und Menschen:
+aber war nicht widerspruchsfrei. Beispiele mit direkter Auswirkung auf Agenten und Menschen:
 
-| Widerspruch | Stelle A | Stelle B |
-|---|---|---|
-| Schema-Version | `README.md:41,53`: **v3** | `docs/ARCHITECTURE.md:164`: **v4** |
-| Cross-Encoder-Default | `README.md:49,289,335`: **aus** | `src/main/resources/application.yml:158`: **an**, aber nur für `spring-batch` |
-| Compose-DB | `docs/README.md:102`: **H2-Default** | `docker-compose.yml`: **Derby-Default** |
-| Registry-Variablen | `docs/DEVELOPMENT.md:71`: `vars.REGISTRY`, `secrets.REGISTRY_USERNAME/PASSWORD` | `.gitea/workflows/build-and-push.yml:112-113`: `vars.REG_USER`, `vars.REG_PASS` |
-| Korpusgröße | `AGENTS.md`: 35.371 Chunks | `docs/SEARCH.md:629`: 34.791 Chunks |
-
-Der frühere Testzahl-Widerspruch (438 vs. 1.165) ist mit der Doku-Reform behoben:
-`docs/README.md:105` nennt keine eigene Zahl mehr. Die übrigen fünf Widersprüche
-bleiben.
+| Widerspruch | Behoben durch |
+|---|---|
+| Schema-Version | `README.md:41,55`, `docs/README.md:92` und `docs/USAGE.md:72` nennen jetzt **v4**; `docs/ARCHITECTURE.md:164` bleibt die technische Referenz. |
+| Cross-Encoder-Default | `README.md:50,291-292,338`, `docs/README.md:95`, `docs/SEARCH.md:438-440,825,831-833` und `docs/USAGE.md:457,505` beschreiben jetzt „nur `spring-batch`“. |
+| Compose-DB | `docs/README.md:102`, `docs/USAGE.md:85-90` und `docs/DEVELOPMENT.md:65` nennen jetzt **Derby** als Default. |
+| Registry-Variablen | `docs/DEVELOPMENT.md:71-72` und `docs/DOCKER.md:409-432` folgen jetzt dem Workflow (`REG_USER`/`REG_PASS`). |
+| Korpusgröße | `AGENTS.md:162-168` trennt jetzt Baseline (35 371), aktuellen Dev-Index (35 837) und den 2026-10-28-Snapshot (34 791). |
 
 `AGENTS.md` sagt selbst: „Do not blindly trust prose metrics or old roadmap/status
 sections“ und listet bekannte veraltete Stellen. Das ist ehrlich, aber es verlagert die
@@ -932,7 +935,7 @@ billig und passt zur „keine Inline-Scripts“-Architektur.
 - Version ist `0.1.0-SNAPSHOT` (`pom.xml`); es gibt **keine Git-Tags**
   (`git tag` leer).
 - Kein Changelog, keine Release Notes, kein `jpackage`-Paket; das `README.md` nennt
-  `jpackage` als offen (`README.md:355`).
+  `jpackage` als offen (`README.md:358`).
 - Docker-Tags: `sha-<short>` und `latest`, optional Git-Tag
   (`.gitea/workflows/build-and-push.yml`). Das ist ein guter Anfang, aber ohne
   Semver-Tag ist „latest“ die einzige stabile Referenz.
@@ -965,7 +968,7 @@ wichtig. Es ist kein Qualitätshebel, sondern Betriebshygiene.
 | Quick Win | Wirkung | Aufwand | Wo |
 |---|---|---|---|
 | Corpus-Fingerprint in `EvalReport` + Gate-Check | verhindert falsche Qualitätsentscheidungen | S | P6 |
-| Fünf Doku-Widersprüche korrigieren (Schema, Rerank, Compose, Registry, Korpusgröße) | sofortige Vertrauenswürdigkeit | S | P7 |
+| Fünf Doku-Widersprüche korrigieren (Schema, Rerank, Compose, Registry, Korpusgröße) | erledigt 2026-11-02 | S | P7 |
 | ONNX `threads`/`batch-size` hart clampen | verhindert SIGSEGV durch Fehlkonfiguration | S | P5 |
 | `doctor --prune-raw --dry-run` + `raw_bytes`/`orphan_bytes` | macht Speicherwachstum sichtbar | S | P9 |
 | Prometheus-Registry + `/actuator/prometheus` | Observability ohne Architekturänderung | S | P10 |
@@ -1097,15 +1100,15 @@ Diese Fragen ändern die Priorisierung, nicht die Analyse:
 
 | Aussage | Quelle |
 |---|---|
-| 1.165 Tests, 0 Fehler, 16 Skips | `mvn -B -ntp test`, dieser Lauf; `README.md:73` |
+| 1.165 Tests, 0 Fehler, 16 Skips | `mvn -B -ntp test`, dieser Lauf; `README.md:75` |
 | Testzahl-Widerspruch behoben | `docs/README.md:105` |
-| Schema v3 vs. v4 | `README.md:41,53` vs. `docs/ARCHITECTURE.md:164` |
-| Cross-Encoder Default | `README.md:49,289,335` vs. `src/main/resources/application.yml:158` |
-| Compose H2 vs. Derby | `docs/README.md:102` vs. `docker-compose.yml` |
-| Registry-Variablen | `docs/DEVELOPMENT.md:71` vs. `.gitea/workflows/build-and-push.yml:112-113` |
-| Answerability FPR 14,3 %/TPR 91,2 % | `docs/plans/2026-11-01-search-quality.md:435`, `:468` |
+| Schema v4 (behoben) | `README.md:41,55`; `docs/README.md:92`; `docs/USAGE.md:72`; `docs/ARCHITECTURE.md:164` |
+| Cross-Encoder nur `spring-batch` (behoben) | `README.md:50,291-292,338`; `src/main/resources/application.yml:158`; `docs/SEARCH.md:438-440` |
+| Compose Derby-Default (behoben) | `docs/README.md:102`; `docs/USAGE.md:85-90`; `docker-compose.yml:21` |
+| Registry-Workflow (behoben) | `docs/DEVELOPMENT.md:71-72`; `docs/DOCKER.md:409-432`; `.gitea/workflows/build-and-push.yml:112-116` |
+| Answerability FPR 14,3 %/TPR 91,2 % | `docs/plans/2026-11-01-search-quality.md:435`, `:474` |
 | Strengeres 5 %/90 %-Ziel verfehlt | `docs/archive/reports/2026-10-29-mcp-audit.md:300-339` |
-| Passage-Rerank 0,202 → 0,505, 279/357 ms | `docs/plans/OPTIMIZATION-LOOP.md:28`, `:37` |
+| Passage-Rerank 0,202 → 0,505, 279/357 ms | `docs/plans/OPTIMIZATION-LOOP.md:28`, `:30` |
 | Voller Rerank 0,596 bei 4,4 s | `docs/plans/OPTIMIZATION-LOOP.md:35` |
 | `deep`-Empfehlung | `docs/decisions/2026-11-02-passage-rerank.md:37-57` |
 | Kein `deep` im Code | `src/main/java/org/example/kb/domain/SearchRequest.java:18-22` |
@@ -1113,13 +1116,13 @@ Diese Fragen ändern die Priorisierung, nicht die Analyse:
 | PDF 404 nach Restore | `AGENTS.md`, „Sources and ingestion“ |
 | Kein Raw-GC | `src/main/java/org/example/kb/ingest/fetch/FileBlobStore.java:26-45` |
 | `query_log` ohne Retention | `src/main/java/org/example/kb/store/jdbc/JdbcQueryLogRepository.java:20-44` |
-| Kein Scheduler | `README.md:345`; kein `@Scheduled`/`cron` in `src/main` |
+| Kein Scheduler | `README.md:348`; kein `@Scheduled`/`cron` in `src/main` |
 | SIGSEGV bei 4/16 | `AGENTS.md:76` |
-| Ein Prozess pro Home | `README.md:85-88`, `docs/ARCHITECTURE.md:226-243` |
+| Ein Prozess pro Home | `README.md:87-90`, `docs/ARCHITECTURE.md:226-243` |
 | EvalReport ohne Fingerprint | `src/main/java/org/example/kb/eval/EvalReport.java:10-31` |
 | Gate matcht per Basename | `scripts/eval-gate.sh` |
 | Korpus-Drift erklärt Spring-Abfall | `docs/plans/2026-11-01-search-quality.md:425-433`, `:495` |
-| 178 Dokumente / 34.791 Chunks | `docs/SEARCH.md:629` |
+| 205 Dokumente / 35.837 Chunks (Dev-Index 2026-11-01) | `docs/SEARCH.md:512` |
 | PDF-Parse pro Seite | `src/main/java/org/example/kb/web/pdf/PdfPageService.java:104`, `:173` |
 | Cache-Größen 32/16/256 | ebd. `:44-50` |
 | Keine Coverage/SCA/SBOM | `pom.xml`, `.gitea/workflows/build-and-push.yml` |
