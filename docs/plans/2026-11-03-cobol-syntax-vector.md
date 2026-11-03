@@ -43,7 +43,10 @@ document_asset doc 98 / pdf/*:   23  (nur Raster-XObjects)
 
 `PDFGraphicsStreamEngine` findet **61 Vektorpfade** auf Seite 359:
 
-- Rahmen: `x≈81,6–560,4`, `y≈57,7–288,0` (PDF-User-Space, Ursprung unten links)
+- Rahmen: `x≈79,92–560,16`, `y≈515,52–747,36` in PDF-User-Space
+  (Ursprung unten links). Die frühere Angabe `y≈57,7–288,0` war top-down und
+  schnitt die obere Rahmenlinie um ca. 12 pt ab; verbindlich ist die
+  Detektor-BBox aus dem Spike (`top-down ≈44,6–276,5`).
 - horizontale/vertikale Rahmenlinien, 3,8 pt
 - Pfeilspitzen als ca. 15×15-pt-Pfade
 - weitere Diagrammlinien, z. B. `x=314,1 y=436,1 w=170,2`
@@ -57,6 +60,21 @@ Die Tokenzeilen stehen in 8 pt (`COMPUTE`, `ROUNDED`, `EQUAL`, `SIZE ERROR`,
 2. `ChunkBodyRenderer` kann aus Text keine Pfeile/Rahmen erzeugen.
 3. `document_asset` wird für solche Pfade nicht befüllt.
 4. Die `syntax-block`-Darstellung verhindert nur das Vermischen mit Prosa.
+
+### 2.4 Spike-Ergebnis (2026-11-03)
+
+| Fall | BBox | SVG (sanitized) | Pfade | `<text>` | SSIM vs. 300 DPI |
+|---|---|---:|---:|---:|---:|
+| COBOL p359 COMPUTE | 478,80×230,40 pt | 242.671 B | 363 | 0 | **0,99935** |
+| Db2 p742 `fullselect` | 384,96×190,08 pt | 259.496 B | 395 | 0 | **0,99779** |
+| COMPUTE full frame | 480,24×231,84 pt | 234.623 B | 353 | 0 | **0,99970** |
+
+- deterministisch: zweimaliger Lauf ergab identische SHA-256,
+- keine `<script>`, `<foreignObject>`, externen `href`, `on*`, `<style>`,
+  eingebetteten Fonts oder `<image>`,
+- DOCTYPE und Default-`font-family`/`font-size` am Root werden entfernt,
+- eingecheckte Rasterbilder in einem Diagramm → 300-DPI-PNG-Fallback,
+- XXE-Probe (`file:///etc/passwd`) leakte nichts.
 
 ## 3. Entscheidungen
 
@@ -126,9 +144,24 @@ Zwei Kandidaten, per Spike zu entscheiden:
    Transformationen, Clipping, Dash/Miter, Textpositionierung — deutlich mehr
    Aufwand und Risiko.
 
-**Empfehlung:** Spike mit Batik (1–2 Tage). Nur wenn die Qualität nicht reicht,
-eigener Serializer. Der Spike muss Seite 359 und ein Spring-Diagramm
-vergleichen.
+**Entscheidung nach Spike (2026-11-03): Batik.** Seite 359 (COMPUTE) und ein
+Db2-`fullselect`-Diagramm lieferten mit Batik `SVGGraphics2D` + PDFBox
+`PDFRenderer.renderPageToGraphics` **SSIM 0,99935 bzw. 0,99779** gegen den
+300-DPI-PDF-Crop. Rahmen, Linien, Pfeile, Kurven und Text bleiben erhalten.
+Text erscheint als gefüllte Glyph-`<path>`-Elemente (keine `<text>`, keine
+Font-Einbettung); der Textblock bleibt der barrierefreie/suchbare Fallback.
+
+Wichtig: Ein `clip` vor `renderPageToGraphics` ist nicht zuverlässig
+(PDFBOX-4583). Stattdessen werden `fill`/`draw`/`drawImage` in einem
+`SVGGraphics2D`-Wrapper auf die Diagramm-BBox gepruned. Rohzeichnung der ganzen
+Seite war 1,14–1,26 MB; nach Pruning 237–268 KB bei identischer SSIM.
+
+Produktions-Dependency: `org.apache.xmlgraphics:batik-svggen:1.19`
+(Apache-2.0) plus Transitives, ca. 1,42 MiB entpackt. `batik-transcoder` und
+`batik-codec` werden nur für Tests/Spike gebraucht, nicht für die Produktion.
+Ein eigener `PDFGraphicsStreamEngine`-Serializer wird **nicht** gebaut: er
+müsste PageDrawer-CTM, Clipping, Stroke/Dash, Alpha, Glyph-Outlines und Bilder
+duplizieren (5–10 Tage) ohne messbaren Qualitätsgewinn.
 
 SVG-Anforderungen:
 
@@ -273,7 +306,8 @@ PDFBox erzeugt:
 | 6 | Unit-/Golden-/E2E-/Audit-Tests | 2–3 T |
 | 7 | Messung, Eval-Gate, Doku | 1 T |
 
-Gesamt: **ca. 10–14 Personentage** (SVG + alle Diagramme + Sicherheit).
+Gesamt: **ca. 8–12 Personentage** (Batik-Entscheidung reduziert den
+Serializer-Aufwand; SVG + alle Diagramme + Sicherheit bleiben).
 
 ## 7. Abnahmekriterien
 
@@ -292,7 +326,7 @@ Gesamt: **ca. 10–14 Personentage** (SVG + alle Diagramme + Sicherheit).
 |---|---|---|
 | SVG-Export verliert Clipping/Fonts | falsche Grafik | Spike, SSIM-Vergleich, Raster-Fallback |
 | SVG wird sehr groß | Ladezeit | Limit 2 MB, Pfadkomprimierung, Fallback |
-| Batik-Dependency | Build/Lizenz | Spike; eigener Serializer als Alternative |
+| Batik-Dependency | Build/Lizenz | **entschieden:** `batik-svggen:1.19`, Apache-2.0, ~1,42 MiB; Test-Deps nur für SSIM |
 | Alle Vektordiagramme → viele Assets | Speicher/Ingest | Caps, Cluster-Filter, Produkt-Allowlist |
 | Tabelle wird als Diagramm erkannt | falsche Bilder | Tabellengitter-Filter + Fixture |
 | SVG-Sicherheit | XSS | `<img>`-Kontext + Sanitizing + CSP |
@@ -300,7 +334,8 @@ Gesamt: **ca. 10–14 Personentage** (SVG + alle Diagramme + Sicherheit).
 
 ## 9. Offene Punkte
 
-1. Batik vs. eigener Serializer — Entscheidung nach Spike.
+1. **Entschieden:** Batik `SVGGraphics2D` + BBox-Pruning + Sanitizer; kein
+   eigener Serializer.
 2. Sollen SVG und PNG **immer** gespeichert werden oder PNG nur bei Bedarf?
    (Vorschlag: SVG primär, PNG lazy/bei Fallback.)
 3. Welche Diagrammtypen sollen ausgeschlossen werden (Screenshots, Logos,
