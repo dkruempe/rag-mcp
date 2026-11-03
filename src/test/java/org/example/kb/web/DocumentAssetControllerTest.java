@@ -84,6 +84,23 @@ class DocumentAssetControllerTest {
     }
 
     @Test
+    void servesAnExtractedPdfDiagramByItsLogicalPath() throws Exception {
+        DocumentAsset diagram = new DocumentAsset(1L, "pdf/diagram/page-2/1.png", "ab/hash",
+                "image/png", IMAGE.length);
+        when(assets.find(1L, "pdf/diagram/page-2/1.png")).thenReturn(Optional.of(diagram));
+        when(blobs.find("ab/hash"))
+                .thenReturn(Optional.of(new BlobResource(imageFile, IMAGE.length)));
+
+        MvcResult result = mockMvc.perform(get("/document/1/asset")
+                        .param("path", "pdf/diagram/page-2/1.png"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(result.getResponse().getContentType()).isEqualTo("image/png");
+        assertThat(result.getResponse().getContentAsByteArray()).isEqualTo(IMAGE);
+    }
+
+    @Test
     void unknownLogicalPathIsNotFound() throws Exception {
         when(assets.find(1L, "missing.png")).thenReturn(Optional.empty());
 

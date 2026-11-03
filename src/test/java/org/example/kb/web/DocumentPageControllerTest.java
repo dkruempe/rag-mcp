@@ -543,6 +543,35 @@ class DocumentPageControllerTest {
     }
 
     @Test
+    void rendersDetectedDiagramsInlineUnderTheChunk() throws Exception {
+        DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
+        when(assets.findByDocId(1L)).thenReturn(List.of(
+                new DocumentAsset(1L, "pdf/diagram/page-2/0.png", "blob/diag", "image/png", 10),
+                new DocumentAsset(1L, "pdf/diagram/page-9/0.png", "blob/other", "image/png", 10)));
+        MockMvc withAssets = MockMvcBuilders
+                .standaloneSetup(new DocumentPageController(documentService, assets)).build();
+        SectionRecord section = new SectionRecord(12, 1, null, 3, 3, "Figures", "figures", 2, 2);
+        ChunkRecord chunk = new ChunkRecord(105, 1, 12L, 3, "Diagram text", 8, "h4",
+                ChunkKind.PROSE, 30, 32, 2, 2);
+        SectionDetail detail = new SectionDetail(section, List.of(chunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
+
+        String html = withAssets.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<div class=\"chunk-diagrams\">");
+        assertThat(html).contains("<figure class=\"diagram-figure\">");
+        assertThat(html).contains("loading=\"lazy\"");
+        assertThat(html).contains(
+                "src=\"/document/1/asset?path=pdf%2Fdiagram%2Fpage-2%2F0.png\"");
+        assertThat(html).contains("<figcaption>p. 2</figcaption>");
+        assertThat(html).doesNotContain("pdf%2Fdiagram%2Fpage-9%2F0.png");
+        assertThat(html).doesNotContain("<div class=\"chunk-figures\">");
+    }
+
+    @Test
     void unrelatedFigurePageLeavesTheChunkWithoutAGallery() throws Exception {
         DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
         when(assets.findByDocId(1L)).thenReturn(List.of(

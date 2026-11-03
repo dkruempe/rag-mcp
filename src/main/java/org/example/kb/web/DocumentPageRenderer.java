@@ -36,6 +36,10 @@ public final class DocumentPageRenderer {
     private static final Pattern PDF_IMAGE_PATH =
             Pattern.compile("^pdf/page-(\\d+)/image-\\d+\\.(?:png|jpg|jpeg)$");
 
+    /** Logical paths written by {@code PdfDiagramExtractor}. */
+    private static final Pattern PDF_DIAGRAM_PATH =
+            Pattern.compile("^pdf/diagram/page-(\\d+)/\\d+\\.png$");
+
     private DocumentPageRenderer() {
     }
 
@@ -412,8 +416,58 @@ public final class DocumentPageRenderer {
         }
         html.append("</div>\n");
         appendChunkBody(html, chunk);
+        appendChunkDiagrams(html, document, chunk, assets);
         appendChunkFigures(html, document, chunk, assets);
         html.append("</div>\n");
+    }
+
+    /**
+     * Inline, lazy diagrams detected on the chunk's pages. They sit directly
+     * under the chunk body because a diagram illustrates that passage; when no
+     * diagram asset exists the chunk renders exactly as before.
+     */
+    private static void appendChunkDiagrams(StringBuilder html, DocumentRecord document,
+            ChunkRecord chunk, List<DocumentAsset> assets) {
+        List<DocumentAsset> diagrams = diagrams(chunk, assets);
+        if (diagrams.isEmpty()) {
+            return;
+        }
+        html.append("<div class=\"chunk-diagrams\">\n");
+        for (DocumentAsset diagram : diagrams) {
+            int page = page(diagram.logicalPath());
+            String src = "/document/" + document.id() + "/asset?path="
+                    + URLEncoder.encode(diagram.logicalPath(), StandardCharsets.UTF_8);
+            html.append("<figure class=\"diagram-figure\"><img src=\"")
+                    .append(PageChrome.escape(src))
+                    .append("\" alt=\"Diagram from page ").append(page)
+                    .append("\" loading=\"lazy\" decoding=\"async\">")
+                    .append("<figcaption>p. ").append(page)
+                    .append("</figcaption></figure>\n");
+        }
+        html.append("</div>\n");
+    }
+
+    private static List<DocumentAsset> diagrams(ChunkRecord chunk, List<DocumentAsset> assets) {
+        if (assets == null || assets.isEmpty() || chunk.pageFrom() == null) {
+            return List.of();
+        }
+        int from = Math.max(1, chunk.pageFrom());
+        int to = chunk.pageTo() == null ? from : Math.max(from, chunk.pageTo());
+        Map<String, DocumentAsset> unique = new LinkedHashMap<>();
+        for (DocumentAsset asset : assets) {
+            if (!PDF_DIAGRAM_PATH.matcher(asset.logicalPath() == null ? ""
+                    : asset.logicalPath()).matches()) {
+                continue;
+            }
+            int page = page(asset.logicalPath());
+            if (page >= from && page <= to) {
+                unique.putIfAbsent(asset.blobPath(), asset);
+            }
+        }
+        List<DocumentAsset> diagrams = new ArrayList<>(unique.values());
+        diagrams.sort(Comparator.comparingInt((DocumentAsset asset) -> page(asset.logicalPath()))
+                .thenComparing(DocumentAsset::logicalPath));
+        return diagrams;
     }
 
     /**
@@ -449,6 +503,10 @@ public final class DocumentPageRenderer {
         int to = chunk.pageTo() == null ? from : Math.max(from, chunk.pageTo());
         Map<String, DocumentAsset> unique = new LinkedHashMap<>();
         for (DocumentAsset asset : assets) {
+            if (!PDF_IMAGE_PATH.matcher(asset.logicalPath() == null ? ""
+                    : asset.logicalPath()).matches()) {
+                continue;
+            }
             int page = page(asset.logicalPath());
             if (page >= from && page <= to) {
                 unique.putIfAbsent(asset.blobPath(), asset);
@@ -460,12 +518,15 @@ public final class DocumentPageRenderer {
         return figures;
     }
 
-    /** Page encoded in an extracted PDF figure path, or {@code -1}. */
+    /** Page encoded in an extracted PDF figure or diagram path, or {@code -1}. */
     private static int page(String logicalPath) {
         if (logicalPath == null) {
             return -1;
         }
         Matcher matcher = PDF_IMAGE_PATH.matcher(logicalPath);
+        if (!matcher.matches()) {
+            matcher = PDF_DIAGRAM_PATH.matcher(logicalPath);
+        }
         if (!matcher.matches()) {
             return -1;
         }

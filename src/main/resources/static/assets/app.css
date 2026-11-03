@@ -2876,6 +2876,36 @@ body {
   font-size: 0.78rem;
 }
 
+/* Vector diagrams detected at ingest, 300 DPI raster, lazy and inline. */
+.chunk-diagrams {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-top: 0.85rem;
+}
+
+.diagram-figure {
+  margin: 0;
+  max-width: min(100%, 46rem);
+  text-align: center;
+}
+
+.diagram-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.diagram-figure figcaption {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
 .hit-presentation {
   max-height: 34rem;
   margin: 0.55rem 0 0.75rem;

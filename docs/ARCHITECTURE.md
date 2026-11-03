@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-01
+updated: 2026-11-03
 supersedes: []
 ---
 
@@ -161,7 +161,7 @@ nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby
 | `document` | Eine logische Seite/ein Handbuch, Content-Hash, `rev`, Status |
 | `section` | Heading-Hierarchie, `heading_path`, Seitenbereich |
 | `chunk` | Sucheinheit mit Text, normalisiertem Zeilenbereich, Seitenbereich (`page_from`/`page_to`), optionalem Originalzeilenbereich (`source_line_start`/`source_line_end`), vorgerendertem Anzeige-HTML (`presentation`), Typ und Hash |
-| `document_asset` | Lokal erfasste Bilder textbasierter Quellen und extrahierte PDF-Rastergrafiken (`doc_id`, `logical_path`, `blob_path` im `raw/`-BlobStore, `mime`, `size`); der logische Pfad ist nur ein Lookup-Schlüssel |
+| `document_asset` | Lokal erfasste Bilder textbasierter Quellen, extrahierte PDF-Rastergrafiken und erkannte Vektordiagramme (`doc_id`, `logical_path` im `raw/`-BlobStore, `mime`, `size`); der logische Pfad ist nur ein Lookup-Schlüssel. Diagramme liegen unter `pdf/diagram/page-<n>/<ordinal>.png` |
 | `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
 | `index_state` | Kopplung Derby ↔ Lucene |
 | `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz sowie Answerability-Entscheidung (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) |
@@ -232,8 +232,14 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   Monospace-Spans; COBOL-Beispiele mit zwei Leerzeichen werden als Code erkannt,
   und klein gesetzte COBOL-Syntaxdiagramme werden als eigener Syntaxblock mit
   erhaltenen Zeilen und Token-Abständen gerendert. Rastergrafiken aus PDFs werden als `document_asset`
-  extrahiert und lazy unter dem Chunk angezeigt; Original-Layout und Vektoren bleiben
-  im seitenweisen PDF-Viewer.
+  extrahiert und lazy unter dem Chunk angezeigt. Zusätzlich erkennt
+  `ingest.diagram.VectorDiagramDetector` beim Ingest Vektordiagramme aus
+  `PDFGraphicsStreamEngine`-Pfaden und Textzeilen (min. 3 Pfade, min. 2 Textzeilen,
+  BBox min. 80×40 pt, max. 90 % der Seite, ohne Seitenrahmen und Tabellengitter).
+  `PdfDiagramExtractor` rendert sie mit `PDFRenderer` bei 300 DPI, croppt auf die
+  BBox und schreibt PNGs unter `pdf/diagram/page-<n>/<ordinal>.png` in den
+  BlobStore/`document_asset`; Original-Layout, Vektoren und nicht darstellbare
+  Diagramme bleiben im seitenweisen PDF-Viewer.
   Zeilen ohne Präsentation (ältere Daten/Index) rendert derselbe gemeinsame
   `ChunkBodyRenderer` als Fallback; der Snippet-Pfad bleibt für nicht darstellbare
   Treffer. `GET /assets/app.css`

@@ -1,6 +1,7 @@
 package org.example.kb.ingest.batch;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +21,7 @@ import org.example.kb.ingest.chunk.StructureAwareChunker;
 import org.example.kb.ingest.connector.ConnectorRegistry;
 import org.example.kb.ingest.connector.NotModifiedException;
 import org.example.kb.ingest.connector.SourceConnector;
+import org.example.kb.ingest.diagram.PdfDiagramExtractor;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
 import org.example.kb.ingest.parse.ParserRegistry;
@@ -55,6 +57,7 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
     private final SourceAssetService assets;
     private final AsciiDocPresentationRenderer presentation;
     private final PdfImageExtractor pdfImages;
+    private final PdfDiagramExtractor pdfDiagrams;
     private boolean fullRescan;
 
     public DocumentIngestProcessor(SourceRepository sources, DocumentRepository documents,
@@ -76,6 +79,15 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
             ConnectorRegistry connectors, ParserRegistry parsers, StructureAwareChunker chunker,
             BlobStore blobs, SourceConfigCodec configCodec, SourceAssetService assets,
             AsciiDocPresentationRenderer presentation, PdfImageExtractor pdfImages) {
+        this(sources, documents, connectors, parsers, chunker, blobs, configCodec, assets,
+                presentation, pdfImages, null);
+    }
+
+    public DocumentIngestProcessor(SourceRepository sources, DocumentRepository documents,
+            ConnectorRegistry connectors, ParserRegistry parsers, StructureAwareChunker chunker,
+            BlobStore blobs, SourceConfigCodec configCodec, SourceAssetService assets,
+            AsciiDocPresentationRenderer presentation, PdfImageExtractor pdfImages,
+            PdfDiagramExtractor pdfDiagrams) {
         this.sources = sources;
         this.documents = documents;
         this.connectors = connectors;
@@ -86,6 +98,7 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
         this.assets = assets;
         this.presentation = presentation;
         this.pdfImages = pdfImages;
+        this.pdfDiagrams = pdfDiagrams;
     }
 
     public void setFullRescan(boolean fullRescan) {
@@ -137,7 +150,10 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
             chunks = addPresentation(chunks, sourceText, document.id(), assetMap);
         } else if (isPdf(raw, candidate)) {
             chunks = addPdfPresentation(chunks, normDoc.product(), normDoc.productVersion());
-            capturedAssets = extractPdfImages(document.id(), raw.content());
+            List<DocumentAsset> pdfAssets = new ArrayList<>(extractPdfImages(document.id(),
+                    raw.content()));
+            pdfAssets.addAll(extractPdfDiagrams(document.id(), raw.content()));
+            capturedAssets = List.copyOf(pdfAssets);
         }
         return new ChangedDocument(document, contentHash, raw.mime(), rawPath, raw.etag(),
                 raw.lastModified(), normDoc, chunks, capturedAssets);
@@ -155,6 +171,22 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
             return pdfImages.extract(docId, content);
         } catch (Exception e) {
             log.warn("Cannot extract PDF images for document {}: {}", docId, e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * Vector diagrams are optional presentation data as well. Detection or
+     * rendering failures only skip the diagram assets and never fail an ingest.
+     */
+    private List<DocumentAsset> extractPdfDiagrams(long docId, byte[] content) {
+        if (pdfDiagrams == null) {
+            return List.of();
+        }
+        try {
+            return pdfDiagrams.extract(docId, content);
+        } catch (Exception e) {
+            log.warn("Cannot extract PDF diagrams for document {}: {}", docId, e.getMessage());
             return List.of();
         }
     }
