@@ -474,6 +474,10 @@ public final class DocumentPageRenderer {
             body.append(diagrams);
             return;
         }
+        // The image replaces the flattened token block visually. The block
+        // stays in the DOM for screen readers and as a fallback.
+        body.replace(start, start + marker.length(),
+                "<pre class=\"code-block syntax-block visually-hidden\">");
         int end = body.indexOf("</pre>", start);
         if (end < 0) {
             body.append(diagrams);

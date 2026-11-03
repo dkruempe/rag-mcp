@@ -652,6 +652,8 @@ class DocumentPageControllerTest {
         int syntaxEnd = html.indexOf("</pre>");
         int diagram = html.indexOf("<div class=\"chunk-diagrams\">");
         int afterFormat = html.indexOf("<p>After the format.</p>");
+        assertThat(html).contains(
+                "<pre class=\"code-block syntax-block visually-hidden\">");
         assertThat(syntaxEnd).isGreaterThanOrEqualTo(0);
         assertThat(diagram).isGreaterThan(syntaxEnd);
         assertThat(diagram).isLessThan(afterFormat);
