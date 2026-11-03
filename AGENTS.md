@@ -138,6 +138,16 @@ The Docker entrypoint writes `hs_err_pid*.log` and heap dumps to `$KB_HOME/logs`
   without `presentation` are rendered by the same shared `ChunkBodyRenderer` (not
   byte-identical to the pre-refactor reader); changes require `--kb.full-rescan=true`,
   not `rebuild-index`.
+- Vector diagrams are detected in the same ingest pass by
+  `ingest.diagram.VectorDiagramDetector` (paths via `PDFGraphicsStreamEngine` + text
+  lines, min. 3 paths/2 lines, >=80x40 pt, <=90 % of the page, no page rules or table
+  grids, max 4 per page). `PdfDiagramExtractor` renders each at 300 DPI, crops to the
+  bbox and stores a PNG under `document_asset` as
+  `pdf/diagram/page-<n>/<ordinal>.png` (4 MB/image, 50 MB/document, SHA-256 dedupe;
+  failures are non-fatal). The reader shows it inline as
+  `<figure class="diagram-figure">` under the chunk whose page range contains the page.
+  Chunk text, chunk hash, embeddings, Lucene and `chunk.presentation` are untouched;
+  existing PDFs need `--kb.full-rescan=true`, not `rebuild-index`.
 
 ## Text/AsciiDoc specifics
 

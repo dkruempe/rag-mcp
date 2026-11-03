@@ -43,6 +43,8 @@ import org.example.kb.ingest.connector.ConnectorRegistry;
 import org.example.kb.ingest.connector.NotModifiedException;
 import org.example.kb.ingest.connector.SourceConnector;
 import org.example.kb.ingest.connector.TransientConnectorException;
+import org.example.kb.ingest.diagram.DiagramPdfFixture;
+import org.example.kb.ingest.diagram.PdfDiagramExtractor;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
 import org.example.kb.ingest.parse.ParserRegistry;
@@ -218,6 +220,65 @@ class DocumentIngestProcessorTest {
                 new ConnectorRegistry(List.of(connector)), parsers,
                 new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()),
                 null, new AsciiDocPresentationRenderer(), pdfImages);
+
+        ChangedDocument changed = (ChangedDocument) processor.process(document("oldhash"));
+
+        assertThat(changed.assets()).isEmpty();
+        assertThat(changed.chunks()).isNotEmpty();
+        assertThat(changed.contentHash()).isEqualTo(Hashes.sha256Hex("%PDF-1.7".getBytes()));
+    }
+
+    @Test
+    void pdfIngestStoresOneDiagramAssetPerDiagramAndKeepsChunksUnchanged() throws Exception {
+        byte[] pdfBytes = DiagramPdfFixture.twoPages();
+        FakeConnector connector = new FakeConnector();
+        connector.result = new RawDocument(pdfBytes, "application/pdf",
+                "file:///a.pdf", null, null, null);
+        DocumentParser parser = mock(DocumentParser.class);
+        when(parsers.forDocument(any(), any())).thenReturn(parser);
+        when(parser.parse(any(), any(), any())).thenReturn(normDoc());
+        when(blobs.store(any(), any())).thenReturn("raw/x");
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(sources, documents,
+                new ConnectorRegistry(List.of(connector)), parsers,
+                new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()),
+                null, new AsciiDocPresentationRenderer(), null,
+                new PdfDiagramExtractor(blobs));
+
+        ChangedDocument changed = (ChangedDocument) processor.process(document("oldhash"));
+
+        assertThat(changed.assets()).extracting(asset -> asset.logicalPath())
+                .containsExactly("pdf/diagram/page-1/0.png",
+                        "pdf/diagram/page-2/0.png", "pdf/diagram/page-2/1.png");
+        assertThat(changed.assets()).allSatisfy(asset ->
+                assertThat(asset.mime()).isEqualTo("image/png"));
+        assertThat(changed.chunks()).singleElement().satisfies(chunk -> {
+            assertThat(chunk.text()).isEqualTo("Hello world.");
+            assertThat(chunk.kind()).isEqualTo(ChunkKind.PROSE);
+            assertThat(chunk.presentation()).doesNotContain("diagram-figure");
+        });
+        assertThat(changed.contentHash())
+                .isEqualTo(Hashes.sha256Hex(pdfBytes));
+    }
+
+    @Test
+    void pdfDiagramFailureSkipsTheAssetsWithoutFailingIngest() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        connector.result = new RawDocument("%PDF-1.7".getBytes(), "application/pdf",
+                "file:///a.pdf", null, null, null);
+        DocumentParser parser = mock(DocumentParser.class);
+        when(parsers.forDocument(any(), any())).thenReturn(parser);
+        when(parser.parse(any(), any(), any())).thenReturn(normDoc());
+        when(blobs.store(any(), any())).thenReturn("raw/x");
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        PdfDiagramExtractor diagrams = mock(PdfDiagramExtractor.class);
+        when(diagrams.extract(anyLong(), any())).thenThrow(new IOException("broken diagram"));
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(sources, documents,
+                new ConnectorRegistry(List.of(connector)), parsers,
+                new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()),
+                null, new AsciiDocPresentationRenderer(), null, diagrams);
 
         ChangedDocument changed = (ChangedDocument) processor.process(document("oldhash"));
 

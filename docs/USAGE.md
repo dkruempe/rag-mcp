@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-03
 supersedes: []
 ---
 
@@ -348,10 +348,16 @@ Suchtreffer und Reader zeigen dadurch:
 
 Rastergrafiken werden beim Ingest zusätzlich als `document_asset` extrahiert und im
 Reader unter dem Chunk lazy als `<figure>` angezeigt (Seitenbereich des Chunks,
-max. 50 MB pro Dokument). Original-Layout, Vektoren und nicht extrahierbare Grafiken
-bleiben im vorhandenen PDF-Viewer (`/document/{id}/pdf/view?page=N`). Die Präsentation
-ändert keinen Chunk-Text, Hash oder Vektor; für bestehende PDF-Dokumente ist nach diesem
-Update einmalig `--kb.full-rescan=true` nötig.
+max. 50 MB pro Dokument). Vektordiagramme (Rahmen, Pfeile und Textcluster, nicht nur
+COBOL-Syntax) werden im selben Ingest-Durchlauf erkannt und als 300-DPI-PNG unter
+`pdf/diagram/page-<n>/<ordinal>.png` gespeichert. Der Reader zeigt sie inline unter
+dem passenden Chunk als `<figure class="diagram-figure">` mit `loading="lazy"` und
+Seiten-Caption; fehlt das Asset, bleibt die bisherige Textdarstellung. Caps: 4
+Diagramme pro Seite, 4 MB pro Bild, 50 MB pro Dokument; Dedupe über SHA-256. Die
+Erkennung ändert keinen Chunk-Text, Hash oder Vektor; für bestehende PDF-Dokumente
+ist nach diesem Update einmalig `--kb.full-rescan=true` nötig. Original-Layout,
+Vektoren und nicht extrahierbare Grafiken bleiben im vorhandenen PDF-Viewer
+(`/document/{id}/pdf/view?page=N`).
 
 ### Quelltext-Viewer (AsciiDoc)
 
