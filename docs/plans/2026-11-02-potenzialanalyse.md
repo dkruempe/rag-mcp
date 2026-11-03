@@ -1331,6 +1331,12 @@ im Integrations-Worktree. **P16.3** (PDF-Grafiken) wurde anschließend integrier
 gemeinsame Lauf ergab **1302 Tests, 0 Fehler, 16 Skips**. `mvn package` baut
 `target/kb.jar`. Offen bleiben P16.4 (Layout-Treue) und die Wellen-3-Pakete.
 
+**Full-Rescan 2026-11-03:** 205 aktive Dokumente, 205 geändert, 0 fehlgeschlagen,
+35 837 Chunks; 35 635 Chunks mit `presentation`, 2 068 mit `<strong>`, 1 182 mit `<em>`,
+778 PDF-Assets in `document_asset`. Einzelne IBM-PDFs enthalten defekte LZW-Bilder;
+PDFBox meldet dafür `Premature EOF`, der Extraktor überspringt sie, der Batch bleibt
+grün. Die erwartete Warnung ist seit `logback-spring.xml` auf `ERROR` gedämpft.
+
 **Regeln für jede Welle:** eigener Worktree, keine Commits ohne Freigabe, `mvn` über
 `flock /tmp/opencode/kb-mvn.lock`, ONNX-Threads 2/Batch 8, `scripts/check-docs.sh` bei
 Doku-Änderungen, Evidenz im Abschlussbericht.

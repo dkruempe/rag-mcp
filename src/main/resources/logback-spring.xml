@@ -26,6 +26,14 @@
         </encoder>
     </appender>
 
+    <!--
+      IBM PDFs contain malformed LZW-compressed images. PDFBox logs a WARN with
+      a full EOFException stack before the image extractor skips that image;
+      the batch itself continues. Keep the expected case out of the operator
+      log while still surfacing real PDFBox errors at ERROR.
+    -->
+    <logger name="org.apache.pdfbox.filter.LZWFilter" level="ERROR"/>
+
     <root level="INFO">
         <appender-ref ref="STDERR"/>
         <appender-ref ref="FILE"/>

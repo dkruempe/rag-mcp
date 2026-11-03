@@ -119,6 +119,15 @@ den ANN-Probe (`ann_recall: not_checked`); `/actuator/health`, `doctor`, `status
 quellenagnostisch: JUnit- oder HomeAssistant-Adapter schreiben `source`/`scope`/
 `metric` und brauchen kein Schema-Upgrade.
 
+### Erwartete PDFBox-Warnungen
+
+Einige IBM-PDFs enthalten fehlerhafte LZW-komprimierte Bilder. PDFBox meldet dafür
+`Premature EOF in LZW stream` mit Stacktrace, bevor der Bild-Extraktor das betroffene
+Bild überspringt. Der Batch läuft weiter; die Seite bleibt über den PDF-Viewer
+erreichbar. Der Logger `org.apache.pdfbox.filter.LZWFilter` steht deshalb auf `ERROR`,
+damit dieser erwartete Fall die Betriebslogs nicht flutet. Echte PDFBox-Fehler bleiben
+sichtbar.
+
 ### Web-Security
 
 Alle HTML-Antworten tragen `Content-Security-Policy` ohne `unsafe-inline` für Styles
