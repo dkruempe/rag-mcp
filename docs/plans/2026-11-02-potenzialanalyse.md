@@ -996,7 +996,8 @@ wichtig. Es ist kein Qualitätshebel, sondern Betriebshygiene.
 > umgesetzt (PDF-Rastergrafiken als `document_asset`, lazy im Reader). Nachbesserung:
 > gemischte Prosa-/Code-Chunks verloren ihre Spans, weil plain-Segmente keinen
 > Span-Beitrag lieferten; behoben, COBOL-Code mit zwei Leerzeichen wird jetzt als
-> `<pre>` gerendert (861 Code-Blöcke nach Re-Ingest). P16.4 (Layout-Treue) bleibt offen.
+> `<pre>` gerendert. Kleingesetzte Syntaxdiagramme sind ein eigener `syntax-block`
+> (Stand 2026-11-03: 836 Code- und 236 Syntax-Blöcke). P16.4 (Layout-Treue) bleibt offen.
 
 **Befund**
 
