@@ -29,6 +29,10 @@ public final class DiagramPdfFixture {
                 pageFrame(content, PDRectangle.A4);
                 diagram(content, 80, 560, 300, 140,
                         List.of("COMPUTE", "ROUNDED", "SIZE ERROR", "END-COMPUTE"));
+                // Prose directly above and below the frame; only the labels
+                // inside the frame belong to the diagram.
+                text(content, 80, 704, 10, "The COMPUTE statement adds numeric values.");
+                text(content, 80, 552, 10, "The following rules apply.");
                 text(content, 80, 500, 10, "The COMPUTE statement adds numeric values.");
                 table(content, 80, 300, 220, 120);
             }

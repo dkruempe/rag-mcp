@@ -5,10 +5,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -265,8 +267,9 @@ public final class DocumentPageRenderer {
             List<SectionDetail> outline, List<SectionDetail> bodies, Integer selectedSection,
             int maxTokens, Long selectedChunkId, ChunkRecord standaloneChunk,
             List<DocumentAsset> assets) {
+        Set<Integer> claimedDiagramPages = new LinkedHashSet<>();
         if (standaloneChunk != null) {
-            appendStandaloneChunk(html, document, standaloneChunk, assets);
+            appendStandaloneChunk(html, document, standaloneChunk, assets, claimedDiagramPages);
         }
         if (standaloneChunk != null && bodies.isEmpty()) {
             return;
@@ -297,7 +300,8 @@ public final class DocumentPageRenderer {
             if (detail.chunks().isEmpty() && selectedSection == null) {
                 continue;
             }
-            appendSection(html, document, outline, detail, maxTokens, selectedChunkId, assets);
+            appendSection(html, document, outline, detail, maxTokens, selectedChunkId, assets,
+                    claimedDiagramPages);
             renderedAny = true;
         }
         if (!renderedAny && standaloneChunk == null) {
@@ -310,7 +314,7 @@ public final class DocumentPageRenderer {
 
     /** Sectionless cited chunks get their own card so the passage stays visible. */
     private static void appendStandaloneChunk(StringBuilder html, DocumentRecord document,
-            ChunkRecord chunk, List<DocumentAsset> assets) {
+            ChunkRecord chunk, List<DocumentAsset> assets, Set<Integer> claimedDiagramPages) {
         html.append("<article class=\"card section-card standalone-chunk\" ")
                 .append("aria-labelledby=\"cited-passage-title\">\n")
                 .append("<header class=\"section-header\">\n<div>\n")
@@ -323,13 +327,14 @@ public final class DocumentPageRenderer {
             html.append(" &middot; ").append(escapeLower(chunk.kind().name()));
         }
         html.append("</p>\n");
-        appendChunk(html, document, chunk, chunk.id(), assets);
+        appendChunk(html, document, chunk, chunk.id(), assets, claimedDiagramPages);
         html.append("</article>\n");
     }
 
     private static void appendSection(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline, SectionDetail detail, int maxTokens,
-            Long selectedChunkId, List<DocumentAsset> assets) {
+            Long selectedChunkId, List<DocumentAsset> assets,
+            Set<Integer> claimedDiagramPages) {
         SectionRecord section = detail.section();
         String heading = blankTo(section.headingPath(), "(untitled section)");
         html.append("<article class=\"card section-card\" aria-labelledby=\"section-")
@@ -368,7 +373,7 @@ public final class DocumentPageRenderer {
             List<ChunkRecord> chunks = new ArrayList<>(detail.chunks());
             chunks.sort(Comparator.comparingInt(ChunkRecord::ordinal));
             for (ChunkRecord chunk : chunks) {
-                appendChunk(html, document, chunk, selectedChunkId, assets);
+                appendChunk(html, document, chunk, selectedChunkId, assets, claimedDiagramPages);
             }
         }
 
@@ -377,7 +382,8 @@ public final class DocumentPageRenderer {
     }
 
     private static void appendChunk(StringBuilder html, DocumentRecord document, ChunkRecord chunk,
-            Long selectedChunkId, List<DocumentAsset> assets) {
+            Long selectedChunkId, List<DocumentAsset> assets,
+            Set<Integer> claimedDiagramPages) {
         String anchor = anchor(chunk);
         String citation = citation(chunk);
         boolean cited = selectedChunkId != null && selectedChunkId == chunk.id();
@@ -416,7 +422,7 @@ public final class DocumentPageRenderer {
         }
         html.append("</div>\n");
         appendChunkBody(html, chunk);
-        appendChunkDiagrams(html, document, chunk, assets);
+        appendChunkDiagrams(html, document, chunk, assets, claimedDiagramPages);
         appendChunkFigures(html, document, chunk, assets);
         html.append("</div>\n");
     }
@@ -424,16 +430,34 @@ public final class DocumentPageRenderer {
     /**
      * Inline, lazy diagrams detected on the chunk's pages. They sit directly
      * under the chunk body because a diagram illustrates that passage; when no
-     * diagram asset exists the chunk renders exactly as before.
+     * diagram asset exists the chunk renders exactly as before. A page is
+     * rendered once per document so adjacent chunks that share a page do not
+     * repeat the same figures.
      */
     private static void appendChunkDiagrams(StringBuilder html, DocumentRecord document,
-            ChunkRecord chunk, List<DocumentAsset> assets) {
+            ChunkRecord chunk, List<DocumentAsset> assets,
+            Set<Integer> claimedDiagramPages) {
         List<DocumentAsset> diagrams = diagrams(chunk, assets);
         if (diagrams.isEmpty()) {
             return;
         }
-        html.append("<div class=\"chunk-diagrams\">\n");
+        Set<Integer> pages = new LinkedHashSet<>();
         for (DocumentAsset diagram : diagrams) {
+            pages.add(page(diagram.logicalPath()));
+        }
+        pages.removeAll(claimedDiagramPages);
+        if (pages.isEmpty()) {
+            return;
+        }
+        claimedDiagramPages.addAll(pages);
+        List<DocumentAsset> visible = new ArrayList<>(diagrams.size());
+        for (DocumentAsset diagram : diagrams) {
+            if (pages.contains(page(diagram.logicalPath()))) {
+                visible.add(diagram);
+            }
+        }
+        html.append("<div class=\"chunk-diagrams\">\n");
+        for (DocumentAsset diagram : visible) {
             int page = page(diagram.logicalPath());
             String src = "/document/" + document.id() + "/asset?path="
                     + URLEncoder.encode(diagram.logicalPath(), StandardCharsets.UTF_8);

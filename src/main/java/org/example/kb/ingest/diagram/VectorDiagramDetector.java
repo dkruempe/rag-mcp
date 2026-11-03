@@ -4,11 +4,15 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.contentstream.PDFGraphicsStreamEngine;
@@ -60,8 +64,11 @@ public class VectorDiagramDetector {
     static final double CLUSTER_X_GAP = 10.0;
     static final double CLUSTER_Y_GAP = 16.0;
 
-    /** Text lines only join a path cluster when they are this close to it. */
+    /** Text lines join a path cluster only when they are this close to it. */
     static final double TEXT_ATTACH_GAP = 6.0;
+
+    /** Outside labels may be at most this much taller than inside labels. */
+    static final double TEXT_HEIGHT_TOLERANCE = 1.2;
 
     /** Paths wider/taller than this share of the page are page furniture. */
     static final double FURNITURE_EXTENT_FRACTION = 0.85;
@@ -536,24 +543,56 @@ public class VectorDiagramDetector {
             }
         }
 
-        // Text lines never bridge two path clusters. They attach to the
-        // nearest cluster only when they really sit in or next to it, which
-        // keeps the following prose out of a frame diagram.
+        // Text lines never bridge two path clusters. Text inside the path box
+        // belongs to the diagram; labels just outside it (trailing tokens,
+        // captions) join only when they are no taller than the inside labels.
+        // This keeps larger body prose above a frame out of the syntax box.
+        List<Rectangle2D> boxes = new ArrayList<>(clusters.size());
+        for (List<PathBox> cluster : clusters) {
+            boxes.add(bounds(cluster));
+        }
         Map<Integer, List<TextBox>> textGroups = new LinkedHashMap<>();
+        double[] labelHeight = new double[clusters.size()];
+        Arrays.fill(labelHeight, Double.MAX_VALUE);
+        Set<TextBox> assigned = Collections.newSetFromMap(new IdentityHashMap<>());
         for (TextBox line : textLines) {
+            int best = -1;
+            double bestArea = -1;
+            for (int i = 0; i < clusters.size(); i++) {
+                Rectangle2D box = boxes.get(i);
+                if (inside(box, line)
+                        && box.getWidth() * box.getHeight() > bestArea) {
+                    best = i;
+                    bestArea = box.getWidth() * box.getHeight();
+                }
+            }
+            if (best >= 0) {
+                textGroups.computeIfAbsent(best, key -> new ArrayList<>()).add(line);
+                labelHeight[best] = Math.min(labelHeight[best], line.height());
+                assigned.add(line);
+            }
+        }
+        for (TextBox line : textLines) {
+            if (assigned.contains(line)) {
+                continue;
+            }
             int best = -1;
             double bestDistance = Double.MAX_VALUE;
             double bestArea = -1;
             for (int i = 0; i < clusters.size(); i++) {
-                Rectangle2D box = bounds(clusters.get(i));
-                double distance = distance(line, box);
+                if (labelHeight[i] == Double.MAX_VALUE) {
+                    continue;
+                }
+                double distance = distance(line, boxes.get(i));
                 if (distance <= TEXT_ATTACH_GAP
+                        && line.height() <= labelHeight[i] * TEXT_HEIGHT_TOLERANCE
                         && (distance < bestDistance
                                 || (distance == bestDistance
-                                        && box.getWidth() * box.getHeight() > bestArea))) {
+                                        && boxes.get(i).getWidth()
+                                                * boxes.get(i).getHeight() > bestArea))) {
                     best = i;
                     bestDistance = distance;
-                    bestArea = box.getWidth() * box.getHeight();
+                    bestArea = boxes.get(i).getWidth() * boxes.get(i).getHeight();
                 }
             }
             if (best >= 0) {
@@ -693,6 +732,14 @@ public class VectorDiagramDetector {
             y1 = Math.max(y1, path.y1());
         }
         return new Rectangle2D.Double(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    /** Text belongs to a cluster only when its baseline starts inside the box. */
+    private static boolean inside(Rectangle2D box, TextBox line) {
+        double x = (line.x0() + line.x1()) / 2.0;
+        double baseline = line.y1();
+        return x >= box.getMinX() && x <= box.getMaxX()
+                && baseline >= box.getMinY() && baseline <= box.getMaxY();
     }
 
     /** Shortest box-to-box distance, zero when the boxes overlap. */

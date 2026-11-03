@@ -10,6 +10,10 @@ supersedes: []
 **Bezug:** [Potenzialanalyse](2026-11-02-potenzialanalyse.md) · [USAGE.md](../USAGE.md) · [ARCHITECTURE.md](../ARCHITECTURE.md)  
 **Entscheidungen:** 300 DPI Raster-Fallback · Bild inline · **SVG primär** · **alle Vektordiagramme**, nicht nur COBOL-Syntax.
 
+> **Status 2026-11-03:** Detektor + 300-DPI-Raster-Fallback umgesetzt und
+> gemerged (`2e13fcd`). SVG-Produktion mit Batik läuft im Worktree
+> `svg-diagram-production`.
+
 ## 1. Ziel
 
 Das COMPUTE-Syntaxdiagramm (Enterprise COBOL Language Reference, Seite 359) und
@@ -43,10 +47,11 @@ document_asset doc 98 / pdf/*:   23  (nur Raster-XObjects)
 
 `PDFGraphicsStreamEngine` findet **61 Vektorpfade** auf Seite 359:
 
-- Rahmen: `x≈79,92–560,16`, `y≈515,52–747,36` in PDF-User-Space
-  (Ursprung unten links). Die frühere Angabe `y≈57,7–288,0` war top-down und
-  schnitt die obere Rahmenlinie um ca. 12 pt ab; verbindlich ist die
-  Detektor-BBox aus dem Spike (`top-down ≈44,6–276,5`).
+- Rahmen (Detektor, verbindlich): `x≈82,5–559,5`, `y≈514,5–744,5` in
+  PDF-User-Space (Ursprung unten links). Die frühere Angabe `y≈57,7–288,0`
+  gehörte zum unteren CONTINUE-Abschnitt, nicht zu COMPUTE. Der Spike nennt für
+  den vollen Rahmen `79,92–560,16 × 515,52–747,36`; die Detektor-BBox ist die
+  Produktionsreferenz (Differenz < 3 pt).
 - horizontale/vertikale Rahmenlinien, 3,8 pt
 - Pfeilspitzen als ca. 15×15-pt-Pfade
 - weitere Diagrammlinien, z. B. `x=314,1 y=436,1 w=170,2`
@@ -199,8 +204,10 @@ Im HTML als `<picture>`:
 - `document_asset` wiederverwenden (kein Schema-Upgrade):
   `logical_path=pdf/diagram/page-<n>/<ordinal>.svg` bzw. `.png`.
 - Dedupe über SHA-256; `BlobStore`.
-- Caps: max. 4 Diagramme/Seite, max. 2 MB SVG, max. 4 MB PNG, max. 50 MB
-  pro Dokument.
+- Caps: max. 12 Diagramme/Seite, max. 2 MB SVG, max. 4 MB PNG, max. 512 MB
+  pro Dokument. Wird ein Cap erreicht, wird einmal pro Dokument gewarnt, nicht
+  still verworfen. Grund: allein die COBOL Language Reference liefert 479
+  Diagramme; 4/Seite und 50 MB würden einen großen Teil verschlucken.
 - Alte Daten bleiben ohne Asset; Reader fällt auf den Textblock zurück.
 - Full-Rescan nötig (`--kb.full-rescan=true`), kein `rebuild-index`.
 
@@ -279,7 +286,8 @@ PDFBox erzeugt:
 
 `CobolSyntaxDiagramAuditTest` mit `-Dkb.audit.pdf=true`:
 
-- Dokument 98, Seite 359, erwartete BBox ±2 pt,
+- Dokument 98, Seite 359, Detektor-BBox `x≈82,5–559,5`, `y≈514,5–744,5`
+  (PDF-User-Space) ±3 pt,
 - ≥1 Diagramm-Cluster, ≥5 Tokenzeilen,
 - SVG enthält Rahmen/Pfeil-Pfade,
 - SVG→PNG vs. PDF-300-DPI-Crop: SSIM ≥ 0,98,

@@ -48,16 +48,15 @@ class PdfDiagramExtractorTest {
     }
 
     @Test
-    void capsAtFourDiagramsPerPageAndReusesOneBlobForIdenticalRasters() throws Exception {
+    void capsAtTwelveDiagramsPerPageAndReusesOneBlobForIdenticalRasters() throws Exception {
         InMemoryBlobStore blobs = new InMemoryBlobStore();
         byte[] png = {1, 2, 3};
-        PdfDiagramExtractor extractor = extractorWithFiveDiagrams(blobs, png, true);
+        PdfDiagramExtractor extractor = extractorWithDiagrams(blobs, png, true, 15);
 
         List<DocumentAsset> assets = extractor.extract(3L, DiagramPdfFixture.twoPages());
 
         assertThat(assets).extracting(DocumentAsset::logicalPath)
-                .containsExactly("pdf/diagram/page-1/0.png", "pdf/diagram/page-1/1.png",
-                        "pdf/diagram/page-1/2.png", "pdf/diagram/page-1/3.png");
+                .containsExactlyElementsOf(expectedPageOnePaths(12));
         assertThat(blobs.stored).hasSize(1);
         assertThat(assets).extracting(DocumentAsset::blobPath)
                 .containsOnly(assets.get(0).blobPath());
@@ -66,18 +65,26 @@ class PdfDiagramExtractorTest {
     @Test
     void distinctRastersAreStoredSeparatelyUpToThePerPageCap() throws Exception {
         InMemoryBlobStore blobs = new InMemoryBlobStore();
-        PdfDiagramExtractor extractor = extractorWithFiveDiagrams(blobs, new byte[] {9}, false);
+        PdfDiagramExtractor extractor = extractorWithDiagrams(blobs, new byte[] {9}, false, 15);
 
         List<DocumentAsset> assets = extractor.extract(3L, DiagramPdfFixture.twoPages());
 
-        assertThat(assets).hasSize(4);
-        assertThat(blobs.stored).hasSize(4);
+        assertThat(assets).hasSize(12);
+        assertThat(blobs.stored).hasSize(12);
     }
 
-    private static PdfDiagramExtractor extractorWithFiveDiagrams(InMemoryBlobStore blobs,
-            byte[] png, boolean identical) {
+    private static List<String> expectedPageOnePaths(int count) {
+        List<String> paths = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            paths.add("pdf/diagram/page-1/" + i + ".png");
+        }
+        return paths;
+    }
+
+    private static PdfDiagramExtractor extractorWithDiagrams(InMemoryBlobStore blobs,
+            byte[] png, boolean identical, int count) {
         List<VectorDiagram> diagrams = new ArrayList<>();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < count; i++) {
             diagrams.add(new VectorDiagram(1,
                     new Rectangle2D.Double(80, 100 + i * 120, 300, 100), i, 6));
         }

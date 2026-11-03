@@ -35,13 +35,13 @@ public class PdfDiagramExtractor {
     private static final Logger log = LoggerFactory.getLogger(PdfDiagramExtractor.class);
 
     /** Never render more than this many diagrams from one page. */
-    static final int MAX_DIAGRAMS_PER_PAGE = 4;
+    static final int MAX_DIAGRAMS_PER_PAGE = 12;
 
     /** Per-encoded-image cap. */
     static final long MAX_IMAGE_BYTES = 4L * 1024 * 1024;
 
     /** Per-document budget for diagram rasters. */
-    static final long MAX_DOCUMENT_BYTES = 50L * 1024 * 1024;
+    static final long MAX_DOCUMENT_BYTES = 512L * 1024 * 1024;
 
     static final String LOGICAL_PREFIX = "pdf/diagram/page-";
 

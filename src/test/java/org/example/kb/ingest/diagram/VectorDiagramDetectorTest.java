@@ -28,6 +28,9 @@ class VectorDiagramDetectorTest {
                 assertThat(diagram.bbox().getMaxY()).isCloseTo(700.0, within(2.0));
                 assertThat(diagram.textLines()).contains("COMPUTE", "ROUNDED",
                         "SIZE ERROR", "END-COMPUTE");
+                assertThat(diagram.textLines())
+                        .noneMatch(line -> line.contains("adds numeric values"))
+                        .noneMatch(line -> line.contains("following rules apply"));
                 assertThat(diagram.pathCount()).isGreaterThanOrEqualTo(5);
                 assertThat(diagram.ordinal()).isZero();
             });
