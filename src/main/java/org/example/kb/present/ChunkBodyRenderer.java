@@ -8,6 +8,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.InlineSpan;
+import org.example.kb.domain.norm.InlineSpans;
 import org.springframework.web.util.HtmlUtils;
 
 /**
@@ -25,6 +27,10 @@ public final class ChunkBodyRenderer {
             Pattern.compile("^(?:[-*+]|\\d+[.)])\\s+(.*)$");
     private static final Pattern INDENTED = Pattern.compile("^\\s{4,}\\S.*$");
 
+    /** Same shape the PDF layout extractor uses for figure and table captions. */
+    private static final Pattern CAPTION = Pattern.compile(
+            "(?i)^(?:figure|fig\\.|table|listing)\\s+\\d+[.:]?\\s+\\S.*");
+
     /** Guard against a crafted wide table turning one chunk into huge HTML. */
     private static final int MAX_TABLE_COLUMNS = 64;
     private static final long MAX_TABLE_CELLS = 200_000L;
@@ -33,7 +39,33 @@ public final class ChunkBodyRenderer {
     }
 
     public static String render(String text, ChunkKind kind) {
+        return render(text, kind, List.of(), false);
+    }
+
+    public static String render(String text, ChunkKind kind, List<InlineSpan> spans) {
+        return render(text, kind, spans, false);
+    }
+
+    /**
+     * Renders one chunk body.
+     *
+     * @param text        chunk text, the authoritative payload
+     * @param kind        chunk kind
+     * @param spans       optional styled runs; ignored unless their text equals
+     *                    {@code text} and at least one run has a style
+     * @param pdfCaptions when {@code true}, standalone figure/table caption
+     *                    paragraphs become {@code <div class="caption">}
+     */
+    public static String render(String text, ChunkKind kind, List<InlineSpan> spans,
+            boolean pdfCaptions) {
         String body = normalizeLines(text);
+        if (kind == ChunkKind.PROSE && hasStyledSpans(spans, body)
+                && tableBlock(body) == null) {
+            return renderStyledProse(body, spans, pdfCaptions);
+        }
+        if (kind == ChunkKind.PROSE && pdfCaptions && isCaption(body.strip())) {
+            return "<div class=\"caption\">" + escape(body.strip()) + "</div>\n";
+        }
         if (kind == ChunkKind.TABLE) {
             return renderTable(body);
         }
@@ -50,6 +82,186 @@ public final class ChunkBodyRenderer {
             return renderProse(body);
         }
         return "<p class=\"prose\">" + escape(body) + "</p>\n";
+    }
+
+    private static boolean hasStyledSpans(List<InlineSpan> spans, String text) {
+        if (spans == null || spans.isEmpty()
+                || !InlineSpans.text(spans).equals(text)) {
+            return false;
+        }
+        return spans.stream().anyMatch(InlineSpan::styled);
+    }
+
+    private static boolean isCaption(String text) {
+        return text != null && !text.isEmpty()
+                && !text.contains("\n")
+                && CAPTION.matcher(text).matches();
+    }
+
+    /**
+     * Escapes every run and wraps it in the inline tags for its styles. This is
+     * the only place that emits PDF bold/italic/monospace markup; the text
+     * comes from spans that were verified against the chunk text.
+     */
+    private static String renderSpans(List<InlineSpan> spans) {
+        StringBuilder html = new StringBuilder();
+        for (InlineSpan span : spans) {
+            String value = escape(span.text());
+            if (span.monospaced()) {
+                html.append("<code>");
+            }
+            if (span.bold()) {
+                html.append("<strong>");
+            }
+            if (span.italic()) {
+                html.append("<em>");
+            }
+            html.append(value);
+            if (span.italic()) {
+                html.append("</em>");
+            }
+            if (span.bold()) {
+                html.append("</strong>");
+            }
+            if (span.monospaced()) {
+                html.append("</code>");
+            }
+        }
+        return html.toString();
+    }
+
+    /**
+     * Styled counterpart of {@link #renderProseWithoutTable(String, String)}.
+     * Paragraph and list boundaries are detected from the same text, then the
+     * matching span slice is rendered so that the visible characters stay
+     * identical to the retrievable chunk text.
+     */
+    private static String renderStyledProse(String text, List<InlineSpan> spans,
+            boolean pdfCaptions) {
+        String[] lines = text.split("\n", -1);
+        int[] starts = new int[lines.length];
+        int offset = 0;
+        for (int i = 0; i < lines.length; i++) {
+            starts[i] = offset;
+            offset += lines[i].length() + 1;
+        }
+
+        StringBuilder html = new StringBuilder(text.length() + 128);
+        List<StyledLine> paragraph = new ArrayList<>();
+        List<StyledLine> items = new ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            String stripped = line.strip();
+            if (stripped.isEmpty()) {
+                appendStyledParagraph(html, paragraph, pdfCaptions);
+                appendStyledItems(html, items);
+                continue;
+            }
+            Matcher list = LIST_ITEM.matcher(stripped);
+            if (list.matches()) {
+                appendStyledParagraph(html, paragraph, pdfCaptions);
+                int leading = line.length() - line.stripLeading().length();
+                int itemStart = stripped.indexOf(list.group(1));
+                if (itemStart < 0) {
+                    itemStart = 0;
+                }
+                items.add(styledLine(list.group(1), spans,
+                        starts[i] + leading + itemStart,
+                        starts[i] + leading + itemStart + list.group(1).length()));
+                continue;
+            }
+            if (!items.isEmpty() && Character.isWhitespace(line.charAt(0))) {
+                StyledLine last = items.remove(items.size() - 1);
+                int leading = line.length() - line.stripLeading().length();
+                List<InlineSpan> continuation = InlineSpans.slice(spans,
+                        starts[i] + leading, starts[i] + leading + stripped.length());
+                List<InlineSpan> joined = InlineSpans.concat(last.spans(),
+                        InlineSpans.concat(List.of(InlineSpan.plain(" ")), continuation));
+                items.add(styledLine(last.text() + " " + stripped, joined, 0,
+                        last.text().length() + 1 + stripped.length()));
+                continue;
+            }
+            appendStyledItems(html, items);
+            paragraph.add(styledLine(line, spans, starts[i], starts[i] + line.length()));
+        }
+        appendStyledParagraph(html, paragraph, pdfCaptions);
+        appendStyledItems(html, items);
+        return html.toString();
+    }
+
+    /**
+     * One visual line of styled prose. {@code spans} already cover exactly
+     * {@code text}, so slicing and joining needs no further offset tracking.
+     */
+    private record StyledLine(String text, List<InlineSpan> spans) {
+    }
+
+    private static StyledLine styledLine(String text, List<InlineSpan> spans, int from, int to) {
+        return new StyledLine(text,
+                InlineSpans.verified(InlineSpans.slice(spans, from, to), text));
+    }
+
+    private static void appendStyledParagraph(StringBuilder html, List<StyledLine> paragraph,
+            boolean pdfCaptions) {
+        if (paragraph.isEmpty()) {
+            return;
+        }
+        String text = String.join("\n", paragraph.stream().map(StyledLine::text).toList());
+        List<InlineSpan> paragraphSpans = styledLinesSpans(paragraph, "\n");
+        if (paragraph.size() == 1 && pdfCaptions && isCaption(text)) {
+            html.append("<div class=\"caption\">").append(renderSpans(paragraphSpans))
+                    .append("</div>\n");
+        } else if (paragraph.stream()
+                .allMatch(line -> LIST_ITEM.matcher(line.text().strip()).matches())) {
+            html.append("<ul class=\"chunk-list\">\n");
+            for (StyledLine line : paragraph) {
+                Matcher matcher = LIST_ITEM.matcher(line.text().strip());
+                if (matcher.matches()) {
+                    String item = matcher.group(1);
+                    int leading = line.text().length() - line.text().stripLeading().length();
+                    int itemStart = leading + line.text().strip().indexOf(item);
+                    List<InlineSpan> itemSpans = InlineSpans.verified(
+                            InlineSpans.slice(line.spans(),
+                                    Math.max(0, itemStart),
+                                    Math.max(0, itemStart) + item.length()),
+                            item);
+                    html.append("<li>").append(renderSpans(itemSpans)).append("</li>\n");
+                }
+            }
+            html.append("</ul>\n");
+        } else if (paragraph.size() >= 2
+                && paragraph.stream().allMatch(line -> INDENTED.matcher(line.text()).matches())) {
+            html.append("<pre class=\"code-block source-code\"><code>")
+                    .append(escape(text)).append("</code></pre>\n");
+        } else {
+            html.append("<p class=\"prose\">").append(renderSpans(paragraphSpans))
+                    .append("</p>\n");
+        }
+        paragraph.clear();
+    }
+
+    private static void appendStyledItems(StringBuilder html, List<StyledLine> items) {
+        if (items.isEmpty()) {
+            return;
+        }
+        html.append("<ul class=\"chunk-list\">\n");
+        for (StyledLine item : items) {
+            html.append("<li>").append(renderSpans(item.spans())).append("</li>\n");
+        }
+        html.append("</ul>\n");
+        items.clear();
+    }
+
+    private static List<InlineSpan> styledLinesSpans(List<StyledLine> lines, String separator) {
+        List<InlineSpan> joined = List.of();
+        for (StyledLine line : lines) {
+            if (!joined.isEmpty()) {
+                joined = InlineSpans.concat(joined, List.of(InlineSpan.plain(separator)));
+            }
+            joined = InlineSpans.concat(joined, line.spans());
+        }
+        return InlineSpans.verified(joined, String.join(separator,
+                lines.stream().map(StyledLine::text).toList()));
     }
 
     /** Renders a Markdown or space-aligned PDF table, or a preformatted fallback. */

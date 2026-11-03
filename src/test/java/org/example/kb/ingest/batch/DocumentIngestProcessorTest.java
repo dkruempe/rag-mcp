@@ -3,15 +3,28 @@ package org.example.kb.ingest.batch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.imageio.ImageIO;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
@@ -34,6 +47,7 @@ import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
+import org.example.kb.ingest.present.PdfImageExtractor;
 import org.example.kb.ingest.present.SourceAssetService;
 import org.example.kb.ingest.SourceConfigCodec;
 import org.example.kb.store.DocumentRepository;
@@ -153,7 +167,88 @@ class DocumentIngestProcessorTest {
             assertThat(chunk.presentation()).isNotBlank();
             assertThat(chunk.presentation())
                     .contains("<pre class=\"code-block\"><code>if (x) {\n    run();\n}");
+            assertThat(chunk.presentation())
+                    .contains("<div class=\"chunk-meta\">")
+                    .contains("<span class=\"meta-product\">cics 6.1</span>");
         });
+    }
+
+    @Test
+    void pdfIngestStoresExtractedFigureAssetsNextToTheChunks() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        connector.result = new RawDocument(pdfWithImage(), "application/pdf", "file:///a.pdf",
+                null, null, null);
+        DocumentParser parser = mock(DocumentParser.class);
+        when(parsers.forDocument(any(), any())).thenReturn(parser);
+        when(parser.parse(any(), any(), any())).thenReturn(normDoc());
+        when(blobs.store(any(), any())).thenReturn("raw/x");
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(sources, documents,
+                new ConnectorRegistry(List.of(connector)), parsers,
+                new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()),
+                null, new AsciiDocPresentationRenderer(),
+                new PdfImageExtractor(blobs));
+
+        ChangedDocument changed = (ChangedDocument) processor.process(document("oldhash"));
+
+        assertThat(changed.assets()).singleElement().satisfies(asset -> {
+            assertThat(asset.docId()).isEqualTo(1L);
+            assertThat(asset.logicalPath()).isEqualTo("pdf/page-1/image-0.png");
+            assertThat(asset.mime()).isEqualTo("image/png");
+        });
+        assertThat(changed.chunks()).extracting(chunk -> chunk.text())
+                .containsExactly("Hello world.");
+    }
+
+    @Test
+    void pdfImageFailureSkipsTheGalleryWithoutFailingIngest() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        connector.result = new RawDocument("%PDF-1.7".getBytes(), "application/pdf",
+                "file:///a.pdf", null, null, null);
+        DocumentParser parser = mock(DocumentParser.class);
+        when(parsers.forDocument(any(), any())).thenReturn(parser);
+        when(parser.parse(any(), any(), any())).thenReturn(normDoc());
+        when(blobs.store(any(), any())).thenReturn("raw/x");
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        PdfImageExtractor pdfImages = mock(PdfImageExtractor.class);
+        when(pdfImages.extract(anyLong(), any())).thenThrow(new IOException("broken image"));
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(sources, documents,
+                new ConnectorRegistry(List.of(connector)), parsers,
+                new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()),
+                null, new AsciiDocPresentationRenderer(), pdfImages);
+
+        ChangedDocument changed = (ChangedDocument) processor.process(document("oldhash"));
+
+        assertThat(changed.assets()).isEmpty();
+        assertThat(changed.chunks()).isNotEmpty();
+        assertThat(changed.contentHash()).isEqualTo(Hashes.sha256Hex("%PDF-1.7".getBytes()));
+    }
+
+    private static byte[] pdfWithImage() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB);
+            Graphics2D graphics = image.createGraphics();
+            try {
+                graphics.setColor(Color.RED);
+                graphics.fillRect(0, 0, 64, 64);
+            } finally {
+                graphics.dispose();
+            }
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(image, "png", png);
+            PDImageXObject xObject = PDImageXObject.createFromByteArray(document,
+                    png.toByteArray(), "fig");
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.drawImage(xObject, 50, 500, 200, 200);
+            }
+            ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+            document.save(pdf);
+            return pdf.toByteArray();
+        }
     }
 
     @Test

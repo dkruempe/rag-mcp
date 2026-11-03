@@ -21,12 +21,21 @@ public final class StatusPageRenderer {
      * @param statsError nullable; shown escaped when {@code stats} is null
      */
     public static String render(RuntimeStatus status, KbStats stats, String statsError) {
+        return render(status, stats, statsError, null, false);
+    }
+
+    /**
+     * @param capturedAt when the shown values were measured; may be null
+     * @param stale      true when a persisted snapshot is past its stale window
+     */
+    public static String render(RuntimeStatus status, KbStats stats, String statsError,
+            java.time.Instant capturedAt, boolean stale) {
         StringBuilder html = new StringBuilder(8192);
         html.append(PageChrome.head("kb status"));
         html.append(PageChrome.header("status"));
         html.append("<main id=\"main\" class=\"site-main\">\n");
 
-        appendHero(html, status);
+        appendHero(html, status, stale);
         appendNextStep(html, status);
         appendReasons(html, status);
         appendCounts(html, stats, statsError);
@@ -39,7 +48,7 @@ public final class StatusPageRenderer {
         return html.toString();
     }
 
-    private static void appendHero(StringBuilder html, RuntimeStatus status) {
+    private static void appendHero(StringBuilder html, RuntimeStatus status, boolean stale) {
         String state = status.status().name();
         html.append("<section class=\"hero hero-status\">\n")
                 .append("<div class=\"hero-copy\">\n")
@@ -52,8 +61,12 @@ public final class StatusPageRenderer {
                 .append("</div>\n")
                 .append("<div class=\"hero-status\" role=\"status\">\n")
                 .append("<span class=\"hero-status-label\">Current state</span>\n")
-                .append(PageChrome.badge(state)).append('\n')
-                .append(checkedAt(status))
+                .append(PageChrome.badge(state)).append('\n');
+        if (stale) {
+            html.append("<span class=\"badge badge-warning\" title=\"Persisted snapshot is "
+                    + "older than the stale window\">STALE</span>\n");
+        }
+        html.append(checkedAt(status))
                 .append("</div>\n")
                 .append("</section>\n");
     }

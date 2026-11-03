@@ -15,10 +15,16 @@ supersedes: []
 | `keyword` | BM25 mit Identifier-Boost, keine Vektoren | ohne Modell; exakte Identifier; Debugging |
 | `hybrid` | BM25 + Body-KNN, RRF, Heading-Rerank, MMR | Default für `kb_search` und die UI |
 | `vector` | nur Cosine-KNN | semantische Fragen, Modell vorhanden |
+| `deep` | `hybrid` + Passage-Rerank-Kaskade (Cross-Encoder) | opt-in für schwierige Fragen; +~0,35 s p95 |
 
 Ohne Query-Vektor (Modell fehlt/deaktiviert) fallen `hybrid` und `vector` sichtbar auf
 `keyword` zurück. `structuredContent.mode` bzw. die UI zeigen den tatsächlich verwendeten
-Modus.
+Modus. `deep` ist ein rein clientseitiges Opt-in: Es löst zu `hybrid` auf und läuft
+unabhängig von `kb.search.passage-rerank.enabled`, Produkt-Scope und Trigger. Fehlt das
+Rerank-Modell oder scheitert die Kaskade, bleibt es bei `hybrid`; die Antwort zeigt dann
+`requested_mode=deep`, `mode=hybrid`, `passage_reranked=false`. `score_kind` ist bei
+erfolgreichem Rerank `passage_rerank` (Sigmoid 0–1), sonst die Skala des aufgelösten
+Modus. `score_raw`/`score_boost` entfallen bei `passage_rerank`.
 
 ## Query-Pipeline
 
@@ -274,7 +280,7 @@ ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
 - `license_tag`: z. B. `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`
 - `top_k`: 1–20 (MCP-Default 8)
 - `mode`: `auto` (MCP-Default: `keyword` bei Identifier-Queries, sonst `hybrid`),
-  `hybrid`, `keyword`, `vector`
+  `hybrid`, `keyword`, `vector`, `deep`
 - `max_snippet_tokens`: 40–1000 (Default 300)
 
 **Db2-Plattform-Alias.** `db2-luw` (Db2 V11.5 LUW) und `db2-zos` (Db2 12 for z/OS)
@@ -329,7 +335,10 @@ Ranking und `expanded_query` ändern sich nicht.
   Version erneut gesucht.
 - **Modus:** `mode=auto` (MCP-Default) löst zu `keyword` auf, wenn
   `IdentifierExtractor.extractQuery(query)` einen Identifier findet, sonst zu `hybrid`.
-  `requested_mode` echo't `auto`, `mode` zeigt den aufgelösten Modus.
+  `mode=deep` löst immer zu `hybrid` auf und schaltet die Passage-Rerank-Kaskade für
+  diese eine Anfrage ein. `requested_mode` echo't den angefragten Modus (`auto`, `deep`),
+  `mode` zeigt den aufgelösten Modus; `passage_reranked` sagt, ob die Kaskade die
+  Kandidaten tatsächlich neu geordnet hat.
 - **Sprachfilter:** `lang` filtert die **Dokument**sprache. Ein leerer Treffer mit
   `lang=de` nennt das ausdrücklich, weil der Korpus englisch ist.
 - **Selbstbeschreibung:** Jeder Hit trägt `chunk_kind` und `section_ordinal`; auf
@@ -340,8 +349,10 @@ Ranking und `expanded_query` ändern sich nicht.
   liegen konstruktionsbedingt bei ~0.02–0.1 (`1/(60+rank)`), BM25- und Kosinus-Werte auf
   anderen Skalen; siehe „Fusion und Reranking". Zusätzlich nennt jeder Treffer `score_raw`
   (4 Nachkommastellen, Fusionswert vor dem produktbezogenen Heading-Boost) und
-  `score_boost` (2 Nachkommastellen, `score / score_raw`). Root-`score_note` weist darauf
-  hin. Beispiel aus einer Messung: `deadlock…` (db2) 1.832 und `actuator…`
+  `score_boost` (2 Nachkommastellen, `score / score_raw`). Bei
+  `score_kind=passage_rerank` entfallen `score_raw`/`score_boost`: `score` ist dort der
+  Cross-Encoder-Sigmoid, kein Fusionswert. Root-`score_note` weist darauf hin. Beispiel
+  aus einer Messung: `deadlock…` (db2) 1.832 und `actuator…`
   (spring-boot) 0.033 sind dieselbe RRF-Skala — der erste Wert ist geboostet
   (`score_boost` > 1), der zweite nicht (`score_boost` = 1.0).
   Vergleiche daher `score_raw` innerhalb einer Query, nicht `score` über Produkte hinweg.
@@ -1026,7 +1037,10 @@ alte Zeilen ohne Urteil zählen deshalb nicht in den Answerability-Nenner. `late
 und `latency_p95_ms` werden in Java als Nearest-Rank-Perzentile aus den nicht-NULL
 `latency_ms` berechnet, nicht in SQL. Ist ein Nenner leer, liefert `kb_stats` `null`
 statt einer stillen 0; die strukturierten Felder heißen `zero_hit_rate`, `answerable_rate`,
-`latency_p50_ms`, `latency_p95_ms` und `query_metrics_by_product`.
+`latency_p50_ms`, `latency_p95_ms` und `query_metrics_by_product`. Nach einer
+`query_log`-Retention (`--kb.retention.query-log-days`, siehe
+[USAGE.md](USAGE.md#retention-und-garbage-collection)) beziehen sich alle Online-Metriken
+nur noch auf das aufbewahrte Fenster; die Rohhistorie wird nicht verdichtet.
 
 ## Cross-Encoder IBM: Eingabeformat-Experiment (2026-10-30)
 

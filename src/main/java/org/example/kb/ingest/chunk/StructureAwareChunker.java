@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.InlineSpan;
+import org.example.kb.domain.norm.InlineSpans;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
 import org.example.kb.ingest.parse.TextNormalizer;
@@ -321,9 +323,16 @@ public class StructureAwareChunker {
             return;
         }
         String merged = (title.text() + " " + text.strip()).strip();
+        List<InlineSpan> spans = title.spans().isEmpty()
+                ? List.of()
+                : InlineSpans.verified(
+                        InlineSpans.concat(title.spans(),
+                                InlineSpans.concat(List.of(InlineSpan.plain(" ")),
+                                        List.of(InlineSpan.plain(text.strip())))),
+                        merged);
         segments.set(index, new Segment(merged, title.kind(), title.lineStart(), title.lineEnd(),
                 title.pageFrom(), title.pageTo(), title.sourceLineStart(), title.sourceLineEnd(),
-                true, false));
+                true, false, spans));
     }
 
     private int emitSection(
@@ -531,6 +540,13 @@ public class StructureAwareChunker {
 
     private static ChunkDraft merge(ChunkDraft first, ChunkDraft second) {
         String text = first.text() + " " + second.text();
+        List<InlineSpan> spans = first.spans().isEmpty() && second.spans().isEmpty()
+                ? List.of()
+                : InlineSpans.verified(
+                        InlineSpans.concat(first.spans(),
+                                InlineSpans.concat(List.of(InlineSpan.plain(" ")),
+                                        second.spans())),
+                        text);
         return new ChunkDraft(
                 first.ordinal(),
                 first.sectionOrdinal(),
@@ -544,7 +560,8 @@ public class StructureAwareChunker {
                 maxPage(first.pageTo(), second.pageTo()),
                 minPage(first.sourceLineStart(), second.sourceLineStart()),
                 maxPage(first.sourceLineEnd(), second.sourceLineEnd()),
-                first.presentation());
+                first.presentation(),
+                spans);
     }
 
     private static ChunkDraft renumber(ChunkDraft draft, int ordinal) {
@@ -561,7 +578,8 @@ public class StructureAwareChunker {
                 draft.pageTo(),
                 draft.sourceLineStart(),
                 draft.sourceLineEnd(),
-                draft.presentation());
+                draft.presentation(),
+                draft.spans());
     }
 
     private static Integer minPage(Integer first, Integer second) {
@@ -609,7 +627,8 @@ public class StructureAwareChunker {
                 accumulator.pageTo() != null ? accumulator.pageTo() : pageTo,
                 accumulator.sourceLineStart(),
                 accumulator.sourceLineEnd(),
-                null);
+                null,
+                accumulator.spans());
     }
 
     /**
@@ -627,8 +646,11 @@ public class StructureAwareChunker {
             if (TokenCounter.count(text) > maxTokens && !text.stripLeading().startsWith("```")) {
                 text = fence(text, code.language());
             }
+            List<InlineSpan> spans = text.equals(raw)
+                    ? presentationSpans(code.spans(), text)
+                    : List.of();
             return new Segment(text, ChunkKind.CODE, lineStart, lineEnd, pageFrom, pageTo,
-                    sourceFrom, sourceTo, false, false);
+                    sourceFrom, sourceTo, false, false, spans);
         }
         if (block instanceof NormBlock.Table) {
             return new Segment(raw, ChunkKind.TABLE, lineStart, lineEnd, pageFrom, pageTo,
@@ -640,10 +662,24 @@ public class StructureAwareChunker {
         }
         if (block instanceof NormBlock.CatalogEntry) {
             return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo,
-                    sourceFrom, sourceTo, true, false);
+                    sourceFrom, sourceTo, true, false,
+                    presentationSpans(block.spans(), raw));
         }
         return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo,
-                sourceFrom, sourceTo, false, false);
+                sourceFrom, sourceTo, false, false,
+                presentationSpans(block.spans(), raw));
+    }
+
+    /**
+     * Returns the spans only when the block actually carries style information
+     * and the spans reproduce the text exactly. This keeps plain blocks free of
+     * redundant single-span lists.
+     */
+    private static List<InlineSpan> presentationSpans(List<InlineSpan> spans, String text) {
+        if (spans == null || spans.isEmpty()) {
+            return List.of();
+        }
+        return InlineSpans.verified(spans, text);
     }
 
     private static String fence(String text, String language) {
@@ -673,11 +709,17 @@ public class StructureAwareChunker {
         if (pieces.isEmpty()) {
             return List.of();
         }
+        int baseOffset = Math.max(0, block.text().indexOf(text));
 
         if (pieces.size() == 1) {
-            return List.of(new Segment(pieces.get(0), ChunkKind.PROSE, block.lineStart(),
+            String piece = pieces.get(0);
+            List<InlineSpan> spans = presentationSpans(
+                    InlineSpans.slice(block.spans(), baseOffset,
+                            baseOffset + text.length()),
+                    piece);
+            return List.of(new Segment(piece, ChunkKind.PROSE, block.lineStart(),
                     block.lineEnd(), block.pageFrom(), block.pageTo(), block.sourceLineStart(),
-                    block.sourceLineEnd(), false, false));
+                    block.sourceLineEnd(), false, false, spans));
         }
 
         int totalNewlines = newlineCount(text);
@@ -719,8 +761,12 @@ public class StructureAwareChunker {
                 source[1] = sourceEnd;
                 previousSourceEnd = sourceEnd;
             }
+            List<InlineSpan> spans = presentationSpans(
+                    InlineSpans.slice(block.spans(), baseOffset + pieceStart,
+                            baseOffset + pieceEnd),
+                    pieces.get(i));
             result.add(new Segment(pieces.get(i), ChunkKind.PROSE, start, end,
-                    block.pageFrom(), block.pageTo(), source[0], source[1], false, false));
+                    block.pageFrom(), block.pageTo(), source[0], source[1], false, false, spans));
             previousBoundary = boundaries[i];
         }
         return result;
@@ -849,22 +895,35 @@ public class StructureAwareChunker {
 
     private record Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
             Integer pageFrom, Integer pageTo, Integer sourceLineStart, Integer sourceLineEnd,
-            boolean catalogEntry, boolean catalogEntryEnd) {
+            boolean catalogEntry, boolean catalogEntryEnd, List<InlineSpan> spans) {
+
+        private Segment {
+            spans = spans == null ? List.of() : List.copyOf(spans);
+        }
+
+        private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
+                Integer pageFrom, Integer pageTo, Integer sourceLineStart, Integer sourceLineEnd,
+                boolean catalogEntry, boolean catalogEntryEnd) {
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, sourceLineStart, sourceLineEnd,
+                    catalogEntry, catalogEntryEnd, List.of());
+        }
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo) {
-            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, false, false);
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, false, false,
+                    List.of());
         }
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo, boolean catalogEntry) {
-            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, catalogEntry, false);
+            this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, catalogEntry, false,
+                    List.of());
         }
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo, boolean catalogEntry, boolean catalogEntryEnd) {
             this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, catalogEntry,
-                    catalogEntryEnd);
+                    catalogEntryEnd, List.of());
         }
     }
 
@@ -954,6 +1013,26 @@ public class StructureAwareChunker {
                 joiner.add(segment.text());
             }
             return joiner.toString().strip();
+        }
+
+        /**
+         * Presentation-only spans for the assembled chunk text. The result is
+         * verified against {@link #text()}: any drift drops the styles instead
+         * of changing what the reader displays.
+         */
+        private List<InlineSpan> spans() {
+            if (segments.stream().allMatch(segment -> segment.spans().isEmpty())) {
+                return List.of();
+            }
+            String separator = kinds.size() == 1 && kinds.contains(ChunkKind.PROSE) ? " " : "\n\n";
+            List<InlineSpan> joined = List.of();
+            for (Segment segment : segments) {
+                if (!joined.isEmpty()) {
+                    joined = InlineSpans.concat(joined, List.of(InlineSpan.plain(separator)));
+                }
+                joined = InlineSpans.concat(joined, segment.spans());
+            }
+            return InlineSpans.verified(InlineSpans.strip(joined), text());
         }
     }
 }

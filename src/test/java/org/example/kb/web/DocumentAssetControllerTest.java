@@ -67,6 +67,23 @@ class DocumentAssetControllerTest {
     }
 
     @Test
+    void servesAnExtractedPdfFigureByItsLogicalPath() throws Exception {
+        DocumentAsset figure = new DocumentAsset(1L, "pdf/page-2/image-0.png", "ab/hash",
+                "image/png", IMAGE.length);
+        when(assets.find(1L, "pdf/page-2/image-0.png")).thenReturn(Optional.of(figure));
+        when(blobs.find("ab/hash"))
+                .thenReturn(Optional.of(new BlobResource(imageFile, IMAGE.length)));
+
+        MvcResult result = mockMvc.perform(get("/document/1/asset")
+                        .param("path", "pdf/page-2/image-0.png"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(result.getResponse().getContentType()).isEqualTo("image/png");
+        assertThat(result.getResponse().getContentAsByteArray()).isEqualTo(IMAGE);
+    }
+
+    @Test
     void unknownLogicalPathIsNotFound() throws Exception {
         when(assets.find(1L, "missing.png")).thenReturn(Optional.empty());
 

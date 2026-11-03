@@ -1,12 +1,19 @@
 package org.example.kb.web;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.DocumentAsset;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.present.ChunkBodyRenderer;
@@ -25,6 +32,10 @@ import org.example.kb.search.DocumentService.SectionDetail;
  */
 public final class DocumentPageRenderer {
 
+    /** Logical paths written by {@code PdfImageExtractor}: pdf/page-N/image-I.ext. */
+    private static final Pattern PDF_IMAGE_PATH =
+            Pattern.compile("^pdf/page-(\\d+)/image-\\d+\\.(?:png|jpg|jpeg)$");
+
     private DocumentPageRenderer() {
     }
 
@@ -37,7 +48,7 @@ public final class DocumentPageRenderer {
     public static String render(DocumentRecord document, List<SectionDetail> outlineSections,
             List<SectionDetail> bodySections, Integer selectedSection, int maxTokens) {
         return render(document, outlineSections, bodySections, selectedSection, maxTokens, null,
-                null);
+                null, null);
     }
 
     /**
@@ -49,8 +60,20 @@ public final class DocumentPageRenderer {
     public static String render(DocumentRecord document, List<SectionDetail> outlineSections,
             List<SectionDetail> bodySections, Integer selectedSection, int maxTokens,
             Long selectedChunkId, ChunkRecord standaloneChunk) {
+        return render(document, outlineSections, bodySections, selectedSection, maxTokens,
+                selectedChunkId, standaloneChunk, null);
+    }
+
+    /**
+     * @param assets nullable images captured at ingest; a chunk only shows the
+     *               figures whose PDF page is inside its own page range
+     */
+    public static String render(DocumentRecord document, List<SectionDetail> outlineSections,
+            List<SectionDetail> bodySections, Integer selectedSection, int maxTokens,
+            Long selectedChunkId, ChunkRecord standaloneChunk, List<DocumentAsset> assets) {
         List<SectionDetail> outline = sorted(outlineSections);
         List<SectionDetail> bodies = sorted(bodySections);
+        List<DocumentAsset> figures = assets == null ? List.of() : assets;
         String title = blankTo(document.title(), "(untitled document)");
         StringBuilder html = new StringBuilder(12288);
         html.append(PageChrome.head(title + " \u00b7 kb"));
@@ -62,7 +85,7 @@ public final class DocumentPageRenderer {
         appendOutline(html, document, outline);
         html.append("<div class=\"doc-body\">\n");
         appendBodies(html, document, outline, bodies, selectedSection, maxTokens, selectedChunkId,
-                standaloneChunk);
+                standaloneChunk, figures);
         html.append("</div>\n</div>\n");
         appendFooterNav(html);
 
@@ -236,9 +259,10 @@ public final class DocumentPageRenderer {
 
     private static void appendBodies(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline, List<SectionDetail> bodies, Integer selectedSection,
-            int maxTokens, Long selectedChunkId, ChunkRecord standaloneChunk) {
+            int maxTokens, Long selectedChunkId, ChunkRecord standaloneChunk,
+            List<DocumentAsset> assets) {
         if (standaloneChunk != null) {
-            appendStandaloneChunk(html, document, standaloneChunk);
+            appendStandaloneChunk(html, document, standaloneChunk, assets);
         }
         if (standaloneChunk != null && bodies.isEmpty()) {
             return;
@@ -269,7 +293,7 @@ public final class DocumentPageRenderer {
             if (detail.chunks().isEmpty() && selectedSection == null) {
                 continue;
             }
-            appendSection(html, document, outline, detail, maxTokens, selectedChunkId);
+            appendSection(html, document, outline, detail, maxTokens, selectedChunkId, assets);
             renderedAny = true;
         }
         if (!renderedAny && standaloneChunk == null) {
@@ -282,7 +306,7 @@ public final class DocumentPageRenderer {
 
     /** Sectionless cited chunks get their own card so the passage stays visible. */
     private static void appendStandaloneChunk(StringBuilder html, DocumentRecord document,
-            ChunkRecord chunk) {
+            ChunkRecord chunk, List<DocumentAsset> assets) {
         html.append("<article class=\"card section-card standalone-chunk\" ")
                 .append("aria-labelledby=\"cited-passage-title\">\n")
                 .append("<header class=\"section-header\">\n<div>\n")
@@ -295,13 +319,13 @@ public final class DocumentPageRenderer {
             html.append(" &middot; ").append(escapeLower(chunk.kind().name()));
         }
         html.append("</p>\n");
-        appendChunk(html, document, chunk, chunk.id());
+        appendChunk(html, document, chunk, chunk.id(), assets);
         html.append("</article>\n");
     }
 
     private static void appendSection(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline, SectionDetail detail, int maxTokens,
-            Long selectedChunkId) {
+            Long selectedChunkId, List<DocumentAsset> assets) {
         SectionRecord section = detail.section();
         String heading = blankTo(section.headingPath(), "(untitled section)");
         html.append("<article class=\"card section-card\" aria-labelledby=\"section-")
@@ -340,7 +364,7 @@ public final class DocumentPageRenderer {
             List<ChunkRecord> chunks = new ArrayList<>(detail.chunks());
             chunks.sort(Comparator.comparingInt(ChunkRecord::ordinal));
             for (ChunkRecord chunk : chunks) {
-                appendChunk(html, document, chunk, selectedChunkId);
+                appendChunk(html, document, chunk, selectedChunkId, assets);
             }
         }
 
@@ -349,7 +373,7 @@ public final class DocumentPageRenderer {
     }
 
     private static void appendChunk(StringBuilder html, DocumentRecord document, ChunkRecord chunk,
-            Long selectedChunkId) {
+            Long selectedChunkId, List<DocumentAsset> assets) {
         String anchor = anchor(chunk);
         String citation = citation(chunk);
         boolean cited = selectedChunkId != null && selectedChunkId == chunk.id();
@@ -388,7 +412,68 @@ public final class DocumentPageRenderer {
         }
         html.append("</div>\n");
         appendChunkBody(html, chunk);
+        appendChunkFigures(html, document, chunk, assets);
         html.append("</div>\n");
+    }
+
+    /**
+     * Compact, lazy-loaded gallery of the extracted figures on the chunk's
+     * pages. The page viewer remains the original fallback, so this shows
+     * only images that really belong to the cited page range.
+     */
+    private static void appendChunkFigures(StringBuilder html, DocumentRecord document,
+            ChunkRecord chunk, List<DocumentAsset> assets) {
+        List<DocumentAsset> figures = figures(chunk, assets);
+        if (figures.isEmpty()) {
+            return;
+        }
+        html.append("<div class=\"chunk-figures\">\n");
+        for (DocumentAsset figure : figures) {
+            int page = page(figure.logicalPath());
+            String src = "/document/" + document.id() + "/asset?path="
+                    + URLEncoder.encode(figure.logicalPath(), StandardCharsets.UTF_8);
+            html.append("<figure class=\"chunk-figure\"><img src=\"")
+                    .append(PageChrome.escape(src))
+                    .append("\" alt=\"Figure from page ").append(page)
+                    .append("\" loading=\"lazy\" decoding=\"async\">")
+                    .append("<figcaption>p. ").append(page).append("</figcaption></figure>\n");
+        }
+        html.append("</div>\n");
+    }
+
+    private static List<DocumentAsset> figures(ChunkRecord chunk, List<DocumentAsset> assets) {
+        if (assets == null || assets.isEmpty() || chunk.pageFrom() == null) {
+            return List.of();
+        }
+        int from = Math.max(1, chunk.pageFrom());
+        int to = chunk.pageTo() == null ? from : Math.max(from, chunk.pageTo());
+        Map<String, DocumentAsset> unique = new LinkedHashMap<>();
+        for (DocumentAsset asset : assets) {
+            int page = page(asset.logicalPath());
+            if (page >= from && page <= to) {
+                unique.putIfAbsent(asset.blobPath(), asset);
+            }
+        }
+        List<DocumentAsset> figures = new ArrayList<>(unique.values());
+        figures.sort(Comparator.comparingInt((DocumentAsset asset) -> page(asset.logicalPath()))
+                .thenComparing(DocumentAsset::logicalPath));
+        return figures;
+    }
+
+    /** Page encoded in an extracted PDF figure path, or {@code -1}. */
+    private static int page(String logicalPath) {
+        if (logicalPath == null) {
+            return -1;
+        }
+        Matcher matcher = PDF_IMAGE_PATH.matcher(logicalPath);
+        if (!matcher.matches()) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(matcher.group(1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     private static void appendChunkBody(StringBuilder html, ChunkRecord chunk) {

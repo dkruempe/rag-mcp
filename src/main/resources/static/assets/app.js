@@ -20,6 +20,20 @@
   root.classList.add("js");
 
   /* ----------------------------------------------------------------------
+     Progress bars
+     ---------------------------------------------------------------------- */
+
+  // Widths are carried in data-width so the server never emits an inline
+  // style attribute (Content-Security-Policy blocks those). The polling code
+  // below keeps them up to date afterwards.
+  document.querySelectorAll("[data-width]").forEach((element) => {
+    const width = Number(element.dataset.width);
+    if (Number.isFinite(width)) {
+      element.style.width = Math.max(0, Math.min(100, width)) + "%";
+    }
+  });
+
+  /* ----------------------------------------------------------------------
      Theme
      ---------------------------------------------------------------------- */
 

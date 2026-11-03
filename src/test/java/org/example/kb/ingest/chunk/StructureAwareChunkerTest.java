@@ -2,14 +2,18 @@ package org.example.kb.ingest.chunk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.InlineSpan;
+import org.example.kb.domain.norm.InlineSpans;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
 import org.example.kb.domain.norm.NormSection;
 import org.example.kb.ingest.ChunkDraft;
+import org.example.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
 class StructureAwareChunkerTest {
@@ -772,5 +776,37 @@ class StructureAwareChunkerTest {
         assertThat(chunks).hasSize(1);
         assertThat(chunks.get(0).pageFrom()).isEqualTo(412);
         assertThat(chunks.get(0).pageTo()).isEqualTo(415);
+    }
+
+    @Test
+    void propagatesSpansThroughProseSplittingWithoutChangingTextOrHash() {
+        String sentence =
+                "This sentence explains the package bind process in detail and stays readable.";
+        String text = String.join(" ", Collections.nCopies(80, sentence));
+        int boldAt = text.indexOf("package");
+        NormBlock styled = new NormBlock.Prose(text, List.of(
+                InlineSpan.plain(text.substring(0, boldAt)),
+                new InlineSpan("package", true, false, false),
+                InlineSpan.plain(text.substring(boldAt + "package".length()))));
+
+        List<ChunkDraft> styledChunks = chunker(350)
+                .chunk(doc("Manual", section(1, "Setup", styled)));
+        List<ChunkDraft> plainChunks = chunker(350)
+                .chunk(doc("Manual", section(1, "Setup", prose(text))));
+
+        assertThat(styledChunks).hasSizeGreaterThan(1);
+        assertThat(styledChunks).extracting(ChunkDraft::text)
+                .containsExactlyElementsOf(plainChunks.stream().map(ChunkDraft::text).toList());
+        for (int i = 0; i < styledChunks.size(); i++) {
+            ChunkDraft chunk = styledChunks.get(i);
+            assertThat(InlineSpans.text(chunk.spans())).isEqualTo(chunk.text());
+            assertThat(Hashes.sha256Hex(
+                    chunk.text() + "\n" + chunk.headingPath() + "\nWidget"))
+                    .isEqualTo(Hashes.sha256Hex(
+                            plainChunks.get(i).text() + "\n"
+                                    + plainChunks.get(i).headingPath() + "\nWidget"));
+        }
+        assertThat(styledChunks).anySatisfy(chunk ->
+                assertThat(chunk.spans()).anyMatch(InlineSpan::bold));
     }
 }

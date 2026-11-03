@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: active
 updated: 2026-11-02
 supersedes: []
 ---
@@ -29,6 +29,9 @@ supersedes: []
    eine, die gelegentlich ausfällt (P4).
 5. **Messungen fingerprinten und Doku generieren** — sonst optimieren mehrere Agenten
    gegen unterschiedliche Korpora und veraltete Zahlen (P6/P7).
+
+Neu hinzu kommen **P16 (IBM-PDF-Struktur: Inline-Formatierung, Metadaten, Grafiken)**
+und **P17 (persistente Status-/Metrik-Snapshots für Dashboard, JUnit, HomeAssistant)**.
 
 ---
 
@@ -98,12 +101,14 @@ behoben: `docs/README.md:105` verweist für den aktuellen Stand auf
 | Main-LOC | 42.516 | `wc -l` |
 | Testklassen | 137 | `find src/test/java` |
 | Test-LOC | 29.478 | `wc -l` |
-| Tests (Commit `2825b23`) | 1.165, 0 Fehler, 16 Skips | `mvn -B -ntp test` |
+| Tests (main `8997292`) | 1.216, 0 Fehler, 6 Skips | `mvn -B -ntp test` |
 | Testlaufzeit | 71 s | ebd. |
-| Dokumentation | 39 Markdown-Dateien, ca. 14.100 Zeilen | `docs/*.md`, `PLAN.md`, `README.md`, `AGENTS.md` |
+| Dokumentation | 43 Markdown-Dateien, ca. 15.000 Zeilen | `docs/**/*.md`, `README.md`, `AGENTS.md` |
 | Shell-Skripte | 15 | `scripts/` |
 | Konfigurations-Knöpfe | 76 Umgebungs-/Platzhalter-Variablen | `application.yml` |
 | Datenbank | Derby 10.17.1.0 (Default), H2 2.3.232 (optional) | `pom.xml` |
+| Schema | v5 (`chunk.presentation`, `source_line_*`, `document_asset`) | `DatabaseBootstrap.java:33` |
+| Darstellung | Spring: Präsentation + Quelltext-Viewer + Assets; IBM: Blockstruktur, Inline-Stile/Grafiken offen | `docs/archive/plans/2026-11-02-*.md` |
 | Suche | Lucene 10.5.2, BM25 + HNSW, e5-base 768 dim | `pom.xml`, `docs/SEARCH.md` |
 | MCP | 6 Lese-Tools + 2 optionale Ingest-Tools | `README.md:220-231` |
 | Dokumentierter Korpus | 205 Dokumente / 35.837 Chunks (Dev-Index 2026-11-01) | `docs/SEARCH.md:512` |
@@ -128,7 +133,10 @@ Arbeitsweise** (mehrere Agenten, mehr Betrieb, mehr Korpus).
   stillen Fehler.
 - **Sicherheitsgrundlage:** CSRF, escapte Inhalte, keine Inline-Scripts, Admin opt-in,
   MCP-Ingest doppelt geschaltet.
-- **Testbarkeit:** 1.165 Tests in 71 s, In-Memory-DB, keine Netzabhängigkeit — eine
+- **Strukturerhalt:** Spring-AsciiDoc und IBM-PDF-Blöcke werden als `chunk.presentation`
+  vorgerendert (Code, Tabellen, Listen, Prosa); Spring hat zusätzlich Quelltext-Viewer
+  und Bild-Assets.
+- **Testbarkeit:** 1.216 Tests in ~75 s, In-Memory-DB, keine Netzabhängigkeit — eine
   seltene Kombination.
 
 ---
@@ -178,6 +186,16 @@ Abschnitt 6.
 | **P13** | Korpus-Hygiene: Navigation/Appendix/Prosa-Artefakte | Antwortvertrauen | 3 | M | mittel | A/B | mittel |
 | **P14** | Admin-Security: Rate-Limit, CSP, Audit-Ansicht | Sicherheit | 3 | S–M | niedrig | B | hoch |
 | **P15** | Release/Packaging: Version, Tags, Changelog, `jpackage` | Produkt | 2 | M | niedrig | B | niedrig–mittel |
+
+### 4.1 Neue Arbeitsstränge (P16/P17)
+
+Die IDs sind stabil; die Reihenfolge in der Tabelle oben bleibt die Priorität. Die beiden
+neuen Stränge sind bewusst getrennt, weil sie andere Dateien und Risiken berühren.
+
+| ID | Potenzial | Dimension | Wirkung | Aufwand | Risiko | Evidenz | Hebel |
+|---:|---|---|---:|---|---|---|---|
+| **P16** | IBM-PDF: Inline-Formatierung, Metadaten und Grafiken erhalten | Antwortvertrauen/Produkt | 5 | L (phasenweise) | mittel | A/B | mittel |
+| **P17** | Persistente Status-/Metrik-Snapshots (JUnit/HomeAssistant-fähig) | Betrieb/Erweiterbarkeit | 4 | M | niedrig–mittel | B | hoch |
 
 **Interpretation der Spitze:** P1–P3 sind die drei Stellen, an denen ein Fehler nicht
 nur „schlechter rankt“, sondern **falsch antwortet** oder **Daten verliert**. P4–P8 sind
@@ -252,6 +270,9 @@ vergleichbar bleiben.
 ---
 
 ### P2 — `deep`-Modus für Passage-Rerank ausliefern
+
+> **Status 2026-11-02:** umgesetzt (MCP/UI, Fallback, Tests); Support@1/p95 auf dem
+> Live-Korpus noch nicht neu gemessen.
 
 **Befund**
 
@@ -356,6 +377,9 @@ Exportdauer. Durch Opt-in, Streaming und Kompression beherrschbar.
 ---
 
 ### P4 — Ingestion-Automatik und Freshness-SLO
+
+> **Status 2026-11-02:** umgesetzt (opt-in Cron, Freshness in Health/Status, Abbruch nach
+> Max-Laufzeit); Source-Allowlist und Alarmierung bleiben offen.
 
 **Befund**
 
@@ -653,6 +677,9 @@ Fixture-Eval ist der anspruchsvollste Teil, weil er deterministisch sein muss.
 ---
 
 ### P9 — Retention und GC für Raw-Blobs und `query_log`
+
+> **Status 2026-11-02:** umgesetzt (Dry-Run-Default, Raw-GC, Query-Log-Retention,
+> `doctor`-Report); persistierter GC-Verlauf bleibt P17.
 
 **Befund**
 
@@ -963,6 +990,131 @@ wichtig. Es ist kein Qualitätshebel, sondern Betriebshygiene.
 
 ---
 
+### P16 — IBM-PDF: Formatierung, Metadaten und Grafiken erhalten
+
+> **Status 2026-11-02:** P16.1/P16.2 umgesetzt (Inline-Spans, Metadatenkopf); P16.3
+> umgesetzt (PDF-Rastergrafiken als `document_asset`, lazy im Reader). P16.4
+> (Layout-Treue) bleibt offen.
+
+**Befund**
+
+- Spring ist strukturell weit: `AsciiDocParser` → `chunk.presentation` → Suche/Reader;
+  Quelltext-Viewer und `document_asset` für Bilder sind vorhanden
+  (`docs/archive/plans/2026-11-02-usability-ascii-structure.md`).
+- IBM-PDFs haben seit `8997292` **Blockstruktur** in `chunk.presentation`
+  (`Code`, `Table`, `List`, `Prose`) über `PdfChunkPresentationRenderer` und
+  `ChunkBodyRenderer` (`docs/archive/plans/2026-11-02-ibm-pdf-structure.md`).
+- Aber die **Inline-Formatierung** fehlt: `PdfLine` kennt nur `bold`/`monospaced`, kein
+  italic (`src/main/java/org/example/kb/ingest/parse/PdfLine.java:20-33`); `PdfBlock`
+  verwirft Stilinformation vollständig (`PdfBlock.java:17`); `PdfChunkPresentationRenderer`
+  rendert nur `chunk.text()`/`kind()` (`src/main/java/org/example/kb/ingest/present/PdfChunkPresentationRenderer.java:15-22`);
+  `ChunkBodyRenderer` rendert Blockstruktur, aber keine Inline-Auszeichnung
+  (`src/main/java/org/example/kb/present/ChunkBodyRenderer.java:1-120`).
+- **Grafiken** bleiben laut Abgrenzung ausschließlich im Seiten-Viewer
+  (`/document/{id}/pdf/view?page=N`), nicht im Treffer oder Reader.
+- **Metadaten** (Heading-Level, Caption, Produkt/Version, Seitenmarker) erscheinen im
+  Reader nur als `heading_path` bzw. Zitatzeile, nicht im Präsentationsfragment.
+
+**Ziel**
+
+1. **Inline-Formatierung:** bold/italic/monospace aus PDF-Fonts als
+   `<strong>`/`<em>`/`<code>`; Überschriften mit Level; Captions; Seitengrenzen.
+2. **Metadaten:** `heading_path`, Produkt/Version, Seitenbereich und Quellen-Metadaten
+   im Chunk-Kopf; Zitattexte bleiben unverändert.
+3. **Grafiken:** PDF-Bilder (XObjects) beim Ingest extrahieren, im BlobStore ablegen und
+   im Reader/Suchtreffer lazy anzeigen; der Seiten-Viewer bleibt Original-Fallback.
+4. **Performance/Qualität:** Chunk-Text, Hash, Embeddings und Lucene bleiben unverändert;
+   keine Eval-Regression; begrenzter Ingest-Overhead; Reader liest nur vorgerendertes
+   HTML plus Asset-URLs.
+
+**Architektur (phasenweise)**
+
+- **P16.1 Inline-Spans:** `PdfLine` um `italic` erweitern; `PdfBlock`/`NormBlock` um
+  optionale `Span`-Liste (Text, bold, italic, mono) ergänzen; `text()` bleibt die
+  Wahrheit für Chunking/Retrieval. `PdfLayoutExtractor` füllt Spans aus den
+  `TextPosition`-Fonts; `ChunkDraft` trägt sie nur für die Präsentation.
+- **P16.2 Metadaten/Captions:** `PdfChunkPresentationRenderer` rendert Chunk-Kopf
+  (Heading-Pfad, Seiten, Produkt/Version) und Caption-Blöcke; `ChunkBodyRenderer`
+  rendert die Spans.
+- **P16.3 Grafiken:** `PdfImageExtractor` (PDFBox `PDResources`/`PDImageXObject`)
+  extrahiert Rasterbilder pro Seite, begrenzt Größe/Anzahl und schreibt sie in den
+  BlobStore; neue Tabelle `document_graphic` (`doc_id`, `page`, `ordinal`, `blob_path`,
+  `mime`, `width`, `height`) oder Erweiterung von `document_asset`; Endpoint
+  `/document/{id}/graphic/{page}/{ordinal}`; Reader zeigt `<figure loading="lazy">`
+  für den Seitenbereich, Suchtreffer optional ein Thumbnail.
+- **P16.4 Layout-Treue (optional):** BBox/Spalten/Tabellenpositionen, erst nachdem
+  P16.1–P16.3 stabil sind.
+
+**Aufwand/Risiko:** P16.1 M, P16.2 S, P16.3 M, P16.4 L. Risiko mittel: Parser- und
+Chunker-Änderungen berühren die Qualität. Deshalb Text/Hash unverändert lassen und das
+Eval-Gate verpflichtend machen.
+
+**Messgröße / Definition of Done**
+
+- PDF-Reader zeigt bold/italic/Heading/Caption/Seitenmarker; Grafiken sind im Reader
+  sichtbar.
+- `mvn test` grün; die fünf Standard-Eval-Sets bleiben unverändert (0 Rang-Diffs).
+- Ingest-Dauer +≤ 20 % auf dem Referenzkorpus; Reader-p95 +≤ 50 ms; Bilder lazy.
+- Full-Rescan erforderlich; alte Zeilen ohne Präsentation fallen auf den bisherigen
+  Pfad zurück.
+
+**Abhängigkeiten:** P6 (Eval-Fingerprint), P11 (Page-Cache für große Dokumente).
+
+---
+
+### P17 — Persistente Status-/Metrik-Snapshots
+
+> **Status 2026-11-02:** umgesetzt (Schema v6, `metric_snapshot`, persistierter
+> Status-Pfad, Stale-Badge, Retention).
+
+**Befund**
+
+- `StatusSnapshotService` cached nur **im Speicher** (10 s TTL) und rechnet bei Ablauf
+  `RuntimeStatusService.status(false)` plus `StatsService.stats(status)` neu
+  (`src/main/java/org/example/kb/web/StatusSnapshotService.java:24-31`, `:70-92`).
+- Dashboard und Statusseite lesen diesen Cache; jede Kaltabfrage aggregiert
+  Derby-Tabellen.
+- Es gibt keine persistierte Aggregat-Tabelle; künftige Quellen (JUnit, HomeAssistant)
+  würden jeweils eigene Live-Abfragen ergänzen.
+- `metric_snapshot`/`status_snapshot` fehlt in Schema v5.
+
+**Ziel**
+
+- Eine Tabelle `metric_snapshot` (Schema v6) mit `captured_at`, `scope`, `source`,
+  `metric`, `value`, `text_value`, `unit` und `attributes` (JSON). Ein Snapshot-Lauf
+  schreibt alle Kennzahlen in einer Transaktion; UI/API liest den letzten Snapshot mit
+  einer Query.
+- Erweiterbare Quellen: `kb` (Runtime/Stats), `junit` (Testläufe), `homeassistant`
+  (Entity-States), später `ingest`, `index`.
+- Refresh: nach Ingest/Rebuild, per Scheduler (P4), on-demand; TTL/Stale-Flag; Fallback
+  auf Live-Berechnung, wenn kein Snapshot existiert.
+- Retention: z. B. 30 Tage, Downsampling/Tagesaggregat; keine unbegrenzte Historie.
+
+**Architektur**
+
+- Tabelle + Repository + `SnapshotWriter`/`SnapshotReader`; `StatusSnapshotService`
+  liest bevorzugt persistent, sonst live und schreibt beim Refresh.
+- `scope`/`source` als Diskriminator; `attributes` als JSON (Derby CLOB) für
+  quelle-spezifische Felder; keine Schemaänderung pro neuer Quelle.
+- UI zeigt `captured_at` und ein `stale`-Badge; die Dashboard-Kacheln bleiben
+  unverändert.
+- JUnit-/HomeAssistant-Adapter schreiben nur in `metric_snapshot`; die UI muss sie
+  nicht kennen.
+
+**Aufwand/Risiko:** M. Risiko niedrig–mittel: Schema v6, Migration, Stale-Konsistenz,
+JSON-Größe. Kein Eingriff in Suche oder Ingest.
+
+**Messgröße / Definition of Done**
+
+- Dashboard/Status p95 < 50 ms bei warmem Snapshot; keine Derby-Aggregation im Request.
+- Migration v5→v6 idempotent; alter Zustand fällt auf Live zurück.
+- Zwei Quellen (`kb`, `junit` oder `homeassistant`) schreiben/lesen im selben Modell.
+- Retention begrenzt die Tabelle; `captured_at`/`stale` sichtbar.
+
+**Abhängigkeiten:** P4 (Scheduler), P10 (Metriken).
+
+---
+
 ## 6. Quick Wins (≤ 1 Tag)
 
 | Quick Win | Wirkung | Aufwand | Wo |
@@ -990,23 +1142,25 @@ wichtig. Es ist kein Qualitätshebel, sondern Betriebshygiene.
 1. **P6** Corpus-Fingerprint + Baseline-Pinning.
 2. **P7** Doku-Widersprüche fixen, `docs/STATUS.md` einführen, Doc-Lint starten.
 3. **P9** Retention/GC (Dry-Run + Report).
-4. **P10** Prometheus + SLO-Dashboard-Grundgerüst.
-5. **P14** Rate-Limit + CSP + Startup-Warnung.
-6. **P5** ONNX-Guardrails + Startup-Selbsttest.
-7. **P3** Manifest + Restore-Stichprobe (Variante A).
+4. **P17** `metric_snapshot` (Schema v6) + Writer/Reader; Dashboard liest den letzten Snapshot.
+5. **P10** Prometheus + SLO-Dashboard-Grundgerüst.
+6. **P14** Rate-Limit + CSP + Startup-Warnung.
+7. **P5** ONNX-Guardrails + Startup-Selbsttest.
+8. **P3** Manifest + Restore-Stichprobe (Variante A).
 
 **Gate:** `mvn test` grün; Doc-Lint grün; ein Restore-Drill mit PDF-Stichprobe
-erfolgreich; Prometheus scrapet.
+erfolgreich; Prometheus scrapet; Dashboard liest einen persistierten Snapshot.
 
 ### 30–90 Tage: Antwortqualität ausliefern
 
 **Ziel:** Die vorhandenen Qualitätshebel werden für Nutzer wirksam.
 
 1. **P2** `deep`-Modus implementieren, testen, dokumentieren, im UI/MCP anbieten.
-2. **P1** Answerability-Features + Kalibrierung; Ziel FPR ≤ 10 % bei TPR ≥ 90 %.
-3. **P4** Scheduler + Freshness-SLO (Default aus, Opt-in).
-4. **P8** CI: Wrapper, JaCoCo, SBOM, Fixture-Eval.
-5. **P3** Variante B (Raw im Export) falls die Stichprobe zeigt, dass Quellen nicht
+2. **P16.1/P16.2** PDF-Inline-Spans + Metadaten/Captions; Reader zeigt Formatierung.
+3. **P1** Answerability-Features + Kalibrierung; Ziel FPR ≤ 10 % bei TPR ≥ 90 %.
+4. **P4** Scheduler + Freshness-SLO (Default aus, Opt-in).
+5. **P8** CI: Wrapper, JaCoCo, SBOM, Fixture-Eval.
+6. **P3** Variante B (Raw im Export) falls die Stichprobe zeigt, dass Quellen nicht
    reproduzierbar sind.
 
 **Gate:** `deep` Support@1 ≥ 0,50; Answerability-Ziel erreicht oder dokumentiert
@@ -1016,11 +1170,12 @@ verfehlt; CI < 10 min; Freshness sichtbar.
 
 **Ziel:** Mehr Agenten, mehr Korpus, mehr Betrieb ohne linearen Aufwand.
 
-1. **P12** `KbProperties`/`KbToolCatalog` splitten (in kleinen, getesteten Schritten).
-2. **P13** Korpus-Hygiene + Rescan.
-3. **P11** Page-Cache.
-4. **P15** Release-Prozess.
-5. Optional: Embedding-Worker als Isolation (P5, Variante 5).
+1. **P16.3/P16.4** PDF-Grafiken + Layout-Treue.
+2. **P12** `KbProperties`/`KbToolCatalog` splitten (in kleinen, getesteten Schritten).
+3. **P13** Korpus-Hygiene + Rescan.
+4. **P11** Page-Cache.
+5. **P15** Release-Prozess.
+6. Optional: Embedding-Worker als Isolation (P5, Variante 5).
 
 **Gate:** Keine Datei > 800 Zeilen in den Hotspot-Paketen; Merge-Konflikte messbar
 reduziert; Page-TTFB < 300 ms; erster versionierter Release.
@@ -1051,7 +1206,9 @@ Regeln:
 1. **Ein Worktree pro Aufgabe.** Dieser Analyse-Worktree ist ein Beispiel; keine
    direkten Änderungen im Hauptarbeitsbaum, solange andere Agenten dort arbeiten.
 2. **Hotspot-Disziplin:** `KbProperties.java`, `application.yml`, `SearchService.java`,
-   `KbToolCatalog.java` sind serialisierte Ressourcen. Ein Agent pro Hotspot und PR;
+   `KbToolCatalog.java`, `PdfLayoutExtractor.java`, `ChunkBodyRenderer.java`,
+   `StatusSnapshotService.java` und `schema.sql` sind serialisierte Ressourcen. Ein
+   Agent pro Hotspot und PR;
    Änderungen ankündigen, bevor rebased wird.
 3. **Evidenz-Pflicht:** Jede PR nennt Befehl, Ergebnis und — bei Suchänderungen —
    den Eval-Fingerprint. „Fühlt sich besser an“ ist kein Kriterium.
@@ -1093,6 +1250,11 @@ Diese Fragen ändern die Priorisierung, nicht die Analyse:
 6. **Label-Budget:** Wer adjudiziert die Answerability-/Support-Labels menschlich?
    Ohne dieses Budget bleibt P1 bei Modell-/Persona-Labels und damit bei begrenzter
    Aussagekraft (`docs/plans/OPTIMIZATION-LOOP.md:42`).
+7. **JUnit/HomeAssistant-Datenmodell:** Welche Metriken sollen aus Testläufen und
+   Home-Assistant-Entities einlaufen (Status, Dauer, Fehlversuche, Sensoren)? P17 trägt
+   sie als `source`/`scope`/`metric`, aber die fachliche Auswahl ist offen.
+8. **PDF-Grafiken:** Inline an der Chunk-Position (BBox) oder als Seiten-Galerie unter
+   dem Chunk? P16.3 startet mit der Galerie, weil sie ohne Layout-Mapping robust ist.
 
 ---
 
@@ -1116,6 +1278,11 @@ Diese Fragen ändern die Priorisierung, nicht die Analyse:
 | PDF 404 nach Restore | `AGENTS.md`, „Sources and ingestion“ |
 | Kein Raw-GC | `src/main/java/org/example/kb/ingest/fetch/FileBlobStore.java:26-45` |
 | `query_log` ohne Retention | `src/main/java/org/example/kb/store/jdbc/JdbcQueryLogRepository.java:20-44` |
+| IBM-PDF-Blockstruktur vorhanden | `docs/archive/plans/2026-11-02-ibm-pdf-structure.md`; `chunk.presentation` |
+| PDF-Inline-Stile fehlen | `src/main/java/org/example/kb/ingest/parse/PdfLine.java:20-33`; `PdfBlock.java:17` |
+| PDF-Grafiken nur im Seiten-Viewer | `docs/archive/plans/2026-11-02-ibm-pdf-structure.md`, „Abgrenzung“ |
+| Status-Cache nur im Speicher (10 s) | `src/main/java/org/example/kb/web/StatusSnapshotService.java:24-31` |
+| Schema v5, keine Snapshot-Tabelle | `DatabaseBootstrap.java:33`; `schema.sql` |
 | Kein Scheduler | `README.md:348`; kein `@Scheduled`/`cron` in `src/main` |
 | SIGSEGV bei 4/16 | `AGENTS.md:76` |
 | Ein Prozess pro Home | `README.md:87-90`, `docs/ARCHITECTURE.md:226-243` |
@@ -1136,7 +1303,41 @@ Diese Fragen ändern die Priorisierung, nicht die Analyse:
 
 ---
 
-## 12. Fazit
+## 12. Umsetzungswellen (Worktrees)
+
+Die Umsetzung läuft in getrennten Worktrees; niemand arbeitet direkt im Hauptbaum.
+Jede Welle wird erst nach Review und vollem Testlauf zusammengeführt.
+
+| Welle | Worktree | Paket | Kern | Status |
+|---|---|---|---|---|
+| 1 | `p6-eval-fingerprint` | P6 | Corpus-Fingerprint in `EvalReport`, Gate-Vergleich | umgesetzt, Test 1222 |
+| 1 | `p5-onnx-guard` | P5 | harte ONNX-Grenzen, Startup-Selbsttest | umgesetzt, Test 1232 |
+| 1 | `p14-admin-security` | P14 | Login-Rate-Limit, CSP, Startup-Warnung | umgesetzt, Test 1236 |
+| 1 | `p17-metric-snapshot` | P17 | Schema v6, `metric_snapshot`, Writer/Reader | umgesetzt, Test 1230 |
+| 1 | `p16-pdf-inline` | P16.1/P16.2 | PDF-Inline-Spans, Metadaten/Captions | umgesetzt, Test 1227 |
+| 2 | `p2-deep-mode` | P2 | `mode=deep`, MCP/UI, Fallback | umgesetzt, Test 1226 |
+| 2 | `p4-ingest-scheduler` | P4 | Opt-in-Cron, Freshness in Health | umgesetzt, Test 1227 |
+| 2 | `p9-retention` | P9 | Raw-GC, `query_log`-Retention | umgesetzt, Test 1230 |
+| 2 | `p16-pdf-graphics` | P16.3 | PDF-Bilder extrahieren und lazy anzeigen | umgesetzt, Test 1235 |
+| 3 | `p3-backup-raw`, `p8-ci`, `p11-page-cache`, `p12-split`, `p13-corpus`, `p15-release` | P3/P8/P11/P12/P13/P15 | nach Messung und Freigabe |
+
+**Welle 1 integriert:** Alle fünf Patches wurden im Worktree `wave1-integration` zusammengeführt;
+der gemeinsame Lauf ergab **1283 Tests, 0 Fehler, 16 Skips** (ein flaky
+`AdminJobServiceTest`-Timing trat einmal auf, isoliert anschließend grün).
+Schema ist jetzt v6, `application.yml` nutzt die sicheren ONNX-Defaults 8/2.
+
+**Welle 2 integriert:** P2 (`deep`), P4 (Scheduler) und P9 (Retention) sind ebenfalls
+im Integrations-Worktree. **P16.3** (PDF-Grafiken) wurde anschließend integriert; der
+gemeinsame Lauf ergab **1302 Tests, 0 Fehler, 16 Skips**. `mvn package` baut
+`target/kb.jar`. Offen bleiben P16.4 (Layout-Treue) und die Wellen-3-Pakete.
+
+**Regeln für jede Welle:** eigener Worktree, keine Commits ohne Freigabe, `mvn` über
+`flock /tmp/opencode/kb-mvn.lock`, ONNX-Threads 2/Batch 8, `scripts/check-docs.sh` bei
+Doku-Änderungen, Evidenz im Abschlussbericht.
+
+---
+
+## 13. Fazit
 
 `kb` ist ein ungewöhnlich reifes Projekt: klare Architektur, echte Messungen, saubere
 Trennung von System of Record und abgeleitetem Index, und eine Testsuite, die den Namen

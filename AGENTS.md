@@ -50,7 +50,14 @@ mvn -B -ntp -DskipTests package     # jar only
 - Lucene is derived and rebuildable with `--kb.mode=rebuild-index`; it is not a source
   of truth.
 - `doctor`, `rebuild-index` and a completed `batch` prune orphaned embedding-cache rows;
-  `kb_health` reports `orphaned_embeddings` (expected 0 afterwards).
+  `kb_health` reports `orphaned_embeddings` (expected 0 afterwards). `doctor` also reports
+  retention; raw-GC and `query_log` deletion are dry-run unless the corresponding
+  `--kb.retention.*-dry-run=false` flag is set.
+- The ingest scheduler is opt-in via `kb.ingest.schedule.cron` (empty = off). It never sets
+  `full-rescan=true` and skips while another admin/ingest job is active.
+- Schema version is 6; `metric_snapshot` stores persisted dashboard/status values.
+  Do not add per-source tables for JUnit/HomeAssistant; use `source`/`scope`/`metric`
+  rows.
 - `KbApplication` handles `init`, `connect`, `probe`, and `apply-import` before Spring.
   Pass `--kb.home=...` explicitly when using an extra YAML file: pre-Spring lock/log
   setup reads flags/`KB_HOME`, not YAML.
@@ -75,6 +82,11 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 **ONNX rescan safety:** use `--kb.embedding.threads=2 --kb.embedding.batch-size=8`.
 `threads=4`/`batch-size=16` caused a native `SIGSEGV` in `libonnxruntime.so` (see
 `hs_err_pid*.log`). After a crash, run `--kb.mode=rebuild-index` and then `doctor`.
+The code now clamps `threads` to ≤ 2 and `batch-size` to ≤ 8 in
+`OnnxEmbeddingModel`/`OnnxCrossEncoderModel` and logs a WARN instead of silently
+accepting higher values. A fixed-text startup self-test leaves `serve` running on
+keyword fallback and reports `embedding: fallback` (`DEGRADED`) instead of aborting.
+The Docker entrypoint writes `hs_err_pid*.log` and heap dumps to `$KB_HOME/logs`.
 
 ## Sources and ingestion
 
@@ -115,7 +127,8 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 - PDF chunks get a pre-rendered `chunk.presentation` at ingest via
   `PdfChunkPresentationRenderer` and the shared `ChunkBodyRenderer`: code keeps
   indentation, tables keep columns, lists become real lists, and prose keeps paragraphs.
-  The PDF page viewer remains the only place for original graphics/vectors. Old rows
+  Extracted PDF raster images live in `document_asset` and are shown lazily under the
+  chunk; the PDF page viewer remains the place for original layout and vectors. Old rows
   without `presentation` are rendered by the same shared `ChunkBodyRenderer` (not
   byte-identical to the pre-refactor reader); changes require `--kb.full-rescan=true`,
   not `rebuild-index`.
@@ -143,7 +156,9 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
 ## Search and evaluation
 
 - Modes: `keyword` (BM25), `vector` (KNN), `hybrid` (BM25 + KNN → RRF → heading rerank →
-  MMR). Missing/invalid query vectors silently degrade to keyword.
+  MMR). `deep` resolves to hybrid and forces the passage-rerank cascade per request; it
+  falls back to hybrid when the rerank model is missing. Missing/invalid query vectors
+  silently degrade to keyword.
 - `QueryExpander` runs before retrieval: German→English glossary (`term_alias`) plus
   product-scoped canonical rules. The alias cache reloads after
   `kb.search.glossary-refresh-seconds` (default 300, `0` = never); the seed file itself is
@@ -181,6 +196,8 @@ refuses to run while a `serve` PID is alive and uses the safe 2/8 embedding sett
   with zero query tokens).
 - `kb_get_document` continues a truncated focus read with `next_chunk_id`; unknown
   `section_ordinal` values are structured `unknown_section` errors.
+- Eval reports carry a corpus fingerprint; `scripts/eval-gate.sh` refuses to compare
+  different corpora (exit 2) unless `--allow-corpus-drift` is passed.
 - Eval sets exist identically in `src/main/resources/eval/` and
   `src/test/resources/eval/`. Update both when changing gold questions.
 - CLI eval takes a filesystem path and defaults to

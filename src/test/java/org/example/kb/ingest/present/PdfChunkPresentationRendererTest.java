@@ -2,7 +2,10 @@ package org.example.kb.ingest.present;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.InlineSpan;
 import org.example.kb.ingest.ChunkDraft;
 import org.junit.jupiter.api.Test;
 
@@ -45,6 +48,55 @@ class PdfChunkPresentationRendererTest {
         assertThat(PdfChunkPresentationRenderer.render(chunk(" \n\t ", ChunkKind.PROSE)))
                 .isEmpty();
         assertThat(PdfChunkPresentationRenderer.render(null)).isEmpty();
+    }
+
+    @Test
+    void rendersInlineSpansInTheChunkBody() {
+        String text = "The ALTER statement needs COMMIT.";
+        ChunkDraft chunk = new ChunkDraft(0, 0, text, 5, ChunkKind.PROSE, "", 1, 1,
+                null, null, null, null, null,
+                List.of(
+                        InlineSpan.plain("The "),
+                        new InlineSpan("ALTER", true, false, false),
+                        InlineSpan.plain(" statement needs "),
+                        new InlineSpan("COMMIT", false, false, true),
+                        InlineSpan.plain(".")));
+
+        String html = PdfChunkPresentationRenderer.render(chunk);
+
+        assertThat(html).contains("<strong>ALTER</strong>");
+        assertThat(html).contains("<code>COMMIT</code>");
+    }
+
+    @Test
+    void rendersACompactMetadataHeader() {
+        ChunkDraft chunk = new ChunkDraft(0, 0, "Body text.", 2, ChunkKind.PROSE,
+                "Codes > -803", 1, 1, 12, 13, null, null, null);
+
+        String html = PdfChunkPresentationRenderer.render(chunk, "Db2 z/OS", "12");
+
+        assertThat(html).startsWith("<div class=\"chunk-meta\">");
+        assertThat(html).contains("<span class=\"meta-heading\">Codes &gt; -803</span>");
+        assertThat(html).contains("<span class=\"meta-pages\">pp. 12-13</span>");
+        assertThat(html).contains("<span class=\"meta-product\">Db2 z/OS 12</span>");
+        assertThat(html).contains("<p class=\"prose\">Body text.</p>");
+    }
+
+    @Test
+    void omitsTheMetadataHeaderWhenNothingIsKnown() {
+        String html = PdfChunkPresentationRenderer.render(chunk("Body text.", ChunkKind.PROSE));
+
+        assertThat(html).doesNotContain("chunk-meta");
+        assertThat(html).contains("<p class=\"prose\">Body text.</p>");
+    }
+
+    @Test
+    void rendersCaptionsAsCaptionDivs() {
+        ChunkDraft chunk = chunk("Figure 2. Package bind sequence.", ChunkKind.PROSE);
+
+        String html = PdfChunkPresentationRenderer.render(chunk);
+
+        assertThat(html).contains("<div class=\"caption\">Figure 2. Package bind sequence.</div>");
     }
 
     private static ChunkDraft chunk(String text, ChunkKind kind) {

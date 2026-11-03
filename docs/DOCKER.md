@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-10-29
+updated: 2026-11-02
 supersedes: []
 ---
 
@@ -16,7 +16,9 @@ dieses Dokument beschreibt nur die Verpackung.
   validiert; der lokale Build konnte in dieser Umgebung mangels `docker.sock`-Berechtigung
   nicht ausgeführt werden.
 - Mindestens 4 GB freier Speicher für Image, Lucene und Modelle.
-- `JAVA_OPTS`-Default im Image: `-Xms512m -Xmx3g -XX:+UseG1GC`.
+- `JAVA_OPTS`-Default im Image: `-Xms512m -Xmx3g -XX:+UseG1GC`. Der Entrypoint
+  ergänzt Crash-Diagnose: `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log`,
+  `-XX:+HeapDumpOnOutOfMemoryError` und `-XX:HeapDumpPath=$KB_HOME/logs`.
 - Das Image enthält **kein** ONNX-Modell. Ohne Modell startet `serve` weiterhin,
   Keyword-Suche funktioniert, Hybrid/Vector fällt auf Keyword zurück.
 
@@ -130,6 +132,22 @@ unter `KB_HOME` an, setzt `KB_MODE` auf `serve`, gibt einmal die effektive DB-UR
 `stderr` aus und ersetzt sich per `exec` durch Java. `KB_LOG_DB_URL=false` unterdrückt
 die Zeile. Argumente werden durchgereicht, z. B.
 `docker run --rm -v kb-data:/data kb:local --kb.mode=status`.
+
+### JVM-Crashlogs und ONNX-Grenzen
+
+Ein nativer `SIGSEGV` in `libonnxruntime.so` ist aus Java nicht abfangbar. Der
+Entrypoint setzt deshalb `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log`,
+`-XX:+HeapDumpOnOutOfMemoryError` und `-XX:HeapDumpPath=$KB_HOME/logs`; eigene Flags
+dieser Art in `JAVA_OPTS` bleiben unverändert. Nach einem Crash liegen
+`hs_err_pid*.log` (und bei OOM `java_pid*.hprof`) im Volume unter `/data/logs`.
+Heapdumps können mehrere GB groß sein; nach der Analyse löschen.
+
+Zusätzlich begrenzt der Code die ONNX-Werte hart: `threads` ≤ 2 und `batch-size` ≤ 8.
+Höhere Werte werden mit einer WARN-Zeile geklemmt, nicht still übernommen. Der
+Startup-Selbsttest embedded einen festen kurzen Satz; schlägt Laden oder Inferenz
+fehl, fällt die Suche auf Keyword zurück und `/actuator/health`/`kb_health` melden
+`DEGRADED` mit `embedding: fallback` statt den Start abzubrechen. Host-native Läufe
+können dieselben `-XX`-Flags ergänzen, sind aber nicht davon abhängig.
 
 ### Modell nachinstallieren
 
@@ -333,7 +351,9 @@ curl -fsS http://127.0.0.1:8080/actuator/health
 
 Bei `KB_ADMIN_ENABLED=true` startet `serve` zusätzlich die Admin-UI. Der Login
 verwendet `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder
-`KB_ADMIN_PASSWORD_HASH` mit BCrypt). Über `/admin` lassen sich Ingestion,
+`KB_ADMIN_PASSWORD_HASH` mit BCrypt). Fehlversuche werden pro Remote-Adresse und
+Benutzername gedrosselt (5 pro Minute, 15 Minuten Lockout); alle HTML-Antworten
+tragen eine strikte CSP ohne Inline-Styles/-Scripts. Über `/admin` lassen sich Ingestion,
 Full Rescan, Index-Rebuild, Backup, Retry failed, Preflight/Preview, Eval,
 Quellenverwaltung, Dokument-Aktivierung (`/admin/documents`) und den Import von
 Backup-Bundles starten. Der aktive Job, Fortschritt, ETA, Meldung und Cancel
@@ -493,14 +513,17 @@ Exit-Codes: `0` READY, `1` DEGRADED, `2` DOWN/Fehler.
   beide Backends brauchen ein jeweils frisches Volume, keine Migration.
 - Der lokale Docker-Build konnte mangels `docker.sock`-Berechtigung nicht ausgeführt
   werden; `docker compose config` und Entrypoint-Syntax sind validiert.
-- `KB_ADMIN_ENABLED=true` ist bequem, aber mächtig. Die Admin-UI ist durch Login
-  und CSRF geschützt; ohne `KB_MCP_TOKEN` darf jeder lokale Prozess dennoch
-  `kb_ingest` auslösen. Port nicht öffentlich exponieren.
+- `KB_ADMIN_ENABLED=true` ist bequem, aber mächtig. Die Admin-UI ist durch Login,
+  CSRF und das Login-Rate-Limit geschützt; ohne `KB_MCP_TOKEN` darf jeder lokale
+  Prozess dennoch `kb_ingest` auslösen. Bindet der Server auf eine Nicht-Loopback-
+  Adresse und ist `KB_MCP_TOKEN` leer, warnt der Start. Port nicht öffentlich
+  exponieren.
 - Keine automatische Migration Derby ↔ H2; H2-Backup ist `kb.zip`, der Restore-Drill fehlt.
 - Backups liegen unter `/data/backup` im Volume `kb-data`; `docker compose down -v`
   löscht sie. Für Aufbewahrung außerhalb des Hosts kopieren.
 - Die Admin-UI kann den Container nicht starten oder stoppen; dafür bleiben
   Docker/Compose bzw. die Plattform zuständig.
-- Kein Scheduler im Container. Ingestion entweder über `kb_ingest` oder mit
+- Der Ingest-Scheduler ist opt-in (`KB_INGEST_SCHEDULE_CRON`, Default leer). Ohne ihn
+  läuft Ingestion über `kb_ingest` oder mit
   gestopptem Dienst über einen einmaligen `run`.
 - Kein Multi-Node-Betrieb: ein Volume, ein Schreiber, ein Index.

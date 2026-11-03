@@ -24,6 +24,19 @@ done
 # Normalise relative --kb.home values before they are used as a symlink target.
 KB_HOME="$(cd "${KB_HOME}" && pwd)"
 
+# Native ONNX crashes cannot be caught from Java. Keep the JVM crash log and
+# any heap dump next to the application log instead of the container workdir.
+# An operator-supplied flag of the same kind wins (we only add missing ones).
+add_jvm_opt() {
+    case " ${JAVA_OPTS} " in
+        *" $1"*) ;;
+        *) JAVA_OPTS="${JAVA_OPTS} $1" ;;
+    esac
+}
+add_jvm_opt "-XX:ErrorFile=${KB_HOME}/logs/hs_err_pid%p.log"
+add_jvm_opt "-XX:+HeapDumpOnOutOfMemoryError"
+add_jvm_opt "-XX:HeapDumpPath=${KB_HOME}/logs"
+
 # Compatibility for source baseUris imported from a development checkout:
 # ./data/ibm/db2 would otherwise resolve to /app/data/ibm/db2. The container
 # workdir is /app, so map /app/data to the real KB_HOME. Explicit absolute

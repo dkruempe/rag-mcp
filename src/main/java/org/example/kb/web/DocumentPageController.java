@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Optional;
 
 import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.DocumentAsset;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.DocumentService.ChunkFocus;
 import org.example.kb.search.DocumentService.DocumentDetail;
 import org.example.kb.search.DocumentService.SectionDetail;
+import org.example.kb.store.DocumentAssetRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,9 +32,17 @@ public class DocumentPageController {
     static final int MAX_MAX_TOKENS = 20000;
 
     private final DocumentService documentService;
+    private final DocumentAssetRepository assets;
 
     public DocumentPageController(DocumentService documentService) {
+        this(documentService, null);
+    }
+
+    @Autowired
+    public DocumentPageController(DocumentService documentService,
+            DocumentAssetRepository assets) {
         this.documentService = documentService;
+        this.assets = assets;
     }
 
     @GetMapping(value = "/document/{docId}", produces = MediaType.TEXT_HTML_VALUE)
@@ -109,8 +120,20 @@ public class DocumentPageController {
                     .orElseGet(List::of);
         }
         String html = DocumentPageRenderer.render(outline.document(), outline.sections(), bodies,
-                selectedSection, budget, selectedChunkId, standaloneChunk);
+                selectedSection, budget, selectedChunkId, standaloneChunk, assets(id));
         return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(html);
+    }
+
+    /** Figures are optional; a lookup failure must not break the reader page. */
+    private List<DocumentAsset> assets(long docId) {
+        if (assets == null) {
+            return List.of();
+        }
+        try {
+            return assets.findByDocId(docId);
+        } catch (RuntimeException e) {
+            return List.of();
+        }
     }
 
     private static ResponseEntity<String> notFound(String docId) {

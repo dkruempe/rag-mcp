@@ -226,14 +226,17 @@ zusätzlich, dass kein `serve`-Prozess den Index hält, startet
 `KB_EVAL_BASELINE` (Default `data/eval/baseline`).
 
 `eval-gate.sh` ordnet die Reports über den Basename von `evalFile` zu und vergleicht
-je Set `recallAtK` und `mrrAtK`. Eine Regression ist Baseline minus neu größer als
-die Schwelle; Default sind 0,02 für beide, überschreibbar über
+je Set `recallAtK` und `mrrAtK`. Jeder neue Report trägt zusätzlich einen
+`corpus`-Fingerprint (Dokumente, Chunks, Sections, Index-Generation, Watermark, Schema,
+Modelle, optional Commit/Version); weicht er ab, verweigert das Gate den Vergleich mit
+Exit 2. `--allow-corpus-drift` erzwingt ihn bewusst. Eine Regression ist Baseline minus
+neu größer als die Schwelle; Default sind 0,02 für beide, überschreibbar über
 `KB_EVAL_MAX_MRR_DROP` und `KB_EVAL_MAX_RECALL_DROP`. Ausgabe ist eine Tabelle mit
 Set, Recall alt/neu/Delta, MRR alt/neu/Delta und Status. Exit 0 = grün, 1 =
-Regression, 2 = fehlender oder kaputter Report. Das Skript liest nur; es schreibt
-weder in den Lauf noch in die Baseline. Ohne zweites Argument gilt
-`$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` prüft die drei Exit-Fälle
-mit synthetischen Reports unter `/tmp/opencode`.
+Regression, 2 = fehlender/kaputter Report oder Corpus-Drift. Das Skript liest nur; es
+schreibt weder in den Lauf noch in die Baseline. Ohne zweites Argument gilt
+`$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` prüft die Exit-Fälle
+(inkl. Drift und `--allow-corpus-drift`) mit synthetischen Reports unter `/tmp/opencode`.
 
 Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
 0,966 Recall / 0,834 MRR, p95 216 ms. Aktuell nach Multi-Page-Tables
@@ -291,7 +294,7 @@ WP3 nicht. Danach mit `pdf-layout=true` und `chunk-tokens=350` neu ingestieren u
 | Ebene | Beispiele |
 |---|---|
 | Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory, `AsciiDocPresentationRenderer`, `SourceAssetService` |
-| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v5 inkl. Backfill (`DatabaseBootstrapTest`), `document_asset` |
+| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v6 inkl. Backfill (`DatabaseBootstrapTest`), `document_asset`, `metric_snapshot` |
 | H2 | Produkterkennung, geteiltes `schema.sql`, `schema-h2.sql` für Spring Batch, H2-Store-/Batch-Smoke, H2-`BACKUP TO` |
 | PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Multi-Heading-Split (mehrere Starts pro Seite), Text vor dem ersten Heading und Fallback. |
 | Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks, Seitenfelder im Hit |

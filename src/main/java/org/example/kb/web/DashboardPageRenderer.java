@@ -42,13 +42,24 @@ public final class DashboardPageRenderer {
 
     public static String render(RuntimeStatus status, KbStats stats, String statsError,
             List<JobRun> jobs, String jobsError, Snapshot progress, boolean adminEnabled) {
+        return render(status, stats, statsError, jobs, jobsError, progress, adminEnabled,
+                null, false);
+    }
+
+    /**
+     * @param capturedAt when the shown values were measured; may be null
+     * @param stale      true when a persisted snapshot is past its stale window
+     */
+    public static String render(RuntimeStatus status, KbStats stats, String statsError,
+            List<JobRun> jobs, String jobsError, Snapshot progress, boolean adminEnabled,
+            java.time.Instant capturedAt, boolean stale) {
         List<JobRun> runs = jobs == null ? List.of() : jobs;
         StringBuilder html = new StringBuilder(10240);
         html.append(PageChrome.head("kb dashboard"));
         html.append(PageChrome.header("dashboard"));
         html.append("<main id=\"main\" class=\"site-main\">\n");
 
-        appendHero(html, status);
+        appendHero(html, status, stale);
         appendProgress(html, progress);
         appendHealth(html, status);
         appendMetrics(html, status, stats, statsError);
@@ -62,7 +73,7 @@ public final class DashboardPageRenderer {
         return html.toString();
     }
 
-    private static void appendHero(StringBuilder html, RuntimeStatus status) {
+    private static void appendHero(StringBuilder html, RuntimeStatus status, boolean stale) {
         html.append("<section class=\"hero hero-dashboard\">\n")
                 .append("<div class=\"hero-copy\">\n")
                 .append("<p class=\"eyebrow\">Dashboard</p>\n")
@@ -72,8 +83,12 @@ public final class DashboardPageRenderer {
                 .append("</div>\n")
                 .append("<div class=\"hero-status\" role=\"status\">\n")
                 .append("<span class=\"hero-status-label\">Runtime</span>\n")
-                .append(PageChrome.badge(status.status().name())).append('\n')
-                .append(checkedAt(status))
+                .append(PageChrome.badge(status.status().name())).append('\n');
+        if (stale) {
+            html.append("<span class=\"badge badge-warning\" title=\"Persisted snapshot is "
+                    + "older than the stale window\">STALE</span>\n");
+        }
+        html.append(checkedAt(status))
                 .append("</div>\n")
                 .append("</section>\n");
     }
@@ -125,8 +140,8 @@ public final class DashboardPageRenderer {
                 .append("\" aria-label=\"").append(PageChrome.escape(phase))
                 .append(" progress\">\n")
                 .append("<span class=\"lag-bar-fill").append(barClass)
-                .append("\" style=\"width: ").append(percent)
-                .append("%\" data-progress-fill></span>\n</div>\n")
+                .append("\" data-width=\"").append(percent)
+                .append("\" data-progress-fill></span>\n</div>\n")
                 .append("<div class=\"lag-bar-label\"><span data-progress-counts>")
                 .append(counts).append("</span><span data-progress-eta>")
                 .append(PageChrome.escape(eta)).append("</span></div>\n")
@@ -295,7 +310,7 @@ public final class DashboardPageRenderer {
                 .append("<div class=\"lag-bar\" role=\"img\" aria-label=\"")
                 .append(PageChrome.escape(lag.ariaLabel())).append("\">\n")
                 .append("<span class=\"lag-bar-fill ").append(lag.barClass())
-                .append("\" style=\"width: ").append(percent).append("%\"></span>\n")
+                .append("\" data-width=\"").append(percent).append("\"></span>\n")
                 .append("</div>\n")
                 .append("<div class=\"lag-bar-label\"><span>")
                 .append(lag.percent() == null ? "Coverage unknown" : "Coverage")

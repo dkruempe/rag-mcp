@@ -120,6 +120,51 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void migratesV5ToV6WithMetricSnapshotTableAndIndex() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE metric_snapshot");
+            statement.executeUpdate("UPDATE schema_version SET version = 5");
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(tableExists(dataSource, "METRIC_SNAPSHOT")).isTrue();
+        assertThat(indexExists(dataSource, "METRIC_SNAPSHOT", "IX_METRIC_SNAPSHOT_LOOKUP"))
+                .isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet versions = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            versions.next();
+            assertThat(versions.getInt(1)).isEqualTo(2);
+            assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO metric_snapshot
+                        (captured_at, scope, source, metric, "value", text_value, unit,
+                         attributes)
+                    VALUES (CURRENT_TIMESTAMP, 'instance', 'kb', 'documents', 1.0, NULL,
+                            'count', NULL)
+                    """);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT COUNT(*) FROM metric_snapshot")) {
+            rs.next();
+            assertThat(rs.getInt(1)).isEqualTo(1);
+        }
+    }
+
+    @Test
     void repeatedMigrationIsIdempotent() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -388,6 +433,28 @@ class DatabaseBootstrapTest {
         try (ResultSet keys = statement.getGeneratedKeys()) {
             keys.next();
             return keys.getLong(1);
+        }
+    }
+
+    private static boolean tableExists(DataSource dataSource, String table) throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                ResultSet tables = connection.getMetaData()
+                        .getTables(null, "APP", table, new String[] {"TABLE"})) {
+            return tables.next();
+        }
+    }
+
+    private static boolean indexExists(DataSource dataSource, String table, String index)
+            throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                ResultSet indexes = connection.getMetaData()
+                        .getIndexInfo(null, "APP", table, false, false)) {
+            while (indexes.next()) {
+                if (index.equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

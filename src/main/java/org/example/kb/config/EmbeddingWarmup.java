@@ -2,6 +2,7 @@ package org.example.kb.config;
 
 import jakarta.annotation.PostConstruct;
 
+import org.example.kb.config.OnnxSelfTestState.Result;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.rerank.CrossEncoderReranker;
 import org.slf4j.Logger;
@@ -28,37 +29,36 @@ public class EmbeddingWarmup {
     private final EmbeddingService embeddings;
     private final CrossEncoderReranker reranker;
     private final KbProperties properties;
+    private final OnnxSelfTestState selfTest;
 
     public EmbeddingWarmup(EmbeddingService embeddings, CrossEncoderReranker reranker,
-            KbProperties properties) {
+            KbProperties properties, OnnxSelfTestState selfTest) {
         this.embeddings = embeddings;
         this.reranker = reranker;
         this.properties = properties;
+        this.selfTest = selfTest;
     }
 
     @PostConstruct
     public void warmUp() {
         if (!properties.getEmbedding().isWarmup()) {
             log.info("Embedding model warmup disabled (kb.embedding.warmup=false)");
+            selfTest.recordEmbedding(Result.skipped("warmup disabled"));
+            selfTest.recordRerank(Result.skipped("warmup disabled"));
             return;
         }
         if (!embeddings.available()) {
-            return;
-        }
-        long start = System.nanoTime();
-        try {
-            embeddings.queryVector("warmup");
-            long ms = (System.nanoTime() - start) / 1_000_000;
-            log.info("Embedding model warmup completed in {} ms", ms);
-        } catch (RuntimeException e) {
-            log.warn("Embedding model warmup failed: {}", e.getMessage());
+            selfTest.recordEmbedding(Result.skipped("embedding model unavailable"));
+        } else {
+            // Fixed short text, not a user query: this is the startup self-test.
+            selfTest.recordEmbedding(embeddings.selfTest());
         }
         if (properties.getRerank().isEnabled() && properties.getRerank().isWarmup()
                 && reranker.available()) {
-            long rerankStart = System.nanoTime();
-            reranker.warmUp();
-            long ms = (System.nanoTime() - rerankStart) / 1_000_000;
-            log.info("Rerank model warmup completed in {} ms", ms);
+            selfTest.recordRerank(reranker.warmUp());
+        } else {
+            selfTest.recordRerank(Result.skipped("rerank disabled, warmup disabled or model "
+                    + "unavailable"));
         }
     }
 }

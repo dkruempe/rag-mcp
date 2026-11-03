@@ -30,7 +30,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 5;
+    public static final int CURRENT_SCHEMA_VERSION = 6;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -108,6 +108,7 @@ public class DatabaseBootstrap implements InitializingBean {
         ensureQueryLogColumns(connection);
         ensureSourcePresentationColumns(connection);
         ensureDocumentAssetTable(connection);
+        ensureMetricSnapshotTable(connection);
 
         if (recorded == null) {
             // Pre-versioning databases still need the additive v2 columns.
@@ -297,6 +298,57 @@ public class DatabaseBootstrap implements InitializingBean {
                     )
                     """);
         }
+    }
+
+    /**
+     * Additive v6 table for persistent status/metric snapshots. Fresh databases
+     * get it from {@code db/schema.sql}; older databases get the table and its
+     * lookup index here. {@code source}/{@code scope} are the extension point for
+     * later writers (junit, homeassistant, per-source metrics).
+     */
+    private void ensureMetricSnapshotTable(Connection connection) throws SQLException {
+        if (!tableExists(connection, "METRIC_SNAPSHOT")) {
+            log.info("Creating metric_snapshot table");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE TABLE metric_snapshot (
+                          id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                          captured_at   TIMESTAMP NOT NULL,
+                          scope         VARCHAR(64) NOT NULL,
+                          source        VARCHAR(64) NOT NULL,
+                          metric        VARCHAR(128) NOT NULL,
+                          "value"       DOUBLE,
+                          text_value    VARCHAR(2000),
+                          unit          VARCHAR(32),
+                          attributes    CLOB
+                        )
+                        """);
+            }
+        }
+        if (!indexExists(connection, "METRIC_SNAPSHOT", "IX_METRIC_SNAPSHOT_LOOKUP")) {
+            log.info("Creating metric_snapshot lookup index");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE INDEX ix_metric_snapshot_lookup
+                            ON metric_snapshot (source, metric, captured_at)
+                        """);
+            }
+        }
+    }
+
+    private boolean indexExists(Connection connection, String tableName, String indexName)
+            throws SQLException {
+        DatabaseMetaData metaData = connection.getMetaData();
+        for (String schema : new String[] {null, "APP"}) {
+            try (ResultSet indexes = metaData.getIndexInfo(null, schema, tableName, false, false)) {
+                while (indexes.next()) {
+                    if (indexName.equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void seedIndexState(Connection connection) throws SQLException {

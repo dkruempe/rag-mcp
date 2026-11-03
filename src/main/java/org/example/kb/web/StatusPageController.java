@@ -25,6 +25,6 @@ public class StatusPageController {
     public String statusPage() {
         StatusSnapshotService.Snapshot snapshot = snapshots.snapshot();
         return StatusPageRenderer.render(snapshot.status(), snapshot.stats(),
-                snapshot.statsError());
+                snapshot.statsError(), snapshot.capturedAt(), snapshot.stale());
     }
 }

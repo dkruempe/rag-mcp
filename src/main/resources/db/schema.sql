@@ -160,6 +160,22 @@ CREATE TABLE admin_job (
   detail          VARCHAR(2000)
 );
 
+-- Persistent metric/status snapshots (v6). One snapshot run writes all of its
+-- metrics with the same captured_at; source/scope keep future adapters (junit,
+-- homeassistant, per-source metrics) in the same model without new tables.
+CREATE TABLE metric_snapshot (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  captured_at   TIMESTAMP NOT NULL,
+  scope         VARCHAR(64) NOT NULL,
+  source        VARCHAR(64) NOT NULL,
+  metric        VARCHAR(128) NOT NULL,
+  "value"       DOUBLE,
+  text_value    VARCHAR(2000),
+  unit          VARCHAR(32),
+  attributes    CLOB
+);
+CREATE INDEX ix_metric_snapshot_lookup ON metric_snapshot (source, metric, captured_at);
+
 -- Applied schema version. DatabaseBootstrap migrates older databases and fails fast on newer ones.
 CREATE TABLE schema_version (
   version       INT NOT NULL PRIMARY KEY,

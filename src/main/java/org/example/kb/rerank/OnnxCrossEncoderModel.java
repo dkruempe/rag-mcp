@@ -26,6 +26,7 @@ import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 import jakarta.annotation.PreDestroy;
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.OnnxGuardrails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -48,9 +49,15 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
     private static final Logger log = LoggerFactory.getLogger(OnnxCrossEncoderModel.class);
     private static final AtomicBoolean MISSING_LOGGED = new AtomicBoolean();
 
+    /** Fixed short pair that validates a freshly loaded session. */
+    static final String LOAD_SELF_TEST_QUERY = "kb onnx load self-test";
+    static final String LOAD_SELF_TEST_PASSAGE = "The database lock is released at commit.";
+
     private final KbProperties.Rerank config;
     private final Path modelPath;
     private final Path tokenizerPath;
+    private final int threads;
+    private final int batchSize;
 
     private volatile boolean initialized;
     private volatile boolean failed;
@@ -63,6 +70,20 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
         this.config = properties.getRerank();
         this.modelPath = Path.of(config.getModelPath()).toAbsolutePath().normalize();
         this.tokenizerPath = Path.of(config.getTokenizerPath()).toAbsolutePath().normalize();
+        // Clamp where the session is created; the properties stay untouched.
+        this.threads = OnnxGuardrails.clampThreads(config.getThreads(), "kb.rerank.threads");
+        this.batchSize = OnnxGuardrails.clampBatchSize(config.getBatchSize(),
+                "kb.rerank.batch-size");
+    }
+
+    /** Effective intra-op thread count after the hard guardrail. */
+    int effectiveThreads() {
+        return threads;
+    }
+
+    /** Effective inference batch size after the hard guardrail. */
+    int effectiveBatchSize() {
+        return batchSize;
     }
 
     @Override
@@ -104,7 +125,6 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
                         passage == null ? "" : passage));
             }
             double[] scores = new double[passages.size()];
-            int batchSize = Math.max(1, config.getBatchSize());
             int batches = (encodings.size() + batchSize - 1) / batchSize;
             if (batches <= 1) {
                 double[] batch = scoreBatch(encodings);
@@ -249,7 +269,7 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
         }
         try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-            options.setIntraOpNumThreads(Math.max(1, config.getThreads()));
+            options.setIntraOpNumThreads(threads);
             options.setInterOpNumThreads(1);
             // A single query at a time on loopback: idle worker threads must sleep
             // instead of spinning while Lucene/DB work runs between two searches.
@@ -267,10 +287,17 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
                     .filter(name -> name.contains("logits"))
                     .findFirst()
                     .orElseGet(() -> session.getOutputNames().iterator().next());
+            // Validate with one short pair so a broken export fails at load time.
+            double[] probe = scoreBatch(List.of(tokenizer.encode(LOAD_SELF_TEST_QUERY,
+                    LOAD_SELF_TEST_PASSAGE)));
+            if (probe.length != 1 || !Double.isFinite(probe[0])) {
+                throw new IllegalStateException("Rerank load self-test returned "
+                        + java.util.Arrays.toString(probe));
+            }
             initialized = true;
-            log.info("Rerank model '{}' loaded from {} (maxLength={}, threads={})",
-                    config.getModel(), modelPath, config.getMaxLength(), config.getThreads());
-        } catch (IOException | OrtException | RuntimeException e) {
+            log.info("Rerank model '{}' loaded from {} (maxLength={}, threads={}, batch={})",
+                    config.getModel(), modelPath, config.getMaxLength(), threads, batchSize);
+        } catch (IOException | OrtException | RuntimeException | LinkageError e) {
             failed = true;
             initialized = true;
             close();

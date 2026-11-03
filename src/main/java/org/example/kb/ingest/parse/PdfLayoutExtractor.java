@@ -5,8 +5,11 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
+import org.example.kb.domain.norm.InlineSpan;
+import org.example.kb.domain.norm.InlineSpans;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -15,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -735,7 +739,7 @@ public final class PdfLayoutExtractor {
         List<TextPosition> ordered = new ArrayList<>(glyphs);
         ordered.sort(Comparator.comparingDouble(TextPosition::getXDirAdj));
 
-        StringBuilder raw = new StringBuilder();
+        StyleRuns raw = new StyleRuns();
         double previousEnd = Double.NEGATIVE_INFINITY;
         double minX = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY;
@@ -748,24 +752,28 @@ public final class PdfLayoutExtractor {
             unicode = unicode.replace('\u00A0', ' ').replace('\t', ' ');
             double startX = glyph.getXDirAdj();
             double endX = startX + Math.max(0, glyph.getWidthDirAdj());
+            String fontName = glyph.getFont() == null ? "" : glyph.getFont().getName();
+            boolean bold = isBoldFont(fontName);
+            boolean italic = isItalicFont(fontName);
+            boolean monospaced = isMonospacedFont(fontName);
 
             if (previousEnd > Double.NEGATIVE_INFINITY
                     && !unicode.isEmpty()
                     && !Character.isWhitespace(unicode.charAt(0))
-                    && !endsWithSpace(raw)) {
+                    && !raw.endsWithSpace()) {
                 double gap = startX - previousEnd;
                 double fontSize = Math.max(0.5, glyph.getFontSizeInPt());
                 double spaceWidth = Math.max(0.5, fontSize * 0.5);
                 if (gap > spaceWidth * 0.6) {
                     int spaces = (int) Math.round(gap / spaceWidth);
                     spaces = Math.max(1, Math.min(MAX_GAP_SPACES, spaces));
-                    raw.append(" ".repeat(spaces));
+                    raw.append(" ".repeat(spaces), bold, italic, monospaced);
                 } else if (gap > fontSize * 0.18) {
-                    raw.append(' ');
+                    raw.append(" ", bold, italic, monospaced);
                 }
             }
 
-            raw.append(unicode);
+            raw.append(unicode, bold, italic, monospaced);
             previousEnd = Math.max(previousEnd, endX);
             minX = Math.min(minX, startX);
             maxX = Math.max(maxX, endX);
@@ -774,10 +782,12 @@ public final class PdfLayoutExtractor {
         if (raw.isEmpty() || minX == Double.POSITIVE_INFINITY) {
             return null;
         }
-        String text = cleanLineText(raw.toString());
+        String text = cleanLineText(raw.text());
         if (text.isBlank()) {
             return null;
         }
+        List<InlineSpan> spans = cleanLineSpans(raw.spans());
+        spans = InlineSpans.verified(spans, text);
 
         return new PdfLine(
                 text,
@@ -785,9 +795,72 @@ public final class PdfLayoutExtractor {
                 baselineY(ordered),
                 (float) Math.max(0, maxX - minX),
                 dominantFontSize(ordered),
-                dominantStyle(ordered, true),
-                dominantStyle(ordered, false),
-                page);
+                dominantStyle(ordered, PdfLayoutExtractor::isBoldFont),
+                dominantStyle(ordered, PdfLayoutExtractor::isItalicFont),
+                dominantStyle(ordered, PdfLayoutExtractor::isMonospacedFont),
+                page,
+                spans);
+    }
+
+    /**
+     * Accumulates per-glyph text and style. Adjacent glyphs with the same font
+     * style collapse into one run, so a line produces a handful of spans
+     * instead of one span per character.
+     */
+    private static final class StyleRuns {
+
+        private final List<InlineSpan> spans = new ArrayList<>();
+        private StringBuilder current = new StringBuilder();
+        private boolean bold;
+        private boolean italic;
+        private boolean monospaced;
+
+        private void append(String text, boolean bold, boolean italic, boolean monospaced) {
+            if (text == null || text.isEmpty()) {
+                return;
+            }
+            if (current.length() > 0
+                    && (this.bold != bold || this.italic != italic
+                            || this.monospaced != monospaced)) {
+                flush();
+            }
+            this.bold = bold;
+            this.italic = italic;
+            this.monospaced = monospaced;
+            current.append(text);
+        }
+
+        private void flush() {
+            if (current.length() > 0) {
+                spans.add(new InlineSpan(current.toString(), bold, italic, monospaced));
+                current = new StringBuilder();
+            }
+        }
+
+        private boolean isEmpty() {
+            return current.length() == 0 && spans.isEmpty();
+        }
+
+        private boolean endsWithSpace() {
+            return current.length() > 0
+                    && current.charAt(current.length() - 1) == ' ';
+        }
+
+        private String text() {
+            StringBuilder text = new StringBuilder();
+            for (InlineSpan span : spans) {
+                text.append(span.text());
+            }
+            return text.append(current).toString();
+        }
+
+        private List<InlineSpan> spans() {
+            List<InlineSpan> result = new ArrayList<>(spans);
+            if (current.length() > 0) {
+                result.add(new InlineSpan(current.toString(), bold, italic, monospaced));
+            }
+            return InlineSpans.compact(result);
+        }
     }
 
     /**
@@ -808,10 +881,6 @@ public final class PdfLayoutExtractor {
         return baseline;
     }
 
-    private static boolean endsWithSpace(StringBuilder text) {
-        return text.length() > 0 && text.charAt(text.length() - 1) == ' ';
-    }
-
     /**
      * Keeps leading indentation and table-cell gaps, but removes trailing
      * whitespace and control characters.
@@ -823,6 +892,21 @@ public final class PdfLayoutExtractor {
                 .replace('\f', ' ')
                 .replace('\u000B', ' ');
         return value.stripTrailing();
+    }
+
+    /** Applies {@link #cleanLineText(String)} to every run without losing styles. */
+    private static List<InlineSpan> cleanLineSpans(List<InlineSpan> spans) {
+        List<InlineSpan> cleaned = new ArrayList<>(spans.size());
+        for (InlineSpan span : spans) {
+            cleaned.add(new InlineSpan(
+                    span.text()
+                            .replace('\u2028', ' ')
+                            .replace('\u2029', ' ')
+                            .replace('\f', ' ')
+                            .replace('\u000B', ' '),
+                    span.bold(), span.italic(), span.monospaced()));
+        }
+        return InlineSpans.stripTrailing(cleaned);
     }
 
     private static float dominantFontSize(List<TextPosition> glyphs) {
@@ -839,10 +923,11 @@ public final class PdfLayoutExtractor {
     }
 
     /**
-     * @param bold {@code true} to look for bold names, {@code false} for
-     *             monospaced names
+     * @param matchesFont predicate that classifies a font name, for example
+     *                    {@link #isBoldFont(String)}
      */
-    private static boolean dominantStyle(List<TextPosition> glyphs, boolean bold) {
+    private static boolean dominantStyle(List<TextPosition> glyphs,
+            Predicate<String> matchesFont) {
         Map<Boolean, Integer> weights = new HashMap<>();
         for (TextPosition glyph : glyphs) {
             String unicode = glyph.getUnicode();
@@ -850,8 +935,7 @@ public final class PdfLayoutExtractor {
                 continue;
             }
             String name = glyph.getFont() == null ? "" : glyph.getFont().getName();
-            boolean match = bold ? isBoldFont(name) : isMonospacedFont(name);
-            weights.merge(match, Math.max(1, unicode.length()), Integer::sum);
+            weights.merge(matchesFont.test(name), Math.max(1, unicode.length()), Integer::sum);
         }
         int matching = weights.getOrDefault(Boolean.TRUE, 0);
         int total = matching + weights.getOrDefault(Boolean.FALSE, 0);
@@ -880,6 +964,16 @@ public final class PdfLayoutExtractor {
                 || name.contains("heavy")
                 || name.contains("semibold")
                 || name.contains("demi");
+    }
+
+    static boolean isItalicFont(String fontName) {
+        if (fontName == null) {
+            return false;
+        }
+        String name = fontName.toLowerCase(Locale.ROOT);
+        return name.contains("italic")
+                || name.contains("oblique")
+                || name.contains("slanted");
     }
 
     static boolean isMonospacedFont(String fontName) {
@@ -987,10 +1081,15 @@ public final class PdfLayoutExtractor {
                 }
 
                 if (isCaption(line, stats)) {
+                    String caption = TextNormalizer.normalizeProse(line.text());
+                    List<InlineSpan> captionSpans = line.spans().stream().anyMatch(InlineSpan::styled)
+                            ? normalizeSpans(line.spans(), true, caption)
+                            : List.of();
                     blocks.add(new PdfBlock(
                             PdfBlockKind.CAPTION,
-                            TextNormalizer.normalizeProse(line.text()),
-                            line.page(), line.page()));
+                            caption,
+                            line.page(), line.page(),
+                            captionSpans));
                     index++;
                     continue;
                 }
@@ -1006,20 +1105,245 @@ public final class PdfLayoutExtractor {
     private static PdfBlock block(
             PdfBlockKind kind, List<PdfLine> lines, int from, int to, boolean keepLineBreaks) {
         StringBuilder joined = new StringBuilder();
+        List<InlineSpan> joinedSpans = new ArrayList<>();
+        boolean hasStyles = false;
         for (int i = from; i <= to; i++) {
             if (joined.length() > 0) {
                 joined.append(keepLineBreaks ? '\n' : ' ');
+                joinedSpans.add(InlineSpan.plain(keepLineBreaks ? "\n" : " "));
             }
             joined.append(lines.get(i).text().stripTrailing());
+            if (lines.get(i).spans().stream().anyMatch(InlineSpan::styled)) {
+                hasStyles = true;
+            }
+            joinedSpans.addAll(lines.get(i).spans());
         }
         String text = keepLineBreaks
                 ? TextNormalizer.normalizeBlock(joined.toString())
                 : TextNormalizer.normalizeProse(joined.toString());
+        List<InlineSpan> spans = hasStyles
+                ? normalizeSpans(joinedSpans, !keepLineBreaks, text)
+                : List.of();
         return new PdfBlock(
                 kind,
                 text,
                 lines.get(from).page(),
-                lines.get(to).page());
+                lines.get(to).page(),
+                spans);
+    }
+
+    /**
+     * Applies the same normalization as {@link TextNormalizer} to the styled
+     * runs and verifies the result against the already normalized block text.
+     * Any divergence (an exotic Unicode composition, for example) drops the
+     * styles rather than letting presentation text drift from retrieval text.
+     */
+    private static List<InlineSpan> normalizeSpans(List<InlineSpan> spans, boolean prose,
+            String expected) {
+        if (spans == null || spans.isEmpty()) {
+            return List.of();
+        }
+        String raw = InlineSpans.text(spans);
+        List<StyledChar> cleaned = cleanStyledCharacters(spans);
+        List<StyledChar> normalized = prose
+                ? normalizeStyledProse(cleaned)
+                : normalizeStyledBlock(cleaned);
+        String actual = styledText(normalized);
+        if (!actual.equals(expected)) {
+            return InlineSpans.verified(List.of(), expected);
+        }
+        return InlineSpans.verified(toSpans(normalized), expected);
+    }
+
+    private record StyledChar(char value, boolean bold, boolean italic, boolean monospaced) {
+    }
+
+    private static String styledText(List<StyledChar> chars) {
+        StringBuilder text = new StringBuilder(chars.size());
+        for (StyledChar character : chars) {
+            text.append(character.value());
+        }
+        return text.toString();
+    }
+
+    private static List<InlineSpan> toSpans(List<StyledChar> chars) {
+        List<InlineSpan> spans = new ArrayList<>();
+        StringBuilder run = new StringBuilder();
+        boolean bold = false;
+        boolean italic = false;
+        boolean monospaced = false;
+        for (StyledChar character : chars) {
+            if (run.length() > 0
+                    && (character.bold() != bold || character.italic() != italic
+                            || character.monospaced() != monospaced)) {
+                spans.add(new InlineSpan(run.toString(), bold, italic, monospaced));
+                run = new StringBuilder();
+            }
+            bold = character.bold();
+            italic = character.italic();
+            monospaced = character.monospaced();
+            run.append(character.value());
+        }
+        if (run.length() > 0) {
+            spans.add(new InlineSpan(run.toString(), bold, italic, monospaced));
+        }
+        return InlineSpans.compact(spans);
+    }
+
+    private static List<StyledChar> cleanStyledCharacters(List<InlineSpan> spans) {
+        String raw = InlineSpans.text(spans);
+        List<StyledChar> result = new ArrayList<>(raw.length());
+        int offset = 0;
+        for (InlineSpan span : spans) {
+            int end = offset + span.text().length();
+            for (int i = offset; i < end; i++) {
+                result.add(new StyledChar(raw.charAt(i),
+                        span.bold(), span.italic(), span.monospaced()));
+            }
+            offset = end;
+        }
+
+        List<StyledChar> cleaned = new ArrayList<>(result.size());
+        for (int i = 0; i < result.size();) {
+            int codePoint = raw.codePointAt(i);
+            int width = Character.charCount(codePoint);
+            StyledChar style = result.get(i);
+            if (codePoint == '\r') {
+                boolean followedByLineFeed = i + width < raw.length()
+                        && raw.charAt(i + width) == '\n';
+                if (!followedByLineFeed) {
+                    cleaned.add(new StyledChar('\n', style.bold(), style.italic(),
+                            style.monospaced()));
+                }
+                i += width;
+                continue;
+            }
+            String normalized = Normalizer.normalize(
+                    new String(Character.toChars(codePoint)), Normalizer.Form.NFKC);
+            normalized = applyLigatures(normalized);
+            for (int c = 0; c < normalized.length(); c++) {
+                char value = normalized.charAt(c);
+                if (value == '\u00A0' || value == '\u2007'
+                        || value == '\u2009' || value == '\u202F') {
+                    value = ' ';
+                }
+                cleaned.add(new StyledChar(value, style.bold(), style.italic(),
+                        style.monospaced()));
+            }
+            i += width;
+        }
+        return cleaned;
+    }
+
+    private static String applyLigatures(String value) {
+        return value
+                .replace("\uFB00", "ff")
+                .replace("\uFB01", "fi")
+                .replace("\uFB02", "fl")
+                .replace("\uFB03", "ffi")
+                .replace("\uFB04", "ffl")
+                .replace("\uFB05", "st")
+                .replace("\uFB06", "st");
+    }
+
+    private static List<StyledChar> normalizeStyledProse(List<StyledChar> chars) {
+        List<StyledChar> withoutSoftHyphens = removeSoftHyphenation(chars);
+        List<StyledChar> collapsed = new ArrayList<>(withoutSoftHyphens.size());
+        boolean pendingSpace = false;
+        for (StyledChar character : withoutSoftHyphens) {
+            if (isRegexWhitespace(character.value())) {
+                pendingSpace = true;
+                continue;
+            }
+            if (pendingSpace && !collapsed.isEmpty()) {
+                collapsed.add(new StyledChar(' ', character.bold(), character.italic(),
+                        character.monospaced()));
+            }
+            pendingSpace = false;
+            collapsed.add(character);
+        }
+        return collapsed;
+    }
+
+    private static List<StyledChar> removeSoftHyphenation(List<StyledChar> chars) {
+        List<StyledChar> result = new ArrayList<>(chars.size());
+        int index = 0;
+        while (index < chars.size()) {
+            char value = chars.get(index).value();
+            if (value == '-' && !result.isEmpty()
+                    && Character.isLetter(result.get(result.size() - 1).value())) {
+                int after = index + 1;
+                while (after < chars.size()
+                        && (chars.get(after).value() == ' ' || chars.get(after).value() == '\t')) {
+                    after++;
+                }
+                if (after < chars.size() && chars.get(after).value() == '\n') {
+                    after++;
+                    while (after < chars.size()
+                            && (chars.get(after).value() == ' '
+                                    || chars.get(after).value() == '\t')) {
+                        after++;
+                    }
+                    if (after < chars.size() && Character.isLetter(chars.get(after).value())) {
+                        index = after;
+                        continue;
+                    }
+                }
+            }
+            result.add(chars.get(index));
+            index++;
+        }
+        return result;
+    }
+
+    private static List<StyledChar> normalizeStyledBlock(List<StyledChar> chars) {
+        List<StyledChar> withoutTrailingSpaces = new ArrayList<>(chars.size());
+        for (int i = 0; i < chars.size(); i++) {
+            char value = chars.get(i).value();
+            if (value == ' ' || value == '\t') {
+                int next = i + 1;
+                while (next < chars.size()
+                        && (chars.get(next).value() == ' ' || chars.get(next).value() == '\t')) {
+                    next++;
+                }
+                if (next >= chars.size() || chars.get(next).value() == '\n') {
+                    i = next - 1;
+                    continue;
+                }
+            }
+            withoutTrailingSpaces.add(chars.get(i));
+        }
+
+        List<StyledChar> withoutExcessBreaks = new ArrayList<>(withoutTrailingSpaces.size());
+        int lineBreaks = 0;
+        for (StyledChar character : withoutTrailingSpaces) {
+            if (character.value() == '\n') {
+                lineBreaks++;
+                if (lineBreaks > 2) {
+                    continue;
+                }
+            } else {
+                lineBreaks = 0;
+            }
+            withoutExcessBreaks.add(character);
+        }
+        int start = 0;
+        while (start < withoutExcessBreaks.size()
+                && withoutExcessBreaks.get(start).value() == '\n') {
+            start++;
+        }
+        List<StyledChar> result = new ArrayList<>(withoutExcessBreaks.subList(start,
+                withoutExcessBreaks.size()));
+        int end = result.size();
+        while (end > 0 && Character.isWhitespace(result.get(end - 1).value())) {
+            end--;
+        }
+        return new ArrayList<>(result.subList(0, end));
+    }
+
+    private static boolean isRegexWhitespace(char value) {
+        return value == ' ' || value == '\t' || value == '\n'
+                || value == '\u000B' || value == '\f' || value == '\r';
     }
 
     // ------------------------------------------------------------------

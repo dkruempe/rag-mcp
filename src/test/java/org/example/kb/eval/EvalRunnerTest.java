@@ -28,6 +28,8 @@ import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.IndexStateRepository;
+import org.example.kb.store.SectionRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,8 @@ class EvalRunnerTest {
     private ChunkRepository chunks;
     private SearchService search;
     private DocumentService documentService;
+    private IndexStateRepository indexState;
+    private SectionRepository sections;
     private KbProperties properties;
     private EvalRunner runner;
 
@@ -59,11 +63,18 @@ class EvalRunnerTest {
         chunks = mock(ChunkRepository.class);
         search = mock(SearchService.class);
         documentService = mock(DocumentService.class);
+        indexState = mock(IndexStateRepository.class);
+        sections = mock(SectionRepository.class);
         properties = new KbProperties();
         properties.getEval().setOutputDir(tempDir.resolve("eval").toString());
         runner = new EvalRunner(new EvalSetLoader(), sources, documents, chunks, search,
-                documentService, properties, new AnswerabilityProbeLoader());
+                documentService, properties, new AnswerabilityProbeLoader(), indexState, sections);
 
+        when(indexState.load()).thenReturn(new org.example.kb.domain.IndexState(
+                42L, 7L, 120L, Instant.parse("2026-11-01T12:00:00Z")));
+        when(documents.count()).thenReturn(205L);
+        when(chunks.countActive()).thenReturn(35_837L);
+        when(sections.count()).thenReturn(9_123L);
         when(sources.findByName("docs")).thenReturn(Optional.of(source));
         when(documents.findBySourceAndExternalId(1L, "a.adoc")).thenReturn(Optional.of(lockDoc));
         when(documents.findBySourceAndExternalId(1L, "b.adoc")).thenReturn(Optional.of(otherDoc));
@@ -162,8 +173,65 @@ class EvalRunnerTest {
                 .contains("(strict substring)");
         assertThat(Files.readString(json))
                 .contains("\"recallAtK\" : 1.0")
-                .contains("\"status\" : \"HIT\"");
+                .contains("\"status\" : \"HIT\"")
+                .contains("\"corpus\" : {")
+                .contains("\"chunks\" : 35837");
         assertThat(report.recallAtK()).isEqualTo(1.0);
+        assertThat(Files.readString(markdown))
+                .contains("- Corpus: 205 documents, 35837 chunks, 9123 sections")
+                .contains("- Index: generation 7, watermark 42");
+    }
+
+    @Test
+    void populatesCorpusFingerprintFromRepositoriesAndIndexState() throws Exception {
+        Path file = write("""
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                """);
+
+        EvalReport report = runner.run(file);
+
+        EvalReport.CorpusFingerprint corpus = report.corpus();
+        assertThat(corpus).isNotNull();
+        assertThat(corpus.documents()).isEqualTo(205L);
+        assertThat(corpus.chunks()).isEqualTo(35_837L);
+        assertThat(corpus.sections()).isEqualTo(9_123L);
+        assertThat(corpus.indexedChunks()).isEqualTo(120L);
+        assertThat(corpus.derbyRev()).isEqualTo(42L);
+        assertThat(corpus.indexGeneration()).isEqualTo(7L);
+        assertThat(corpus.indexUpdatedAt()).isEqualTo("2026-11-01T12:00:00Z");
+        assertThat(corpus.schemaVersion())
+                .isEqualTo(org.example.kb.config.DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        assertThat(corpus.embeddingModel()).isEqualTo(properties.getEmbedding().getModel());
+        assertThat(corpus.rerankModel()).isEqualTo(properties.getRerank().getModel());
+        assertThat(corpus.rerankProducts()).containsExactly("spring-batch");
+        // Read once per run, not per question.
+        verify(indexState, times(1)).load();
+        verify(documents, times(1)).count();
+        verify(chunks, times(1)).countActive();
+        verify(sections, times(1)).count();
+    }
+
+    @Test
+    void fingerprintDisablesRerankModelWhenRerankIsOff() throws Exception {
+        properties.getRerank().setEnabled(false);
+        Path file = write("""
+                questions:
+                  - question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                """);
+
+        EvalReport.CorpusFingerprint corpus = runner.run(file).corpus();
+
+        assertThat(corpus.rerankModel()).isNull();
+        assertThat(corpus.rerankProducts()).isEmpty();
     }
 
     @Test

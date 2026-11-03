@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.OnnxSelfTestState;
 import org.example.kb.domain.SearchHit;
 import org.junit.jupiter.api.Test;
 
@@ -130,6 +131,46 @@ class CrossEncoderRerankerTest {
 
         List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L));
         assertThat(reranker.rerank("lock table", IBM, hits)).isSameAs(hits);
+    }
+
+    @Test
+    void passedSelfTestKeepsRerankingEnabled() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        CrossEncoderReranker reranker = new CrossEncoderReranker(
+                new FakeModel(new double[] {1.5}), properties);
+
+        OnnxSelfTestState.Result result = reranker.warmUp();
+
+        assertThat(result.status()).isEqualTo(OnnxSelfTestState.PASSED);
+        assertThat(reranker.available()).isTrue();
+    }
+
+    @Test
+    void failedSelfTestDisablesRerankingAndKeepsRetrievalOrder() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        CrossEncoderReranker reranker = new CrossEncoderReranker(
+                new FakeModel(new double[0]), properties);
+
+        OnnxSelfTestState.Result result = reranker.warmUp();
+
+        assertThat(result.status()).isEqualTo(OnnxSelfTestState.FAILED);
+        assertThat(reranker.available()).isFalse();
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L));
+        assertThat(reranker.rerank("lock table", IBM, hits)).isSameAs(hits);
+    }
+
+    @Test
+    void selfTestIsSkippedWhenRerankingIsDisabled() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(false);
+        CrossEncoderReranker reranker = new CrossEncoderReranker(
+                new FakeModel(new double[] {1.0}), properties);
+
+        OnnxSelfTestState.Result result = reranker.warmUp();
+
+        assertThat(result.status()).isEqualTo(OnnxSelfTestState.SKIPPED);
     }
 
     private static SearchHit hit(long chunkId, long docId) {

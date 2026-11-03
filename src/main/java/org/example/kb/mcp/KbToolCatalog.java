@@ -936,8 +936,11 @@ public class KbToolCatalog {
                         Return whether the knowledge base is ready to answer: Derby/Lucene consistency,
                         embedding coverage (covered_chunks vs chunks; distinct vectors are reported
                         separately), sampled ANN self-recall (each sampled chunk vector must return
-                        its own chunk in its top-3, Wilson 95% CI), index lag, reasons and the next
-                        step. Stale cache rows are informational only. Read-only; no query.
+                        its own chunk in its top-3, Wilson 95% CI), the startup ONNX self-test
+                        (embedding: ready/fallback/unavailable, rerank_self_test), index lag,
+                        reasons and the next step. A failed self-test means keyword fallback and
+                        DEGRADED; a missing model on a keyword-only install stays informational.
+                        Stale cache rows are informational only. Read-only; no query.
                         """)
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -1144,6 +1147,10 @@ public class KbToolCatalog {
             text.append(", ").append(orphaned).append(" stale rows");
         }
         text.append("\n");
+        Object selfTest = details.get("embedding_self_test");
+        if ("failed".equals(selfTest)) {
+            text.append("Embedding: fallback (self-test failed; keyword search only)\n");
+        }
     }
 
     /**

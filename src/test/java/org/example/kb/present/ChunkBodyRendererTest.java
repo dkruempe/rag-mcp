@@ -2,7 +2,10 @@ package org.example.kb.present;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.InlineSpan;
 import org.junit.jupiter.api.Test;
 
 class ChunkBodyRendererTest {
@@ -165,5 +168,49 @@ class ChunkBodyRendererTest {
 
         assertThat(html).startsWith("<pre class=\"table-block\">");
         assertThat(html).doesNotContain("<table class=\"data-table\">");
+    }
+
+    @Test
+    void rendersBoldItalicAndMonospacedSpansWithEscaping() {
+        String text = "Use <b>ALTER</b> with COMMIT and care.";
+        List<InlineSpan> spans = List.of(
+                InlineSpan.plain("Use "),
+                new InlineSpan("<b>ALTER</b>", true, false, false),
+                InlineSpan.plain(" with "),
+                new InlineSpan("COMMIT", false, false, true),
+                InlineSpan.plain(" and "),
+                new InlineSpan("care", false, true, false),
+                InlineSpan.plain("."));
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.PROSE, spans);
+
+        assertThat(html).contains("<p class=\"prose\">Use <strong>&lt;b&gt;ALTER&lt;/b&gt;</strong>"
+                + " with <code>COMMIT</code> and <em>care</em>.</p>");
+        assertThat(html).doesNotContain("<b>");
+    }
+
+    @Test
+    void rendersCaptionParagraphAsCaptionDiv() {
+        String text = "Figure 4. Control flow of the bind process.";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.PROSE,
+                List.of(InlineSpan.plain(text)), true);
+
+        assertThat(html).isEqualTo("<div class=\"caption\">"
+                + "Figure 4. Control flow of the bind process.</div>\n");
+    }
+
+    @Test
+    void keepsLegacyRenderingWhenThereAreNoSpans() {
+        String text = "A plain paragraph with <angle> brackets.";
+
+        String legacy = ChunkBodyRenderer.render(text, ChunkKind.PROSE);
+        String emptySpans = ChunkBodyRenderer.render(text, ChunkKind.PROSE, List.of());
+        String mismatched = ChunkBodyRenderer.render(text, ChunkKind.PROSE,
+                List.of(new InlineSpan("different text", true, false, false)));
+
+        assertThat(emptySpans).isEqualTo(legacy);
+        assertThat(mismatched).isEqualTo(legacy);
+        assertThat(legacy).contains("&lt;angle&gt;");
     }
 }

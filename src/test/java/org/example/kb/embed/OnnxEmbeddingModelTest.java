@@ -18,6 +18,21 @@ import org.junit.jupiter.api.Test;
 class OnnxEmbeddingModelTest {
 
     @Test
+    void clampsUnsafeThreadAndBatchSettingsWithoutLoadingTheModel() {
+        KbProperties properties = new KbProperties();
+        properties.getEmbedding().setModelPath("/nonexistent/kb-embedding-test.onnx");
+        properties.getEmbedding().setTokenizerPath("/nonexistent/kb-embedding-test.json");
+        properties.getEmbedding().setThreads(4);
+        properties.getEmbedding().setBatchSize(16);
+
+        try (OnnxEmbeddingModel model = new OnnxEmbeddingModel(properties)) {
+            assertThat(model.effectiveThreads()).isEqualTo(2);
+            assertThat(model.effectiveBatchSize()).isEqualTo(8);
+            assertThat(model.available()).isFalse();
+        }
+    }
+
+    @Test
     void embedsRelatedPassageCloserThanUnrelatedOne() {
         Path modelPath = Path.of("data/models/multilingual-e5-small.onnx");
         Path tokenizerPath = Path.of("data/models/tokenizer.json");

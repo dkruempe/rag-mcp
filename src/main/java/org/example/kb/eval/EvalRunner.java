@@ -1,6 +1,7 @@
 package org.example.kb.eval;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -10,15 +11,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
+import org.example.kb.config.DatabaseBootstrap;
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.IndexState;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
@@ -27,6 +31,8 @@ import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.IndexStateRepository;
+import org.example.kb.store.SectionRepository;
 import org.example.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +63,8 @@ public class EvalRunner {
     private final DocumentService documentService;
     private final KbProperties properties;
     private final AnswerabilityProbeLoader probeLoader;
+    private final IndexStateRepository indexState;
+    private final SectionRepository sections;
     private volatile List<QuestionDiagnostic> lastDiagnostics = List.of();
     private volatile AnswerabilityCounts lastAnswerability = new AnswerabilityCounts(0, 0, 0, 0);
     private volatile java.util.List<String> lastFalseNegatives = java.util.List.of();
@@ -65,7 +73,8 @@ public class EvalRunner {
 
     public EvalRunner(EvalSetLoader loader, SourceRepository sources, DocumentRepository documents,
             ChunkRepository chunks, SearchService searchService, DocumentService documentService,
-            KbProperties properties, AnswerabilityProbeLoader probeLoader) {
+            KbProperties properties, AnswerabilityProbeLoader probeLoader,
+            IndexStateRepository indexState, SectionRepository sections) {
         this.loader = loader;
         this.sources = sources;
         this.documents = documents;
@@ -74,6 +83,8 @@ public class EvalRunner {
         this.documentService = documentService;
         this.properties = properties;
         this.probeLoader = probeLoader;
+        this.indexState = indexState;
+        this.sections = sections;
     }
 
     public EvalReport runAndWrite(Path evalFile) throws IOException {
@@ -115,6 +126,7 @@ public class EvalRunner {
         if (ignoreProduct) {
             log.info("Eval product filter ignored: all questions run with product=null");
         }
+        EvalReport.CorpusFingerprint fingerprint = fingerprint();
 
         Map<String, Resolution> resolutions = new HashMap<>();
         for (EvalQuestion question : questions) {
@@ -281,7 +293,77 @@ public class EvalRunner {
                 termChecked,
                 termMatched,
                 categoryMetrics(results),
-                List.copyOf(results));
+                List.copyOf(results),
+                fingerprint);
+    }
+
+    /**
+     * Corpus and build identity, read once per run. The counts are the ones the
+     * existing repositories already maintain; no new aggregate query is needed
+     * beyond the section count and the single-row {@code index_state} read.
+     */
+    EvalReport.CorpusFingerprint fingerprint() {
+        IndexState state = indexState == null ? null : indexState.load();
+        if (state == null) {
+            state = IndexState.empty();
+        }
+        KbProperties.Rerank rerank = properties.getRerank();
+        boolean rerankEnabled = rerank != null && rerank.isEnabled();
+        return new EvalReport.CorpusFingerprint(
+                documents.count(),
+                chunks.countActive(),
+                sections == null ? 0L : sections.count(),
+                state.chunkCount(),
+                state.derbyRev(),
+                state.luceneGen(),
+                state.updatedAt() == null ? null : state.updatedAt().toString(),
+                DatabaseBootstrap.CURRENT_SCHEMA_VERSION,
+                appVersion(),
+                commit(),
+                properties.getEmbedding() == null ? null : properties.getEmbedding().getModel(),
+                rerankEnabled ? rerank.getModel() : null,
+                rerankEnabled ? rerank.getProducts() : List.of());
+    }
+
+    /**
+     * Version from the manifest, falling back to Maven's packaged
+     * {@code pom.properties}; null in unbundled IDE/test runs.
+     */
+    static String appVersion() {
+        Package pkg = EvalRunner.class.getPackage();
+        String version = pkg == null ? null : pkg.getImplementationVersion();
+        if (version != null && !version.isBlank()) {
+            return version;
+        }
+        return classpathProperty("/META-INF/maven/org.example/kb/pom.properties", "version");
+    }
+
+    /**
+     * Abbreviated commit from an optional {@code git.properties} on the
+     * classpath. Null when the build did not add one; never fails the eval.
+     */
+    static String commit() {
+        return classpathProperty("/git.properties",
+                "git.commit.id.abbrev", "git.commit.id");
+    }
+
+    private static String classpathProperty(String resource, String... keys) {
+        try (InputStream in = EvalRunner.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                return null;
+            }
+            Properties properties = new Properties();
+            properties.load(in);
+            for (String key : keys) {
+                String value = properties.getProperty(key);
+                if (value != null && !value.isBlank()) {
+                    return value;
+                }
+            }
+            return null;
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     /**

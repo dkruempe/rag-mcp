@@ -1085,6 +1085,26 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void healthShowsEmbeddingFallbackWhenTheSelfTestFailed() {
+        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
+                RuntimeStatus.Status.DEGRADED,
+                List.of("Embedding self-test failed: Cannot load embedding model; vector and "
+                        + "hybrid search fall back to keyword"),
+                "Check the ONNX model/tokenizer files",
+                Map.of("chunks", 10L, "embedded_vectors", 0L, "covered_chunks", 0L,
+                        "embedding", "fallback", "embedding_self_test", "failed")));
+
+        McpSchema.CallToolResult result = call("kb_health", Map.of());
+
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text).contains("Embedding: fallback (self-test failed; keyword search only)");
+        Map<String, Object> details = asMap(structured(result).get("details"));
+        assertThat(details)
+                .containsEntry("embedding", "fallback")
+                .containsEntry("embedding_self_test", "failed");
+    }
+
+    @Test
     void healthShowsAnnSelfRecallWithSampleAndInterval() {
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
                 RuntimeStatus.Status.READY, List.of(), "none",

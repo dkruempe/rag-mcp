@@ -155,6 +155,11 @@ public class AdminJobService {
         executor.shutdownNow();
     }
 
+    /** True while any admin job holds the single-job slot. */
+    public boolean isBusy() {
+        return activeId.get() != null;
+    }
+
     public AdminJob start(AdminJobType type, Map<String, String> params, String createdBy) {
         if (type == null) {
             throw new IllegalArgumentException("Job type is required");

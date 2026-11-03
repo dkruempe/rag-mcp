@@ -98,8 +98,8 @@ final class AdminPageRenderer {
         html.append("<div class=\"lag-bar\" role=\"progressbar\" aria-valuemin=\"0\" ")
                 .append("aria-valuemax=\"100\" aria-valuenow=\"").append(percent)
                 .append("\" data-job-progress-bar><span class=\"lag-bar-fill\" ")
-                .append("data-job-progress-fill style=\"width: ").append(percent)
-                .append("%\"></span></div>\n");
+                .append("data-job-progress-fill data-width=\"").append(percent)
+                .append("\"></span></div>\n");
         html.append("<p class=\"metric-hint\" data-job-message>")
                 .append(PageChrome.escape(job.message())).append("</p>\n");
         boolean hasDetail = job.detail() != null && !job.detail().isBlank();

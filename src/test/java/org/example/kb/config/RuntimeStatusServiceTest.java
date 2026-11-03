@@ -12,6 +12,7 @@ import java.time.Instant;
 import org.example.kb.domain.IndexState;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
+import org.example.kb.ingest.schedule.IngestScheduleState;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.EmbeddingRepository;
@@ -40,13 +41,14 @@ class RuntimeStatusServiceTest {
     private final SkippedItemRepository skippedItems = mock(SkippedItemRepository.class);
     private final EmbeddingService embeddings = mock(EmbeddingService.class);
     private final KbProperties properties = new KbProperties();
+    private final OnnxSelfTestState selfTest = new OnnxSelfTestState();
 
     private RuntimeStatusService service;
 
     @BeforeEach
     void setUp() throws Exception {
-        service = new RuntimeStatusService(
-                jdbc, index, indexState, chunks, documents, skippedItems, embeddings, properties);
+        service = new RuntimeStatusService(jdbc, index, indexState, chunks, documents,
+                skippedItems, embeddings, properties, selfTest, new IngestScheduleState());
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(
                 new IndexState(7L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
@@ -67,6 +69,7 @@ class RuntimeStatusServiceTest {
     void reportsReadyWhenEmbeddingCacheCoversActiveChunks() {
         when(embeddings.available()).thenReturn(true);
         stubCoverage(10L, 10L, 0L);
+        selfTest.recordEmbedding(OnnxSelfTestState.Result.passed(4L));
 
         RuntimeStatus status = service.status();
 
@@ -78,7 +81,49 @@ class RuntimeStatusServiceTest {
                 .containsEntry("embedding_coverage_ratio", 1.0)
                 .containsEntry("orphaned_embeddings", 0L)
                 .containsEntry("embedding_model", "multilingual-e5-small")
+                .containsEntry("embedding", "ready")
+                .containsEntry("embedding_self_test", "passed")
+                .containsEntry("ingest_schedule_enabled", false)
+                .containsEntry("last_ingest_status", "NEVER_RUN")
+                .containsEntry("last_ingest_error", "")
+                .containsEntry("next_run", "")
                 .doesNotContainKey("embedding_lag");
+    }
+
+    @Test
+    void failedEmbeddingSelfTestReportsFallbackAndDegrades() {
+        when(embeddings.available()).thenReturn(false);
+        selfTest.recordEmbedding(OnnxSelfTestState.Result.failed(
+                "Cannot load embedding model /data/models/e5.onnx", 12L));
+
+        RuntimeStatus status = service.status();
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.DEGRADED);
+        assertThat(status.reasons()).contains(
+                "Embedding self-test failed: Cannot load embedding model "
+                        + "/data/models/e5.onnx; vector and hybrid search fall back to keyword");
+        assertThat(status.details())
+                .containsEntry("embedding", "fallback")
+                .containsEntry("embedding_self_test", "failed");
+        assertThat(status.nextStep()).contains("model").contains("keyword fallback");
+    }
+
+    @Test
+    void failedRerankSelfTestIsReportedWithoutDisablingEmbeddings() {
+        when(embeddings.available()).thenReturn(true);
+        stubCoverage(10L, 10L, 0L);
+        selfTest.recordRerank(OnnxSelfTestState.Result.failed("non-finite logits", 3L));
+
+        RuntimeStatus status = service.status();
+
+        assertThat(status.status()).isEqualTo(RuntimeStatus.Status.DEGRADED);
+        assertThat(status.reasons()).contains(
+                "Rerank self-test failed: non-finite logits; hybrid search keeps its "
+                        + "retrieval order");
+        assertThat(status.details())
+                .containsEntry("embedding", "ready")
+                .containsEntry("rerank", "fallback")
+                .containsEntry("rerank_self_test", "failed");
     }
 
     @Test

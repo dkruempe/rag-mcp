@@ -5,14 +5,18 @@
 # absolute Pfade aus verschiedenen Homes zusammenpassen.
 #
 # Usage:
-#   scripts/eval-gate.sh <run-dir> [baseline-dir]
+#   scripts/eval-gate.sh <run-dir> [baseline-dir] [--allow-corpus-drift]
 #
 # Ohne baseline-dir gilt $KB_HOME/eval/baseline (KB_HOME Default: ./data).
+# Zusätzlich zum Basename des Eval-Files muss der Corpus-Fingerprint im Report
+# übereinstimmen. Abweichung (oder ein einseitig fehlender Fingerprint) wird
+# mit Exit 2 verweigert; --allow-corpus-drift erzwingt den Metrikvergleich.
 # Schwellen (Regression = Baseline - neu > Schwelle):
 #   KB_EVAL_MAX_MRR_DROP     Default 0.02
 #   KB_EVAL_MAX_RECALL_DROP  Default 0.02
 #
-# Exit: 0 = grün, 1 = Regression, 2 = fehlender/kaputter Report.
+# Exit: 0 = grün, 1 = Regression, 2 = fehlender/kaputter Report oder
+#       abweichender Corpus-Fingerprint.
 set -euo pipefail
 
 # Dezimalpunkt statt Komma, damit awk/jq-Ausgaben und Schwellen unabhaengig von
@@ -20,29 +24,42 @@ set -euo pipefail
 export LC_ALL=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUN_DIR="${1:-}"
-BASELINE_DIR="${2:-${KB_HOME:-$ROOT/data}/eval/baseline}"
 MAX_MRR_DROP="${KB_EVAL_MAX_MRR_DROP:-0.02}"
 MAX_RECALL_DROP="${KB_EVAL_MAX_RECALL_DROP:-0.02}"
-
-usage() {
-    cat <<'EOF'
-eval-gate: Release-Gate für Eval-Reports
-
-Usage: scripts/eval-gate.sh <run-dir> [baseline-dir]
-
-  run-dir       Verzeichnis mit <set>/eval-report.json
-  baseline-dir  Referenz-Reports (Default: $KB_HOME/eval/baseline)
-
-Schwellen: KB_EVAL_MAX_MRR_DROP, KB_EVAL_MAX_RECALL_DROP (Default je 0.02)
-Exit: 0 = grün, 1 = Regression, 2 = fehlender/kaputter Report
-EOF
-}
+ALLOW_CORPUS_DRIFT=0
 
 fail() {
     echo "eval-gate: $*" >&2
     exit 2
 }
+
+usage() {
+    cat <<'EOF'
+eval-gate: Release-Gate für Eval-Reports
+
+Usage: scripts/eval-gate.sh <run-dir> [baseline-dir] [--allow-corpus-drift]
+
+  run-dir               Verzeichnis mit <set>/eval-report.json
+  baseline-dir          Referenz-Reports (Default: $KB_HOME/eval/baseline)
+  --allow-corpus-drift  Metriken trotz abweichendem Corpus-Fingerprint vergleichen
+
+Schwellen: KB_EVAL_MAX_MRR_DROP, KB_EVAL_MAX_RECALL_DROP (Default je 0.02)
+Exit: 0 = grün, 1 = Regression, 2 = fehlender/kaputter Report oder
+      abweichender Corpus-Fingerprint
+EOF
+}
+
+POSITIONAL=()
+for arg in "$@"; do
+    case "$arg" in
+        --allow-corpus-drift) ALLOW_CORPUS_DRIFT=1 ;;
+        -h|--help) usage; exit 0 ;;
+        -*) usage >&2; fail "unbekannte Option: $arg" ;;
+        *) POSITIONAL+=("$arg") ;;
+    esac
+done
+RUN_DIR="${POSITIONAL[0]:-}"
+BASELINE_DIR="${POSITIONAL[1]:-${KB_HOME:-$ROOT/data}/eval/baseline}"
 
 if [[ -z "$RUN_DIR" ]]; then
     usage >&2
@@ -75,6 +92,41 @@ scan_reports() {
         set_name="$(basename -- "$eval_file")"
         printf '%s\t%s\n' "$set_name" "$report"
     done < <(find "$dir" -maxdepth 2 -type f -name 'eval-report.json' | sort)
+}
+
+# Vergleicht die corpus-Objekte zweier Reports und setzt FP_STATE auf
+# same | legacy (beide ohne Fingerprint) | drift. FP_DETAIL nennt die
+# abweichenden Felder.
+compare_fingerprints() {
+    local base_report="$1" run_report="$2" base_fp run_fp missing_side
+    base_fp="$(jq -c '.corpus // empty' "$base_report")"
+    run_fp="$(jq -c '.corpus // empty' "$run_report")"
+    FP_DETAIL=""
+    if [[ -z "$base_fp" && -z "$run_fp" ]]; then
+        FP_STATE="legacy"
+        return 0
+    fi
+    if [[ -z "$base_fp" || -z "$run_fp" ]]; then
+        if [[ -z "$base_fp" ]]; then
+            missing_side="Baseline"
+        else
+            missing_side="Lauf"
+        fi
+        FP_STATE="drift"
+        FP_DETAIL="Fingerprint fehlt im $missing_side"
+        return 0
+    fi
+    if [[ "$(jq -S -c <<<"$base_fp")" == "$(jq -S -c <<<"$run_fp")" ]]; then
+        FP_STATE="same"
+        return 0
+    fi
+    FP_STATE="drift"
+    FP_DETAIL="$(jq -n --argjson b "$base_fp" --argjson r "$run_fp" '
+        (($b | keys_unsorted) + ($r | keys_unsorted) | unique) as $keys
+        | [ $keys[] as $k
+            | select((($b[$k]) // null) != (($r[$k]) // null))
+            | "\($k): \($b[$k] // "-") -> \($r[$k] // "-")" ]
+        | join(", ")')"
 }
 
 declare -A RUN_REPORTS=() BASE_REPORTS=()
@@ -133,6 +185,7 @@ printf '%-30s %10s %10s %8s %9s %9s %8s %s\n' \
 
 regressions=0
 missing=0
+corpus_drift=0
 
 for set_name in "${SETS[@]}"; do
     run_report="${RUN_REPORTS[$set_name]:-}"
@@ -148,6 +201,28 @@ for set_name in "${SETS[@]}"; do
         missing=1
         continue
     fi
+
+    compare_fingerprints "$base_report" "$run_report"
+    case "$FP_STATE" in
+        legacy)
+            echo "eval-gate: Warnung: kein Corpus-Fingerprint für $set_name" \
+                "(Legacy-Report, Vergleich ohne Korpus-Prüfung)" >&2
+            ;;
+        drift)
+            if (( ALLOW_CORPUS_DRIFT )); then
+                echo "eval-gate: Warnung: Corpus-Drift für $set_name erlaubt:" \
+                    "$FP_DETAIL" >&2
+            else
+                printf '%-30s %s\n' "$set_name" "KORPUS-DRIFT"
+                echo "eval-gate: Corpus-Fingerprint weicht ab für $set_name" \
+                    "(Baseline gehört zu anderem Korpus): $FP_DETAIL" >&2
+                echo "eval-gate: Vergleich verweigert;" \
+                    "--allow-corpus-drift erzwingt den Metrikvergleich." >&2
+                corpus_drift=1
+                continue
+            fi
+            ;;
+    esac
 
     base_recall="$(jq -r '.recallAtK' "$base_report")"
     base_mrr="$(jq -r '.mrrAtK' "$base_report")"
@@ -176,6 +251,11 @@ for set_name in "${SETS[@]}"; do
 done
 
 echo
+if (( corpus_drift )); then
+    echo "eval-gate: ROT (Baseline gehört zu anderem Korpus;" \
+        "--allow-corpus-drift zum Erzwingen)" >&2
+    exit 2
+fi
 if (( missing || problems )); then
     echo "eval-gate: ROT (unvollständige oder kaputte Reports)" >&2
     exit 2

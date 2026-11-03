@@ -38,10 +38,10 @@ class AsciiDocPresentationRendererTest {
 
         assertThat(html).contains("<div class=\"source-list\">");
         assertThat(html).contains(
-                "<div class=\"source-list-item\" style=\"--source-depth:1\">"
+                "<div class=\"source-list-item\" data-source-depth=\"1\">"
                         + "<span class=\"source-list-marker\">*</span><span>one</span></div>");
         assertThat(html).contains(
-                "<div class=\"source-list-item\" style=\"--source-depth:2\">"
+                "<div class=\"source-list-item\" data-source-depth=\"2\">"
                         + "<span class=\"source-list-marker\">*</span><span>two</span></div>");
     }
 

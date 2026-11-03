@@ -7,6 +7,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.example.kb.domain.norm.InlineSpan;
+import org.example.kb.domain.norm.InlineSpans;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -896,6 +898,53 @@ class PdfLayoutExtractorTest {
                 || block.kind() == PdfBlockKind.TABLE);
     }
 
+    @Test
+    void recognisesItalicFontNames() {
+        assertThat(PdfLayoutExtractor.isItalicFont("TimesNewRomanPS-ItalicMT")).isTrue();
+        assertThat(PdfLayoutExtractor.isItalicFont("Helvetica-Oblique")).isTrue();
+        assertThat(PdfLayoutExtractor.isItalicFont("Arial-BoldItalicMT")).isTrue();
+        assertThat(PdfLayoutExtractor.isItalicFont("Helvetica")).isFalse();
+        assertThat(PdfLayoutExtractor.isItalicFont("Courier-Bold")).isFalse();
+        assertThat(PdfLayoutExtractor.isItalicFont(null)).isFalse();
+    }
+
+    @Test
+    void capturesBoldItalicAndMonospacedRunsInLineOrder() throws IOException {
+        byte[] pdf = pdf(page -> {
+            float size = 10f;
+            float x = 50f;
+            x = run(page, Standard14Fonts.FontName.HELVETICA, size, x, 720f, "Normal ");
+            x = run(page, Standard14Fonts.FontName.HELVETICA_BOLD, size, x, 720f, "bold ");
+            x = run(page, Standard14Fonts.FontName.HELVETICA_OBLIQUE, size, x, 720f,
+                    "italic ");
+            run(page, Standard14Fonts.FontName.COURIER, size, x, 720f, "code");
+        });
+
+        PdfLine line = extractor.extract(pdf).get(0).lines().get(0);
+
+        assertThat(line.text()).isEqualTo("Normal bold italic code");
+        assertThat(InlineSpans.text(line.spans())).isEqualTo(line.text());
+        assertThat(line.bold()).isFalse();
+        assertThat(line.italic()).isFalse();
+        assertThat(line.monospaced()).isFalse();
+        assertThat(line.spans())
+                .anyMatch(span -> span.bold() && span.text().contains("bold"))
+                .anyMatch(span -> span.italic() && span.text().contains("italic"))
+                .anyMatch(span -> span.monospaced() && span.text().contains("code"));
+
+        PdfBlock prose = extractor.extractBlocks(pdf).stream()
+                .filter(block -> block.kind() == PdfBlockKind.PROSE)
+                .findFirst()
+                .orElseThrow();
+        assertThat(prose.text()).isEqualTo("Normal bold italic code");
+        assertThat(InlineSpans.text(prose.spans())).isEqualTo(prose.text());
+        assertThat(prose.spans())
+                .anyMatch(span -> span.bold() && span.text().contains("bold"))
+                .anyMatch(span -> span.italic() && span.text().contains("italic"))
+                .anyMatch(span -> span.monospaced() && span.text().contains("code"));
+        assertThat(prose.spans()).anyMatch(InlineSpan::styled);
+    }
+
     // ------------------------------------------------------------------
     // Fixtures
     // ------------------------------------------------------------------
@@ -928,5 +977,17 @@ class PdfLayoutExtractorTest {
         content.newLineAtOffset(x, y);
         content.showText(value);
         content.endText();
+    }
+
+    /** Draws one run and returns the x position where the next run can start. */
+    private static float run(PDPageContentStream content, Standard14Fonts.FontName fontName,
+                             float fontSize, float x, float y, String value) throws IOException {
+        PDType1Font font = new PDType1Font(fontName);
+        content.beginText();
+        content.setFont(font, fontSize);
+        content.newLineAtOffset(x, y);
+        content.showText(value);
+        content.endText();
+        return x + font.getStringWidth(value) / 1000f * fontSize;
     }
 }

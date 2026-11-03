@@ -114,7 +114,7 @@ class DashboardPageControllerTest {
         assertThat(html).contains("<p class=\"metric-label\">Index lag</p>");
         assertThat(html).contains("<span class=\"badge badge-success\">Up to date</span>");
         assertThat(html).contains("Lucene is caught up. derby_rev=8, max_document_rev=8");
-        assertThat(html).contains("class=\"lag-bar-fill lag-bar-fill-success\" style=\"width: 100%\"");
+        assertThat(html).contains("class=\"lag-bar-fill lag-bar-fill-success\" data-width=\"100\"");
         assertThat(html).contains("Coverage</span><span>100%");
 
         assertThat(html).contains("<span class=\"cell-title\">"
@@ -160,7 +160,7 @@ class DashboardPageControllerTest {
         assertThat(html).contains("Run --kb.mode=rebuild-index");
         assertThat(html).contains("<span class=\"badge badge-warning\">Behind</span>");
         assertThat(html).contains("Lucene is behind Derby. derby_rev=8, max_document_rev=9");
-        assertThat(html).contains("class=\"lag-bar-fill lag-bar-fill-warning\" style=\"width: 89%\"");
+        assertThat(html).contains("class=\"lag-bar-fill lag-bar-fill-warning\" data-width=\"89\"");
         assertThat(html).contains("<p class=\"metric-label\">Indexed chunks (Lucene)</p>\n"
                 + "<p class=\"metric-value\">30</p>");
         assertThat(html).contains("<p class=\"metric-label\">Embedding model</p>\n"

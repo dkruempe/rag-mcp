@@ -89,10 +89,11 @@ public class IngestJobConfiguration {
             StructureAwareChunker chunker, BlobStore blobs, SourceConfigCodec configCodec,
             org.example.kb.ingest.present.SourceAssetService assets,
             org.example.kb.ingest.present.AsciiDocPresentationRenderer presentation,
+            org.example.kb.ingest.present.PdfImageExtractor pdfImages,
             @Value("#{jobParameters['fullRescan']}") String fullRescan) {
         DocumentIngestProcessor processor = new DocumentIngestProcessor(
                 sources, documents, connectors, parsers, chunker, blobs, configCodec, assets,
-                presentation);
+                presentation, pdfImages);
         processor.setFullRescan(Boolean.parseBoolean(fullRescan));
         return processor;
     }

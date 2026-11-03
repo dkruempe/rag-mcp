@@ -25,6 +25,7 @@ import org.example.kb.ingest.parse.DocumentParser;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
 import org.example.kb.ingest.present.PdfChunkPresentationRenderer;
+import org.example.kb.ingest.present.PdfImageExtractor;
 import org.example.kb.ingest.present.SourceAssetService;
 import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.SourceConfigCodec;
@@ -53,18 +54,28 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
     private final SourceConfigCodec configCodec;
     private final SourceAssetService assets;
     private final AsciiDocPresentationRenderer presentation;
+    private final PdfImageExtractor pdfImages;
     private boolean fullRescan;
 
     public DocumentIngestProcessor(SourceRepository sources, DocumentRepository documents,
             ConnectorRegistry connectors, ParserRegistry parsers, StructureAwareChunker chunker,
             BlobStore blobs, SourceConfigCodec configCodec) {
-        this(sources, documents, connectors, parsers, chunker, blobs, configCodec, null, null);
+        this(sources, documents, connectors, parsers, chunker, blobs, configCodec, null, null,
+                null);
     }
 
     public DocumentIngestProcessor(SourceRepository sources, DocumentRepository documents,
             ConnectorRegistry connectors, ParserRegistry parsers, StructureAwareChunker chunker,
             BlobStore blobs, SourceConfigCodec configCodec, SourceAssetService assets,
             AsciiDocPresentationRenderer presentation) {
+        this(sources, documents, connectors, parsers, chunker, blobs, configCodec, assets,
+                presentation, null);
+    }
+
+    public DocumentIngestProcessor(SourceRepository sources, DocumentRepository documents,
+            ConnectorRegistry connectors, ParserRegistry parsers, StructureAwareChunker chunker,
+            BlobStore blobs, SourceConfigCodec configCodec, SourceAssetService assets,
+            AsciiDocPresentationRenderer presentation, PdfImageExtractor pdfImages) {
         this.sources = sources;
         this.documents = documents;
         this.connectors = connectors;
@@ -74,6 +85,7 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
         this.configCodec = configCodec;
         this.assets = assets;
         this.presentation = presentation;
+        this.pdfImages = pdfImages;
     }
 
     public void setFullRescan(boolean fullRescan) {
@@ -124,10 +136,27 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
             capturedAssets = List.copyOf(assetMap.values());
             chunks = addPresentation(chunks, sourceText, document.id(), assetMap);
         } else if (isPdf(raw, candidate)) {
-            chunks = addPdfPresentation(chunks);
+            chunks = addPdfPresentation(chunks, normDoc.product(), normDoc.productVersion());
+            capturedAssets = extractPdfImages(document.id(), raw.content());
         }
         return new ChangedDocument(document, contentHash, raw.mime(), rawPath, raw.etag(),
                 raw.lastModified(), normDoc, chunks, capturedAssets);
+    }
+
+    /**
+     * Figures are optional presentation data. A broken or unsupported PDF must
+     * still ingest as text, so extraction failures only skip the gallery.
+     */
+    private List<DocumentAsset> extractPdfImages(long docId, byte[] content) {
+        if (pdfImages == null) {
+            return List.of();
+        }
+        try {
+            return pdfImages.extract(docId, content);
+        } catch (Exception e) {
+            log.warn("Cannot extract PDF images for document {}: {}", docId, e.getMessage());
+            return List.of();
+        }
     }
 
     private List<ChunkDraft> addPresentation(List<ChunkDraft> chunks, String sourceText, long docId,
@@ -159,10 +188,11 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
      * preserve code indentation, tables and lists in search/reader. The
      * original page remains the home for graphics and vectors.
      */
-    private static List<ChunkDraft> addPdfPresentation(List<ChunkDraft> chunks) {
+    private static List<ChunkDraft> addPdfPresentation(List<ChunkDraft> chunks,
+            String product, String version) {
         return chunks.stream().map(chunk -> {
             try {
-                String html = PdfChunkPresentationRenderer.render(chunk);
+                String html = PdfChunkPresentationRenderer.render(chunk, product, version);
                 return html.isBlank() ? chunk : chunk.withPresentation(null, null, html);
             } catch (RuntimeException e) {
                 log.warn("Cannot render PDF presentation for chunk {}: {}", chunk.ordinal(),

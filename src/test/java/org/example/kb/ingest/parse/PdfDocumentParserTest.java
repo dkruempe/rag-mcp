@@ -9,6 +9,8 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
 import org.example.kb.domain.ChunkKind;
+import org.example.kb.domain.norm.InlineSpan;
+import org.example.kb.domain.norm.InlineSpans;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
 import org.example.kb.domain.norm.NormSection;
@@ -20,6 +22,7 @@ import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.chunk.HeadingPaths;
 import org.example.kb.ingest.chunk.StructureAwareChunker;
 import org.example.kb.config.KbProperties;
+import org.example.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -469,6 +472,32 @@ class PdfDocumentParserTest {
                 .isInstanceOf(MalformedDocumentException.class);
     }
 
+    @Test
+    void pdfSpansDoNotChangeChunkTextOrHash() throws IOException {
+        PdfDocumentParser layoutParser = new PdfDocumentParser(true);
+        NormDoc doc = layoutParser.parse(
+                new RawDocument(pdfWithStyledRuns(), "application/pdf",
+                        "https://example.test/styled.pdf"),
+                candidate("Styled PDF"),
+                SourceConfig.defaults());
+        StructureAwareChunker chunker = new StructureAwareChunker(new KbProperties());
+
+        List<ChunkDraft> styled = chunker.chunk(doc);
+        List<ChunkDraft> plain = chunker.chunk(withoutSpans(doc));
+
+        assertThat(styled).isNotEmpty();
+        assertThat(styled).extracting(ChunkDraft::text)
+                .containsExactlyElementsOf(plain.stream().map(ChunkDraft::text).toList());
+        for (int i = 0; i < styled.size(); i++) {
+            assertThat(chunkHash(styled.get(i), doc.product()))
+                    .isEqualTo(chunkHash(plain.get(i), doc.product()));
+        }
+        assertThat(styled).anySatisfy(chunk -> {
+            assertThat(chunk.spans()).anyMatch(InlineSpan::styled);
+            assertThat(InlineSpans.text(chunk.spans())).isEqualTo(chunk.text());
+        });
+    }
+
     // ------------------------------------------------------------------
     // Fixtures
     // ------------------------------------------------------------------
@@ -809,6 +838,77 @@ class PdfDocumentParserTest {
             }
             return save(document);
         }
+    }
+
+    private static byte[] pdfWithStyledRuns() throws IOException {
+        try (PDDocument document = new PDDocument()) {
+            document.getDocumentInformation().setTitle("Styled");
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                float size = 10f;
+                float y = 740f;
+                float x = 50f;
+                x = drawRun(content, Standard14Fonts.FontName.HELVETICA, size, x, y,
+                        "The bind process reads the package and validates it. ");
+                x = drawRun(content, Standard14Fonts.FontName.HELVETICA_BOLD, size, x, y,
+                        "A failed bind returns an error. ");
+                x = drawRun(content, Standard14Fonts.FontName.HELVETICA_OBLIQUE, size, x, y,
+                        "Retry after correction. ");
+                drawRun(content, Standard14Fonts.FontName.COURIER, size, x, y,
+                        "SQLCODE -917 marks the failure.");
+                drawLine(content, new PDType1Font(Standard14Fonts.FontName.HELVETICA),
+                        "This additional sentence keeps the page above the character threshold.",
+                        50, 720);
+            }
+            return save(document);
+        }
+    }
+
+    private static float drawRun(PDPageContentStream content,
+            Standard14Fonts.FontName fontName, float fontSize, float x, float y, String text)
+            throws IOException {
+        PDType1Font font = new PDType1Font(fontName);
+        content.beginText();
+        content.setFont(font, fontSize);
+        content.newLineAtOffset(x, y);
+        content.showText(text);
+        content.endText();
+        return x + font.getStringWidth(text) / 1000f * fontSize;
+    }
+
+    private static NormDoc withoutSpans(NormDoc doc) {
+        List<NormSection> sections = new ArrayList<>(doc.sections().size());
+        for (NormSection section : doc.sections()) {
+            List<NormBlock> blocks = section.blocks().stream()
+                    .map(PdfDocumentParserTest::withoutSpans)
+                    .toList();
+            sections.add(new NormSection(section.level(), section.heading(), section.anchor(),
+                    section.pageFrom(), section.pageTo(), blocks, section.blockPages(),
+                    section.blockSources()));
+        }
+        return new NormDoc(doc.externalId(), doc.uri(), doc.title(), doc.product(),
+                doc.productVersion(), doc.lang(), doc.licenseTag(), doc.mime(), sections);
+    }
+
+    private static NormBlock withoutSpans(NormBlock block) {
+        if (block instanceof NormBlock.Prose prose) {
+            return new NormBlock.Prose(prose.text());
+        }
+        if (block instanceof NormBlock.Heading heading) {
+            return new NormBlock.Heading(heading.text());
+        }
+        if (block instanceof NormBlock.CatalogEntry entry) {
+            return new NormBlock.CatalogEntry(entry.text());
+        }
+        if (block instanceof NormBlock.Code code) {
+            return new NormBlock.Code(code.text(), code.language());
+        }
+        return block;
+    }
+
+    private static String chunkHash(ChunkDraft chunk, String product) {
+        return Hashes.sha256Hex(chunk.text() + "\n" + chunk.headingPath() + "\n" + product);
     }
 
     private static void drawLine(PDPageContentStream content, PDType1Font font,

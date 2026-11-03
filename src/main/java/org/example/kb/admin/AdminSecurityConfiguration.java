@@ -15,6 +15,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 /**
  * Security for the admin UI. When admin is disabled the regular read-only UI is
@@ -25,6 +27,8 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class AdminSecurityConfiguration {
+
+    static final String LOGIN_PROCESSING_URL = "/admin/login";
 
     @Bean
     @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "false", matchIfMissing = true)
@@ -44,7 +48,9 @@ public class AdminSecurityConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
-    SecurityFilterChain adminSecurity(HttpSecurity http, KbProperties properties) throws Exception {
+    SecurityFilterChain adminSecurity(HttpSecurity http, KbProperties properties,
+            AuthenticationSuccessHandler adminLoginSuccessHandler,
+            AuthenticationFailureHandler adminLoginFailureHandler) throws Exception {
         String[] mcp = mcpPaths(properties);
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login", "/assets/**", "/actuator/health",
@@ -57,10 +63,10 @@ public class AdminSecurityConfiguration {
                 // third-party sites still cannot frame the UI.
                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .formLogin(form -> form
-                        .loginPage("/admin/login")
-                        .loginProcessingUrl("/admin/login")
-                        .defaultSuccessUrl("/admin", true)
-                        .failureUrl("/admin/login?error")
+                        .loginPage(LOGIN_PROCESSING_URL)
+                        .loginProcessingUrl(LOGIN_PROCESSING_URL)
+                        .successHandler(adminLoginSuccessHandler)
+                        .failureHandler(adminLoginFailureHandler)
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/admin/logout")
@@ -69,6 +75,43 @@ public class AdminSecurityConfiguration {
                         .deleteCookies("JSESSIONID"))
                 .csrf(csrf -> csrf.ignoringRequestMatchers(mcp));
         return http.build();
+    }
+
+    /**
+     * In-memory failed-login throttling: five failures per minute lock the
+     * remote address/username pair for fifteen minutes. The state is
+     * process-local; restarting {@code serve} clears it.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
+    LoginRateLimiter adminLoginRateLimiter() {
+        return new LoginRateLimiter();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
+    FilterRegistrationBean<AdminLoginRateLimitFilter> adminLoginRateLimitFilter(
+            LoginRateLimiter limiter) {
+        FilterRegistrationBean<AdminLoginRateLimitFilter> registration =
+                new FilterRegistrationBean<>();
+        registration.setFilter(new AdminLoginRateLimitFilter(limiter, LOGIN_PROCESSING_URL));
+        registration.addUrlPatterns(LOGIN_PROCESSING_URL);
+        // Must run before the Spring Security chain (order -100) so a locked
+        // key never reaches the password encoder.
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 5);
+        return registration;
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
+    AuthenticationSuccessHandler adminLoginSuccessHandler(LoginRateLimiter limiter) {
+        return new AdminLoginSuccessHandler(limiter);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
+    AuthenticationFailureHandler adminLoginFailureHandler(LoginRateLimiter limiter) {
+        return new AdminLoginFailureHandler(limiter);
     }
 
     /**

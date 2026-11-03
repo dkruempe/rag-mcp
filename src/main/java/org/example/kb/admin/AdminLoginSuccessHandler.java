@@ -1,0 +1,26 @@
+package org.example.kb.admin;
+
+import java.io.IOException;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+
+/** Clears the failure bucket and sends the operator to the admin overview. */
+public class AdminLoginSuccessHandler implements AuthenticationSuccessHandler {
+
+    private final LoginRateLimiter limiter;
+
+    public AdminLoginSuccessHandler(LoginRateLimiter limiter) {
+        this.limiter = limiter;
+    }
+
+    @Override
+    public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
+            Authentication authentication) throws IOException, ServletException {
+        limiter.recordSuccess(request.getRemoteAddr(), authentication.getName());
+        response.sendRedirect(request.getContextPath() + "/admin");
+    }
+}

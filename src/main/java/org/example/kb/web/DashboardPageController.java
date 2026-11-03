@@ -67,7 +67,8 @@ public class DashboardPageController {
             progressSnapshot = null;
         }
         return DashboardPageRenderer.render(snapshot.status(), snapshot.stats(),
-                snapshot.statsError(), jobs, jobsError, progressSnapshot, adminEnabled);
+                snapshot.statsError(), jobs, jobsError, progressSnapshot, adminEnabled,
+                snapshot.capturedAt(), snapshot.stale());
     }
 
     @GetMapping(value = "/api/dashboard/progress", produces = MediaType.APPLICATION_JSON_VALUE)

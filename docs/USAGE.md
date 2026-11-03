@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-01
+updated: 2026-11-02
 supersedes: []
 ---
 
@@ -68,14 +68,13 @@ Danach:
 `raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
 `application.yml` an.
 
-Eine bestehende Datenbank mit Schema v1–v4 wird beim Start automatisch und idempotent auf
-**Schema v5** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item`, die
-Answerability-Spalten in `query_log` sowie
-`chunk.source_line_start`/`source_line_end`/`presentation` und `document_asset` kommen
-additiv dazu. Chunk-Hashes und Embeddings bleiben unverändert; für die Anzeige im
-Lucene-Index danach `--kb.mode=rebuild-index` ausführen. Quellzeilen, Präsentation und
-Assets entstehen beim Parsen und benötigen für bestehende Dokumente einmalig
-`--kb.full-rescan=true`.
+Eine bestehende Datenbank mit Schema v1–v5 wird beim Start automatisch und idempotent auf
+**Schema v6** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item`, die
+Answerability-Spalten in `query_log`, `chunk.source_line_start`/`source_line_end`/
+`presentation`, `document_asset` und `metric_snapshot` kommen additiv dazu. Chunk-Hashes
+und Embeddings bleiben unverändert; für die Anzeige im Lucene-Index danach
+`--kb.mode=rebuild-index` ausführen. Quellzeilen, Präsentation und Assets entstehen beim
+Parsen und benötigen für bestehende Dokumente einmalig `--kb.full-rescan=true`.
 
 ## Docker (optional)
 
@@ -190,6 +189,9 @@ java -jar target/kb.jar --kb.mode=retry-failed --kb.source=meine-quelle
 Bei `kb.admin.enabled=true` (Docker: `KB_ADMIN_ENABLED=true`) startet derselbe
 `serve`-Prozess zusätzlich die Admin-UI unter `/admin`. Login über
 `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder `KB_ADMIN_PASSWORD_HASH`).
+Fehlversuche werden pro Remote-Adresse und Benutzername gedrosselt (5 pro Minute,
+15 Minuten Lockout); HTML-Antworten tragen eine strikte CSP ohne Inline-Styles oder
+Inline-Scripts.
 
 Die UI kann Ingestion, Full Rescan, Index-Rebuild, Backup, Retry failed,
 Preflight/Preview, Evaluationen, Quellenverwaltung und Dokument-Aktivierung
@@ -336,12 +338,16 @@ Suchtreffer und Reader zeigen dadurch:
 - Code mit erhaltener Einrückung (`<pre>`),
 - Tabellen als echte Tabelle oder als spaltenerhaltender `<pre>`-Fallback,
 - Listen als echte Listen statt als eine Textzeile,
-- Absätze und gemischte Prosa/Listen sauber getrennt.
+- Absätze und gemischte Prosa/Listen sauber getrennt,
+- **inline** fett/kursiv/monospaced aus den PDF-Fonts,
+- ein kompakter Metadatenkopf mit Heading-Pfad, Seitenbereich und Produkt/Version.
 
-Original-Layout, Grafiken und Vektoren bleiben ausschließlich im vorhandenen
-PDF-Viewer (`/document/{id}/pdf/view?page=N`). Die Präsentation ändert keinen
-Chunk-Text, Hash oder Vektor; für bestehende PDF-Dokumente ist nach diesem Update
-einmalig `--kb.full-rescan=true` nötig.
+Rastergrafiken werden beim Ingest zusätzlich als `document_asset` extrahiert und im
+Reader unter dem Chunk lazy als `<figure>` angezeigt (Seitenbereich des Chunks,
+max. 50 MB pro Dokument). Original-Layout, Vektoren und nicht extrahierbare Grafiken
+bleiben im vorhandenen PDF-Viewer (`/document/{id}/pdf/view?page=N`). Die Präsentation
+ändert keinen Chunk-Text, Hash oder Vektor; für bestehende PDF-Dokumente ist nach diesem
+Update einmalig `--kb.full-rescan=true` nötig.
 
 ### Quelltext-Viewer (AsciiDoc)
 
@@ -449,7 +455,7 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 
 | Modus | Aufruf | Verhalten |
 |---|---|---|
-| `serve` | `java -jar kb.jar` | MCP + HTTP; kein Scheduler; Admin standardmäßig aus |
+| `serve` | `java -jar kb.jar` | MCP + HTTP; Scheduler opt-in (`kb.ingest.schedule.cron`); Admin standardmäßig aus |
 | `batch` | `--kb.mode=batch --kb.source=<name>` | ein Ingestion-Lauf, Digest am Ende |
 | `rebuild-index` | `--kb.mode=rebuild-index` | Lucene aus Derby neu bauen, atomarer Swap |
 | `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | DB-Backup (Derby oder H2); Daemon gestoppt |
@@ -458,7 +464,7 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 | `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | Golden-Set gegen Live-Index messen |
 | `stdio` | `--kb.mode=stdio --kb.mcp.transport=stdio` | MCP über stdin/stdout |
 | `status` | `--kb.mode=status` | Status/Details; Exit 0/1/2 |
-| `doctor` | `--kb.mode=doctor` | Status plus Diagnosehinweise |
+| `doctor` | `--kb.mode=doctor [--kb.retention.*]` | Status, Diagnosehinweise und Retention-Bericht; read-only per Default |
 | `retry-failed` | `--kb.mode=retry-failed [--kb.source=<name>]` | `FAILED` → `PENDING` |
 | `preflight` | `--kb.mode=preflight --kb.source=<name> [--kb.limit=5]` | read-only Discovery/Fetch/Parse/Chunk |
 | `preview` | `--kb.mode=preview --kb.source=<name> [--kb.preview-chunks=3]` | Preflight plus Chunk-Vorschau |
@@ -473,6 +479,62 @@ dasselbe Datenbankverzeichnis zugreifen. Mit Derby scheitert ein zweiter Prozess
 `XSDB6`. H2 mit `AUTO_SERVER=TRUE` erlaubt zwar mehrere DB-Prozesse, aber Lucene hat
 weiterhin nur einen `IndexWriter`; der Instanz-Lock bleibt. Ausnahmen: `init`, `connect`
 und `probe` laufen vor Spring; `probe` funktioniert auch bei laufendem `serve`.
+
+### Automatische Ingestion (opt-in)
+
+`serve` kann Ingestion selbst zeitlich steuern. Der Scheduler ist standardmäßig aus und
+wird nur aktiv, wenn ein Cron gesetzt ist:
+
+```yaml
+kb:
+  ingest:
+    schedule:
+      cron: "0 0 3 * * *"          # leer = aus
+      zone: "UTC"
+      max-runtime-minutes: 120
+```
+
+Der Lauf nutzt denselben guarded Pfad wie `kb_ingest` (ein Job gleichzeitig), setzt nie
+`full-rescan=true`, bricht nach `max-runtime-minutes` ab und protokolliert
+`last_ingest_started_at`/`finished_at`/`status`/`error`/`next_run` in `status`,
+`kb_health` und `/status`. Voraussetzung ist `kb.admin.enabled=true`; sonst wird der Lauf
+als `SKIPPED` mit Begründung verbucht.
+
+## Retention und Garbage Collection
+
+`--kb.mode=doctor` meldet zusätzlich, wie viel Platz `$KB_HOME/raw` belegt und wie alt die
+ältesten `query_log`-Zeilen sind. Beide Löschpfade sind standardmäßig **Dry-Run**;
+`doctor` bleibt damit read-only, solange kein Flag explizit auf `false` gesetzt wird.
+
+| Flag | Default | Bedeutung |
+|---|---|---|
+| `--kb.retention.raw-dry-run` | `true` | `false` löscht unreferenzierte Raw-Blobs wirklich |
+| `--kb.retention.raw-grace-hours` | `24` | jüngere Blobs sind nie Löschkandidaten; `0` deaktiviert die Schonfrist |
+| `--kb.retention.query-log-dry-run` | `true` | `false` löscht alte `query_log`-Zeilen wirklich |
+| `--kb.retention.query-log-days` | `180` | Aufbewahrungsfenster; `0` deaktiviert die Query-Log-Retention |
+
+Der Raw-GC vergleicht `document.raw_path` **aller** Status (auch `DELETED`/`DISABLED`) und
+`document_asset.blob_path` mit den Dateien unter `raw/`. Er löscht nur reguläre Dateien,
+folgt keinen Symlinks und verweigert das Löschen, wenn die Dokumenttabelle leer ist. Der
+Bericht nennt `scanned`, `referenced`, `orphaned`, `grace_skipped`, `deleted` (jeweils
+Dateien und Bytes) sowie fehlende Referenzen.
+
+```bash
+# Bericht, nichts löschen (Default)
+java -jar target/kb.jar --kb.home=./data --kb.mode=doctor
+
+# Raw-GC anwenden, Query-Log weiterhin nur melden
+java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
+  --kb.retention.raw-dry-run=false
+
+# Beides anwenden, 90 Tage Query-Historie behalten
+java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
+  --kb.retention.raw-dry-run=false --kb.retention.query-log-dry-run=false \
+  --kb.retention.query-log-days=90
+```
+
+Die Query-Log-Retention löscht ganze Zeilen und schreibt keinen Ersatzverlauf. `kb_stats`
+und die Online-Perzentile beschreiben danach nur noch das aufbewahrte Fenster.
 
 ## Konfiguration
 
@@ -492,6 +554,8 @@ Die wichtigsten Werte:
 | `kb.embedding.enabled` | `true` | Vektorsuche; ohne Modelldateien automatisch aus |
 | `kb.embedding.model` | `multilingual-e5-base` | Cache-Key und Modellname |
 | `kb.embedding.dim` | `768` | muss zur ONNX-Ausgabe passen |
+| `kb.embedding.threads` / `batch-size` | `2` / `16` | effektiv hart auf ≤ 2 / ≤ 8 begrenzt; höhere Werte werden geklemmt und geloggt |
+| `kb.rerank.threads` / `batch-size` | `4` / `5` | effektiv hart auf ≤ 2 / ≤ 8 begrenzt; höhere Werte werden geklemmt und geloggt |
 | `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
 | `kb.search.heading-vector-boost` | `14.0` | IBM-only Heading-Rerank; `0` = aus |
 | `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
@@ -526,7 +590,8 @@ Weitere Betriebsdiagnose: [OPERATIONS.md](OPERATIONS.md).
 
 **Brauche ich das Embedding-Modell?**
 Nein. Ohne Modell läuft `keyword` (BM25) stabil. `hybrid` und `vector` fallen sichtbar auf
-`keyword` zurück.
+`keyword` zurück. `deep` braucht zusätzlich das Rerank-Modell; fehlt es, läuft die Anfrage
+als `hybrid` weiter (`requested_mode=deep`, `mode=hybrid`, `passage_reranked=false`).
 
 **Kann ich mehrere Quellen gleichzeitig ingestieren?**
 Ja, ohne `--kb.source` werden alle aktivierten Quellen verarbeitet. Der Digest summiert die

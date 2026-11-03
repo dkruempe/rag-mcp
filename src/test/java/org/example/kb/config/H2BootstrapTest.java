@@ -29,7 +29,7 @@ class H2BootstrapTest {
         assertThat(tableNames(dataSource)).contains(
                 "SOURCE", "DOCUMENT", "SECTION", "CHUNK", "EMBEDDING", "INDEX_STATE",
                 "QUERY_LOG", "TERM_ALIAS", "SKIPPED_ITEM", "ADMIN_JOB", "SCHEMA_VERSION",
-                "DOCUMENT_ASSET",
+                "DOCUMENT_ASSET", "METRIC_SNAPSHOT",
                 "BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_STEP_EXECUTION",
                 "BATCH_STEP_EXECUTION_CONTEXT");
@@ -88,6 +88,34 @@ class H2BootstrapTest {
             assertThat(rs.getString("query_text")).isEqualTo("legacy");
             assertThat(rs.getObject("product")).isNull();
             assertThat(rs.getObject("answerable")).isNull();
+        }
+    }
+
+    @Test
+    void migratesV5ToV6WithMetricSnapshotTable() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE metric_snapshot");
+            statement.executeUpdate("UPDATE schema_version SET version = 5");
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(tableNames(dataSource)).contains("METRIC_SNAPSHOT");
+        assertThat(schemaVersion(dataSource))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO metric_snapshot
+                        (captured_at, scope, source, metric, "value", text_value, unit,
+                         attributes)
+                    VALUES (CURRENT_TIMESTAMP, 'instance', 'kb', 'documents', 1.0, NULL,
+                            'count', NULL)
+                    """);
         }
     }
 

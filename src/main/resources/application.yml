@@ -146,7 +146,7 @@ kb:
     # Experimental A/B: embed heading_path + body instead of body only.
     heading-context: ${KB_EMBEDDING_HEADING_CONTEXT:false}
     max-tokens: 512
-    batch-size: 16
+    batch-size: 8
     # Query embedding is host-dependent; 2 threads measured a better p95 than 4
     # on the reference host (fewer ONNX thread-pool wakeups for one short query).
     threads: ${KB_EMBEDDING_THREADS:2}
@@ -164,7 +164,7 @@ kb:
     top-n: ${KB_RERANK_TOP_N:5}
     max-length: 256
     batch-size: 5
-    threads: 4
+    threads: 2
     pad-token-id: 1
   # Offline passage cascade for --kb.mode=passage-eval. Candidates bound the
   # retrieval window, max-passages-per-chunk bounds the cross-encoder inputs
@@ -190,6 +190,11 @@ kb:
     drop-boilerplate: ${KB_INGEST_DROP_BOILERPLATE:true}
     # Experimental: font/x-position PDF block extraction (headings/tables/code/lists).
     pdf-layout: ${KB_INGEST_PDF_LAYOUT:true}
+    # Opt-in in-process scheduler for serve. Empty = disabled (default).
+    schedule:
+      cron: ${KB_INGEST_SCHEDULE_CRON:}
+      zone: ${KB_INGEST_SCHEDULE_ZONE:UTC}
+      max-runtime-minutes: ${KB_INGEST_SCHEDULE_MAX_RUNTIME_MINUTES:120}
     user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
   preflight:
     # Candidate documents fetched and parsed per source (clamped to 1..100).

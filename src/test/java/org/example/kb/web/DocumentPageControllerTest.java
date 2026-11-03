@@ -15,6 +15,7 @@ import java.util.Optional;
 
 import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
+import org.example.kb.domain.DocumentAsset;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.SectionRecord;
@@ -22,6 +23,7 @@ import org.example.kb.search.DocumentService;
 import org.example.kb.search.DocumentService.ChunkFocus;
 import org.example.kb.search.DocumentService.DocumentDetail;
 import org.example.kb.search.DocumentService.SectionDetail;
+import org.example.kb.store.DocumentAssetRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -508,6 +510,57 @@ class DocumentPageControllerTest {
         assertThat(html).contains(
                 "<a class=\"source-page-link\" href=\"/document/1/source?line=42#L42\"");
         assertThat(html).contains(">Source L42-L44</a>");
+    }
+
+    @Test
+    void rendersFiguresForChunkPagesAndOmitsOtherPagesAndDuplicateBlobs() throws Exception {
+        DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
+        when(assets.findByDocId(1L)).thenReturn(List.of(
+                new DocumentAsset(1L, "pdf/page-2/image-0.png", "blob/a", "image/png", 10),
+                new DocumentAsset(1L, "pdf/page-2/image-1.png", "blob/a", "image/png", 10),
+                new DocumentAsset(1L, "pdf/page-9/image-0.png", "blob/b", "image/png", 10)));
+        MockMvc withAssets = MockMvcBuilders
+                .standaloneSetup(new DocumentPageController(documentService, assets)).build();
+        SectionRecord section = new SectionRecord(12, 1, null, 3, 3, "Figures", "figures", 2, 2);
+        ChunkRecord chunk = new ChunkRecord(104, 1, 12L, 3, "Figure text", 8, "h4",
+                ChunkKind.PROSE, 30, 32, 2, 2);
+        SectionDetail detail = new SectionDetail(section, List.of(chunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
+
+        String html = withAssets.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<div class=\"chunk-figures\">");
+        assertThat(html).contains("<figure class=\"chunk-figure\">");
+        assertThat(html).contains("loading=\"lazy\"");
+        assertThat(html).contains("src=\"/document/1/asset?path=pdf%2Fpage-2%2Fimage-0.png\"");
+        assertThat(html).contains("<figcaption>p. 2</figcaption>");
+        assertThat(html).doesNotContain("pdf%2Fpage-2%2Fimage-1.png");
+        assertThat(html).doesNotContain("pdf%2Fpage-9%2Fimage-0.png");
+        assertThat(html).doesNotContain("p. 9");
+    }
+
+    @Test
+    void unrelatedFigurePageLeavesTheChunkWithoutAGallery() throws Exception {
+        DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
+        when(assets.findByDocId(1L)).thenReturn(List.of(
+                new DocumentAsset(1L, "pdf/page-9/image-0.png", "blob/b", "image/png", 10)));
+        MockMvc withAssets = MockMvcBuilders
+                .standaloneSetup(new DocumentPageController(documentService, assets)).build();
+        SectionRecord section = new SectionRecord(12, 1, null, 3, 3, "Figures", "figures", 2, 2);
+        ChunkRecord chunk = new ChunkRecord(104, 1, 12L, 3, "No figures here", 8, "h4",
+                ChunkKind.PROSE, 30, 32, 2, 2);
+        SectionDetail detail = new SectionDetail(section, List.of(chunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
+
+        String html = withAssets.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).doesNotContain("chunk-figures");
     }
 
     @Test

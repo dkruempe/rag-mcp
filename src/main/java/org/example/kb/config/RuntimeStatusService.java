@@ -10,6 +10,7 @@ import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
+import org.example.kb.ingest.schedule.IngestScheduleState;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
@@ -42,6 +43,10 @@ public class RuntimeStatusService {
     private static final String REBUILD_AND_RETRY_HINT =
             REBUILD_HINT + " Then run --kb.mode=retry-failed for failed documents and "
                     + "unresolved skipped items.";
+    private static final String MODEL_FALLBACK_HINT =
+            "Check the ONNX model/tokenizer files and the error in $KB_HOME/logs/kb.log, then "
+                    + "restart serve. Search keeps working with keyword fallback; no rebuild is "
+                    + "required for a model failure.";
 
     private final JdbcTemplate jdbc;
     private final SearchIndex index;
@@ -51,10 +56,13 @@ public class RuntimeStatusService {
     private final SkippedItemRepository skippedItems;
     private final EmbeddingService embeddings;
     private final KbProperties properties;
+    private final OnnxSelfTestState selfTest;
+    private final IngestScheduleState ingestSchedule;
 
     public RuntimeStatusService(JdbcTemplate jdbc, SearchIndex index, IndexStateRepository indexState,
             ChunkRepository chunks, DocumentRepository documents, SkippedItemRepository skippedItems,
-            EmbeddingService embeddings, KbProperties properties) {
+            EmbeddingService embeddings, KbProperties properties, OnnxSelfTestState selfTest,
+            IngestScheduleState ingestSchedule) {
         this.jdbc = jdbc;
         this.index = index;
         this.indexState = indexState;
@@ -63,6 +71,8 @@ public class RuntimeStatusService {
         this.skippedItems = skippedItems;
         this.embeddings = embeddings;
         this.properties = properties;
+        this.selfTest = selfTest;
+        this.ingestSchedule = ingestSchedule;
     }
 
     public RuntimeStatus status() {
@@ -77,6 +87,7 @@ public class RuntimeStatusService {
     public RuntimeStatus status(boolean runAnnProbe) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("checked_at", Instant.now().toString());
+        appendScheduleDetails(details);
 
         Integer one;
         try {
@@ -145,6 +156,11 @@ public class RuntimeStatusService {
         details.put("max_document_rev", maxRev);
         details.put("indexed_at", state.updatedAt() == null ? "" : state.updatedAt().toString());
 
+        OnnxSelfTestState.Result embeddingTest = selfTest.embedding();
+        OnnxSelfTestState.Result rerankTest = selfTest.rerank();
+        details.put("embedding_self_test", embeddingTest.status());
+        details.put("rerank_self_test", rerankTest.status());
+
         long embeddedVectors = 0L;
         long coveredChunks = 0L;
         long orphanedEmbeddings = 0L;
@@ -172,7 +188,33 @@ public class RuntimeStatusService {
         details.put("embedded_coverage", coveredChunks);
         details.put("orphaned_embeddings", orphanedEmbeddings);
 
+        // Distinguish an intentionally keyword-only install (missing model, no
+        // reason, stays READY) from a model that loaded but failed its self-test
+        // (fallback, DEGRADED). Uses the same names as the MCP health contract.
+        boolean embeddingFallback = embeddingTest.failed();
+        boolean rerankFallback = rerankTest.failed();
+        if (embeddingFallback) {
+            details.put("embedding", "fallback");
+        } else if (embeddingAvailable) {
+            details.put("embedding", "ready");
+        } else if (!properties.getEmbedding().isEnabled()) {
+            details.put("embedding", "disabled");
+        } else {
+            details.put("embedding", "unavailable");
+        }
+        if (rerankFallback) {
+            details.put("rerank", "fallback");
+        }
+
         List<String> reasons = new ArrayList<>();
+        if (embeddingFallback) {
+            reasons.add("Embedding self-test failed: " + detailOr(embeddingTest)
+                    + "; vector and hybrid search fall back to keyword");
+        }
+        if (rerankFallback) {
+            reasons.add("Rerank self-test failed: " + detailOr(rerankTest)
+                    + "; hybrid search keeps its retrieval order");
+        }
         // Coverage says the vectors exist; the probe says the approximate graph
         // can still find them. Disabled by design at samples=0, so a caller that
         // does not want the cost gets the old behaviour without a reason.
@@ -235,7 +277,9 @@ public class RuntimeStatusService {
         }
         boolean rebuild = indexLag || embeddingNeedsRebuild || annRecallLow;
         String nextStep;
-        if (rebuild && attention) {
+        if (embeddingFallback || rerankFallback) {
+            nextStep = MODEL_FALLBACK_HINT;
+        } else if (rebuild && attention) {
             nextStep = REBUILD_AND_RETRY_HINT;
         } else if (rebuild) {
             nextStep = REBUILD_HINT;
@@ -259,6 +303,31 @@ public class RuntimeStatusService {
         }
     }
 
+    /**
+     * Freshness of the opt-in ingest scheduler. Always present, even when the
+     * scheduler is disabled, so {@code kb_health}, {@code status} and
+     * {@code /status} expose the same keys. Null timestamps become empty strings
+     * because {@link RuntimeStatus} copies the map with {@code Map.copyOf}.
+     */
+    private void appendScheduleDetails(Map<String, Object> details) {
+        IngestScheduleState.Snapshot schedule =
+                ingestSchedule == null ? null : ingestSchedule.snapshot();
+        details.put("ingest_schedule_enabled", schedule != null && schedule.enabled());
+        details.put("ingest_schedule_cron", schedule == null ? "" : schedule.cron());
+        details.put("last_ingest_started_at",
+                instant(schedule == null ? null : schedule.lastStartedAt()));
+        details.put("last_ingest_finished_at",
+                instant(schedule == null ? null : schedule.lastFinishedAt()));
+        details.put("last_ingest_status", schedule == null
+                ? IngestScheduleState.Status.NEVER_RUN.name() : schedule.lastStatus().name());
+        details.put("last_ingest_error", schedule == null ? "" : schedule.lastError());
+        details.put("next_run", instant(schedule == null ? null : schedule.nextRun()));
+    }
+
+    private static String instant(Instant value) {
+        return value == null ? "" : value.toString();
+    }
+
     /** Covered chunks divided by active chunks, rounded to four decimals (0..1). */
     /** Covered chunks per distinct vector; 1.0 when there is nothing to dedupe. */
     static double dedupFactor(long coveredChunks, long embeddedVectors) {
@@ -278,5 +347,9 @@ public class RuntimeStatusService {
 
     private static String message(Exception e) {
         return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }
+
+    private static String detailOr(OnnxSelfTestState.Result result) {
+        return result.detail().isBlank() ? result.status() : result.detail();
     }
 }

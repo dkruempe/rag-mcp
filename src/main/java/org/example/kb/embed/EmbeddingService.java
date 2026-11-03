@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.LongAdder;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.OnnxSelfTestState;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.store.EmbeddingRepository;
 import org.example.kb.util.Hashes;
@@ -33,6 +34,9 @@ public class EmbeddingService {
     /** Matches {@code kb.search.query-cache-size}; 0 disables the cache. */
     static final int DEFAULT_QUERY_CACHE_SIZE = 256;
 
+    /** Fixed short query used by the startup self-test. */
+    static final String SELF_TEST_TEXT = "kb embedding self-test";
+
     private static final Logger log = LoggerFactory.getLogger(EmbeddingService.class);
 
     private final EmbeddingModel model;
@@ -43,6 +47,12 @@ public class EmbeddingService {
     private final LongAdder queryCacheHits = new LongAdder();
     private final LongAdder queryCacheMisses = new LongAdder();
     private volatile boolean queryFailureLogged;
+    /**
+     * Set after a failed startup self-test. Vector and hybrid search then fall
+     * back to keyword for the lifetime of the process instead of retrying a
+     * model that already failed to load or infer.
+     */
+    private volatile boolean inferenceDisabled;
 
     public EmbeddingService(EmbeddingModel model, EmbeddingRepository repository) {
         this(model, repository, false, DEFAULT_QUERY_CACHE_SIZE);
@@ -76,7 +86,54 @@ public class EmbeddingService {
     }
 
     public boolean available() {
-        return model.available();
+        return !inferenceDisabled && model.available();
+    }
+
+    /**
+     * Startup self-test: embeds one fixed short text through the real model.
+     *
+     * <p>Missing model files stay a deliberate keyword-only install and are
+     * reported as {@code skipped}. A model that is present but fails to load or
+     * infer disables vector use for this process, logs a warning and lets health
+     * report the fallback; startup itself is not aborted. A native SIGSEGV
+     * cannot be caught here, which is why the configuration is also clamped.</p>
+     */
+    public OnnxSelfTestState.Result selfTest() {
+        if (!available()) {
+            return OnnxSelfTestState.Result.skipped("embedding model unavailable");
+        }
+        long start = System.nanoTime();
+        try {
+            float[] vector = model.embedQuery(SELF_TEST_TEXT);
+            int expected = model.dimension();
+            if (vector == null || vector.length != expected) {
+                throw new IllegalStateException("self-test vector length "
+                        + (vector == null ? "null" : vector.length) + " != " + expected);
+            }
+            for (float value : vector) {
+                if (!Float.isFinite(value)) {
+                    throw new IllegalStateException("self-test vector contains non-finite values");
+                }
+            }
+            long ms = elapsedMillis(start);
+            log.info("Embedding self-test passed in {} ms (dim={})", ms, expected);
+            return OnnxSelfTestState.Result.passed(ms);
+        } catch (RuntimeException | LinkageError e) {
+            inferenceDisabled = true;
+            long ms = elapsedMillis(start);
+            String detail = message(e);
+            log.warn("Embedding self-test failed; vector/hybrid search falls back to keyword: {}",
+                    detail, e);
+            return OnnxSelfTestState.Result.failed(detail, ms);
+        }
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000L;
+    }
+
+    private static String message(Throwable e) {
+        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
     }
 
     public String modelId() {

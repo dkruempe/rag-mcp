@@ -160,6 +160,19 @@ public class AdminIngestService {
                 commitCount, readSkipCount, writeSkipCount, filterCount, failedCount);
     }
 
+    /**
+     * True when an ingest execution is currently running. This also covers
+     * launches that did not come through {@code AdminJobService}, for example a
+     * direct MCP {@code kb_ingest} call, so the scheduler can skip instead of
+     * colliding with them.
+     */
+    public boolean isRunning() {
+        if (!isEnabled()) {
+            return false;
+        }
+        return !jobExplorer.findRunningJobExecutions(ingestJob.getName()).isEmpty();
+    }
+
     /** Newest execution of the newest ingest job instance. */
     private JobExecution latestExecution() {
         List<JobInstance> instances = jobExplorer.getJobInstances(ingestJob.getName(), 0, 1);

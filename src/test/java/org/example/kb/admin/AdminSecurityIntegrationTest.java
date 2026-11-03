@@ -54,8 +54,33 @@ class AdminSecurityIntegrationTest {
     void loginPageIsPublic() throws Exception {
         mvc.perform(get("/admin/login"))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+                                + "script-src 'self'; object-src 'none'; base-uri 'self'; "
+                                + "frame-ancestors 'self'; form-action 'self'"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Sign in")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("_csrf")));
+    }
+
+    @Test
+    void htmlPagesCarryTheStrictCsp() throws Exception {
+        mvc.perform(get("/search"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Security-Policy",
+                        org.hamcrest.Matchers.containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy",
+                        org.hamcrest.Matchers.not(
+                                org.hamcrest.Matchers.containsString("unsafe-inline"))));
+    }
+
+    @Test
+    void staticAssetsDoNotCarryACsp() throws Exception {
+        mvc.perform(get("/assets/app.js"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Content-Security-Policy"));
+        mvc.perform(get("/assets/icon-180.png"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Content-Security-Policy"));
     }
 
     @Test

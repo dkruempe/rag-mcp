@@ -161,14 +161,15 @@ nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby
 | `document` | Eine logische Seite/ein Handbuch, Content-Hash, `rev`, Status |
 | `section` | Heading-Hierarchie, `heading_path`, Seitenbereich |
 | `chunk` | Sucheinheit mit Text, normalisiertem Zeilenbereich, Seitenbereich (`page_from`/`page_to`), optionalem Originalzeilenbereich (`source_line_start`/`source_line_end`), vorgerendertem Anzeige-HTML (`presentation`), Typ und Hash |
-| `document_asset` | Lokal erfasste Bilder textbasierter Quellen (`doc_id`, `logical_path`, `blob_path` im `raw/`-BlobStore, `mime`, `size`); der logische Pfad ist nur ein Lookup-Schlüssel |
+| `document_asset` | Lokal erfasste Bilder textbasierter Quellen und extrahierte PDF-Rastergrafiken (`doc_id`, `logical_path`, `blob_path` im `raw/`-BlobStore, `mime`, `size`); der logische Pfad ist nur ein Lookup-Schlüssel |
 | `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
 | `index_state` | Kopplung Derby ↔ Lucene |
 | `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz sowie Answerability-Entscheidung (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) |
 | `term_alias` | Glossar Deutsch → Englisch |
 | `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
 | `admin_job` | Web-getriggerte Admin-Jobs, Status, Fortschritt und Historie |
-| `schema_version` | Schema-Version (aktuell 5), idempotente v1→v5-Migration mit Backfill, additiven `query_log`-Spalten und v5-Quellzeilen/`presentation`/`document_asset`, Fail-fast nur bei neuerer Version |
+| `metric_snapshot` | Persistierte Status-/Metrikwerte (`source`, `scope`, `metric`, `value`, `text_value`, `attributes`); Dashboard/Status lesen den letzten Lauf, künftige Quellen (JUnit, HomeAssistant) schreiben dasselbe Modell |
+| `schema_version` | Schema-Version (aktuell 6), idempotente v1→v6-Migration mit Backfill, additiven `query_log`-Spalten, v5-Quellzeilen/`presentation`/`document_asset` und v6-`metric_snapshot`, Fail-fast nur bei neuerer Version |
 
 Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 
@@ -225,8 +226,11 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   `/document/{docId}/asset?path=<logicalPath>`; der Pfad ist nur ein Lookup-Schlüssel in
   `document_asset` und wird nie direkt im Dateisystem aufgelöst.
   Suche und Reader rendern `chunk.presentation`, wenn es gesetzt ist. AsciiDoc liefert
-  die Quelltext-Präsentation, PDF-Chunks eine aus `kind` und Text erzeugte Struktur
-  (Code, Tabellen, Listen, Absätze); Grafiken bleiben im seitenweisen PDF-Viewer.
+  die Quelltext-Präsentation, PDF-Chunks eine aus `kind`, Text und optionalen
+  Inline-Spans erzeugte Struktur (Code, Tabellen, Listen, Absätze, bold/italic/
+  monospaced, Metadatenkopf). Rastergrafiken aus PDFs werden als `document_asset`
+  extrahiert und lazy unter dem Chunk angezeigt; Original-Layout und Vektoren bleiben
+  im seitenweisen PDF-Viewer.
   Zeilen ohne Präsentation (ältere Daten/Index) rendert derselbe gemeinsame
   `ChunkBodyRenderer` als Fallback; der Snippet-Pfad bleibt für nicht darstellbare
   Treffer. `GET /assets/app.css`

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-10-31
+updated: 2026-11-02
 supersedes: []
 ---
 
@@ -27,7 +27,8 @@ Code; das Zielbild steht in [PLAN.md](../PLAN.md) §11. Alle Pfade beziehen sich
 - **Daemon stoppen vor** `batch`, `backup`, `rebuild-index` und `retry-failed`. `serve`
   ist der einzige langlaufende Modus. Ausnahmen: Laufzeit-Ingestion über `kb_ingest`
   und Online-Backup über `/admin/backups` laufen im selben `serve`-JVM.
-- **Kein Scheduler im Prozess.** Zeitpläne laufen extern (z. B. systemd-Timer), solange
+- **Scheduler opt-in.** `kb.ingest.schedule.cron` aktiviert einen In-JVM-Lauf (Default
+  leer/aus); alternativ laufen Zeitpläne extern (z. B. systemd-Timer), solange
   `serve` gestoppt ist; alternativ `kb_ingest` im laufenden Dienst.
 - Nach jedem Restore oder Upgrade: `rebuild-index`, dann `status` bzw. `doctor`.
 
@@ -41,6 +42,8 @@ $KB_HOME/
 ├── raw/            optionale Original-Blobs (Re-Parsing ohne erneuten Download)
 ├── logs/kb.log     Anwendungslog, rollierend
 ├── logs/derby.log  Derby-Diagnose
+├── logs/hs_err_pid*.log  nativer JVM-Crash (ONNX/libonnxruntime)
+├── logs/java_pid*.hprof  Heapdump bei OutOfMemoryError
 ├── backup/         Default für Backup-Ziele
 ├── models/         ONNX-Modell und Tokenizer
 └── instance.json   PID/Mode des laufenden Prozesses (nur bei `serve`/`stdio`)
@@ -51,6 +54,15 @@ $KB_HOME/
   JSON-RPC-rein; Logs gehen immer nach `stderr` und in die Datei.
 - Unter systemd landen `stderr`/`stdout` zusätzlich im Journal
   (`journalctl -u kb -f`).
+- Für host-native Läufe empfiehlt sich derselbe Crash-Schutz wie im Container:
+  `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log -XX:+HeapDumpOnOutOfMemoryError
+  -XX:HeapDumpPath=$KB_HOME/logs`. Ein nativer `SIGSEGV` ist aus Java nicht
+  abfangbar; die Datei ist die einzige Diagnose.
+- ONNX ist hart begrenzt: `threads` ≤ 2, `batch-size` ≤ 8. Höhere Konfigurationen
+  werden geklemmt und als WARN geloggt. Der Startup-Selbsttest embedded einen festen
+  Satz; bei Fehler bleibt der Dienst oben, Suche fällt auf Keyword zurück und
+  `kb_health` meldet `embedding: fallback` mit `DEGRADED`. Ein fehlendes Modell
+  bleibt dagegen der bewusste Keyword-only-Betrieb (`embedding: unavailable`, `READY`).
 - Health: `curl -fsS http://127.0.0.1:8080/actuator/health` (nur `serve`).
   `DEGRADED` bedeutet Index-Drift; `DOWN` bedeutet Datenbank (Derby/H2) oder Lucene nicht
   erreichbar. Die Details enthalten `index_lag`, `reasons`, `derby`, `documents`, `chunks`,
@@ -97,10 +109,24 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
   Exit-Codes: `0` = READY, `1` = DEGRADED, `2` = DOWN/Fehler.
 
 `/status` und `/dashboard` teilen sich einen **10-Sekunden-Snapshot** derselben
-Status-/Statistikwerte. Ein Klick wiederholt die teuren Derby-Abfragen daher nicht;
-die Seite zeigt weiterhin `checked_at` aus dem Snapshot. Der GUI-Snapshot überspringt
+Status-/Statistikwerte. Nach Ablauf liest die GUI zuerst den letzten persistierten
+`metric_snapshot`-Lauf (`source=kb`, `scope=instance`, max. 120 s alt) und berechnet
+nur dann live neu; der neue Lauf wird geschrieben. Ein Lauf älter als 30 s wird als
+`STALE` markiert. Ein Klick wiederholt die teuren Derby-Abfragen daher nicht; die
+Seite zeigt weiterhin `checked_at` aus dem Snapshot. Der GUI-Snapshot überspringt
 den ANN-Probe (`ann_recall: not_checked`); `/actuator/health`, `doctor`, `status` und
-`kb_health` messen ihn unverändert.
+`kb_health` messen ihn unverändert. Die Tabelle `metric_snapshot` ist bewusst
+quellenagnostisch: JUnit- oder HomeAssistant-Adapter schreiben `source`/`scope`/
+`metric` und brauchen kein Schema-Upgrade.
+
+### Web-Security
+
+Alle HTML-Antworten tragen `Content-Security-Policy` ohne `unsafe-inline` für Styles
+oder Scripts, `frame-ancestors 'self'` (der PDF-Seiten-Iframe bleibt same-origin),
+`Referrer-Policy: same-origin` und `X-Content-Type-Options: nosniff`. Der Admin-Login
+drosselt Fehlversuche pro Remote-Adresse und Benutzername (5/Minute, 15 Minuten
+Lockout, HTTP 429 mit `Retry-After`). Bei Nicht-Loopback-Bind und leerem
+`KB_MCP_TOKEN` protokolliert der Start eine Warnung.
 
 ### ANN-Self-Recall (seit 2026-10)
 
@@ -349,11 +375,48 @@ Der Rebuild liest Chunks und gecachte Embeddings aus der Datenbank (Derby oder H
 tauscht das Lucene-Verzeichnis atomar. Ohne verfügbares Modell wird ohne Vektoren
 indiziert; Keyword-Suche bleibt vollständig, Hybrid fällt auf Keyword zurück.
 
+## Ingest-Scheduler (opt-in)
+
+Ohne `kb.ingest.schedule.cron` gibt es keinen Scheduler. Ist ein Cron gesetzt, startet
+`serve` denselben guarded Ingest-Job wie `kb_ingest`: ein Job gleichzeitig, kein
+`full-rescan`, Abbruch nach `kb.ingest.schedule.max-runtime-minutes` (Default 120).
+Freshness und Fehler stehen als `last_ingest_*`/`next_run` in `status`, `kb_health`,
+`/actuator/health` und `/status`. Voraussetzung ist `kb.admin.enabled=true`; fehlt es,
+wird der Lauf als `SKIPPED` verbucht. Alternative: externer Timer plus
+`--kb.mode=batch` (dann muss `serve` für den Lauf gestoppt werden).
+
+## Retention und Garbage Collection
+
+Raw-Blobs sind content-addressed und werden beim Re-Ingest nicht überschrieben; ohne GC
+wächst `$KB_HOME/raw` monoton. `doctor` berechnet deshalb den Referenzabgleich gegen
+`document.raw_path` (alle Status) und `document_asset.blob_path` und meldet zusätzlich
+`query_log`-Alter und -Umfang. Standard ist Dry-Run:
+
+```bash
+# Bericht (read-only)
+java -jar target/kb.jar --kb.home=./data --kb.mode=doctor
+
+# Raw-GC anwenden
+java -jar target/kb.jar --kb.home=./data --kb.mode=doctor --kb.retention.raw-dry-run=false
+
+# Query-Log-Retention anwenden (Default-Fenster 180 Tage)
+java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
+  --kb.retention.query-log-dry-run=false --kb.retention.query-log-days=180
+```
+
+Sicherheitsregeln: Blobs innerhalb der Schonfrist (`raw-grace-hours`, Default 24) werden
+nie gelöscht; `DELETED`/`DISABLED`-Dokumente halten ihre Blobs für einen Restore; bei
+leerer Dokumenttabelle wird das Löschen verweigert. `query-log-days=0` deaktiviert die
+Retention. Nach dem Löschen beschreiben `kb_stats` und die Online-Perzentile nur noch das
+aufbewahrte Fenster. Details und Flags: [USAGE.md](USAGE.md#retention-und-garbage-collection).
+
 ## Schema-Upgrade
 
-`schema_version` steht auf **2**. Die v1→v2-Migration läuft beim Start automatisch, additiv
-und idempotent: Sie ergänzt `chunk.page_from`/`page_to` und füllt sie aus
-`section.page_from/page_to` zurück. Ein allgemeines Migrationswerkzeug für künftige
+`schema_version` steht auf **6**. Die Migrationen v1→v6 laufen beim Start automatisch,
+additiv und idempotent: Sie ergänzen `chunk.page_from`/`page_to`, `admin_job`,
+`skipped_item`, die `query_log`-Answerability-Spalten, `chunk.source_line_*`/
+`presentation`, `document_asset` und `metric_snapshot` und füllen Seitenbereiche nach.
+Ein allgemeines Migrationswerkzeug für künftige
 Versionen fehlt weiterhin; `DatabaseBootstrap` bricht **fail-fast** ab, wenn die gespeicherte
 Version neuer als das Binary ist.
 

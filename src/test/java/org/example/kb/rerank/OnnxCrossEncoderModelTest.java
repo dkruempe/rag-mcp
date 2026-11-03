@@ -17,6 +17,21 @@ import org.junit.jupiter.api.Test;
 class OnnxCrossEncoderModelTest {
 
     @Test
+    void clampsUnsafeThreadAndBatchSettingsWithoutLoadingTheModel() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setModelPath("/nonexistent/kb-rerank-test.onnx");
+        properties.getRerank().setTokenizerPath("/nonexistent/kb-rerank-test.json");
+        properties.getRerank().setThreads(8);
+        properties.getRerank().setBatchSize(32);
+
+        try (OnnxCrossEncoderModel model = new OnnxCrossEncoderModel(properties)) {
+            assertThat(model.effectiveThreads()).isEqualTo(2);
+            assertThat(model.effectiveBatchSize()).isEqualTo(8);
+            assertThat(model.available()).isFalse();
+        }
+    }
+
+    @Test
     void availabilityDoesNotDependOnTheRerankFeatureFlag() {
         Path modelPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.onnx");
         Path tokenizerPath = Path.of("data/models/mmarco-mMiniLMv2-L12-H384-v1.tokenizer.json");

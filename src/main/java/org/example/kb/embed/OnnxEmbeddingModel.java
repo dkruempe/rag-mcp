@@ -20,6 +20,7 @@ import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 import jakarta.annotation.PreDestroy;
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.OnnxGuardrails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -37,10 +38,15 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
 
     private static final Logger log = LoggerFactory.getLogger(OnnxEmbeddingModel.class);
 
+    /** Fixed short text that validates a freshly loaded session. */
+    static final String LOAD_SELF_TEST_TEXT = "kb onnx load self-test";
+
     private final KbProperties.Embedding config;
     private final Path modelPath;
     private final Path tokenizerPath;
     private final int dim;
+    private final int threads;
+    private final int batchSize;
 
     private volatile boolean initialized;
     private volatile boolean failed;
@@ -53,6 +59,20 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
         this.modelPath = Path.of(config.getModelPath()).toAbsolutePath().normalize();
         this.tokenizerPath = Path.of(config.getTokenizerPath()).toAbsolutePath().normalize();
         this.dim = Math.max(1, config.getDim());
+        // Clamp where the session is created; the properties stay untouched.
+        this.threads = OnnxGuardrails.clampThreads(config.getThreads(), "kb.embedding.threads");
+        this.batchSize = OnnxGuardrails.clampBatchSize(config.getBatchSize(),
+                "kb.embedding.batch-size");
+    }
+
+    /** Effective intra-op thread count after the hard guardrail. */
+    int effectiveThreads() {
+        return threads;
+    }
+
+    /** Effective inference batch size after the hard guardrail. */
+    int effectiveBatchSize() {
+        return batchSize;
     }
 
     @Override
@@ -109,7 +129,6 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
         }
 
         List<float[]> result = new ArrayList<>(texts.size());
-        int batchSize = Math.max(1, config.getBatchSize());
         for (int start = 0; start < encodings.size(); start += batchSize) {
             int end = Math.min(encodings.size(), start + batchSize);
             result.addAll(embedBatch(encodings.subList(start, end)));
@@ -222,7 +241,7 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
         }
         try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-            options.setIntraOpNumThreads(Math.max(1, config.getThreads()));
+            options.setIntraOpNumThreads(threads);
             options.setInterOpNumThreads(1);
             session = environment().createSession(modelPath.toString(), options);
             tokenizer = HuggingFaceTokenizer.builder()
@@ -236,10 +255,13 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
                     .filter(name -> name.contains("last_hidden_state"))
                     .findFirst()
                     .orElseGet(() -> session.getOutputNames().iterator().next());
+            // Validate the session with one short inference. A mismatched dimension
+            // or a broken model fails here, during warmup, instead of mid-ingest.
+            embedBatch(List.of(tokenizer.encode(config.getQueryPrefix() + LOAD_SELF_TEST_TEXT)));
             initialized = true;
-            log.info("Embedding model '{}' loaded from {} (dim={}, output={})",
-                    config.getModel(), modelPath, dim, outputName);
-        } catch (IOException | OrtException | RuntimeException e) {
+            log.info("Embedding model '{}' loaded from {} (dim={}, output={}, threads={}, batch={})",
+                    config.getModel(), modelPath, dim, outputName, threads, batchSize);
+        } catch (IOException | OrtException | RuntimeException | LinkageError e) {
             failed = true;
             initialized = true;
             close();

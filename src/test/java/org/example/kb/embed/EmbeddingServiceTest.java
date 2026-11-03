@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
+import org.example.kb.config.OnnxSelfTestState;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.store.EmbeddingRepository;
 import org.example.kb.util.Hashes;
@@ -151,6 +152,44 @@ class EmbeddingServiceTest {
         verify(repository, never()).deleteOrphans("fake#heading");
     }
 
+    @Test
+    void selfTestPassesForAFiniteVectorWithTheConfiguredDimension() {
+        EmbeddingService service = new EmbeddingService(new FakeModel(List.of()),
+                mock(EmbeddingRepository.class));
+
+        OnnxSelfTestState.Result result = service.selfTest();
+
+        assertThat(result.status()).isEqualTo(OnnxSelfTestState.PASSED);
+        assertThat(service.available()).isTrue();
+    }
+
+    @Test
+    void failedSelfTestDisablesVectorUseAndFallsBackToKeyword() {
+        FakeModel model = new FakeModel(List.of());
+        model.queryFails = true;
+        EmbeddingService service = new EmbeddingService(model, mock(EmbeddingRepository.class));
+
+        OnnxSelfTestState.Result result = service.selfTest();
+
+        assertThat(result.status()).isEqualTo(OnnxSelfTestState.FAILED);
+        assertThat(result.detail()).contains("onnx session failed");
+        assertThat(service.available()).isFalse();
+        assertThat(service.queryVector("db2 lock table")).isEmpty();
+        assertThat(service.coverage().vectors()).isZero();
+    }
+
+    @Test
+    void selfTestIsSkippedWhenTheModelIsUnavailable() {
+        FakeModel model = new FakeModel(List.of());
+        model.available = false;
+        EmbeddingService service = new EmbeddingService(model, mock(EmbeddingRepository.class));
+
+        OnnxSelfTestState.Result result = service.selfTest();
+
+        assertThat(result.status()).isEqualTo(OnnxSelfTestState.SKIPPED);
+        assertThat(model.queryCalls).isZero();
+    }
+
     private static IndexedChunk chunk(long id, String hash) {
         return new IndexedChunk(id, hash, 1L, "uri", "title", "heading", "body", "product", "1.0",
                 "GIT_REPO", "APACHE2", "en", 0, 1, 2, null);
@@ -160,7 +199,9 @@ class EmbeddingServiceTest {
         private final List<float[]> passages;
         private boolean available = true;
         private boolean capture;
+        private boolean queryFails;
         private int passageCalls;
+        private int queryCalls;
         private List<String> lastTexts = List.of();
 
         private FakeModel(List<float[]> passages) {
@@ -184,6 +225,10 @@ class EmbeddingServiceTest {
 
         @Override
         public float[] embedQuery(String text) {
+            queryCalls++;
+            if (queryFails) {
+                throw new IllegalStateException("onnx session failed");
+            }
             return A;
         }
 

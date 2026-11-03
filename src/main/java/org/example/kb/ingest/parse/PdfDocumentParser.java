@@ -8,6 +8,8 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.example.kb.domain.norm.NormBlock;
 import org.example.kb.domain.norm.NormDoc;
 import org.example.kb.domain.norm.NormSection;
+import org.example.kb.domain.norm.InlineSpan;
+import org.example.kb.domain.norm.InlineSpans;
 import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.MalformedDocumentException;
 import org.example.kb.ingest.RawDocument;
@@ -234,16 +236,30 @@ public class PdfDocumentParser implements DocumentParser {
             return null;
         }
         return switch (block.kind()) {
-            case CODE -> new NormBlock.Code(text, "text");
+            case CODE -> new NormBlock.Code(text, "text", block.spans());
             case TABLE -> new NormBlock.Table(text);
             case LIST -> new NormBlock.ListItems(text.lines()
                     .map(line -> line.replaceFirst("^\\s*-\\s*", ""))
                     .filter(line -> !line.isBlank())
                     .toList());
-            case HEADING -> new NormBlock.Heading(TextNormalizer.normalizeProse(text));
-            case CATALOG_ENTRY -> new NormBlock.CatalogEntry(TextNormalizer.normalizeProse(text));
-            case CAPTION, PROSE -> new NormBlock.Prose(TextNormalizer.normalizeProse(text));
+            case HEADING -> new NormBlock.Heading(TextNormalizer.normalizeProse(text),
+                    presentationSpans(block.spans(), TextNormalizer.normalizeProse(text)));
+            case CATALOG_ENTRY -> new NormBlock.CatalogEntry(
+                    TextNormalizer.normalizeProse(text),
+                    presentationSpans(block.spans(),
+                            TextNormalizer.normalizeProse(text)));
+            case CAPTION, PROSE -> new NormBlock.Prose(
+                    TextNormalizer.normalizeProse(text),
+                    presentationSpans(block.spans(),
+                            TextNormalizer.normalizeProse(text)));
         };
+    }
+
+    private static List<InlineSpan> presentationSpans(List<InlineSpan> spans, String text) {
+        if (spans == null || spans.isEmpty()) {
+            return List.of();
+        }
+        return InlineSpans.verified(spans, text);
     }
 
     private List<List<NormBlock>> pageBlocks(List<List<String>> pageLines) {

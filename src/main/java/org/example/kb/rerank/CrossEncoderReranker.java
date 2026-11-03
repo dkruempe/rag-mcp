@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.OnnxSelfTestState;
 import org.example.kb.domain.SearchHit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,9 +24,14 @@ public class CrossEncoderReranker {
 
     private static final Logger log = LoggerFactory.getLogger(CrossEncoderReranker.class);
 
+    static final String SELF_TEST_QUERY = "kb rerank self-test";
+    static final String SELF_TEST_PASSAGE = "LOCK TABLE acquires an exclusive table lock.";
+
     private final CrossEncoderModel model;
     private final KbProperties.Rerank config;
     private volatile boolean failureLogged;
+    /** Set after a failed self-test: keep retrieval order for this process. */
+    private volatile boolean disabled;
 
     public CrossEncoderReranker(CrossEncoderModel model, KbProperties properties) {
         this.model = model;
@@ -33,7 +39,7 @@ public class CrossEncoderReranker {
     }
 
     public boolean available() {
-        return config.isEnabled() && model.available();
+        return !disabled && config.isEnabled() && model.available();
     }
 
     /**
@@ -45,15 +51,37 @@ public class CrossEncoderReranker {
         return isRerankProduct(product) && available();
     }
 
-    public void warmUp() {
+    /**
+     * Startup self-test: scores one fixed short pair through the real model.
+     * A failure disables reranking for this process and is reported by health;
+     * retrieval order is kept and startup is not aborted. Native crashes are
+     * outside Java's control and are covered by the guardrails and crash logs.
+     */
+    public OnnxSelfTestState.Result warmUp() {
         if (!available()) {
-            return;
+            return OnnxSelfTestState.Result.skipped("rerank disabled or model unavailable");
         }
+        long start = System.nanoTime();
         try {
-            model.score("warmup", List.of("warmup passage"));
-        } catch (RuntimeException e) {
-            log.warn("Rerank warmup failed: {}", e.getMessage());
+            double[] scores = model.score(SELF_TEST_QUERY, List.of(SELF_TEST_PASSAGE));
+            if (scores.length != 1 || !Double.isFinite(scores[0])) {
+                throw new IllegalStateException("self-test returned "
+                        + java.util.Arrays.toString(scores));
+            }
+            long ms = elapsedMillis(start);
+            log.info("Rerank self-test passed in {} ms", ms);
+            return OnnxSelfTestState.Result.passed(ms);
+        } catch (RuntimeException | LinkageError e) {
+            disabled = true;
+            long ms = elapsedMillis(start);
+            String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            log.warn("Rerank self-test failed; keeping retrieval order: {}", detail, e);
+            return OnnxSelfTestState.Result.failed(detail, ms);
         }
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000L;
     }
 
     /**

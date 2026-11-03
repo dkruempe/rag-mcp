@@ -222,7 +222,7 @@ public class AsciiDocPresentationRenderer {
                 int depth = Math.max(1, Math.min(6,
                         item.group(1).length() / 2 + item.group(2).length()));
                 String marker = item.group(2).substring(0, 1);
-                html.append("<div class=\"source-list-item\" style=\"--source-depth:")
+                html.append("<div class=\"source-list-item\" data-source-depth=\"")
                         .append(depth).append("\"><span class=\"source-list-marker\">")
                         .append(escape(marker)).append("</span><span>")
                         .append(inline(item.group(3))).append("</span></div>\n");

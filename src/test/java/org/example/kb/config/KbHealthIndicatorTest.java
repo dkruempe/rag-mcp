@@ -12,6 +12,7 @@ import org.example.kb.domain.DocumentStatus;
 import org.example.kb.domain.IndexState;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.SearchIndex;
+import org.example.kb.ingest.schedule.IngestScheduleState;
 import org.example.kb.store.ChunkRepository;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.IndexStateRepository;
@@ -37,7 +38,7 @@ class KbHealthIndicatorTest {
     void setUp() throws Exception {
         healthIndicator = new KbHealthIndicator(new RuntimeStatusService(
                 jdbc, index, indexState, chunks, documents, skippedItems, embeddings,
-                new KbProperties()));
+                new KbProperties(), new OnnxSelfTestState(), new IngestScheduleState()));
         when(index.annSelfRecall(anyInt())).thenReturn(SearchIndex.AnnRecall.DISABLED);
     }
 

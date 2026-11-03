@@ -28,7 +28,79 @@ public record EvalReport(
         long termChecked,
         long termMatched,
         List<CategoryMetrics> categories,
-        List<QuestionResult> results) {
+        List<QuestionResult> results,
+        CorpusFingerprint corpus) {
+
+    /**
+     * Corpus and build identity of a report. Numbers are additive to the report
+     * contract: reports written before this field existed deserialize with
+     * {@code corpus == null}.
+     *
+     * @param documents       all documents known to Derby (every status)
+     * @param chunks          ACTIVE chunks in Derby, the unit the eval resolves
+     * @param sections        stored sections (0 when the repository has none)
+     * @param indexedChunks   chunk count recorded in {@code index_state}
+     * @param derbyRev        Derby revision watermark the index caught up to
+     * @param indexGeneration Lucene generation recorded in {@code index_state}
+     * @param indexUpdatedAt  ISO timestamp of the last index-state write, nullable
+     * @param schemaVersion   schema version shipped by this binary
+     * @param appVersion      manifest implementation version, nullable
+     * @param commit          abbreviated git commit from {@code git.properties}, nullable
+     * @param embeddingModel  configured embedding model
+     * @param rerankModel     configured cross-encoder, null when rerank is disabled
+     * @param rerankProducts  products the cross-encoder applies to
+     */
+    public record CorpusFingerprint(
+            long documents,
+            long chunks,
+            long sections,
+            long indexedChunks,
+            long derbyRev,
+            long indexGeneration,
+            String indexUpdatedAt,
+            int schemaVersion,
+            String appVersion,
+            String commit,
+            String embeddingModel,
+            String rerankModel,
+            List<String> rerankProducts) {
+
+        public CorpusFingerprint {
+            rerankProducts = rerankProducts == null ? List.of() : List.copyOf(rerankProducts);
+        }
+    }
+
+    /**
+     * Compatibility constructor for callers and tests that predate the
+     * fingerprint. Serialized JSON stays valid; only {@code corpus} is null.
+     */
+    public EvalReport(
+            String generatedAt,
+            String evalFile,
+            int topK,
+            String mode,
+            boolean ignoreProduct,
+            int totalQuestions,
+            int validQuestions,
+            int invalidQuestions,
+            double recallAtK,
+            double mrrAtK,
+            double strictRecallAtK,
+            double strictMrrAtK,
+            long p50LatencyMs,
+            long p95LatencyMs,
+            long warmupMs,
+            long citationChecked,
+            long citationResolvable,
+            long termChecked,
+            long termMatched,
+            List<CategoryMetrics> categories,
+            List<QuestionResult> results) {
+        this(generatedAt, evalFile, topK, mode, ignoreProduct, totalQuestions, validQuestions,
+                invalidQuestions, recallAtK, mrrAtK, strictRecallAtK, strictMrrAtK, p50LatencyMs,
+                p95LatencyMs, warmupMs, citationChecked, citationResolvable, termChecked,
+                termMatched, categories, results, null);
+    }
 
     public enum Status {
         HIT,
@@ -77,7 +149,36 @@ public record EvalReport(
                 .append('\n');
         out.append("- Questions: ").append(totalQuestions)
                 .append(" (valid ").append(validQuestions)
-                .append(", invalid ").append(invalidQuestions).append(")\n\n");
+                .append(", invalid ").append(invalidQuestions).append(")\n");
+
+        if (corpus != null) {
+            out.append("- Corpus: ").append(corpus.documents()).append(" documents, ")
+                    .append(corpus.chunks()).append(" chunks, ")
+                    .append(corpus.sections()).append(" sections\n");
+            out.append("- Index: generation ").append(corpus.indexGeneration())
+                    .append(", watermark ").append(corpus.derbyRev())
+                    .append(", indexed chunks ").append(corpus.indexedChunks());
+            if (corpus.indexUpdatedAt() != null && !corpus.indexUpdatedAt().isBlank()) {
+                out.append(", updated ").append(corpus.indexUpdatedAt());
+            }
+            out.append('\n');
+            out.append("- Schema: v").append(corpus.schemaVersion())
+                    .append(", app ").append(fingerprintValue(corpus.appVersion()))
+                    .append(", commit ").append(fingerprintValue(corpus.commit()))
+                    .append('\n');
+            out.append("- Models: embedding ").append(fingerprintValue(corpus.embeddingModel()))
+                    .append(", rerank ");
+            if (corpus.rerankModel() == null) {
+                out.append("disabled");
+            } else {
+                out.append(fingerprintValue(corpus.rerankModel()));
+                if (!corpus.rerankProducts().isEmpty()) {
+                    out.append(" (").append(String.join(", ", corpus.rerankProducts())).append(')');
+                }
+            }
+            out.append('\n');
+        }
+        out.append('\n');
 
         out.append("## Summary\n\n");
         out.append("| Metric | Value |\n|---|---|\n");
@@ -148,6 +249,10 @@ public record EvalReport(
                     .append(" |\n");
         }
         return out.toString();
+    }
+
+    private static String fingerprintValue(String value) {
+        return value == null || value.isBlank() ? "unknown" : value;
     }
 
     private static String decimal(double value) {
