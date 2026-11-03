@@ -1333,9 +1333,11 @@ gemeinsame Lauf ergab **1302 Tests, 0 Fehler, 16 Skips**. `mvn package` baut
 
 **Full-Rescan 2026-11-03:** 205 aktive Dokumente, 205 geändert, 0 fehlgeschlagen,
 35 837 Chunks; 35 635 Chunks mit `presentation`, 2 068 mit `<strong>`, 1 182 mit `<em>`,
-778 PDF-Assets in `document_asset`. Einzelne IBM-PDFs enthalten defekte LZW-Bilder;
-PDFBox meldet dafür `Premature EOF`, der Extraktor überspringt sie, der Batch bleibt
-grün. Die erwartete Warnung ist seit `logback-spring.xml` auf `ERROR` gedämpft.
+778 PDF-Assets in `document_asset`. Einzelne IBM-PDFs enthalten LZW-Bilder ohne
+sauberes EOD-Ende; PDFBox meldet dafür `Premature EOF`, dekodiert aber weiter. Ein
+Scan über 24 IBM-PDFs fand 186 LZW-Bilder, alle 186 mit erfolgreichem `getImage()`,
+0 harte Dekodierfehler. Die erwartete Warnung ist seit `logback-spring.xml` auf `ERROR`
+gedämpft; übersprungen wird dadurch kein Bild.
 
 **Regeln für jede Welle:** eigener Worktree, keine Commits ohne Freigabe, `mvn` über
 `flock /tmp/opencode/kb-mvn.lock`, ONNX-Threads 2/Batch 8, `scripts/check-docs.sh` bei

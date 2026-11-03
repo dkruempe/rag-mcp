@@ -121,12 +121,12 @@ quellenagnostisch: JUnit- oder HomeAssistant-Adapter schreiben `source`/`scope`/
 
 ### Erwartete PDFBox-Warnungen
 
-Einige IBM-PDFs enthalten fehlerhafte LZW-komprimierte Bilder. PDFBox meldet dafür
-`Premature EOF in LZW stream` mit Stacktrace, bevor der Bild-Extraktor das betroffene
-Bild überspringt. Der Batch läuft weiter; die Seite bleibt über den PDF-Viewer
-erreichbar. Der Logger `org.apache.pdfbox.filter.LZWFilter` steht deshalb auf `ERROR`,
-damit dieser erwartete Fall die Betriebslogs nicht flutet. Echte PDFBox-Fehler bleiben
-sichtbar.
+Einige IBM-PDFs enthalten LZW-komprimierte Bilder ohne sauberes EOD-Ende. PDFBox meldet
+dafür `Premature EOF in LZW stream` mit Stacktrace, liefert danach aber ein teilweise
+dekodiertes Bild; der Extraktor speichert es, solange die Dekodierung nicht hart
+fehlschlägt. Der Batch läuft weiter. Der Logger
+`org.apache.pdfbox.filter.LZWFilter` steht deshalb auf `ERROR`, damit dieser erwartete
+Fall die Betriebslogs nicht flutet. Echte PDFBox-Fehler bleiben sichtbar.
 
 ### Web-Security
 

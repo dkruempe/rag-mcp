@@ -124,8 +124,9 @@ The Docker entrypoint writes `hs_err_pid*.log` and heap dumps to `$KB_HOME/logs`
   `X-Frame-Options: SAMEORIGIN`; do not restore `DENY`.
 - `PdfPageService` caches 32 rendered pages and page counts; first access to a page still
   parses the full PDF with PDFBox.
-- Malformed LZW images in IBM PDFs are skipped by the image extractor; PDFBox's
-  `LZWFilter` WARN/stack for that expected case is suppressed in `logback-spring.xml`.
+- Malformed LZW images in IBM PDFs make PDFBox log a `WARN`/EOF stack, but PDFBox
+  still returns a partially decoded image and the extractor keeps it. The expected
+  warning is suppressed in `logback-spring.xml`; only hard decode failures are skipped.
 - PDF chunks get a pre-rendered `chunk.presentation` at ingest via
   `PdfChunkPresentationRenderer` and the shared `ChunkBodyRenderer`: code keeps
   indentation, tables keep columns, lists become real lists, and prose keeps paragraphs.
