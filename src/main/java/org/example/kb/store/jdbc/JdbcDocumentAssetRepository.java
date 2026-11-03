@@ -17,7 +17,8 @@ public class JdbcDocumentAssetRepository implements DocumentAssetRepository {
             rs.getString("logical_path"),
             rs.getString("blob_path"),
             rs.getString("mime"),
-            rs.getLong("size"));
+            rs.getLong("size"),
+            rs.getString("description"));
 
     private final JdbcClient jdbc;
 
@@ -35,14 +36,16 @@ public class JdbcDocumentAssetRepository implements DocumentAssetRepository {
         }
         for (DocumentAsset asset : assets) {
             jdbc.sql("""
-                    INSERT INTO document_asset (doc_id, logical_path, blob_path, mime, size)
-                    VALUES (:docId, :logicalPath, :blobPath, :mime, :size)
+                    INSERT INTO document_asset
+                        (doc_id, logical_path, blob_path, mime, size, description)
+                    VALUES (:docId, :logicalPath, :blobPath, :mime, :size, :description)
                     """)
                     .param("docId", docId)
                     .param("logicalPath", asset.logicalPath())
                     .param("blobPath", asset.blobPath())
                     .param("mime", asset.mime())
                     .param("size", asset.size())
+                    .param("description", asset.description())
                     .update();
         }
     }
@@ -57,7 +60,7 @@ public class JdbcDocumentAssetRepository implements DocumentAssetRepository {
     @Override
     public Optional<DocumentAsset> find(long docId, String logicalPath) {
         return jdbc.sql("""
-                SELECT doc_id, logical_path, blob_path, mime, size
+                SELECT doc_id, logical_path, blob_path, mime, size, description
                 FROM document_asset
                 WHERE doc_id = :docId AND logical_path = :logicalPath
                 """)
@@ -70,7 +73,7 @@ public class JdbcDocumentAssetRepository implements DocumentAssetRepository {
     @Override
     public List<DocumentAsset> findByDocId(long docId) {
         return jdbc.sql("""
-                SELECT doc_id, logical_path, blob_path, mime, size
+                SELECT doc_id, logical_path, blob_path, mime, size, description
                 FROM document_asset
                 WHERE doc_id = :docId
                 ORDER BY logical_path

@@ -55,7 +55,7 @@ mvn -B -ntp -DskipTests package     # jar only
   `--kb.retention.*-dry-run=false` flag is set.
 - The ingest scheduler is opt-in via `kb.ingest.schedule.cron` (empty = off). It never sets
   `full-rescan=true` and skips while another admin/ingest job is active.
-- Schema version is 6; `metric_snapshot` stores persisted dashboard/status values.
+- Schema version is 7; `metric_snapshot` stores persisted dashboard/status values.
   Do not add per-source tables for JUnit/HomeAssistant; use `source`/`scope`/`metric`
   rows.
 - `KbApplication` handles `init`, `connect`, `probe`, and `apply-import` before Spring.
@@ -130,6 +130,9 @@ The Docker entrypoint writes `hs_err_pid*.log` and heap dumps to `$KB_HOME/logs`
 - Malformed LZW images in IBM PDFs make PDFBox log a `WARN`/EOF stack, but PDFBox
   still returns a partially decoded image and the extractor keeps it. The expected
   warning is suppressed in `logback-spring.xml`; only hard decode failures are skipped.
+- JPX/JPEG2000 images need `jai-imageio-jpeg2000` on the classpath. Without it PDFBox
+  logs `Cannot read JPEG2000 image` and omits the raster from page renders and image
+  assets; vector paths and text are unaffected.
 - PDF chunks get a pre-rendered `chunk.presentation` at ingest via
   `PdfChunkPresentationRenderer` and the shared `ChunkBodyRenderer`: code keeps
   indentation, tables keep columns, lists become real lists, and prose keeps paragraphs.

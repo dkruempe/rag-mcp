@@ -5,12 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -267,9 +265,9 @@ public final class DocumentPageRenderer {
             List<SectionDetail> outline, List<SectionDetail> bodies, Integer selectedSection,
             int maxTokens, Long selectedChunkId, ChunkRecord standaloneChunk,
             List<DocumentAsset> assets) {
-        Set<Integer> claimedDiagramPages = new LinkedHashSet<>();
+        Map<String, Long> diagramOwners = diagramOwners(bodies, standaloneChunk, assets);
         if (standaloneChunk != null) {
-            appendStandaloneChunk(html, document, standaloneChunk, assets, claimedDiagramPages);
+            appendStandaloneChunk(html, document, standaloneChunk, assets, diagramOwners);
         }
         if (standaloneChunk != null && bodies.isEmpty()) {
             return;
@@ -301,7 +299,7 @@ public final class DocumentPageRenderer {
                 continue;
             }
             appendSection(html, document, outline, detail, maxTokens, selectedChunkId, assets,
-                    claimedDiagramPages);
+                    diagramOwners);
             renderedAny = true;
         }
         if (!renderedAny && standaloneChunk == null) {
@@ -314,7 +312,7 @@ public final class DocumentPageRenderer {
 
     /** Sectionless cited chunks get their own card so the passage stays visible. */
     private static void appendStandaloneChunk(StringBuilder html, DocumentRecord document,
-            ChunkRecord chunk, List<DocumentAsset> assets, Set<Integer> claimedDiagramPages) {
+            ChunkRecord chunk, List<DocumentAsset> assets, Map<String, Long> diagramOwners) {
         html.append("<article class=\"card section-card standalone-chunk\" ")
                 .append("aria-labelledby=\"cited-passage-title\">\n")
                 .append("<header class=\"section-header\">\n<div>\n")
@@ -327,14 +325,14 @@ public final class DocumentPageRenderer {
             html.append(" &middot; ").append(escapeLower(chunk.kind().name()));
         }
         html.append("</p>\n");
-        appendChunk(html, document, chunk, chunk.id(), assets, claimedDiagramPages);
+        appendChunk(html, document, chunk, chunk.id(), assets, diagramOwners);
         html.append("</article>\n");
     }
 
     private static void appendSection(StringBuilder html, DocumentRecord document,
             List<SectionDetail> outline, SectionDetail detail, int maxTokens,
             Long selectedChunkId, List<DocumentAsset> assets,
-            Set<Integer> claimedDiagramPages) {
+            Map<String, Long> diagramOwners) {
         SectionRecord section = detail.section();
         String heading = blankTo(section.headingPath(), "(untitled section)");
         html.append("<article class=\"card section-card\" aria-labelledby=\"section-")
@@ -373,7 +371,7 @@ public final class DocumentPageRenderer {
             List<ChunkRecord> chunks = new ArrayList<>(detail.chunks());
             chunks.sort(Comparator.comparingInt(ChunkRecord::ordinal));
             for (ChunkRecord chunk : chunks) {
-                appendChunk(html, document, chunk, selectedChunkId, assets, claimedDiagramPages);
+                appendChunk(html, document, chunk, selectedChunkId, assets, diagramOwners);
             }
         }
 
@@ -382,8 +380,7 @@ public final class DocumentPageRenderer {
     }
 
     private static void appendChunk(StringBuilder html, DocumentRecord document, ChunkRecord chunk,
-            Long selectedChunkId, List<DocumentAsset> assets,
-            Set<Integer> claimedDiagramPages) {
+            Long selectedChunkId, List<DocumentAsset> assets, Map<String, Long> diagramOwners) {
         String anchor = anchor(chunk);
         String citation = citation(chunk);
         boolean cited = selectedChunkId != null && selectedChunkId == chunk.id();
@@ -421,54 +418,162 @@ public final class DocumentPageRenderer {
                     .append("</a>\n");
         }
         html.append("</div>\n");
-        appendChunkBody(html, chunk);
-        appendChunkDiagrams(html, document, chunk, assets, claimedDiagramPages);
+        StringBuilder body = new StringBuilder();
+        appendChunkBody(body, chunk);
+        String diagrams = chunkDiagramsHtml(document, chunk, assets, diagramOwners);
+        if (!diagrams.isEmpty()) {
+            insertAfterSyntaxBlock(body, diagrams);
+        }
+        html.append(body);
         appendChunkFigures(html, document, chunk, assets);
         html.append("</div>\n");
     }
 
     /**
-     * Inline, lazy diagrams detected on the chunk's pages. They sit directly
-     * under the chunk body because a diagram illustrates that passage; when no
-     * diagram asset exists the chunk renders exactly as before. A page is
-     * rendered once per document so adjacent chunks that share a page do not
-     * repeat the same figures.
+     * Inline, lazy diagrams that belong to this chunk. Diagram text stored at
+     * ingest picks the owning chunk; a diagram is placed directly after the
+     * syntax block it illustrates and only rendered once per document.
      */
-    private static void appendChunkDiagrams(StringBuilder html, DocumentRecord document,
-            ChunkRecord chunk, List<DocumentAsset> assets,
-            Set<Integer> claimedDiagramPages) {
+    private static String chunkDiagramsHtml(DocumentRecord document, ChunkRecord chunk,
+            List<DocumentAsset> assets, Map<String, Long> diagramOwners) {
         List<DocumentAsset> diagrams = diagrams(chunk, assets);
         if (diagrams.isEmpty()) {
-            return;
+            return "";
         }
-        Set<Integer> pages = new LinkedHashSet<>();
+        StringBuilder result = new StringBuilder();
+        result.append("<div class=\"chunk-diagrams\">\n");
+        boolean any = false;
         for (DocumentAsset diagram : diagrams) {
-            pages.add(page(diagram.logicalPath()));
-        }
-        pages.removeAll(claimedDiagramPages);
-        if (pages.isEmpty()) {
-            return;
-        }
-        claimedDiagramPages.addAll(pages);
-        List<DocumentAsset> visible = new ArrayList<>(diagrams.size());
-        for (DocumentAsset diagram : diagrams) {
-            if (pages.contains(page(diagram.logicalPath()))) {
-                visible.add(diagram);
+            Long owner = diagramOwners.get(diagram.logicalPath());
+            if (owner == null || owner != chunk.id()) {
+                continue;
             }
-        }
-        html.append("<div class=\"chunk-diagrams\">\n");
-        for (DocumentAsset diagram : visible) {
+            any = true;
             int page = page(diagram.logicalPath());
             String src = "/document/" + document.id() + "/asset?path="
                     + URLEncoder.encode(diagram.logicalPath(), StandardCharsets.UTF_8);
-            html.append("<figure class=\"diagram-figure\"><img src=\"")
+            result.append("<figure class=\"diagram-figure\"><img src=\"")
                     .append(PageChrome.escape(src))
                     .append("\" alt=\"Diagram from page ").append(page)
                     .append("\" loading=\"lazy\" decoding=\"async\">")
                     .append("<figcaption>p. ").append(page)
                     .append("</figcaption></figure>\n");
         }
-        html.append("</div>\n");
+        if (!any) {
+            return "";
+        }
+        result.append("</div>\n");
+        return result.toString();
+    }
+
+    /** Keeps the diagram next to the format text, not at the chunk tail. */
+    private static void insertAfterSyntaxBlock(StringBuilder body, String diagrams) {
+        String marker = "<pre class=\"code-block syntax-block\">";
+        int start = body.indexOf(marker);
+        if (start < 0) {
+            body.append(diagrams);
+            return;
+        }
+        int end = body.indexOf("</pre>", start);
+        if (end < 0) {
+            body.append(diagrams);
+            return;
+        }
+        body.insert(end + "</pre>".length(), "\n" + diagrams);
+    }
+
+    /** Minimum share of diagram text lines that must match a chunk. */
+    static final double MIN_DIAGRAM_TEXT_SCORE = 0.5;
+
+    /**
+     * Assigns each stored diagram to the chunk whose text contains its token
+     * lines. Page ranges alone are too coarse: a page can hold the end of one
+     * statement and the start of the next. A diagram whose text does not match
+     * any rendered chunk is skipped instead of being shown under the wrong
+     * passage; diagrams without text metadata (old rows) fall back to the first
+     * chunk that covers their page.
+     */
+    private static Map<String, Long> diagramOwners(List<SectionDetail> bodies,
+            ChunkRecord standaloneChunk, List<DocumentAsset> assets) {
+        if (assets == null || assets.isEmpty()) {
+            return Map.of();
+        }
+        List<ChunkRecord> chunks = new ArrayList<>();
+        if (standaloneChunk != null) {
+            chunks.add(standaloneChunk);
+        }
+        for (SectionDetail detail : bodies) {
+            List<ChunkRecord> sectionChunks = new ArrayList<>(detail.chunks());
+            sectionChunks.sort(Comparator.comparingInt(ChunkRecord::ordinal));
+            chunks.addAll(sectionChunks);
+        }
+        if (chunks.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Long> owners = new LinkedHashMap<>();
+        for (DocumentAsset asset : assets) {
+            if (asset.logicalPath() == null
+                    || !PDF_DIAGRAM_PATH.matcher(asset.logicalPath()).matches()) {
+                continue;
+            }
+            int page = page(asset.logicalPath());
+            ChunkRecord best = null;
+            double bestScore = -1;
+            for (ChunkRecord chunk : chunks) {
+                if (!coversPage(chunk, page)) {
+                    continue;
+                }
+                double score = diagramScore(asset.description(), chunk.text());
+                if (score > bestScore) {
+                    best = chunk;
+                    bestScore = score;
+                }
+            }
+            if (best != null && (asset.description() == null
+                    || asset.description().isBlank()
+                    || bestScore >= MIN_DIAGRAM_TEXT_SCORE)) {
+                owners.put(asset.logicalPath(), best.id());
+            }
+        }
+        return owners;
+    }
+
+    private static boolean coversPage(ChunkRecord chunk, int page) {
+        if (page < 1 || chunk.pageFrom() == null) {
+            return false;
+        }
+        int from = Math.max(1, chunk.pageFrom());
+        int to = chunk.pageTo() == null ? from : Math.max(from, chunk.pageTo());
+        return page >= from && page <= to;
+    }
+
+    /** Share of significant diagram lines found in the chunk text. */
+    private static double diagramScore(String description, String chunkText) {
+        if (description == null || description.isBlank()
+                || chunkText == null || chunkText.isBlank()) {
+            return 0;
+        }
+        String text = normalizeText(chunkText);
+        int significant = 0;
+        int matched = 0;
+        for (String line : description.split("\n")) {
+            String normalized = normalizeText(line);
+            if (normalized.length() < 3 || "format".equals(normalized)) {
+                continue;
+            }
+            significant++;
+            if (text.contains(normalized)) {
+                matched++;
+            }
+        }
+        return significant == 0 ? 0 : (double) matched / significant;
+    }
+
+    private static String normalizeText(String value) {
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", " ")
+                .strip()
+                .replaceAll("\\s+", " ");
     }
 
     private static List<DocumentAsset> diagrams(ChunkRecord chunk, List<DocumentAsset> assets) {

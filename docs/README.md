@@ -89,7 +89,7 @@ Ordners aus erreichbar.
 
 - Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs und
   IBM-PDF-Handbücher.
-- Persistenz: Derby ist Default (Schema v6); H2 2.3.232 ist optional über `KB_DB_URL`,
+- Persistenz: Derby ist Default (Schema v7); H2 2.3.232 ist optional über `KB_DB_URL`,
   ohne automatische Derby→H2-Migration.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
   Produktanker; Cross-Encoder standardmäßig nur für `spring-batch` aktiv; für IBM aus.

@@ -81,6 +81,7 @@ CREATE TABLE document_asset (
   blob_path     VARCHAR(1000) NOT NULL,
   mime          VARCHAR(100) NOT NULL,
   size          BIGINT NOT NULL,
+  description   VARCHAR(4000),
   CONSTRAINT pk_document_asset PRIMARY KEY (doc_id, logical_path)
 );
 

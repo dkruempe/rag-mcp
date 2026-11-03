@@ -761,3 +761,23 @@ KB_HOME=./data java -jar target/kb.jar \
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
 ```
+
+## JPX/JPEG2000-Rasterbilder (2026-11-03)
+
+`zos_basics.pdf` (Doc 111) enthält **162 JPX-Bilder** auf 66 Seiten. Ohne
+ImageIO-Plugin wirft `PDImageXObject.getImage()` eine
+`MissingImageReaderException`; `PdfImageExtractor` überspringt das Bild, und
+`PDFRenderer` lässt es in Seiten- und Diagramm-Rastern weg. PDFBox loggt dann
+`Cannot read JPEG2000 image` (beim Full-Rescan 470 Wiederholungen).
+
+Fix: `com.github.jai-imageio:jai-imageio-jpeg2000:1.4.0` (JJ2000/BSD) als
+Runtime-Dependency. PDFBox nutzt den Plugin automatisch; keine Änderung an
+`PdfImageExtractor` oder `RasterDiagramRenderer` nötig.
+
+Verifikation:
+
+- `JpxImageSupportTest` erzeugt ein JPX-Bild, bettet es als `JPXDecode`-XObject
+  in ein PDF ein und prüft sowohl `PdfImageExtractor` als auch `PDFRenderer`
+  auf rote und blaue Bildpixel.
+- Nach Full-Rescan: Doc 111 hat zusätzliche `pdf/page-*`-Assets, das
+  Rescan-Log enthält keine JPX-Decode-Errors, `doctor` bleibt exit 0.

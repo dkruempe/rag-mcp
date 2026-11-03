@@ -22,6 +22,7 @@ Archivieren in die Referenzdocs, offene Reste in den Backlog von
 | [plans/2026-10-26-admin-ui.md](plans/2026-10-26-admin-ui.md) | Admin-UI Phase 0–3 umgesetzt; optionale Punkte → Backlog |
 | [plans/2026-11-02-usability-ascii-structure.md](plans/2026-11-02-usability-ascii-structure.md) | AsciiDoc-Quellzeilen, vorgerenderte Chunk-Präsentation, Bild-Assets und Quelltext-Viewer umgesetzt; Schema v5 |
 | [plans/2026-11-02-ibm-pdf-structure.md](plans/2026-11-02-ibm-pdf-structure.md) | Strukturierte PDF-Chunk-Präsentation für IBM-Handbücher; Grafiken bleiben im PDF-Viewer |
+| [plans/2026-11-03-jpx-jpeg2000.md](plans/2026-11-03-jpx-jpeg2000.md) | JPX-Decoding, Schema v7-Diagrammtexte und korrekte Chunk-Zuordnung; 0 JPX-Errors |
 
 ## Reviews
 

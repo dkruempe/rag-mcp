@@ -24,6 +24,7 @@
         <h2.version>2.3.232</h2.version>
         <mcp.version>2.1.0</mcp.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <jai-imageio.version>1.4.0</jai-imageio.version>
         <jsoup.version>1.23.2</jsoup.version>
         <jgit.version>7.8.0.202609011348-r</jgit.version>
         <commonmark.version>0.31.0</commonmark.version>
@@ -118,6 +119,12 @@
                     <artifactId>commons-logging</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <dependency>
+            <!-- PDFBox decodes JPX/JPEG2000 through the ImageIO plugin. -->
+            <groupId>com.github.jai-imageio</groupId>
+            <artifactId>jai-imageio-jpeg2000</artifactId>
+            <version>${jai-imageio.version}</version>
         </dependency>
         <dependency>
             <groupId>org.jsoup</groupId>

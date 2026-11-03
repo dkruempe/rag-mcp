@@ -30,7 +30,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 6;
+    public static final int CURRENT_SCHEMA_VERSION = 7;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -108,6 +108,7 @@ public class DatabaseBootstrap implements InitializingBean {
         ensureQueryLogColumns(connection);
         ensureSourcePresentationColumns(connection);
         ensureDocumentAssetTable(connection);
+        ensureDocumentAssetDescription(connection);
         ensureMetricSnapshotTable(connection);
 
         if (recorded == null) {
@@ -120,7 +121,7 @@ public class DatabaseBootstrap implements InitializingBean {
 
         if (recorded < CURRENT_SCHEMA_VERSION) {
             migrateToV2(connection);
-            insertSchemaVersion(connection, "source locators and presentation");
+            insertSchemaVersion(connection, "source locators, presentation and diagram text");
             log.info("Schema migrated from version {} to {}", recorded, CURRENT_SCHEMA_VERSION);
         }
     }
@@ -298,6 +299,14 @@ public class DatabaseBootstrap implements InitializingBean {
                     )
                     """);
         }
+    }
+
+    /** Additive v7 column: diagram token text for chunk association. */
+    private void ensureDocumentAssetDescription(Connection connection) throws SQLException {
+        if (!tableExists(connection, "DOCUMENT_ASSET")) {
+            return;
+        }
+        addColumnIfMissing(connection, "DOCUMENT_ASSET", "DESCRIPTION", "VARCHAR(4000)");
     }
 
     /**

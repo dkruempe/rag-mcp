@@ -421,10 +421,11 @@ aufbewahrte Fenster. Details und Flags: [USAGE.md](USAGE.md#retention-und-garbag
 
 ## Schema-Upgrade
 
-`schema_version` steht auf **6**. Die Migrationen v1→v6 laufen beim Start automatisch,
+`schema_version` steht auf **7**. Die Migrationen v1→v7 laufen beim Start automatisch,
 additiv und idempotent: Sie ergänzen `chunk.page_from`/`page_to`, `admin_job`,
 `skipped_item`, die `query_log`-Answerability-Spalten, `chunk.source_line_*`/
-`presentation`, `document_asset` und `metric_snapshot` und füllen Seitenbereiche nach.
+`presentation`, `document_asset` inklusive `description` für Diagrammtexte und
+`metric_snapshot` und füllen Seitenbereiche nach.
 Ein allgemeines Migrationswerkzeug für künftige
 Versionen fehlt weiterhin; `DatabaseBootstrap` bricht **fail-fast** ab, wenn die gespeicherte
 Version neuer als das Binary ist.

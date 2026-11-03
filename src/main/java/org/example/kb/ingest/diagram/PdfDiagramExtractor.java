@@ -45,6 +45,9 @@ public class PdfDiagramExtractor {
 
     static final String LOGICAL_PREFIX = "pdf/diagram/page-";
 
+    /** Matches {@code document_asset.description}; long screenshots get cut. */
+    static final int MAX_DESCRIPTION_LENGTH = 4000;
+
     private final BlobStore blobs;
     private final VectorDiagramDetector detector;
     private final RasterDiagramRenderer renderer;
@@ -134,12 +137,20 @@ public class PdfDiagramExtractor {
                     }
                     String logicalPath = logicalPath(pageNumber, diagram.ordinal());
                     assets.add(new DocumentAsset(docId, logicalPath, blobPath, "image/png",
-                            png.length));
+                            png.length, description(diagram)));
                     acceptedOnPage++;
                 }
             }
             return List.copyOf(assets);
         }
+    }
+
+    /** Token lines are matching hints only; they never exceed the DB column. */
+    static String description(VectorDiagram diagram) {
+        String text = String.join("\n", diagram.textLines());
+        return text.length() <= MAX_DESCRIPTION_LENGTH
+                ? text
+                : text.substring(0, MAX_DESCRIPTION_LENGTH);
     }
 
     /** Logical path for a diagram raster, shared with the reader. */

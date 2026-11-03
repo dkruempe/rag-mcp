@@ -572,16 +572,21 @@ class DocumentPageControllerTest {
     }
 
     @Test
-    void rendersAPageDiagramOnlyOnceAcrossAdjacentChunks() throws Exception {
+    void assignsDiagramTextToTheOwningChunkAndPlacesItAfterTheSyntaxBlock() throws Exception {
         DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
         when(assets.findByDocId(1L)).thenReturn(List.of(
-                new DocumentAsset(1L, "pdf/diagram/page-2/0.png", "blob/diag", "image/png", 10)));
+                new DocumentAsset(1L, "pdf/diagram/page-2/0.png", "blob/diag", "image/png", 10,
+                        "Format\nCONTINUE")));
         MockMvc withAssets = MockMvcBuilders
                 .standaloneSetup(new DocumentPageController(documentService, assets)).build();
         SectionRecord section = new SectionRecord(12, 1, null, 3, 3, "Figures", "figures", 2, 2);
-        ChunkRecord first = new ChunkRecord(105, 1, 12L, 3, "First text", 8, "h4",
-                ChunkKind.PROSE, 30, 32, 1, 2);
-        ChunkRecord second = new ChunkRecord(106, 1, 12L, 4, "Second text", 8, "h4",
+        ChunkRecord first = new ChunkRecord(105, 1, 12L, 3,
+                "The COMPUTE statement assigns a value.", 8, "h4",
+                ChunkKind.PROSE, 30, 32, 2, 2, null, null,
+                "<pre class=\"code-block syntax-block\"><code>COMPUTE</code></pre>"
+                        + "<p>After the format.</p>");
+        ChunkRecord second = new ChunkRecord(106, 1, 12L, 4,
+                "The CONTINUE statement is a no operation statement. CONTINUE", 8, "h4",
                 ChunkKind.PROSE, 33, 35, 2, 2);
         SectionDetail detail = new SectionDetail(section, List.of(first, second));
         when(documentService.get(eq(1L), isNull(), eq(2000)))
@@ -592,9 +597,64 @@ class DocumentPageControllerTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         assertThat(html).containsOnlyOnce("<div class=\"chunk-diagrams\">");
-        assertThat(html).containsOnlyOnce("<figure class=\"diagram-figure\">");
-        assertThat(html).containsOnlyOnce(
-                "src=\"/document/1/asset?path=pdf%2Fdiagram%2Fpage-2%2F0.png\"");
+        String firstChunk = html.substring(html.indexOf("data-chunk-id=\"105\""),
+                html.indexOf("data-chunk-id=\"106\""));
+        String secondChunk = html.substring(html.indexOf("data-chunk-id=\"106\""));
+        assertThat(firstChunk).doesNotContain("diagram-figure");
+        assertThat(secondChunk).contains("diagram-figure");
+    }
+
+    @Test
+    void hidesADiagramWhoseChunkIsNotRendered() throws Exception {
+        DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
+        when(assets.findByDocId(1L)).thenReturn(List.of(
+                new DocumentAsset(1L, "pdf/diagram/page-2/1.png", "blob/diag", "image/png", 10,
+                        "Format\nCONTINUE")));
+        MockMvc withAssets = MockMvcBuilders
+                .standaloneSetup(new DocumentPageController(documentService, assets)).build();
+        SectionRecord section = new SectionRecord(12, 1, null, 3, 3, "Figures", "figures", 2, 2);
+        ChunkRecord compute = new ChunkRecord(105, 1, 12L, 3,
+                "The COMPUTE statement assigns a value.", 8, "h4",
+                ChunkKind.PROSE, 30, 32, 2, 2);
+        SectionDetail detail = new SectionDetail(section, List.of(compute));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
+
+        String html = withAssets.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).doesNotContain("chunk-diagrams");
+    }
+
+    @Test
+    void insertsTheDiagramAfterTheSyntaxBlock() throws Exception {
+        DocumentAssetRepository assets = mock(DocumentAssetRepository.class);
+        when(assets.findByDocId(1L)).thenReturn(List.of(
+                new DocumentAsset(1L, "pdf/diagram/page-2/0.png", "blob/diag", "image/png", 10,
+                        "COMPUTE")));
+        MockMvc withAssets = MockMvcBuilders
+                .standaloneSetup(new DocumentPageController(documentService, assets)).build();
+        SectionRecord section = new SectionRecord(12, 1, null, 3, 3, "Figures", "figures", 2, 2);
+        ChunkRecord chunk = new ChunkRecord(105, 1, 12L, 3,
+                "The COMPUTE statement assigns a value. COMPUTE", 8, "h4",
+                ChunkKind.PROSE, 30, 32, 2, 2, null, null,
+                "<pre class=\"code-block syntax-block\"><code>COMPUTE</code></pre>"
+                        + "<p>After the format.</p>");
+        SectionDetail detail = new SectionDetail(section, List.of(chunk));
+        when(documentService.get(eq(1L), isNull(), eq(2000)))
+                .thenReturn(Optional.of(new DocumentDetail(pdfDocument(), List.of(detail))));
+
+        String html = withAssets.perform(get("/document/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        int syntaxEnd = html.indexOf("</pre>");
+        int diagram = html.indexOf("<div class=\"chunk-diagrams\">");
+        int afterFormat = html.indexOf("<p>After the format.</p>");
+        assertThat(syntaxEnd).isGreaterThanOrEqualTo(0);
+        assertThat(diagram).isGreaterThan(syntaxEnd);
+        assertThat(diagram).isLessThan(afterFormat);
     }
 
     @Test

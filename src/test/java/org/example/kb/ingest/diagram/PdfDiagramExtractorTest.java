@@ -73,6 +73,38 @@ class PdfDiagramExtractorTest {
         assertThat(blobs.stored).hasSize(12);
     }
 
+    @Test
+    void truncatesLongDiagramDescriptionsToTheColumnLimit() throws Exception {
+        InMemoryBlobStore blobs = new InMemoryBlobStore();
+        String longLine = "x".repeat(PdfDiagramExtractor.MAX_DESCRIPTION_LENGTH + 500);
+        VectorDiagram diagram = new VectorDiagram(1,
+                new Rectangle2D.Double(80, 100, 300, 100), 0, List.of(longLine), 6);
+        VectorDiagramDetector detector = new VectorDiagramDetector() {
+            @Override
+            public List<VectorDiagram> detect(PDDocument pdf) {
+                return List.of(diagram);
+            }
+        };
+        RasterDiagramRenderer renderer = new RasterDiagramRenderer() {
+            @Override
+            public BufferedImage renderPage(PDDocument pdf, int pageIndex) {
+                return new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+            }
+
+            @Override
+            public byte[] cropToPng(BufferedImage pageImage, PDPage page,
+                    VectorDiagram value) {
+                return new byte[] {1};
+            }
+        };
+
+        List<DocumentAsset> assets = new PdfDiagramExtractor(blobs, detector, renderer)
+                .extract(3L, DiagramPdfFixture.twoPages());
+
+        assertThat(assets).singleElement().satisfies(asset -> assertThat(asset.description())
+                .hasSize(PdfDiagramExtractor.MAX_DESCRIPTION_LENGTH));
+    }
+
     private static List<String> expectedPageOnePaths(int count) {
         List<String> paths = new ArrayList<>();
         for (int i = 0; i < count; i++) {

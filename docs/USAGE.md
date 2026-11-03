@@ -68,13 +68,15 @@ Danach:
 `raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
 `application.yml` an.
 
-Eine bestehende Datenbank mit Schema v1–v5 wird beim Start automatisch und idempotent auf
-**Schema v6** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item`, die
+Eine bestehende Datenbank mit Schema v1–v6 wird beim Start automatisch und idempotent auf
+**Schema v7** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item`, die
 Answerability-Spalten in `query_log`, `chunk.source_line_start`/`source_line_end`/
-`presentation`, `document_asset` und `metric_snapshot` kommen additiv dazu. Chunk-Hashes
+`presentation`, `document_asset` inklusive `description` für Diagrammtexte und
+`metric_snapshot` kommen additiv dazu. Chunk-Hashes
 und Embeddings bleiben unverändert; für die Anzeige im Lucene-Index danach
-`--kb.mode=rebuild-index` ausführen. Quellzeilen, Präsentation und Assets entstehen beim
-Parsen und benötigen für bestehende Dokumente einmalig `--kb.full-rescan=true`.
+`--kb.mode=rebuild-index` ausführen. Quellzeilen, Präsentation, Assets und Diagrammtexte
+entstehen beim Parsen und benötigen für bestehende Dokumente einmalig
+`--kb.full-rescan=true`.
 
 ## Docker (optional)
 
