@@ -31,6 +31,11 @@ public final class ChunkBodyRenderer {
     private static final Pattern CAPTION = Pattern.compile(
             "(?i)^(?:figure|fig\\.|table|listing)\\s+\\d+[.:]?\\s+\\S.*");
 
+    /** All-caps token in a COBOL syntax diagram row. */
+    private static final Pattern SYNTAX_TOKEN = Pattern.compile("\\b[A-Z][A-Z0-9-]{2,}\\b");
+    /** Short all-caps-only row such as ON, NOT or END-COMPUTE. */
+    private static final Pattern SYNTAX_SHORT_ROW = Pattern.compile("[A-Z][A-Z0-9-]{1,}");
+
     /** Guard against a crafted wide table turning one chunk into huge HTML. */
     private static final int MAX_TABLE_COLUMNS = 64;
     private static final long MAX_TABLE_CELLS = 200_000L;
@@ -229,6 +234,9 @@ public final class ChunkBodyRenderer {
                 }
             }
             html.append("</ul>\n");
+        } else if (isSyntaxLayout(text)) {
+            html.append("<pre class=\"code-block syntax-block\"><code>")
+                    .append(renderSpans(paragraphSpans)).append("</code></pre>\n");
         } else if (paragraph.stream().allMatch(ChunkBodyRenderer::isMonospacedCodeLine)
                 || (paragraph.size() >= 2
                 && paragraph.stream().allMatch(line -> INDENTED.matcher(line.text()).matches()))) {
@@ -262,6 +270,33 @@ public final class ChunkBodyRenderer {
             }
         }
         return sawNonWhitespace;
+    }
+
+    /**
+     * Detects a COBOL syntax diagram: several short rows in the smaller
+     * diagram font, each carrying an all-caps keyword and usually wide gaps.
+     * Rendering it as a paragraph would merge the rows and change the meaning.
+     */
+    private static boolean isSyntaxLayout(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        String[] lines = text.split("\n", -1);
+        int rows = 0;
+        int syntaxRows = 0;
+        for (String line : lines) {
+            String stripped = line.strip();
+            if (stripped.isEmpty()) {
+                continue;
+            }
+            rows++;
+            boolean shortRow = SYNTAX_SHORT_ROW.matcher(stripped).matches();
+            boolean tokenRow = stripped.contains("  ") && SYNTAX_TOKEN.matcher(stripped).find();
+            if (shortRow || tokenRow) {
+                syntaxRows++;
+            }
+        }
+        return rows >= 2 && syntaxRows == rows;
     }
 
     private static void appendStyledItems(StringBuilder html, List<StyledLine> items) {
@@ -400,9 +435,16 @@ public final class ChunkBodyRenderer {
             html.append(renderList(block));
             return;
         }
+        String syntaxText = String.join("\n", block);
+        if (isSyntaxLayout(syntaxText)) {
+            html.append("<pre class=\"code-block syntax-block\"><code>")
+                    .append(escape(syntaxText))
+                    .append("</code></pre>\n");
+            return;
+        }
         if (block.size() >= 2 && block.stream().allMatch(line -> INDENTED.matcher(line).matches())) {
             html.append("<pre class=\"code-block source-code\"><code>")
-                    .append(escape(String.join("\n", block)))
+                    .append(escape(syntaxText))
                     .append("</code></pre>\n");
             return;
         }

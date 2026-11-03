@@ -229,7 +229,9 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   die Quelltext-Präsentation, PDF-Chunks eine aus `kind`, Text und optionalen
   Inline-Spans erzeugte Struktur (Code, Tabellen, Listen, Absätze, bold/italic/
   monospaced, Metadatenkopf). Gemischte Prosa-/Code-Chunks behalten ihre
-  Monospace-Spans; COBOL-Beispiele mit zwei Leerzeichen werden als Code erkannt. Rastergrafiken aus PDFs werden als `document_asset`
+  Monospace-Spans; COBOL-Beispiele mit zwei Leerzeichen werden als Code erkannt,
+  und klein gesetzte COBOL-Syntaxdiagramme werden als eigener Syntaxblock mit
+  erhaltenen Zeilen und Token-Abständen gerendert. Rastergrafiken aus PDFs werden als `document_asset`
   extrahiert und lazy unter dem Chunk angezeigt; Original-Layout und Vektoren bleiben
   im seitenweisen PDF-Viewer.
   Zeilen ohne Präsentation (ältere Daten/Index) rendert derselbe gemeinsame

@@ -124,6 +124,9 @@ The Docker entrypoint writes `hs_err_pid*.log` and heap dumps to `$KB_HOME/logs`
   `X-Frame-Options: SAMEORIGIN`; do not restore `DENY`.
 - `PdfPageService` caches 32 rendered pages and page counts; first access to a page still
   parses the full PDF with PDFBox.
+- COBOL syntax diagrams are small-font (8 pt) multi-row blocks; they are
+  classified as `PdfBlockKind.SYNTAX` and rendered as `syntax-block` preformatted
+  text, never joined into prose.
 - Malformed LZW images in IBM PDFs make PDFBox log a `WARN`/EOF stack, but PDFBox
   still returns a partially decoded image and the extractor keeps it. The expected
   warning is suppressed in `logback-spring.xml`; only hard decode failures are skipped.

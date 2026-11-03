@@ -176,6 +176,9 @@ public final class PdfLayoutExtractor {
 
     private static final Pattern INDENTED_CODE_SIGNAL = Pattern.compile("[(){};=]");
 
+    /** All-caps token that marks a syntax-diagram row. */
+    private static final Pattern SYNTAX_TOKEN = Pattern.compile("\\b[A-Z][A-Z0-9-]{1,}\\b");
+
     private static final Pattern CODE_KEYWORD = Pattern.compile(
             "(?i)^(?:select|insert|update|delete|create|alter|drop|lock|grant|revoke"
                     + "|begin|end|declare|if|else|elseif|for|while|repeat|return"
@@ -1073,6 +1076,17 @@ public final class PdfLayoutExtractor {
                     continue;
                 }
 
+                // COBOL syntax diagrams are set in a smaller proportional font
+                // than the body and place several tokens on each visual row.
+                // Treating them as prose joins the rows with spaces and turns
+                // the diagram into misleading running text.
+                if (isSyntaxLine(line, stats)) {
+                    int syntaxEnd = syntaxEnd(lines, index, stats);
+                    blocks.add(block(PdfBlockKind.SYNTAX, lines, index, syntaxEnd, true));
+                    index = syntaxEnd + 1;
+                    continue;
+                }
+
                 if (listItem(line) != null) {
                     int listEnd = listEnd(lines, index, stats);
                     blocks.add(listBlock(lines, index, listEnd));
@@ -1834,6 +1848,37 @@ public final class PdfLayoutExtractor {
     // ------------------------------------------------------------------
     // Code detection
     // ------------------------------------------------------------------
+
+    private static boolean isSyntaxLine(PdfLine line, Stats stats) {
+        if (line == null || line.text().isBlank() || line.bold() || line.monospaced()) {
+            return false;
+        }
+        if (stats == null || stats.bodyFontSize() <= 0
+                || line.fontSize() > stats.bodyFontSize() - 1.0f) {
+            return false;
+        }
+        String text = line.text().strip();
+        return SYNTAX_TOKEN.matcher(text).find();
+    }
+
+    private int syntaxEnd(List<PdfLine> lines, int start, Stats stats) {
+        int end = start;
+        while (end + 1 < lines.size()) {
+            PdfLine next = lines.get(end + 1);
+            if (!isSyntaxLine(next, stats)) {
+                break;
+            }
+            double gap = next.y() - lines.get(end).y();
+            // Syntax diagrams leave larger vertical gaps between optional
+            // branches than normal prose; keep the whole diagram together.
+            double limit = 4.0 * stats.medianLineHeight();
+            if (gap < 0 || gap > limit) {
+                break;
+            }
+            end++;
+        }
+        return end;
+    }
 
     private static boolean isCodeLine(PdfLine line) {
         if (line == null || line.text().isBlank()) {

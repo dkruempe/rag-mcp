@@ -20,6 +20,8 @@ public enum PdfBlockKind {
     CATALOG_ENTRY,
     PROSE,
     CODE,
+    /** A COBOL-style syntax diagram: small-font tokens on several visual rows. */
+    SYNTAX,
     TABLE,
     LIST,
     CAPTION

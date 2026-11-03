@@ -237,6 +237,7 @@ public class PdfDocumentParser implements DocumentParser {
         }
         return switch (block.kind()) {
             case CODE -> new NormBlock.Code(text, "text", block.spans());
+            case SYNTAX -> new NormBlock.Code(text, "cobol-syntax", block.spans());
             case TABLE -> new NormBlock.Table(text);
             case LIST -> new NormBlock.ListItems(text.lines()
                     .map(line -> line.replaceFirst("^\\s*-\\s*", ""))

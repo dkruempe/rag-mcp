@@ -229,4 +229,27 @@ class ChunkBodyRendererTest {
                 + "      DISPLAY &quot;HI&quot;.");
         assertThat(html).doesNotContain("<p class=\"prose\">");
     }
+
+    @Test
+    void keepsCobolSyntaxDiagramRowsOutOfFlowingProse() {
+        String syntax = "COMPUTE        identifier-1 = arithmetic-expression\n"
+                + "ROUNDED                EQUAL\n"
+                + "SIZE ERROR    imperative-statement-1\n"
+                + "ON\n"
+                + "NOT                   SIZE ERROR     imperative-statement-2\n"
+                + "ON\n"
+                + "END-COMPUTE";
+
+        String html = ChunkBodyRenderer.render(syntax, ChunkKind.PROSE);
+
+        assertThat(html).contains("<pre class=\"code-block syntax-block\"><code>");
+        assertThat(html).contains("COMPUTE        identifier-1 = arithmetic-expression\n"
+                + "ROUNDED                EQUAL\n"
+                + "SIZE ERROR    imperative-statement-1\n"
+                + "ON\n"
+                + "NOT                   SIZE ERROR     imperative-statement-2\n"
+                + "ON\n"
+                + "END-COMPUTE");
+        assertThat(html).doesNotContain("<p class=\"prose\">");
+    }
 }

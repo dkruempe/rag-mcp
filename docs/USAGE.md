@@ -341,6 +341,8 @@ Suchtreffer und Reader zeigen dadurch:
 - Listen als echte Listen statt als eine Textzeile,
 - Absätze und gemischte Prosa/Listen sauber getrennt,
 - gemischte Prosa-/Code-Chunks behalten ihre Blockgrenzen,
+- COBOL-Syntaxdiagramme werden als eigener `<pre class="code-block syntax-block">`
+  gerendert; Zeilen und Token-Abstände bleiben getrennt,
 - **inline** fett/kursiv/monospaced aus den PDF-Fonts,
 - ein kompakter Metadatenkopf mit Heading-Pfad, Seitenbereich und Produkt/Version.
 

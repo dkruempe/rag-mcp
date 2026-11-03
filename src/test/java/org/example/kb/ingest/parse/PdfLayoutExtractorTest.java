@@ -990,4 +990,33 @@ class PdfLayoutExtractorTest {
         content.endText();
         return x + font.getStringWidth(value) / 1000f * fontSize;
     }
+
+    @Test
+    void classifiesSmallFontCobolSyntaxRowsAsSyntaxBlock() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 760,
+                    "The COMPUTE statement assigns the value of an arithmetic expression.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 742,
+                    "With the COMPUTE statement, arithmetic operations can be combined.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 8, 104, 700,
+                    "COMPUTE        identifier-1 = arithmetic-expression");
+            text(page, Standard14Fonts.FontName.HELVETICA, 8, 104, 650,
+                    "SIZE ERROR    imperative-statement-1");
+            text(page, Standard14Fonts.FontName.HELVETICA, 8, 104, 614,
+                    "END-COMPUTE");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).anySatisfy(block -> {
+            if (block.kind() != PdfBlockKind.SYNTAX) {
+                return;
+            }
+            assertThat(block.text())
+                    .contains("COMPUTE")
+                    .contains("\nSIZE ERROR")
+                    .contains("\nEND-COMPUTE");
+        });
+        assertThat(blocks).anyMatch(block -> block.kind() == PdfBlockKind.SYNTAX);
+    }
 }
