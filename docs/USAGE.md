@@ -335,10 +335,12 @@ exakte PDF-Seiten ist nach Parser-/Chunk-Änderungen ein Full-Rescan nötig.
 IBM-PDF-Chunks werden beim Ingest ebenfalls als `chunk.presentation` vorgerendert.
 Suchtreffer und Reader zeigen dadurch:
 
-- Code mit erhaltener Einrückung (`<pre>`),
+- Code mit erhaltener Einrückung (`<pre>`), auch COBOL-Beispiele mit nur zwei
+  Leerzeichen, wenn die Monospace-Schrift sie als Code ausweist,
 - Tabellen als echte Tabelle oder als spaltenerhaltender `<pre>`-Fallback,
 - Listen als echte Listen statt als eine Textzeile,
 - Absätze und gemischte Prosa/Listen sauber getrennt,
+- gemischte Prosa-/Code-Chunks behalten ihre Blockgrenzen,
 - **inline** fett/kursiv/monospaced aus den PDF-Fonts,
 - ein kompakter Metadatenkopf mit Heading-Pfad, Seitenbereich und Produkt/Version.
 

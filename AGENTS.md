@@ -144,6 +144,9 @@ The Docker entrypoint writes `hs_err_pid*.log` and heap dumps to `$KB_HOME/logs`
 - `AsciiDocPresentationRenderer` pre-renders `chunk.presentation` at ingest; search and
   reader only consume the stored HTML. Do not parse AsciiDoc or scan raw files in the
   search/reader hot path, and never emit unescaped source HTML.
+- Mixed chunks (plain prose + styled code) must give the plain segments an
+  `InlineSpan.plain(text)` entry in `StructureAwareChunker.spans()`; otherwise the
+  span/text verification fails and the whole chunk silently loses its formatting.
 - `SourceAssetService` captures local `image::...[]` references from git/directory sources
   into the blob store and records them in `document_asset`. Only raster images
   (`png`, `jpg/jpeg`, `gif`, `webp`) up to 10 MB are served; SVG and remote URLs are out.

@@ -1030,7 +1030,13 @@ public class StructureAwareChunker {
                 if (!joined.isEmpty()) {
                     joined = InlineSpans.concat(joined, List.of(InlineSpan.plain(separator)));
                 }
-                joined = InlineSpans.concat(joined, segment.spans());
+                // Segments without styles (for example a plain prose neighbour
+                // of a CODE block) still have to contribute their text; otherwise
+                // the verification below fails and the whole chunk loses its
+                // span information.
+                joined = InlineSpans.concat(joined, segment.spans().isEmpty()
+                        ? List.of(InlineSpan.plain(segment.text()))
+                        : segment.spans());
             }
             return InlineSpans.verified(InlineSpans.strip(joined), text());
         }

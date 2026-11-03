@@ -992,9 +992,11 @@ wichtig. Es ist kein Qualitätshebel, sondern Betriebshygiene.
 
 ### P16 — IBM-PDF: Formatierung, Metadaten und Grafiken erhalten
 
-> **Status 2026-11-02:** P16.1/P16.2 umgesetzt (Inline-Spans, Metadatenkopf); P16.3
-> umgesetzt (PDF-Rastergrafiken als `document_asset`, lazy im Reader). P16.4
-> (Layout-Treue) bleibt offen.
+> **Status 2026-11-03:** P16.1/P16.2 umgesetzt (Inline-Spans, Metadatenkopf); P16.3
+> umgesetzt (PDF-Rastergrafiken als `document_asset`, lazy im Reader). Nachbesserung:
+> gemischte Prosa-/Code-Chunks verloren ihre Spans, weil plain-Segmente keinen
+> Span-Beitrag lieferten; behoben, COBOL-Code mit zwei Leerzeichen wird jetzt als
+> `<pre>` gerendert (861 Code-Blöcke nach Re-Ingest). P16.4 (Layout-Treue) bleibt offen.
 
 **Befund**
 

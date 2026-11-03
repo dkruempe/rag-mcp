@@ -809,4 +809,26 @@ class StructureAwareChunkerTest {
         assertThat(styledChunks).anySatisfy(chunk ->
                 assertThat(chunk.spans()).anyMatch(InlineSpan::bold));
     }
+
+    @Test
+    void keepsCodeSpansWhenAChunkAlsoContainsPlainProse() {
+        String codeText = "  DATA DIVISION.\n"
+                + "  PROCEDURE DIVISION.\n"
+                + "      DISPLAY \"HI\".";
+        NormBlock styledCode = new NormBlock.Code(codeText, "cobol",
+                List.of(new InlineSpan(codeText, false, false, true)));
+
+        List<ChunkDraft> chunks = chunker(350)
+                .chunk(doc("Manual", section(1, "Example",
+                        prose("See the following example:"), styledCode)));
+
+        assertThat(chunks).isNotEmpty();
+        assertThat(chunks).anySatisfy(chunk -> {
+            if (!chunk.text().contains("DATA DIVISION.")) {
+                return;
+            }
+            assertThat(InlineSpans.text(chunk.spans())).isEqualTo(chunk.text());
+            assertThat(chunk.spans()).anyMatch(InlineSpan::monospaced);
+        });
+    }
 }

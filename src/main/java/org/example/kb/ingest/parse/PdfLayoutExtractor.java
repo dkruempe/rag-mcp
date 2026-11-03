@@ -1113,10 +1113,11 @@ public final class PdfLayoutExtractor {
                 joinedSpans.add(InlineSpan.plain(keepLineBreaks ? "\n" : " "));
             }
             joined.append(lines.get(i).text().stripTrailing());
-            if (lines.get(i).spans().stream().anyMatch(InlineSpan::styled)) {
+            List<InlineSpan> lineSpans = InlineSpans.stripTrailing(lines.get(i).spans());
+            if (lineSpans.stream().anyMatch(InlineSpan::styled)) {
                 hasStyles = true;
             }
-            joinedSpans.addAll(lines.get(i).spans());
+            joinedSpans.addAll(lineSpans);
         }
         String text = keepLineBreaks
                 ? TextNormalizer.normalizeBlock(joined.toString())

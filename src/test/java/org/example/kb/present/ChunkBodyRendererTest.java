@@ -213,4 +213,20 @@ class ChunkBodyRendererTest {
         assertThat(mismatched).isEqualTo(legacy);
         assertThat(legacy).contains("&lt;angle&gt;");
     }
+
+    @Test
+    void rendersCobolStyleMonospacedLinesAsCodeBlockEvenWithTwoSpaceIndent() {
+        String text = "  DATA DIVISION.\n"
+                + "  PROCEDURE DIVISION.\n"
+                + "      DISPLAY \"HI\".";
+        List<InlineSpan> spans = List.of(new InlineSpan(text, false, false, true));
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.PROSE, spans);
+
+        assertThat(html).contains("<pre class=\"code-block source-code\"><code>");
+        assertThat(html).contains("  DATA DIVISION.\n"
+                + "  PROCEDURE DIVISION.\n"
+                + "      DISPLAY &quot;HI&quot;.");
+        assertThat(html).doesNotContain("<p class=\"prose\">");
+    }
 }

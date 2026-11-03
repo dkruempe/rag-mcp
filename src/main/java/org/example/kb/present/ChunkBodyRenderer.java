@@ -229,8 +229,9 @@ public final class ChunkBodyRenderer {
                 }
             }
             html.append("</ul>\n");
-        } else if (paragraph.size() >= 2
-                && paragraph.stream().allMatch(line -> INDENTED.matcher(line.text()).matches())) {
+        } else if (paragraph.stream().allMatch(ChunkBodyRenderer::isMonospacedCodeLine)
+                || (paragraph.size() >= 2
+                && paragraph.stream().allMatch(line -> INDENTED.matcher(line.text()).matches()))) {
             html.append("<pre class=\"code-block source-code\"><code>")
                     .append(escape(text)).append("</code></pre>\n");
         } else {
@@ -238,6 +239,29 @@ public final class ChunkBodyRenderer {
                     .append("</p>\n");
         }
         paragraph.clear();
+    }
+
+    /**
+     * True when every non-whitespace character of the line came from a
+     * monospaced PDF font. COBOL examples use a two-space indent, which the
+     * plain {@link #INDENTED} heuristic (4+ spaces) does not catch; the font
+     * signal makes them render as a code block instead of flowing prose.
+     */
+    private static boolean isMonospacedCodeLine(StyledLine line) {
+        if (line == null || line.text().isBlank() || line.spans().isEmpty()) {
+            return false;
+        }
+        boolean sawNonWhitespace = false;
+        for (InlineSpan span : line.spans()) {
+            if (span.text().isBlank()) {
+                continue;
+            }
+            sawNonWhitespace = true;
+            if (!span.monospaced()) {
+                return false;
+            }
+        }
+        return sawNonWhitespace;
     }
 
     private static void appendStyledItems(StringBuilder html, List<StyledLine> items) {

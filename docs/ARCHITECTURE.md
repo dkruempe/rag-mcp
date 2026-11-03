@@ -228,7 +228,8 @@ Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md
   Suche und Reader rendern `chunk.presentation`, wenn es gesetzt ist. AsciiDoc liefert
   die Quelltext-Präsentation, PDF-Chunks eine aus `kind`, Text und optionalen
   Inline-Spans erzeugte Struktur (Code, Tabellen, Listen, Absätze, bold/italic/
-  monospaced, Metadatenkopf). Rastergrafiken aus PDFs werden als `document_asset`
+  monospaced, Metadatenkopf). Gemischte Prosa-/Code-Chunks behalten ihre
+  Monospace-Spans; COBOL-Beispiele mit zwei Leerzeichen werden als Code erkannt. Rastergrafiken aus PDFs werden als `document_asset`
   extrahiert und lazy unter dem Chunk angezeigt; Original-Layout und Vektoren bleiben
   im seitenweisen PDF-Viewer.
   Zeilen ohne Präsentation (ältere Daten/Index) rendert derselbe gemeinsame
