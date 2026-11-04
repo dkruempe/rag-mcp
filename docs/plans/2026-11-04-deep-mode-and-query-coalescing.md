@@ -212,11 +212,68 @@ Neue/erweiterte Tests:
   lastabhängig; auf dem 1-Kern-Host entspricht eine eingesparte Kaltabfrage
   ~167 ms p50 bzw. ~230 ms p95 (Low-End-Plan, §8.3). Der Cache selbst bleibt
   für spätere Wiederholungen zuständig.
-- **Nicht gemessen:** Kein Live-Eval und kein Lasttest in diesem Worktree,
-  weil `serve` den `$KB_HOME`-Lock hält und die Messung eine Indexkopie
-  bräuchte. Die Deep-Qualität stammt aus den dokumentierten W17/W19/W20-Läufen;
-  die Koaleszenz ist durch deterministische Nebenläufigkeitstests belegt.
+- **Messung:** Die konkreten Läufe stehen in §6. Wichtig: Deep verbessert
+  nicht den Section-MRR; es optimiert die Antwortstützung. Der große
+  Qualitätssprung für alte Deep-Aufrufer kommt aus dem Bugfix
+  Keyword → Hybrid.
 - **Offen (bewusst nicht in diesem Paket):** Body-Vektoren quantisieren
   (int8/fp16 oder e5-small) und BM25/KNN parallelisieren. Beides braucht
   Index-Rebuild plus Fünf-Set-Eval und gehört in eine eigene Runde.
+
+## 6. Messung 2026-11-04
+
+### 6.1 Aufbau
+
+- **Index:** Kopie des Live-Datensatzes in
+  `/home/dominik/.local/share/opencode/measure-2026-11-04`
+  (207 Dokumente, 35 835 Chunks); `serve` blieb unangetastet.
+- **Host:** 4 Kerne, 32 GB RAM, kein AVX-512.
+- **Embedding:** `multilingual-e5-base`, Threads 2, Batch 8.
+- **Passage-Rerank:** `jina-reranker-v1-tiny-en`, Threads 2, Batch 5,
+  `max-length=192`; der Chunk-Cross-Encoder war für alle Läufe **aus**
+  (`--kb.rerank.enabled=false`), damit nur der Modusunterschied zählt.
+- **Eval:** Hybrid-Top-10 auf den fünf Standard-Sets; alte Deep-Semantik ist
+  `keyword`, weil der alte Code `deep` dorthin fallen ließ.
+
+### 6.2 Qualität (Recall@10 / MRR@10)
+
+| Set | Fragen | alt `deep` = keyword | `hybrid` | neu `deep` | neu `deep` p50/p95 |
+|---|---:|---|---|---|---|
+| IBM | 162 | 0,907 / 0,752 | 0,981 / 0,861 | **0,981 / 0,843** | 233 / 318 ms |
+| Chunking | 29 | 1,000 / 0,872 | 1,000 / 0,899 | 1,000 / 0,822 | 279 / 365 ms |
+| Spring | 33 | 0,848 / 0,715 | 1,000 / 0,861 | **1,000 / 0,847** | 202 / 266 ms |
+| Spring Batch | 22 | 0,864 / 0,777 | 1,000 / 0,854 | **1,000 / 0,826** | 208 / 289 ms |
+| Deutsch | 35 | 0,914 / 0,633 | 0,971 / 0,714 | 0,971 / 0,628 | 250 / 381 ms |
+| **gewichtete Summe** | **281** | **0,908 / 0,747** | **0,986 / 0,846** | **0,986 / 0,813** | – |
+
+**Interpretation:**
+
+- Für Aufrufer, die vorher `mode=deep` nutzten, ist der Bugfix ein klarer
+  Gewinn: **+7,8 pp Recall, +6,6 pp MRR** über alle 281 Fragen.
+- Gegenüber `hybrid` kostet die erzwungene Kaskade **3,2 pp MRR**, weil sie
+  Passagen statt Sections optimiert. Das ist kein Regressionsfehler, sondern
+  die dokumentierte Zielgröße: Support@1 0,202 → 0,505 (W17-Läufe; die
+  99 Support-Labels wurden hier nicht neu annotiert).
+- Die Kaskade ordnet messbar um: Top-1 wechselt in 17,9 % (IBM), 17,2 %
+  (Chunking), 24,2 % (Spring), 18,2 % (Spring Batch) und 34,3 % (Deutsch)
+  der Fragen. Ohne Modell bleibt `deep` hybrid und `passage_reranked=false`.
+
+### 6.3 Performance der Kaltpfad-Koaleszenz
+
+Methode: echter `serve` gegen die Indexkopie, HTTP `/search?mode=hybrid&top_k=8`,
+8 Clients starten identische Fragen gleichzeitig (Barrier), jede Runde eine
+frische Frage (Cache kalt). Zwei unabhängige Läufe, je 8 Runden; Werte sind
+Mediane der Runden.
+
+| Metrik | Baseline (`10f799e`) | neu (`main`) | Änderung |
+|---|---:|---:|---:|
+| 8 parallele identische Suchen, p50 je Request | 240 ms | **153 ms** | **−36 %** |
+| 8 parallele identische Suchen, Wall-Time | 264 ms | **166 ms** | **−37 %** |
+| Durchsatz der Duplikat-Welle (8 / Wall) | ~30 req/s | **~49 req/s** | **+63 %** |
+| eine kalte Suche sequenziell | 89–114 ms | 95–102 ms | keine Regression (Streuung) |
+| `deep` p95 (Eval, Kaltpfad) | – | 266–381 ms | +~0,2–0,3 s gegenüber Hybrid |
+
+Die Koaleszenz hilft nur der **ersten** Welle identischer Fragen; spätere
+Wiederholungen bedient weiterhin der Ergebnis-Cache. Ein einzelner kalter
+Request wird nicht langsamer.
 
