@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import org.example.kb.domain.DocumentAsset;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
@@ -21,6 +22,7 @@ import org.example.kb.search.SearchFilterOptions;
 import org.example.kb.search.SearchFilterService;
 import org.example.kb.search.SearchService;
 import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentAssetRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +35,7 @@ class SearchPageControllerTest {
     private SearchService searchService;
     private SearchFilterService filterService;
     private ChunkRepository chunks;
+    private DocumentAssetRepository assets;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -40,11 +43,13 @@ class SearchPageControllerTest {
         searchService = mock(SearchService.class);
         filterService = mock(SearchFilterService.class);
         chunks = mock(ChunkRepository.class);
+        assets = mock(DocumentAssetRepository.class);
         when(filterService.options()).thenReturn(SearchFilterOptions.merge(
                 List.of("cics", "db2", "internal"), List.of("en", "de"),
                 List.of("IBM_INTERNAL", "PUBLIC_WEB")));
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new SearchPageController(searchService, filterService, chunks))
+                .standaloneSetup(new SearchPageController(searchService, filterService, chunks,
+                        assets))
                 .build();
     }
 
@@ -398,5 +403,44 @@ class SearchPageControllerTest {
             index = haystack.indexOf(needle, index + needle.length());
         }
         return found;
+    }
+
+    @Test
+    void rendersDiagramUnderTheOwningSearchHitAndHidesItsSyntaxText() throws Exception {
+        SearchHit compute = new SearchHit(10, 1, "COBOL", "https://example.test/cobol",
+                "cobol", "6.4", "PDF_DIR", "IBM_COPYRIGHT", "en", "COMPUTE", 0.91,
+                "COMPUTE statement", 10, 12, 359, 359);
+        SearchHit continueHit = new SearchHit(11, 1, "COBOL", "https://example.test/cobol",
+                "cobol", "6.4", "PDF_DIR", "IBM_COPYRIGHT", "en", "CONTINUE", 0.81,
+                "CONTINUE statement", 13, 15, 359, 359);
+        when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
+                "compute", "compute", List.of(compute, continueHit), 2, 2, false, "hybrid",
+                Instant.parse("2026-10-25T10:00:00Z")));
+        when(chunks.findPresentationsByIds(any())).thenReturn(Map.of(
+                10L, "<pre class=\"code-block syntax-block\"><code>COMPUTE identifier-1</code></pre>",
+                11L, "<p class=\"prose\">The CONTINUE statement is a no operation statement.</p>"));
+        when(assets.findByDocId(1L)).thenReturn(List.of(
+                new DocumentAsset(1L, "pdf/diagram/page-359/0.png", "blob/compute",
+                        "image/png", 10, "Format\nCOMPUTE identifier-1"),
+                new DocumentAsset(1L, "pdf/diagram/page-359/1.png", "blob/continue",
+                        "image/png", 10, "Format\nCONTINUE")));
+
+        String html = mockMvc.perform(get("/search").param("q", "compute"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        int firstHit = html.indexOf("<li class=\"result-hit\">");
+        int secondHit = html.indexOf("<li class=\"result-hit\">", firstHit + 1);
+        int thirdHit = html.indexOf("<li class=\"result-hit\">", secondHit + 1);
+        int computeFigure = html.indexOf("pdf%2Fdiagram%2Fpage-359%2F0.png");
+        int continueFigure = html.indexOf("pdf%2Fdiagram%2Fpage-359%2F1.png");
+        assertThat(firstHit).isGreaterThanOrEqualTo(0);
+        assertThat(secondHit).isGreaterThan(firstHit);
+        assertThat(thirdHit).isEqualTo(-1);
+        assertThat(computeFigure).isBetween(firstHit, secondHit);
+        assertThat(continueFigure).isBetween(secondHit, html.length());
+        assertThat(html).containsOnlyOnce("pdf%2Fdiagram%2Fpage-359%2F0.png");
+        assertThat(html).containsOnlyOnce("pdf%2Fdiagram%2Fpage-359%2F1.png");
+        assertThat(html).contains("syntax-block visually-hidden");
     }
 }

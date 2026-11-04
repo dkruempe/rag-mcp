@@ -17,6 +17,7 @@ import org.example.kb.domain.DocumentAsset;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.SectionRecord;
 import org.example.kb.present.ChunkBodyRenderer;
+import org.example.kb.present.DefinitionListRenderer;
 import org.example.kb.search.DocumentService.SectionDetail;
 
 /**
@@ -422,7 +423,7 @@ public final class DocumentPageRenderer {
         appendChunkBody(body, chunk);
         String diagrams = chunkDiagramsHtml(document, chunk, assets, diagramOwners);
         if (!diagrams.isEmpty()) {
-            insertAfterSyntaxBlock(body, diagrams);
+            DiagramPresentation.insertAfterSyntaxBlock(body, diagrams);
         }
         html.append(body);
         appendChunkFigures(html, document, chunk, assets);
@@ -440,54 +441,16 @@ public final class DocumentPageRenderer {
         if (diagrams.isEmpty()) {
             return "";
         }
-        StringBuilder result = new StringBuilder();
-        result.append("<div class=\"chunk-diagrams\">\n");
-        boolean any = false;
+        List<DocumentAsset> owned = new ArrayList<>();
         for (DocumentAsset diagram : diagrams) {
             Long owner = diagramOwners.get(diagram.logicalPath());
-            if (owner == null || owner != chunk.id()) {
-                continue;
+            if (owner != null && owner == chunk.id()) {
+                owned.add(diagram);
             }
-            any = true;
-            int page = page(diagram.logicalPath());
-            String src = "/document/" + document.id() + "/asset?path="
-                    + URLEncoder.encode(diagram.logicalPath(), StandardCharsets.UTF_8);
-            result.append("<figure class=\"diagram-figure\"><img src=\"")
-                    .append(PageChrome.escape(src))
-                    .append("\" alt=\"Diagram from page ").append(page)
-                    .append("\" loading=\"lazy\" decoding=\"async\">")
-                    .append("<figcaption>p. ").append(page)
-                    .append("</figcaption></figure>\n");
         }
-        if (!any) {
-            return "";
-        }
-        result.append("</div>\n");
-        return result.toString();
+        return DiagramPresentation.blockHtml(document.id(), owned);
     }
 
-    /** Keeps the diagram next to the format text, not at the chunk tail. */
-    private static void insertAfterSyntaxBlock(StringBuilder body, String diagrams) {
-        String marker = "<pre class=\"code-block syntax-block\">";
-        int start = body.indexOf(marker);
-        if (start < 0) {
-            body.append(diagrams);
-            return;
-        }
-        // The image replaces the flattened token block visually. The block
-        // stays in the DOM for screen readers and as a fallback.
-        body.replace(start, start + marker.length(),
-                "<pre class=\"code-block syntax-block visually-hidden\">");
-        int end = body.indexOf("</pre>", start);
-        if (end < 0) {
-            body.append(diagrams);
-            return;
-        }
-        body.insert(end + "</pre>".length(), "\n" + diagrams);
-    }
-
-    /** Minimum share of diagram text lines that must match a chunk. */
-    static final double MIN_DIAGRAM_TEXT_SCORE = 0.5;
 
     /**
      * Assigns each stored diagram to the chunk whose text contains its token
@@ -516,18 +479,17 @@ public final class DocumentPageRenderer {
         }
         Map<String, Long> owners = new LinkedHashMap<>();
         for (DocumentAsset asset : assets) {
-            if (asset.logicalPath() == null
-                    || !PDF_DIAGRAM_PATH.matcher(asset.logicalPath()).matches()) {
+            if (!DiagramPresentation.isDiagram(asset.logicalPath())) {
                 continue;
             }
-            int page = page(asset.logicalPath());
+            int page = DiagramPresentation.page(asset.logicalPath());
             ChunkRecord best = null;
             double bestScore = -1;
             for (ChunkRecord chunk : chunks) {
-                if (!coversPage(chunk, page)) {
+                if (!DiagramPresentation.covers(chunk.pageFrom(), chunk.pageTo(), page)) {
                     continue;
                 }
-                double score = diagramScore(asset.description(), chunk.text());
+                double score = DiagramPresentation.score(asset.description(), chunk.text());
                 if (score > bestScore) {
                     best = chunk;
                     bestScore = score;
@@ -535,49 +497,11 @@ public final class DocumentPageRenderer {
             }
             if (best != null && (asset.description() == null
                     || asset.description().isBlank()
-                    || bestScore >= MIN_DIAGRAM_TEXT_SCORE)) {
+                    || bestScore >= DiagramPresentation.MIN_TEXT_SCORE)) {
                 owners.put(asset.logicalPath(), best.id());
             }
         }
         return owners;
-    }
-
-    private static boolean coversPage(ChunkRecord chunk, int page) {
-        if (page < 1 || chunk.pageFrom() == null) {
-            return false;
-        }
-        int from = Math.max(1, chunk.pageFrom());
-        int to = chunk.pageTo() == null ? from : Math.max(from, chunk.pageTo());
-        return page >= from && page <= to;
-    }
-
-    /** Share of significant diagram lines found in the chunk text. */
-    private static double diagramScore(String description, String chunkText) {
-        if (description == null || description.isBlank()
-                || chunkText == null || chunkText.isBlank()) {
-            return 0;
-        }
-        String text = normalizeText(chunkText);
-        int significant = 0;
-        int matched = 0;
-        for (String line : description.split("\n")) {
-            String normalized = normalizeText(line);
-            if (normalized.length() < 3 || "format".equals(normalized)) {
-                continue;
-            }
-            significant++;
-            if (text.contains(normalized)) {
-                matched++;
-            }
-        }
-        return significant == 0 ? 0 : (double) matched / significant;
-    }
-
-    private static String normalizeText(String value) {
-        return value.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", " ")
-                .strip()
-                .replaceAll("\\s+", " ");
     }
 
     private static List<DocumentAsset> diagrams(ChunkRecord chunk, List<DocumentAsset> assets) {
@@ -673,10 +597,12 @@ public final class DocumentPageRenderer {
     private static void appendChunkBody(StringBuilder html, ChunkRecord chunk) {
         if (chunk.presentation() != null && !chunk.presentation().isBlank()) {
             html.append("<div class=\"chunk-presentation\">")
-                    .append(chunk.presentation()).append("</div>\n");
+                    .append(DefinitionListRenderer.enhance(chunk.presentation()))
+                    .append("</div>\n");
             return;
         }
-        html.append(ChunkBodyRenderer.render(chunk.text(), chunk.kind()));
+        html.append(DefinitionListRenderer.enhance(
+                ChunkBodyRenderer.render(chunk.text(), chunk.kind())));
     }
 
     private static void appendSectionNav(StringBuilder html, DocumentRecord document,

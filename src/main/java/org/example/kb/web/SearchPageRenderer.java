@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.example.kb.domain.DocumentAsset;
+import org.example.kb.present.DefinitionListRenderer;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.search.SearchFilterOptions;
@@ -52,6 +54,18 @@ public final class SearchPageRenderer {
     public static String render(String query, String requestedMode, String product, String lang,
             String licenseTag, int topK, SearchFilterOptions options, SearchResult result,
             String error, Map<Long, String> presentations) {
+        return render(query, requestedMode, product, lang, licenseTag, topK, options, result,
+                error, presentations, Map.of());
+    }
+
+    /**
+     * @param diagramsByDoc diagram assets keyed by document id; empty for old
+     *                      rows or non-PDF sources
+     */
+    public static String render(String query, String requestedMode, String product, String lang,
+            String licenseTag, int topK, SearchFilterOptions options, SearchResult result,
+            String error, Map<Long, String> presentations,
+            Map<Long, List<DocumentAsset>> diagramsByDoc) {
         String q = query == null ? "" : query;
         String mode = requestedMode == null || requestedMode.isBlank() ? "hybrid" : requestedMode;
         SearchFilterOptions filters = options == null ? SearchFilterOptions.defaults() : options;
@@ -73,7 +87,8 @@ public final class SearchPageRenderer {
             if (result.hits().isEmpty()) {
                 appendZeroHits(html, q);
             } else {
-                appendResults(html, result, presentations == null ? Map.of() : presentations);
+                appendResults(html, result, presentations == null ? Map.of() : presentations,
+                        diagramsByDoc == null ? Map.of() : diagramsByDoc);
             }
         }
 
@@ -261,7 +276,9 @@ public final class SearchPageRenderer {
     }
 
     private static void appendResults(StringBuilder html, SearchResult result,
-            Map<Long, String> presentations) {
+            Map<Long, String> presentations, Map<Long, List<DocumentAsset>> diagramsByDoc) {
+        Map<String, Long> diagramOwners = diagramOwners(result.hits(), presentations,
+                diagramsByDoc);
         Map<Long, List<RankedHit>> byDocument = new LinkedHashMap<>();
         int rank = 0;
         for (SearchHit hit : result.hits()) {
@@ -283,13 +300,15 @@ public final class SearchPageRenderer {
                 .append("</div>\n");
 
         for (Map.Entry<Long, List<RankedHit>> group : byDocument.entrySet()) {
-            appendDocumentGroup(html, group.getKey(), group.getValue(), presentations);
+            appendDocumentGroup(html, group.getKey(), group.getValue(), presentations,
+                    diagramsByDoc, diagramOwners);
         }
         html.append("</section>\n");
     }
 
     private static void appendDocumentGroup(StringBuilder html, long docId,
-            List<RankedHit> rankedHits, Map<Long, String> presentations) {
+            List<RankedHit> rankedHits, Map<Long, String> presentations,
+            Map<Long, List<DocumentAsset>> diagramsByDoc, Map<String, Long> diagramOwners) {
         SearchHit first = rankedHits.get(0).hit();
         String title = blankTo(first.title(), "(untitled document)");
         String product = joined(first.product(), first.productVersion());
@@ -334,12 +353,72 @@ public final class SearchPageRenderer {
                 .append("</header>\n")
                 .append("<ol class=\"hit-list\">\n");
         for (RankedHit ranked : rankedHits) {
-            appendHit(html, ranked, presentations.get(ranked.hit().chunkId()));
+            appendHit(html, ranked, presentations.get(ranked.hit().chunkId()),
+                    diagramsByDoc.getOrDefault(docId, List.of()), diagramOwners);
         }
         html.append("</ol>\n</article>\n");
     }
 
-    private static void appendHit(StringBuilder html, RankedHit ranked, String presentation) {
+    /** Assigns each diagram to the best matching hit across the result page. */
+    private static Map<String, Long> diagramOwners(List<SearchHit> hits,
+            Map<Long, String> presentations, Map<Long, List<DocumentAsset>> diagramsByDoc) {
+        Map<String, Long> owners = new LinkedHashMap<>();
+        Map<String, Double> scores = new LinkedHashMap<>();
+        for (SearchHit hit : hits) {
+            for (DocumentAsset diagram : diagramsByDoc.getOrDefault(hit.docId(), List.of())) {
+                int page = DiagramPresentation.page(diagram.logicalPath());
+                if (!DiagramPresentation.covers(hit.pageFrom(), hit.pageTo(), page)) {
+                    continue;
+                }
+                String key = hit.docId() + "|" + diagram.logicalPath();
+                String text = hitText(hit, presentations.get(hit.chunkId()));
+                double score = DiagramPresentation.score(diagram.description(), text);
+                if (!scores.containsKey(key) || score > scores.get(key)) {
+                    scores.put(key, score);
+                    owners.put(key, hit.chunkId());
+                }
+            }
+        }
+        for (Map.Entry<String, Long> entry : new LinkedHashMap<>(owners).entrySet()) {
+            DocumentAsset asset = findAsset(entry.getKey(), diagramsByDoc);
+            double score = scores.getOrDefault(entry.getKey(), 0.0);
+            if (asset != null && asset.description() != null && !asset.description().isBlank()
+                    && score < DiagramPresentation.MIN_TEXT_SCORE) {
+                owners.remove(entry.getKey());
+            }
+        }
+        return owners;
+    }
+
+    private static DocumentAsset findAsset(String key,
+            Map<Long, List<DocumentAsset>> diagramsByDoc) {
+        int separator = key.indexOf('|');
+        if (separator <= 0) {
+            return null;
+        }
+        long docId;
+        try {
+            docId = Long.parseLong(key.substring(0, separator));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        String path = key.substring(separator + 1);
+        for (DocumentAsset asset : diagramsByDoc.getOrDefault(docId, List.of())) {
+            if (path.equals(asset.logicalPath())) {
+                return asset;
+            }
+        }
+        return null;
+    }
+
+    private static String hitText(SearchHit hit, String presentation) {
+        String value = presentation != null && !presentation.isBlank()
+                ? presentation : hit.snippet();
+        return value == null ? "" : value.replaceAll("<[^>]+>", " ");
+    }
+
+    private static void appendHit(StringBuilder html, RankedHit ranked, String presentation,
+            List<DocumentAsset> docDiagrams, Map<String, Long> diagramOwners) {
         SearchHit hit = ranked.hit();
         String citation = hit.citation();
         String deepLink = "/document/" + hit.docId() + "?chunk=" + hit.chunkId()
@@ -363,13 +442,27 @@ public final class SearchPageRenderer {
         }
         html.append("</p>\n")
                 .append("</div>\n</div>\n");
+        List<DocumentAsset> ownedDiagrams = new ArrayList<>();
+        for (DocumentAsset diagram : docDiagrams) {
+            Long owner = diagramOwners.get(ranked.hit().docId() + "|" + diagram.logicalPath());
+            if (owner != null && owner == ranked.hit().chunkId()) {
+                ownedDiagrams.add(diagram);
+            }
+        }
+        String diagrams = DiagramPresentation.blockHtml(ranked.hit().docId(), ownedDiagrams);
         if (presentation != null && !presentation.isBlank()
                 && presentation.length() <= MAX_PRESENTATION_CHARS) {
+            StringBuilder body = new StringBuilder(
+                    DefinitionListRenderer.enhance(presentation));
+            if (!diagrams.isEmpty()) {
+                DiagramPresentation.insertAfterSyntaxBlock(body, diagrams);
+            }
             html.append("<div class=\"hit-presentation chunk-presentation\">")
-                    .append(presentation).append("</div>\n");
+                    .append(body).append("</div>\n");
         } else {
             html.append("<p class=\"snippet\">").append(PageChrome.escape(snippet))
                     .append("</p>\n");
+            html.append(diagrams);
         }
         html.append("<div class=\"hit-footer\">\n")
                 .append("<span class=\"citation\"><code>").append(PageChrome.escape(citation))

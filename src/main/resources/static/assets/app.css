@@ -2847,6 +2847,21 @@ body {
   line-height: 1.68;
 }
 
+/* PDF definition terms keep the manual's hanging indent. */
+.definition-list {
+  margin: 0.65rem 0;
+}
+
+.definition-list dt {
+  margin-top: 0.55rem;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.definition-list dd {
+  margin: 0.15rem 0 0 1.5rem;
+}
+
 /* PDF figures extracted at ingest. Lazy-loaded, page-scoped, never inline. */
 .chunk-figures {
   display: flex;

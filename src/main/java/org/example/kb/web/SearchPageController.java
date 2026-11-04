@@ -1,13 +1,17 @@
 package org.example.kb.web;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.example.kb.domain.DocumentAsset;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
 import org.example.kb.store.ChunkRepository;
+import org.example.kb.store.DocumentAssetRepository;
 import org.example.kb.search.SearchFilterOptions;
 import org.example.kb.search.SearchFilterService;
 import org.example.kb.search.SearchService;
@@ -32,17 +36,24 @@ public class SearchPageController {
     private final SearchService searchService;
     private final SearchFilterService filterService;
     private final ChunkRepository chunks;
+    private final DocumentAssetRepository assets;
 
     public SearchPageController(SearchService searchService, SearchFilterService filterService) {
-        this(searchService, filterService, null);
+        this(searchService, filterService, null, null);
+    }
+
+    public SearchPageController(SearchService searchService, SearchFilterService filterService,
+            ChunkRepository chunks) {
+        this(searchService, filterService, chunks, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public SearchPageController(SearchService searchService, SearchFilterService filterService,
-            ChunkRepository chunks) {
+            ChunkRepository chunks, DocumentAssetRepository assets) {
         this.searchService = searchService;
         this.filterService = filterService;
         this.chunks = chunks;
+        this.assets = assets;
     }
 
     @GetMapping(value = "/search", produces = MediaType.TEXT_HTML_VALUE)
@@ -76,7 +87,8 @@ public class SearchPageController {
             error = message(e);
         }
         return SearchPageRenderer.render(query, requestedMode, requestedProduct, requestedLang,
-                requestedLicense, requestedTopK, options, result, error, presentations(result));
+                requestedLicense, requestedTopK, options, result, error, presentations(result),
+                diagrams(result));
     }
 
     /**
@@ -94,6 +106,34 @@ public class SearchPageController {
         } catch (RuntimeException e) {
             return Map.of();
         }
+    }
+
+    /** Diagram assets grouped by document; old or broken rows simply yield none. */
+    private Map<Long, List<DocumentAsset>> diagrams(SearchResult result) {
+        if (assets == null || result == null || result.hits() == null || result.hits().isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<DocumentAsset>> byDoc = new LinkedHashMap<>();
+        for (SearchHit hit : result.hits()) {
+            byDoc.computeIfAbsent(hit.docId(), docId -> {
+                try {
+                    List<DocumentAsset> found = assets.findByDocId(docId);
+                    if (found == null || found.isEmpty()) {
+                        return List.of();
+                    }
+                    List<DocumentAsset> diagrams = new ArrayList<>();
+                    for (DocumentAsset asset : found) {
+                        if (DiagramPresentation.isDiagram(asset.logicalPath())) {
+                            diagrams.add(asset);
+                        }
+                    }
+                    return List.copyOf(diagrams);
+                } catch (RuntimeException e) {
+                    return List.of();
+                }
+            });
+        }
+        return byDoc;
     }
 
     /**
