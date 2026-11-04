@@ -158,7 +158,7 @@ public class SearchPageController {
         }
         String normalized = mode.strip().toLowerCase(Locale.ROOT);
         return switch (normalized) {
-            case "keyword", "hybrid", "vector" -> normalized;
+            case "keyword", "hybrid", "vector", "deep" -> normalized;
             default -> DEFAULT_MODE;
         };
     }

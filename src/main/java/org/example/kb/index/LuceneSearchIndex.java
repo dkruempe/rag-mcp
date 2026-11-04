@@ -209,7 +209,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             String requestedMode = request.mode() == null
                     ? "keyword"
                     : request.mode().strip().toLowerCase(Locale.ROOT);
-            if (!vectorUsable && ("hybrid".equals(requestedMode) || "vector".equals(requestedMode))
+            if (!vectorUsable && ("hybrid".equals(requestedMode) || "deep".equals(requestedMode)
+                    || "vector".equals(requestedMode))
                     && !vectorFallbackLogged) {
                 vectorFallbackLogged = true;
                 log.warn("Search mode '{}' requested but no query vector is available "
@@ -238,7 +239,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             return "keyword";
         }
         return switch (mode) {
-            case "vector", "hybrid" -> mode;
+            // `deep` is a caller-facing opt-in for the passage cascade; retrieval
+            // itself is hybrid. SearchService adds the cascade on top.
+            case "vector" -> "vector";
+            case "hybrid", "deep" -> "hybrid";
             default -> "keyword";
         };
     }

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -241,9 +242,26 @@ public final class Answerability {
         return evaluateRanked(query, hits, topHitText, windowText, effectiveThreshold(query), stats);
     }
 
+    /** Same as above with an already computed v1 verdict. */
+    public Verdict evaluateRanked(String query, List<SearchHit> hits, String topHitText,
+            String windowText, TermStats stats, Verdict v1) {
+        return evaluateRanked(query, hits, topHitText, windowText, effectiveThreshold(query), stats,
+                v1);
+    }
+
     public Verdict evaluateRanked(String query, List<SearchHit> hits, String topHitText,
             String windowText, double thresholdOverride, TermStats stats) {
-        Verdict v1 = evaluate(query, hits, topHitText, windowText, thresholdOverride);
+        return evaluateRanked(query, hits, topHitText, windowText, thresholdOverride, stats,
+                evaluate(query, hits, topHitText, windowText, thresholdOverride));
+    }
+
+    /**
+     * Same as above with an already computed v1 verdict, so callers that need
+     * both gates do not tokenise and score the same evidence twice.
+     */
+    public Verdict evaluateRanked(String query, List<SearchHit> hits, String topHitText,
+            String windowText, double thresholdOverride, TermStats stats, Verdict v1) {
+        Objects.requireNonNull(v1, "v1");
         if (stats == null || !stats.available() || hits == null || hits.isEmpty()) {
             return v1;
         }
@@ -349,9 +367,26 @@ public final class Answerability {
         return evaluateMixed(query, hits, topHitText, windowText, effectiveThreshold(query));
     }
 
+    /** Same as above with an already computed v1 verdict. */
+    public Verdict evaluateMixed(String query, List<SearchHit> hits, String topHitText,
+            String windowText, Verdict v1) {
+        return evaluateMixed(query, hits, topHitText, windowText, effectiveThreshold(query), v1);
+    }
+
     public Verdict evaluateMixed(String query, List<SearchHit> hits, String topHitText,
             String windowText, double thresholdOverride) {
-        Verdict v1 = evaluate(query, hits, topHitText, windowText, thresholdOverride);
+        return evaluateMixed(query, hits, topHitText, windowText, thresholdOverride,
+                evaluate(query, hits, topHitText, windowText, thresholdOverride));
+    }
+
+    /**
+     * Same as above with an already computed v1 verdict. The mixed gate only
+     * adds identifier/phrase hard rules on top of v1; it does not rescore
+     * coverage.
+     */
+    public Verdict evaluateMixed(String query, List<SearchHit> hits, String topHitText,
+            String windowText, double thresholdOverride, Verdict v1) {
+        Objects.requireNonNull(v1, "v1");
         if (hits == null || hits.isEmpty()) {
             return v1;
         }

@@ -435,6 +435,33 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void deepModeUsesTheHybridBranch() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(10L, 1L, "LOCK TABLE", "Manual > LOCK TABLE",
+                            "LOCK TABLE acquires an exclusive lock", "db2-luw", 1, 2,
+                            new float[] {1f, 0f, 0f}),
+                    chunk(11L, 2L, "Table lock", "Manual > Locking",
+                            "another page about locking tables", "db2-luw", 3, 4,
+                            new float[] {0f, 1f, 0f})));
+            index.commitAndRefresh();
+
+            var hybrid = index.search(new SearchRequest(
+                    "lock table", 5, "hybrid", "db2-luw", null, null, 200),
+                    new float[] {0f, 1f, 0f});
+            var deep = index.search(new SearchRequest(
+                    "lock table", 5, "deep", "db2-luw", null, null, 200),
+                    new float[] {0f, 1f, 0f});
+
+            // `deep` is hybrid retrieval plus a cascade that SearchService adds.
+            assertThat(deep.mode()).isEqualTo("hybrid");
+            assertThat(deep.hits()).extracting(hit -> hit.chunkId())
+                    .containsExactlyElementsOf(hybrid.hits().stream()
+                            .map(hit -> hit.chunkId()).toList());
+        }
+    }
+
+    @Test
     void hybridDropsVectorCandidatesWithoutTheQueryIdentifier() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(

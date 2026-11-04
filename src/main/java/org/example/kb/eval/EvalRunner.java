@@ -183,7 +183,10 @@ public class EvalRunner {
                     question.question(), topK, mode, ignoreProduct ? null : question.product(),
                     null, null, snippetTokens));
             SearchResult result = explanation.result();
-            effectiveMode = result.mode();
+            // `deep` is a requested mode that resolves to hybrid at retrieval.
+            // Keep the requested label in the report so a deep run is not
+            // indistinguishable from a plain hybrid run.
+            effectiveMode = SearchService.isDeep(mode) ? SearchService.MODE_DEEP : result.mode();
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
             positives++;

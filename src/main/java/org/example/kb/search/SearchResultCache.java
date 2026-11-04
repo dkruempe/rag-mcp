@@ -30,8 +30,17 @@ final class SearchResultCache {
     record Key(SearchRequest request, String rawQuery, boolean german, long generation) {
     }
 
+    /** A cached outcome plus whether the passage cascade actually reordered it. */
+    record Cached(SearchOutcome outcome, boolean passageReranked) {
+    }
+
+    /** Build the key once so the cache and the in-flight map agree exactly. */
+    static Key key(SearchRequest request, String rawQuery, boolean german, long generation) {
+        return new Key(request, rawQuery, german, generation);
+    }
+
     private final int capacity;
-    private final Map<Key, SearchOutcome> entries;
+    private final Map<Key, Cached> entries;
 
     /** Generation the current entries belong to; {@code null} before the first access. */
     private Long generation;
@@ -42,7 +51,7 @@ final class SearchResultCache {
                 ? null
                 : new LinkedHashMap<>(16, 0.75f, true) {
                     @Override
-                    protected boolean removeEldestEntry(Map.Entry<Key, SearchOutcome> eldest) {
+                    protected boolean removeEldestEntry(Map.Entry<Key, Cached> eldest) {
                         return size() > SearchResultCache.this.capacity;
                     }
                 };
@@ -67,6 +76,17 @@ final class SearchResultCache {
      */
     synchronized SearchOutcome get(SearchRequest request, String rawQuery, boolean german,
             long indexGeneration) {
+        Cached cached = getEntry(key(request, rawQuery, german, indexGeneration), indexGeneration);
+        return cached == null ? null : cached.outcome();
+    }
+
+    /**
+     * The cached entry (outcome plus cascade flag), or null when disabled,
+     * stale or absent. A generation older than the current one is a miss but
+     * must not clear newer entries: an in-flight search can still be holding
+     * the pre-refresh generation.
+     */
+    synchronized Cached getEntry(Key key, long indexGeneration) {
         if (entries == null) {
             return null;
         }
@@ -85,11 +105,16 @@ final class SearchResultCache {
             generation = indexGeneration;
             return null;
         }
-        return entries.get(new Key(request, rawQuery, german, indexGeneration));
+        return entries.get(key);
     }
 
     synchronized void put(SearchRequest request, String rawQuery, boolean german,
             long indexGeneration, SearchOutcome outcome) {
+        put(request, rawQuery, german, indexGeneration, outcome, false);
+    }
+
+    synchronized void put(SearchRequest request, String rawQuery, boolean german,
+            long indexGeneration, SearchOutcome outcome, boolean passageReranked) {
         if (entries == null || outcome == null) {
             return;
         }
@@ -103,7 +128,8 @@ final class SearchResultCache {
             entries.clear();
             generation = indexGeneration;
         }
-        entries.put(new Key(request, rawQuery, german, indexGeneration), outcome);
+        entries.put(key(request, rawQuery, german, indexGeneration),
+                new Cached(outcome, passageReranked));
     }
 
     synchronized void clear() {

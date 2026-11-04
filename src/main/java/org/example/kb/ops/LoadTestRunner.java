@@ -208,9 +208,10 @@ public class LoadTestRunner {
         String normalized = mode == null || mode.isBlank()
                 ? "hybrid"
                 : mode.strip().toLowerCase(Locale.ROOT);
-        if (!List.of("keyword", "vector", "hybrid", SearchService.MODE_AUTO).contains(normalized)) {
+        if (!List.of("keyword", "vector", "hybrid", "deep", SearchService.MODE_AUTO)
+                .contains(normalized)) {
             throw new IllegalArgumentException("Unknown load-test mode '" + mode
-                    + "'; use keyword, vector, hybrid or auto");
+                    + "'; use keyword, vector, hybrid, deep or auto");
         }
         return normalized;
     }

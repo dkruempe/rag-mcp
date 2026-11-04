@@ -63,6 +63,16 @@ class AnswerabilityTest {
         assertThat(verdict.confidence()).as(name).isBetween(minConfidence, maxConfidence);
     }
 
+    @Test
+    void mixedGateReusesAnAlreadyComputedBaseVerdict() {
+        String query = "How do I issue EXEC CICS COMMIT?";
+
+        Answerability.Verdict base = GATE.evaluate(query, NOISY_HITS);
+
+        assertThat(GATE.evaluateMixed(query, NOISY_HITS, null, null, base))
+                .isEqualTo(GATE.evaluateMixed(query, NOISY_HITS, null, null));
+    }
+
     static Stream<Arguments> cases() {
         List<SearchHit> sqlcodeHit = List.of(hit(11L, "Db2 Codes",
                 "Db2 > SQL codes > -803",
@@ -431,6 +441,21 @@ class AnswerabilityTest {
         assertThat(old.answerable()).isTrue();
         assertThat(verdict.answerable()).isFalse();
         assertThat(verdict.confidence()).isLessThan(old.confidence());
+    }
+
+    @Test
+    void rankedGateReusesAnAlreadyComputedBaseVerdict() {
+        List<SearchHit> hits = List.of(hit(1L, "Db2 V11.5: Performance Tuning",
+                "Db2 > Connections",
+                "Configure the connection pool sizing for concurrent users."));
+        java.util.Map<String, Integer> df = java.util.Map.of(
+                "hikaricp", 4, "connection", 900, "pool", 850, "configure", 700);
+        String query = "How do I configure a hikaricp connection pool?";
+
+        Answerability.Verdict base = GATE.evaluate(query, hits, null, null);
+
+        assertThat(GATE.evaluateRanked(query, hits, null, null, stats(1000, df), base))
+                .isEqualTo(GATE.evaluateRanked(query, hits, null, null, stats(1000, df)));
     }
 
     @Test

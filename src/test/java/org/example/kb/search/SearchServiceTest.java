@@ -1043,6 +1043,133 @@ class SearchServiceTest {
     }
 
     @Test
+    void deepModeForcesThePassageCascadeAndReportsTheReordering() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        SearchHit first = hit(920L, 42L, 1.0, "alpha one");
+        SearchHit second = hit(921L, 42L, 0.9, "alpha two");
+        SearchHit third = hit(922L, 42L, 0.8, "alpha three");
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(first, second, third), 3, 3, "hybrid"));
+        CrossEncoderReranker crossEncoder = mock(CrossEncoderReranker.class);
+        when(crossEncoder.rerank(anyString(), any(), anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(2));
+        PassageReranker passage = mock(PassageReranker.class);
+        when(passage.rerank(anyString(), anyList(),
+                org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(List.of(third, first, second));
+        SearchService service = serviceWith(index, expander(), new KbProperties(),
+                crossEncoder, passage);
+
+        SearchResult result = service.search(request("alpha", 5, 0, null, "deep"));
+
+        assertThat(result.mode()).isEqualTo("hybrid");
+        assertThat(result.passageReranked()).isTrue();
+        assertThat(result.hits()).extracting(SearchHit::chunkId)
+                .containsExactly(922L, 920L, 921L);
+        verify(passage).rerank(anyString(), anyList(),
+                org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void deepModeWithoutAReorderingReportsFalseAndKeepsHybridOrder() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        SearchHit first = hit(930L, 42L, 1.0, "alpha one");
+        SearchHit second = hit(931L, 42L, 0.9, "alpha two");
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(first, second), 2, 2, "hybrid"));
+        CrossEncoderReranker crossEncoder = mock(CrossEncoderReranker.class);
+        when(crossEncoder.rerank(anyString(), any(), anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(2));
+        PassageReranker passage = mock(PassageReranker.class);
+        when(passage.rerank(anyString(), anyList(),
+                org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(List.of(first, second));
+        SearchService service = serviceWith(index, expander(), new KbProperties(),
+                crossEncoder, passage);
+
+        SearchResult result = service.search(request("alpha", 5, 0, null, "deep"));
+        SearchResult retried = service.search(request("alpha", 5, 0, null, "deep"));
+
+        assertThat(result.mode()).isEqualTo("hybrid");
+        assertThat(result.passageReranked()).isFalse();
+        assertThat(result.hits()).extracting(SearchHit::chunkId)
+                .containsExactly(930L, 931L);
+        // An unchanged deep result may mean the rerank model was missing or a
+        // scoring attempt failed; it must not be cached for the whole generation.
+        assertThat(retried.hits()).extracting(SearchHit::chunkId)
+                .containsExactly(930L, 931L);
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void deepAndHybridDoNotShareACacheEntry() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        SearchHit first = hit(940L, 42L, 1.0, "alpha passage");
+        SearchHit second = hit(941L, 43L, 0.9, "alpha passage two");
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(first, second), 2, 2, "hybrid"));
+        CrossEncoderReranker crossEncoder = mock(CrossEncoderReranker.class);
+        when(crossEncoder.rerank(anyString(), any(), anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(2));
+        PassageReranker passage = mock(PassageReranker.class);
+        when(passage.rerank(anyString(), anyList(),
+                org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(List.of(second, first));
+        SearchService service = serviceWith(index, expander(), new KbProperties(),
+                crossEncoder, passage);
+
+        SearchResult deep = service.search(request("alpha", 5, 0, null, "deep"));
+        SearchResult hybrid = service.search(request("alpha", 5, 0, null, "hybrid"));
+        SearchResult deepCached = service.search(request("alpha", 5, 0, null, "deep"));
+
+        assertThat(deep.passageReranked()).isTrue();
+        assertThat(hybrid.passageReranked()).isFalse();
+        assertThat(deepCached.passageReranked()).isTrue();
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void coalescesConcurrentIdenticalSearches() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        when(index.search(any(SearchRequest.class), any())).thenAnswer(invocation -> {
+            calls.incrementAndGet();
+            entered.countDown();
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            return new SearchOutcome(
+                    List.of(hit(950L, 42L, 1.0, "alpha passage")), 1, "keyword");
+        });
+        SearchService service = service(index, expander());
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<SearchResult> leader = pool.submit(
+                    () -> service.search(request("alpha", 5, 0, null)));
+            assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            java.util.concurrent.Future<SearchResult> follower = pool.submit(
+                    () -> service.search(request("alpha", 5, 0, null)));
+            long deadline = System.nanoTime()
+                    + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            while (service.coalescedSearches() == 0 && System.nanoTime() < deadline) {
+                java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
+            }
+            assertThat(service.coalescedSearches()).isEqualTo(1);
+            release.countDown();
+            assertThat(follower.get(5, java.util.concurrent.TimeUnit.SECONDS).hits())
+                    .extracting(SearchHit::chunkId).containsExactly(950L);
+            assertThat(leader.get(5, java.util.concurrent.TimeUnit.SECONDS).hits())
+                    .extracting(SearchHit::chunkId).containsExactly(950L);
+            assertThat(calls.get()).isEqualTo(1);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void failedRetrievalIsNotCached() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any()))
@@ -1070,8 +1197,15 @@ class SearchServiceTest {
 
     private SearchService serviceWith(SearchIndex index, QueryExpander expander,
             KbProperties properties) {
+        return serviceWith(index, expander, properties,
+                mock(CrossEncoderReranker.class), mock(PassageReranker.class));
+    }
+
+    private SearchService serviceWith(SearchIndex index, QueryExpander expander,
+            KbProperties properties, CrossEncoderReranker crossEncoder,
+            PassageReranker passage) {
         return new SearchService(index, mock(EmbeddingService.class), expander,
-                mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                crossEncoder, passage,
                 mock(QueryLogRepository.class), mock(KbMetrics.class), properties);
     }
 
