@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-03
+updated: 2026-11-04
 supersedes: []
 ---
 
@@ -78,7 +78,11 @@ discoverStep → ingestStep (fetch → hash → parse → chunk → persist) →
   allein, bleibt der erste Body-Teil auch bei leichtem Budget-Überlauf bei ihm, damit kein
   titel-only Chunk entsteht; Entry-Chunks werden außerdem nie in benachbarte Prosa
   gemerged. Nur ein Caps-Heading **unmittelbar** nach dem Titel gilt als umbrochene
-  Titelzeile; `SQLSTATE`/`SQLCODE` und andere Body-Labels bleiben im Body. Eine sehr
+  Titelzeile; `SQLSTATE`/`SQLCODE` und andere Body-Labels bleiben im Body. Ein
+  Layout-`NormBlock.Heading`, das **nicht** dem Outline-Titel seiner Sektion entspricht
+  (z. B. `ROUNDED phrase`), bleibt als eigener, fett gerenderter Absatz im Chunk-Text;
+  nur die Dublette des Sektions-Headings wird verworfen. Ein Heading wird nie vom
+  folgenden Body getrennt. Eine sehr
   kurze, headerlose Tabelle (≤ 12 Tokens, ≤ 3 Zeilen) innerhalb eines Eintrags ist ein
   Keyword-Listen-Fragment und bleibt in der Entry-Prosa; echte IBM-Tabellen bleiben
   atomar. End-Headings wie `Related reference`/`Related links` flushen den

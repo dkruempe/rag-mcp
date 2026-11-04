@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-10-30
+updated: 2026-11-04
 supersedes: []
 ---
 
@@ -781,3 +781,40 @@ Verifikation:
   auf rote und blaue Bildpixel.
 - Nach Full-Rescan: Doc 111 hat zusätzliche `pdf/page-*`-Assets, das
   Rescan-Log enthält keine JPX-Decode-Errors, `doctor` bleibt exit 0.
+
+## Layout-Unterüberschriften im Chunk (2026-11-04)
+
+**Befund:** Im COMPUTE-Abschnitt von
+`cobol_language_reference.pdf` (Doc 98, PDF-Seite 359) fehlten im Chunk-Text die
+fett gesetzten Unterüberschriften `ROUNDED phrase`, `SIZE ERROR phrases` und
+`END-COMPUTE phrase`. `PdfLayoutExtractor` hatte sie korrekt als
+`PdfBlockKind.HEADING` erkannt, aber `StructureAwareChunker` verwarf **jedes**
+`NormBlock.Heading`: Es sollte nur die Dublette des Outline-Sektions-Headings
+vermeiden.
+
+**Fix:** Der Chunker verwirft nur noch ein Heading, das dem Titel seiner Sektion
+entspricht (normalisiert, inklusive Präfix-Varianten). Alle anderen Layout-Headings
+bleiben als eigener Absatz im Chunk-Text, mit ihren Bold-Spans und einer Leerzeile
+zum folgenden Body. Ein Heading am Budgetrand wird in den nächsten Chunk
+verschoben, damit es nicht allein am Ende steht. Retrieval-Text, `chunk_hash` und
+Embeddings ändern sich dadurch für betroffene PDF-Chunks.
+
+**Beispiel nach dem Fix:**
+
+```text
+ROUNDED phrase
+
+For a discussion of the ROUNDED phrase, see “ROUNDED phrase” on page 296.
+
+SIZE ERROR phrases
+
+For a discussion of the SIZE ERROR phrases, see “SIZE ERROR phrases” on page 296.
+```
+
+**Tests:** `keepsLayoutSubheadingsThatTheOutlineDoesNotName` und
+`keepsALayoutHeadingWithItsBodyWhenTheBudgetIsExceeded` in
+`StructureAwareChunkerTest`; die bestehenden
+`PdfLayoutExtractorTest`/`PdfDocumentParserTest` bleiben unverändert grün.
+
+**Re-Ingest:** Chunker-Änderung, also `--kb.full-rescan=true` (nicht
+`rebuild-index`), danach `--kb.mode=rebuild-index` und `--kb.mode=doctor`.

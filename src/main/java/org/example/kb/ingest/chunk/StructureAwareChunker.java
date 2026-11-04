@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -176,9 +175,29 @@ public class StructureAwareChunker {
                         continue;
                     }
                     activeTitleIndex = -1;
-                    if (isCatalogBodyLabel(heading.text())) {
-                        segments.add(new Segment(TextNormalizer.normalizeProse(heading.text()),
-                                ChunkKind.PROSE, line, line, null, null));
+                    String headingText = TextNormalizer.normalizeProse(heading.text());
+                    if (isCatalogBodyLabel(headingText)) {
+                        segments.add(new Segment(headingText, ChunkKind.PROSE, line, line,
+                                null, null));
+                        continue;
+                    }
+                    // The outline heading is already the section title and is
+                    // rendered as the breadcrumb. A layout heading below that
+                    // level is not in the outline, so dropping it would lose the
+                    // structure of the page (for example "ROUNDED phrase").
+                    if (!isSectionHeading(section, headingText)) {
+                        NormSection.BlockPage headingPage = blockPages != null
+                                && blockIndex < blockPages.size()
+                                ? blockPages.get(blockIndex) : null;
+                        int lineStart = line;
+                        int lineEnd = lineStart + newlineCount(headingText);
+                        line = lineEnd + 2;
+                        segments.add(new Segment(headingText, ChunkKind.PROSE,
+                                lineStart, lineEnd,
+                                headingPage == null ? null : headingPage.pageFrom(),
+                                headingPage == null ? null : headingPage.pageTo(),
+                                null, null, false, false, true,
+                                presentationSpans(heading.spans(), headingText)));
                     }
                     continue;
                 }
@@ -278,6 +297,23 @@ public class StructureAwareChunker {
         return lines >= 2 && lines <= CATALOG_TABLE_FRAGMENT_LINES;
     }
 
+    /**
+     * True when a layout heading is already represented by the outline section
+     * title. Only that duplicate is dropped; a subheading such as
+     * {@code ROUNDED phrase} is body structure and must stay in the chunk.
+     */
+    private static boolean isSectionHeading(NormSection section, String heading) {
+        String actual = normalize(heading);
+        String expected = normalize(section == null ? null : section.heading());
+        if (actual.isEmpty() || expected.isEmpty()) {
+            return false;
+        }
+        return actual.equals(expected)
+                || actual.startsWith(expected + " ")
+                || actual.startsWith(expected + ":")
+                || expected.startsWith(actual + " ");
+    }
+
     private static boolean isCatalogBodyLabel(String text) {
         String normalized = normalize(text);
         if (normalized.endsWith(":")) {
@@ -332,7 +368,7 @@ public class StructureAwareChunker {
                         merged);
         segments.set(index, new Segment(merged, title.kind(), title.lineStart(), title.lineEnd(),
                 title.pageFrom(), title.pageTo(), title.sourceLineStart(), title.sourceLineEnd(),
-                true, false, spans));
+                true, false, false, spans));
     }
 
     private int emitSection(
@@ -353,6 +389,7 @@ public class StructureAwareChunker {
             List<Segment> parts = segment.kind() == ChunkKind.PROSE
                     && !segment.catalogEntry()
                     && !segment.catalogEntryEnd()
+                    && !segment.heading()
                     ? splitProse(segment)
                     : List.of(segment);
 
@@ -427,6 +464,18 @@ public class StructureAwareChunker {
 
                 if (tokens > maxTokens) {
                     // Atomic block (or one long prose word): flush and emit alone.
+                    if (current != null && current.endsWithHeading()) {
+                        // A heading must not be separated from its body. Keep it
+                        // with the oversized block even if that exceeds the budget.
+                        Accumulator heading = current.splitTrailingHeadings();
+                        if (!current.isEmpty()) {
+                            sectionChunks.add(current);
+                        }
+                        heading.add(part);
+                        sectionChunks.add(heading);
+                        current = null;
+                        continue;
+                    }
                     if (current != null) {
                         sectionChunks.add(current);
                         current = null;
@@ -436,7 +485,15 @@ public class StructureAwareChunker {
                 }
 
                 if (current != null && current.tokens() + tokens > maxTokens) {
-                    if (!current.onlyCatalogEntry()) {
+                    if (current.endsWithHeading()) {
+                        // Move the trailing heading into the next chunk so it
+                        // stays with the paragraph it introduces.
+                        Accumulator heading = current.splitTrailingHeadings();
+                        if (!current.isEmpty()) {
+                            sectionChunks.add(current);
+                        }
+                        current = heading;
+                    } else if (!current.onlyCatalogEntry()) {
                         sectionChunks.add(current);
                         current = null;
                         if (activeCatalogTitle != null) {
@@ -650,7 +707,7 @@ public class StructureAwareChunker {
                     ? presentationSpans(code.spans(), text)
                     : List.of();
             return new Segment(text, ChunkKind.CODE, lineStart, lineEnd, pageFrom, pageTo,
-                    sourceFrom, sourceTo, false, false, spans);
+                    sourceFrom, sourceTo, false, false, false, spans);
         }
         if (block instanceof NormBlock.Table) {
             return new Segment(raw, ChunkKind.TABLE, lineStart, lineEnd, pageFrom, pageTo,
@@ -662,11 +719,11 @@ public class StructureAwareChunker {
         }
         if (block instanceof NormBlock.CatalogEntry) {
             return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo,
-                    sourceFrom, sourceTo, true, false,
+                    sourceFrom, sourceTo, true, false, false,
                     presentationSpans(block.spans(), raw));
         }
         return new Segment(raw, ChunkKind.PROSE, lineStart, lineEnd, pageFrom, pageTo,
-                sourceFrom, sourceTo, false, false,
+                sourceFrom, sourceTo, false, false, false,
                 presentationSpans(block.spans(), raw));
     }
 
@@ -719,7 +776,7 @@ public class StructureAwareChunker {
                     piece);
             return List.of(new Segment(piece, ChunkKind.PROSE, block.lineStart(),
                     block.lineEnd(), block.pageFrom(), block.pageTo(), block.sourceLineStart(),
-                    block.sourceLineEnd(), false, false, spans));
+                    block.sourceLineEnd(), false, false, false, spans));
         }
 
         int totalNewlines = newlineCount(text);
@@ -766,7 +823,8 @@ public class StructureAwareChunker {
                             baseOffset + pieceEnd),
                     pieces.get(i));
             result.add(new Segment(pieces.get(i), ChunkKind.PROSE, start, end,
-                    block.pageFrom(), block.pageTo(), source[0], source[1], false, false, spans));
+                    block.pageFrom(), block.pageTo(), source[0], source[1], false, false, false,
+                    spans));
             previousBoundary = boundaries[i];
         }
         return result;
@@ -895,7 +953,8 @@ public class StructureAwareChunker {
 
     private record Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
             Integer pageFrom, Integer pageTo, Integer sourceLineStart, Integer sourceLineEnd,
-            boolean catalogEntry, boolean catalogEntryEnd, List<InlineSpan> spans) {
+            boolean catalogEntry, boolean catalogEntryEnd, boolean heading,
+            List<InlineSpan> spans) {
 
         private Segment {
             spans = spans == null ? List.of() : List.copyOf(spans);
@@ -905,25 +964,25 @@ public class StructureAwareChunker {
                 Integer pageFrom, Integer pageTo, Integer sourceLineStart, Integer sourceLineEnd,
                 boolean catalogEntry, boolean catalogEntryEnd) {
             this(text, kind, lineStart, lineEnd, pageFrom, pageTo, sourceLineStart, sourceLineEnd,
-                    catalogEntry, catalogEntryEnd, List.of());
+                    catalogEntry, catalogEntryEnd, false, List.of());
         }
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo) {
             this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, false, false,
-                    List.of());
+                    false, List.of());
         }
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo, boolean catalogEntry) {
             this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, catalogEntry, false,
-                    List.of());
+                    false, List.of());
         }
 
         private Segment(String text, ChunkKind kind, int lineStart, int lineEnd,
                 Integer pageFrom, Integer pageTo, boolean catalogEntry, boolean catalogEntryEnd) {
             this(text, kind, lineStart, lineEnd, pageFrom, pageTo, null, null, catalogEntry,
-                    catalogEntryEnd, List.of());
+                    catalogEntryEnd, false, List.of());
         }
     }
 
@@ -950,6 +1009,10 @@ public class StructureAwareChunker {
 
         private void add(Segment segment) {
             segments.add(segment);
+            accumulate(segment);
+        }
+
+        private void accumulate(Segment segment) {
             kinds.add(segment.kind());
             tokens += TokenCounter.count(segment.text());
             if (segment.pageFrom() != null) {
@@ -966,6 +1029,45 @@ public class StructureAwareChunker {
                 sourceLineEnd = sourceLineEnd == null ? segment.sourceLineEnd()
                         : Math.max(sourceLineEnd, segment.sourceLineEnd());
             }
+        }
+
+        private boolean isEmpty() {
+            return segments.isEmpty();
+        }
+
+        private boolean endsWithHeading() {
+            return !segments.isEmpty() && segments.get(segments.size() - 1).heading();
+        }
+
+        /**
+         * Removes the trailing heading segments and returns them in a new
+         * accumulator. The caller flushes the remaining body and continues with
+         * the returned heading, so a heading never sits at the end of a chunk
+         * while its body starts the next one.
+         */
+        private Accumulator splitTrailingHeadings() {
+            List<Segment> headings = new ArrayList<>();
+            while (!segments.isEmpty() && segments.get(segments.size() - 1).heading()) {
+                headings.add(0, segments.remove(segments.size() - 1));
+            }
+            reset();
+            for (Segment segment : segments) {
+                accumulate(segment);
+            }
+            Accumulator result = new Accumulator();
+            for (Segment heading : headings) {
+                result.add(heading);
+            }
+            return result;
+        }
+
+        private void reset() {
+            kinds.clear();
+            tokens = 0;
+            pageFrom = null;
+            pageTo = null;
+            sourceLineStart = null;
+            sourceLineEnd = null;
         }
 
         private Integer sourceLineStart() {
@@ -1005,14 +1107,29 @@ public class StructureAwareChunker {
         }
 
         private String text() {
-            // Prose pieces are continuations of the same paragraph; joining them with
-            // "\n\n" would invent paragraph breaks and corrupt the source text.
-            String separator = kinds.size() == 1 && kinds.contains(ChunkKind.PROSE) ? " " : "\n\n";
-            StringJoiner joiner = new StringJoiner(separator);
+            StringBuilder text = new StringBuilder();
+            Segment previous = null;
             for (Segment segment : segments) {
-                joiner.add(segment.text());
+                if (previous != null) {
+                    text.append(separator(previous, segment));
+                }
+                text.append(segment.text());
+                previous = segment;
             }
-            return joiner.toString().strip();
+            return text.toString().strip();
+        }
+
+        /**
+         * Prose pieces are continuations of the same paragraph and are joined
+         * with a space. A layout heading is a separate line and gets a blank
+         * line on both sides so that the renderer keeps it as its own
+         * paragraph. Mixed block kinds already use "\n\n".
+         */
+        private String separator(Segment previous, Segment current) {
+            if (previous.heading() || current.heading()) {
+                return "\n\n";
+            }
+            return kinds.size() == 1 && kinds.contains(ChunkKind.PROSE) ? " " : "\n\n";
         }
 
         /**
@@ -1024,11 +1141,12 @@ public class StructureAwareChunker {
             if (segments.stream().allMatch(segment -> segment.spans().isEmpty())) {
                 return List.of();
             }
-            String separator = kinds.size() == 1 && kinds.contains(ChunkKind.PROSE) ? " " : "\n\n";
             List<InlineSpan> joined = List.of();
+            Segment previous = null;
             for (Segment segment : segments) {
-                if (!joined.isEmpty()) {
-                    joined = InlineSpans.concat(joined, List.of(InlineSpan.plain(separator)));
+                if (previous != null) {
+                    joined = InlineSpans.concat(joined,
+                            List.of(InlineSpan.plain(separator(previous, segment))));
                 }
                 // Segments without styles (for example a plain prose neighbour
                 // of a CODE block) still have to contribute their text; otherwise
@@ -1037,6 +1155,7 @@ public class StructureAwareChunker {
                 joined = InlineSpans.concat(joined, segment.spans().isEmpty()
                         ? List.of(InlineSpan.plain(segment.text()))
                         : segment.spans());
+                previous = segment;
             }
             return InlineSpans.verified(InlineSpans.strip(joined), text());
         }

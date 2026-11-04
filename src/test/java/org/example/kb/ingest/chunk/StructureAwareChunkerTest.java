@@ -512,6 +512,44 @@ class StructureAwareChunkerTest {
     }
 
     @Test
+    void keepsLayoutSubheadingsThatTheOutlineDoesNotName() {
+        String headingText = "ROUNDED phrase";
+        NormDoc doc = doc("cobol", "Enterprise COBOL Language Reference",
+                section(1, "COMPUTE statement",
+                        new NormBlock.Heading("COMPUTE statement"),
+                        prose("The COMPUTE statement assigns the value of an arithmetic expression."),
+                        new NormBlock.Heading(headingText,
+                                List.of(new InlineSpan(headingText, true, false, false))),
+                        prose("For a discussion of the ROUNDED phrase, see the ROUNDED phrase.")));
+
+        List<ChunkDraft> chunks = chunker(350).chunk(doc);
+
+        assertThat(chunks).singleElement().satisfies(chunk -> {
+            assertThat(chunk.text())
+                    .doesNotContain("COMPUTE statement\n\nCOMPUTE statement")
+                    .contains("ROUNDED phrase\n\nFor a discussion");
+            assertThat(chunk.spans())
+                    .anyMatch(span -> span.bold() && span.text().equals(headingText));
+        });
+    }
+
+    @Test
+    void keepsALayoutHeadingWithItsBodyWhenTheBudgetIsExceeded() {
+        NormDoc doc = doc("cobol", "Enterprise COBOL Language Reference",
+                section(1, "COMPUTE statement",
+                        prose("alpha ".repeat(60)),
+                        new NormBlock.Heading("END-COMPUTE phrase"),
+                        prose("beta ".repeat(20))));
+
+        List<ChunkDraft> chunks = chunker(80).chunk(doc);
+
+        assertThat(chunks).noneMatch(chunk -> chunk.text().strip()
+                .endsWith("END-COMPUTE phrase"));
+        assertThat(chunks).anyMatch(chunk -> chunk.text()
+                .startsWith("END-COMPUTE phrase\n\nbeta"));
+    }
+
+    @Test
     void startsANewChunkAtACatalogueEntryAndKeepsItsBody() {
         NormDoc doc = doc("db2-zos", "Db2 12 for z/OS: Codes",
                 section(1, "Chapter 2. Error (-) SQL codes",
