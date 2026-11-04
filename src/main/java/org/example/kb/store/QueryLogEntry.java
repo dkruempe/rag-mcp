@@ -10,9 +10,10 @@ package org.example.kb.store;
  * returned page and are null for an empty page.
  *
  * <p>{@code mode} keeps its historical meaning (the mode that actually ran) so
- * existing series stay comparable. {@code resultMode} records the same value
- * explicitly, next to the requested product, so answerability analysis does not
- * have to depend on the older column's semantics.
+ * existing series stay comparable. {@code resultMode} records the mode the
+ * request asked for after auto-resolution: {@code deep} stays {@code deep}, and
+ * a hybrid request that fell back to keyword stays {@code hybrid}. That keeps
+ * requested-mode adoption measurable next to the resolved mode.
  */
 public record QueryLogEntry(
         String queryText,

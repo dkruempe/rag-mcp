@@ -143,11 +143,12 @@ class KbToolCatalogContractTest {
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsKeys("query", "original_query", "expanded_query",
-                "requested_mode", "mode", "filters", "matched_identifiers", "hits",
-                "total_matches", "candidate_matches", "returned", "truncated", "retrieved_at",
-                "snippets_are_excerpts", "answerability_method", "index_generation",
-                "indexed_at", "score_note");
+                "requested_mode", "mode", "passage_reranked", "filters", "matched_identifiers",
+                "hits", "total_matches", "candidate_matches", "returned", "truncated",
+                "retrieved_at", "snippets_are_excerpts", "answerability_method",
+                "index_generation", "indexed_at", "score_note");
         assertThat(structured).containsEntry("snippets_are_excerpts", true);
+        assertThat(structured).containsEntry("passage_reranked", false);
         assertThat(structured).containsEntry("answerability_method", "term_coverage_v1");
         assertThat(structured).containsEntry("index_generation", 0L);
         assertThat(structured).containsEntry("indexed_at", Instant.EPOCH.toString());
@@ -348,8 +349,29 @@ class KbToolCatalogContractTest {
     }
 
     @Test
-    void searchEchoesOriginalQueryExpandedQueryFiltersAndIdentifiers() {
+    void deepModeIsAcceptedAndReportsTheCascadeFlag() {
+        SearchHit deepHit = hit(101L, 42L, 1, 2, "LOCK TABLE acquires a lock");
         when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE lock table", List.of(deepHit), 1, 1, false, 0,
+                "hybrid", Instant.parse("2026-10-24T10:00:00Z"), 1, 0.95, true, "confident",
+                "term_coverage_mixed", true));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "LOCK TABLE", "mode", "deep"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured.get("requested_mode")).isEqualTo("deep");
+        assertThat(structured.get("mode")).isEqualTo("hybrid");
+        assertThat(structured.get("passage_reranked")).isEqualTo(true);
+        assertThat(structured.get("score_kind")).isEqualTo("passage_rerank");
+        Map<String, Object> first = asMap(((List<?>) structured.get("hits")).get(0));
+        assertThat(first).containsEntry("score_kind", "passage_rerank");
+        assertThat(first).doesNotContainKeys("score_raw", "score_boost");
+    }
+
+    @Test
+    void searchEchoesOriginalQueryExpandedQueryFiltersAndIdentifiers() {        when(searchService.search(any())).thenReturn(new SearchResult(
                 "SQLCODE -803", "SQLCODE -803 duplicate key", List.of(), 0, 0, false,
                 "keyword", Instant.parse("2026-10-24T10:00:00Z")));
 
@@ -531,7 +553,8 @@ class KbToolCatalogContractTest {
         Map<String, Object> mode = asMap(asMap(spec("kb_search").tool().inputSchema()
                 .get("properties")).get("mode"));
         assertThat(mode).containsEntry("default", "auto");
-        assertThat(mode.get("enum")).isEqualTo(List.of("keyword", "hybrid", "vector", "auto"));
+        assertThat(mode.get("enum")).isEqualTo(
+                List.of("keyword", "hybrid", "vector", "auto", "deep"));
 
         call("kb_search", Map.of("query", "lock table"));
 

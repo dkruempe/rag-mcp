@@ -130,6 +130,25 @@ class SearchPageControllerTest {
     }
 
     @Test
+    void acceptsDeepModeAndPreservesItInTheFilter() throws Exception {
+        when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
+                "lock table", "lock table", List.of(), 0, 0, false, "hybrid",
+                Instant.parse("2026-10-25T10:00:00Z")));
+
+        MvcResult response = mockMvc.perform(get("/search")
+                        .param("q", "lock table")
+                        .param("mode", "deep"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("<option value=\"deep\" selected>Deep</option>");
+        ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(searchService).search(captor.capture());
+        assertThat(captor.getValue().mode()).isEqualTo("deep");
+    }
+
+    @Test
     void rendersExcelLikeFilterDropdownsWithDefaultsAndAnyOptions() throws Exception {
         MvcResult response = mockMvc.perform(get("/search"))
                 .andExpect(status().isOk())

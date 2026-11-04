@@ -55,6 +55,7 @@ public class KbToolCatalog {
     private static final String SCORE_KIND_BM25 = "bm25";
     private static final String SCORE_KIND_RRF = "rrf";
     private static final String SCORE_KIND_VECTOR = "lucene_cosine";
+    private static final String SCORE_KIND_PASSAGE_RERANK = "passage_rerank";
 
     /**
      * How {@code confidence} is computed. Exposed so clients do not read it as
@@ -157,9 +158,12 @@ public class KbToolCatalog {
         properties.put("mode", new LinkedHashMap<>(Map.of(
                 "type", "string",
                 "description", "auto (keyword for identifier queries, hybrid otherwise), "
-                        + "keyword (BM25), hybrid (BM25+vector RRF) or vector. "
-                        + "Falls back to keyword when no embedding model is installed.",
-                "enum", List.of("keyword", "hybrid", "vector", "auto"),
+                        + "keyword (BM25), hybrid (BM25+vector RRF), vector, or deep "
+                        + "(hybrid + passage rerank for this request; slower, highest "
+                        + "answer support). Falls back to keyword when no embedding "
+                        + "model is installed; deep falls back to hybrid without the "
+                        + "rerank model.",
+                "enum", List.of("keyword", "hybrid", "vector", "auto", "deep"),
                 "default", "auto")));
         properties.put("product", property("string",
                 "Optional product filter, e.g. db2 (both Db2 platforms), db2-luw, db2-zos, "
@@ -217,7 +221,8 @@ public class KbToolCatalog {
                         `score_raw` is the fusion value (RRF or BM25/cosine depending on
                         `score_kind`), and `score_boost = score / score_raw`. `score` is only
                         comparable within one `score_kind`; RRF values are ~1/(60+rank),
-                        typically 0.02-0.1.
+                        typically 0.02-0.1. When `score_kind=passage_rerank`, `score` is the
+                        cross-encoder sigmoid and `score_raw`/`score_boost` are omitted.
                         """.formatted(CITE))
                 .annotations(readOnlyAnnotations())
                 .build();
@@ -1294,11 +1299,17 @@ public class KbToolCatalog {
         root.put("query_truncated", queryTruncated);
         root.put("requested_mode", request.mode());
         root.put("mode", result.mode());
-        root.put("score_kind", scoreKind(result.mode()));
+        root.put("passage_reranked", result.passageReranked());
+        String scoreKind = scoreKind(result.mode(), result.passageReranked());
+        root.put("score_kind", scoreKind);
         // Product-scoped heading boosts multiply the RRF value; say it once at
         // the root instead of repeating it on every hit.
-        root.put("score_note",
-                "score is boosted per product (IBM heading boost); compare score_raw within one query");
+        root.put("score_note", SCORE_KIND_PASSAGE_RERANK.equals(scoreKind)
+                ? "score is the passage-rerank sigmoid; compare it within this query. "
+                        + "score_raw/score_boost are omitted because they describe the "
+                        + "pre-rerank fusion."
+                : "score is boosted per product (IBM heading boost); compare score_raw "
+                        + "within one query");
         // A snippet is a bounded excerpt of the chunk body, never the full
         // chunk. State it explicitly so callers do not judge parser quality,
         // duplication or content from the snippet alone.
@@ -1311,7 +1322,7 @@ public class KbToolCatalog {
         root.put("filters", filters);
         root.put("matched_identifiers", List.copyOf(IdentifierExtractor.extractQuery(originalQuery)));
         root.put("hits", result.hits().stream()
-                .map(hit -> hitMap(hit, result.expandedQuery(), includeHighlights, result.mode()))
+                .map(hit -> hitMap(hit, result.expandedQuery(), includeHighlights, scoreKind))
                 .toList());
         root.put("total_matches", result.totalMatches());
         root.put("candidate_matches", result.candidateMatches());
@@ -1393,7 +1404,7 @@ public class KbToolCatalog {
     }
 
     private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights,
-            String mode) {
+            String scoreKind) {
         Map<String, Object> map = new LinkedHashMap<>();
         // Numeric so it can be passed back as chunk_id without client coercion.
         map.put("id", hit.chunkId());
@@ -1405,14 +1416,15 @@ public class KbToolCatalog {
         putIfPresent(map, "source_kind", hit.sourceKind());
         putIfPresent(map, "license_tag", hit.licenseTag());
         putIfPresent(map, "lang", hit.lang());
-        String scoreKind = scoreKind(mode);
         map.put("score", hit.score());
         map.put("score_kind", scoreKind);
-        // The heading boost multiplies the fused RRF value (IBM only), so a
-        // final score of 1.8 and an unboosted 0.03 are not different scales.
-        // score_raw is comparable within one query; score_boost explains the gap.
-        map.put("score_raw", round4(hit.effectiveRawScore()));
-        map.put("score_boost", round2(hit.scoreBoost()));
+        if (!SCORE_KIND_PASSAGE_RERANK.equals(scoreKind)) {
+            // The heading boost multiplies the fused RRF value (IBM only), so a
+            // final score of 1.8 and an unboosted 0.03 are not different scales.
+            // score_raw is comparable within one query; score_boost explains the gap.
+            map.put("score_raw", round4(hit.effectiveRawScore()));
+            map.put("score_boost", round2(hit.scoreBoost()));
+        }
         if (SCORE_KIND_VECTOR.equals(scoreKind)) {
             // Lucene reports COSINE similarity as (1 + cos) / 2, so 0.92 is a
             // cosine of 0.84, not 0.92. Expose the inverted value explicitly.
@@ -1454,14 +1466,19 @@ public class KbToolCatalog {
 
     /**
      * The scale of the {@code score} field for this result mode. Clients must
-     * not compare BM25, RRF and cosine scores with each other.
+     * not compare BM25, RRF and cosine scores with each other. A successful
+     * passage rerank replaces the fused score with the cross-encoder sigmoid,
+     * so it gets its own scale and omits {@code score_raw}/{@code score_boost}.
      */
-    private static String scoreKind(String mode) {
+    private static String scoreKind(String mode, boolean passageReranked) {
+        if (passageReranked) {
+            return SCORE_KIND_PASSAGE_RERANK;
+        }
         if (mode == null) {
             return SCORE_KIND_BM25;
         }
         return switch (mode.strip().toLowerCase(Locale.ROOT)) {
-            case "hybrid" -> SCORE_KIND_RRF;
+            case "hybrid", "deep" -> SCORE_KIND_RRF;
             case "vector" -> SCORE_KIND_VECTOR;
             default -> SCORE_KIND_BM25;
         };

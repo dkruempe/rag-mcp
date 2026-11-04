@@ -13,9 +13,11 @@ import java.util.List;
  *
  * <p>{@code confidence}, {@code answerable} and {@code answerabilityReason}
  * come from the answerability gate; {@code answerabilityMethod} names the gate
- * that produced them. Constructors that predate it default to
- * "answerable, no confidence" so callers never warn about results that were
- * not evaluated.
+ * that produced them. {@code passageReranked} reports whether the opt-in
+ * passage cascade actually reordered the candidate prefix (it is false for
+ * every mode that does not run it). Constructors that predate these fields
+ * default to "answerable, no confidence" so callers never warn about results
+ * that were not evaluated.
  */
 public record SearchResult(
         String query,
@@ -31,13 +33,26 @@ public record SearchResult(
         double confidence,
         boolean answerable,
         String answerabilityReason,
-        String answerabilityMethod) {
+        String answerabilityMethod,
+        boolean passageReranked) {
 
     /** Reason used by constructors that predate the answerability gate. */
     public static final String UNSPECIFIED_REASON = "unspecified";
 
     /** Method used by constructors that predate the method field. */
     public static final String UNSPECIFIED_METHOD = "unspecified";
+
+    /**
+     * Compatibility constructor for callers that predate {@code passageReranked}.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason, String answerabilityMethod) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                answerabilityMethod, false);
+    }
 
     /** Compatibility constructor: no answerability method is recorded. */
     public SearchResult(String query, String expandedQuery, List<SearchHit> hits,

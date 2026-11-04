@@ -6,8 +6,12 @@ import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SearchHit;
@@ -76,6 +80,12 @@ public class SearchService {
     /** Caller-facing mode that picks keyword for identifiers and hybrid otherwise. */
     public static final String MODE_AUTO = "auto";
 
+    /**
+     * Caller-facing opt-in for the passage cascade. Retrieval is hybrid; the
+     * cascade runs for this request even when the product-wide flag is off.
+     */
+    public static final String MODE_DEEP = "deep";
+
     private final SearchIndex index;
     private final EmbeddingService embeddings;
     private final QueryExpander expander;
@@ -85,6 +95,16 @@ public class SearchService {
     private final KbMetrics metrics;
     private final KbProperties properties;
     private final SearchResultCache resultCache;
+    /**
+     * Concurrent identical searches with the same cache key share one
+     * computation. Without this, an agent fan-out pays embedding, retrieval and
+     * rerank once per caller before the result cache is populated.
+     */
+    private final Map<SearchResultCache.Key, CompletableFuture<Retrieval>> inFlight =
+            new ConcurrentHashMap<>();
+    /** Diagnostic counter: how many callers waited on a coalesced leader. */
+    private final java.util.concurrent.atomic.LongAdder coalescedSearches =
+            new java.util.concurrent.atomic.LongAdder();
     private final Answerability answerability = new Answerability();
     private volatile Optional<AnswerabilityModel> calibratedModel = AnswerabilityModel.defaultModel();
     /** Test hook: deterministic result timestamps without sleeping. */
@@ -114,6 +134,11 @@ public class SearchService {
         this.clock = clock;
     }
 
+    /** Test/diagnostic hook: callers that waited on a coalesced leader. */
+    long coalescedSearches() {
+        return coalescedSearches.sum();
+    }
+
     public SearchResult search(SearchRequest original) {
         return execute(original, false).result();
     }
@@ -140,7 +165,10 @@ public class SearchService {
         long start = System.nanoTime();
         SearchRequest effective = expandedRequest(request);
         boolean german = ZeroHitDiagnosis.looksGerman(request.query());
-        SearchOutcome outcome = retrieve(request, effective, german, start);
+        boolean deep = isDeep(request.mode());
+        Retrieval retrieval = retrieve(request, effective, german, start, deep);
+        SearchOutcome outcome = retrieval.outcome();
+        boolean passageReranked = retrieval.passageReranked();
         if (properties.getSearch().isAutoCorrect()
                 && IdentifierExtractor.extractQuery(request.query()).isEmpty()
                 && hasUnknownToken(request.query())) {
@@ -152,14 +180,16 @@ public class SearchService {
                         request.maxSnippetTokens(), request.offset(), request.version(),
                         request.expand()));
                 SearchRequest correctedEffective = expandedRequest(correctedRequest);
-                SearchOutcome correctedOutcome = retrieve(correctedRequest, correctedEffective,
-                        ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start);
-                if (correctionHelps(outcome, correctedOutcome, corrected.get().terms())) {
+                Retrieval correctedRetrieval = retrieve(correctedRequest, correctedEffective,
+                        ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start, deep);
+                if (correctionHelps(outcome, correctedRetrieval.outcome(),
+                        corrected.get().terms())) {
                     log.info("Auto-corrected query to \"{}\"", corrected.get().query());
                     request = correctedRequest;
                     effective = correctedEffective;
                     german = ZeroHitDiagnosis.looksGerman(request.query());
-                    outcome = correctedOutcome;
+                    outcome = correctedRetrieval.outcome();
+                    passageReranked = correctedRetrieval.passageReranked();
                 } else {
                     log.info("Rejected auto-correction to \"{}\": top hit did not improve",
                             corrected.get().query());
@@ -204,34 +234,40 @@ public class SearchService {
         } else {
             String topHit = evidence == null ? null : evidence.topHit();
             String window = evidence == null ? null : evidence.window();
-            v1 = answerability.evaluate(request.query(), page, topHit, window);
+            Answerability.Verdict v1Original =
+                    answerability.evaluate(request.query(), page, topHit, window);
+            v1 = v1Original;
             double expandedThreshold = german
                     ? Answerability.DEFAULT_THRESHOLD_GERMAN
                     : answerability.threshold();
+            Answerability.Verdict v1Expanded = null;
             if (!expanded.equals(request.query())) {
                 // German questions are expanded to English before retrieval. The
                 // evidence is English, the question is not, so keep the better
                 // supported verdict.
-                Answerability.Verdict expandedVerdict = answerability.evaluate(
+                v1Expanded = answerability.evaluate(
                         effective.query(), page, topHit, window, expandedThreshold);
-                if (expandedVerdict.confidence() > v1.confidence()) {
-                    v1 = expandedVerdict;
+                if (v1Expanded.confidence() > v1.confidence()) {
+                    v1 = v1Expanded;
                 }
             }
-            mixed = answerability.evaluateMixed(request.query(), page, topHit, window);
-            if (!expanded.equals(request.query())) {
+            mixed = answerability.evaluateMixed(request.query(), page, topHit, window,
+                    v1Original);
+            if (v1Expanded != null) {
                 Answerability.Verdict expandedMixed = answerability.evaluateMixed(
-                        effective.query(), page, topHit, window, expandedThreshold);
+                        effective.query(), page, topHit, window, expandedThreshold, v1Expanded);
                 if (expandedMixed.confidence() > mixed.confidence()) {
                     mixed = expandedMixed;
                 }
             }
             String rule = properties.getSearch().effectiveAnswerabilityRule();
             if (stats.available()) {
-                v2 = answerability.evaluateRanked(request.query(), page, topHit, window, stats);
-                if (!expanded.equals(request.query())) {
+                v2 = answerability.evaluateRanked(request.query(), page, topHit, window, stats,
+                        v1Original);
+                if (v1Expanded != null) {
                     Answerability.Verdict expandedV2 = answerability.evaluateRanked(
-                            effective.query(), page, topHit, window, expandedThreshold, stats);
+                            effective.query(), page, topHit, window, expandedThreshold, stats,
+                            v1Expanded);
                     if (expandedV2.confidence() > v2.confidence()) {
                         v2 = expandedV2;
                     }
@@ -299,7 +335,7 @@ public class SearchService {
             queryLog.log(new QueryLogEntry(request.query(), outcome.mode(), topDocId, returned,
                     (int) latencyMs, request.product(), verdict.answerable(),
                     verdict.confidence(), method, topChunkId, effective.query(), topScore,
-                    outcome.mode()));
+                    request.mode()));
         } catch (RuntimeException e) {
             log.warn("Could not write query log: {}", e.getMessage());
         }
@@ -317,42 +353,103 @@ public class SearchService {
                 verdict.confidence(),
                 verdict.answerable(),
                 verdict.reason(),
-                method);
+                method,
+                passageReranked);
         return new Execution(result, v1, v2, mixed, features, calibratedProbability, method);
     }
 
     /**
      * One retrieval pass with the already-expanded request. Kept separate so
      * the optional spelling retry runs the exact same BM25/KNN/rerank path.
+     *
+     * <p>Concurrent identical requests coalesce: the first caller computes,
+     * the others wait on the same future. This matters before the result cache
+     * is warm, when an agent fan-out would otherwise run the embedding and the
+     * retrieval once per caller. A degraded keyword fallback is shared with the
+     * waiters of that same moment but is not cached; a later request retries.</p>
      */
-    private SearchOutcome retrieve(SearchRequest request, SearchRequest effective, boolean german,
-            long start) {
+    private Retrieval retrieve(SearchRequest request, SearchRequest effective, boolean german,
+            long start, boolean deep) {
         // The key is the post-expansion request plus everything else that
         // changes retrieval output. The raw pre-expansion query is part of it
         // because the passage reranker scores with the caller's phrasing. The
         // generation is read once; a refresh during retrieval can only cause an
         // extra miss, never a stale hit.
         long generation = index.generation();
-        SearchOutcome cached = resultCache.get(effective, request.query(), german, generation);
+        SearchResultCache.Key key =
+                SearchResultCache.key(effective, request.query(), german, generation);
+        SearchResultCache.Cached cached = resultCache.getEntry(key, generation);
         if (cached != null) {
-            return cached;
+            return new Retrieval(cached.outcome(), cached.passageReranked());
         }
+        if (!resultCache.enabled()) {
+            return retrieveUncached(request, effective, german, start, deep, generation);
+        }
+        CompletableFuture<Retrieval> mine = new CompletableFuture<>();
+        CompletableFuture<Retrieval> leader = inFlight.putIfAbsent(key, mine);
+        if (leader != null) {
+            coalescedSearches.increment();
+            return await(leader);
+        }
+        try {
+            Retrieval computed =
+                    retrieveUncached(request, effective, german, start, deep, generation);
+            mine.complete(computed);
+            return computed;
+        } catch (RuntimeException | Error e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            inFlight.remove(key, mine);
+        }
+    }
+
+    /** Waits for the coalesced leader and rethrows its failure unchanged. */
+    private static Retrieval await(CompletableFuture<Retrieval> future) {
+        try {
+            return future.join();
+        } catch (CompletionException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            if (cause instanceof IOException io) {
+                throw new SearchException(SearchException.BACKEND_ERROR,
+                        "Search backend error: " + io.getMessage(), io);
+            }
+            throw new IllegalStateException("Coalesced search failed", cause);
+        }
+    }
+
+    private Retrieval retrieveUncached(SearchRequest request, SearchRequest effective,
+            boolean german, long start, boolean deep, long generation) {
         try {
             float[] queryVector = needsVector(request.mode())
                     ? embeddings.queryVector(effective.query()).orElse(null)
                     : null;
             SearchOutcome outcome = index.search(effective, queryVector);
-            // Opt-in passage cascade. The harness that measured support@1 0.505
-            // scores the caller's query, so the raw query is passed through
-            // instead of the glossary-expanded one. The margin trigger keeps
-            // confident retrievals out of the expensive cross-encoder.
+            // Opt-in passage cascade. `deep` forces it for one request; the
+            // product-wide flag and its trigger keep it off for everyone else.
+            // The harness that measured support@1 0.505 scores the caller's
+            // query, so the raw query is passed through instead of the
+            // glossary-expanded one.
+            boolean passageReranked = false;
             if ("hybrid".equals(outcome.mode())
-                    && properties.getSearch().getPassageRerank().isEnabled()
-                    && passageReranker.appliesTo(request.product())
-                    && passageReranker.shouldRerank(outcome.hits())) {
+                    && (deep || (properties.getSearch().getPassageRerank().isEnabled()
+                            && passageReranker.appliesTo(request.product())
+                            && passageReranker.shouldRerank(outcome.hits())))) {
+                List<SearchHit> before = outcome.hits();
+                List<SearchHit> reranked = passageReranker.rerank(request.query(), before,
+                        request.maxSnippetTokens());
+                if (reranked == null) {
+                    reranked = before;
+                }
+                passageReranked = !sameChunkOrder(before, reranked);
                 outcome = new SearchOutcome(
-                        passageReranker.rerank(request.query(), outcome.hits(),
-                                request.maxSnippetTokens()),
+                        reranked,
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
                         outcome.evidence(), outcome.vectorScores());
             }
@@ -365,14 +462,20 @@ public class SearchService {
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
                         outcome.evidence(), outcome.vectorScores());
             }
-            // A request that asked for hybrid/vector but silently degraded to
-            // keyword (missing or transiently failing query vector) must not
+            // A request that asked for hybrid/vector/deep but silently degraded
+            // to keyword (missing or transiently failing query vector) must not
             // poison the key for the rest of the index generation. Only store
-            // an outcome whose mode matches the request.
-            if (outcome.mode().equalsIgnoreCase(effective.mode())) {
-                resultCache.put(effective, request.query(), german, generation, outcome);
+            // an outcome whose mode matches the resolved request. A deep result
+            // whose cascade did not reorder is not cached either: it may mean
+            // the rerank model was missing or scoring failed, and a cached
+            // unranked hybrid page would hide a recovered model for the whole
+            // generation.
+            if (outcome.mode().equalsIgnoreCase(resolvedMode(effective.mode()))
+                    && (!deep || passageReranked)) {
+                resultCache.put(effective, request.query(), german, generation, outcome,
+                        passageReranked);
             }
-            return outcome;
+            return new Retrieval(outcome, passageReranked);
         } catch (IOException e) {
             metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
             if (e.getCause() instanceof org.apache.lucene.queryparser.classic.ParseException) {
@@ -382,6 +485,18 @@ public class SearchService {
             throw new SearchException(SearchException.BACKEND_ERROR,
                     "Search backend error: " + e.getMessage(), e);
         }
+    }
+
+    private static boolean sameChunkOrder(List<SearchHit> first, List<SearchHit> second) {
+        if (first == null || second == null || first.size() != second.size()) {
+            return false;
+        }
+        for (int index = 0; index < first.size(); index++) {
+            if (first.get(index).chunkId() != second.get(index).chunkId()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private SearchRequest expandedRequest(SearchRequest request) {
@@ -498,7 +613,24 @@ public class SearchService {
             return false;
         }
         String normalized = mode.strip().toLowerCase(Locale.ROOT);
-        return "hybrid".equals(normalized) || "vector".equals(normalized);
+        return "hybrid".equals(normalized) || "vector".equals(normalized)
+                || MODE_DEEP.equals(normalized);
+    }
+
+    public static boolean isDeep(String mode) {
+        return mode != null && MODE_DEEP.equals(mode.strip().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Mode the index actually runs. {@code deep} is hybrid plus a per-request
+     * cascade and must not be treated as a distinct index mode.
+     */
+    static String resolvedMode(String mode) {
+        return isDeep(mode) ? "hybrid" : mode;
+    }
+
+    /** Result of one retrieval pass plus whether the cascade reordered it. */
+    private record Retrieval(SearchOutcome outcome, boolean passageReranked) {
     }
 
     private record Execution(SearchResult result, Answerability.Verdict v1,

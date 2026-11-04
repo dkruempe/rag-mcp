@@ -127,6 +127,7 @@ public final class SearchPageRenderer {
         modeOption(html, "hybrid", "Hybrid", mode);
         modeOption(html, "keyword", "Keyword", mode);
         modeOption(html, "vector", "Vector", mode);
+        modeOption(html, "deep", "Deep", mode);
         html.append("</select>\n</label>\n")
                 .append("<label class=\"field field-compact\" for=\"filter-top-k\">Results\n")
                 .append("<input id=\"filter-top-k\" type=\"number\" name=\"top_k\" min=\"1\" max=\"20\" value=\"")
@@ -227,6 +228,8 @@ public final class SearchPageRenderer {
         queryFact(html, "Original query", result.query(), true, true);
         queryFact(html, "Expanded query", result.expandedQuery(), true, true);
         queryFact(html, "Mode used", result.mode(), false, false);
+        queryFact(html, "Passage rerank",
+                result.passageReranked() ? "reordered" : "not reordered", false, false);
         queryFact(html, "Total matches", Long.toString(result.totalMatches()), false, false);
         queryFact(html, "Returned", Integer.toString(result.returned()), false, false);
         queryFact(html, "Truncated", result.truncated() ? "yes" : "no", false, false);
