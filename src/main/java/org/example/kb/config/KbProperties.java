@@ -297,6 +297,16 @@ public class KbProperties {
         private String path = "./data/lucene";
         private int commitIntervalDocs = 5000;
         private long refreshIntervalMs = 1000;
+        /**
+         * Stored encoding of the Lucene heading vector: {@code float32}
+         * (default, {@code 768 * 4} bytes) or {@code float16}
+         * ({@code 768 * 2} bytes). The default is float16: the five standard
+         * eval sets were rank-identical on a rebuilt index, and the compact
+         * index dropped from 214 MB to 175 MB. Only the derived Lucene copy is
+         * affected; Derby keeps float32. Changing it needs
+         * {@code --kb.mode=rebuild-index}, not a full rescan.
+         */
+        private String headingVectorEncoding = "float16";
 
         public String getPath() {
             return path;
@@ -321,6 +331,25 @@ public class KbProperties {
         public void setRefreshIntervalMs(long refreshIntervalMs) {
             this.refreshIntervalMs = refreshIntervalMs;
         }
+
+        public String getHeadingVectorEncoding() {
+            return headingVectorEncoding;
+        }
+
+        public void setHeadingVectorEncoding(String headingVectorEncoding) {
+            String normalized = headingVectorEncoding == null ? "float16"
+                    : headingVectorEncoding.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!normalized.equals("float32") && !normalized.equals("float16")) {
+                throw new IllegalArgumentException(
+                        "kb.index.heading-vector-encoding must be float32 or float16, got: "
+                                + headingVectorEncoding);
+            }
+            this.headingVectorEncoding = normalized;
+        }
+
+        public boolean isHalfPrecisionHeadingVector() {
+            return "float16".equals(headingVectorEncoding);
+        }
     }
 
     public static class Search {
@@ -332,6 +361,13 @@ public class KbProperties {
          * 0 disables the cache.
          */
         private int queryCacheSize = 256;
+        /**
+         * Bounded LRU of complete retrieval outcomes. A repeated identical
+         * query skips embedding, BM25/KNN, rerank and snippets. The cache is
+         * memory-only and invalidated by the Lucene index generation, not by a
+         * timer. 0 disables the cache.
+         */
+        private int resultCacheSize = 64;
         private int rrfK = 60;
         /**
          * BM25 weight of the reciprocal rank fusion for product-scoped requests.
@@ -455,6 +491,14 @@ public class KbProperties {
 
         public void setQueryCacheSize(int queryCacheSize) {
             this.queryCacheSize = queryCacheSize;
+        }
+
+        public int getResultCacheSize() {
+            return resultCacheSize;
+        }
+
+        public void setResultCacheSize(int resultCacheSize) {
+            this.resultCacheSize = resultCacheSize;
         }
 
         public int getRrfK() {
@@ -948,7 +992,8 @@ public class KbProperties {
         private boolean headingContext = false;
         private int maxTokens = 512;
         private int batchSize = 16;
-        private int threads = 2;
+        /** 0 = AUTO: min(2, max(1, availableProcessors / 2)); explicit 1/2 win. */
+        private int threads = 0;
         private int padTokenId = 1;
 
         public boolean isEnabled() {
@@ -1080,7 +1125,8 @@ public class KbProperties {
         private int topN = 5;
         private int maxLength = 256;
         private int batchSize = 5;
-        private int threads = 4;
+        /** 0 = AUTO: min(2, max(1, availableProcessors / 2)); explicit 1/2 win. */
+        private int threads = 0;
         private int padTokenId = 1;
 
         public boolean isEnabled() {

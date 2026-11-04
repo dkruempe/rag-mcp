@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.OnnxGuardrails;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,6 +29,21 @@ class OnnxCrossEncoderModelTest {
             assertThat(model.effectiveThreads()).isEqualTo(2);
             assertThat(model.effectiveBatchSize()).isEqualTo(8);
             assertThat(model.available()).isFalse();
+        }
+    }
+
+    @Test
+    void resolvesAutoThreadsFromTheAvailableProcessors() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setModelPath("/nonexistent/kb-rerank-test.onnx");
+        properties.getRerank().setTokenizerPath("/nonexistent/kb-rerank-test.json");
+        properties.getRerank().setThreads(0);
+
+        int expected = OnnxGuardrails.resolveThreads(0,
+                Runtime.getRuntime().availableProcessors(), "kb.rerank.threads");
+
+        try (OnnxCrossEncoderModel model = new OnnxCrossEncoderModel(properties)) {
+            assertThat(model.effectiveThreads()).isEqualTo(expected);
         }
     }
 

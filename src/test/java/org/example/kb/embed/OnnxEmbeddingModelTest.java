@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.config.OnnxGuardrails;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,6 +30,21 @@ class OnnxEmbeddingModelTest {
             assertThat(model.effectiveThreads()).isEqualTo(2);
             assertThat(model.effectiveBatchSize()).isEqualTo(8);
             assertThat(model.available()).isFalse();
+        }
+    }
+
+    @Test
+    void resolvesAutoThreadsFromTheAvailableProcessors() {
+        KbProperties properties = new KbProperties();
+        properties.getEmbedding().setModelPath("/nonexistent/kb-embedding-test.onnx");
+        properties.getEmbedding().setTokenizerPath("/nonexistent/kb-embedding-test.json");
+        properties.getEmbedding().setThreads(0);
+
+        int expected = OnnxGuardrails.resolveThreads(0,
+                Runtime.getRuntime().availableProcessors(), "kb.embedding.threads");
+
+        try (OnnxEmbeddingModel model = new OnnxEmbeddingModel(properties)) {
+            assertThat(model.effectiveThreads()).isEqualTo(expected);
         }
     }
 

@@ -15,6 +15,12 @@ kb:
     path: ${kb.home}/lucene
     commit-interval-docs: 5000
     refresh-interval-ms: 1000
+    # Stored Lucene encoding of the heading vector. float16 halves the field
+    # (768*2 instead of 768*4 bytes) and needs --kb.mode=rebuild-index; the
+    # reader detects the width per document, so no full rescan is required and
+    # mixed segments stay readable. Default is float16: all five eval sets were
+    # rank-identical on a rebuilt index (214 MB -> 175 MB). Set float32 to opt out.
+    heading-vector-encoding: ${KB_INDEX_HEADING_VECTOR_ENCODING:float16}
   search:
     bm25-top-k: 50
     vector-top-k: 50
@@ -22,6 +28,12 @@ kb:
     # inference. Only query vectors are cached, never passage vectors.
     # 0 disables the cache.
     query-cache-size: ${KB_SEARCH_QUERY_CACHE_SIZE:256}
+    # Bounded LRU of complete retrieval outcomes: a repeated identical query
+    # skips embedding, BM25/KNN, rerank and snippets. Memory-only and
+    # invalidated by the Lucene index generation, not by a timer. 0 disables.
+    # Worst case: 64 entries, each a full SearchOutcome (up to 200 hits plus
+    # five full chunk evidence bodies); roughly a few MB, not a byte budget.
+    result-cache-size: ${KB_SEARCH_RESULT_CACHE_SIZE:64}
     rrf-k: 60
     # BM25 weight for product-scoped requests. IBM products and spring-batch
     # override this with 5.0.
@@ -147,9 +159,12 @@ kb:
     heading-context: ${KB_EMBEDDING_HEADING_CONTEXT:false}
     max-tokens: 512
     batch-size: 8
-    # Query embedding is host-dependent; 2 threads measured a better p95 than 4
-    # on the reference host (fewer ONNX thread-pool wakeups for one short query).
-    threads: ${KB_EMBEDDING_THREADS:2}
+    # 0 = AUTO: min(2, max(1, availableProcessors / 2)) resolved when the
+    # session is created. Measured: 4 cores -> 2 is best (p50 22.5 ms / p95
+    # 28.9 ms; 1 thread 40.0/51.9), 2 cores -> 1 has the better tail
+    # (43.2/54.9 vs 27.2/74.2), 1 core -> 2 is ~2x slower (82.4/103.9 vs
+    # 42.8/55.6). Values above 2 stay unsafe (native SIGSEGV), so AUTO caps at 2.
+    threads: ${KB_EMBEDDING_THREADS:0}
     pad-token-id: 1
   rerank:
     # Cross-encoder for the final top-N. Measured 2026-10-29: Spring Batch MRR
@@ -164,7 +179,9 @@ kb:
     top-n: ${KB_RERANK_TOP_N:5}
     max-length: 256
     batch-size: 5
-    threads: 2
+    # Same AUTO rule as kb.embedding.threads: 0 = AUTO, resolved per host.
+    # 4 cores -> 2, <=3 cores -> 1; explicit 1/2 win and >2 clamps to 2.
+    threads: ${KB_RERANK_THREADS:0}
     pad-token-id: 1
   # Offline passage cascade for --kb.mode=passage-eval. Candidates bound the
   # retrieval window, max-passages-per-chunk bounds the cross-encoder inputs

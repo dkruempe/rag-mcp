@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import org.example.kb.domain.SearchRequest;
+
 /**
  * Greedy Maximal Marginal Relevance (MMR) over the fused candidate list.
  *
@@ -46,6 +48,9 @@ final class MmrDiversifier {
         }
     }
 
+    record Selection(List<Long> chunkIds, int reachableCount) {
+    }
+
     private MmrDiversifier() {
     }
 
@@ -60,6 +65,81 @@ final class MmrDiversifier {
         if (candidates == null || candidates.isEmpty() || limit <= 0) {
             return List.of();
         }
+        return simulate(candidates, lambda, maxChunksPerDoc, limit, false).chunkIds();
+    }
+
+    /**
+     * Selects the requested page and reports the exact reachable total in one
+     * pass: bodies are tokenized once and the greedy loop stops as soon as both
+     * the page and the total are determined.
+     *
+     * @param lambda          MMR weight in {@code [0,1]}; 1.0 keeps the fused order
+     * @param maxChunksPerDoc hard cap per document (values below 1 are treated as 1)
+     * @param limit           maximum number of selected chunks for the page
+     * @return the requested page prefix plus the exact reachable count
+     */
+    static Selection selectWithReachable(List<Candidate> candidates, double lambda,
+            int maxChunksPerDoc, int limit) {
+        if (candidates == null || candidates.isEmpty()) {
+            return new Selection(List.of(), 0);
+        }
+        if (limit <= 0) {
+            return new Selection(List.of(), reachableCount(candidates, lambda, maxChunksPerDoc));
+        }
+        return simulate(candidates, lambda, maxChunksPerDoc, limit, true);
+    }
+
+    /**
+     * Number of chunks the old full {@code select(..., MAX_RESULTS)} would have
+     * returned.
+     *
+     * <p>The count is exact, not an estimate: greedy MMR is order-dependent
+     * only because an anchor may be taken before or after its siblings fill the
+     * per-document cap. The simulation stops as soon as both cases are
+     * resolved, so anchor-free candidate lists (the common product-scoped case)
+     * are counted without tokenization and without a selection loop.
+     *
+     * <p>This is cheaper than running {@code select(..., MAX_RESULTS)} just to
+     * call {@code size()}, but it deliberately reproduces that size, including
+     * anchors, the per-document cap and tie handling.
+     *
+     * @param lambda          MMR weight in {@code [0,1]}; affects the selection order
+     * @param maxChunksPerDoc hard cap per document (values below 1 are treated as 1)
+     * @return reachable chunks, never more than {@code SearchRequest.MAX_RESULTS}
+     */
+    static int reachableCount(List<Candidate> candidates, double lambda, int maxChunksPerDoc) {
+        if (candidates == null || candidates.isEmpty()) {
+            return 0;
+        }
+        int perDoc = Math.max(1, maxChunksPerDoc);
+        // Without anchors the count is order-independent: each document can
+        // contribute at most its cap. This is the common product-scoped case
+        // and needs no tokenization at all.
+        boolean anyAnchor = false;
+        Map<Long, Integer> perDocument = new HashMap<>();
+        for (Candidate candidate : candidates) {
+            anyAnchor |= candidate.anchor();
+            perDocument.merge(candidate.docId(), 1, Integer::sum);
+        }
+        if (!anyAnchor) {
+            int total = 0;
+            for (int count : perDocument.values()) {
+                total += Math.min(count, perDoc);
+                if (total >= SearchRequest.MAX_RESULTS) {
+                    return SearchRequest.MAX_RESULTS;
+                }
+            }
+            return total;
+        }
+        return simulate(candidates, lambda, perDoc, 0, true).reachableCount();
+    }
+
+    /**
+     * @param countReachable when true, keep selecting until the exact reachable
+     *                       count is known even after {@code limit} was reached
+     */
+    private static Selection simulate(List<Candidate> candidates, double lambda,
+            int maxChunksPerDoc, int limit, boolean countReachable) {
         double weight = Math.max(0.0, Math.min(1.0, lambda));
         int perDoc = Math.max(1, maxChunksPerDoc);
         int size = candidates.size();
@@ -90,8 +170,38 @@ final class MmrDiversifier {
         // cache up to date would only burn cycles without affecting any score.
         boolean trackSimilarity = weight < 1.0;
         Map<Long, Integer> perDocument = new HashMap<>();
+        // Per-document candidates that are still selectable with or without the
+        // cap; only needed when the exact reachable total is requested.
+        Map<Long, Integer> remainingAnchors = new HashMap<>();
+        Map<Long, Integer> remainingNonAnchors = new HashMap<>();
+        List<Long> docIds = new ArrayList<>();
+        if (countReachable) {
+            for (Prepared candidate : prepared) {
+                if (!remainingAnchors.containsKey(candidate.docId())) {
+                    docIds.add(candidate.docId());
+                    remainingAnchors.put(candidate.docId(), 0);
+                    remainingNonAnchors.put(candidate.docId(), 0);
+                }
+                if (candidate.anchor()) {
+                    remainingAnchors.merge(candidate.docId(), 1, Integer::sum);
+                } else {
+                    remainingNonAnchors.merge(candidate.docId(), 1, Integer::sum);
+                }
+            }
+        }
         List<Long> selected = new ArrayList<>(Math.min(limit, size));
-        while (selected.size() < limit) {
+        int reachable = -1;
+        while (true) {
+            if (selected.size() >= limit
+                    && (!countReachable || reachableKnown(perDoc, perDocument,
+                            remainingAnchors, remainingNonAnchors))) {
+                break;
+            }
+            if (countReachable && selected.size() >= SearchRequest.MAX_RESULTS) {
+                // The old full selection stopped at the same cap.
+                reachable = SearchRequest.MAX_RESULTS;
+                break;
+            }
             Prepared best = null;
             int bestIndex = -1;
             double bestScore = Double.NEGATIVE_INFINITY;
@@ -118,12 +228,71 @@ final class MmrDiversifier {
             }
             taken[bestIndex] = true;
             perDocument.merge(best.docId(), 1, Integer::sum);
+            if (countReachable) {
+                if (best.anchor()) {
+                    remainingAnchors.merge(best.docId(), -1, Integer::sum);
+                } else {
+                    remainingNonAnchors.merge(best.docId(), -1, Integer::sum);
+                }
+            }
             selected.add(best.chunkId());
             if (trackSimilarity) {
                 updateSimilarities(prepared, taken, bestSimilarity, best.tokens());
             }
         }
-        return selected;
+        if (reachable < 0) {
+            reachable = countReachable
+                    ? exactReachable(perDoc, docIds, perDocument, remainingAnchors,
+                            remainingNonAnchors)
+                    : selected.size();
+        }
+        // The combined variant may keep selecting after `limit` to resolve the
+        // total; the page is still exactly the prefix the old select() returned.
+        List<Long> page = countReachable && selected.size() > limit
+                ? new ArrayList<>(selected.subList(0, limit))
+                : selected;
+        return new Selection(page, reachable);
+    }
+
+    /**
+     * True when the remaining count of every document can be derived without
+     * knowing the order of its remaining candidates: either the cap is already
+     * full (no further non-anchor is selectable) or all non-anchors are gone
+     * (only exempt anchors are left, and those are always selected).
+     */
+    private static boolean reachableKnown(int perDoc, Map<Long, Integer> perDocument,
+            Map<Long, Integer> remainingAnchors, Map<Long, Integer> remainingNonAnchors) {
+        for (Map.Entry<Long, Integer> entry : remainingAnchors.entrySet()) {
+            if (entry.getValue() <= 0) {
+                continue;
+            }
+            long docId = entry.getKey();
+            if (perDocument.getOrDefault(docId, 0) < perDoc
+                    && remainingNonAnchors.getOrDefault(docId, 0) > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int exactReachable(int perDoc, List<Long> docIds,
+            Map<Long, Integer> perDocument, Map<Long, Integer> remainingAnchors,
+            Map<Long, Integer> remainingNonAnchors) {
+        int total = 0;
+        for (long docId : docIds) {
+            int selected = perDocument.getOrDefault(docId, 0);
+            int anchors = remainingAnchors.getOrDefault(docId, 0);
+            int nonAnchors = remainingNonAnchors.getOrDefault(docId, 0);
+            // Anchors are never blocked, so every remaining anchor is selected.
+            // If the cap is already full or no non-anchor is left, the count is
+            // final; otherwise the remaining non-anchors fill the free slots.
+            total += selected + anchors
+                    + (anchors > 0 ? 0 : Math.min(nonAnchors, Math.max(0, perDoc - selected)));
+            if (total >= SearchRequest.MAX_RESULTS) {
+                return SearchRequest.MAX_RESULTS;
+            }
+        }
+        return total;
     }
 
     private static void updateSimilarities(List<Prepared> prepared, boolean[] taken,

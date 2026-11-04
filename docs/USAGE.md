@@ -566,10 +566,11 @@ Die wichtigsten Werte:
 | `kb.embedding.enabled` | `true` | Vektorsuche; ohne Modelldateien automatisch aus |
 | `kb.embedding.model` | `multilingual-e5-base` | Cache-Key und Modellname |
 | `kb.embedding.dim` | `768` | muss zur ONNX-Ausgabe passen |
-| `kb.embedding.threads` / `batch-size` | `2` / `16` | effektiv hart auf ≤ 2 / ≤ 8 begrenzt; höhere Werte werden geklemmt und geloggt |
-| `kb.rerank.threads` / `batch-size` | `4` / `5` | effektiv hart auf ≤ 2 / ≤ 8 begrenzt; höhere Werte werden geklemmt und geloggt |
+| `kb.embedding.threads` / `batch-size` | `0` (AUTO) / `8` | ONNX-Threads: `0` = `min(2, max(1, CPUs/2))`, explizite `1`/`2` gelten, höhere Werte werden auf 2 geklemmt (Warnung). Batch effektiv ≤ 8 |
+| `kb.rerank.threads` / `batch-size` | `0` (AUTO) / `5` | gleiche AUTO-Regel wie `kb.embedding.threads`; effektiv hart auf ≤ 2 / ≤ 8 begrenzt |
 | `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
 | `kb.search.heading-vector-boost` | `14.0` | IBM-only Heading-Rerank; `0` = aus |
+| `kb.index.heading-vector-encoding` | `float16` | gespeicherte Encoding des Heading-Vektors im Lucene-Index; `float16` halbiert das Feld (768·2 statt 768·4 Bytes) und braucht `--kb.mode=rebuild-index`; Derby bleibt float32, der Reader erkennt die Breite pro Dokument. Auf dem 35.803-Chunk-Korpus waren alle fünf Eval-Sets ranggleich; der kompakte Index sank von 214 MB auf 175 MB. `float32` bleibt als Opt-out |
 | `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
 | `kb.ingest.pdf-layout` | `true` | PDF-Blöcke aus Font-/Positionsdaten; Multi-Heading-Split füllt leere Abschnitte. `false` ist der Rollback (IBM 160 0,994/0,870 mit `true`) |
 | `kb.rerank.enabled` | `true` | Cross-Encoder; `kb.rerank.products` begrenzt ihn (Default `spring-batch`) |

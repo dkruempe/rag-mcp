@@ -1,0 +1,115 @@
+package org.example.kb.search;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.example.kb.domain.SearchRequest;
+import org.example.kb.index.SearchOutcome;
+
+/**
+ * Bounded LRU of complete retrieval outcomes.
+ *
+ * <p>A repeated identical query must not re-run embedding, BM25/KNN, MMR,
+ * rerank or snippet generation. The entry is keyed by the effective request
+ * (after auto-mode, auto-scope and glossary expansion, which all happen before
+ * retrieval), the caller's raw pre-expansion query, the German flag that skips
+ * the cross-encoder, and the index generation. The raw query is part of the key
+ * because the opt-in passage reranker scores with it: two phrasings that expand
+ * to the same effective request must not share a reranked outcome. The
+ * generation makes the cache correct without a TTL: once a refresh publishes
+ * new documents, every older entry is dropped and can never be served. The
+ * generation only moves forward: a slow pre-refresh search may miss, but it can
+ * neither read nor evict entries stored for a newer generation.</p>
+ *
+ * <p>Synchronized access is enough here: searches are I/O-bound and the map is
+ * tiny. The cache holds no query text beyond the keys and never logs it.</p>
+ */
+final class SearchResultCache {
+
+    /** Everything that changes retrieval output for one index generation. */
+    record Key(SearchRequest request, String rawQuery, boolean german, long generation) {
+    }
+
+    private final int capacity;
+    private final Map<Key, SearchOutcome> entries;
+
+    /** Generation the current entries belong to; {@code null} before the first access. */
+    private Long generation;
+
+    SearchResultCache(int capacity) {
+        this.capacity = Math.max(0, capacity);
+        this.entries = this.capacity == 0
+                ? null
+                : new LinkedHashMap<>(16, 0.75f, true) {
+                    @Override
+                    protected boolean removeEldestEntry(Map.Entry<Key, SearchOutcome> eldest) {
+                        return size() > SearchResultCache.this.capacity;
+                    }
+                };
+    }
+
+    boolean enabled() {
+        return entries != null;
+    }
+
+    int capacity() {
+        return capacity;
+    }
+
+    synchronized int size() {
+        return entries == null ? 0 : entries.size();
+    }
+
+    /**
+     * The cached outcome, or null when disabled, stale or absent. A generation
+     * older than the current one is a miss but must not clear newer entries: an
+     * in-flight search can still be holding the pre-refresh generation.
+     */
+    synchronized SearchOutcome get(SearchRequest request, String rawQuery, boolean german,
+            long indexGeneration) {
+        if (entries == null) {
+            return null;
+        }
+        if (generation == null) {
+            generation = indexGeneration;
+            return null;
+        }
+        if (indexGeneration < generation) {
+            // Pre-refresh reader: it cannot see the newer state, but it also
+            // must not evict entries already stored for that state.
+            return null;
+        }
+        if (indexGeneration > generation) {
+            // A new index generation invalidates every earlier entry.
+            entries.clear();
+            generation = indexGeneration;
+            return null;
+        }
+        return entries.get(new Key(request, rawQuery, german, indexGeneration));
+    }
+
+    synchronized void put(SearchRequest request, String rawQuery, boolean german,
+            long indexGeneration, SearchOutcome outcome) {
+        if (entries == null || outcome == null) {
+            return;
+        }
+        if (generation == null) {
+            generation = indexGeneration;
+        } else if (indexGeneration < generation) {
+            // The generation is monotonic: never write a pre-refresh outcome
+            // over the current map.
+            return;
+        } else if (indexGeneration > generation) {
+            entries.clear();
+            generation = indexGeneration;
+        }
+        entries.put(new Key(request, rawQuery, german, indexGeneration), outcome);
+    }
+
+    synchronized void clear() {
+        if (entries != null) {
+            entries.clear();
+        }
+        generation = null;
+    }
+}

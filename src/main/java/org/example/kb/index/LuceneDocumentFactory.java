@@ -18,6 +18,15 @@ final class LuceneDocumentFactory {
     }
 
     static Document toDocument(IndexedChunk chunk) {
+        return toDocument(chunk, false);
+    }
+
+    /**
+     * @param halfPrecisionHeadingVector store the heading vector as float16
+     *        (half the bytes) instead of float32. The reader detects the width
+     *        from the stored length, so both encodings can coexist in one index.
+     */
+    static Document toDocument(IndexedChunk chunk, boolean halfPrecisionHeadingVector) {
         Document doc = new Document();
         doc.add(new StringField(LuceneFields.ID, Long.toString(chunk.chunkId()), Field.Store.YES));
         doc.add(new StringField(LuceneFields.DOC_ID, Long.toString(chunk.docId()), Field.Store.YES));
@@ -76,8 +85,9 @@ final class LuceneDocumentFactory {
             // return the global top-K and silently miss candidates whose
             // heading is not in that cut (the per-document comparison is what
             // matters for "right document, wrong section").
-            doc.add(new StoredField(LuceneFields.HEADING_VECTOR,
-                    VectorCodec.encode(chunk.headingVector())));
+            doc.add(new StoredField(LuceneFields.HEADING_VECTOR, halfPrecisionHeadingVector
+                    ? VectorCodec.encodeHalf(chunk.headingVector())
+                    : VectorCodec.encode(chunk.headingVector())));
         }
         return doc;
     }

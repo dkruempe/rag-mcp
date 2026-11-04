@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import org.apache.lucene.analysis.Analyzer;
@@ -116,6 +117,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private IndexWriter writer;
     private SearcherManager searcherManager;
     private int uncommittedWrites;
+    /**
+     * Bumped only when a new searcher becomes visible, never per document: an
+     * uncommitted write is not part of the generation a search can see.
+     */
+    private final AtomicLong generation = new AtomicLong();
     private volatile boolean vectorFallbackLogged;
 
     public LuceneSearchIndex(KbProperties properties) {
@@ -137,7 +143,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         for (IndexedChunk chunk : chunks) {
             validateVectors(chunk);
             writer.updateDocument(new Term(LuceneFields.ID, Long.toString(chunk.chunkId())),
-                    LuceneDocumentFactory.toDocument(chunk));
+                    LuceneDocumentFactory.toDocument(chunk, halfPrecisionHeadingVector()));
         }
         uncommittedWrites += chunks.size();
         if (uncommittedWrites >= commitIntervalDocs) {
@@ -166,19 +172,25 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     }
 
     @Override
+    public long generation() {
+        return generation.get();
+    }
+
+    @Override
     public synchronized void commitAndRefresh() throws IOException {
         if (writer == null) {
             return;
         }
         writer.commit();
         searcherManager.maybeRefreshBlocking();
+        generation.incrementAndGet();
         uncommittedWrites = 0;
     }
 
     @Override
     public synchronized void refresh() throws IOException {
-        if (searcherManager != null) {
-            searcherManager.maybeRefresh();
+        if (searcherManager != null && searcherManager.maybeRefresh()) {
+            generation.incrementAndGet();
         }
     }
 
@@ -465,7 +477,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 if (bytes == null) {
                     continue;
                 }
-                float[] headingVector = VectorCodec.decode(
+                float[] headingVector = VectorCodec.decodeAny(
                         Arrays.copyOfRange(bytes.bytes, bytes.offset, bytes.offset + bytes.length),
                         vectorDim);
                 double cosine = 0.0;
@@ -547,16 +559,19 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                         anchorChunks.contains(candidate.chunkId())));
             }
         }
-        // Select the full reachable order (bounded by MAX_RESULTS) so that the
-        // reported total matches what paging can actually deliver; the bodies
-        // are already tokenized, so the extra work is token-free. Only the
-        // requested window gets snippets.
-        List<Long> diversified = MmrDiversifier.select(mmrCandidates,
-                properties.getSearch().getMmrLambda(),
-                properties.getSearch().maxChunksPerDoc(request.product()),
-                SearchRequest.MAX_RESULTS);
-        long totalMatches = diversified.size();
-        int window = (int) Math.min(totalMatches, request.retrievalSize());
+        // The page only needs max(retrievalSize, evidence window) selections:
+        // greedy MMR is prefix-stable, so the first N selections equal the first
+        // N of the full run. total_matches still reports the full reachable
+        // order, counted exactly (bounded by MAX_RESULTS) instead of selecting
+        // up to 200 chunks. Only the requested window gets snippets.
+        double mmrLambda = properties.getSearch().getMmrLambda();
+        int maxChunksPerDoc = properties.getSearch().maxChunksPerDoc(request.product());
+        int selectionLimit = Math.max(request.retrievalSize(), EVIDENCE_WINDOW);
+        MmrDiversifier.Selection selection = MmrDiversifier.selectWithReachable(
+                mmrCandidates, mmrLambda, maxChunksPerDoc, selectionLimit);
+        long totalMatches = selection.reachableCount();
+        List<Long> diversified = selection.chunkIds();
+        int window = (int) Math.min(diversified.size(), request.retrievalSize());
         List<SearchHit> hits = new ArrayList<>(window);
         for (int index = 0; index < window; index++) {
             Long chunkId = diversified.get(index);
@@ -756,6 +771,15 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     private double headingWeight() {
         return properties.getSearch().getHeadingVectorBoost();
+    }
+
+    /**
+     * The stored heading vector can be float16 instead of float32
+     * ({@code kb.index.heading-vector-encoding}). The reader does not need this
+     * flag; it detects the width per document from the stored byte length.
+     */
+    private boolean halfPrecisionHeadingVector() {
+        return properties.getIndex().isHalfPrecisionHeadingVector();
     }
 
     /**
@@ -1127,7 +1151,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 for (IndexedChunk chunk : chunks) {
                     validateVectors(chunk);
                     tempWriter.updateDocument(new Term(LuceneFields.ID, Long.toString(chunk.chunkId())),
-                            LuceneDocumentFactory.toDocument(chunk));
+                            LuceneDocumentFactory.toDocument(chunk, halfPrecisionHeadingVector()));
                 }
             });
             tempWriter.commit();
@@ -1166,6 +1190,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         writer = new IndexWriter(directory, writerConfig());
         searcherManager = new SearcherManager(writer, null);
         searcherManager.maybeRefreshBlocking();
+        // The initial open publishes generation 1; every later refresh advances it.
+        generation.incrementAndGet();
         uncommittedWrites = 0;
     }
 

@@ -12,6 +12,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.example.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 
 class MmrDiversifierTest {
@@ -114,6 +115,117 @@ class MmrDiversifierTest {
         assertThat(MmrDiversifier.select(candidates, 0.7, 2, 1)).containsExactly(1L);
         assertThat(MmrDiversifier.select(List.of(), 0.7, 2, 5)).isEmpty();
         assertThat(MmrDiversifier.select(candidates, 0.7, 2, 0)).isEmpty();
+    }
+
+    // ------------------------------------------------------------------
+    // Truncated selection and exact reachable total
+    // ------------------------------------------------------------------
+
+    @Test
+    void reachableCountMatchesTheFullSelectionOnRandomizedCandidates() {
+        Random random = new Random(20261103L);
+        for (int trial = 0; trial < 3200; trial++) {
+            int count = random.nextInt(81);
+            List<MmrDiversifier.Candidate> candidates = randomCandidates(random, count);
+            double lambda = LAMBDAS[random.nextInt(LAMBDAS.length)];
+            int cap = CAPS[random.nextInt(CAPS.length)];
+
+            int full = MmrDiversifier.select(candidates, lambda, cap,
+                    SearchRequest.MAX_RESULTS).size();
+
+            assertThat(MmrDiversifier.reachableCount(candidates, lambda, cap))
+                    .as("trial %d candidates=%d lambda=%s cap=%d", trial, count, lambda, cap)
+                    .isEqualTo(full);
+        }
+    }
+
+    @Test
+    void anyLimitedSelectionIsAPrefixOfTheFullSelection() {
+        Random random = new Random(20261104L);
+        for (int trial = 0; trial < 1600; trial++) {
+            int count = random.nextInt(81);
+            List<MmrDiversifier.Candidate> candidates = randomCandidates(random, count);
+            double lambda = LAMBDAS[random.nextInt(LAMBDAS.length)];
+            int cap = CAPS[random.nextInt(CAPS.length)];
+            List<Long> full = MmrDiversifier.select(candidates, lambda, cap,
+                    SearchRequest.MAX_RESULTS);
+            int limit = random.nextInt(full.size() + 3);
+            List<Long> expected = full.subList(0, Math.min(limit, full.size()));
+
+            assertThat(MmrDiversifier.select(candidates, lambda, cap, limit))
+                    .as("trial %d limit=%d full=%d", trial, limit, full.size())
+                    .containsExactlyElementsOf(expected);
+            // A limit beyond the reachable count never invents extra chunks.
+            assertThat(MmrDiversifier.select(candidates, lambda, cap, full.size() + 25))
+                    .as("trial %d", trial)
+                    .containsExactlyElementsOf(full);
+        }
+    }
+
+    @Test
+    void reachableCountIsExactWhenAnAnchorArrivesAfterTheCapFilled() {
+        // Anchor last: two non-anchor siblings fill the cap of 2, then the
+        // exempt anchor still gets selected, so three chunks are reachable.
+        List<MmrDiversifier.Candidate> lateAnchor = List.of(
+                candidate(11L, 1L, 1.0, "lock table lock table acquires a lock"),
+                candidate(12L, 1L, 0.99, "lock table acquires a lock"),
+                anchored(10L, 1L, 0.5, "lock table"));
+        assertThat(MmrDiversifier.select(lateAnchor, 1.0, 2, SearchRequest.MAX_RESULTS))
+                .containsExactly(11L, 12L, 10L);
+        assertThat(MmrDiversifier.reachableCount(lateAnchor, 1.0, 2)).isEqualTo(3);
+
+        // Anchor first: it uses one of the two cap slots, so only two chunks
+        // are reachable. The count is order-dependent by design, exactly like
+        // the greedy selection it mirrors.
+        List<MmrDiversifier.Candidate> earlyAnchor = List.of(
+                anchored(10L, 1L, 1.0, "lock table"),
+                candidate(11L, 1L, 0.9, "lock table lock table acquires a lock"),
+                candidate(12L, 1L, 0.8, "lock table acquires a lock"));
+        assertThat(MmrDiversifier.select(earlyAnchor, 1.0, 2, SearchRequest.MAX_RESULTS))
+                .containsExactly(10L, 11L);
+        assertThat(MmrDiversifier.reachableCount(earlyAnchor, 1.0, 2)).isEqualTo(2);
+    }
+
+    @Test
+    void combinedSelectionKeepsThePagePrefixAndTheExactTotal() {
+        Random random = new Random(20261105L);
+        for (int trial = 0; trial < 1600; trial++) {
+            int count = random.nextInt(81);
+            List<MmrDiversifier.Candidate> candidates = randomCandidates(random, count);
+            double lambda = LAMBDAS[random.nextInt(LAMBDAS.length)];
+            int cap = CAPS[random.nextInt(CAPS.length)];
+            int limit = random.nextInt(21);
+            List<Long> full = MmrDiversifier.select(candidates, lambda, cap,
+                    SearchRequest.MAX_RESULTS);
+
+            MmrDiversifier.Selection selection =
+                    MmrDiversifier.selectWithReachable(candidates, lambda, cap, limit);
+
+            assertThat(selection.reachableCount())
+                    .as("trial %d total", trial)
+                    .isEqualTo(full.size());
+            assertThat(selection.chunkIds())
+                    .as("trial %d limit=%d", trial, limit)
+                    .containsExactlyElementsOf(full.subList(0, Math.min(limit, full.size())));
+        }
+    }
+
+    @Test
+    void reachableCountIsCappedAtMaxResults() {
+        List<MmrDiversifier.Candidate> candidates = new ArrayList<>();
+        for (long index = 0; index < 260; index++) {
+            candidates.add(candidate(index + 1, index + 1, 1.0 - index / 1000.0,
+                    "alpha beta"));
+        }
+
+        int full = MmrDiversifier.select(candidates, 1.0, 2, SearchRequest.MAX_RESULTS).size();
+        assertThat(full).isEqualTo(SearchRequest.MAX_RESULTS);
+        assertThat(MmrDiversifier.reachableCount(candidates, 1.0, 2))
+                .isEqualTo(SearchRequest.MAX_RESULTS);
+        // The old code always passed MAX_RESULTS as the limit; a page limit
+        // above one document per result still selects exactly that cap.
+        assertThat(MmrDiversifier.select(candidates, 1.0, 2, SearchRequest.MAX_RESULTS))
+                .hasSize(SearchRequest.MAX_RESULTS);
     }
 
     // ------------------------------------------------------------------

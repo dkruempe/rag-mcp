@@ -46,6 +46,7 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
     private final Path tokenizerPath;
     private final int dim;
     private final int threads;
+    private final boolean threadsFromAuto;
     private final int batchSize;
 
     private volatile boolean initialized;
@@ -59,8 +60,10 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
         this.modelPath = Path.of(config.getModelPath()).toAbsolutePath().normalize();
         this.tokenizerPath = Path.of(config.getTokenizerPath()).toAbsolutePath().normalize();
         this.dim = Math.max(1, config.getDim());
-        // Clamp where the session is created; the properties stay untouched.
-        this.threads = OnnxGuardrails.clampThreads(config.getThreads(), "kb.embedding.threads");
+        // Resolve where the session is created; the properties stay untouched.
+        this.threadsFromAuto = config.getThreads() == OnnxGuardrails.AUTO_THREADS;
+        this.threads = OnnxGuardrails.resolveThreads(config.getThreads(),
+                Runtime.getRuntime().availableProcessors(), "kb.embedding.threads");
         this.batchSize = OnnxGuardrails.clampBatchSize(config.getBatchSize(),
                 "kb.embedding.batch-size");
     }
@@ -259,8 +262,9 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
             // or a broken model fails here, during warmup, instead of mid-ingest.
             embedBatch(List.of(tokenizer.encode(config.getQueryPrefix() + LOAD_SELF_TEST_TEXT)));
             initialized = true;
-            log.info("Embedding model '{}' loaded from {} (dim={}, output={}, threads={}, batch={})",
-                    config.getModel(), modelPath, dim, outputName, threads, batchSize);
+            log.info("Embedding model '{}' loaded from {} (dim={}, output={}, threads={}{}, batch={})",
+                    config.getModel(), modelPath, dim, outputName, threads,
+                    threadsFromAuto ? " auto" : "", batchSize);
         } catch (IOException | OrtException | RuntimeException | LinkageError e) {
             failed = true;
             initialized = true;

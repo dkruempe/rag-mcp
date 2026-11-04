@@ -27,6 +27,7 @@ ohne Enddatum.
 | [2026-11-01-doc-authority.md](2026-11-01-doc-authority.md) | Dokument-Autorität (W7) | Flag umgesetzt, Default aus | Entscheidung Flag an/aus, mit Messung |
 | [2026-11-01-search-quality.md](2026-11-01-search-quality.md) | Suchqualität nach Google-Review, acht Pakete | Umsetzung läuft | alle Pakete gemessen, angenommen oder verworfen |
 | [2026-11-02-potenzialanalyse.md](2026-11-02-potenzialanalyse.md) | Potenziale nach Effekt priorisieren | vorgeschlagen | Top-Potenziale entschieden und in Pläne/Backlog überführt |
+| [2026-11-03-search-performance-lowend.md](2026-11-03-search-performance-lowend.md) | Suchlatenz und Footprint auf schwachen Hosts senken | teilweise umgesetzt | P1–P3 integriert/getestet, Eval und P4-Entscheidung offen |
 | [2026-11-03-cobol-syntax-vector.md](2026-11-03-cobol-syntax-vector.md) | Vektordiagramme als SVG korrekt anzeigen (300-DPI-Fallback) | vorgeschlagen | SVG, alle Diagramme, Fixture-/SSIM-/IBM-Audit-Tests umgesetzt |
 
 ## Backlog aus archivierten Plänen

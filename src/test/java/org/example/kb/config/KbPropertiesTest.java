@@ -1,6 +1,7 @@
 package org.example.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 
@@ -53,10 +54,30 @@ class KbPropertiesTest {
     }
 
     @Test
-    void embeddingDefaultsKeepTheMeasuredTwoThreadQueryPool() {
+    void headingVectorEncodingDefaultsToFloat16AndRejectsUnknownValues() {
         KbProperties properties = new KbProperties();
 
-        assertThat(properties.getEmbedding().getThreads()).isEqualTo(2);
+        assertThat(properties.getIndex().getHeadingVectorEncoding()).isEqualTo("float16");
+        assertThat(properties.getIndex().isHalfPrecisionHeadingVector()).isTrue();
+
+        properties.getIndex().setHeadingVectorEncoding("FLOAT32");
+        assertThat(properties.getIndex().getHeadingVectorEncoding()).isEqualTo("float32");
+        assertThat(properties.getIndex().isHalfPrecisionHeadingVector()).isFalse();
+
+        properties.getIndex().setHeadingVectorEncoding(null);
+        assertThat(properties.getIndex().getHeadingVectorEncoding()).isEqualTo("float16");
+
+        assertThatThrownBy(() -> properties.getIndex().setHeadingVectorEncoding("float8"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("heading-vector-encoding");
+    }
+
+    @Test
+    void embeddingDefaultsUseAutoThreads() {
+        KbProperties properties = new KbProperties();
+
+        // 0 = AUTO: resolved per host when the ONNX session is created.
+        assertThat(properties.getEmbedding().getThreads()).isZero();
         // The measured change is thread count only; model shape stays put.
         assertThat(properties.getEmbedding().getBatchSize()).isEqualTo(16);
         assertThat(properties.getEmbedding().getDim()).isEqualTo(768);

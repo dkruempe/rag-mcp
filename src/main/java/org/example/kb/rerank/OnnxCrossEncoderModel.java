@@ -57,6 +57,7 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
     private final Path modelPath;
     private final Path tokenizerPath;
     private final int threads;
+    private final boolean threadsFromAuto;
     private final int batchSize;
 
     private volatile boolean initialized;
@@ -70,8 +71,10 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
         this.config = properties.getRerank();
         this.modelPath = Path.of(config.getModelPath()).toAbsolutePath().normalize();
         this.tokenizerPath = Path.of(config.getTokenizerPath()).toAbsolutePath().normalize();
-        // Clamp where the session is created; the properties stay untouched.
-        this.threads = OnnxGuardrails.clampThreads(config.getThreads(), "kb.rerank.threads");
+        // Resolve where the session is created; the properties stay untouched.
+        this.threadsFromAuto = config.getThreads() == OnnxGuardrails.AUTO_THREADS;
+        this.threads = OnnxGuardrails.resolveThreads(config.getThreads(),
+                Runtime.getRuntime().availableProcessors(), "kb.rerank.threads");
         this.batchSize = OnnxGuardrails.clampBatchSize(config.getBatchSize(),
                 "kb.rerank.batch-size");
     }
@@ -295,8 +298,9 @@ public class OnnxCrossEncoderModel implements CrossEncoderModel {
                         + java.util.Arrays.toString(probe));
             }
             initialized = true;
-            log.info("Rerank model '{}' loaded from {} (maxLength={}, threads={}, batch={})",
-                    config.getModel(), modelPath, config.getMaxLength(), threads, batchSize);
+            log.info("Rerank model '{}' loaded from {} (maxLength={}, threads={}{}, batch={})",
+                    config.getModel(), modelPath, config.getMaxLength(), threads,
+                    threadsFromAuto ? " auto" : "", batchSize);
         } catch (IOException | OrtException | RuntimeException | LinkageError e) {
             failed = true;
             initialized = true;

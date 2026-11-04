@@ -22,6 +22,29 @@ class LuceneSearchIndexTest {
     @TempDir
     Path tempDir;
 
+    @Test
+    void generationAdvancesOnlyWhenANewSearcherIsPublished() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            long initial = index.generation();
+            assertThat(initial).isPositive();
+
+            index.indexChunks(List.of(chunk(1L, 1L, "alpha", "Manual > Alpha", "alpha body",
+                    "demo", 1, 2)));
+            // Uncommitted writes are not visible to a searcher, so neither is a
+            // new generation.
+            assertThat(index.generation()).isEqualTo(initial);
+
+            index.commitAndRefresh();
+            long committed = index.generation();
+            assertThat(committed).isGreaterThan(initial);
+
+            // Every published refresh advances the generation, so a cache key
+            // captured before it can never match again.
+            index.commitAndRefresh();
+            assertThat(index.generation()).isGreaterThan(committed);
+        }
+    }
+
     private LuceneSearchIndex index() {
         return index(0.7, 0.5);
     }
@@ -31,9 +54,15 @@ class LuceneSearchIndexTest {
     }
 
     private LuceneSearchIndex index(double mmrLambda, double headingWeight) {
+        return index(mmrLambda, headingWeight, "float32");
+    }
+
+    private LuceneSearchIndex index(double mmrLambda, double headingWeight,
+            String headingVectorEncoding) {
         KbProperties properties = new KbProperties();
-        properties.getIndex().setPath(tempDir.resolve("lucene").toString());
+        properties.getIndex().setPath(tempDir.resolve("lucene-" + headingVectorEncoding).toString());
         properties.getIndex().setCommitIntervalDocs(100);
+        properties.getIndex().setHeadingVectorEncoding(headingVectorEncoding);
         properties.getSearch().setBm25TopK(50);
         properties.getSearch().setVectorTopK(50);
         properties.getSearch().setRrfK(60);
@@ -532,6 +561,58 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void hybridRerankReadsFloat16HeadingVectors() throws Exception {
+        try (LuceneSearchIndex index = index(0.7, 0.5, "float16")) {
+            index.indexChunks(List.of(
+                    chunkWithHeadingVector(10L, 1L, "LOCK TABLE statement",
+                            "Db2 > SQL Reference > LOCK TABLE",
+                            "lock table lock table acquires an exclusive lock", "db2-luw",
+                            new float[] {0f, 0f, 1f}, new float[] {0f, 1f, 0f}),
+                    chunkWithHeadingVector(11L, 1L, "Table lock overview",
+                            "Db2 > Locking > Table lock",
+                            "table lock overview for readers", "db2-luw",
+                            new float[] {0f, 0f, 1f}, new float[] {1f, 0f, 0f})));
+            index.commitAndRefresh();
+
+            var result = index.search(new SearchRequest(
+                    "lock table", 5, "hybrid", "db2-luw", null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            // The fp16 encoding is detected from the stored width (6 bytes for
+            // dim 3); a float32 read would fail the length check instead.
+            assertThat(result.hits()).extracting(hit -> hit.chunkId()).startsWith(11L);
+            assertThat(result.hits().get(0).scoreBoost()).isGreaterThan(1.0);
+        }
+    }
+
+    @Test
+    void float16EncodingDoesNotChangeTheHeadingRankOrder() throws Exception {
+        List<IndexedChunk> chunks = List.of(
+                chunkWithHeadingVector(10L, 1L, "LOCK TABLE statement",
+                        "Db2 > SQL Reference > LOCK TABLE",
+                        "lock table lock table acquires an exclusive lock", "db2-luw",
+                        new float[] {0f, 0f, 1f}, new float[] {0.6f, 0.8f, 0f}),
+                chunkWithHeadingVector(11L, 1L, "Table lock overview",
+                        "Db2 > Locking > Table lock",
+                        "table lock overview for readers", "db2-luw",
+                        new float[] {0f, 0f, 1f}, new float[] {0.8f, -0.6f, 0f}));
+        SearchRequest request = new SearchRequest(
+                "lock table", 5, "hybrid", "db2-luw", null, null, 200);
+        try (LuceneSearchIndex a = index(0.7, 0.5, "float32");
+                LuceneSearchIndex b = index(0.7, 0.5, "float16")) {
+            a.indexChunks(chunks);
+            b.indexChunks(chunks);
+            a.commitAndRefresh();
+            b.commitAndRefresh();
+
+            assertThat(b.search(request, new float[] {1f, 0f, 0f}).hits())
+                    .extracting(hit -> hit.chunkId())
+                    .isEqualTo(a.search(request, new float[] {1f, 0f, 0f}).hits().stream()
+                            .map(hit -> hit.chunkId()).toList());
+        }
+    }
+
+    @Test
     void hybridExposesUnboostedRawScoreAndHeadingBoost() throws Exception {
         try (LuceneSearchIndex index = index()) {
             index.indexChunks(List.of(
@@ -797,6 +878,45 @@ class LuceneSearchIndexTest {
             assertThat(result.hits()).extracting(hit -> hit.chunkId())
                     .containsExactly(11L, 12L, 10L);
             assertThat(result.totalMatches()).isEqualTo(3);
+        }
+    }
+
+    @Test
+    void hybridTotalMatchesStaysExactForAnchoredDocuments() throws Exception {
+        try (LuceneSearchIndex index = index(1.0, 0.0)) {
+            index.indexChunks(List.of(
+                    // Doc 1: anchor 10 is BM25-only; 11 and 12 are vector-backed
+                    // siblings that fill the cap of 2 before the anchor is taken.
+                    chunk(10L, 1L, "LINK", "CICS > LINK",
+                            "alpha beta gamma delta epsilon", "demo", 1, 2),
+                    chunk(11L, 1L, "LINK", "CICS > LINK",
+                            "alpha beta gamma delta epsilon padding words making it longer",
+                            "demo", 3, 4, new float[] {1f, 0f, 0f}),
+                    chunk(12L, 1L, "LINK", "CICS > LINK",
+                            "alpha beta gamma delta epsilon other padding words, more of them",
+                            "demo", 5, 6, new float[] {0.99f, 0.01f, 0f}),
+                    chunk(20L, 2L, "Alpha", "Manual > Alpha", "alpha beta gamma",
+                            "demo", 7, 8, new float[] {0.9f, 0.1f, 0f}),
+                    chunk(30L, 3L, "Alpha", "Manual > Alpha", "alpha beta gamma",
+                            "demo", 9, 10, new float[] {0.8f, 0.2f, 0f})));
+            index.commitAndRefresh();
+
+            var narrow = index.search(new SearchRequest(
+                    "alpha beta gamma delta epsilon", 1, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+            var wide = index.search(new SearchRequest(
+                    "alpha beta gamma delta epsilon", 20, "hybrid", null, null, null, 200),
+                    new float[] {1f, 0f, 0f});
+
+            // 5 fused candidates: doc 1 contributes cap 2 + anchor = 3, docs 2
+            // and 3 one each. The truncated selection must report the same
+            // total as the old full select(..., MAX_RESULTS) did.
+            assertThat(narrow.hits()).hasSize(1);
+            assertThat(narrow.totalMatches()).isEqualTo(5);
+            assertThat(wide.hits()).hasSize(5);
+            assertThat(wide.totalMatches()).isEqualTo(5);
+            assertThat(wide.hits()).extracting(hit -> hit.chunkId())
+                    .containsExactly(11L, 12L, 10L, 20L, 30L);
         }
     }
 

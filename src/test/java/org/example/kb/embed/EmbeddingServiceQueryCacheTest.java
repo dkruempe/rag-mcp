@@ -222,9 +222,13 @@ class EmbeddingServiceQueryCacheTest {
         CrossEncoderReranker reranker = mock(CrossEncoderReranker.class);
         when(reranker.rerank(anyString(), any(), anyList())).thenAnswer(
                 invocation -> invocation.getArgument(2));
+        KbProperties properties = new KbProperties();
+        // This test targets the embedding query cache; keep the result cache
+        // out of the path so the second search still reaches queryVector().
+        properties.getSearch().setResultCacheSize(0);
         return new SearchService(index, embeddings, expander, reranker,
                 mock(PassageReranker.class), mock(QueryLogRepository.class),
-                mock(KbMetrics.class), new KbProperties());
+                mock(KbMetrics.class), properties);
     }
 
     private static IndexedChunk chunk(long chunkId, long docId, String title, String heading,

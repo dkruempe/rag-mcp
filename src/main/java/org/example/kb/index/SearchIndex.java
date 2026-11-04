@@ -12,6 +12,16 @@ import org.example.kb.domain.SearchRequest;
  */
 public interface SearchIndex extends AutoCloseable {
 
+    /**
+     * Monotonic counter of the visible index state. Search-result caching uses
+     * it to invalidate entries whenever a refresh publishes new documents.
+     * Implementations that cannot publish changes return the default 0, which
+     * is still a valid key (a test double never changes generation).
+     */
+    default long generation() {
+        return 0L;
+    }
+
     void indexChunks(List<IndexedChunk> chunks) throws IOException;
 
     void deleteDocument(long docId) throws IOException;

@@ -605,6 +605,8 @@ Performance-Arbeit ist rangneutral (0 Diffs in allen vier Eval-Sets).
   gleiche Formel, ~3,1 → ~0,2–1 ms.
 - **ONNX:** `kb.embedding.threads` Default 4 → 2 (`KB_EMBEDDING_THREADS` überschreibt);
   auf dem 4-Kern-Host sinkt der Embedding-p95 von ~138 auf ~83 ms, Ranking unverändert.
+  Aktueller Default ist `0` (AUTO, `min(2, max(1, CPUs/2))`): 4 Kerne → 2, ≤3 Kerne → 1,
+  weil 2 Threads auf 1 Kern ~2x langsamer sind; explizite `1`/`2` bleiben maßgeblich.
 - **Query-Vektor-Cache:** LRU, Default 256 Einträge (`KB_SEARCH_QUERY_CACHE_SIZE`, 0 = aus,
   ~0,8 MB); wiederholte Fragen sparen ~32 ms, eindeutige Eval-Queries sind unverändert.
 

@@ -42,4 +42,31 @@ class VectorCodecTest {
     void leavesZeroVectorUntouched() {
         assertThat(VectorCodec.normalize(new float[] {0f, 0f})).containsExactly(0f, 0f);
     }
+
+    @Test
+    void roundTripsFloat16AndDetectsTheWidth() {
+        float[] vector = {0.6f, -0.8f, 0.0f, 0.123456f};
+
+        byte[] half = VectorCodec.encodeHalf(vector);
+        float[] decoded = VectorCodec.decodeHalf(half, vector.length);
+
+        assertThat(half).hasSize(vector.length * Short.BYTES);
+        // binary16 keeps ~11 bits of mantissa, so 0.6 and 0.8 are exact enough
+        // for the heading cosine but not bit-identical to float32.
+        assertThat(decoded).hasSize(vector.length);
+        for (int i = 0; i < vector.length; i++) {
+            assertThat(decoded[i]).isCloseTo(vector[i], org.assertj.core.data.Offset.offset(5e-4f));
+        }
+        assertThat(VectorCodec.decodeAny(half, vector.length))
+                .containsExactly(VectorCodec.decodeHalf(half, vector.length));
+        assertThat(VectorCodec.decodeAny(VectorCodec.encode(vector), vector.length))
+                .containsExactly(vector);
+    }
+
+    @Test
+    void rejectsWrongHalfLength() {
+        assertThatThrownBy(() -> VectorCodec.decodeHalf(new byte[3], 2))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Expected 4 bytes");
+    }
 }

@@ -1,6 +1,7 @@
 package org.example.kb.search;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -83,8 +84,11 @@ public class SearchService {
     private final QueryLogRepository queryLog;
     private final KbMetrics metrics;
     private final KbProperties properties;
+    private final SearchResultCache resultCache;
     private final Answerability answerability = new Answerability();
     private volatile Optional<AnswerabilityModel> calibratedModel = AnswerabilityModel.defaultModel();
+    /** Test hook: deterministic result timestamps without sleeping. */
+    private volatile Clock clock = Clock.systemUTC();
 
     public SearchService(SearchIndex index, EmbeddingService embeddings, QueryExpander expander,
             CrossEncoderReranker reranker, PassageReranker passageReranker,
@@ -97,11 +101,17 @@ public class SearchService {
         this.queryLog = queryLog;
         this.metrics = metrics;
         this.properties = properties;
+        this.resultCache = new SearchResultCache(properties.getSearch().getResultCacheSize());
     }
 
     /** Test hook: replace the classpath model without touching search wiring. */
     void useCalibratedModel(AnswerabilityModel model) {
         this.calibratedModel = Optional.ofNullable(model);
+    }
+
+    /** Test hook: deterministic result timestamps without sleeping. */
+    void useClock(Clock clock) {
+        this.clock = clock;
     }
 
     public SearchResult search(SearchRequest original) {
@@ -302,7 +312,7 @@ public class SearchService {
                 truncated,
                 request.offset(),
                 outcome.mode(),
-                Instant.now(),
+                Instant.now(clock),
                 outcome.candidateMatches(),
                 verdict.confidence(),
                 verdict.answerable(),
@@ -317,6 +327,16 @@ public class SearchService {
      */
     private SearchOutcome retrieve(SearchRequest request, SearchRequest effective, boolean german,
             long start) {
+        // The key is the post-expansion request plus everything else that
+        // changes retrieval output. The raw pre-expansion query is part of it
+        // because the passage reranker scores with the caller's phrasing. The
+        // generation is read once; a refresh during retrieval can only cause an
+        // extra miss, never a stale hit.
+        long generation = index.generation();
+        SearchOutcome cached = resultCache.get(effective, request.query(), german, generation);
+        if (cached != null) {
+            return cached;
+        }
         try {
             float[] queryVector = needsVector(request.mode())
                     ? embeddings.queryVector(effective.query()).orElse(null)
@@ -344,6 +364,13 @@ public class SearchService {
                         reranker.rerank(effective.query(), request.product(), outcome.hits()),
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
                         outcome.evidence(), outcome.vectorScores());
+            }
+            // A request that asked for hybrid/vector but silently degraded to
+            // keyword (missing or transiently failing query vector) must not
+            // poison the key for the rest of the index generation. Only store
+            // an outcome whose mode matches the request.
+            if (outcome.mode().equalsIgnoreCase(effective.mode())) {
+                resultCache.put(effective, request.query(), german, generation, outcome);
             }
             return outcome;
         } catch (IOException e) {

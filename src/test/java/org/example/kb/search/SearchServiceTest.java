@@ -14,8 +14,12 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.example.kb.config.KbProperties;
 import org.example.kb.domain.IndexedChunk;
@@ -908,6 +912,152 @@ class SearchServiceTest {
         assertThat(entry.answerable()).isEqualTo(result.answerable());
         assertThat(entry.confidence()).isEqualTo(result.confidence());
         assertThat(entry.answerabilityMethod()).isEqualTo(result.answerabilityMethod());
+    }
+
+    @Test
+    void secondIdenticalSearchDoesNotHitTheIndexAgain() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(901L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult first = service.search(request("alpha", 5, 0, null));
+        SearchResult second = service.search(request("alpha", 5, 0, null));
+
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+        assertThat(second.hits()).containsExactlyElementsOf(first.hits());
+    }
+
+    @Test
+    void keywordFallbackForAHybridRequestIsNotCached() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(
+                new SearchOutcome(List.of(), 0, 0, "keyword"),
+                new SearchOutcome(List.of(hit(908L, 42L, 0.5, "alpha passage")), 1, 1, "hybrid"),
+                new SearchOutcome(List.of(hit(908L, 42L, 0.5, "alpha passage")), 1, 1, "hybrid"));
+        SearchService service = service(index, expander());
+
+        SearchResult fallback = service.search(request("alpha", 5, 0, null, "hybrid"));
+        SearchResult recovered = service.search(request("alpha", 5, 0, null, "hybrid"));
+        SearchResult cached = service.search(request("alpha", 5, 0, null, "hybrid"));
+
+        // The degraded keyword answer must not become the hybrid cache entry.
+        assertThat(fallback.mode()).isEqualTo("keyword");
+        assertThat(recovered.mode()).isEqualTo("hybrid");
+        assertThat(cached.mode()).isEqualTo("hybrid");
+        // Fallback miss, recovered miss-and-store, third call hit.
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void differentRawQueriesThatExpandToTheSameRequestAreSeparateCacheEntries() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        QueryExpander expander = mock(QueryExpander.class);
+        // Both phrasings produce the same effective request, but the passage
+        // reranker scores with the raw query, so they must not share an entry.
+        when(expander.expand(anyString(), any())).thenReturn("lock table");
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(907L, 42L, 1.0, "lock table in exclusive mode")), 1, "keyword"));
+        SearchService service = service(index, expander);
+
+        service.search(request("lock", 5, 0, null));
+        service.search(request("lock table", 5, 0, null));
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+
+        // An exact repeated call still hits its own entry.
+        service.search(request("lock", 5, 0, null));
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void topKAndOffsetArePartOfTheResultCacheKey() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(902L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        SearchService service = service(index, expander());
+
+        service.search(request("alpha", 5, 0, null));
+        service.search(request("alpha", 10, 0, null));
+        service.search(request("alpha", 5, 1, null));
+
+        // The retrieval window differs for every request, so every one is a miss.
+        verify(index, times(3)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void indexGenerationBumpInvalidatesTheResultCache() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        AtomicLong generation = new AtomicLong(1);
+        when(index.generation()).thenAnswer(invocation -> generation.get());
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(903L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        SearchService service = service(index, expander());
+
+        service.search(request("alpha", 5, 0, null));
+        service.search(request("alpha", 5, 0, null));
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+
+        // A refresh published new documents: the old outcome must not be served.
+        generation.incrementAndGet();
+        service.search(request("alpha", 5, 0, null));
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void zeroResultCacheSizeDisablesTheCache() throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setResultCacheSize(0);
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(904L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        SearchService service = serviceWith(index, expander(), properties);
+
+        service.search(request("alpha", 5, 0, null));
+        service.search(request("alpha", 5, 0, null));
+
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
+    void cachedResultStillWritesQueryLogAndReturnsAFreshTimestamp() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(905L, 42L, 1.0, "alpha passage")), 1, "keyword"));
+        QueryLogRepository queryLog = mock(QueryLogRepository.class);
+        SearchService service = new SearchService(index, mock(EmbeddingService.class),
+                expander(), mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                queryLog, mock(KbMetrics.class), new KbProperties());
+
+        service.useClock(Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+        SearchResult first = service.search(request("alpha", 5, 0, null));
+        service.useClock(Clock.fixed(Instant.parse("2026-01-01T00:00:01Z"), ZoneOffset.UTC));
+        SearchResult second = service.search(request("alpha", 5, 0, null));
+
+        // The index ran once, but the logging path and the timestamp did not.
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+        verify(queryLog, times(2)).log(any(QueryLogEntry.class));
+        assertThat(second).isNotSameAs(first);
+        assertThat(first.retrievedAt()).isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
+        assertThat(second.retrievedAt()).isEqualTo(Instant.parse("2026-01-01T00:00:01Z"));
+        assertThat(second.answerable()).isEqualTo(first.answerable());
+    }
+
+    @Test
+    void failedRetrievalIsNotCached() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any()))
+                .thenThrow(new java.io.IOException("backend down"))
+                .thenReturn(new SearchOutcome(List.of(hit(906L, 42L, 1.0, "alpha passage")),
+                        1, "keyword"));
+        SearchService service = service(index, expander());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> service.search(request("alpha", 5, 0, null)))
+                .isInstanceOf(SearchException.class);
+        SearchResult recovered = service.search(request("alpha", 5, 0, null));
+
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+        assertThat(recovered.hits()).extracting(SearchHit::chunkId).containsExactly(906L);
     }
 
     private SearchService service(LuceneSearchIndex index) {

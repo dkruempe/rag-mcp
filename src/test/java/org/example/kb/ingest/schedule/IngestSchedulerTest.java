@@ -114,8 +114,8 @@ class IngestSchedulerTest {
         assertThat(snapshot.lastExecutionId()).isEqualTo(42L);
         assertThat(snapshot.lastError()).isEmpty();
         assertThat(snapshot.nextRun()).isEqualTo(Instant.parse("2026-11-03T03:00:00Z"));
-        // The global config is restored after the run.
-        assertThat(properties.getEmbedding().getThreads()).isEqualTo(2);
+        // The global config is restored after the run (threads default = AUTO).
+        assertThat(properties.getEmbedding().getThreads()).isZero();
         assertThat(properties.getEmbedding().getBatchSize()).isEqualTo(16);
 
         ArgumentCaptor<Map<String, String>> params = ArgumentCaptor.forClass(Map.class);
