@@ -96,9 +96,11 @@ kb:
     min-lexical-overlap: 0
     # Answerability gate: v1 (unweighted coverage), v2 (IDF + hard identifier
     # constraint), mixed (v1 for prose, v2's identifier rules only for
-    # identifier-shaped questions) or calibrated (fitted probability).
-    # Default v1: the stricter gates lose real German/COBOL questions.
-    answerability-rule: ${KB_SEARCH_ANSWERABILITY_RULE:mixed}
+    # identifier-shaped questions), strict (mixed + exact technical entities) or
+    # calibrated (fitted probability). Strict is the default: on the paired
+    # 300-probe + IBM set it keeps mixed's TPR (90.6 %) and lowers FPR from
+    # 16.0 % to 1.3 % without an extra retrieval call.
+    answerability-rule: ${KB_SEARCH_ANSWERABILITY_RULE:strict}
     answerability-v2: ${KB_SEARCH_ANSWERABILITY_V2:false}
     snippet-tokens: 300
     identifier-boost: true

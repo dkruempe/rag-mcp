@@ -52,6 +52,18 @@ public class SearchService {
         return ranked.subList(0, Math.min(10, ranked.size()));
     }
 
+    /** Title, heading and snippet of the reachable head, for exact-entity checks. */
+    private static String entityWindow(List<SearchHit> ranked) {
+        StringBuilder text = new StringBuilder();
+        for (SearchHit hit : featureWindow(ranked)) {
+            if (!text.isEmpty()) {
+                text.append('\n');
+            }
+            text.append(hitText(hit));
+        }
+        return text.toString();
+    }
+
     /**
      * Corpus statistics for every token of the query variants, or
      * {@link TermStats#UNAVAILABLE} when v2 is off, the index cannot answer, or
@@ -220,6 +232,7 @@ public class SearchService {
         Answerability.Verdict v1 = Answerability.offsetExhausted();
         Answerability.Verdict v2 = null;
         Answerability.Verdict mixed = null;
+        Answerability.Verdict strict = null;
         AnswerabilityFeatures features = null;
         Double calibratedProbability = null;
         String method = Answerability.METHOD_V1;
@@ -253,14 +266,30 @@ public class SearchService {
             }
             mixed = answerability.evaluateMixed(request.query(), page, topHit, window,
                     v1Original);
+            Answerability.Verdict expandedMixed = null;
             if (v1Expanded != null) {
-                Answerability.Verdict expandedMixed = answerability.evaluateMixed(
+                expandedMixed = answerability.evaluateMixed(
                         effective.query(), page, topHit, window, expandedThreshold, v1Expanded);
                 if (expandedMixed.confidence() > mixed.confidence()) {
                     mixed = expandedMixed;
                 }
             }
             String rule = properties.getSearch().effectiveAnswerabilityRule();
+            if ("strict".equals(rule) || explain) {
+                // Entity checks read the full body of the five-chunk coverage
+                // window plus the snippets of the reachable ten-hit head: a key
+                // can sit past the snippet in a top-5 body, and a command's
+                // parameters can sit in the sixth hit.
+                String entityText = (window == null ? "" : window) + "\n" + entityWindow(ranked);
+                strict = answerability.evaluateStrict(request.query(), page, topHit, entityText,
+                        mixed, stats, !german, german);
+                if (expandedMixed != null) {
+                    Answerability.Verdict expandedStrict = answerability.evaluateStrict(
+                            effective.query(), page, topHit, entityText, expandedMixed, stats,
+                            true, german);
+                    strict = preferAnswerable(strict, expandedStrict);
+                }
+            }
             if (stats.available()) {
                 v2 = answerability.evaluateRanked(request.query(), page, topHit, window, stats,
                         v1Original);
@@ -307,6 +336,9 @@ public class SearchService {
             } else if ("mixed".equals(rule) && mixed != null) {
                 verdict = mixed;
                 method = Answerability.METHOD_MIXED;
+            } else if ("strict".equals(rule) && strict != null) {
+                verdict = strict;
+                method = Answerability.METHOD_STRICT;
             } else {
                 verdict = v1;
             }
@@ -487,6 +519,25 @@ public class SearchService {
         }
     }
 
+    /**
+     * Prefer the answerable verdict; for two verdicts of the same decision keep
+     * the more confident one. German questions are checked twice (original and
+     * expanded), and neither phrasing may veto the other.
+     */
+    private static Answerability.Verdict preferAnswerable(Answerability.Verdict first,
+            Answerability.Verdict second) {
+        if (first == null) {
+            return second;
+        }
+        if (second == null) {
+            return first;
+        }
+        if (first.answerable() != second.answerable()) {
+            return first.answerable() ? first : second;
+        }
+        return first.confidence() >= second.confidence() ? first : second;
+    }
+
     private static boolean sameChunkOrder(List<SearchHit> first, List<SearchHit> second) {
         if (first == null || second == null || first.size() != second.size()) {
             return false;
@@ -565,7 +616,7 @@ public class SearchService {
 
     private boolean needsStatistics() {
         String rule = properties.getSearch().effectiveAnswerabilityRule();
-        return "v2".equals(rule) || "calibrated".equals(rule);
+        return "v2".equals(rule) || "strict".equals(rule) || "calibrated".equals(rule);
     }
 
     /**

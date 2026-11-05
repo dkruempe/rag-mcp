@@ -304,9 +304,9 @@ class SearchServiceTest {
         assertThat(result.answerable()).isFalse();
         assertThat(result.confidence()).isZero();
         assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_PRODUCT_MISMATCH);
-        // The mismatch is an override of the active gate (mixed by default), not
+        // The mismatch is an override of the active gate (strict by default), not
         // a new method.
-        assertThat(result.answerabilityMethod()).isEqualTo(Answerability.METHOD_MIXED);
+        assertThat(result.answerabilityMethod()).isEqualTo(Answerability.METHOD_STRICT);
     }
 
     @Test
@@ -347,7 +347,11 @@ class SearchServiceTest {
                 List.of(productHit(804L, "cics",
                         "LOCK TABLE acquires an exclusive lock for the transaction.")),
                 1, "keyword"));
-        SearchService service = service(index, expander());
+        // The test exercises product detection, not the exact-entity gate; the
+        // CICS hit intentionally does not mention Db2.
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setAnswerabilityRule("mixed");
+        SearchService service = serviceWith(index, expander(), properties);
         String query = "How do I lock a table in Db2 for z/OS?";
 
         SearchResult result = service.search(request(query, 5, 0, null));

@@ -46,6 +46,14 @@ public final class Answerability {
     public static final String METHOD_MIXED = "term_coverage_mixed";
 
     /**
+     * Value of {@code answerability_method} when the strict gate answers: the
+     * mixed gate plus exact-match checks for every technical entity the query
+     * names (dotted keys, assignments, command phrases, acronyms, numbered
+     * records).
+     */
+    public static final String METHOD_STRICT = "term_coverage_strict";
+
+    /**
      * Threshold for questions phrased in German. The corpus is English, so a
      * correct passage necessarily covers fewer question words; using the
      * English threshold would flag almost every German question. Measured
@@ -70,6 +78,13 @@ public final class Answerability {
      * this: the surrounding words are present, the entity is not.
      */
     public static final String REASON_IDENTIFIER_ABSENT = "identifier_absent";
+    /**
+     * The query names a technical entity (key, assignment, command, acronym or
+     * numbered record) that does not occur in the retrieved evidence. Coverage
+     * alone cannot catch this: the surrounding words are present, the entity is
+     * not.
+     */
+    public static final String REASON_ENTITY_ABSENT = "entity_absent";
     /**
      * The query has hits, but the requested page starts past the last one. No
      * filter or relevance judgement applies; lowering the offset is the fix.
@@ -417,6 +432,102 @@ public final class Answerability {
             }
         }
         return v1;
+    }
+
+    /**
+     * Strict gate: the mixed verdict plus exact-match checks for the technical
+     * entities the question names.
+     *
+     * <p>Mixed already rejects an absent identifier or command only when the
+     * identifier extractor recognizes its shape. That leaves near misses such
+     * as {@code spring.jpa.ddl-auto} (a passage about
+     * {@code spring.jpa.hibernate.ddl-auto} covers every word) and
+     * {@code DISP=HOLD} (a DD statement about other DISP values covers every
+     * word). This gate makes the named entity, not the surrounding prose, the
+     * deciding evidence. It runs only after mixed says answerable, so it can
+     * remove false positives but never turn a rejection into an answer.
+     */
+    public Verdict evaluateStrict(String query, List<SearchHit> hits, String topHitText,
+            String windowText, Verdict mixed) {
+        return evaluateStrict(query, hits, topHitText, windowText, mixed, null, false,
+                ZeroHitDiagnosis.looksGerman(query));
+    }
+
+    /**
+     * @param stats            corpus statistics for the out-of-vocabulary check,
+     *                         or null to skip it
+     * @param checkVocabulary  true for an English query: a content token that
+     *                         occurs nowhere in the corpus cannot be part of a
+     *                         stated answer. German questions are exempt because
+     *                         the evidence is English and the original words are
+     *                         supposed to be absent.
+     * @param skipProper       true when the question was German. Neither the
+     *                         original German nouns nor the expanded query's
+     *                         capitalised words are exact product names, so the
+     *                         proper-noun rule must not run on either variant.
+     */
+    public Verdict evaluateStrict(String query, List<SearchHit> hits, String topHitText,
+            String windowText, Verdict mixed, TermStats stats, boolean checkVocabulary,
+            boolean skipProper) {
+        Objects.requireNonNull(mixed, "mixed");
+        if (hits == null || hits.isEmpty() || !mixed.answerable()) {
+            return mixed;
+        }
+        String top1 = topHitText != null
+                ? topHitText.toLowerCase(Locale.ROOT)
+                : haystack(hits.get(0));
+        String window = windowText != null
+                ? windowText.toLowerCase(Locale.ROOT)
+                : windowHaystack(hits);
+
+        List<AnswerabilitySpecifics.Entity> entities = AnswerabilitySpecifics.extract(
+                query, skipProper);
+        if (!AnswerabilitySpecifics.present(entities, top1, window)) {
+            return verdict(false, 0.0, 0.0, 0.0, mixed.identifierAnchored(),
+                    REASON_ENTITY_ABSENT);
+        }
+        if (checkVocabulary && stats != null && stats.available()) {
+            for (String token : contentTokens(query)) {
+                if (stats.df(token) == 0 && isTechnicalToken(query, token)
+                        && !tokenPresent(token, top1, window)) {
+                    // A technical token the corpus never spells cannot be part
+                    // of a stated answer. Plain words are exempt: the body-term
+                    // statistic does not split hyphenated forms, so a valid
+                    // answer such as "pseudo-conversational" must not be lost to
+                    // a vocabulary mismatch.
+                    return verdict(false, 0.0, 0.0, 0.0, mixed.identifierAnchored(),
+                            REASON_ENTITY_ABSENT);
+                }
+            }
+        }
+        return mixed;
+    }
+
+    /**
+     * True for a query token that is spelled the way a code identifier,
+     * constant or acronym is spelled: all caps, camel case, or containing a
+     * digit, underscore or dot. Hyphenated prose is deliberately excluded.
+     */
+    private static boolean isTechnicalToken(String query, String token) {
+        for (String raw : WORD_SEPARATORS.split(query == null ? "" : query)) {
+            if (raw.isBlank() || !raw.equalsIgnoreCase(token)) {
+                continue;
+            }
+            boolean allCaps = raw.length() >= 2
+                    && raw.equals(raw.toUpperCase(Locale.ROOT))
+                    && raw.chars().anyMatch(Character::isLetter);
+            boolean camel = raw.matches(".*[a-z][A-Z].*");
+            boolean coded = raw.chars().anyMatch(c -> Character.isDigit(c) || c == '_' || c == '.');
+            if (allCaps || camel || coded) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean tokenPresent(String token, String top1, String window) {
+        return containsToken(token, top1, wordSet(top1))
+                || containsToken(token, window, wordSet(window));
     }
 
     /** Maximal run of at least two consecutive all-caps words, in query order. */

@@ -1009,7 +1009,7 @@ sind jetzt Test-verankert und dürfen nicht wieder aufgeweicht werden:
 Negativ-Sonden: `src/main/resources/eval/answerability-negatives.yaml` (300:
 130 off-corpus inkl. 40 deutsch, 170 near-miss; jede Sonde ohne Zuhilfenahme des
 Gates gegen den Live-Index geprüft, `-Dkb.verify.probes=true`). Messung aller
-drei Gates in einem Lauf:
+Gates in einem Lauf:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
@@ -1018,17 +1018,16 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
   --kb.eval.negatives=src/main/resources/eval/answerability-negatives.yaml
 ```
 
-Gate-Auswahl: `kb.search.answerability-rule` = `v1` (Default), `v2` oder
-`calibrated` (`KB_SEARCH_ANSWERABILITY_RULE`); `calibrated` nutzt
-`src/main/resources/eval/answerability-model.properties` und fällt ohne Modell
-oder Index-Statistik auf v1 zurück. `kb_search` meldet das antwortende Gate in
-`answerability_method`.
+Gate-Auswahl: `kb.search.answerability-rule` = `v1`, `v2`, `mixed`, `strict`
+(Default) oder `calibrated` (`KB_SEARCH_ANSWERABILITY_RULE`); `calibrated`
+nutzt `src/main/resources/eval/answerability-model.properties` und fällt ohne
+Modell oder Index-Statistik auf v1 zurück. `kb_search` meldet das antwortende
+Gate in `answerability_method`.
 
 Gemessen (IBM 162, hit@10-Teilmenge 160): v1 FPR 27,7 % / TPR 91,3 %;
 v2 FPR 5,0 % / TPR 75,0 %; calibrated (10:1-Kostenschwelle 0,9091)
 FPR 0,7 % / TPR 40,6 %, Brier 0,0768, AUROC 0,9551. Bestpunkt bei FPR ≤ 5 %:
-TPR 80,0 % (Schwelle 0,6375). Ziel bleibt FPR ≤ 5 % bei TPR ≥ 90 %; keine
-Variante erreicht es, deshalb bleibt v1 Default. Details und CV-Tabelle in
+TPR 80,0 % (Schwelle 0,6375). Details und CV-Tabelle in
 `docs/archive/reports/2026-10-29-mcp-audit.md`.
 
 ### Online-Metriken
@@ -1120,7 +1119,7 @@ Grenzen: p95 ist die reine Scoring-Stufe ohne Retrieval; Top-20-Rerank ist keine
 Produktionseinstellung und dient nur der Frage, ob ein besseres Eingabeformat die
 Kandidatenliste insgesamt verbessert.
 
-### Mixed-Gate (Default seit 2026-10-31)
+### Mixed-Gate (Default 2026-10-31 bis 2026-11-05)
 
 `kb.search.answerability-rule=mixed`: v1-Coverage für Prosa, v2-Identifier- und
 Phrasenregeln nur für identifier-förmige Fragen. Paired-Messung (162 IBM + 300
@@ -1131,6 +1130,47 @@ für 2 zusätzliche False-Negatives und ist damit Default.
 ### Mixed-Gate, Stand 2026-10-31 (nach Spring-Ingest)
 
 v1 29,3 %/91,3 %, **mixed 15,3 %/91,3 %**, v2 7,0 %/76,9 %, calibrated
-0,7 %/34,4 % (FPR/TPR, 300 Sonden + 162 Gold). Mixed bleibt Default: gleiche
-TPR wie v1 bei 14 pp weniger FPR. Die Sonden wurden vor dem Ingest verifiziert
-und müssen mit `-Dkb.verify.probes=true` neu geprüft werden.
+0,7 %/34,4 % (FPR/TPR, 300 Sonden + 162 Gold). Die Sonden wurden vor dem Ingest
+verifiziert und müssen mit `-Dkb.verify.probes=true` neu geprüft werden.
+
+### Strict-Gate (Default seit 2026-11-05)
+
+`kb.search.answerability-rule=strict` baut auf `mixed` auf und prüft zusätzlich
+die **technische Entität**, die die Frage nennt, gegen die Evidenz. Das ist die
+Antwort auf den eigentlichen Near-Miss: Bei `spring.jpa.ddl-auto` matcht eine
+Passage über `spring.jpa.hibernate.ddl-auto` fast jedes Wort; nicht die Prosa
+fehlt, sondern der genannte Key.
+
+Erkannt werden dotted keys/Pfade (`spring.config.import`, `logging.group` auch
+als Präfix von `logging.group.web`), Underscore-Identifier
+(`DB2_PARALLEL_SCAN_LEVEL`), Zuweisungen (`DISP=HOLD`), Kommando-Phrasen
+(`EXEC CICS DELETE FILE`, `TSO RECOVER DATASET`), lowerCamelCase
+(`passwordEncoder`), Produkt-/Eigennamen (`Helidon`, nicht bei deutschen
+Fragen), Codes (`COMP-7`) und qualifizierte Nummern (`SMF record type 512`).
+Ein technisch geformtes Query-Token, das im ganzen Korpus nicht vorkommt, ist
+ebenfalls ein hartes Negativ; reine Prosa-Wörter sind ausgenommen, weil die
+Body-Termstatistik Bindestriche nicht splittet. Kommandos dürfen auch über die
+Option ohne `EXEC CICS`-Präfix belegt sein (Überschrift `RETURN IMMEDIATE`,
+Prosa "the immediate option on the RETURN command"), sonst ginge eine echte
+CICS-Antwort verloren.
+
+Paired-Messung (300 Sonden + 159 IBM-Gold mit Top-10-Treffer, Hybrid):
+
+| Gate | TP | FP | FN | TN | FPR | TPR |
+|---|---:|---:|---:|---:|---:|---:|
+| v1 | 144 | 90 | 15 | 210 | 30,0 % | 90,6 % |
+| mixed | 144 | 48 | 15 | 252 | 16,0 % | 90,6 % |
+| **strict** | **144** | **4** | **15** | **296** | **1,3 %** | **90,6 %** |
+| v2 | 120 | 24 | 39 | 276 | 8,0 % | 75,5 % |
+| calibrated | 53 | 2 | 106 | 298 | 0,7 % | 33,3 % |
+
+`strict` hält die TPR von `mixed` auf IBM (144/159), Spring Boot (26/33) und
+Spring Batch (20/22) und senkt die FPR von 16,0 % auf 1,3 %. Es braucht keinen
+zusätzlichen Retrieval-Aufruf, kein Modell und keinen Cross-Encoder; die
+Termstatistik wird bereits für `v2`/`calibrated` berechnet. Die vier
+Rest-False-Positives (`nm-sb-15`, `off-en-47`, `off-en-90`, `nm-zos-09`) sind
+wahrscheinlich stale Sonden und müssen vor dem nächsten Freeze revalidiert
+werden. Der Holdout-/Shadow-Teil aus
+[2026-11-05-answerability-strict.md](plans/2026-11-05-answerability-strict.md)
+bleibt offen; die 300 Sonden sind Regressionsschutz, kein unabhängiges
+Testset.

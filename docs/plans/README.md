@@ -29,6 +29,7 @@ ohne Enddatum.
 | [2026-11-02-potenzialanalyse.md](2026-11-02-potenzialanalyse.md) | Potenziale nach Effekt priorisieren | vorgeschlagen | Top-Potenziale entschieden und in Pläne/Backlog überführt |
 | [2026-11-03-search-performance-lowend.md](2026-11-03-search-performance-lowend.md) | Suchlatenz und Footprint auf schwachen Hosts senken | umgesetzt, Live-Rebuild offen | P1–P4 integriert, Eval rangneutral, fp16 Default |
 | [2026-11-04-deep-mode-and-query-coalescing.md](2026-11-04-deep-mode-and-query-coalescing.md) | Dokumentierten `deep`-Modus liefern, Kaltpfad koaleszieren | umgesetzt | `deep` = Hybrid + Kaskade, `passage_reranked`; Koaleszenz getestet |
+| [2026-11-05-answerability-strict.md](2026-11-05-answerability-strict.md) | Falsche `answerable=true`-Urteile per Exact-Entity-Gate senken | umgesetzt, Holdout/Shadow offen | FPR ≤ 5 % bei TPR ≥ 90 % auf Regressionsset; vier Sonden revalidiert |
 | [2026-11-03-cobol-syntax-vector.md](2026-11-03-cobol-syntax-vector.md) | Vektordiagramme als SVG korrekt anzeigen (300-DPI-Fallback) | vorgeschlagen | SVG, alle Diagramme, Fixture-/SSIM-/IBM-Audit-Tests umgesetzt |
 
 ## Backlog aus archivierten Plänen

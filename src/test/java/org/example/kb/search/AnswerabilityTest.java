@@ -377,6 +377,126 @@ class AnswerabilityTest {
         }
     }
 
+    // --- strict: exact technical entities --------------------------------
+
+    @Test
+    void strictRejectsADottedKeyThePassageDoesNotSpell() {
+        List<SearchHit> hits = List.of(hit(1L, "Spring Boot Reference",
+                "Data > SQL Databases",
+                "Set spring.jpa.hibernate.ddl-auto to update the schema. "
+                        + "The spring.jpa.show-sql flag logs statements."));
+        Answerability.Verdict mixed = GATE.evaluateMixed(
+                "What does spring.jpa.ddl-auto do?", hits, null, null);
+        assertThat(mixed.answerable()).isTrue();
+
+        Answerability.Verdict verdict = GATE.evaluateStrict(
+                "What does spring.jpa.ddl-auto do?", hits, null, null, mixed);
+
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_ENTITY_ABSENT);
+    }
+
+    @Test
+    void strictAcceptsTheDottedKeyWhenItIsPresent() {
+        List<SearchHit> hits = List.of(hit(1L, "Spring Boot Reference",
+                "Data > SQL Databases",
+                "Set spring.jpa.ddl-auto to update the schema. "
+                        + "The spring.jpa.show-sql flag logs statements."));
+        Answerability.Verdict mixed = GATE.evaluateMixed(
+                "What does spring.jpa.ddl-auto do?", hits, null, null);
+        Answerability.Verdict verdict = GATE.evaluateStrict(
+                "What does spring.jpa.ddl-auto do?", hits, null, null, mixed);
+        assertThat(verdict.answerable()).isTrue();
+    }
+
+    @Test
+    void strictRejectsADifferentAssignmentValue() {
+        List<SearchHit> hits = List.of(hit(1L, "z/OS JCL Reference",
+                "JCL > DD statement",
+                "JCL DISP=KEEP retains the data set; DISP=PURGE deletes it."));
+        Answerability.Verdict mixed = GATE.evaluateMixed(
+                "What does JCL DISP=HOLD do?", hits, null, null);
+        assertThat(mixed.answerable()).isTrue();
+
+        Answerability.Verdict verdict = GATE.evaluateStrict(
+                "What does JCL DISP=HOLD do?", hits, null, null, mixed);
+
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_ENTITY_ABSENT);
+    }
+
+    @Test
+    void strictAcceptsACommandAnsweredByItsOptionHeading() {
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: Developing Applications",
+                "Terminal control > RETURN IMMEDIATE",
+                "EXEC CICS RETURN ends the task. CICS provides the immediate option on "
+                        + "the RETURN command."));
+        Answerability.Verdict mixed = GATE.evaluateMixed(
+                "What does EXEC CICS RETURN IMMEDIATE do?", hits, null, null);
+        assertThat(mixed.answerable()).isTrue();
+
+        Answerability.Verdict verdict = GATE.evaluateStrict(
+                "What does EXEC CICS RETURN IMMEDIATE do?", hits, null, null, mixed);
+        assertThat(verdict.answerable()).isTrue();
+    }
+
+    @Test
+    void strictRejectsAnInventedCommandWithARealPrefix() {
+        List<SearchHit> hits = List.of(hit(1L, "CICS TS for z/OS: Developing Applications",
+                "CICS > Commands",
+                "EXEC CICS DELETEQ TS removes a queue; it does not affect a file."));
+        Answerability.Verdict mixed = GATE.evaluateMixed(
+                "How do I use EXEC CICS DELETE FILE?", hits, null, null);
+        assertThat(mixed.answerable()).isTrue();
+
+        Answerability.Verdict verdict = GATE.evaluateStrict(
+                "How do I use EXEC CICS DELETE FILE?", hits, null, null, mixed);
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_ENTITY_ABSENT);
+    }
+
+    @Test
+    void strictRejectsAnOutOfVocabularyTechnicalToken() {
+        List<SearchHit> hits = List.of(hit(1L, "Db2 Reference",
+                "Db2 > Configuration",
+                "This parameter setting controls the value."));
+        String query = "What does FOO parameter setting value do?";
+        Answerability.Verdict mixed = GATE.evaluateMixed(query, hits, null, null);
+        assertThat(mixed.answerable()).isTrue();
+
+        Answerability.Verdict verdict = GATE.evaluateStrict(query, hits, null, null, mixed,
+                stats(1000, java.util.Map.of("parameter", 900, "setting", 800,
+                        "value", 950, "foo", 0)), true, false);
+
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_ENTITY_ABSENT);
+    }
+
+    @Test
+    void strictDoesNotTreatAPlainUnknownWordAsAnEntity() {
+        // Hyphenated and plain prose is not a code identifier: the body-term
+        // statistic can miss it even when the passage answers the question.
+        List<SearchHit> hits = List.of(hit(1L, "Db2 Reference",
+                "Db2 > Messages", "Handle errors in the application."));
+        String query = "How do I handle foobarbaz errors?";
+        Answerability.Verdict mixed = GATE.evaluateMixed(query, hits, null, null);
+        assertThat(mixed.answerable()).isTrue();
+
+        Answerability.Verdict verdict = GATE.evaluateStrict(query, hits, null, null, mixed,
+                stats(1000, java.util.Map.of("handle", 900, "errors", 900,
+                        "foobarbaz", 0)), true, false);
+        assertThat(verdict.answerable()).isTrue();
+    }
+
+    @Test
+    void strictSkipsProperNounsForGermanQuestions() {
+        assertThat(AnswerabilitySpecifics.extract("Wie aktiviere ich Helidon?", true))
+                .noneMatch(entity -> entity.kind() == AnswerabilitySpecifics.Kind.PROPER);
+        assertThat(AnswerabilitySpecifics.extract("How do I activate Helidon?", false))
+                .anyMatch(entity -> entity.kind() == AnswerabilitySpecifics.Kind.PROPER
+                        && entity.value().equalsIgnoreCase("Helidon"));
+    }
+
     // --- v2: corpus statistics -------------------------------------------
 
     private static SearchIndex.TermStats stats(int docCount, java.util.Map<String, Integer> df) {

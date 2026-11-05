@@ -420,13 +420,16 @@ public class KbProperties {
          */
         private int minLexicalOverlap = 0;
         /**
-         * Selects the answerability gate: {@code v1} (hand-set coverage,
-         * default), {@code v2} (IDF-weighted coverage plus hard identifier
-         * constraints) or {@code calibrated} (fitted logistic model, see
-         * {@code eval/answerability-model.properties}). Every mode falls back
-         * to v1 when its required statistics or model file are unavailable.
+         * Selects the answerability gate: {@code v1} (hand-set coverage),
+         * {@code v2} (IDF-weighted coverage plus hard identifier constraints),
+         * {@code mixed} (v1 prose coverage plus v2 identifier rules),
+         * {@code strict} (default: mixed plus exact technical entities) or
+         * {@code calibrated} (fitted logistic model, see
+         * {@code eval/answerability-model.properties}). Strict falls back to
+         * mixed behaviour when corpus statistics are unavailable, and
+         * calibrated falls back to v1 when its model file is missing.
          */
-        private String answerabilityRule = "mixed";
+        private String answerabilityRule = "strict";
         /**
          * Legacy switch for the v2 gate. Kept so existing configuration keeps
          * working; {@code true} selects v2 only when
@@ -627,10 +630,10 @@ public class KbProperties {
          */
         public String effectiveAnswerabilityRule() {
             String rule = answerabilityRule == null || answerabilityRule.isBlank()
-                    ? "mixed"
+                    ? "strict"
                     : answerabilityRule.strip().toLowerCase(java.util.Locale.ROOT);
             if (!"v1".equals(rule) && !"v2".equals(rule) && !"mixed".equals(rule)
-                    && !"calibrated".equals(rule)) {
+                    && !"strict".equals(rule) && !"calibrated".equals(rule)) {
                 return "v1";
             }
             if ("v1".equals(rule) && answerabilityV2) {
