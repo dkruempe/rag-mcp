@@ -238,6 +238,21 @@ schreibt weder in den Lauf noch in die Baseline. Ohne zweites Argument gilt
 `$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` prüft die Exit-Fälle
 (inkl. Drift und `--allow-corpus-drift`) mit synthetischen Reports unter `/tmp/opencode`.
 
+Ein Lauf mit `--kb.eval.negatives=...` schreibt neben `answerability-audit.md` eine
+maschinenlesbare `answerability.json` (FPR/TPR der konfigurierten Regel plus die
+gepaarten Zeilen `v1`, `v2`, `mixed`, `strict`, `calibrated`).
+
+```bash
+scripts/answerability-gate.sh data/eval/reload-<UTC> data/eval/baseline
+```
+
+`answerability-gate.sh` prüft absolut **FPR ≤ 10 %** und **TPR ≥ 90 %**
+(`KB_ANSWERABILITY_MAX_FPR`, `KB_ANSWERABILITY_MIN_TPR`) auf der Zeile
+`--rule=<name>` (Default `strict`). Mit Baseline wird zusätzlich der
+Corpus-Fingerprint aus `eval-report.json` verglichen; Drift und fehlende/kaputte
+Artefakte enden mit Exit 2, `--allow-corpus-drift` erzwingt den Vergleich.
+`scripts/answerability-gate-selftest.sh` deckt die Exit-Fälle ab.
+
 Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
 0,966 Recall / 0,834 MRR, p95 216 ms. Aktuell nach Multi-Page-Tables
 (2026-10-27): **1,000/0,881**, p95 186 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`

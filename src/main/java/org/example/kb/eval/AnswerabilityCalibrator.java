@@ -54,6 +54,7 @@ public final class AnswerabilityCalibrator {
             List<ReliabilityBin> reliability,
             double riskCoverageAuc,
             double auroc,
+            double averagePrecision,
             OperatingPoint bestAtFivePercent,
             OperatingPoint costPoint,
             int rows,
@@ -88,6 +89,14 @@ public final class AnswerabilityCalibrator {
                             foldScores[j] = sample.v2() == null
                                     ? (sample.v1() == null ? 0.0 : sample.v1().confidence())
                                     : sample.v2().confidence();
+                        }
+                        case "mixed" -> {
+                            foldPredicted[j] = sample.mixedAnswerable();
+                            foldScores[j] = sample.mixedScore();
+                        }
+                        case "strict" -> {
+                            foldPredicted[j] = sample.strictAnswerable();
+                            foldScores[j] = sample.strictScore();
                         }
                         default -> {
                             foldPredicted[j] = outOfFoldProbabilities[index] >= model.threshold();
@@ -274,6 +283,7 @@ public final class AnswerabilityCalibrator {
         metadata.setProperty("cv_risk_coverage_auc_mean", format(rcMean));
         metadata.setProperty("cv_risk_coverage_auc_sd", format(rcSd));
         metadata.setProperty("brier", format(brier(oofProbability, labels)));
+        metadata.setProperty("pr_auc", format(averagePrecision(oofProbability, labels)));
         AnswerabilityModel model = new AnswerabilityModel(
                 finalLogistic.means(),
                 finalLogistic.deviations(),
@@ -288,14 +298,16 @@ public final class AnswerabilityCalibrator {
                 List.copyOf(foldMetrics), fprMean, fprSd, tprMean, tprSd, rcMean, rcSd,
                 brier(oofProbability, labels),
                 reliability(oofProbability, labels), full.riskCoverageAuc(),
-                auroc(oofProbability, labels), bestAtFivePercent(oofProbability, labels),
+                auroc(oofProbability, labels), averagePrecision(oofProbability, labels),
+                bestAtFivePercent(oofProbability, labels),
                 costPoint(oofProbability, labels), n, positives, negatives, skipped);
     }
 
     /**
-     * Paired metrics for all three gates on the same rows. The calibrated gate
+     * Paired metrics for every gate on the same rows. The calibrated gate
      * uses the supplied out-of-fold probabilities (or none when the model could
-     * not be trained), so v1/v2/calibrated never see different queries.
+     * not be trained), so v1/v2/mixed/strict/calibrated never see different
+     * queries.
      */
     public static List<RuleMetrics> pairedMetrics(List<AnswerabilitySample> samples,
             double[] calibratedProbabilities, double threshold) {
@@ -304,17 +316,23 @@ public final class AnswerabilityCalibrator {
         boolean[] v1 = new boolean[n];
         boolean[] v2 = new boolean[n];
         boolean[] mixed = new boolean[n];
+        boolean[] strict = new boolean[n];
         boolean[] calibrated = new boolean[n];
         double[] v1Scores = new double[n];
         double[] v2Scores = new double[n];
+        double[] mixedScores = new double[n];
+        double[] strictScores = new double[n];
         for (int i = 0; i < n; i++) {
             AnswerabilitySample sample = samples.get(i);
             labels[i] = sample.positive();
             v1[i] = sample.v1Answerable();
             v2[i] = sample.v2Answerable();
             mixed[i] = sample.mixedAnswerable();
+            strict[i] = sample.strictAnswerable();
             v1Scores[i] = sample.v1() == null ? 0.0 : sample.v1().confidence();
             v2Scores[i] = sample.v2() == null ? v1Scores[i] : sample.v2().confidence();
+            mixedScores[i] = sample.mixedScore();
+            strictScores[i] = sample.strictScore();
             if (calibratedProbabilities != null && i < calibratedProbabilities.length) {
                 calibrated[i] = calibratedProbabilities[i] >= threshold;
             }
@@ -322,7 +340,8 @@ public final class AnswerabilityCalibrator {
         List<RuleMetrics> metrics = new ArrayList<>();
         metrics.add(RuleMetrics.of("v1", labels, v1, v1Scores));
         metrics.add(RuleMetrics.of("v2", labels, v2, v2Scores));
-        metrics.add(RuleMetrics.of("mixed", labels, mixed, v1Scores));
+        metrics.add(RuleMetrics.of("mixed", labels, mixed, mixedScores));
+        metrics.add(RuleMetrics.of("strict", labels, strict, strictScores));
         if (calibratedProbabilities != null) {
             metrics.add(RuleMetrics.of("calibrated", labels, calibrated, calibratedProbabilities));
         }
@@ -397,6 +416,38 @@ public final class AnswerabilityCalibrator {
             i = j + 1;
         }
         return (rankSum - positives * (positives + 1) / 2.0) / (positives * (double) negatives);
+    }
+
+    /**
+     * Average precision (area under the precision-recall curve) of the score
+     * for the positive class; higher is better. Ties are scored in score order,
+     * matching {@link #auroc(double[], boolean[])}'s treatment of equal scores.
+     */
+    public static double averagePrecision(double[] scores, boolean[] labels) {
+        int n = scores.length;
+        int positives = 0;
+        for (boolean label : labels) {
+            if (label) {
+                positives++;
+            }
+        }
+        if (positives == 0) {
+            return 0.0;
+        }
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) {
+            order[i] = i;
+        }
+        Arrays.sort(order, Comparator.comparingDouble((Integer i) -> scores[i]).reversed());
+        double area = 0.0;
+        int tp = 0;
+        for (int i = 0; i < n; i++) {
+            if (labels[order[i]]) {
+                tp++;
+                area += tp / (double) (i + 1);
+            }
+        }
+        return area / positives;
     }
 
     public static double brier(double[] probabilities, boolean[] labels) {

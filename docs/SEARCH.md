@@ -1154,23 +1154,36 @@ Option ohne `EXEC CICS`-Präfix belegt sein (Überschrift `RETURN IMMEDIATE`,
 Prosa "the immediate option on the RETURN command"), sonst ginge eine echte
 CICS-Antwort verloren.
 
-Paired-Messung (300 Sonden + 159 IBM-Gold mit Top-10-Treffer, Hybrid):
+Paired-Messung (300 Sonden + 159 IBM-Gold mit Top-10-Treffer, Hybrid; Korpus
+35 835 Chunks, 207 Dokumente, `derbyRev` 9436, Index-Generation 180,
+2026-11-05T21:07:06Z):
 
 | Gate | TP | FP | FN | TN | FPR | TPR |
 |---|---:|---:|---:|---:|---:|---:|
-| v1 | 144 | 90 | 15 | 210 | 30,0 % | 90,6 % |
-| mixed | 144 | 48 | 15 | 252 | 16,0 % | 90,6 % |
-| **strict** | **144** | **4** | **15** | **296** | **1,3 %** | **90,6 %** |
-| v2 | 120 | 24 | 39 | 276 | 8,0 % | 75,5 % |
-| calibrated | 53 | 2 | 106 | 298 | 0,7 % | 33,3 % |
+| v1 | 144 | 89 | 15 | 211 | 29,7 % | 90,6 % |
+| mixed | 144 | 47 | 15 | 253 | 15,7 % | 90,6 % |
+| **strict** | **144** | **3** | **15** | **297** | **1,0 %** | **90,6 %** |
+| v2 | 120 | 22 | 39 | 278 | 7,3 % | 75,5 % |
+| calibrated | 60 | 1 | 99 | 299 | 0,3 % | 37,7 % |
 
-`strict` hält die TPR von `mixed` auf IBM (144/159), Spring Boot (26/33) und
-Spring Batch (20/22) und senkt die FPR von 16,0 % auf 1,3 %. Es braucht keinen
+Kalibriertes Modell (out-of-fold): Brier 0,0762, AUROC 0,9565, PR-AUC 0,9245,
+Risk-Coverage-AUC 0,3167; bester Punkt bei FPR ≤ 5 % ist Schwelle 0,6439 mit
+TPR 81,1 %, das 10:1-Kostenziel bleibt bei 37,7 %. `strict` hält die TPR von
+`mixed` auf IBM (144/159), Spring Boot (26/33) und Spring Batch (20/22) und
+senkt die FPR von 15,7 % auf 1,0 %. Es braucht keinen
 zusätzlichen Retrieval-Aufruf, kein Modell und keinen Cross-Encoder; die
-Termstatistik wird bereits für `v2`/`calibrated` berechnet. Die vier
-Rest-False-Positives (`nm-sb-15`, `off-en-47`, `off-en-90`, `nm-zos-09`) sind
-wahrscheinlich stale Sonden und müssen vor dem nächsten Freeze revalidiert
-werden. Der Holdout-/Shadow-Teil aus
+Termstatistik wird bereits für `v2`/`calibrated` berechnet. Die drei
+Rest-False-Positives (`off-en-47`, `off-en-90`, `nm-zos-09`) sind
+Near-Miss-Grenzfälle; `nm-sb-15` wurde nach der Revalidierung durch eine
+erfundene Suffix-Variante ersetzt. Die Sondenprüfung
+(`-Dkb.verify.probes=true`) meldet 300/300 `valid`; die drei ersetzten Sonden
+(`nm-sb-09`, `nm-sb-15`, `nm-sb-47`) stehen mit Grund im Plan. Der
+Holdout-/Shadow-Teil aus
 [2026-11-05-answerability-strict.md](plans/2026-11-05-answerability-strict.md)
 bleibt offen; die 300 Sonden sind Regressionsschutz, kein unabhängiges
 Testset.
+
+`scripts/answerability-gate.sh <run-dir> [baseline-dir]` prüft FPR ≤ 10 % und
+TPR ≥ 90 % auf der `answerability.json` eines Eval-Laufs (Exit 2 bei Verletzung,
+fehlendem Artefakt oder Corpus-Drift; `--allow-corpus-drift` erzwingt den
+Vergleich). `--rule=<name>` wählt die Gate-Zeile (Default `strict`).

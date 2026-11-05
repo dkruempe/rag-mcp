@@ -163,8 +163,8 @@ public class SearchService {
     public SearchExplanation explain(SearchRequest original) {
         Execution execution = execute(original, true);
         return new SearchExplanation(execution.result(), execution.v1(), execution.v2(),
-                execution.mixed(), execution.features(), execution.calibratedProbability(),
-                execution.method());
+                execution.mixed(), execution.strict(), execution.features(),
+                execution.calibratedProbability(), execution.method());
     }
 
     private Execution execute(SearchRequest original, boolean explain) {
@@ -387,7 +387,8 @@ public class SearchService {
                 verdict.reason(),
                 method,
                 passageReranked);
-        return new Execution(result, v1, v2, mixed, features, calibratedProbability, method);
+        return new Execution(result, v1, v2, mixed, strict, features,
+                calibratedProbability, method);
     }
 
     /**
@@ -686,6 +687,7 @@ public class SearchService {
 
     private record Execution(SearchResult result, Answerability.Verdict v1,
             Answerability.Verdict v2, Answerability.Verdict mixed,
+            Answerability.Verdict strict,
             AnswerabilityFeatures features,
             Double calibratedProbability, String method) {
     }
@@ -697,6 +699,7 @@ public class SearchService {
      */
     public record SearchExplanation(SearchResult result, Answerability.Verdict v1,
             Answerability.Verdict v2, Answerability.Verdict mixed,
+            Answerability.Verdict strict,
             AnswerabilityFeatures features,
             Double calibratedProbability, String method) {
 
@@ -704,7 +707,7 @@ public class SearchService {
         public static SearchExplanation of(SearchResult result) {
             Answerability.Verdict v1 = new Answerability.Verdict(result.answerable(),
                     result.confidence(), 0.0, 0.0, false, result.answerabilityReason());
-            return new SearchExplanation(result, v1, null, null, null, null,
+            return new SearchExplanation(result, v1, null, null, null, null, null,
                     result.answerabilityMethod());
         }
     }

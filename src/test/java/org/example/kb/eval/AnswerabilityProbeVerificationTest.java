@@ -96,20 +96,28 @@ class AnswerabilityProbeVerificationTest {
         return result.hits().isEmpty() ? "-" : result.hits().get(0).title();
     }
 
-    static boolean contains(String haystack, String anchor) {
+    static boolean contains(String text, String anchor) {
         String needle = anchor.toLowerCase(Locale.ROOT).strip();
         if (needle.isEmpty()) {
             return false;
         }
-        if (needle.matches("[\\p{L}\\p{N}]+")) {
-            // Plain word: whole-word match, so "type 512" cannot hide inside 5120.
-            return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(needle)
-                    + "(?![\\p{L}\\p{N}])").matcher(haystack).find();
-        }
+        String haystack = text.toLowerCase(Locale.ROOT);
         String normalized = haystack.replaceAll("[\\s\\u00a0]+", " ");
-        if (normalized.contains(needle)) {
+        if (boundaryContains(normalized, needle)) {
             return true;
         }
-        return normalized.replaceAll("[._#-]+", " ").contains(needle.replaceAll("[._#-]+", " "));
+        // identifiers may be split differently in the passage: "mvc.view.prefix"
+        // and "mvc view prefix" are the same anchor. Boundaries still apply, so
+        // "REPLACE KEEP" cannot hide inside "REPLACE KEEPD".
+        return boundaryContains(normalized.replaceAll("[._#-]+", " "),
+                needle.replaceAll("[._#-]+", " "));
+    }
+
+    static boolean boundaryContains(String text, String needle) {
+        if (needle.isBlank()) {
+            return false;
+        }
+        return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(needle)
+                + "(?![\\p{L}\\p{N}])").matcher(text).find();
     }
 }

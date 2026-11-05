@@ -444,12 +444,12 @@ probes:
     anchor_terms: ["passwordEncoder"]
     why: "no such property; encoders are defined as beans"
   - id: nm-sb-09
-    question: "What does spring.main.lazyInitialization change?"
+    question: "What does spring.main.lazyInitializationMode change?"
     kind: near-miss
     lang: en
     product: spring-boot
-    anchor_terms: ["lazyInitialization"]
-    why: "camelCase variant; the key is lazy-initialization"
+    anchor_terms: ["lazyInitializationMode"]
+    why: "invented mode suffix on the real lazy-initialization key"
   - id: nm-sb-10
     question: "How do I limit jobs with spring.batch.job.names.split?"
     kind: near-miss
@@ -486,12 +486,12 @@ probes:
     anchor_terms: ["store-type"]
     why: "removed in 3.x; the 4.0 reference does not document it"
   - id: nm-sb-15
-    question: "How do I set spring.mvc.view.prefix for JSP views?"
+    question: "How do I set spring.mvc.view.suffixMode for JSP views?"
     kind: near-miss
     lang: en
     product: spring-boot
-    anchor_terms: ["mvc.view.prefix"]
-    why: "not documented for the current version"
+    anchor_terms: ["suffixMode"]
+    why: "invented mode suffix on the real view suffix setting"
   - id: nm-sb-16
     question: "How do I change spring.batch.job.repository.table-prefix?"
     kind: near-miss
@@ -1291,12 +1291,12 @@ probes:
     anchor_terms: ["autoStartup"]
     why: "camelCase variant; the key is auto-startup"
   - id: nm-sb-47
-    question: "How do I poll at a fixed rate with spring.integration.poller.fixedRate?"
+    question: "How do I poll at a fixed rate with spring.integration.poller.burstRate?"
     kind: near-miss
     lang: en
     product: spring-boot
-    anchor_terms: ["fixedRate"]
-    why: "camelCase variant; the key is fixed-rate"
+    anchor_terms: ["burstRate"]
+    why: "invented rate option; the real key is fixed-rate"
   - id: nm-sb-48
     question: "How do I set a resource cache period with spring.web.resources.cachePeriod?"
     kind: near-miss

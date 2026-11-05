@@ -201,7 +201,7 @@ public class EvalRunner {
                 positivesWithHit++;
                 positiveSamples.add(new AnswerabilitySample(question.id(), true,
                         explanation.v1(), explanation.v2(), explanation.mixed(),
-                        explanation.features()));
+                        explanation.strict(), explanation.features()));
                 if (result.answerable()) {
                     positiveHitsAnswerable++;
                 } else {
@@ -406,7 +406,7 @@ public class EvalRunner {
             }
             negatives.add(new AnswerabilitySample(probe.id(), false,
                     explanation.v1(), explanation.v2(), explanation.mixed(),
-                    explanation.features()));
+                    explanation.strict(), explanation.features()));
         }
         lastNegativeSamples = java.util.List.copyOf(negatives);
         List<AnswerabilitySample> samples = new ArrayList<>(lastPositiveSamples);
@@ -435,10 +435,39 @@ public class EvalRunner {
         } catch (IOException e) {
             log.warn("Could not write answerability audit: {}", e.getMessage());
         }
-        return new NegativeReport(probeSet.probes().size(), rejected,
+        NegativeReport report = new NegativeReport(probeSet.probes().size(), rejected,
                 List.copyOf(falsePositives), lastAnswerability, List.copyOf(rules),
                 training == null ? "" : AnswerabilityAudit.cvTable(training), audit,
                 threshold, calibrationNote);
+        writeAnswerabilityJson(report);
+        return report;
+    }
+
+    /**
+     * Machine-readable companion to {@code answerability-audit.md}. The release
+     * gate reads this instead of parsing the markdown table.
+     */
+    private void writeAnswerabilityJson(NegativeReport report) {
+        java.util.Map<String, Object> root = new java.util.LinkedHashMap<>();
+        root.put("generatedAt", java.time.Instant.now().toString());
+        root.put("probes", report.total());
+        root.put("rejected", report.rejected());
+        root.put("falsePositiveRate", report.falsePositiveRate());
+        root.put("falsePositives", report.falsePositives());
+        root.put("positives", report.positives().positives());
+        root.put("answerable", report.positives().answerable());
+        root.put("positivesWithHit", report.positives().withHit());
+        root.put("answerableWithHit", report.positives().withHitAnswerable());
+        root.put("truePositiveRate", report.truePositiveRate());
+        root.put("calibratedThreshold", report.calibratedThreshold());
+        root.put("rules", report.rules());
+        try {
+            java.nio.file.Files.createDirectories(outputDir());
+            ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+            mapper.writeValue(outputDir().resolve("answerability.json").toFile(), root);
+        } catch (IOException e) {
+            log.warn("Could not write answerability report: {}", e.getMessage());
+        }
     }
 
     /** True-positive counts from the most recent gold run. */

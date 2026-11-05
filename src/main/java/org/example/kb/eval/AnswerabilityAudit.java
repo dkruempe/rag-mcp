@@ -68,7 +68,7 @@ final class AnswerabilityAudit {
         out.append("## Calibrated five-fold CV (out-of-fold)\n\n");
         out.append("| Gate | FPR mean +- sd | TPR mean +- sd | Risk-coverage AUC mean +- sd |\n");
         out.append("|---|---|---|---|\n");
-        for (String rule : List.of("v1", "v2", "calibrated")) {
+        for (String rule : List.of("v1", "v2", "mixed", "strict", "calibrated")) {
             AnswerabilityCalibrator.CvSummary summary = training.summaryFor(rule);
             out.append("| ").append(rule)
                     .append(" | ").append(percent(summary.fprMean()))
@@ -80,11 +80,13 @@ final class AnswerabilityAudit {
                     .append(" |\n");
         }
         out.append('\n');
-        out.append("v1 and v2 are fixed rules, so their fold spread is sampling noise, ")
-                .append("not fitted variance. Only the calibrated row is a model estimate.\n\n");
+        out.append("v1, v2, mixed and strict are fixed rules, so their fold spread is ")
+                .append("sampling noise, not fitted variance. Only the calibrated row is a ")
+                .append("model estimate.\n\n");
         out.append(cvTable(training)).append('\n');
         out.append("Brier score (OOF): ").append(format(training.brier()))
                 .append("; AUROC: ").append(format(training.auroc()))
+                .append("; PR-AUC: ").append(format(training.averagePrecision()))
                 .append("; risk-coverage AUC: ").append(format(training.riskCoverageAuc()))
                 .append(".\n\n");
 
@@ -116,7 +118,9 @@ final class AnswerabilityAudit {
         out.append("Negative probes are the 300-entry set; positives are the gold questions ")
                 .append("whose expected passage reached the top 10. Every row uses ")
                 .append("`").append(Answerability.METHOD_V1).append("`, ")
-                .append("`").append(Answerability.METHOD_V2).append("` and the calibrated ")
+                .append("`").append(Answerability.METHOD_V2).append("`, ")
+                .append("`").append(Answerability.METHOD_MIXED).append("`, ")
+                .append("`").append(Answerability.METHOD_STRICT).append("` and the calibrated ")
                 .append("out-of-fold probability on the same search result.\n");
         return out.toString();
     }

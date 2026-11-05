@@ -22,6 +22,7 @@ class AnswerabilityCalibratorTest {
         assertThat(training.rows()).isEqualTo(samples.size());
         assertThat(training.foldMetrics()).hasSize(AnswerabilityCalibrator.FOLDS);
         assertThat(training.auroc()).isGreaterThan(0.9);
+        assertThat(training.averagePrecision()).isGreaterThan(0.9);
         assertThat(training.brier()).isLessThan(0.2);
         assertThat(training.riskCoverageAuc()).isLessThan(0.25);
         assertThat(training.model().threshold())
@@ -37,7 +38,7 @@ class AnswerabilityCalibratorTest {
                 AnswerabilityCalibrator.pairedMetrics(training.samples(),
                         training.outOfFoldProbabilities(), training.model().threshold());
         assertThat(paired).extracting(AnswerabilityCalibrator.RuleMetrics::rule)
-                .containsExactly("v1", "v2", "mixed", "calibrated");
+                .containsExactly("v1", "v2", "mixed", "strict", "calibrated");
     }
 
     @Test
@@ -62,6 +63,10 @@ class AnswerabilityCalibratorTest {
         boolean[] labels = {true, true, false, false};
 
         assertThat(AnswerabilityCalibrator.auroc(scores, labels)).isEqualTo(1.0);
+        assertThat(AnswerabilityCalibrator.averagePrecision(scores, labels)).isEqualTo(1.0);
+        assertThat(AnswerabilityCalibrator.averagePrecision(
+                new double[] {0.9, 0.1, 0.8, 0.2}, labels))
+                .isCloseTo(0.75, within(1e-9));
         assertThat(AnswerabilityCalibrator.riskCoverageAuc(scores, labels))
                 .isCloseTo((1.0 / 3.0 + 0.5) / 4.0, within(1e-9));
         assertThat(AnswerabilityCalibrator.riskCoverageAuc(
@@ -96,7 +101,7 @@ class AnswerabilityCalibratorTest {
         AnswerabilityFeatures features = new AnswerabilityFeatures(
                 coverage, coverage, coverage > 0.5 ? 1.0 : 0.0, cosine,
                 positive ? 0.8 : 0.2, 0.0, 0.0, 6.0);
-        return new AnswerabilitySample(id, positive, v1, v2, v1, features);
+        return new AnswerabilitySample(id, positive, v1, v2, v1, v1, features);
     }
 
     @Test
