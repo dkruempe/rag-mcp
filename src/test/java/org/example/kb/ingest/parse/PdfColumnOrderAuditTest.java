@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Opt-in reading-order audit over the real IBM PDFs. Run with:
@@ -27,7 +26,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class PdfColumnOrderAuditTest {
 
-    private static final Path CODESBOOK = Path.of("data/ibm/zos/db2z_12_codesbook.pdf");
+    private static final String CODESBOOK = "zos/db2z_12_codesbook.pdf";
 
     /** Right column of the dense two-column pages of the codes book. */
     private static final float RIGHT_COLUMN_X = 346f;
@@ -35,7 +34,11 @@ class PdfColumnOrderAuditTest {
     @Test
     @EnabledIfSystemProperty(named = "kb.audit.pdf", matches = "true")
     void readsDenseCodesbookPage223ColumnWise() throws IOException {
-        assumeTrue(Files.isRegularFile(CODESBOOK), "Db2 z/OS codes book PDF not available");
+        Path codesbook = dataRoot().resolve(CODESBOOK);
+        assertThat(Files.isRegularFile(codesbook))
+                .as("Db2 z/OS codes book PDF not available: %s (set -Dkb.audit.data-dir)",
+                        codesbook)
+                .isTrue();
 
         // Page 223 was read row by row: "18 An ARRAY SQLTYPE was specified in
         // an SQLDA. • The collection-id in the package list was not correct
@@ -44,7 +47,7 @@ class PdfColumnOrderAuditTest {
         // left column is justified to x = 341 and the right column starts at
         // x = 346, so the old 6 pt gutter gate rejected the page.
         List<PdfPage> pages;
-        try (PDDocument document = Loader.loadPDF(CODESBOOK.toFile())) {
+        try (PDDocument document = Loader.loadPDF(codesbook.toFile())) {
             pages = extractor().extract(document, 223, 223);
         }
         assertThat(pages).hasSize(1);
@@ -76,6 +79,13 @@ class PdfColumnOrderAuditTest {
 
     private static PdfLayoutExtractor extractor() {
         return new PdfLayoutExtractor();
+    }
+
+    private static Path dataRoot() {
+        String configured = System.getProperty("kb.audit.data-dir");
+        return Path.of(configured == null || configured.isBlank()
+                ? "data/ibm"
+                : configured.strip());
     }
 
     private static int switchesBetweenColumns(List<PdfLine> lines) {

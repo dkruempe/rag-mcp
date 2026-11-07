@@ -132,6 +132,35 @@ Sonden); die drei FN sind exakt `boot2` (0.40), `cobol1` (0.50),
 `cobol2` (0.50). `answerability-gate.sh` ist deshalb erwartungsgemäß rot,
 bis Welle 3 die FN adressiert.
 
+### Welle 1 — abgeschlossen (2026-11-07)
+
+- Seitenspalten-Detektor in `PdfLayoutExtractor`: läuft nur, wenn der
+  Primär-Gutter `null` ist; linkes Band 8–25 %, linkester passender Kandidat,
+  Hauptspalten-Prosa, Mindestbreite/-abstand. Zusätzliche Gates nach
+  Corpus-Audit (CICS 273, COBOL 432, DB2 930/1515/1635).
+- Corpus-weiter Vorher-Dump (`target/table-audit/side-column-before.tsv`,
+  gitignoriert) und Vergleich: **55 von 16 960 Seiten** geändert (0,32 %).
+  `zos_basics.pdf` Seite 271 ist getrennt; Seiten **236 und 268 unverändert**.
+  Einzige Nicht-zos-Änderung: `cics/security-guide_pdf.pdf` Seite 176.
+- Full-Rescan: exit 0, 205 Kandidaten, 0 failed, **38 095 Chunks**
+  (TABLE 4 100, davon 3 890 HTML), Fingerprint
+  `38095:207:10339:d6e7e66c…`, `doctor` READY.
+- Post-Rescan-Baseline `wave-1b`:
+
+| Satz | Section@10 | Term@10 | DocTerm@10 | SectionTerm@10 | TABLE@10 |
+|---|---:|---:|---:|---:|---:|
+| blind gesamt (36) | 10/36 | 22/36 | 18/36 | 10/36 | 10/36 |
+| blind Tune (24) | 7/24 | 13/24 | 11/24 | 7/24 | 7/24 |
+| blind Holdout (12) | 3/12 | 9/12 | 7/12 | 3/12 | 3/12 |
+| headed (36) | 35/36 | 32/36 | 32/36 | 32/36 | 27/36 |
+
+Hauptevals: IBM `0.981/0.855`, Chunking `1.000/0.898`, Spring
+`1.000/0.866`, Spring Batch `1.000/0.964`. Paraphrasen: 9/12 answerable,
+FPR 3/300 (1 %); die drei FN bleiben `boot2`, `cobol1`, `cobol2`.
+Die headed-`Section@10`-Guard-Zahl fiel von 36/36 auf 35/36
+(`table-retrieval-27`, „Auto install“); das wird in Welle 2 mit dem Boost
+erneut geprüft und bei Bedarf als Einzelfrage kuratiert.
+
 ## Ziele und Gates
 
 | Bereich | Primärziel | Guard / Sekundär |

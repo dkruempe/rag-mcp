@@ -658,9 +658,8 @@ class PdfLayoutExtractorTest {
 
     @Test
     void keepsIndentedRightColumnParagraphOnRealCodesbookPage() throws IOException {
-        Path realPdf = Path.of("data/ibm/zos/db2z_12_codesbook.pdf");
-        assumeTrue(Files.isRegularFile(realPdf),
-                "Db2 z/OS codes book PDF not available");
+        Path realPdf = dataRoot().resolve("zos/db2z_12_codesbook.pdf");
+        requirePdf(realPdf);
 
         // Page 477 fused "An" from the left column with "The en" from the
         // right column; chunk 378854 contained "An The en SQLCODE -911 ...".
@@ -847,9 +846,8 @@ class PdfLayoutExtractorTest {
 
     @Test
     void splitsJustifiedErrorCodeColumnsOnRealCodesbookPage() throws IOException {
-        Path realPdf = Path.of("data/ibm/zos/db2z_12_codesbook.pdf");
-        assumeTrue(Files.isRegularFile(realPdf),
-                "Db2 z/OS codes book PDF not available");
+        Path realPdf = dataRoot().resolve("zos/db2z_12_codesbook.pdf");
+        requirePdf(realPdf);
 
         // Page 142 produced chunk 413844 (normalized lines 6272-6301):
         // "Correct the logic ... to ensure System action that it does not ...".
@@ -877,8 +875,8 @@ class PdfLayoutExtractorTest {
 
     @Test
     void extractsLockTablePageFromRealPdf() throws IOException {
-        Path realPdf = Path.of("data/ibm/db2/db2_sql_reference_115.pdf");
-        assumeTrue(Files.isRegularFile(realPdf), "IBM Db2 SQL Reference PDF not available");
+        Path realPdf = dataRoot().resolve("db2/db2_sql_reference_115.pdf");
+        requirePdf(realPdf);
 
         // The LOCK TABLE section starts on PDF page 1764 in this edition.
         List<PdfPage> pages;
@@ -945,9 +943,203 @@ class PdfLayoutExtractorTest {
         assertThat(prose.spans()).anyMatch(InlineSpan::styled);
     }
 
+    @Test
+    void splitsNarrowLeftSidebarFromMainProseColumn() throws IOException {
+        String[] mainProse = {
+                "The normal end parameter indicates what to do with the data set.",
+                "The JCL disposition decides what happens when the current job step ends.",
+                "Several concurrent jobs can share access while they are running on the system.",
+                "Each job step can request the data sets and programs that it needs.",
+                "The disposition decides whether the data set is kept or deleted.",
+        };
+        byte[] pdf = pdf(page -> {
+            // Baseline-only sidebar labels establish the shared left edge.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 580, "Job step:");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 562, "The JCL");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 544, "control");
+            // Fused rows: sidebar label and main text share a baseline, the
+            // exact page-271 defect shape.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 700, "Job step:");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 700, mainProse[0]);
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 680, "The JCL");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 680, mainProse[1]);
+            // Main-column-only prose lines.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 650, mainProse[2]);
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 632, mainProse[3]);
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 614, mainProse[4]);
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(lines).extracting(PdfLine::text)
+                .contains("Job step:", "The JCL", "control")
+                .anyMatch(text -> text.startsWith("The normal end parameter indicates"))
+                .noneMatch(text -> text.contains("Job step: The normal end parameter"));
+        assertThat(blocks).extracting(PdfBlock::text)
+                .noneMatch(text -> text.contains("Job step:")
+                        && text.contains("The normal end parameter"));
+    }
+
+    @Test
+    void keepsSingleColumnWithLeftHeadingOutOfSideColumnSplit() throws IOException {
+        byte[] pdf = pdf(page -> {
+            // A short heading and footer start left of the main column but are
+            // not a sidebar: they do not form a column of their own.
+            text(page, Standard14Fonts.FontName.HELVETICA, 12, 50, 760,
+                    "6.3 Data set disposition");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 740, "247");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 700,
+                    "The normal end parameter indicates what to do with the data set.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 682,
+                    "The JCL disposition decides what happens when the current job step ends.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 664,
+                    "Several concurrent jobs can share access while they are running.");
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+
+        assertThat(lines).extracting(PdfLine::text).containsExactly(
+                "6.3 Data set disposition",
+                "247",
+                "The normal end parameter indicates what to do with the data set.",
+                "The JCL disposition decides what happens when the current job step ends.",
+                "Several concurrent jobs can share access while they are running.");
+    }
+
+    @Test
+    void keepsTrueSideGutterWhenMainColumnHasIndentedParagraph() throws IOException {
+        byte[] pdf = pdf(page -> {
+            // Sidebar labels. "operations" ends 3.3 pt before the true gutter
+            // at x=120, below the primary 4 pt gate.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 560, "Job step:");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 542, "The JCL");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 524, "operations");
+            // Fused rows supply the full-width band evidence.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 700, "Job step:");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 700,
+                    "The normal end parameter indicates what to do with the data set.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 680, "The JCL");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 680,
+                    "The JCL disposition decides what happens when the job step ends.");
+            // Page-80 shape: the first paragraph is indented 6 pt into the
+            // main column. Picking that indent as the gutter cuts the first
+            // glyph off every line that still starts at x=120.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 126, 650,
+                    "Attention: Prior to the current storage addressing scheme z/OS used");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 632,
+                    "The system administrators can assign dedicated processors to specific LPARs.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 614,
+                    "Each job step can request the data sets and programs that it needs.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 596,
+                    "The job scheduler can start the next step when this one finishes.");
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+
+        assertThat(lines).extracting(PdfLine::text)
+                .contains("operations")
+                .anyMatch(text -> text.startsWith("The normal end parameter"))
+                .anyMatch(text -> text.startsWith("The system administrators can assign"))
+                .anyMatch(text -> text.startsWith("Attention: Prior"))
+                .noneMatch(text -> text.equals("T"))
+                .noneMatch(text -> text.startsWith("he system administrators"));
+    }
+
+    @Test
+    void keepsFullWidthHeadingWholeOnSideColumnPage() throws IOException {
+        byte[] pdf = pdf(page -> {
+            // Full-width heading starts at the page margin, left of the
+            // sidebar edge (x=70), and reaches across the gutter (x=120).
+            // Its word gap sits left of the gutter, so no glyph crosses it.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 68, 760, "Section");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 760,
+                    "heading continues across");
+            // Sidebar labels.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 560, "Job step:");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 542, "The JCL");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 524, "control");
+            // Fused rows and main prose.
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 700, "Job step:");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 700,
+                    "The normal end parameter indicates what to do with the data set.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 70, 680, "The JCL");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 680,
+                    "The JCL disposition decides what happens when the job step ends.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 650,
+                    "Several concurrent jobs can share access while they are running.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 632,
+                    "Each job step can request the data sets and programs that it needs.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 120, 614,
+                    "The job scheduler can start the next step when this one finishes.");
+        });
+
+        List<PdfLine> lines = extractor.extract(pdf).get(0).lines();
+
+        assertThat(lines).extracting(PdfLine::text)
+                .contains("Job step:")
+                .anyMatch(text -> text.startsWith("The normal end parameter"))
+                .anyMatch(text -> text.contains("Section")
+                        && text.contains("heading continues across"))
+                .noneMatch(text -> text.equals("Section"));
+    }
+
+    @Test
+    void splitsSideColumnOnRealZosBasicsPage271() throws IOException {
+        Path realPdf = dataRoot().resolve("zos/zos_basics.pdf");
+        requirePdf(realPdf);
+
+        List<PdfPage> pages;
+        try (PDDocument document = Loader.loadPDF(realPdf.toFile())) {
+            pages = extractor.extract(document, 271, 271);
+        }
+        assertThat(pages).hasSize(1);
+        List<PdfLine> lines = pages.get(0).lines();
+        List<String> texts = lines.stream().map(PdfLine::text).toList();
+
+        assertThat(texts)
+                .as("sidebar label must be its own line")
+                .contains("Job step:", "The JCL");
+        assertThat(texts)
+                .as("main column must start on its own line")
+                .anyMatch(text -> text.startsWith("The normal end parameter"));
+        String normalized = TextNormalizer.normalizeProse(String.join(" ", texts));
+        assertThat(normalized)
+                .doesNotContain("(the The JCL");
+        assertThat(texts)
+                .noneMatch(text -> text.matches("Job step:\\s+The normal end parameter.*"));
+
+        assertThat(extractor.classify(pages)).extracting(PdfBlock::text)
+                .noneMatch(text -> text.contains("Job step: The normal end parameter"))
+                .noneMatch(text -> text.contains("(the The JCL"));
+    }
+
     // ------------------------------------------------------------------
     // Fixtures
     // ------------------------------------------------------------------
+
+    private static final String DEFAULT_DATA_DIR = "data/ibm";
+
+    private static Path dataRoot() {
+        String configured = System.getProperty("kb.audit.data-dir");
+        return Path.of(configured == null || configured.isBlank()
+                ? DEFAULT_DATA_DIR
+                : configured.strip());
+    }
+
+    /**
+     * Skips in the normal suite but fails when the opt-in audit flag is set:
+     * a missing corpus must not silently downgrade the audit to a green skip.
+     */
+    private static void requirePdf(Path pdf) {
+        if (Boolean.parseBoolean(System.getProperty("kb.audit.pdf", "false"))) {
+            assertThat(Files.isRegularFile(pdf))
+                    .as("PDF not available: %s (set -Dkb.audit.data-dir)", pdf)
+                    .isTrue();
+        } else {
+            assumeTrue(Files.isRegularFile(pdf), "PDF not available: " + pdf);
+        }
+    }
 
     @FunctionalInterface
     private interface PagePainter {
@@ -1303,8 +1495,8 @@ class PdfLayoutExtractorTest {
 
     @Test
     void recognisesRealCicsTwoColumnParameterTable() throws IOException {
-        Path pdfPath = Path.of("data/ibm/cics/configuring_pdf.pdf");
-        assumeTrue(Files.isRegularFile(pdfPath), "CICS configuring PDF not available");
+        Path pdfPath = dataRoot().resolve("cics/configuring_pdf.pdf");
+        requirePdf(pdfPath);
 
         List<PdfPage> pages;
         try (PDDocument document = Loader.loadPDF(pdfPath.toFile())) {
