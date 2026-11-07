@@ -240,6 +240,33 @@ Restoffen: `cobol1` (echte lexikalische Paraphrase, keine globale
 Schwellensenkung) und die 82 verpassten Zweispalten-*Tabellen*läufe
 (separates Tabellenerkennungs-Thema). Beides ist im Backlog zu führen.
 
+### Welle 5 — Merge/CI erledigt, Deployment blockiert (2026-11-08)
+
+- Feature-Branch `feat/pdf-table-quality` ist nach `main` gemergt und gepusht:
+  **`412e981`**. Der Arbeitsbaum des Hauptrepos ist clean.
+- `docker-compose.yml` trägt die drei Table-Boost-Variablen mit
+  No-op-Defaults; der externe `deploy-kb-container.sh` hat den neuen
+  `--sync-only`-Modus (`bash -n` grün).
+- **Nicht ausgeführt:** CI-Image- und Live-Verifikation. In dieser Session
+  sind `sudo` (Passwort nötig) und der Docker-Socket nicht verfügbar; damit
+  sind `deploy-check.sh`, `--rsync --sync-only`, `/srv/kb/.env` und
+  `/actuator/info` nicht prüfbar. Kein Deploy aus einem unbestätigten Image.
+- Offene Ausführung (mit sudo):
+  ```bash
+  # /srv/kb/.env ergänzen:
+  # KB_SEARCH_TABLE_BOOST=8.0
+  # KB_SEARCH_TABLE_BOOST_PRODUCTS=db2-luw,db2-zos,cics,cobol,zos
+  # KB_SEARCH_TABLE_BOOST_QUERY_TERMS=table entry,table value
+  sudo docker compose -f /srv/kb/docker-compose.yml stop kb
+  sudo rsync -a /srv/kb/data/ /srv/kb/data.backup-$(date -u +%Y%m%dT%H%M%SZ)/
+  deploy-kb-container.sh --rsync --sync-only -y
+  scripts/deploy-check.sh /home/dominik/rag-mcp/data /srv/kb/data
+  deploy-kb-container.sh --no-pull -y
+  ```
+  Danach `/actuator/info` (SHA `412e981`, `build_dirty=false`),
+  Health, Fingerprint, Doc 111/271 und eine Tabellen-Query mit
+  `score_boost > 1` prüfen.
+
 ## Ziele und Gates
 
 | Bereich | Primärziel | Guard / Sekundär |
