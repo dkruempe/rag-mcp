@@ -992,6 +992,338 @@ class PdfLayoutExtractorTest {
     }
 
     @Test
+    void recognisesTwoColumnKeyValueTableFromExactCellGeometry() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "FCT");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720, "NO");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "FCQRONLY");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 702, "YES");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "FEPI");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 684, "NO");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666, "INTTR");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 666, "ON");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        PdfBlock table = blocks.stream()
+                .filter(block -> block.kind() == PdfBlockKind.TABLE)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("two-column table not recognised: " + blocks));
+        assertThat(table.text())
+                .contains("FCT")
+                .contains("FCQRONLY")
+                .contains("YES")
+                .contains("INTTR");
+    }
+
+    @Test
+    void recognisesTwoColumnTableWithLooseRowPitch() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "PAGEHT");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720, "x of PAGESIZE(x,y)");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 617, "PAGEWD");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 617, "y of PAGESIZE(x,y)");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 514, "DEFPAGEHT");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 514, "x of PAGESIZE(x,y)");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 411, "DEFPAGEWD");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 411, "y of PAGESIZE(x,y)");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).anySatisfy(block -> {
+            if (block.kind() != PdfBlockKind.TABLE) {
+                return;
+            }
+            assertThat(block.text())
+                    .contains("PAGEHT")
+                    .contains("DEFPAGEWD")
+                    .contains("PAGESIZE");
+        });
+    }
+
+    @Test
+    void recognisesSymbolMatrixWithGlyphSpaceSeparator() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "B-AND  X");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "B-NOT  X");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "B-OR  X");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666, "B-XOR  X");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 648, "BASED  X");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 630, "BASIS  X");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).anySatisfy(block -> {
+            if (block.kind() != PdfBlockKind.TABLE) {
+                return;
+            }
+            assertThat(block.text())
+                    .contains("B-AND")
+                    .contains("BASIS");
+        });
+    }
+
+    @Test
+    void joinsCellsWrappedOntoTheNextVisualRow() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,
+                    "FCM_TQ_SEND_WAITS_TOTA");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 260, 720,
+                    "xs:nonNegativeInteg");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "L");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 260, 702, "er");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684,
+                    "POST_THRESHOLD_SORTS");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 260, 684, "xs:long");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666,
+                    "POST_THRESHOLD_HASH_GRPBYS");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 260, 666, "xs:long");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        PdfBlock table = blocks.stream()
+                .filter(block -> block.kind() == PdfBlockKind.TABLE)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("wrapped table not recognised: " + blocks));
+        assertThat(table.text())
+                .contains("FCM_TQ_SEND_WAITS_TOTAL")
+                .contains("xs:nonNegativeInteger")
+                .doesNotContain("| L | er |");
+    }
+
+    @Test
+    void ignoresRunningFooterAtTheEndOfATwoColumnTable() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "Field Name");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720, "Data Type");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "SQLDBDID");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 702, "CHAR(8)");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "SQLDBCCP");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 684, "INTEGER");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666, "SQLDBCSS");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 666, "INTEGER");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 648, "SQLDBSGP");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 648, "INTEGER");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 600, "494");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 600,
+                    "IBM Db2 V11.5: APIs");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).anySatisfy(block -> {
+            if (block.kind() != PdfBlockKind.TABLE) {
+                return;
+            }
+            assertThat(block.text())
+                    .contains("SQLDBDID")
+                    .contains("SQLDBSGP")
+                    .doesNotContain("IBM Db2 V11.5");
+        });
+    }
+
+    @Test
+    void recognisesSymbolTableWithDistinctMarkers() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "*");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 200, 720, "Asterisk");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "/");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 200, 702, "Slant (forward slash)");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "=");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 200, 684, "Equal sign");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666, "$");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 200, 666, "Currency sign");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).anySatisfy(block -> {
+            if (block.kind() != PdfBlockKind.TABLE) {
+                return;
+            }
+            assertThat(block.text())
+                    .contains("Asterisk")
+                    .contains("Currency sign");
+        });
+    }
+
+    @Test
+    void keepsBulletListWithMarkerCellOutOfTwoColumnTables() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "-");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 100, 720,
+                    "Ensuring reliability");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "-");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 100, 702,
+                    "Decreasing development and operational lifecycles");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "-");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 100, 684,
+                    "Making the IT environment more simple");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666, "-");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 100, 666,
+                    "Being more cost effective");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.TABLE);
+    }
+
+    @Test
+    void doesNotSwallowTwoColumnTableAfterLeadingProseLine() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 740,
+                    "The following table lists the available parameters.");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720, "FCT");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720, "NO");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702, "FCQRONLY");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 702, "YES");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684, "FEPI");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 684, "NO");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666, "INTTR");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 666, "ON");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        PdfBlock table = blocks.stream()
+                .filter(block -> block.kind() == PdfBlockKind.TABLE)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("table swallowed by prose: " + blocks));
+        assertThat(table.text()).contains("FCT").contains("FCQRONLY").contains("INTTR");
+        assertThat(blocks.stream()
+                .filter(block -> block.kind() == PdfBlockKind.PROSE)
+                .map(PdfBlock::text))
+                .noneMatch(text -> text.contains("FCQRONLY"));
+    }
+
+    @Test
+    void keepsTwoColumnProseOutOfTables() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,
+                    "This first column contains a long prose sentence that is not a label");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 720,
+                    "and this right column also contains a long prose sentence");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702,
+                    "The second line keeps explaining the previous paragraph in detail");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 702,
+                    "with more words that clearly belong to running text");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684,
+                    "A third line of prose is still not a table row at all");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 684,
+                    "and the same applies to the right hand sentence");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666,
+                    "Finally the fourth line continues the same argument here");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 666,
+                    "without any key value structure whatsoever");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.TABLE);
+    }
+
+    @Test
+    void keepsTwoColumnProseFragmentsOutOfTables() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,
+                    "Alternatively, use the CONFDATA");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 720,
+                    "for diagnostics, use CICS dump");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702,
+                    "system initialization parameter,");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 702,
+                    "formatting or another method to");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684,
+                    "which might provide sufficient");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 684,
+                    "ensure that you send decrypted");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666,
+                    "diagnostic information to IBM");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 300, 666,
+                    "support for further analysis");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.TABLE);
+    }
+
+    @Test
+    void keepsIndexRunsOutOfTwoColumnTables() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,
+                    "chaining 260");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720,
+                    "exception handling 505");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702,
+                    "channel 9");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 702,
+                    "errors and exceptions 503");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684,
+                    "debugging 629");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 684,
+                    "debugging programs 501");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666,
+                    "page overflow 424");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 666,
+                    "page routing operations 440");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.TABLE);
+    }
+
+    @Test
+    void keepsIndexWithEntryAndPageColumnOutOfTables() throws IOException {
+        byte[] pdf = pdf(page -> {
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 720,
+                    "PUT ROUTINE 397");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 720, "542");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 702,
+                    "QUERY CLIENT 398");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 702, "543");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 684,
+                    "QUIESCE 399");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 684, "544");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 666,
+                    "RECOVER 400");
+            text(page, Standard14Fonts.FontName.HELVETICA, 10, 220, 666, "545");
+        });
+
+        List<PdfBlock> blocks = extractor.classify(extractor.extract(pdf));
+
+        assertThat(blocks).noneMatch(block -> block.kind() == PdfBlockKind.TABLE);
+    }
+
+    @Test
+    void recognisesRealCicsTwoColumnParameterTable() throws IOException {
+        Path pdfPath = Path.of("data/ibm/cics/configuring_pdf.pdf");
+        assumeTrue(Files.isRegularFile(pdfPath), "CICS configuring PDF not available");
+
+        List<PdfPage> pages;
+        try (PDDocument document = Loader.loadPDF(pdfPath.toFile())) {
+            pages = extractor.extract(document, 124, 124);
+        }
+        List<PdfBlock> blocks = extractor.classify(pages);
+
+        assertThat(blocks).anySatisfy(block -> {
+            if (block.kind() != PdfBlockKind.TABLE) {
+                return;
+            }
+            assertThat(block.text())
+                    .contains("FCT")
+                    .contains("FCQRONLY")
+                    .contains("FEPI");
+        });
+    }
+
+    @Test
     void classifiesSmallFontCobolSyntaxRowsAsSyntaxBlock() throws IOException {
         byte[] pdf = pdf(page -> {
             text(page, Standard14Fonts.FontName.HELVETICA, 10, 50, 760,

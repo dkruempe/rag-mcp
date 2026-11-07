@@ -64,7 +64,7 @@ class SqlCodeEntryChunkingRegressionTest {
      * contract is that every chunk carrying the list still names the entry.
      */
     private static final Pattern KEYWORD_ROW =
-            Pattern.compile("ALL\\s+AND\\s+ANY\\s+BETWEEN");
+            Pattern.compile("(?s)ALL\\b.{0,40}\\bAND\\b.{0,40}\\bANY\\b.{0,40}\\bBETWEEN");
     private static final String ENTRY_457 = "-457";
 
     @Test

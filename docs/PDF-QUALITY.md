@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-04
+updated: 2026-11-06
 supersedes: []
 ---
 
@@ -818,3 +818,44 @@ For a discussion of the SIZE ERROR phrases, see “SIZE ERROR phrases” on page
 
 **Re-Ingest:** Chunker-Änderung, also `--kb.full-rescan=true` (nicht
 `rebuild-index`), danach `--kb.mode=rebuild-index` und `--kb.mode=doctor`.
+
+## Tabellenqualität und Markdown-Zellen (2026-11-06)
+
+**Problem:** Der Layout-Extraktor erkannte nur Tabellen mit mindestens drei
+Zellen pro Zeile. Zweispaltige Parameter-, Typ- und Codetabellen blieben Prosa;
+leere Zellen gingen im `\s{2,}`-Split verloren; der Reader fiel bei kurzen oder
+headerlosen Tabellen auf `<pre class="table-block">` zurück.
+
+**Umsetzung:**
+
+- `PdfLine` trägt exakte Zellkanten (`PdfCell.startX/endX`) aus den
+  Glyph-Gaps; `cells()` nutzt sie statt des Zeichenoffsets.
+- `PdfLayoutExtractor.twoColumnTableEnd` erkennt Zweispalten-Tabellen aus
+  stabilen Spaltenkanten, losem Zeilenabstand, kurzen Labelspalten und einem
+  echten Gutter. Index/TOC, zweispaltige Prosa, Bullet-Listen und Running
+  Footer werden abgewiesen; Symboltabellen mit verschiedenen Markern bleiben.
+- `TABLE`-Blöcke werden als kanonisches Markdown serialisiert. Leere Zellen
+  bleiben leer, die Spaltenzahl ist stabil; headerlose Tabellen bekommen eine
+  leere Kopfzeile, die der Renderer als `<tbody>` ohne `<thead>` darstellt.
+- `PdfTableMerger` parst Markdown-Zeilen, normalisiert Spaltenzahlen über
+  Fragmentgrenzen und klebt keine mehrzeiligen Nicht-Tabellen-Blöcke in die
+  letzte Zelle. Kurze umbrochene Zellfortsetzungen werden zusammengeführt.
+- Der Renderer akzeptiert zwei Zeilen (ab drei Spalten), headerlose Tabellen,
+  `//`-/numerische Kopfzellen, Trennlinien und behält Gitter-/Überlängen-Guards.
+
+**Messung (IBM-Korpus, 24 PDFs / 16 960 Seiten, Audit 2026-11-06):**
+
+| Metrik | vorher | nachher |
+|---|---:|---:|
+| `TABLE`-Blöcke | 2 852 | 3 904 |
+| davon HTML-Tabelle | 1 340 | 3 904 (100 %) |
+| `<pre>`-Fallback | 1 512 | 0 |
+| verpasste Zweispalten-Läufe | 507 | 82 |
+| `EMPTY_CELL_SHIFT` / `UNEVEN_ROWS` | 21 / 77 | 0 / 0 |
+
+Opt-in-Audit:
+`mvn -B -ntp -Dtest=PdfTableQualityAuditTest -Dkb.audit.table=true test`
+schreibt `target/table-audit/report.tsv` und `summary.md`.
+
+**Re-Ingest:** Parser- und Präsentationsänderung, also
+`--kb.full-rescan=true`; `rebuild-index` reicht nicht.

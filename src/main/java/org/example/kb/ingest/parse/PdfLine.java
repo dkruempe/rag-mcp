@@ -31,6 +31,8 @@ import org.example.kb.domain.norm.InlineSpan;
  * @param monospaced font name looks monospaced
  * @param page       1-based page number
  * @param spans      styled runs whose concatenation equals {@code text}
+ * @param cells      exact wide-gap cells in left-to-right order; empty when the
+ *                   line was built without glyph geometry
  */
 public record PdfLine(
         String text,
@@ -42,11 +44,13 @@ public record PdfLine(
         boolean italic,
         boolean monospaced,
         int page,
-        List<InlineSpan> spans) {
+        List<InlineSpan> spans,
+        List<PdfCell> cells) {
 
     public PdfLine {
         text = text == null ? "" : text;
         spans = spans == null ? List.of() : List.copyOf(spans);
+        cells = cells == null ? List.of() : List.copyOf(cells);
     }
 
     /**
@@ -55,6 +59,14 @@ public record PdfLine(
      */
     public PdfLine(String text, float x, float y, float width, float fontSize,
             boolean bold, boolean monospaced, int page) {
-        this(text, x, y, width, fontSize, bold, false, monospaced, page, List.of());
+        this(text, x, y, width, fontSize, bold, false, monospaced, page,
+                List.of(), List.of());
+    }
+
+    /** Compatibility constructor for callers without exact cell geometry. */
+    public PdfLine(String text, float x, float y, float width, float fontSize,
+            boolean bold, boolean italic, boolean monospaced, int page,
+            List<InlineSpan> spans) {
+        this(text, x, y, width, fontSize, bold, italic, monospaced, page, spans, List.of());
     }
 }

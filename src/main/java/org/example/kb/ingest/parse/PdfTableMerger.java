@@ -43,10 +43,14 @@ final class PdfTableMerger {
     /** Leading rows that can be remembered as a repeated header. */
     private static final int MAX_HEADER_ROWS = 8;
 
-    /** A wrapped cell fragment is never a whole paragraph. */
-    private static final int MAX_FRAGMENT_LENGTH = 80;
+    /**
+     * A wrapped cell fragment is never a whole paragraph. Normalized prose has
+     * already lost its line breaks, so the caps also keep a short unrecognised
+     * table fragment from being glued into the last cell.
+     */
+    private static final int MAX_FRAGMENT_LENGTH = 40;
 
-    private static final int MAX_FRAGMENT_WORDS = 12;
+    private static final int MAX_FRAGMENT_WORDS = 6;
 
     private static final Pattern TABLE_CAPTION = Pattern.compile(
             "(?i)^table\\s+([0-9]+(?:[.\\-][0-9]+)*[a-z]?)\\s*[.:]?\\s*(.*)$");
@@ -290,6 +294,13 @@ final class PdfTableMerger {
             if (isPageFurniture(text)) {
                 return new Gap(block, GapAction.DROP);
             }
+            // A wrapped cell is one short line. A multi-line block with
+            // column-shaped rows is a table fragment that the classifier did
+            // not recognise; appending it to the last cell would corrupt the
+            // table, so let it stay separate prose.
+            if (hasTableShape(block.text())) {
+                return null;
+            }
             return isContinuationFragment(text) ? new Gap(block, GapAction.APPEND) : null;
         }
 
@@ -331,9 +342,10 @@ final class PdfTableMerger {
             if (!merged) {
                 return original;
             }
+            List<String> outputRows = normalizeMarkdownRows(rows);
             return new PdfBlock(
                     PdfBlockKind.TABLE,
-                    TextNormalizer.normalizeBlock(String.join("\n", rows)),
+                    TextNormalizer.normalizeBlock(String.join("\n", outputRows)),
                     pageFrom,
                     pageTo);
         }
@@ -344,6 +356,12 @@ final class PdfTableMerger {
             }
             int last = rows.size() - 1;
             String row = rows.get(last).stripTrailing();
+            if (isMarkdownRow(row)) {
+                int close = row.lastIndexOf('|');
+                rows.set(last, row.substring(0, close).stripTrailing()
+                        + " " + fragment + " |");
+                return;
+            }
             rows.set(last, row.isEmpty() ? fragment : row + " " + fragment);
         }
 
@@ -382,6 +400,21 @@ final class PdfTableMerger {
             return !NOTE_START.matcher(leadingNumber.replaceFirst("")).matches();
         }
         return CHAPTER_FOOTER.matcher(text).matches();
+    }
+
+    private static boolean hasTableShape(String text) {
+        int nonBlank = 0;
+        for (String line : (text == null ? "" : text).split("\\R")) {
+            String value = line.strip();
+            if (value.isEmpty()) {
+                continue;
+            }
+            nonBlank++;
+            if (CELL_SEPARATOR.split(value).length >= 2 || isMarkdownRow(value)) {
+                return true;
+            }
+        }
+        return nonBlank > 1;
     }
 
     private static boolean isContinuationFragment(String text) {
@@ -428,12 +461,73 @@ final class PdfTableMerger {
         if (value.isEmpty()) {
             return 0;
         }
+        if (isMarkdownRow(value)) {
+            return markdownCells(value).size();
+        }
         int cells = 0;
         for (String cell : CELL_SEPARATOR.split(value)) {
             if (!cell.isBlank()) {
                 cells++;
             }
         }
+        return cells;
+    }
+
+    private static boolean isMarkdownRow(String row) {
+        return row.startsWith("|") && row.endsWith("|");
+    }
+
+    /**
+     * A page-break continuation can have one column fewer when its last cell
+     * was empty. Pad every merged Markdown row to the widest row so the reader
+     * never sees shifted columns.
+     */
+    private static List<String> normalizeMarkdownRows(List<String> rows) {
+        if (rows.stream().noneMatch(PdfTableMerger::isMarkdownRow)) {
+            return rows;
+        }
+        int columns = rows.stream().mapToInt(PdfTableMerger::cellCount).max().orElse(0);
+        List<String> normalized = new ArrayList<>(rows.size());
+        for (String row : rows) {
+            if (!isMarkdownRow(row)) {
+                normalized.add(row);
+                continue;
+            }
+            List<String> cells = new ArrayList<>(markdownCells(row));
+            while (cells.size() < columns) {
+                cells.add("");
+            }
+            normalized.add(markdownRow(cells));
+        }
+        return normalized;
+    }
+
+    private static String markdownRow(List<String> cells) {
+        StringBuilder row = new StringBuilder("|");
+        for (String cell : cells) {
+            row.append(' ').append(cell.replace("|", "\\|")).append(" |");
+        }
+        return row.toString();
+    }
+
+    /** Parses one Markdown row, honoring the {@code \|} escape. */
+    private static List<String> markdownCells(String row) {
+        String body = row.substring(1, row.length() - 1);
+        List<String> cells = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (c == '\\' && i + 1 < body.length() && body.charAt(i + 1) == '|') {
+                cell.append('|');
+                i++;
+            } else if (c == '|') {
+                cells.add(cell.toString().strip());
+                cell.setLength(0);
+            } else {
+                cell.append(c);
+            }
+        }
+        cells.add(cell.toString().strip());
         return cells;
     }
 

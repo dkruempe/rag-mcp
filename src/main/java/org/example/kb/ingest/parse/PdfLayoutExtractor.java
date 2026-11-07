@@ -13,6 +13,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,7 +41,8 @@ import java.util.stream.Collectors;
  *       ({@value #LINE_Y_TOLERANCE} pt tolerance), sorts each line by x and
  *       rebuilds its text. Wide horizontal gaps are kept as runs of spaces,
  *       ordinary word gaps become a single space, and leading indentation is
- *       preserved.</li>
+ *       preserved. Each wide gap also records an exact {@link PdfCell} with
+ *       its glyph edges.</li>
  *   <li>{@link #classify(List)} computes the weighted body font size and the
  *       median line height of the document, then walks the pages in reading
  *       order and emits {@link PdfBlock}s. Tables, headings, code and lists are
@@ -61,11 +63,13 @@ import java.util.stream.Collectors;
  *       heading or table row. Pages with more than two columns are still read
  *       as one column on the right side: with three columns the middle and
  *       right columns are interleaved line by line on the right side.</li>
- *   <li>Table columns are inferred from runs of two or more spaces in the
- *       reconstructed line plus x/width consistency across consecutive rows,
- *       because {@link PdfLine} intentionally carries only aggregate geometry.
- *       Cells that are not separated by such a gap, or tables whose rows wrap,
- *       are not recognised.</li>
+ *   <li>Table columns are inferred from exact {@link PdfCell} edges plus
+ *       x-consistency across consecutive rows. Three-or-more-column tables use
+ *       {@code tableEnd}; two-column key/value tables use a separate run
+ *       detector with index/TOC, bullet-list and prose guards. TABLE blocks are
+ *       serialized as canonical Markdown so empty cells and column widths
+ *       survive to the renderer. Strongly ragged runs, tables hidden inside
+ *       figures and single-row tables are still not recognised.</li>
  *   <li>Heading hierarchy is not produced. The existing outline parser owns
  *       levels; this class only marks a line as {@link PdfBlockKind#HEADING}.</li>
  *   <li>Scanned pages simply have no lines. Callers decide whether that is
@@ -120,6 +124,32 @@ public final class PdfLayoutExtractor {
 
     /** Approximate cell starts this close are treated as the same column. */
     static final float TABLE_X_TOLERANCE = 3.0f;
+
+    /** Minimum rows for a two-column key/value table. */
+    private static final int MIN_TWO_COLUMN_ROWS = 4;
+
+    /** A key column is a label, not a wrapped prose sentence. */
+    private static final int MAX_TWO_COLUMN_LEFT_CHARS = 60;
+
+    /** Minimum empty space between the two cells of a two-column table. */
+    private static final float MIN_TWO_COLUMN_GUTTER = 6.0f;
+
+    /**
+     * Two-column tables often use a loose row pitch (1.5x line height and
+     * more). The document-wide median is too small on manuals with many dense
+     * pages, so key/value runs get their own, more generous gap factor.
+     */
+    private static final double TWO_COLUMN_GAP_FACTOR = 12.0;
+
+    /**
+     * A page reference at the end of an index/TOC entry. The whitespace before
+     * the number is required so version strings such as "SSL 3.0" do not look
+     * like page references.
+     */
+    private static final Pattern PAGE_REFERENCE = Pattern.compile(
+            ".*\\s\\d{1,5}(?:\\s*[,;]\\s*\\d{1,5})*\\s*$");
+
+    private static final Pattern NATURAL_WORD = Pattern.compile("[A-Za-z]{3,}");
 
     /** Line starts this close belong to the same column edge. */
     static final float COLUMN_X_TOLERANCE = 4.0f;
@@ -746,6 +776,9 @@ public final class PdfLayoutExtractor {
         double previousEnd = Double.NEGATIVE_INFINITY;
         double minX = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY;
+        List<PdfCell> cells = new ArrayList<>();
+        int cellStart = 0;
+        double cellStartX = Double.NaN;
 
         for (TextPosition glyph : ordered) {
             String unicode = glyph.getUnicode();
@@ -759,6 +792,9 @@ public final class PdfLayoutExtractor {
             boolean bold = isBoldFont(fontName);
             boolean italic = isItalicFont(fontName);
             boolean monospaced = isMonospacedFont(fontName);
+            if (Double.isNaN(cellStartX)) {
+                cellStartX = startX;
+            }
 
             if (previousEnd > Double.NEGATIVE_INFINITY
                     && !unicode.isEmpty()
@@ -770,7 +806,17 @@ public final class PdfLayoutExtractor {
                 if (gap > spaceWidth * 0.6) {
                     int spaces = (int) Math.round(gap / spaceWidth);
                     spaces = Math.max(1, Math.min(MAX_GAP_SPACES, spaces));
-                    raw.append(" ".repeat(spaces), bold, italic, monospaced);
+                    if (spaces >= 2) {
+                        // A wide gap is the same cell boundary the table
+                        // detector uses; remember the exact glyph edges so
+                        // alignment does not depend on the character offset.
+                        addRawCell(cells, raw.text(), cellStart, cellStartX, previousEnd);
+                        raw.append(" ".repeat(spaces), bold, italic, monospaced);
+                        cellStart = raw.text().length();
+                        cellStartX = startX;
+                    } else {
+                        raw.append(" ", bold, italic, monospaced);
+                    }
                 } else if (gap > fontSize * 0.18) {
                     raw.append(" ", bold, italic, monospaced);
                 }
@@ -789,6 +835,9 @@ public final class PdfLayoutExtractor {
         if (text.isBlank()) {
             return null;
         }
+        if (!Double.isNaN(cellStartX)) {
+            addRawCell(cells, raw.text(), cellStart, cellStartX, maxX);
+        }
         List<InlineSpan> spans = cleanLineSpans(raw.spans());
         spans = InlineSpans.verified(spans, text);
 
@@ -802,7 +851,19 @@ public final class PdfLayoutExtractor {
                 dominantStyle(ordered, PdfLayoutExtractor::isItalicFont),
                 dominantStyle(ordered, PdfLayoutExtractor::isMonospacedFont),
                 page,
-                spans);
+                spans,
+                cells);
+    }
+
+    private static void addRawCell(List<PdfCell> cells, String raw, int start, double startX,
+            double endX) {
+        if (start < 0 || start >= raw.length()) {
+            return;
+        }
+        String value = cleanLineText(raw.substring(start)).strip();
+        if (!value.isEmpty()) {
+            cells.add(new PdfCell(value, (float) startX, (float) endX));
+        }
     }
 
     /**
@@ -1034,6 +1095,17 @@ public final class PdfLayoutExtractor {
                     continue;
                 }
 
+                // Two-column key/value tables never reach tableEnd because the
+                // three-cell gate protects the footer pass. Detect them from
+                // exact cell geometry before the catalogue-entry rules: bold
+                // code rows otherwise look like one entry per row.
+                int twoColumnEnd = twoColumnTableEnd(lines, index, stats);
+                if (twoColumnEnd >= index) {
+                    blocks.add(block(PdfBlockKind.TABLE, lines, index, twoColumnEnd, true));
+                    index = twoColumnEnd + 1;
+                    continue;
+                }
+
                 // Catalogue entries start with a bold code title. Detect them
                 // before the bold-body rule: the old workaround kept the title
                 // whole by calling it a TABLE (and thereby detached it from its
@@ -1118,6 +1190,9 @@ public final class PdfLayoutExtractor {
 
     private static PdfBlock block(
             PdfBlockKind kind, List<PdfLine> lines, int from, int to, boolean keepLineBreaks) {
+        if (kind == PdfBlockKind.TABLE) {
+            return tableBlock(lines, from, to);
+        }
         StringBuilder joined = new StringBuilder();
         List<InlineSpan> joinedSpans = new ArrayList<>();
         boolean hasStyles = false;
@@ -1145,6 +1220,244 @@ public final class PdfLayoutExtractor {
                 lines.get(from).page(),
                 lines.get(to).page(),
                 spans);
+    }
+
+    /**
+     * Builds a canonical Markdown table from the exact cell edges. Empty cells
+     * stay empty and columns are aligned by their left edge instead of by a
+     * character offset, so the renderer no longer has to repair shifted rows.
+     *
+     * <p>Headerless tables get an all-empty header row; the renderer recognizes
+     * it and emits {@code <tbody>} without a synthetic header. A layout rule
+     * directly below the first row is treated as a header separator.</p>
+     */
+    private static PdfBlock tableBlock(List<PdfLine> lines, int from, int to) {
+        List<List<Cell>> rows = new ArrayList<>();
+        boolean ruleBelowFirst = false;
+        int textRows = 0;
+        for (int i = from; i <= to; i++) {
+            List<Cell> cells = cells(lines.get(i));
+            if (cells.isEmpty()) {
+                continue;
+            }
+            if (isRuleCells(cells)) {
+                if (textRows == 1) {
+                    ruleBelowFirst = true;
+                }
+                continue;
+            }
+            rows.add(cells);
+            textRows++;
+        }
+        rows = mergeWrappedRows(rows);
+        if (rows.size() < 2) {
+            return plainBlock(PdfBlockKind.TABLE, lines, from, to);
+        }
+        int maxColumns = rows.stream().mapToInt(List::size).max().orElse(0);
+        int modeColumns = dominantCellCount(rows);
+        // A single corrupt row must not widen the whole table. A four-column
+        // header above two-column data is still legitimate, so only collapse
+        // to the mode when a row has more than twice the usual cell count.
+        int columns = maxColumns > modeColumns * 2 ? modeColumns : maxColumns;
+        if (columns < 2) {
+            return plainBlock(PdfBlockKind.TABLE, lines, from, to);
+        }
+
+        List<Cell> template = rows.stream()
+                .filter(row -> row.size() == columns)
+                .findFirst()
+                .orElse(rows.get(0));
+        List<Float> columnStarts = template.stream().map(Cell::startX).sorted().toList();
+        List<List<String>> grid = new ArrayList<>(rows.size());
+        for (List<Cell> row : rows) {
+            List<String> cells = new ArrayList<>(java.util.Collections.nCopies(columns, ""));
+            boolean[] used = new boolean[columns];
+            for (Cell cell : row) {
+                int column = columnIndex(columnStarts, cell.startX(), used);
+                if (column >= 0) {
+                    cells.set(column, escapeTableCell(cell.text()));
+                    used[column] = true;
+                }
+            }
+            grid.add(cells);
+        }
+
+        boolean header = ruleBelowFirst
+                || looksLikeHeader(grid.get(0));
+        List<List<String>> outRows = new ArrayList<>(grid.size() + 1);
+        if (!header) {
+            outRows.add(new ArrayList<>(java.util.Collections.nCopies(columns, "")));
+        }
+        outRows.addAll(grid);
+        StringBuilder markdown = new StringBuilder();
+        appendMarkdownRow(markdown, outRows.get(0));
+        appendMarkdownSeparator(markdown, columns);
+        for (int i = 1; i < outRows.size(); i++) {
+            appendMarkdownRow(markdown, outRows.get(i));
+        }
+        return new PdfBlock(
+                PdfBlockKind.TABLE,
+                markdown.toString().stripTrailing(),
+                lines.get(from).page(),
+                lines.get(to).page());
+    }
+
+    private static PdfBlock plainBlock(
+            PdfBlockKind kind, List<PdfLine> lines, int from, int to) {
+        StringBuilder joined = new StringBuilder();
+        for (int i = from; i <= to; i++) {
+            if (joined.length() > 0) {
+                joined.append('\n');
+            }
+            joined.append(lines.get(i).text().stripTrailing());
+        }
+        return new PdfBlock(kind, TextNormalizer.normalizeBlock(joined.toString()),
+                lines.get(from).page(), lines.get(to).page());
+    }
+
+    /**
+     * Assigns a cell to the last column whose left edge is at or before the
+     * cell. Right-aligned numeric cells land in the same column as their
+     * left-aligned header, and already-used slots push the cell to the next
+     * free column.
+     */
+    private static int columnIndex(List<Float> columnStarts, float cellStart, boolean[] used) {
+        int candidate = 0;
+        for (int i = 0; i < columnStarts.size(); i++) {
+            if (columnStarts.get(i) <= cellStart + TABLE_X_TOLERANCE) {
+                candidate = i;
+            }
+        }
+        for (int i = candidate; i < used.length; i++) {
+            if (!used[i]) {
+                return i;
+            }
+        }
+        for (int i = 0; i < candidate; i++) {
+            if (!used[i]) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Joins a cell that a PDF wrapped onto the next visual row. IBM tables
+     * frequently break a long identifier or data type across two rows
+     * ({@code xs:nonNegativeInteg} / {@code er}). Both cells are short
+     * fragments that continue the previous row's cells without a space.
+     */
+    private static List<List<Cell>> mergeWrappedRows(List<List<Cell>> rows) {
+        List<List<Cell>> merged = new ArrayList<>(rows.size());
+        for (List<Cell> row : rows) {
+            if (!merged.isEmpty() && isWrappedContinuation(
+                    merged.get(merged.size() - 1), row)) {
+                merged.set(merged.size() - 1,
+                        joinCells(merged.get(merged.size() - 1), row));
+            } else {
+                merged.add(row);
+            }
+        }
+        return merged;
+    }
+
+    private static boolean isWrappedContinuation(List<Cell> previous, List<Cell> current) {
+        if (previous.size() < 2 || previous.size() != current.size()) {
+            return false;
+        }
+        String previousLeft = previous.get(0).text().strip();
+        String currentLeft = current.get(0).text().strip();
+        String previousRight = previous.get(previous.size() - 1).text().strip();
+        String currentRight = current.get(current.size() - 1).text().strip();
+        boolean leftFragment = previousLeft.length() >= 6
+                && (Character.isUpperCase(previousLeft.charAt(previousLeft.length() - 1))
+                        || previousLeft.endsWith("_"))
+                && currentLeft.length() <= 12
+                && currentLeft.matches("[A-Z0-9_]+");
+        boolean rightFragment = previousRight.length() >= 8 && currentRight.length() <= 4;
+        return leftFragment && rightFragment;
+    }
+
+    private static List<Cell> joinCells(List<Cell> previous, List<Cell> current) {
+        List<Cell> joined = new ArrayList<>(previous.size());
+        for (int i = 0; i < previous.size(); i++) {
+            Cell left = previous.get(i);
+            Cell right = current.get(i);
+            joined.add(new Cell(left.text() + right.text(),
+                    left.startX(), Math.max(left.endX(), right.endX())));
+        }
+        return joined;
+    }
+
+    private static int dominantCellCount(List<List<Cell>> rows) {
+        Map<Integer, Integer> frequencies = new HashMap<>();
+        int mode = 0;
+        int best = 0;
+        for (List<Cell> row : rows) {
+            int count = frequencies.merge(row.size(), 1, Integer::sum);
+            if (count > best) {
+                best = count;
+                mode = row.size();
+            }
+        }
+        return mode;
+    }
+
+    private static boolean isRuleCells(List<Cell> cells) {
+        for (Cell cell : cells) {
+            if (!RULE_CELL.matcher(cell.text().strip()).matches()) {
+                return false;
+            }
+        }
+        return !cells.isEmpty();
+    }
+
+    private static final Pattern RULE_CELL = Pattern.compile("[-=_]{2,}");
+
+    private static String escapeTableCell(String value) {
+        return (value == null ? "" : value)
+                .replace("|", "\\|")
+                .replace('\n', ' ')
+                .replace('\r', ' ')
+                .strip();
+    }
+
+    private static void appendMarkdownRow(StringBuilder out, List<String> cells) {
+        out.append('|');
+        for (String cell : cells) {
+            out.append(' ').append(cell).append(" |");
+        }
+        out.append('\n');
+    }
+
+    private static void appendMarkdownSeparator(StringBuilder out, int columns) {
+        out.append('|');
+        for (int i = 0; i < columns; i++) {
+            out.append(" --- |");
+        }
+        out.append('\n');
+    }
+
+    private static boolean looksLikeHeader(List<String> row) {
+        if (row == null || row.isEmpty()) {
+            return false;
+        }
+        String first = row.get(0).strip();
+        boolean firstStartsDigit = !first.isEmpty() && Character.isDigit(first.charAt(0));
+        int letterCells = 0;
+        int nonLetterCells = 0;
+        for (String cell : row) {
+            String value = cell.strip();
+            if (value.isEmpty()) {
+                continue;
+            }
+            if (value.chars().anyMatch(Character::isLetter)) {
+                letterCells++;
+            } else {
+                nonLetterCells++;
+            }
+        }
+        return letterCells > 0 && !firstStartsDigit && letterCells >= nonLetterCells;
     }
 
     /**
@@ -1461,52 +1774,284 @@ public final class PdfLayoutExtractor {
     }
 
     /**
-     * Approximates a cell's x position from its character offset. The
-     * reconstructed text preserves wide gaps, so this is good enough to
-     * distinguish stable columns from ragged prose.
+     * Returns the last line of a two-column key/value table starting at
+     * {@code start}, or {@code -1} when the run does not look like a table.
      *
-     * <p>Limitation: the x is derived from the character offset, not from the
-     * glyph geometry, so it only tracks the real column when the cell text has
-     * a stable length. Empty cells collapse in the {@code \s{2,}} split
-     * (for example an empty middle column), which shifts the indices of all
-     * later cells in that row. The alignment heuristic compares cell positions
-     * across many rows and accepts this approximation; exact cell geometry
-     * would require per-cell glyph data that {@link PdfLine} does not carry.</p>
+     * <p>Two-column tables are structurally invisible to {@link #tableEnd}
+     * because {@link #isTableRow} requires three cells. The run must have at
+     * least {@value #MIN_TWO_COLUMN_ROWS} rows, stable left and right column
+     * edges from the exact glyph geometry, a real gutter and label-like left
+     * cells. Index and table-of-contents runs are rejected explicitly.</p>
      */
-    private static float cellStartX(PdfLine line, Cell cell) {
-        int length = line.text().length();
-        if (length == 0) {
-            return line.x();
+    private static int twoColumnTableEnd(List<PdfLine> lines, int start, Stats stats) {
+        if (!isTwoColumnRow(lines.get(start))) {
+            return -1;
         }
-        return line.x() + line.width() * ((float) cell.start() / length);
+        int end = start;
+        while (end + 1 < lines.size()) {
+            PdfLine current = lines.get(end);
+            PdfLine next = lines.get(end + 1);
+            if (!isTwoColumnRow(next)) {
+                break;
+            }
+            double gap = next.y() - current.y();
+            double limit = TWO_COLUMN_GAP_FACTOR * Math.max(stats.medianLineHeight(),
+                    Math.max(current.fontSize(), next.fontSize()));
+            if (gap < 0 || gap > limit) {
+                break;
+            }
+            end++;
+        }
+        // A running footer can itself split into two cells ("762  Enterprise
+        // COBOL ..."). It must not widen the table run. In production the
+        // parser removes repeated footers first, but the extractor is also
+        // used directly and must not depend on that pass.
+        while (end > start && isFooterRow(lines.get(end))) {
+            end--;
+        }
+        if (end - start + 1 < MIN_TWO_COLUMN_ROWS) {
+            return -1;
+        }
+        List<PdfLine> run = lines.subList(start, end + 1);
+        if (!twoColumnsLookAligned(run)
+                || looksLikeIndexOrToc(run)
+                || !looksLikeKeyValueTable(run)) {
+            return -1;
+        }
+        return end;
+    }
+
+    private static boolean isFooterRow(PdfLine line) {
+        List<Cell> cells = cells(line);
+        if (cells.size() != 2) {
+            return false;
+        }
+        String left = cells.get(0).text().strip();
+        String right = cells.get(1).text().strip();
+        if (left.matches("(?i)^(chapter|section|appendix|part)\\b.*")
+                && right.matches("\\d{1,5}")) {
+            return true;
+        }
+        return left.matches("\\d{1,5}")
+                && right.length() >= 15
+                && wordCount(right) >= 4;
+    }
+
+    private static boolean isTwoColumnRow(PdfLine line) {
+        if (line == null || line.text().isBlank() || line.monospaced()) {
+            return false;
+        }
+        List<Cell> cells = cells(line);
+        return cells.size() == 2
+                && !cells.get(0).text().isBlank()
+                && !cells.get(1).text().isBlank();
+    }
+
+    private static boolean twoColumnsLookAligned(List<PdfLine> rows) {
+        float minLeft = Float.MAX_VALUE;
+        float maxLeft = Float.NEGATIVE_INFINITY;
+        float minRight = Float.MAX_VALUE;
+        float maxRight = Float.NEGATIVE_INFINITY;
+        for (PdfLine row : rows) {
+            List<Cell> cells = cells(row);
+            Cell left = cells.get(0);
+            Cell right = cells.get(1);
+            if (right.startX() - left.endX() < MIN_TWO_COLUMN_GUTTER) {
+                return false;
+            }
+            minLeft = Math.min(minLeft, left.startX());
+            maxLeft = Math.max(maxLeft, left.startX());
+            minRight = Math.min(minRight, right.startX());
+            maxRight = Math.max(maxRight, right.startX());
+        }
+        if (maxLeft - minLeft > TABLE_X_TOLERANCE) {
+            return false;
+        }
+        if (maxRight - minRight <= TABLE_X_TOLERANCE) {
+            return true;
+        }
+        // Symbol matrices such as the COBOL reserved-word tables put a short
+        // "X" in the right cell. Their two-cell split may come from glyph
+        // spaces, so the approximated right edge is unstable; a uniform short
+        // right column is still a reliable table signal.
+        long distinctRight = rows.stream()
+                .map(row -> cells(row).get(1).text())
+                .distinct()
+                .count();
+        boolean shortRight = rows.stream()
+                .allMatch(row -> cells(row).get(1).text().length() <= 4);
+        if (shortRight && distinctRight <= 3) {
+            return true;
+        }
+        // A table with single-token codes in the left column may right-align
+        // numeric values in the second column, widening its start range. The
+        // short, label-like left column still proves table structure.
+        long shortLeft = rows.stream()
+                .filter(row -> {
+                    String left = cells(row).get(0).text().strip();
+                    return left.length() <= 20 && wordCount(left) <= 3;
+                })
+                .count();
+        return shortLeft * 5 >= rows.size() * 4 && maxRight - minRight <= 120;
     }
 
     /**
-     * Splits a line at runs of two or more spaces. The split drops empty cells
-     * (see {@link #cellStartX}) so column indices can shift in rows with an
-     * empty cell.
+     * Index and TOC pages also split into two aligned columns. Dot leaders or
+     * natural-language cells that both end in a page reference are the
+     * distinguishing signals.
+     */
+    private static boolean looksLikeIndexOrToc(List<PdfLine> rows) {
+        int dotted = 0;
+        int naturalPageRefs = 0;
+        int twoPageRefs = 0;
+        for (PdfLine row : rows) {
+            List<Cell> cells = cells(row);
+            String left = cells.get(0).text().trim();
+            String right = cells.get(1).text().trim();
+            if (left.contains("..")) {
+                dotted++;
+            }
+            boolean leftRef = PAGE_REFERENCE.matcher(left).matches();
+            boolean rightRef = PAGE_REFERENCE.matcher(right).matches();
+            boolean leftWord = NATURAL_WORD.matcher(left).find();
+            boolean rightWord = NATURAL_WORD.matcher(right).find();
+            if ((leftRef && (leftWord || rightWord))
+                    || (rightRef && (leftWord || rightWord))) {
+                naturalPageRefs++;
+            }
+            // "PUT ROUTINE 397 | 542": the entry text and its page number are
+            // in the left cell, the second page number in the right cell.
+            if (PAGE_REFERENCE.matcher(left).matches()
+                    && NATURAL_WORD.matcher(left).find()
+                    && right.matches("\\d{1,5}(?:\\s*[,;]\\s*\\d{1,5})*")) {
+                twoPageRefs++;
+            }
+        }
+        // Index pages mix entries with and without page numbers, so a strict
+        // half is too weak for long runs; 40 % of entries is already clear.
+        return dotted * 2 >= rows.size()
+                || naturalPageRefs * 5 >= rows.size() * 2
+                || twoPageRefs * 5 >= rows.size() * 2;
+    }
+
+    /**
+     * A key/value table has a short label column. Reject definition-like prose
+     * and hanging indents that merely align two long sentence columns.
+     */
+    private static boolean looksLikeKeyValueTable(List<PdfLine> rows) {
+        int labelLike = 0;
+        int proseRows = 0;
+        int flowingProse = 0;
+        int symbolRows = 0;
+        Set<String> symbols = new HashSet<>();
+        for (PdfLine row : rows) {
+            List<Cell> cells = cells(row);
+            String left = cells.get(0).text().strip();
+            String right = cells.get(1).text().strip();
+            // A bullet glyph or an invisible marker is not a key column. This
+            // is the difference between a key/value table and a bullet list
+            // whose marker happens to sit in its own wide-gap cell. A table of
+            // distinct symbol keys (* / = $ , ; .) is still a table.
+            if (!hasLetterOrDigit(left)) {
+                symbolRows++;
+                symbols.add(left);
+                continue;
+            }
+            if (left.length() <= MAX_TWO_COLUMN_LEFT_CHARS
+                    && wordCount(left) <= 5
+                    && !left.endsWith(".")
+                    && !left.contains(",")) {
+                labelLike++;
+            }
+            if (wordCount(left) > 8 && wordCount(right) > 8) {
+                proseRows++;
+            }
+            // In a two-column prose layout the left column ends mid-sentence
+            // and the right column continues in lower case. A real key/value
+            // table has short labels, not multi-word sentence starts.
+            boolean rightSentence = wordCount(right) >= 3
+                    && !right.isEmpty()
+                    && Character.isLowerCase(right.charAt(0));
+            if (wordCount(left) >= 3
+                    && (left.endsWith(",") || left.endsWith("and")
+                            || left.endsWith("the") || left.endsWith("of")
+                            || left.endsWith("to") || left.endsWith("in")
+                            || rightSentence)) {
+                flowingProse++;
+            }
+        }
+        boolean symbolTable = symbolRows * 4 >= rows.size() * 3 && symbols.size() >= 3;
+        return (labelLike * 4 >= rows.size() * 3 || symbolTable)
+                && proseRows * 2 < rows.size()
+                && flowingProse * 2 < rows.size();
+    }
+
+    private static boolean hasLetterOrDigit(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (Character.isLetterOrDigit(text.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Exact left edge of a cell, captured while the glyphs were available. */
+    private static float cellStartX(PdfLine line, Cell cell) {
+        return cell.startX();
+    }
+
+    /**
+     * Splits a line at runs of two or more spaces. Extracted lines carry exact
+     * cell edges from the glyph gap; synthetic lines fall back to the character
+     * offset. The split drops empty cells, so an empty column still shows up as
+     * a row with fewer cells.
      */
     private static List<Cell> cells(PdfLine line) {
+        if (line.cells() != null && !line.cells().isEmpty()) {
+            List<Cell> result = new ArrayList<>(line.cells().size());
+            for (PdfCell cell : line.cells()) {
+                result.add(new Cell(cell.text(), cell.startX(), cell.endX()));
+            }
+            // Some PDFs encode a column gap as glyph spaces instead of a
+            // positional gap. The exact geometry then sees one cell while the
+            // reconstructed text still has the two-space separator.
+            if (result.size() == 1) {
+                List<Cell> fallback = regexCells(line);
+                if (fallback.size() >= 2) {
+                    return fallback;
+                }
+            }
+            return result;
+        }
+        return regexCells(line);
+    }
+
+    private static List<Cell> regexCells(PdfLine line) {
         String text = line.text();
         List<Cell> cells = new ArrayList<>();
         Matcher matcher = CELL_SEPARATOR.matcher(text);
         int start = 0;
         while (matcher.find()) {
-            addCell(cells, text, start, matcher.start());
+            addCell(cells, line, text, start, matcher.start());
             start = matcher.end();
         }
-        addCell(cells, text, start, text.length());
+        addCell(cells, line, text, start, text.length());
         return cells;
     }
 
-    private static void addCell(List<Cell> cells, String text, int start, int end) {
+    private static void addCell(List<Cell> cells, PdfLine line, String text, int start, int end) {
         String value = text.substring(start, end).strip();
         if (!value.isEmpty()) {
-            cells.add(new Cell(value, start));
+            int length = text.length();
+            float x = length == 0 ? line.x()
+                    : line.x() + line.width() * ((float) start / length);
+            float endX = length == 0 ? x
+                    : line.x() + line.width() * ((float) end / length);
+            cells.add(new Cell(value, x, endX));
         }
     }
 
-    private record Cell(String text, int start) {
+    private record Cell(String text, float startX, float endX) {
     }
 
     // ------------------------------------------------------------------
@@ -2016,7 +2561,12 @@ public final class PdfLayoutExtractor {
                     || isCodeLine(next)
                     || isTableRow(next)
                     || listItem(next) != null
-                    || isCaption(next, stats)) {
+                    || isCaption(next, stats)
+                    // Prose must not swallow a two-column table that follows a
+                    // normal paragraph line. A single two-cell line is still
+                    // prose; the run detector proves the table structure.
+                    || (isTwoColumnRow(next)
+                            && twoColumnTableEnd(lines, end + 1, stats) >= end + 1)) {
                 break;
             }
             double gap = next.y() - lines.get(end).y();

@@ -40,6 +40,9 @@ public final class ChunkBodyRenderer {
     private static final int MAX_TABLE_COLUMNS = 64;
     private static final long MAX_TABLE_CELLS = 200_000L;
 
+    /** A single cell this long makes the PDF heuristic fall back to {@code <pre>}. */
+    private static final int MAX_TABLE_CELL_CHARS = 300;
+
     private ChunkBodyRenderer() {
     }
 
@@ -326,13 +329,23 @@ public final class ChunkBodyRenderer {
     /** Renders a Markdown or space-aligned PDF table, or a preformatted fallback. */
     private static String renderTable(String text) {
         TableBlock block = tableBlock(text);
-        List<List<String>> rows = block == null ? pdfTable(text) : block.rows();
-        if (rows.isEmpty() || tooLarge(rows)) {
+        if (block != null) {
+            if (tooLarge(block.rows())) {
+                return preformattedTable(text);
+            }
+            return tableRows(block.rows(), block.header());
+        }
+        PdfTable table = pdfTable(text);
+        if (table == null || tooLarge(table.rows())) {
             // PDF layout tables are space-aligned, not Markdown. Keep the
             // columns visible instead of collapsing them.
-            return "<pre class=\"table-block\">" + escape(text) + "</pre>\n";
+            return preformattedTable(text);
         }
-        return tableRows(rows);
+        return tableRows(table.rows(), table.header());
+    }
+
+    private static String preformattedTable(String text) {
+        return "<pre class=\"table-block\">" + escape(text) + "</pre>\n";
     }
 
     /**
@@ -358,7 +371,7 @@ public final class ChunkBodyRenderer {
             html.append("<pre class=\"table-block\">").append(escape(tableText))
                     .append("</pre>\n");
         } else {
-            html.append(tableRows(table.rows()));
+            html.append(tableRows(table.rows(), table.header()));
         }
         html.append(renderProseWithoutTable(after, ""));
         return html.toString();
@@ -502,20 +515,28 @@ public final class ChunkBodyRenderer {
     }
 
     private static String tableRows(List<List<String>> rows) {
+        return tableRows(rows, true);
+    }
+
+    private static String tableRows(List<List<String>> rows, boolean header) {
         int columns = rows.stream().mapToInt(List::size).max().orElse(1);
-        List<String> header = rows.get(0);
         StringBuilder html = new StringBuilder(256);
         html.append("<div class=\"table-wrap\">\n")
-                .append("<table class=\"data-table\">\n")
-                .append("<thead><tr>\n");
-        for (int i = 0; i < columns; i++) {
-            html.append("<th>").append(escape(i < header.size() ? header.get(i) : ""))
-                    .append("</th>\n");
+                .append("<table class=\"data-table\">\n");
+        int bodyStart = 0;
+        if (header && !rows.isEmpty()) {
+            List<String> head = rows.get(0);
+            html.append("<thead><tr>\n");
+            for (int i = 0; i < columns; i++) {
+                html.append("<th>").append(escape(i < head.size() ? head.get(i) : ""))
+                        .append("</th>\n");
+            }
+            html.append("</tr></thead>\n");
+            bodyStart = 1;
         }
-        html.append("</tr></thead>\n");
-        if (rows.size() > 1) {
+        if (rows.size() > bodyStart) {
             html.append("<tbody>\n");
-            for (int r = 1; r < rows.size(); r++) {
+            for (int r = bodyStart; r < rows.size(); r++) {
                 List<String> row = rows.get(r);
                 html.append("<tr>");
                 for (int i = 0; i < columns; i++) {
@@ -531,7 +552,8 @@ public final class ChunkBodyRenderer {
         return html.toString();
     }
 
-    private record TableBlock(List<List<String>> rows, int startLine, int endLine) {
+    private record TableBlock(List<List<String>> rows, int startLine, int endLine,
+            boolean header) {
     }
 
     /**
@@ -562,7 +584,9 @@ public final class ChunkBodyRenderer {
                 if (cells.size() > MAX_TABLE_COLUMNS) {
                     return null;
                 }
-                if (!cells.isEmpty() && cells.stream().allMatch(ChunkBodyRenderer::isSeparator)) {
+                List<String> nonBlank = cells.stream().filter(cell -> !cell.isBlank()).toList();
+                if (!nonBlank.isEmpty()
+                        && nonBlank.stream().allMatch(ChunkBodyRenderer::isSeparator)) {
                     separatorSeen = true;
                     continue;
                 }
@@ -572,7 +596,14 @@ public final class ChunkBodyRenderer {
                 }
             }
             if (separatorSeen && !rows.isEmpty()) {
-                return new TableBlock(List.copyOf(rows), start, end - 1);
+                boolean header = true;
+                // The PDF extractor writes an all-empty first row for a table
+                // without a header. Drop it and emit a headerless <tbody>.
+                if (rows.size() > 1 && rows.get(0).stream().allMatch(String::isBlank)) {
+                    rows.remove(0);
+                    header = false;
+                }
+                return new TableBlock(List.copyOf(rows), start, end - 1, header);
             }
             start = end - 1;
         }
@@ -587,30 +618,37 @@ public final class ChunkBodyRenderer {
     /**
      * Conservative converter for PDF column text. The extractor separates cells
      * with two or more spaces. We only build a table when one column count
-     * dominates and the first row looks like a header; otherwise the caller
-     * keeps the preformatted fallback.
+     * dominates and the block is not clearly a character grid; otherwise the
+     * caller keeps the preformatted fallback.
      */
-    private static List<List<String>> pdfTable(String text) {
+    private static PdfTable pdfTable(String text) {
         List<String> lines = new ArrayList<>();
+        boolean ruleBelowFirst = false;
         for (String raw : normalizeLines(text).split("\n")) {
             String line = raw.stripTrailing();
-            if (!line.isBlank()) {
-                lines.add(line.strip());
+            if (line.isBlank()) {
+                continue;
             }
+            String stripped = line.strip();
+            if (isRuleLine(stripped)) {
+                ruleBelowFirst = ruleBelowFirst || lines.size() == 1;
+                continue;
+            }
+            lines.add(stripped);
         }
-        if (lines.size() < 3) {
-            return List.of();
+        if (lines.size() < 2) {
+            return null;
         }
 
         List<List<String>> rawRows = new ArrayList<>();
         for (String line : lines) {
             String[] parts = line.split("\\s{2,}");
             if (parts.length < 2 || parts.length > MAX_TABLE_COLUMNS) {
-                return List.of();
+                return null;
             }
             rawRows.add(List.of(parts));
             if (rawRows.size() > MAX_TABLE_CELLS) {
-                return List.of();
+                return null;
             }
         }
 
@@ -626,17 +664,20 @@ public final class ChunkBodyRenderer {
                 mode = entry.getKey();
             }
         }
-        if (mode < 3 || best < Math.max(2, (int) Math.ceil(rawRows.size() * 0.6))) {
-            return List.of();
+        // A 3+ column table is usable with a single header and one data row; a
+        // 2-column table needs three rows to avoid treating two-line prose with
+        // a wide gap as a table.
+        int minRows = mode >= 3 ? 2 : 3;
+        if (mode < 2 || rawRows.size() < minRows
+                || best < Math.max(2, (int) Math.ceil(rawRows.size() * 0.6))) {
+            return null;
         }
-        if (rawRows.get(0).size() != mode || !looksLikeHeader(rawRows.get(0))) {
-            return List.of();
+        if (looksLikeCharacterGrid(rawRows)) {
+            return null;
         }
 
         List<List<String>> rows = new ArrayList<>();
-        rows.add(rawRows.get(0));
-        for (int i = 1; i < rawRows.size(); i++) {
-            List<String> row = rawRows.get(i);
+        for (List<String> row : rawRows) {
             if (row.size() == mode) {
                 rows.add(row);
             } else if (row.size() < mode && !rows.isEmpty()) {
@@ -645,21 +686,85 @@ public final class ChunkBodyRenderer {
                 last.set(index, (last.get(index) + " " + String.join(" ", row)).strip());
                 rows.set(rows.size() - 1, last);
             } else {
-                return List.of();
+                return null;
             }
         }
-        return rows;
+        for (List<String> row : rows) {
+            for (String cell : row) {
+                if (cell.length() > MAX_TABLE_CELL_CHARS) {
+                    return null;
+                }
+            }
+        }
+
+        List<String> first = rows.get(0);
+        boolean header = first.size() == mode
+                && (ruleBelowFirst || looksLikeHeader(first));
+        return new PdfTable(List.copyOf(rows), header);
+    }
+
+    private static boolean isRuleLine(String line) {
+        String value = line == null ? "" : line.strip();
+        if (value.isEmpty()) {
+            return false;
+        }
+        String[] parts = value.split("\\s{2,}");
+        for (String part : parts) {
+            String cell = part.strip();
+            if (cell.isEmpty()) {
+                continue;
+            }
+            if (!RULE_CELL.matcher(cell).matches()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A layout rule is a run of dashes, equals or underscores in every cell. */
+    private static final Pattern RULE_CELL = Pattern.compile("[-=_]{2,}");
+
+    private static boolean looksLikeCharacterGrid(List<List<String>> rows) {
+        int columns = rows.stream().mapToInt(List::size).max().orElse(0);
+        if (columns < 10) {
+            return false;
+        }
+        int cells = 0;
+        int single = 0;
+        for (List<String> row : rows) {
+            for (String cell : row) {
+                cells++;
+                if (cell.length() == 1) {
+                    single++;
+                }
+            }
+        }
+        return cells > 0 && single * 5 >= cells * 3;
     }
 
     private static boolean looksLikeHeader(List<String> row) {
-        if (row.isEmpty()) {
+        if (row == null || row.isEmpty()) {
             return false;
         }
         String first = row.get(0).strip();
-        if (first.isEmpty() || Character.isDigit(first.charAt(0))) {
-            return false;
+        boolean firstStartsDigit = !first.isEmpty() && Character.isDigit(first.charAt(0));
+        int letterCells = 0;
+        int nonLetterCells = 0;
+        for (String cell : row) {
+            String value = cell.strip();
+            if (value.isEmpty()) {
+                continue;
+            }
+            if (value.chars().anyMatch(Character::isLetter)) {
+                letterCells++;
+            } else {
+                nonLetterCells++;
+            }
         }
-        return first.chars().anyMatch(Character::isLetter);
+        return letterCells > 0 && !firstStartsDigit && letterCells >= nonLetterCells;
+    }
+
+    private record PdfTable(List<List<String>> rows, boolean header) {
     }
 
     private static List<String> splitTableRow(String line) {

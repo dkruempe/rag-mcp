@@ -335,7 +335,7 @@ class PdfDocumentParserTest {
             assertThat(section.blocks())
                     .filteredOn(block -> block instanceof NormBlock.Table)
                     .anySatisfy(block -> assertThat(block.text())
-                            .containsPattern("(?m)^\\s*StackSize\\s+4096\\s+B\\s*$"));
+                            .containsPattern("(?m)^\\|\\s*StackSize\\s*\\|\\s*4096\\s*\\|\\s*B\\s*\\|$"));
         }
 
         assertThat(doc.sections()).flatExtracting(NormSection::blocks)
@@ -392,7 +392,8 @@ class PdfDocumentParserTest {
                     assertThat(chunk.text()).contains("MaxMemory").contains("StackSize");
                     assertThat(chunk.pageFrom()).isEqualTo(1);
                     assertThat(chunk.pageTo()).isEqualTo(2);
-                    assertThat(chunk.lineEnd() - chunk.lineStart() + 1).isEqualTo(5);
+                    // Four table rows plus the Markdown header separator.
+                    assertThat(chunk.lineEnd() - chunk.lineStart() + 1).isEqualTo(6);
                 });
     }
 

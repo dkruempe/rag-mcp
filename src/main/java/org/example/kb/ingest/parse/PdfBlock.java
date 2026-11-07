@@ -9,8 +9,8 @@ import org.example.kb.domain.norm.InlineSpan;
  * A layout block reconstructed from one or more {@link PdfLine}s.
  *
  * <p>{@code text} is the block payload: prose is joined with single spaces,
- * code and tables keep their line breaks, list items are prefixed with
- * {@code "- "}. {@code pageFrom}/{@code pageTo} are 1-based and describe the
+ * code keeps its line breaks, tables are canonical Markdown rows, list items
+ * are prefixed with {@code "- "}. {@code pageFrom}/{@code pageTo} are 1-based and describe the
  * page range the source lines came from. Most blocks stay on one page; a
  * {@link PdfBlockKind#TABLE} may span pages after {@code PdfTableMerger} joined
  * fragments that were split by a page break.</p>

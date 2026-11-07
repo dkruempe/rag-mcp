@@ -38,16 +38,124 @@ class ChunkBodyRendererTest {
     }
 
     @Test
-    void keepsNonTableColumnTextAsPreformattedFallback() {
+    void keepsTwoRowTwoColumnTextAsPreformattedFallback() {
         String text = "Name    Value\n"
-                + "Alpha   1\n"
-                + "Beta    2";
+                + "Alpha   1";
 
         String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
 
         assertThat(html).startsWith("<pre class=\"table-block\">");
         assertThat(html).contains("Name    Value");
         assertThat(html).doesNotContain("data-table");
+    }
+
+    @Test
+    void rendersThreeRowTwoColumnTable() {
+        String text = "Name    Value\n"
+                + "Alpha   1\n"
+                + "Beta    2";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<th>Name</th>", "<th>Value</th>");
+        assertThat(html).contains("<td>Alpha</td>", "<td>1</td>");
+        assertThat(html).contains("<td>Beta</td>", "<td>2</td>");
+        assertThat(html).doesNotContain("table-block");
+    }
+
+    @Test
+    void rendersTwoRowThreeColumnTable() {
+        String text = "Name    Value    Status\n"
+                + "Alpha   1    OK";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<th>Name</th>", "<th>Value</th>", "<th>Status</th>");
+        assertThat(html).contains("<td>Alpha</td>", "<td>1</td>", "<td>OK</td>");
+        assertThat(html.split("<tr>", -1)).hasSize(3);
+        assertThat(html).doesNotContain("table-block");
+    }
+
+    @Test
+    void rendersHeaderlessNumericTableWithoutHeader() {
+        String text = "245    123-45-6789    First entry\n"
+                + "246    987-65-4321    Second entry";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<tbody>");
+        assertThat(html).contains("<td>245</td>", "<td>123-45-6789</td>",
+                "<td>First entry</td>");
+        assertThat(html).doesNotContain("<thead>");
+        assertThat(html).doesNotContain("<th>");
+    }
+
+    @Test
+    void acceptsCommentPrefixedFirstRowAsHeader() {
+        String text = "//    PROGLIB=ABC123    Name of output library\n"
+                + "//    PROGLIB=DEF456    Another output library";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<thead>");
+        assertThat(html).contains("<th>//</th>", "<th>PROGLIB=ABC123</th>");
+        assertThat(html).contains("<td>PROGLIB=DEF456</td>");
+    }
+
+    @Test
+    void dropsRuleLineAndTreatsFirstRowAsHeader() {
+        String text = "Name    Value    Status\n"
+                + "--------    -----    ----------------\n"
+                + "Alpha    1    OK\n"
+                + "Beta    2    OK";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<thead>");
+        assertThat(html).contains("<th>Name</th>");
+        assertThat(html).doesNotContain("--------");
+        assertThat(html).doesNotContain("----");
+    }
+
+    @Test
+    void fallsBackForSingleCharacterGrid() {
+        String text = "a  b  c  d  e  f  g  h  i  j  k  l\n"
+                + "m  n  o  p  q  r  s  t  u  v  w  x";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
+
+        assertThat(html).startsWith("<pre class=\"table-block\">");
+        assertThat(html).doesNotContain("data-table");
+    }
+
+    @Test
+    void fallsBackForOverlongCell() {
+        String text = "Name    Value    Status\n"
+                + "A".repeat(400) + "    1    OK\n"
+                + "Beta    2    OK";
+
+        String html = ChunkBodyRenderer.render(text, ChunkKind.TABLE);
+
+        assertThat(html).startsWith("<pre class=\"table-block\">");
+        assertThat(html).doesNotContain("data-table");
+    }
+
+    @Test
+    void rendersMarkdownTableWithEmptyTrailingColumns() {
+        String table = "| SESSIONS options | APPC possible values | IPCONN equivalent value |  |  |\n"
+                + "| --- | --- | --- |  |  |\n"
+                + "| AUTOCONNECT | NO | YES | ALL |  |";
+
+        String html = ChunkBodyRenderer.render(table, ChunkKind.TABLE);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<td>AUTOCONNECT</td>");
+        assertThat(html).doesNotContain("table-block");
     }
 
     @Test
