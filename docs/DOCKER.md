@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-07
 supersedes: []
 ---
 
@@ -488,6 +488,7 @@ nicht erreichbar.
 |---|---|---|
 | `unable to open database` / H2-Fehler | `KB_DB_URL` falsch, Volume alt/gesperrt oder Derby-Daten unter H2-URL | H2-frisches `/data` verwenden, Derby-URL setzen oder Volume prüfen |
 | `XSDB6` / „another instance“ | zweiter Prozess auf demselben Volume | zweiten Container stoppen; nur ein `serve` |
+| Ingest scheitert mit „An ingest job is already running“ | alte Spring-Batch-Execution nach Crash/Restart noch `STARTED` | Container mit aktuellem Image neu starten; `serve` markiert die verwaiste Execution als `FAILED` |
 | Healthcheck `unhealthy` nach dem Start | Modell-Warmup, langsame Platte, Port belegt | `logs/kb.log`, Startphase abwarten, Port prüfen |
 | `DOWN`, `derby: unreachable` | falsches Home, Lock, Rechte | `/data`-Owner `10001:10001`, `logs/derby.log` |
 | `401 unauthorized` am MCP-Endpunkt | `KB_MCP_TOKEN` gesetzt | Bearer-Token im Client setzen |

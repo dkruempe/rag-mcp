@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,12 +30,14 @@ import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
+import org.springframework.batch.core.repository.JobRepository;
 
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -50,6 +53,7 @@ class AdminIngestToolTest {
     private JobLauncher jobLauncher;
     private Job ingestJob;
     private JobExplorer jobExplorer;
+    private JobRepository jobRepository;
     private SourceRepository sources;
     private AdminIngestService adminIngest;
 
@@ -60,11 +64,13 @@ class AdminIngestToolTest {
         ingestJob = mock(Job.class);
         when(ingestJob.getName()).thenReturn("ingestJob");
         jobExplorer = mock(JobExplorer.class);
+        jobRepository = mock(JobRepository.class);
         sources = mock(SourceRepository.class);
         when(sources.findByName(anyString())).thenAnswer(invocation -> Optional.of(
                 new SourceRecord(1L, SourceKind.HTML_DIR, invocation.getArgument(0), null,
                         "APACHE2", "{}", true, null)));
-        adminIngest = new AdminIngestService(jobLauncher, ingestJob, jobExplorer, sources, properties);
+        adminIngest = new AdminIngestService(jobLauncher, ingestJob, jobExplorer, jobRepository,
+                sources, properties);
     }
 
     @Test
@@ -156,6 +162,41 @@ class AdminIngestToolTest {
         assertThat(result.isError()).isTrue();
         assertThat(text(result)).contains("already running");
         verifyNoInteractions(jobLauncher);
+    }
+
+    @Test
+    void staleExecutionFromPreviousProcessDoesNotBlockLaunch() throws Exception {
+        properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
+        JobExecution stale = new JobExecution(99L, new JobParameters());
+        stale.setStatus(BatchStatus.STARTED);
+        stale.setStartTime(LocalDateTime.now().minusHours(1));
+        // First call: the orphaned row. Second call, after recovery: nothing runs.
+        when(jobExplorer.findRunningJobExecutions("ingestJob"))
+                .thenReturn(Set.of(stale), Set.of());
+        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
+                .thenAnswer(invocation -> new JobExecution(100L, invocation.getArgument(1)));
+
+        AdminIngestService.IngestLaunch launch = adminIngest.launch("ibm-cics", false, "127.0.0.1");
+
+        assertThat(launch.executionId()).isEqualTo(100L);
+        assertThat(stale.getStatus()).isEqualTo(BatchStatus.FAILED);
+        verify(jobRepository).update(stale);
+        verify(jobLauncher).run(eq(ingestJob), any(JobParameters.class));
+    }
+
+    @Test
+    void recoveryLeavesAnExecutionStartedByThisProcessAlone() {
+        properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
+        JobExecution live = new JobExecution(98L, new JobParameters());
+        live.setStatus(BatchStatus.STARTED);
+        live.setStartTime(LocalDateTime.now());
+        when(jobExplorer.findRunningJobExecutions("ingestJob")).thenReturn(Set.of(live));
+
+        assertThat(adminIngest.recoverStaleExecutions()).isZero();
+        assertThat(live.getStatus()).isEqualTo(BatchStatus.STARTED);
+        verifyNoInteractions(jobRepository);
     }
 
     @Test

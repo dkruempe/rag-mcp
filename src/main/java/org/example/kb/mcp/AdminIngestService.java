@@ -2,6 +2,7 @@ package org.example.kb.mcp;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -9,6 +10,8 @@ import org.example.kb.config.KbProperties;
 import org.example.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobInstance;
@@ -17,6 +20,7 @@ import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.StepExecution;
 import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.batch.core.repository.JobRepository;
 
 /**
  * Guarded admin entry point for {@code kb_ingest}. The bean only exists when
@@ -45,15 +49,23 @@ public class AdminIngestService {
     private final JobLauncher jobLauncher;
     private final Job ingestJob;
     private final JobExplorer jobExplorer;
+    private final JobRepository jobRepository;
     private final SourceRepository sources;
     private final KbProperties properties;
     private final AtomicLong runIds = new AtomicLong();
+    /**
+     * Anything that started before this bean existed belongs to a previous JVM.
+     * One process per {@code KB_HOME} is enforced by the instance lock, so such an
+     * execution can no longer make progress.
+     */
+    private final LocalDateTime processStartedAt = LocalDateTime.now();
 
     public AdminIngestService(JobLauncher jobLauncher, Job ingestJob, JobExplorer jobExplorer,
-            SourceRepository sources, KbProperties properties) {
+            JobRepository jobRepository, SourceRepository sources, KbProperties properties) {
         this.jobLauncher = jobLauncher;
         this.ingestJob = ingestJob;
         this.jobExplorer = jobExplorer;
+        this.jobRepository = jobRepository;
         this.sources = sources;
         this.properties = properties;
     }
@@ -76,6 +88,7 @@ public class AdminIngestService {
         String normalizedSource = source;
         try {
             normalizedSource = normalizeSource(source);
+            recoverStaleExecutions();
             if (!jobExplorer.findRunningJobExecutions(ingestJob.getName()).isEmpty()) {
                 throw new AdminIngestException(
                         "An ingest job is already running; wait for it to finish.");
@@ -161,6 +174,56 @@ public class AdminIngestService {
     }
 
     /**
+     * Marks ingest executions that started in a previous JVM as {@code FAILED}.
+     *
+     * <p>Spring Batch does not reconcile its history on startup. A run killed by
+     * a container restart, an OOM kill or a native crash therefore stays
+     * {@code STARTED} forever and {@code findRunningJobExecutions} rejects every
+     * later {@code kb_ingest} call with "An ingest job is already running". The
+     * instance lock guarantees that only this JVM can own an execution now, so a
+     * row whose start time predates this bean is genuinely orphaned.</p>
+     *
+     * @return number of executions that were marked failed
+     */
+    public synchronized int recoverStaleExecutions() {
+        if (!isEnabled()) {
+            return 0;
+        }
+        int recovered = 0;
+        for (JobExecution execution : jobExplorer.findRunningJobExecutions(ingestJob.getName())) {
+            LocalDateTime startedAt = execution.getStartTime();
+            // A null start time is ambiguous (and can belong to a launch that is
+            // still starting), so never clear it automatically.
+            if (startedAt == null || !startedAt.isBefore(processStartedAt)) {
+                continue;
+            }
+            markFailed(execution);
+            recovered++;
+            log.warn("Marked stale ingest execution {} (started {}) as FAILED; "
+                    + "no process owns it anymore", execution.getId(), startedAt);
+        }
+        return recovered;
+    }
+
+    private void markFailed(JobExecution execution) {
+        LocalDateTime now = LocalDateTime.now();
+        String reason = "Aborted by a previous process; no process owns this execution";
+        execution.setStatus(BatchStatus.FAILED);
+        execution.setExitStatus(ExitStatus.FAILED.addExitDescription(reason));
+        execution.setEndTime(now);
+        for (StepExecution step : execution.getStepExecutions()) {
+            if (!step.getStatus().isRunning()) {
+                continue;
+            }
+            step.setStatus(BatchStatus.FAILED);
+            step.setExitStatus(ExitStatus.FAILED.addExitDescription(reason));
+            step.setEndTime(now);
+            jobRepository.update(step);
+        }
+        jobRepository.update(execution);
+    }
+
+    /**
      * True when an ingest execution is currently running. This also covers
      * launches that did not come through {@code AdminJobService}, for example a
      * direct MCP {@code kb_ingest} call, so the scheduler can skip instead of
@@ -170,6 +233,7 @@ public class AdminIngestService {
         if (!isEnabled()) {
             return false;
         }
+        recoverStaleExecutions();
         return !jobExplorer.findRunningJobExecutions(ingestJob.getName()).isEmpty();
     }
 

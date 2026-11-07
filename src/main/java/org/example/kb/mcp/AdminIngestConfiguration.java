@@ -7,6 +7,7 @@ import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -37,6 +38,16 @@ public class AdminIngestConfiguration {
         launcher.setJobRepository(jobRepository);
         launcher.setTaskExecutor(executor);
         launcher.afterPropertiesSet();
-        return new AdminIngestService(launcher, ingestJob, jobExplorer, sources, properties);
+        return new AdminIngestService(launcher, ingestJob, jobExplorer, jobRepository, sources,
+                properties);
+    }
+
+    /**
+     * Clears ingest executions that a previous JVM left in a running state before
+     * any new {@code kb_ingest} call is rejected by the "already running" guard.
+     */
+    @Bean
+    public ApplicationRunner staleIngestExecutionRecovery(AdminIngestService service) {
+        return args -> service.recoverStaleExecutions();
     }
 }

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-06
+updated: 2026-11-07
 supersedes: []
 ---
 
@@ -382,6 +382,10 @@ Zwei Schalter steuern das; **beide** müssen `true` sein, sonst fehlen `kb_inges
 - Der Job läuft im selben JVM, asynchron und serialisiert; Start/Ende/Fehler stehen im
   Audit-Log unter `$KB_HOME/logs/`.
 - Ein paralleler Aufruf und unbekannte Quellen werden abgelehnt.
+- Ein abgebrochener Lauf (Container-Restart, OOM, nativer Crash) hinterlässt eine
+  Spring-Batch-Execution im Status `STARTED`. `serve` markiert solche Executions beim
+  Start und vor jedem `kb_ingest` als `FAILED`; sonst würde „An ingest job is already
+  running“ jeden weiteren Lauf dauerhaft blockieren. Der Grund steht in `logs/kb.log`.
 - Kein separater `batch`-Prozess gegen denselben Lucene-Index, auch nicht mit H2.
 - `source` weglassen, um alle aktivierten Quellen zu verarbeiten; `full_rescan` erzwingt
   einen vollständigen Lauf.

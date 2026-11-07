@@ -24,6 +24,7 @@ import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.StepExecution;
 import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.batch.core.repository.JobRepository;
 
 /**
  * Read-only status view of {@code kb_ingest}: latest execution, explicit ids, summed
@@ -44,7 +45,7 @@ class AdminIngestStatusTest {
         when(ingestJob.getName()).thenReturn("ingestJob");
         jobExplorer = mock(JobExplorer.class);
         adminIngest = new AdminIngestService(mock(JobLauncher.class), ingestJob, jobExplorer,
-                mock(SourceRepository.class), properties);
+                mock(JobRepository.class), mock(SourceRepository.class), properties);
     }
 
     @Test
