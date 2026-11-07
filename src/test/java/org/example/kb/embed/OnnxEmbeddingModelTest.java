@@ -1,6 +1,7 @@
 package org.example.kb.embed;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -74,6 +75,29 @@ class OnnxEmbeddingModelTest {
             assertThat(dot(query, passages.get(0))).isGreaterThan(dot(query, passages.get(1)));
             assertThat(norm(query)).isCloseTo(1.0, within(1e-4));
             assertThat(norm(passages.get(0))).isCloseTo(1.0, within(1e-4));
+        }
+    }
+
+    @Test
+    void refusesEmbeddingAfterClose() {
+        Path modelPath = Path.of("data/models/multilingual-e5-small.onnx");
+        Path tokenizerPath = Path.of("data/models/tokenizer.json");
+        assumeTrue(Files.isRegularFile(modelPath) && Files.isRegularFile(tokenizerPath),
+                "embedding model not downloaded");
+
+        KbProperties properties = new KbProperties();
+        properties.getEmbedding().setModel("multilingual-e5-small");
+        properties.getEmbedding().setDim(384);
+        properties.getEmbedding().setModelPath(modelPath.toAbsolutePath().toString());
+        properties.getEmbedding().setTokenizerPath(tokenizerPath.toAbsolutePath().toString());
+
+        try (OnnxEmbeddingModel model = new OnnxEmbeddingModel(properties)) {
+            assertThat(model.embedQuery("before shutdown")).isNotEmpty();
+            model.close();
+
+            assertThatThrownBy(() -> model.embedQuery("after shutdown"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("shutting down");
         }
     }
 

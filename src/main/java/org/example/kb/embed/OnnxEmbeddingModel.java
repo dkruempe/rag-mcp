@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import ai.djl.huggingface.tokenizers.Encoding;
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
@@ -51,9 +53,12 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
 
     private volatile boolean initialized;
     private volatile boolean failed;
+    private volatile boolean shuttingDown;
     private volatile OrtSession session;
     private volatile HuggingFaceTokenizer tokenizer;
     private volatile String outputName;
+    /** Serializes session teardown against in-flight native inference. */
+    private final ReentrantReadWriteLock inferenceLock = new ReentrantReadWriteLock();
 
     public OnnxEmbeddingModel(KbProperties properties) {
         this.config = properties.getEmbedding();
@@ -102,10 +107,16 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
     }
 
     private void requireModel() {
+        if (shuttingDown) {
+            throw new IllegalStateException("Embedding model is shutting down");
+        }
         if (!available()) {
             throw new IllegalStateException("Embedding model is not available");
         }
         initialize();
+        if (shuttingDown) {
+            throw new IllegalStateException("Embedding model is shutting down");
+        }
         if (session == null || tokenizer == null) {
             throw new IllegalStateException("Embedding model failed to initialize: " + modelPath);
         }
@@ -126,17 +137,37 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
         if (texts.isEmpty()) {
             return List.of();
         }
-        List<Encoding> encodings = new ArrayList<>(texts.size());
-        for (String text : texts) {
-            encodings.add(tokenizer.encode(prefix + (text == null ? "" : text)));
-        }
-
         List<float[]> result = new ArrayList<>(texts.size());
-        for (int start = 0; start < encodings.size(); start += batchSize) {
-            int end = Math.min(encodings.size(), start + batchSize);
-            result.addAll(embedBatch(encodings.subList(start, end)));
+        for (int start = 0; start < texts.size(); start += batchSize) {
+            int end = Math.min(texts.size(), start + batchSize);
+            result.addAll(embedBatchLocked(texts.subList(start, end), prefix));
         }
         return result;
+    }
+
+    /**
+     * One inference batch under the read lock. Holding the lock for the whole
+     * embedding call would make a graceful shutdown wait for minutes; one batch
+     * keeps the close delay in the low seconds without exposing the native
+     * session to teardown.
+     */
+    private List<float[]> embedBatchLocked(List<String> texts, String prefix) {
+        Lock readLock = inferenceLock.readLock();
+        readLock.lock();
+        try {
+            // close() sets this flag before taking the write lock. A caller that
+            // arrives after shutdown must not use a closed native session.
+            if (shuttingDown || session == null || tokenizer == null) {
+                throw new IllegalStateException("Embedding model is shutting down");
+            }
+            List<Encoding> encodings = new ArrayList<>(texts.size());
+            for (String text : texts) {
+                encodings.add(tokenizer.encode(prefix + (text == null ? "" : text)));
+            }
+            return embedBatch(encodings);
+        } finally {
+            readLock.unlock();
+        }
     }
 
     private List<float[]> embedBatch(List<Encoding> encodings) {
@@ -242,6 +273,9 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
         if (initialized) {
             return;
         }
+        if (shuttingDown) {
+            throw new IllegalStateException("Embedding model is shutting down");
+        }
         try (OrtSession.SessionOptions options = new OrtSession.SessionOptions()) {
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
             options.setIntraOpNumThreads(threads);
@@ -289,17 +323,24 @@ public class OnnxEmbeddingModel implements EmbeddingModel {
     @Override
     @PreDestroy
     public synchronized void close() {
-        if (tokenizer != null) {
-            tokenizer.close();
-            tokenizer = null;
-        }
-        if (session != null) {
-            try {
-                session.close();
-            } catch (OrtException e) {
-                log.debug("Cannot close ONNX session: {}", e.getMessage());
+        shuttingDown = true;
+        Lock writeLock = inferenceLock.writeLock();
+        writeLock.lock();
+        try {
+            if (tokenizer != null) {
+                tokenizer.close();
+                tokenizer = null;
             }
-            session = null;
+            if (session != null) {
+                try {
+                    session.close();
+                } catch (OrtException e) {
+                    log.debug("Cannot close ONNX session: {}", e.getMessage());
+                }
+                session = null;
+            }
+        } finally {
+            writeLock.unlock();
         }
     }
 

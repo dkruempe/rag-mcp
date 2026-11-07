@@ -87,6 +87,13 @@ The code now clamps `threads` to ≤ 2 and `batch-size` to ≤ 8 in
 accepting higher values. A fixed-text startup self-test leaves `serve` running on
 keyword fallback and reports `embedding: fallback` (`DEGRADED`) instead of aborting.
 The Docker entrypoint writes `hs_err_pid*.log` and heap dumps to `$KB_HOME/logs`.
+Never wrap `batch`, `rebuild-index`, `eval`, or `rerank-eval` in a hard timeout that
+kills the JVM: a SIGTERM during `OrtSession.run` can still produce a native SIGSEGV.
+Run long embedding/index jobs in the background without a timeout, and do not stop
+`serve` or restart its container while an ingest/index step is active. `close()` now
+waits for in-flight inference, but SIGKILL cannot be handled. After a killed run,
+rerun `--kb.mode=rebuild-index` (embeddings resume from the cache), then
+`--kb.mode=doctor`. Keep `--kb.embedding.threads=2 --kb.embedding.batch-size=8`.
 
 ## Sources and ingestion
 
