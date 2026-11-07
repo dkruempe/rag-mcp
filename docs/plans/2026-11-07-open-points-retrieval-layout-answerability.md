@@ -243,7 +243,7 @@ Schwellensenkung) und die 82 verpassten Zweispalten-*Tabellen*läufe
 ### Welle 5 — Merge/CI erledigt, Deployment blockiert (2026-11-08)
 
 - Feature-Branch `feat/pdf-table-quality` ist nach `main` gemergt und gepusht:
-  **`412e981`**. Der Arbeitsbaum des Hauptrepos ist clean.
+  **`55b2d58`**. Der Arbeitsbaum des Hauptrepos ist clean.
 - `docker-compose.yml` trägt die drei Table-Boost-Variablen mit
   No-op-Defaults; der externe `deploy-kb-container.sh` hat den neuen
   `--sync-only`-Modus (`bash -n` grün).
@@ -263,7 +263,7 @@ Schwellensenkung) und die 82 verpassten Zweispalten-*Tabellen*läufe
   scripts/deploy-check.sh /home/dominik/rag-mcp/data /srv/kb/data
   deploy-kb-container.sh --no-pull -y
   ```
-  Danach `/actuator/info` (SHA `412e981`, `build_dirty=false`),
+  Danach `/actuator/info` (SHA `55b2d58`, `build_dirty=false`),
   Health, Fingerprint, Doc 111/271 und eine Tabellen-Query mit
   `score_boost > 1` prüfen.
 
