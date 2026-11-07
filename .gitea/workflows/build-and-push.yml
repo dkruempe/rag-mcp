@@ -115,6 +115,11 @@ jobs:
           username: ${{ vars.REG_USER }}
           password: ${{ vars.REG_PASS }}
 
+      - name: Resolve build provenance
+        id: provenance
+        shell: bash
+        run: echo "time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Build and optionally push image
         uses: docker/build-push-action@v6
         with:
@@ -122,6 +127,11 @@ jobs:
           file: ./Dockerfile
           push: ${{ steps.image.outputs.push }}
           tags: ${{ steps.image.outputs.tags }}
+          build-args: |
+            KB_BUILD_SHA=${{ github.sha }}
+            KB_BUILD_DIRTY=false
+            KB_BUILD_BRANCH=${{ github.ref_name }}
+            KB_BUILD_TIME=${{ steps.provenance.outputs.time }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

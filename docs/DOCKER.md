@@ -25,20 +25,18 @@ dieses Dokument beschreibt nur die Verpackung.
 ## Image bauen
 
 ```bash
-SHA="$(git rev-parse --short HEAD)"
-DIRTY="$([ -n "$(git status --porcelain)" ] && echo true || echo false)"
-docker build -t kb:local \
-  --build-arg KB_BUILD_SHA="$SHA" \
-  --build-arg KB_BUILD_DIRTY="$DIRTY" \
-  --build-arg KB_BUILD_BRANCH="$(git branch --show-current)" \
-  --build-arg KB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" .
+scripts/docker-build.sh kb:local
 docker image inspect kb:local --format '{{.Size}}'
 ```
 
-Der Docker-Build-Kontext enthält kein `.git`; ohne diese Build-Args melden
-`/actuator/info`, `kb_health` und `kb_stats` bewusst `build_sha=unknown` und
+Das Skript liest SHA, Branch und Dirty-Status aus dem Worktree und übergibt sie
+als Build-Args. Der Docker-Build-Kontext enthält kein `.git`; ein nacktes
+`docker build .` meldet deshalb bewusst `build_sha=unknown` und
 `build_dirty=true`, damit `scripts/deploy-check.sh` den Build nicht als sauber
-durchlässt. Das Maven-Plugin ist nur für lokale/CI-Builds mit `.git` zuständig.
+durchlässt. Der CI-Workflow `.gitea/workflows/build-and-push.yml` übergibt
+`github.sha`, `github.ref_name` und die Build-Zeit ebenfalls als Build-Args.
+`docker compose build` liest die Werte aus `KB_BUILD_SHA`, `KB_BUILD_DIRTY`,
+`KB_BUILD_BRANCH` und `KB_BUILD_TIME`; ohne sie bleibt der Build fail-closed.
 
 Der Build läuft zweistufig: `maven:3.9-eclipse-temurin-21` baut `target/kb.jar`,
 `eclipse-temurin:21-jre` liefert die Laufzeit. Tests laufen im Docker-Build **nicht**
