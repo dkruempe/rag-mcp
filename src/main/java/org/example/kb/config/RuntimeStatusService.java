@@ -87,6 +87,9 @@ public class RuntimeStatusService {
     public RuntimeStatus status(boolean runAnnProbe) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("checked_at", Instant.now().toString());
+        details.put("build_sha", BuildInfo.commit());
+        details.put("build_dirty", BuildInfo.dirty());
+        details.put("build_time", BuildInfo.builtAt());
         appendScheduleDetails(details);
 
         Integer one;
@@ -128,6 +131,14 @@ public class RuntimeStatusService {
         }
 
         details.put("derby", "up");
+        try {
+            String fingerprint = documents.corpusFingerprint();
+            if (fingerprint != null) {
+                details.put("corpus_fingerprint", dbChunks + ":" + fingerprint);
+            }
+        } catch (RuntimeException e) {
+            log.debug("Cannot compute corpus fingerprint: {}", message(e));
+        }
         details.put("failed_documents", failedDocuments);
         details.put("unresolved_skipped_items", unresolvedSkipped);
 

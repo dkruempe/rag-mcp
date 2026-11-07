@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-06
 supersedes: []
 ---
 
@@ -256,6 +256,21 @@ Micrometer ist über Actuator vorhanden; keine zusätzliche Abhängigkeit. Abruf
 
 Alarmierung: `index_lag=true` länger als 10 Minuten, `status=DOWN` oder wiederholte
 `outcome=failed`-Timings.
+
+## Deployment-Preflight
+
+Vor einem rsync/Deployment beider Homes (Quelle und Ziel) den `serve` stoppen und
+die Provenienz vergleichen:
+
+```bash
+scripts/deploy-check.sh /home/dominik/rag-mcp/data /srv/kb/data
+```
+
+Das Skript ruft für beide Homes `doctor` auf und bricht mit Exit 1 ab, wenn
+`build_dirty=true`, eine Build-SHA fehlt/abweicht oder der
+`corpus_fingerprint` (`chunk_count:document_count:max_document_rev:sha256`)
+nicht identisch ist. Ein Build aus einem dirty Worktree wird damit nie als
+sauberes Deployment durchgelassen.
 
 ## Backup
 

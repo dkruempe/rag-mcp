@@ -442,6 +442,27 @@ class JdbcDocumentRepositoryTest {
         }
     }
 
+    @Test
+    void corpusFingerprintTracksContentHashesNotRevisions() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "ibm-zos", "/documents/zos",
+                "IBM_COPYRIGHT", "{}", true, null));
+        Instant now = Instant.parse("2026-11-06T00:00:00Z");
+        long id = documents.createPending(document(sourceId, "a.pdf", "Alpha", now));
+
+        String first = documents.corpusFingerprint();
+        assertThat(first).startsWith("1:1:");
+
+        documents.replaceContent(id, "Alpha", "db2", "11.5", "en", "application/pdf",
+                "new-hash", null, null, "raw/new", 2L, now.plusSeconds(60));
+
+        assertThat(documents.corpusFingerprint()).isNotEqualTo(first).startsWith("1:2:");
+    }
+
     private static DataSource memoryDatabase() {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
         dataSource.setDriverClassName("org.apache.derby.jdbc.EmbeddedDriver");

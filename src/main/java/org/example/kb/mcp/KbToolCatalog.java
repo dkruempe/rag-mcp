@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.example.kb.config.BuildInfo;
 import org.example.kb.config.KbProperties;
 import org.example.kb.config.RuntimeStatus;
 import org.example.kb.config.RuntimeStatusService;
@@ -514,6 +515,11 @@ public class KbToolCatalog {
                     }
                     String text = documentText(detail.get(), neighborsByDefault);
                     Map<String, Object> structured = documentStructured(detail.get());
+                    String alignmentNote = lineRangeAlignment(structured, detail.get(), lines);
+                    if (alignmentNote != null) {
+                        text = text + "\n" + alignmentNote + "\n";
+                    }
+                    putIndexProvenance(structured);
                     if (hardBudget) {
                         // Clamp to the schema range before multiplying, then cut
                         // both payloads: a budget that only bounds textContent
@@ -859,6 +865,12 @@ public class KbToolCatalog {
                             online.rowsWithVerdict(), formatMillis(online.latencyP50Ms()),
                             formatMillis(online.latencyP95Ms()), stats.derbyRev(), stats.luceneGen(),
                             stats.indexedAt(), stats.sources().size()));
+                    text.append("Build: ").append(BuildInfo.commit())
+                            .append(" (dirty=").append(BuildInfo.dirty()).append(")\n");
+                    String corpusFingerprint = corpusFingerprint();
+                    if (corpusFingerprint != null) {
+                        text.append("Corpus fingerprint: ").append(corpusFingerprint).append('\n');
+                    }
                     for (StatsService.ProductMetrics product : online.byProduct()) {
                         text.append("Query metrics ").append(product.product())
                                 .append(": ").append(product.queries()).append(" queries")
@@ -920,6 +932,10 @@ public class KbToolCatalog {
                     structured.put("embedded_chunks", stats.embeddedVectors());
                     structured.put("sources", stats.sources().stream()
                             .map(source -> sourceMap(source, chunksBySource)).toList());
+                    structured.putAll(BuildInfo.asMap());
+                    if (corpusFingerprint != null) {
+                        structured.put("corpus_fingerprint", corpusFingerprint);
+                    }
                     return success(text.toString(), structured);
                 })
                 .build();
@@ -970,6 +986,11 @@ public class KbToolCatalog {
                     structured.put("reasons", status.reasons());
                     structured.put("next_step", status.nextStep());
                     structured.put("details", status.details());
+                    structured.putAll(BuildInfo.asMap());
+                    String corpusFingerprint = corpusFingerprint();
+                    if (corpusFingerprint != null) {
+                        structured.put("corpus_fingerprint", corpusFingerprint);
+                    }
                     return success(text.toString(), structured);
                 })
                 .build();
@@ -1346,6 +1367,7 @@ public class KbToolCatalog {
      * stats lookup is unavailable the search result stays valid without them.
      */
     private void putIndexProvenance(Map<String, Object> root) {
+        root.putAll(BuildInfo.asMap());
         try {
             StatsService.KbStats stats = statsService.stats();
             if (stats == null) {
@@ -1358,6 +1380,39 @@ public class KbToolCatalog {
         } catch (RuntimeException e) {
             // Provenance is informative; never fail a search because of it.
         }
+    }
+
+    private String corpusFingerprint() {
+        try {
+            return statsService.corpusFingerprint();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Marks a line-only read as exact or as a best-effort overlap. A stale
+     * citation must not look like an exact hit after a re-ingest.
+     */
+    private static String lineRangeAlignment(Map<String, Object> structured,
+            DocumentService.DocumentRead detail, Integer[] lines) {
+        if (lines == null || detail.focusChunk() == null) {
+            return null;
+        }
+        var focus = detail.focusChunk();
+        boolean exact = focus.lineStart() == lines[0] && focus.lineEnd() == lines[1];
+        structured.put("line_range_alignment", exact ? "exact" : "overlap");
+        structured.put("requested_lines", Map.of("start", lines[0], "end", lines[1]));
+        structured.put("resolved_lines",
+                Map.of("start", focus.lineStart(), "end", focus.lineEnd()));
+        if (exact) {
+            return null;
+        }
+        String note = "NOTE: requested lines L" + lines[0] + "-L" + lines[1]
+                + " did not match a chunk exactly; resolved to chunk " + focus.id()
+                + " at L" + focus.lineStart() + "-L" + focus.lineEnd() + ".";
+        structured.put("line_range_warning", note);
+        return note;
     }
 
     /**
@@ -1662,6 +1717,8 @@ public class KbToolCatalog {
         var document = detail.document();
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("doc_id", document.id());
+        root.put("doc_rev", document.rev());
+        putIfPresent(root, "content_hash", document.contentHash());
         root.put("title", document.title());
         root.put("uri", document.uri());
         putIfPresent(root, "product", document.product());
@@ -1702,6 +1759,7 @@ public class KbToolCatalog {
     private static Map<String, Object> chunkMap(org.example.kb.domain.ChunkRecord chunk) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("chunk_id", chunk.id());
+        putIfPresent(map, "chunk_hash", chunk.chunkHash());
         map.put("ordinal", chunk.ordinal());
         map.put("lines", Map.of("start", chunk.lineStart(), "end", chunk.lineEnd()));
         map.put("text", chunk.text());

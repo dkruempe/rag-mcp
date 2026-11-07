@@ -564,4 +564,22 @@ public class JdbcDocumentRepository implements DocumentRepository {
         Long value = jdbc.sql("SELECT COALESCE(MAX(rev), 0) FROM document").query(Long.class).single();
         return value == null ? 0 : value;
     }
+
+    @Override
+    public String corpusFingerprint() {
+        List<String> rows = jdbc.sql("SELECT id, content_hash FROM document ORDER BY id")
+                .query((rs, rowNum) -> rs.getLong("id") + ":"
+                        + (rs.getString("content_hash") == null ? "" : rs.getString("content_hash")))
+                .list();
+        try {
+            java.security.MessageDigest digest =
+                    java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(String.join("\n", rows).getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8));
+            return rows.size() + ":" + maxRev() + ":"
+                    + java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return null;
+        }
+    }
 }

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-06
 supersedes: []
 ---
 
@@ -148,7 +148,9 @@ Jeder Treffer beschreibt sich selbst; die Felder liegen im Lucene-Index und im M
 | `chunk_kind` | `prose`, `code`, `table` oder `list` (aus `chunk.kind`). |
 | `section_ordinal` | 0-basierter Ordinal der Sektion; `null`, wenn der Chunk zu keiner Sektion gehört. Zwei Treffer mit gleichem `doc_id` und gleicher `section_ordinal` sind Geschwister einer Sektion (z. B. Katalogzeile + Prosa-Erklärung), keine Duplikate. |
 | `snippets_are_excerpts` | Root-Feld `true`: `snippet` ist ein Ausschnitt des Chunk-Bodys, nie der Volltext. |
-| `index_generation`, `indexed_at` | `lucene_gen`/`updated_at` aus `kb_stats`; machen veraltete Chunk-IDs sichtbar. Rein informativ, kein Ersatz für `kb_health`. |
+| `index_generation`, `indexed_at` | `lucene_gen`/`updated_at` aus `kb_stats`; machen veraltete Chunk-IDs sichtbar. Rein informativ, kein Ersatz für `kb_health`. `lucene_gen` ist ein Wartungszähler, kein Korpus-Fingerprint. |
+| `build_sha`, `build_dirty`, `build_time`, `build_branch` | Build-Herkunft aus `git.properties`/Worktree-Marker (überschreibbar per `KB_BUILD_*`); im `kb_search`-Root, in `kb_get_document` und als `build`-Detail unter `/actuator/info`. |
+| `corpus_fingerprint` | `chunk_count:document_count:max_document_rev:` plus SHA-256 über sortierte `document.id:content_hash`; in `kb_stats`, `kb_health` und `doctor`. Ändert sich nur bei geändertem Dokument-/Chunk-Inhalt, nicht bei `lucene_gen`. |
 
 `chunk_kind` und `section_ordinal` werden beim Indexieren geschrieben: `IndexedChunk`
 trägt beide, `section_ordinal` stammt aus `section.ordinal` (Join in
@@ -172,7 +174,13 @@ Jeder Treffer enthält:
 
 `kb_get_document` löst den Zeilenbereich auf und akzeptiert dafür `chunk_id` (Feld `id`
 eines Treffers) oder `lines` (`L3583-L3583`); der Chunk wird auch dann gefunden, wenn er
-hinter dem Standard-Token-Budget liegt. Ohne Budget-Abbruch liefert es den
+hinter dem Standard-Token-Budget liegt. Ein Zeilenbereich ist **best effort**: Passt er
+nicht exakt auf einen Chunk, löst der Service per größter Überlappung auf und markiert
+das Ergebnis mit `line_range_alignment: "overlap"` plus `line_range_warning`. Für stabile
+Zitate über Re-Ingests hinweg ist `chunk_id` der exakte Weg; `lines` kann nach einem
+Re-Ingest auf einen anderen Chunk zeigen. `kb_get_document` liefert zusätzlich
+`doc_rev`, `content_hash`, `chunk_hash`, `index_generation` und `indexed_at`. Ohne
+Budget-Abbruch liefert es den
 **vollständigen Chunk-Text** und ist damit die Grundlage für Urteile über Parserqualität,
 Duplikate und Chunk-Inhalt; das `snippet` aus `kb_search` ist dafür zu kurz. Die Antwort
 weist `truncated` und `next_section_ordinal` aus, damit ein Teil-Dokument nicht als

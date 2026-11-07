@@ -32,6 +32,8 @@ ohne Enddatum.
 | [2026-11-05-answerability-strict.md](2026-11-05-answerability-strict.md) | Falsche `answerable=true`-Urteile per Exact-Entity-Gate senken | umgesetzt, Holdout/Shadow offen | FPR ≤ 5 % bei TPR ≥ 90 % auf Regressionsset; vier Sonden revalidiert |
 | [2026-11-05-answerability-gate.md](2026-11-05-answerability-gate.md) | Falsche `answerable=true`-Urteile senken | vorgeschlagen | FPR ≤ 10 % bei TPR ≥ 90 % auf frischem Holdout |
 | [2026-11-03-cobol-syntax-vector.md](2026-11-03-cobol-syntax-vector.md) | Vektordiagramme als SVG korrekt anzeigen (300-DPI-Fallback) | vorgeschlagen | SVG, alle Diagramme, Fixture-/SSIM-/IBM-Audit-Tests umgesetzt |
+| [2026-11-05-pdf-table-quality.md](2026-11-05-pdf-table-quality.md) | PDF-Tabellen als echte HTML-Tabellen mit korrekten Spalten | umgesetzt, Dev-Re-Ingest fertig, Deployment offen | HTML-Quote ≥ 90 %, 2-col-Verpasste ≤ 150, Gitter-Fehlpositive 0 |
+| [2026-11-06-evidence-provenance-and-table-verification.md](2026-11-06-evidence-provenance-and-table-verification.md) | Build-/Korpus-Provenienz, ehrliche Zitate, Tabellen messbar machen | P0/P1 umgesetzt, P2–P5 offen | Build+Fingerprint belegbar, Zitat-Overlap sichtbar, Tabellen-Baseline mit Labels |
 
 ## Backlog aus archivierten Plänen
 

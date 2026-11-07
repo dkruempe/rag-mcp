@@ -150,4 +150,14 @@ public interface DocumentRepository {
     long countByStatus(DocumentStatus status);
 
     long maxRev();
+
+    /**
+     * Content-derived corpus fingerprint: document count plus a SHA-256 over
+     * the ordered {@code id:content_hash} rows. Unlike {@code rev} or
+     * {@code lucene_gen}, this changes only when the ingested document content
+     * changes.
+     */
+    default String corpusFingerprint() {
+        return null;
+    }
 }

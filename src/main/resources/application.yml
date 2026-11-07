@@ -362,6 +362,11 @@ management:
   endpoint:
     health:
       show-details: always
+  info:
+    git:
+      # BuildInfoContributor exposes git/build provenance, including the
+      # worktree dirty flag; the default contributor only sees git.properties.
+      enabled: false
 
 logging:
   level:

@@ -47,6 +47,14 @@ public class StatsService {
         this.embeddings = embeddings;
     }
 
+    /** Content-derived fingerprint for provenance; null when unavailable. */
+    public String corpusFingerprint() {
+        String documentsFingerprint = documents.corpusFingerprint();
+        return documentsFingerprint == null
+                ? null
+                : chunks.countActive() + ":" + documentsFingerprint;
+    }
+
     public KbStats stats() {
         IndexState state = indexState.load();
         long indexedChunks;

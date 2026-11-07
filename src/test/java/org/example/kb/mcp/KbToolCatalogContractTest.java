@@ -95,6 +95,7 @@ class KbToolCatalogContractTest {
 
         when(statsService.stats()).thenReturn(new StatsService.KbStats(
                 1, 1, 1, 0, 0, Instant.EPOCH, Instant.EPOCH, 0, 0, "none", false, List.of()));
+        when(statsService.corpusFingerprint()).thenReturn("test-fingerprint");
 
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
                 RuntimeStatus.Status.READY, List.of(), "none", Map.of("derby", "ok")));
@@ -900,7 +901,7 @@ class KbToolCatalogContractTest {
     @Test
     void getDocumentResolvesLineRangeWhenChunkIdIsUnknown() {
         when(documentService.readForTool(eq(42L), any(), eq(null), eq(42), eq(58), anyInt(), eq(true)))
-                .thenReturn(java.util.Optional.of(documentRead(false, null)));
+                .thenReturn(java.util.Optional.of(focusedRead(101L, false, null)));
 
         McpSchema.CallToolResult result = call("kb_get_document",
                 Map.of("doc_id", 42, "lines", "L42-L58"));
@@ -909,6 +910,38 @@ class KbToolCatalogContractTest {
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsEntry("truncated", false);
         assertThat(structured).containsEntry("next_section_ordinal", null);
+        assertThat(structured).containsEntry("line_range_alignment", "exact")
+                .containsEntry("doc_rev", 1L)
+                .containsEntry("content_hash", "hash")
+                .containsEntry("index_generation", 0L);
+        assertThat(asMap(structured.get("resolved_lines")))
+                .containsEntry("start", 42)
+                .containsEntry("end", 58);
+        Map<String, Object> chunk = asMap(((List<?>) asMap(
+                ((List<?>) structured.get("sections")).get(0)).get("chunks")).get(0));
+        assertThat(chunk).containsEntry("chunk_hash", "chunk-hash");
+    }
+
+    @Test
+    void getDocumentFlagsAStaleLineRangeAsOverlap() {
+        when(documentService.readForTool(eq(42L), any(), eq(null), eq(40), eq(50),
+                anyInt(), eq(true)))
+                .thenReturn(java.util.Optional.of(focusedRead(101L, false, null)));
+
+        McpSchema.CallToolResult result = call("kb_get_document",
+                Map.of("doc_id", 42, "lines", "L40-L50"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("line_range_alignment", "overlap")
+                .containsEntry("requested_lines", Map.of("start", 40, "end", 50))
+                .containsEntry("resolved_lines", Map.of("start", 42, "end", 58));
+        assertThat((String) structured.get("line_range_warning"))
+                .contains("did not match a chunk exactly")
+                .contains("chunk 101")
+                .contains("L42-L58");
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("did not match a chunk exactly");
     }
 
     @Test
@@ -1096,7 +1129,8 @@ class KbToolCatalogContractTest {
                 .contains("coverage 1.0")
                 .contains("63569 stale rows")
                 .doesNotContain("34746/34791 coverage");
-        Map<String, Object> details = asMap(structured(result).get("details"));
+        Map<String, Object> structured = structured(result);
+        Map<String, Object> details = asMap(structured.get("details"));
         assertThat(details)
                 .containsEntry("embedded_vectors", 34746L)
                 .containsEntry("covered_chunks", 34791L)
@@ -1105,6 +1139,8 @@ class KbToolCatalogContractTest {
                 // Deprecated aliases.
                 .containsEntry("embedded_chunks", 34746L)
                 .containsEntry("embedded_coverage", 34791L);
+        assertThat((String) structured.get("build_sha")).isNotBlank();
+        assertThat(structured).containsEntry("corpus_fingerprint", "test-fingerprint");
     }
 
     @Test
@@ -1221,7 +1257,10 @@ class KbToolCatalogContractTest {
                 .containsEntry("latency_p95_ms", 42)
                 .containsEntry("rows_with_verdict", 30L)
                 // Deprecated alias for one release.
-                .containsEntry("embedded_chunks", 34_746L);
+                .containsEntry("embedded_chunks", 34_746L)
+                .containsEntry("corpus_fingerprint", "test-fingerprint");
+        assertThat((String) structured.get("build_sha")).isNotBlank();
+        assertThat(structured).containsKey("build_dirty");
         assertThat((List<?>) structured.get("query_metrics_by_product")).hasSize(2);
 
         Map<String, Map<String, Object>> byName = sources(structured).stream()
