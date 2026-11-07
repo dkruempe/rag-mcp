@@ -222,7 +222,7 @@ public class EvalRunner {
                         rank,
                         result.hits().stream()
                                 .map(hit -> new HitLine(hit.docId(), hit.title(), hit.headingPath(),
-                                        hit.score()))
+                                        hit.chunkKind(), hit.score()))
                                 .toList()));
             }
 
@@ -514,13 +514,15 @@ public class EvalRunner {
             out.append("- Expected: ").append(diagnostic.expected()).append('\n');
             out.append("- Rank: ").append(diagnostic.rank() > 0 ? diagnostic.rank() : "MISS")
                     .append("\n\n");
-            out.append("| # | doc | title | heading | score |\n|---|---|---|---|---|\n");
+            out.append("| # | doc | title | heading | kind | score |\n"
+                    + "|---|---|---|---|---|---|\n");
             int position = 1;
             for (HitLine hit : diagnostic.hits()) {
                 out.append("| ").append(position++)
                         .append(" | ").append(hit.docId())
                         .append(" | ").append(escape(hit.title()))
                         .append(" | ").append(escape(hit.heading()))
+                        .append(" | ").append(escape(hit.chunkKind()))
                         .append(" | ").append(String.format(java.util.Locale.ROOT, "%.4f", hit.score()))
                         .append(" |\n");
             }
@@ -540,7 +542,8 @@ public class EvalRunner {
             int rank, List<HitLine> hits) {
     }
 
-    private record HitLine(long docId, String title, String heading, double score) {
+    private record HitLine(long docId, String title, String heading, String chunkKind,
+            double score) {
     }
 
     private Path outputDir() {

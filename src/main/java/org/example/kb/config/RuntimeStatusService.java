@@ -160,6 +160,13 @@ public class RuntimeStatusService {
         details.put("derby", "up");
         details.put("documents", documentCount);
         details.put("chunks", dbChunks);
+        Map<org.example.kb.domain.ChunkKind, Long> chunksByKind = chunks.countByKind();
+        if (chunksByKind != null && !chunksByKind.isEmpty()) {
+            Map<String, Long> byKind = new LinkedHashMap<>();
+            chunksByKind.forEach((kind, count) ->
+                    byKind.put(kind.name().toLowerCase(java.util.Locale.ROOT), count));
+            details.put("chunks_by_kind", byKind);
+        }
         details.put("indexed_chunks", luceneChunks);
         details.put("lucene_segments", segments);
         details.put("lucene_gen", state.luceneGen());

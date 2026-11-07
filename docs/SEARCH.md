@@ -176,9 +176,10 @@ Jeder Treffer enthält:
 eines Treffers) oder `lines` (`L3583-L3583`); der Chunk wird auch dann gefunden, wenn er
 hinter dem Standard-Token-Budget liegt. Ein Zeilenbereich ist **best effort**: Passt er
 nicht exakt auf einen Chunk, löst der Service per größter Überlappung auf und markiert
-das Ergebnis mit `line_range_alignment: "overlap"` plus `line_range_warning`. Für stabile
-Zitate über Re-Ingests hinweg ist `chunk_id` der exakte Weg; `lines` kann nach einem
-Re-Ingest auf einen anderen Chunk zeigen. `kb_get_document` liefert zusätzlich
+das Ergebnis mit `line_range_alignment: "overlap"`, `unaligned_range: true`,
+`resolved_citation` und `line_range_warning`. Für stabile Zitate über Re-Ingests hinweg
+ist `chunk_id` der exakte Weg; `lines` kann nach einem Re-Ingest auf einen anderen
+Chunk zeigen. `kb_get_document` liefert zusätzlich
 `doc_rev`, `content_hash`, `chunk_hash`, `index_generation` und `indexed_at`. Ohne
 Budget-Abbruch liefert es den
 **vollständigen Chunk-Text** und ist damit die Grundlage für Urteile über Parserqualität,

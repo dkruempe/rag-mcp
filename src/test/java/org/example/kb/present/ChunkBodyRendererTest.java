@@ -123,6 +123,53 @@ class ChunkBodyRendererTest {
     }
 
     @Test
+    void fallsBackForSingleCharacterMarkdownGrid() {
+        StringBuilder table = new StringBuilder("|");
+        for (int column = 0; column < 12; column++) {
+            table.append(" ").append((char) ('a' + column)).append(" |");
+        }
+        table.append("\n|");
+        for (int column = 0; column < 12; column++) {
+            table.append(" --- |");
+        }
+        table.append("\n|");
+        for (int column = 0; column < 12; column++) {
+            table.append(" ").append((char) ('a' + column)).append(" |");
+        }
+
+        String html = ChunkBodyRenderer.render(table.toString(), ChunkKind.TABLE);
+
+        assertThat(html).startsWith("<pre class=\"table-block\">");
+        assertThat(html).doesNotContain("data-table");
+    }
+
+    @Test
+    void keepsWideFeatureMatrixWithLabelColumnAsTable() {
+        StringBuilder table = new StringBuilder("| Type |");
+        for (int column = 0; column < 11; column++) {
+            table.append(" h").append(column).append(" |");
+        }
+        table.append("\n| --- |");
+        for (int column = 0; column < 11; column++) {
+            table.append(" --- |");
+        }
+        table.append("\n| CHAR |");
+        for (int column = 0; column < 11; column++) {
+            table.append(" Y |");
+        }
+        table.append("\n| VARCHAR |");
+        for (int column = 0; column < 11; column++) {
+            table.append(" - |");
+        }
+
+        String html = ChunkBodyRenderer.render(table.toString(), ChunkKind.TABLE);
+
+        assertThat(html).contains("<table class=\"data-table\">");
+        assertThat(html).contains("<td>CHAR</td>");
+        assertThat(html).doesNotContain("table-block");
+    }
+
+    @Test
     void fallsBackForSingleCharacterGrid() {
         String text = "a  b  c  d  e  f  g  h  i  j  k  l\n"
                 + "m  n  o  p  q  r  s  t  u  v  w  x";

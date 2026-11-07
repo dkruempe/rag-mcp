@@ -113,8 +113,8 @@ Alle Exit-Kriterien sind auf dem IBM-Korpus erfüllt:
 
 | Kriterium | Ziel | Ergebnis |
 |---|---|---|
-| HTML-Tabellenquote | ≥ 90 % | **3 904 / 3 904 = 100 %** |
-| `<pre>`-Fallback | ≤ 10 % | **0** |
+| HTML-Tabellenquote | ≥ 90 % | **3 895 / 3 904 = 99,8 %** |
+| `<pre>`-Fallback | ≤ 10 % | **9** (Zeichenraster/EBCDIC) |
 | Verpasste Zweispalten-Läufe | ≤ 150 | **82** |
 | `EMPTY_CELL_SHIFT` / `UNEVEN_ROWS` | 0 | **0 / 0** |
 | Falsch positive Gitter als Datentabelle | 0 | **0** (Gitter- und Bullet-Guards) |
@@ -150,6 +150,7 @@ Coverage 1.0, keine verwaisten Embeddings). Produktion/Deployment offen.
 | 2026-11-05 | P1 | Renderer-Guards | 2 757 | 95 | 507 |
 | 2026-11-06 | P2 | Zweispalten-Erkennung | 3 326 | 129 | 283 |
 | 2026-11-06 | P3 | Markdown-Zellen + Merge-Härtung | 3 904 | 0 | 82 |
+| 2026-11-07 | P4 | Markdown-Gitter-Guard | 3 895 | 9 | 82 |
 
 Die 2-col-Zahl ab P3 nutzt die geschärfte Index-/TOC-Abgrenzung; P0–P2 wurden
 mit der älteren Zählung gemessen. Die HTML-/Fallback-Zahlen sind über alle

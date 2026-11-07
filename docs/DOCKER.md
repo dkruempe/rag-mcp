@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-07
 supersedes: []
 ---
 
@@ -25,9 +25,20 @@ dieses Dokument beschreibt nur die Verpackung.
 ## Image bauen
 
 ```bash
-docker build -t kb:local .
+SHA="$(git rev-parse --short HEAD)"
+DIRTY="$([ -n "$(git status --porcelain)" ] && echo true || echo false)"
+docker build -t kb:local \
+  --build-arg KB_BUILD_SHA="$SHA" \
+  --build-arg KB_BUILD_DIRTY="$DIRTY" \
+  --build-arg KB_BUILD_BRANCH="$(git branch --show-current)" \
+  --build-arg KB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" .
 docker image inspect kb:local --format '{{.Size}}'
 ```
+
+Der Docker-Build-Kontext enthält kein `.git`; ohne diese Build-Args melden
+`/actuator/info`, `kb_health` und `kb_stats` bewusst `build_sha=unknown` und
+`build_dirty=true`, damit `scripts/deploy-check.sh` den Build nicht als sauber
+durchlässt. Das Maven-Plugin ist nur für lokale/CI-Builds mit `.git` zuständig.
 
 Der Build läuft zweistufig: `maven:3.9-eclipse-temurin-21` baut `target/kb.jar`,
 `eclipse-temurin:21-jre` liefert die Laufzeit. Tests laufen im Docker-Build **nicht**

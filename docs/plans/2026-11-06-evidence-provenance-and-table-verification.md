@@ -102,7 +102,9 @@ Steuerungsgröße.
 - **P0 umgesetzt:** `git-commit-id-maven-plugin` schreibt `git.properties`,
   `maven-antrun-plugin` schreibt zusätzlich den Worktree-HEAD und den
   `git status --porcelain`-Status nach `git-commit.txt`/`git-dirty.txt`.
-  `BuildInfo` (mit `KB_BUILD_*`-Overrides) liefert SHA/Dirty/Zeit/Branch.
+  `BuildInfo` (mit `KB_BUILD_*`-Overrides) liefert SHA/Dirty/Zeit/Branch;
+  stderr landet in `target/*.err`, nicht im Feld. Ungültige Werte werden zu
+  `unknown` normalisiert, statt eine Git-Fehlermeldung als SHA auszugeben.
   `corpus_fingerprint` ist `chunk_count:document_count:max_document_rev:sha256`
   und in `kb_stats`, `kb_health` und `doctor` sichtbar.
   `scripts/deploy-check.sh` vergleicht beide Homes und bricht bei dirty Build
@@ -110,12 +112,32 @@ Steuerungsgröße.
   Skript verweigert deshalb korrekt ein Deployment, bis committet oder bewusst
   mit `KB_BUILD_*` gearbeitet wird.
 - **P1 umgesetzt:** `kb_get_document` liefert `line_range_alignment`
-  (`exact`/`overlap`), `line_range_warning`, `doc_rev`, `content_hash`,
+  (`exact`/`overlap`), `unaligned_range`, `resolved_citation`,
+  `resolved_chunk_id`, `line_range_warning`, `doc_rev`, `content_hash`,
   `chunk_hash`, `index_generation` und `indexed_at`. `chunk_id` ist in Doku und
   Tool-Beschreibung der exakte Anker; `lines` bleibt best effort.
   Tests: `KbToolCatalogContractTest`, `JdbcDocumentRepositoryTest`,
   `BuildInfoTest`.
-- **P2–P5 offen.**
+- **P2 Extraktion/Präsentation umgesetzt:** `kb_stats`/`kb_health` liefern
+  `chunks_by_kind`; `TableQualityMeasurementTest` prüft 40 positive und 9
+  negative Seiten aus `src/test/resources/table-eval/labels.yaml` (Extraktion,
+  Mindestzeilen/-spalten, HTML vs. `<pre>`). Aktuell 40/40 positiv, 0/9
+  Fehlpositive. Die 25–40 tabellenspezifischen Retrieval-Queries fehlen noch.
+- **P4 teilweise:** Der Markdown-Tabellenpfad durchläuft jetzt den
+  Zeichenraster-Guard; 9 Gitter/EBCDIC-Blöcke fallen bewusst auf `<pre>`
+  zurück, 3 895 von 3 904 Tabellen bleiben HTML. Feature-Matrizen mit
+  Label-Spalte bleiben Tabellen. Die restlichen 2-Spalten-Läufe sind offen.
+- **P3 Baseline gemessen:** `scripts/table-retrieval-audit.sh` wertet die
+  7 `category: table`-Fragen aus. Ergebnis: nur **2/7** erreichen in Top-10
+  einen `TABLE`-Chunk (Rang 7 bzw. 4); 5/7 nicht. Das bestätigt eine
+  Retrieval-Lücke, ist aber als Grundlage für einen Boost noch zu klein. Nächster
+  Schritt: 25–40 tabellenspezifische Queries, dann Filter/Boost entscheiden.
+- **P5 Scorecard entworfen:** Gewichte und harte Gates stehen unten; die
+  Automatisierung in `eval-gate.sh` fehlt noch.
+- **Dev-Re-Ingest 2026-11-07:** Full-Rescan exit 0 (10m42s, 205 Kandidaten,
+  0 failed); danach `doctor` READY, 38 100 Chunks und 3 891 PDF-Tabellen mit
+  `<table>`-Präsentation. Der DISP-Chunk bleibt `PROSE`: bekannte
+  Zweispalten-Lesereihenfolge, kein Tabellenfall.
 
 ## Zielbild
 
@@ -244,6 +266,22 @@ demselben Korpus; keine Regression bei bereits grünen Labels.
 
 **Exit:** Eine Wiederholung der Bewertung nennt SHA, Fingerprint, n, CI und
 Gate-Status; die Note ist reproduzierbar.
+
+## Scorecard (P5)
+
+| Dimension | Gewicht | Gate |
+|---|---:|---|
+| Trefferqualität (IBM/Spring/Chunking) | 25 % | keine Regression > 0,02 gegenüber Baseline |
+| Zitatstabilität | 20 % | gespeicherte `chunk_id` exakt; `lines`-Overlap sichtbar |
+| Tabellen-Extraktion | 15 % | 40/40 Labels, 0 Fehlpositive |
+| Tabellen-Präsentation | 10 % | 0 Zeilenbreiten-Fehler, 0 Gitter als HTML |
+| Tabellen-Retrieval | 10 % | Recall@10 ≥ 0,80 nach Baseline |
+| Answerability | 10 % | FPR ≤ 10 %, TPR ≥ 90 % |
+| Latenz | 5 % | p95 nicht schlechter als Baseline |
+| Provenienz/Betrieb | 5 % | Build-SHA + Fingerprint, Deployment nicht dirty |
+
+Die Note ist nur die gewichtete Summe der Gate-Erfüllung; ohne `n`, CI und
+Fingerprint wird keine Note vergeben.
 
 ## Reihenfolge und Aufwand
 

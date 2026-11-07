@@ -848,8 +848,8 @@ headerlosen Tabellen auf `<pre class="table-block">` zurück.
 | Metrik | vorher | nachher |
 |---|---:|---:|
 | `TABLE`-Blöcke | 2 852 | 3 904 |
-| davon HTML-Tabelle | 1 340 | 3 904 (100 %) |
-| `<pre>`-Fallback | 1 512 | 0 |
+| davon HTML-Tabelle | 1 340 | 3 895 (99,8 %) |
+| `<pre>`-Fallback | 1 512 | 9 (Zeichenraster) |
 | verpasste Zweispalten-Läufe | 507 | 82 |
 | `EMPTY_CELL_SHIFT` / `UNEVEN_ROWS` | 21 / 77 | 0 / 0 |
 

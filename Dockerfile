@@ -16,6 +16,12 @@ FROM eclipse-temurin:21-jre
 
 ARG KB_UID=10001
 ARG KB_GID=10001
+# The build context does not contain .git. CI must pass these build args so
+# /actuator/info, kb_health and kb_stats can name the deployed commit.
+ARG KB_BUILD_SHA=unknown
+ARG KB_BUILD_DIRTY=unknown
+ARG KB_BUILD_BRANCH=unknown
+ARG KB_BUILD_TIME=unknown
 
 # The Temurin JRE image has no curl/wget; install curl for the healthcheck.
 RUN apt-get update \
@@ -33,6 +39,10 @@ RUN chmod 0755 /usr/local/bin/kb-entrypoint
 
 ENV KB_HOME=/data \
     KB_MODE=serve \
+    KB_BUILD_SHA="${KB_BUILD_SHA}" \
+    KB_BUILD_DIRTY="${KB_BUILD_DIRTY}" \
+    KB_BUILD_BRANCH="${KB_BUILD_BRANCH}" \
+    KB_BUILD_TIME="${KB_BUILD_TIME}" \
     JAVA_OPTS="-Xms512m -Xmx3g -XX:+UseG1GC"
 
 USER kb:kb

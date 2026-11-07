@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 /**
  * Build identity for provenance. The Maven build writes {@code git.properties}
@@ -19,35 +20,57 @@ public final class BuildInfo {
     private static final Properties GIT = load();
     private static final String WORKTREE_COMMIT = loadText("/git-commit.txt");
     private static final String WORKTREE_DIRTY = loadText("/git-dirty.txt");
+    private static final String BUILD_TIME = loadText("/build-time.txt");
+    private static final Pattern COMMIT_SHA = Pattern.compile("[0-9a-fA-F]{7,40}");
 
     private BuildInfo() {
     }
 
     public static String commit() {
-        String value = first(env("KB_BUILD_SHA"), WORKTREE_COMMIT,
-                GIT.getProperty("git.commit.id.abbrev"), GIT.getProperty("git.commit.id"));
-        return value == null || value.isBlank() ? "unknown" : value;
+        for (String value : new String[] {env("KB_BUILD_SHA"), WORKTREE_COMMIT,
+                GIT.getProperty("git.commit.id.abbrev"), GIT.getProperty("git.commit.id")}) {
+            if (value != null && COMMIT_SHA.matcher(value.strip()).matches()) {
+                return value.strip();
+            }
+        }
+        return "unknown";
     }
 
     public static boolean dirty() {
         String env = env("KB_BUILD_DIRTY");
         if (env != null && !env.isBlank()) {
-            return "true".equalsIgnoreCase(env);
+            if ("true".equalsIgnoreCase(env)) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(env)) {
+                return false;
+            }
+            // An unset/unknown Docker build arg must fail closed, not look clean.
+            return true;
         }
         if (WORKTREE_DIRTY != null) {
-            return !WORKTREE_DIRTY.isBlank();
+            String value = WORKTREE_DIRTY.strip();
+            if (value.isEmpty() || value.startsWith("fatal:") || value.startsWith("git:")) {
+                return false;
+            }
+            return true;
         }
         return "true".equalsIgnoreCase(GIT.getProperty("git.dirty"));
     }
 
     public static String builtAt() {
-        String value = first(env("KB_BUILD_TIME"), GIT.getProperty("git.build.time"));
+        String value = first(env("KB_BUILD_TIME"), BUILD_TIME,
+                GIT.getProperty("git.build.time"));
         return value == null || value.isBlank() ? "unknown" : value;
     }
 
     public static String branch() {
         String value = first(env("KB_BUILD_BRANCH"), GIT.getProperty("git.branch"));
-        return value == null || value.isBlank() ? "unknown" : value;
+        if (value == null || value.isBlank()
+                || value.startsWith("fatal:") || value.startsWith("git:")) {
+            return "unknown";
+        }
+        return value;
     }
 
     public static Map<String, Object> asMap() {

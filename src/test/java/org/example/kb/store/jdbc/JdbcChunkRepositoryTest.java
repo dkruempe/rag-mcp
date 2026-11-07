@@ -109,6 +109,20 @@ class JdbcChunkRepositoryTest {
     }
 
     @Test
+    void countsActiveChunksByKind() {
+        chunks.insert(chunk(1, null, null));
+        chunks.insert(new ChunkRecord(0L, docId, sectionId, 2, "table", 1,
+                "hash-table", ChunkKind.TABLE, 20, 22));
+        chunks.insert(new ChunkRecord(0L, docId, sectionId, 3, "code", 1,
+                "hash-code", ChunkKind.CODE, 30, 32));
+
+        assertThat(chunks.countByKind())
+                .containsEntry(ChunkKind.PROSE, 1L)
+                .containsEntry(ChunkKind.TABLE, 1L)
+                .containsEntry(ChunkKind.CODE, 1L);
+    }
+
+    @Test
     void persistsAndReadsSourceLineRangesAndPresentation() {
         String html = "<pre class=\"source-code\">x</pre>";
         long withPresentation = chunks.insert(new ChunkRecord(0L, docId, sectionId, 1,
