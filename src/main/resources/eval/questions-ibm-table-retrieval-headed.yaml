@@ -1,0 +1,256 @@
+version: 1
+questions:
+- id: table-retrieval-01
+  question: Which table entry or value is listed for INTERCOM under Transactions in CICS?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Transactions in CICS
+  must_contain_terms:
+  - INTERCOM
+- id: table-retrieval-02
+  question: Which table entry or value is listed for Adapter under 3.4.1 Service flows?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 3.4.1 Service flows
+  must_contain_terms:
+  - Adapter
+- id: table-retrieval-03
+  question: Which table entry or value is listed for Chemical under 1.10.2 CICS and world commerce?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: 1.10.2 CICS and world commerce
+  must_contain_terms:
+  - Chemical
+- id: table-retrieval-04
+  question: Which table entry or value is listed for Arithmetic operator under Chapter 1. Characters?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: Chapter 1. Characters
+  must_contain_terms:
+  - Arithmetic operator
+- id: table-retrieval-05
+  question: 'Which table entry or value is listed for INDEXED3 under Example: FILE-CONTROL entries?'
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: 'Example: FILE-CONTROL entries'
+  must_contain_terms:
+  - INDEXED3
+- id: table-retrieval-06
+  question: Which table entry or value is listed for EXEC CICS SPI under How you can define CICS resources?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: How you can define CICS resources
+  must_contain_terms:
+  - EXEC CICS SPI
+- id: table-retrieval-07
+  question: Which table entry or value is listed for database under Chapter 1. Administrative APIs?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_api_guide_115.pdf
+  heading_contains: Chapter 1. Administrative APIs
+  must_contain_terms:
+  - database
+- id: table-retrieval-08
+  question: Which table entry or value is listed for ADMIN_CMD under ADMIN_CMD - run administrative commands?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: ADMIN_CMD - run administrative commands
+  must_contain_terms:
+  - ADMIN_CMD
+- id: table-retrieval-09
+  question: Which table entry or value is listed for DB2BQTIME under Command line processor features?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_commands_115.pdf
+  heading_contains: Command line processor features
+  must_contain_terms:
+  - DB2BQTIME
+- id: table-retrieval-10
+  question: Which table entry or value is listed for SQLF_KTN_CPUSPEED under Configuration parameters summary?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_config_param_115.pdf
+  heading_contains: Configuration parameters summary
+  must_contain_terms:
+  - SQLF_KTN_CPUSPEED
+- id: table-retrieval-11
+  question: Which table entry or value is listed for TCP under Pacemaker (Linux)?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: Pacemaker (Linux)
+  must_contain_terms:
+  - TCP
+- id: table-retrieval-12
+  question: Which table entry or value is listed for READCFG under Governor log files?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: Governor log files
+  must_contain_terms:
+  - READCFG
+- id: table-retrieval-13
+  question: Which table entry or value is listed for Read under File permission requirements for the instance and database
+    directories?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sec_guide_115.pdf
+  heading_contains: File permission requirements for the instance and database directories
+  must_contain_terms:
+  - Read
+- id: table-retrieval-14
+  question: Which table entry or value is listed for LIMIT under Collection methods (PL/SQL)?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_procedural_lang_115.pdf
+  heading_contains: Collection methods (PL/SQL)
+  must_contain_terms:
+  - LIMIT
+- id: table-retrieval-15
+  question: Which table entry or value is listed for ampersand under Characters?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: Characters
+  must_contain_terms:
+  - ampersand
+- id: table-retrieval-16
+  question: Which table entry or value is listed for X'C5' under Subcomponent identifiers in Db2 messages and codes?
+  category: table
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Subcomponent identifiers in Db2 messages and codes
+  must_contain_terms:
+  - X'C5'
+- id: table-retrieval-17
+  question: Which table entry or value is listed for DFHIR000 under Cross-system multiregion operation (XCF/MRO)?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: intercommunication_pdf.pdf
+  heading_contains: Cross-system multiregion operation (XCF/MRO)
+  must_contain_terms:
+  - DFHIR000
+- id: table-retrieval-18
+  question: Which table entry or value is listed for DL/I under Comparison charts?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: performance_pdf.pdf
+  heading_contains: Comparison charts
+  must_contain_terms:
+  - DL/I
+- id: table-retrieval-19
+  question: Which table entry or value is listed for STRINGS under FILE attributes?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: FILE attributes
+  must_contain_terms:
+  - STRINGS
+- id: table-retrieval-20
+  question: Which table entry or value is listed for FORCE under The CICS segment?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: The CICS segment
+  must_contain_terms:
+  - FORCE
+- id: table-retrieval-21
+  question: Which table entry or value is listed for AES Master Key under 1.6 ICSF?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: 1.6 ICSF
+  must_contain_terms:
+  - AES Master Key
+- id: table-retrieval-22
+  question: Which table entry or value is listed for RESTFS under 4.6 z/OS HFS root?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 4.6 z/OS HFS root
+  must_contain_terms:
+  - RESTFS
+- id: table-retrieval-23
+  question: Which table entry or value is listed for Unit 3 under 2.2 Early system design?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: 2.2 Early system design
+  must_contain_terms:
+  - Unit 3
+- id: table-retrieval-24
+  question: Which table entry or value is listed for SC31-8134 under Where to find more information?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_program_management_advanced.pdf
+  heading_contains: Where to find more information
+  must_contain_terms:
+  - SC31-8134
+- id: table-retrieval-25
+  question: Which table entry or value is listed for Manage a platform under Chapter 3. Cloud-enabling CICS Transaction Server
+    for z/OS?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Chapter 3. Cloud-enabling CICS Transaction Server for z/OS
+  must_contain_terms:
+  - Manage a platform
+- id: table-retrieval-26
+  question: Which table entry or value is listed for Long lived transactions under 3.6.2 Batch integration?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 3.6.2 Batch integration
+  must_contain_terms:
+  - Long lived transactions
+- id: table-retrieval-27
+  question: Which table entry or value is listed for CREATE under 2.2.1 Resource definition options?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: 2.2.1 Resource definition options
+  must_contain_terms:
+  - CREATE
+- id: table-retrieval-28
+  question: Which table entry or value is listed for RECORDING MODE under FILE SECTION entries?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: FILE SECTION entries
+  must_contain_terms:
+  - RECORDING MODE

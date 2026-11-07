@@ -253,7 +253,8 @@ class EvalRunnerTest {
         assertThat(Files.readString(diagnostics))
                 .contains("# KB retrieval diagnostics")
                 .contains("Locking Manual > LOCK TABLE")
-                .contains("| # | doc | title | heading | kind | score |");
+                .contains("| # | doc | title | heading | kind | score |")
+                .contains("Term hit anywhere in top-k:");
     }
 
     @Test

@@ -45,6 +45,9 @@ for section in re.split(r'\n## ', text):
     if not match:
         continue
     question = match.group(1)
+    rank_match = re.search(r'^- Rank: (\d+|MISS)$', section, re.MULTILINE)
+    section_rank = 0 if not rank_match or rank_match.group(1) == 'MISS' else int(rank_match.group(1))
+    term_hit = bool(re.search(r'^- Term hit anywhere in top-k: true$', section, re.MULTILINE))
     hits = [line for line in section.splitlines()
             if line.startswith('| ') and re.match(r'\|\s*\d+\s*\|', line)]
     table_rank = None
@@ -53,16 +56,23 @@ for section in re.split(r'\n## ', text):
         if len(cells) >= 6 and cells[4].lower() == 'table':
             table_rank = rank
             break
-    rows.append((question, table_rank, len(hits)))
+    rows.append((question, section_rank, term_hit, table_rank, len(hits)))
 
 with open(out, 'w', encoding='utf-8') as report:
     report.write('# Table-evidence baseline\n\n')
     report.write(f'- Questions: {len(rows)}\n')
-    report.write(f'- TABLE hit in top-{topk}: {sum(1 for _, r, _ in rows if r)}\n\n')
-    report.write('| Question | First TABLE rank | Hits |\n|---|---:|---:|\n')
-    for question, rank, count in rows:
-        report.write(f'| {question} | {rank if rank else "none"} | {count} |\n')
-print(f"table-retrieval: {sum(1 for _, r, _ in rows if r)}/{len(rows)} table questions hit a TABLE chunk in top-{topk}")
+    report.write(f'- Section hit in top-{topk}: {sum(1 for _, s, _, _, _ in rows if s)}\n')
+    report.write(f'- Term hit anywhere in top-{topk}: {sum(1 for _, _, t, _, _ in rows if t)}\n')
+    report.write(f'- TABLE chunk hit in top-{topk}: {sum(1 for _, _, _, r, _ in rows if r)}\n\n')
+    report.write('| Question | Section rank | Term hit | TABLE rank | Hits |\n')
+    report.write('|---|---:|---|---:|---:|\n')
+    for question, section_rank, term_hit, table_rank, count in rows:
+        report.write(f'| {question} | {section_rank or "none"} | '
+                     f'{"yes" if term_hit else "no"} | '
+                     f'{table_rank if table_rank else "none"} | {count} |\n')
+print(f"table-retrieval: section={sum(1 for _, s, _, _, _ in rows if s)}/{len(rows)} "
+      f"term={sum(1 for _, _, t, _, _ in rows if t)}/{len(rows)} "
+      f"table={sum(1 for _, _, _, r, _ in rows if r)}/{len(rows)}")
 PY
 
 echo "table-retrieval: report $OUT/retrieval.md"

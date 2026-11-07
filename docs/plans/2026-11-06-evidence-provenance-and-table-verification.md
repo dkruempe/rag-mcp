@@ -127,11 +127,20 @@ Steuerungsgröße.
   Zeichenraster-Guard; 9 Gitter/EBCDIC-Blöcke fallen bewusst auf `<pre>`
   zurück, 3 895 von 3 904 Tabellen bleiben HTML. Feature-Matrizen mit
   Label-Spalte bleiben Tabellen. Die restlichen 2-Spalten-Läufe sind offen.
-- **P3 Baseline gemessen:** `scripts/table-retrieval-audit.sh` wertet die
-  7 `category: table`-Fragen aus. Ergebnis: nur **2/7** erreichen in Top-10
-  einen `TABLE`-Chunk (Rang 7 bzw. 4); 5/7 nicht. Das bestätigt eine
-  Retrieval-Lücke, ist aber als Grundlage für einen Boost noch zu klein. Nächster
-  Schritt: 25–40 tabellenspezifische Queries, dann Filter/Boost entscheiden.
+- **P3 Baseline gemessen:** `scripts/table-retrieval-audit.sh` wertet
+  `questions-ibm-table-retrieval.yaml` (28 Fragen) in zwei Varianten aus:
+
+  | Variante | Section@10 | Term@10 | TABLE@10 |
+  |---|---:|---:|---:|
+  | headed (Frage nennt Heading) | 28/28 | 26/28 | 20/28 |
+  | blind (Frage ohne Heading) | 10/28 | 19/28 | 9/28 |
+
+  Die alte 7er-Chunking-Probe (2/7) war zu pessimistisch, weil mehrere Fragen
+  in Prosa beantwortbar sind. `TABLE@10` allein unterschätzt den Nutzen, weil
+  der Tabelleninhalt auch als Prosa-Chunk im Top-10 liegen kann; `Section@10`
+  allein überschätzt ihn, wenn die Frage das Heading nennt. Deshalb bleiben
+  alle drei Kennzahlen nebeneinander. Nächster Schritt: kuratierte Blindfragen
+  erweitern, dann Filter/Boost messen.
 - **P5 Scorecard entworfen:** Gewichte und harte Gates stehen unten; die
   Automatisierung in `eval-gate.sh` fehlt noch.
 - **Dev-Re-Ingest 2026-11-07:** Full-Rescan exit 0 (10m42s, 205 Kandidaten,
