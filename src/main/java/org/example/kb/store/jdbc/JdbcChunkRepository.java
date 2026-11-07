@@ -227,4 +227,18 @@ public class JdbcChunkRepository implements ChunkRepository {
                 """).query(Long.class).single();
         return count == null ? 0 : count;
     }
+
+    @Override
+    public java.util.Map<ChunkKind, Long> countByKind() {
+        java.util.Map<ChunkKind, Long> counts = new java.util.LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT c.kind, COUNT(*) AS n FROM chunk c
+                JOIN document d ON d.id = c.doc_id
+                WHERE d.status = 'ACTIVE'
+                GROUP BY c.kind ORDER BY c.kind
+                """).query((rs, rowNum) -> java.util.Map.entry(
+                        ChunkKind.valueOf(rs.getString("kind")), rs.getLong("n")))
+                .list().forEach(entry -> counts.put(entry.getKey(), entry.getValue()));
+        return counts;
+    }
 }

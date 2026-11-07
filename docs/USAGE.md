@@ -434,11 +434,11 @@ keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RP
 Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]`, die Chunk-ID (`id`) und bei PDFs
 `pages` (`from`/`to` oder `null`). Der Client soll jede Behauptung damit belegen.
 `chunk_id` ist der exakte Anker; `lines` ist best effort über Re-Ingests. `kb_get_document`
-markiert eine nicht exakte Auflösung mit `line_range_alignment: "overlap"` und
-`line_range_warning` und liefert `doc_rev`, `content_hash`, `chunk_hash`,
-`index_generation` sowie `indexed_at`.
+markiert eine nicht exakte Auflösung mit `line_range_alignment: "overlap"`,
+`unaligned_range: true`, `resolved_citation` und `line_range_warning` und liefert
+`doc_rev`, `content_hash`, `chunk_hash`, `index_generation` sowie `indexed_at`.
 
-`kb_stats` meldet zusätzlich `zero_hit_rate`, `answerable_rate`, `latency_p50_ms` und
+`kb_stats` meldet zusätzlich `chunks_by_kind`, `zero_hit_rate`, `answerable_rate`, `latency_p50_ms` und
 `latency_p95_ms` aus `query_log`, global und pro Produkt in `query_metrics_by_product`
 (`unscoped` steht für Zeilen mit NULL-Produkt). `zero_hit_rate` teilt durch alle Queries,
 `answerable_rate` nur durch Zeilen mit Urteil; ohne Nenner ist der Wert `null`, nicht 0.

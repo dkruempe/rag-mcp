@@ -330,7 +330,11 @@ public final class ChunkBodyRenderer {
     private static String renderTable(String text) {
         TableBlock block = tableBlock(text);
         if (block != null) {
-            if (tooLarge(block.rows())) {
+            // Markdown table rows bypassed the space-aligned grid guard. A
+            // character/EBCDIC raster must stay preformatted, not become a
+            // meaningless 10+ column data table.
+            if (tooLarge(block.rows())
+                    || looksLikeCharacterGrid(block.rows(), true)) {
                 return preformattedTable(text);
             }
             return tableRows(block.rows(), block.header());
@@ -725,13 +729,32 @@ public final class ChunkBodyRenderer {
     private static final Pattern RULE_CELL = Pattern.compile("[-=_]{2,}");
 
     private static boolean looksLikeCharacterGrid(List<List<String>> rows) {
+        return looksLikeCharacterGrid(rows, false);
+    }
+
+    /**
+     * @param requireSingleFirstColumn when true, a wide single-character grid
+     *        must also start every row with a one-character cell. A DB2 feature
+     *        matrix has a label column (CHAR, VARCHAR, DROP TABLE) and is a
+     *        real table even when most other cells are Y/- markers.
+     */
+    private static boolean looksLikeCharacterGrid(List<List<String>> rows,
+            boolean requireSingleFirstColumn) {
         int columns = rows.stream().mapToInt(List::size).max().orElse(0);
         if (columns < 10) {
             return false;
         }
         int cells = 0;
         int single = 0;
+        int singleFirst = 0;
+        int nonEmptyRows = 0;
         for (List<String> row : rows) {
+            if (!row.isEmpty()) {
+                nonEmptyRows++;
+                if (row.get(0).length() == 1) {
+                    singleFirst++;
+                }
+            }
             for (String cell : row) {
                 cells++;
                 if (cell.length() == 1) {
@@ -739,7 +762,11 @@ public final class ChunkBodyRenderer {
                 }
             }
         }
-        return cells > 0 && single * 5 >= cells * 3;
+        if (cells == 0 || single * 5 < cells * 3) {
+            return false;
+        }
+        return !requireSingleFirstColumn
+                || singleFirst * 5 >= nonEmptyRows * 4;
     }
 
     private static boolean looksLikeHeader(List<String> row) {

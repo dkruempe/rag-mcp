@@ -9,6 +9,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        KB_BUILD_SHA: "${KB_BUILD_SHA:-unknown}"
+        KB_BUILD_DIRTY: "${KB_BUILD_DIRTY:-unknown}"
+        KB_BUILD_BRANCH: "${KB_BUILD_BRANCH:-unknown}"
+        KB_BUILD_TIME: "${KB_BUILD_TIME:-unknown}"
     ports:
       # Loopback only. Change to "8080:8080" only behind a trusted proxy.
       - "127.0.0.1:8080:8080"

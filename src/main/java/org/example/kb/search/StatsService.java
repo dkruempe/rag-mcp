@@ -47,6 +47,12 @@ public class StatsService {
         this.embeddings = embeddings;
     }
 
+    /** ACTIVE chunks grouped by kind; empty when the repository has no data. */
+    public Map<org.example.kb.domain.ChunkKind, Long> chunkKinds() {
+        Map<org.example.kb.domain.ChunkKind, Long> kinds = chunks.countByKind();
+        return kinds == null ? Map.of() : kinds;
+    }
+
     /** Content-derived fingerprint for provenance; null when unavailable. */
     public String corpusFingerprint() {
         String documentsFingerprint = documents.corpusFingerprint();

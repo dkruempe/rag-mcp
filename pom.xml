@@ -227,6 +227,7 @@
                             <target>
                                 <exec executable="git" dir="${project.basedir}"
                                       output="${project.build.outputDirectory}/git-commit.txt"
+                                      error="${project.build.directory}/git-commit.err"
                                       failonerror="false">
                                     <arg value="rev-parse"/>
                                     <arg value="--short"/>
@@ -234,10 +235,12 @@
                                 </exec>
                                 <exec executable="git" dir="${project.basedir}"
                                       output="${project.build.outputDirectory}/git-dirty.txt"
+                                      error="${project.build.directory}/git-dirty.err"
                                       failonerror="false">
                                     <arg value="status"/>
                                     <arg value="--porcelain"/>
                                 </exec>
+                                <echo file="${project.build.outputDirectory}/build-time.txt">${maven.build.timestamp}</echo>
                             </target>
                         </configuration>
                     </execution>

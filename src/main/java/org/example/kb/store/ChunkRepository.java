@@ -56,4 +56,12 @@ public interface ChunkRepository {
 
     /** Chunks of ACTIVE documents, i.e. the rows the Lucene index must contain. */
     long countActive();
+
+    /**
+     * ACTIVE chunks grouped by kind. Used by {@code kb_stats}/{@code kb_health}
+     * so table evidence can be distinguished from prose without loading text.
+     */
+    default java.util.Map<org.example.kb.domain.ChunkKind, Long> countByKind() {
+        return java.util.Map.of();
+    }
 }

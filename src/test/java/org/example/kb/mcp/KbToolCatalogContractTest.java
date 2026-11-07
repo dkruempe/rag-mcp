@@ -96,6 +96,8 @@ class KbToolCatalogContractTest {
         when(statsService.stats()).thenReturn(new StatsService.KbStats(
                 1, 1, 1, 0, 0, Instant.EPOCH, Instant.EPOCH, 0, 0, "none", false, List.of()));
         when(statsService.corpusFingerprint()).thenReturn("test-fingerprint");
+        when(statsService.chunkKinds()).thenReturn(Map.of(
+                ChunkKind.PROSE, 10L, ChunkKind.TABLE, 2L));
 
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
                 RuntimeStatus.Status.READY, List.of(), "none", Map.of("derby", "ok")));
@@ -911,6 +913,9 @@ class KbToolCatalogContractTest {
         assertThat(structured).containsEntry("truncated", false);
         assertThat(structured).containsEntry("next_section_ordinal", null);
         assertThat(structured).containsEntry("line_range_alignment", "exact")
+                .containsEntry("unaligned_range", false)
+                .containsEntry("resolved_chunk_id", 101L)
+                .containsEntry("resolved_citation", "[42:L42-L58]")
                 .containsEntry("doc_rev", 1L)
                 .containsEntry("content_hash", "hash")
                 .containsEntry("index_generation", 0L);
@@ -934,6 +939,9 @@ class KbToolCatalogContractTest {
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
         assertThat(structured).containsEntry("line_range_alignment", "overlap")
+                .containsEntry("unaligned_range", true)
+                .containsEntry("resolved_chunk_id", 101L)
+                .containsEntry("resolved_citation", "[42:L42-L58]")
                 .containsEntry("requested_lines", Map.of("start", 40, "end", 50))
                 .containsEntry("resolved_lines", Map.of("start", 42, "end", 58));
         assertThat((String) structured.get("line_range_warning"))
@@ -1259,6 +1267,8 @@ class KbToolCatalogContractTest {
                 // Deprecated alias for one release.
                 .containsEntry("embedded_chunks", 34_746L)
                 .containsEntry("corpus_fingerprint", "test-fingerprint");
+        assertThat(structured).containsEntry("chunks_by_kind",
+                Map.of("prose", 10L, "table", 2L));
         assertThat((String) structured.get("build_sha")).isNotBlank();
         assertThat(structured).containsKey("build_dirty");
         assertThat((List<?>) structured.get("query_metrics_by_product")).hasSize(2);

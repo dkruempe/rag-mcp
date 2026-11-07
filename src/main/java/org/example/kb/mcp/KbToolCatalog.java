@@ -45,7 +45,8 @@ import io.modelcontextprotocol.spec.McpSchema;
 
 /**
  * MCP tool surface. The server only returns evidence; the calling model writes
- * the answer. Every hit carries a stable [doc_id:Lx-Ly] citation.
+ * the answer. Every hit carries a chunk id and a [doc_id:Lx-Ly] citation; the
+ * chunk id is the exact anchor across re-ingests, the line range is best effort.
  */
 @Component
 public class KbToolCatalog {
@@ -141,9 +142,10 @@ public class KbToolCatalog {
                 query is a best-effort glossary fallback, not a supported path.
                 Call kb_search before answering a technical question. If total_matches exceeds
                 returned, page with offset=next_offset instead of rewording the query.
-                Verify and expand the best hit with kb_get_document using chunk_id (or the
-                citation lines); honor its truncated / next_section_ordinal fields instead of
-                assuming you saw the whole document.
+                Verify and expand the best hit with kb_get_document using chunk_id for exact
+                resolution; a lines range is best effort and reports line_range_alignment/
+                unaligned_range if it does not match a chunk exactly. Honor truncated /
+                next_section_ordinal instead of assuming you saw the whole document.
                 Do not claim duplicates, parser errors or chunk content from search snippets; call kb_get_document first.
                 Base every answer on the returned evidence and cite it as [doc_id:Lx-Ly].
                 Do not invent identifiers, commands or configuration keys.
@@ -392,11 +394,12 @@ public class KbToolCatalog {
                         + "plus optional neighbours; use this to resolve [doc_id:Lx-Ly]. Pass "
                         + "next_chunk_id from a truncated response to continue reading."));
         properties.put("lines", property("string",
-                "Line range from a citation (\"L10889-L10896\" or \"10889-10896\"). Resolves the "
-                        + "chunk that contains those lines when the chunk id is unknown. A range "
-                        + "outside the document's indexed lines, or one that intersects no chunk, "
-                        + "returns a lines_out_of_range error; there is no fallback to the "
-                        + "document start."));
+                "Line range from a citation (\"L10889-L10896\" or \"10889-10896\"). Best effort: "
+                        + "resolves the chunk with the greatest overlap and reports "
+                        + "line_range_alignment/unaligned_range plus the resolved citation. "
+                        + "A range outside the document's indexed lines, or one that intersects "
+                        + "no chunk, returns lines_out_of_range; there is no fallback to the "
+                        + "document start. Prefer chunk_id for exact resolution."));
         properties.put("section_ordinal", property("integer",
                 "Optional 0-based section ordinal (0..total_sections-1). Out-of-range values "
                         + "return an unknown_section error. Sections without chunks are reported "
@@ -427,8 +430,10 @@ public class KbToolCatalog {
                         A chunk read returns the COMPLETE stored text of that chunk; it is the basis
                         for any judgment about parser quality, duplication or chunk content. Search
                         snippets are only excerpts and must not be used for those claims. %s
-                        Pass chunk_id (or lines) from a kb_search hit to get the exact passage behind a
-                        citation, even when it sits far beyond the token budget.
+                        Pass chunk_id from a kb_search hit for an exact passage. Lines are best
+                        effort: if the range does not match a chunk exactly, the response reports
+                        line_range_alignment=overlap, unaligned_range=true and a resolved citation.
+                        Both selectors work even when the passage sits far beyond the token budget.
                         Pass exactly one selector: chunk_id, lines or section_ordinal. Two selectors
                         together return an ambiguous_selector error instead of resolving silently by
                         precedence. A lines range that lies outside the document's indexed lines, or
@@ -836,6 +841,7 @@ public class KbToolCatalog {
                             statsService.answerabilityFillRate();
                     StatsService.OnlineMetrics online = stats.onlineMetrics();
                     Map<Long, Long> chunksBySource = documents.countChunksBySource();
+                    Map<String, Long> chunksByKind = chunksByKind();
                     StringBuilder text = new StringBuilder("""
                             Documents: %d
                             Chunks in Derby: %d
@@ -865,6 +871,9 @@ public class KbToolCatalog {
                             online.rowsWithVerdict(), formatMillis(online.latencyP50Ms()),
                             formatMillis(online.latencyP95Ms()), stats.derbyRev(), stats.luceneGen(),
                             stats.indexedAt(), stats.sources().size()));
+                    if (!chunksByKind.isEmpty()) {
+                        text.append("Chunks by kind: ").append(chunksByKind).append('\n');
+                    }
                     text.append("Build: ").append(BuildInfo.commit())
                             .append(" (dirty=").append(BuildInfo.dirty()).append(")\n");
                     String corpusFingerprint = corpusFingerprint();
@@ -932,6 +941,9 @@ public class KbToolCatalog {
                     structured.put("embedded_chunks", stats.embeddedVectors());
                     structured.put("sources", stats.sources().stream()
                             .map(source -> sourceMap(source, chunksBySource)).toList());
+                    if (!chunksByKind.isEmpty()) {
+                        structured.put("chunks_by_kind", chunksByKind);
+                    }
                     structured.putAll(BuildInfo.asMap());
                     if (corpusFingerprint != null) {
                         structured.put("corpus_fingerprint", corpusFingerprint);
@@ -1390,6 +1402,21 @@ public class KbToolCatalog {
         }
     }
 
+    private Map<String, Long> chunksByKind() {
+        try {
+            Map<org.example.kb.domain.ChunkKind, Long> kinds = statsService.chunkKinds();
+            if (kinds == null || kinds.isEmpty()) {
+                return Map.of();
+            }
+            Map<String, Long> byKind = new LinkedHashMap<>();
+            kinds.forEach((kind, count) ->
+                    byKind.put(kind.name().toLowerCase(Locale.ROOT), count));
+            return byKind;
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
+    }
+
     /**
      * Marks a line-only read as exact or as a best-effort overlap. A stale
      * citation must not look like an exact hit after a re-ingest.
@@ -1402,9 +1429,13 @@ public class KbToolCatalog {
         var focus = detail.focusChunk();
         boolean exact = focus.lineStart() == lines[0] && focus.lineEnd() == lines[1];
         structured.put("line_range_alignment", exact ? "exact" : "overlap");
+        structured.put("unaligned_range", !exact);
         structured.put("requested_lines", Map.of("start", lines[0], "end", lines[1]));
         structured.put("resolved_lines",
                 Map.of("start", focus.lineStart(), "end", focus.lineEnd()));
+        structured.put("resolved_chunk_id", focus.id());
+        structured.put("resolved_citation", "[" + focus.docId() + ":L"
+                + focus.lineStart() + "-L" + focus.lineEnd() + "]");
         if (exact) {
             return null;
         }
