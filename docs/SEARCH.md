@@ -216,9 +216,26 @@ Query-Inhaltstoken im vollen Text der ersten fünf erreichbaren Treffer (nicht i
 Anzeige-Snippet):
 
 ```
-confidence = 0.6 · Abdeckung(Top-1) + 0.4 · Abdeckung(Top-5)
-answerable = identifier_anchored || confidence >= 0.55
+coverage_v1 = 0.6 · Abdeckung(Top-1) + 0.4 · Abdeckung(Top-5)
+answerable  = identifier_anchored || coverage_v1 >= 0.55
 ```
+
+`confidence` ist der gemeldete Evidenz-Wert (`evidence_confidence` ist derselbe Wert).
+Unter der Regel `strict` mit verfügbaren Termstatistiken ist er IDF-gewichtet
+(`confidence_basis: "idf_coverage"`, `0.6 · idfCoverageTop1 + 0.4 · idfCoverageTop5`);
+sonst bleibt er der alte Skalar (`confidence_basis: "term_coverage_v1"`).
+`coverage_v1` wird immer zusätzlich ausgeliefert, damit der alte Wert sichtbar bleibt.
+Die Entscheidung `answerable` hängt weiterhin nur am bestehenden Gate — ein
+`answerable=true` mit niedriger `confidence` ist deshalb erlaubt und kein Fehler.
+Fällt die Statistik im strict-Pfad aus, ist `confidence = coverage_v1` und die Basis
+`term_coverage_v1` (dokumentierter Fallback, keine stille Alternative).
+
+Technische Großschreibung: Für `cobol`, `cics`, `jcl` und `db2`/`db2-luw`/`db2-zos`
+zählt ein großgeschriebenes Query-Token wie `WHEN`, das sonst ein Stopwort oder kein
+Content-Token ist, als technisches Token — aber nur, wenn die Evidenz es
+**case-sensitiv** (Code, Syntaxdiagramm) enthält. Prosa-`when` und Queries ohne
+Produkt-Scope lösen die Ausnahme nicht aus; die globale Stopwortliste bleibt
+unverändert.
 
 Ein exakter Identifier im Top-Treffer (`SQLCODE -803`, `DFHAC2206`, `EXEC CICS LINK`)
 überstimmt die Abdeckung; Code-Kataloge, die nur `-803` drucken, zählen ebenfalls als
@@ -226,8 +243,9 @@ Anker. Bei `answerable=false` beginnt der MCP-Text mit einem Warnsatz und nennt
 Korrekturvorschläge. Off-Corpus-Fragen (Kubernetes, Kafka, React, …) werden damit als
 nicht beantwortbar markiert, obwohl BM25 weiterhin Treffer liefert.
 
-Die Abdeckung wird aus dem **vollen Chunk-Text** berechnet, nicht aus dem Anzeige-Snippet:
-`max_snippet_tokens` ändert das Urteil nicht (40 und 300 Token liefern denselben Wert).
+Die Abdeckung wird aus **Titel, Heading-Pfad und vollem Chunk-Text** berechnet, nicht aus
+dem Anzeige-Snippet: `max_snippet_tokens` ändert das Urteil nicht (40 und 300 Token
+liefern denselben Wert).
 Deutsche Fragen haben eine eigene Schwelle (0,40 statt 0,55), weil die Belege englisch
 sind und die Wortabdeckung dadurch systematisch niedriger liegt; die Off-Domain-Sonden
 bleiben auch damit unter der Schwelle.
@@ -267,9 +285,11 @@ den englischen Fachbegriff plus Produktfilter.
 
 ### Was `confidence` nicht ist
 
-`confidence` ist **Wortabdeckung** der Query-Inhaltstoken in `title + heading_path +
-snippet` (`answerability_method: "term_coverage_v1"`, im strukturierten Ergebnis
-ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
+`confidence` ist **Evidenzabdeckung** der Query-Inhaltstoken in `title + heading_path +
+body`, keine Korrektheits- oder Relevanzwahrscheinlichkeit. Die Basis steht als
+`confidence_basis` im strukturierten Ergebnis: `term_coverage_v1` für den alten
+ungewichteten Skalar (`coverage_v1`), `idf_coverage` für die IDF-gewichtete
+Abdeckung im strict-Pfad. Konkret:
 
 - Ein hoher Wert heißt nur, dass die Fragewörter im Treffer vorkommen — nicht, dass die
   Passage die Frage beantwortet. Ein falsches Top-1 kann 0,7–0,88 erreichen.

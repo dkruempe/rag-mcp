@@ -34,13 +34,35 @@ public record SearchResult(
         boolean answerable,
         String answerabilityReason,
         String answerabilityMethod,
-        boolean passageReranked) {
+        boolean passageReranked,
+        double coverageV1,
+        String confidenceBasis) {
 
     /** Reason used by constructors that predate the answerability gate. */
     public static final String UNSPECIFIED_REASON = "unspecified";
 
     /** Method used by constructors that predate the method field. */
     public static final String UNSPECIFIED_METHOD = "unspecified";
+
+    /** Basis of the reported {@code confidence}: unweighted v1 term coverage. */
+    public static final String CONFIDENCE_BASIS_TERM_COVERAGE = "term_coverage_v1";
+
+    /** Basis of the reported {@code confidence}: IDF-weighted evidence coverage. */
+    public static final String CONFIDENCE_BASIS_IDF = "idf_coverage";
+
+    /**
+     * Compatibility constructor for callers that predate {@code coverageV1} and
+     * {@code confidenceBasis}: the old scalar was the only confidence, so it is
+     * also the reported v1 coverage.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason, String answerabilityMethod, boolean passageReranked) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                answerabilityMethod, passageReranked, confidence, CONFIDENCE_BASIS_TERM_COVERAGE);
+    }
 
     /**
      * Compatibility constructor for callers that predate {@code passageReranked}.
@@ -113,11 +135,15 @@ public record SearchResult(
         expandedQuery = expandedQuery == null || expandedQuery.isBlank() ? query : expandedQuery;
         offset = Math.max(0, offset);
         confidence = Double.isNaN(confidence) ? 0.0 : Math.max(0.0, Math.min(1.0, confidence));
+        coverageV1 = Double.isNaN(coverageV1) ? 0.0 : Math.max(0.0, Math.min(1.0, coverageV1));
         answerabilityReason = answerabilityReason == null || answerabilityReason.isBlank()
                 ? UNSPECIFIED_REASON
                 : answerabilityReason;
         answerabilityMethod = answerabilityMethod == null || answerabilityMethod.isBlank()
                 ? UNSPECIFIED_METHOD
                 : answerabilityMethod;
+        confidenceBasis = confidenceBasis == null || confidenceBasis.isBlank()
+                ? CONFIDENCE_BASIS_TERM_COVERAGE
+                : confidenceBasis;
     }
 }

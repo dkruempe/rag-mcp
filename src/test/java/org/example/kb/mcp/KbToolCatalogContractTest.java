@@ -135,7 +135,8 @@ class KbToolCatalogContractTest {
                 .contains("RRF values are ~1/(60+rank)")
                 .contains("`score` is the final value after heading/identifier/table boosts")
                 .contains("`score_raw` is the fusion value")
-                .contains("`score_boost = score / score_raw`");
+                .contains("`score_boost = score / score_raw`")
+                .contains("`coverage_v1`", "`confidence_basis`", "`evidence_confidence`");
     }
 
     @Test
@@ -149,8 +150,10 @@ class KbToolCatalogContractTest {
                 "requested_mode", "mode", "passage_reranked", "filters", "matched_identifiers",
                 "hits", "total_matches", "candidate_matches", "returned", "truncated",
                 "retrieved_at", "snippets_are_excerpts", "answerability_method",
-                "index_generation", "indexed_at", "score_note");
+                "index_generation", "indexed_at", "score_note", "coverage_v1",
+                "confidence_basis", "evidence_confidence");
         assertThat(structured).containsEntry("snippets_are_excerpts", true);
+        assertThat(structured).containsEntry("confidence_basis", "term_coverage_v1");
         assertThat(structured).containsEntry("passage_reranked", false);
         assertThat(structured).containsEntry("answerability_method", "term_coverage_v1");
         assertThat(structured).containsEntry("index_generation", 0L);
@@ -244,6 +247,70 @@ class KbToolCatalogContractTest {
                 .contains("verify the hits before citing them")
                 .contains("Suggestions:")
                 .contains("[42:L42-L58]");
+    }
+
+    @Test
+    void answerableResultMayCarryALowIdfConfidenceNextToTheV1Coverage() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "How do I externalize configuration with profiles?",
+                "How do I externalize configuration with profiles?",
+                List.of(hitWithProduct(203L, 42L, 42, 58, SNIPPET, "spring-boot")),
+                1, 1, false, 0, "hybrid", Instant.parse("2026-11-08T10:00:00Z"),
+                1, 0.2, true, "confident", "term_coverage_strict", false,
+                0.8, "idf_coverage"));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "How do I externalize configuration with profiles?",
+                "mode", "hybrid", "product", "spring-boot"));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured)
+                .containsEntry("answerable", true)
+                .containsEntry("confidence", 0.2)
+                .containsEntry("coverage_v1", 0.8)
+                .containsEntry("confidence_basis", "idf_coverage")
+                .containsEntry("evidence_confidence", 0.2);
+        assertThat(structured).doesNotContainKey("suggestions");
+    }
+
+    @Test
+    void unanswerableInProductHitsDoNotSuggestRemovingTheFilter() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "How do I lock a table?", "How do I lock a table?",
+                List.of(hitWithProduct(201L, 42L, 42, 58, SNIPPET, "db2-luw")),
+                1, 1, false, 0, "keyword", Instant.parse("2026-11-08T10:00:00Z"),
+                0.3, false, "low_coverage"));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "How do I lock a table?", "mode", "hybrid", "product", "db2-luw"));
+
+        assertThat(result.isError()).isFalse();
+        assertThat(strings(structured(result), "suggestions"))
+                .isNotEmpty()
+                .noneMatch(suggestion -> suggestion.toLowerCase(java.util.Locale.ROOT)
+                        .contains("remove the product"))
+                .anySatisfy(suggestion -> assertThat(suggestion)
+                        .contains("Retry with mode=keyword"));
+    }
+
+    @Test
+    void productMismatchNamesBothProductsInsteadOfRemovingAllFilters() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "How do I lock a table in Db2?", "How do I lock a table in Db2?",
+                List.of(hitWithProduct(202L, 42L, 42, 58, SNIPPET, "cics")),
+                1, 1, false, 0, "keyword", Instant.parse("2026-11-08T10:00:00Z"),
+                0.0, false, "product_mismatch"));
+
+        McpSchema.CallToolResult result = call("kb_search", Map.of(
+                "query", "How do I lock a table in Db2?", "mode", "keyword",
+                "product", "db2-luw"));
+
+        assertThat(result.isError()).isFalse();
+        assertThat(strings(structured(result), "suggestions"))
+                .anySatisfy(suggestion -> assertThat(suggestion).contains("cics", "db2-luw"))
+                .noneMatch(suggestion -> suggestion.toLowerCase(java.util.Locale.ROOT)
+                        .contains("remove the product, lang or license_tag filter"));
     }
 
     @Test
@@ -396,7 +463,8 @@ class KbToolCatalogContractTest {
                 .containsEntry("lang", "en")
                 .containsEntry("license_tag", "IBM_INTERNAL");
         assertThat(structured.get("zero_hit_reason")).isEqualTo("filter_mismatch");
-        assertThat(strings(structured, "suggestions")).isNotEmpty();
+        assertThat(strings(structured, "suggestions"))
+                .contains("Remove the product, lang or license_tag filter and search again.");
     }
 
     @Test

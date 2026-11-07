@@ -1295,12 +1295,17 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private record RankedDoc(Document document, ScoreDoc scoreDoc, int rank) {
     }
 
-    /** Full chunk texts of the first {@link #EVIDENCE_WINDOW} ranked entries. */
+    /**
+     * Evidence text for the first {@link #EVIDENCE_WINDOW} ranked entries:
+     * title, heading path and chunk body, separated by newlines. The gate
+     * documents this basis as {@code title + heading_path + body}; body-only
+     * evidence lost real questions whose wording lives in the title or heading.
+     */
     private static List<String> headBodies(List<RankedDoc> ranked) {
         int window = Math.min(EVIDENCE_WINDOW, ranked.size());
         List<String> bodies = new ArrayList<>(window);
         for (int index = 0; index < window; index++) {
-            bodies.add(ranked.get(index).document().get(LuceneFields.BODY));
+            bodies.add(evidenceText(ranked.get(index).document()));
         }
         return bodies;
     }
@@ -1310,9 +1315,28 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         int window = Math.min(EVIDENCE_WINDOW, chunkOrder.size());
         List<String> bodies = new ArrayList<>(window);
         for (int index = 0; index < window; index++) {
-            bodies.add(byChunkId.get(chunkOrder.get(index)).document().get(LuceneFields.BODY));
+            bodies.add(evidenceText(byChunkId.get(chunkOrder.get(index)).document()));
         }
         return bodies;
+    }
+
+    /** Title, heading path and body, separated by newlines; blank parts are skipped. */
+    private static String evidenceText(Document document) {
+        StringBuilder text = new StringBuilder();
+        appendEvidence(text, document.get(LuceneFields.TITLE));
+        appendEvidence(text, document.get(LuceneFields.HEADING_PATH));
+        appendEvidence(text, document.get(LuceneFields.BODY));
+        return text.toString();
+    }
+
+    private static void appendEvidence(StringBuilder text, String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        if (!text.isEmpty()) {
+            text.append('\n');
+        }
+        text.append(value);
     }
 
     /**

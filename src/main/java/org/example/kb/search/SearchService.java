@@ -228,6 +228,12 @@ public class SearchService {
         SearchOutcome.Evidence evidence = outcome.evidence();
         TermStats stats = termStats(explain || needsStatistics(),
                 request.query(), effective.query());
+        // Product scope for the uppercase technical-keyword exception. The
+        // explicit request product wins; otherwise the single product the query
+        // names may scope it (auto-scope has usually already applied it). No
+        // product and no unambiguous detection means no exception.
+        String answerabilityProduct = answerabilityProduct(request);
+        String rule = properties.getSearch().effectiveAnswerabilityRule();
 
         Answerability.Verdict v1 = Answerability.offsetExhausted();
         Answerability.Verdict v2 = null;
@@ -247,8 +253,8 @@ public class SearchService {
         } else {
             String topHit = evidence == null ? null : evidence.topHit();
             String window = evidence == null ? null : evidence.window();
-            Answerability.Verdict v1Original =
-                    answerability.evaluate(request.query(), page, topHit, window);
+            Answerability.Verdict v1Original = answerability.evaluate(
+                    request.query(), page, topHit, window, answerabilityProduct);
             v1 = v1Original;
             double expandedThreshold = german
                     ? Answerability.DEFAULT_THRESHOLD_GERMAN
@@ -259,7 +265,8 @@ public class SearchService {
                 // evidence is English, the question is not, so keep the better
                 // supported verdict.
                 v1Expanded = answerability.evaluate(
-                        effective.query(), page, topHit, window, expandedThreshold);
+                        effective.query(), page, topHit, window, expandedThreshold,
+                        answerabilityProduct);
                 if (v1Expanded.confidence() > v1.confidence()) {
                     v1 = v1Expanded;
                 }
@@ -274,7 +281,6 @@ public class SearchService {
                     mixed = expandedMixed;
                 }
             }
-            String rule = properties.getSearch().effectiveAnswerabilityRule();
             if ("strict".equals(rule) || explain) {
                 // Entity checks read the full body of the five-chunk coverage
                 // window plus the snippets of the reachable ten-hit head: a key
@@ -357,6 +363,20 @@ public class SearchService {
                 }
             }
         }
+        // The decision stays on the existing gate; only the reported headline
+        // confidence gets the IDF view. An off-corpus question whose only match
+        // is a frequent word ("capital" in every manual) falls well below the
+        // unweighted 0.5 without changing answerable. When statistics or the
+        // feature row are unavailable, the v1 scalar remains and the basis says
+        // so. coverageV1 is always the old 0.6*top1 + 0.4*top5 scalar.
+        double coverageV1 = v1 == null ? verdict.confidence() : v1.confidence();
+        double reportedConfidence = verdict.confidence();
+        String confidenceBasis = SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE;
+        if ("strict".equals(rule) && stats.available() && features != null) {
+            reportedConfidence = Math.max(0.0, Math.min(1.0,
+                    0.6 * features.idfCoverageTop1() + 0.4 * features.idfCoverageTop5()));
+            confidenceBasis = SearchResult.CONFIDENCE_BASIS_IDF;
+        }
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
         metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
@@ -366,7 +386,7 @@ public class SearchService {
         try {
             queryLog.log(new QueryLogEntry(request.query(), outcome.mode(), topDocId, returned,
                     (int) latencyMs, request.product(), verdict.answerable(),
-                    verdict.confidence(), method, topChunkId, effective.query(), topScore,
+                    reportedConfidence, method, topChunkId, effective.query(), topScore,
                     request.mode()));
         } catch (RuntimeException e) {
             log.warn("Could not write query log: {}", e.getMessage());
@@ -382,11 +402,13 @@ public class SearchService {
                 outcome.mode(),
                 Instant.now(clock),
                 outcome.candidateMatches(),
-                verdict.confidence(),
+                reportedConfidence,
                 verdict.answerable(),
                 verdict.reason(),
                 method,
-                passageReranked);
+                passageReranked,
+                coverageV1,
+                confidenceBasis);
         return new Execution(result, v1, v2, mixed, strict, features,
                 calibratedProbability, method);
     }
@@ -658,6 +680,20 @@ public class SearchService {
         return new SearchRequest(request.query(), request.topK(), request.mode(), product,
                 request.lang(), request.licenseTag(), request.maxSnippetTokens(), request.offset(),
                 request.version(), request.expand());
+    }
+
+    /**
+     * Product scope for the answerability gate: the request product when set,
+     * otherwise the single product the query names. Ambiguous queries stay
+     * unscoped, so the uppercase technical-keyword exception never guesses.
+     */
+    private static String answerabilityProduct(SearchRequest request) {
+        String product = ProductScope.normalize(request.product());
+        if (product != null) {
+            return product;
+        }
+        List<String> detected = ProductScope.detectProducts(request.query());
+        return detected.size() == 1 ? detected.get(0) : null;
     }
 
     private static boolean needsVector(String mode) {

@@ -188,6 +188,35 @@ Der Code-Default bleibt `0.0`; die Empfehlung wird als Deployment-Env
 gesetzt und live verifiziert. Der Query-Intent-Gate ist notwendig, nicht
 optional: ohne ihn ist der Boost nicht verantwortbar.
 
+### Welle 3 — abgeschlossen (2026-11-08)
+
+- **Suggestions:** Filter-Entfernen nur noch bei `filter_mismatch`;
+  `product_mismatch` nennt den konkreten Treffer-/Anfrage-Produkt-Mismatch;
+  `low_coverage`/`entity_absent`/`identifier_absent` mit passenden Treffern
+  geben keine Filter-Empfehlung mehr.
+- **Evidenz:** Answerability sieht jetzt `title + heading_path + body` wie
+  dokumentiert; Snippets, Ranking und Treffer bleiben unverändert.
+- **`WHEN`:** Produktgescopte, großgeschriebene technische Tokens zählen
+  case-sensitiv in der Evidenz (COBOL/CICS/JCL/Db2/z/OS). `cobol2` ist damit
+  answerable; ohne Produktfilter bleibt es die dokumentierte Grenze.
+- **Confidence:** `confidence` ist im strict-Pfad IDF-gewichtet
+  (`confidence_basis=idf_coverage`), `coverage_v1` bleibt der alte Skalar,
+  `evidence_confidence` wird im MCP mitgeliefert. `answerable` bleibt auf dem
+  bestehenden Gate.
+
+Messung (Paraphrase-Set + 300 Negativsonden, ohne Table-Boost):
+
+| Metrik | vorher | nachher |
+|---|---:|---:|
+| answerable Paraphrasen | 9/12 | **11/12** |
+| TPR strict | 75.0 % | **91.7 %** |
+| FPR strict | 1.0 % | **1.0 %** |
+| verbleibende FN | boot2, cobol1, cobol2 | **cobol1** (0.46) |
+| Off-Corpus-Confidence | 0.60/0.64 | **0.46–0.52** (`idf_coverage`) |
+
+`boot2` und `cobol2` sind behoben; `cobol1` bleibt als echte lexikalische
+Paraphrase offen und wird nicht durch eine globale Schwellensenkung gelöst.
+
 ## Ziele und Gates
 
 | Bereich | Primärziel | Guard / Sekundär |

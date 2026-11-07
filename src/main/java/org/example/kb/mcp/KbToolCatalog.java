@@ -206,7 +206,12 @@ public class KbToolCatalog {
                         names and hybrid for natural-language questions.
                         Check answerable before trusting hits: when it is false, verify the passages
                         before citing them — usually the query needs the English technical term or a
-                        product filter. Start with one focused
+                        product filter. `confidence` is the reported evidence confidence
+                        (`evidence_confidence`, same value); `coverage_v1` is the older unweighted
+                        term coverage, so the two can disagree. `confidence_basis` is
+                        `idf_coverage` under the strict rule (rare query terms weigh more) and
+                        `term_coverage_v1` otherwise. A low confidence with answerable=true is allowed:
+                        the decision stays on the answerability gate, not on this number. Start with one focused
                         query; only call this tool again with a refined query if the first result set
                         is insufficient. total_matches counts hits reachable within a fixed candidate
                         pool after the per-document cap; it is independent of top_k and offset, and a
@@ -277,7 +282,8 @@ public class KbToolCatalog {
                         structured.put("zero_hit_reason", zeroHitReason);
                         structured.put("suggestions", suggestions);
                     } else if (!result.answerable()) {
-                        suggestions = ZeroHitDiagnosis.suggestionsFor(searchRequest);
+                        suggestions = ZeroHitDiagnosis.suggestionsFor(searchRequest,
+                                result.answerabilityReason(), result.hits());
                         structured.put("suggestions", suggestions);
                     }
                     boolean platformAmbiguous = platformAmbiguous(searchRequest, result);
@@ -1365,6 +1371,11 @@ public class KbToolCatalog {
         root.put("truncated", result.truncated());
         root.put("answerable", result.answerable());
         root.put("confidence", roundConfidence(result.confidence()));
+        root.put("coverage_v1", roundConfidence(result.coverageV1()));
+        root.put("confidence_basis", result.confidenceBasis());
+        // The headline number is the evidence confidence the gate reports; the
+        // field exists so callers do not have to infer it from `confidence`.
+        root.put("evidence_confidence", roundConfidence(result.confidence()));
         root.put("answerability_method", answerabilityMethod(result));
         root.put("answerability_reason", result.answerabilityReason());
         root.put("platform_ambiguous", platformAmbiguous(request, result));

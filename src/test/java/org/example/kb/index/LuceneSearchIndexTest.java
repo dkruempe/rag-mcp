@@ -1156,11 +1156,11 @@ class LuceneSearchIndexTest {
                 // top_k=1 only materialises one hit, but the gate still sees five.
                 assertThat(narrow.hits()).as("%s page", mode).hasSize(1);
                 assertThat(narrow.evidence().window().split("\n", -1))
-                        .as("%s evidence bodies", mode).hasSize(5);
+                        .as("%s evidence lines", mode).hasSize(15);
                 // The focus is the rank-1 chunk, not a body from the page tail.
                 assertThat(narrow.evidence().topHit())
                         .as("%s rank-1 focus", mode)
-                        .isEqualTo("alpha beta gamma chunk "
+                        .isEqualTo("Alpha\nManual > Alpha\nalpha beta gamma chunk "
                                 + narrow.hits().get(0).chunkId());
             }
         }

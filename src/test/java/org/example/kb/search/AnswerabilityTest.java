@@ -200,6 +200,29 @@ class AnswerabilityTest {
     }
 
     @Test
+    void titleAndHeadingEvidenceCountWhenTheBodyAloneDoesNot() {
+        String query = "Db2 COPY utility";
+        SearchHit hit = hit(38L, "Db2 for z/OS Administration Guide",
+                "Db2 > Utilities > COPY",
+                "The utility copies data into a data set.");
+        String bodyOnly = "The utility copies data into a data set.";
+        String withMetadata = "Db2 for z/OS Administration Guide\nDb2 > Utilities > COPY\n"
+                + bodyOnly;
+
+        Answerability.Verdict withoutMetadata = GATE.evaluate(query, List.of(hit), bodyOnly,
+                bodyOnly);
+        Answerability.Verdict withMetadataVerdict = GATE.evaluate(query, List.of(hit),
+                withMetadata, withMetadata);
+
+        assertThat(withoutMetadata.coverageTop1()).isLessThan(1.0);
+        assertThat(withoutMetadata.answerable()).isFalse();
+        assertThat(withMetadataVerdict.coverageTop1()).isEqualTo(1.0);
+        assertThat(withMetadataVerdict.answerable()).isTrue();
+        assertThat(withMetadataVerdict.confidence())
+                .isGreaterThan(withoutMetadata.confidence());
+    }
+
+    @Test
     void identifierAnchoringAcceptsTheBareCodeFromACodeCatalogue() {
         // Db2's code catalogue prints "-803", not "SQLCODE -803".
         List<SearchHit> hits = List.of(hit(24L, "Db2 12 for z/OS: Codes",
@@ -286,6 +309,38 @@ class AnswerabilityTest {
         assertThat(verdict.reason()).isEqualTo(Answerability.REASON_CONFIDENT);
         assertThat(verdict.confidence())
                 .isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+    }
+
+    @Test
+    void uppercaseTechnicalKeywordCountsForCobolOnlyWhenTheEvidenceSpellsItInCode() {
+        String query = "EVALUATE statement syntax and WHEN clause";
+        SearchHit code = hit(51L, "Enterprise COBOL Programming Guide",
+                "COBOL > EVALUATE",
+                "EVALUATE statement WHEN OTHER performs the default action.");
+        SearchHit prose = hit(52L, "Enterprise COBOL Programming Guide",
+                "COBOL > EVALUATE",
+                "EVALUATE statement when other performs the default action.");
+
+        assertThat(Answerability.contentTokens(query)).doesNotContain("when");
+
+        Answerability.Verdict unscoped = GATE.evaluate(query, List.of(code), null, null);
+        Answerability.Verdict scoped = GATE.evaluate(query, List.of(code), null, null, "cobol");
+        Answerability.Verdict proseScoped = GATE.evaluate(query, List.of(prose), null, null,
+                "cobol");
+        Answerability.Verdict otherProduct = GATE.evaluate(query, List.of(code), null, null,
+                "spring-boot");
+
+        // 2/4 (0.5) without the technical keyword; 3/5 (0.6) with uppercase WHEN.
+        assertThat(unscoped.confidence()).isCloseTo(0.5, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(unscoped.answerable()).isFalse();
+        assertThat(scoped.confidence()).isCloseTo(0.6, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(scoped.answerable()).isTrue();
+        // Prose "when" stays unmatched but still counts in the denominator, so
+        // the scoped COBOL question falls to 2/5; a non-COBOL product ignores it.
+        assertThat(proseScoped.confidence()).isCloseTo(0.4,
+                org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(otherProduct.confidence()).isCloseTo(0.5,
+                org.assertj.core.data.Offset.offset(1e-9));
     }
 
     @Test
