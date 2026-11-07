@@ -217,6 +217,29 @@ Messung (Paraphrase-Set + 300 Negativsonden, ohne Table-Boost):
 `boot2` und `cobol2` sind behoben; `cobol1` bleibt als echte lexikalische
 Paraphrase offen und wird nicht durch eine globale Schwellensenkung gelöst.
 
+### Welle 4 — abgeschlossen (2026-11-08)
+
+Finale Messung mit der Deployment-Konfiguration
+(`table-boost=8.0`, IBM-Produktliste, Query-Intent `table entry,table value`)
+auf Fingerprint `38095:207:10339:d6e7e66c…`:
+
+| Satz | Section@10 | Term@10 | DocTerm@10 | SectionTerm@10 | TABLE@10 |
+|---|---:|---:|---:|---:|---:|
+| blind gesamt (36) | 26/36 | 33/36 | **31/36** | 26/36 | 32/36 |
+| blind Tune (24) | 17/24 | 21/24 | 19/24 | 17/24 | 21/24 |
+| blind Holdout (12) | 9/12 | 12/12 | **12/12** | 9/12 | 11/12 |
+| headed (36) | 36/36 | 36/36 | 36/36 | 36/36 | 36/36 |
+
+`eval-gate.sh` gegen `baseline-w1b`: IBM `0.981/0.855`, Chunking
+`1.000/0.898`, Spring `1.000/0.866`, Spring Batch `1.000/0.964`,
+Paraphrasen `1.000/0.813` — **alle OK, GRÜN**. Answerability-Gate:
+TPR 91,7 %, FPR 1,0 %, **GRÜN**. Suite: 1 442 Tests, 0 Failures,
+23 Skips. `doctor` READY, 38 095 Chunks, 4 100 TABLE, 3 890 HTML-Tabellen.
+
+Restoffen: `cobol1` (echte lexikalische Paraphrase, keine globale
+Schwellensenkung) und die 82 verpassten Zweispalten-*Tabellen*läufe
+(separates Tabellenerkennungs-Thema). Beides ist im Backlog zu führen.
+
 ## Ziele und Gates
 
 | Bereich | Primärziel | Guard / Sekundär |

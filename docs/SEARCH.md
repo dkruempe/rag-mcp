@@ -318,8 +318,15 @@ Messung auf dem 38 095-Chunk-Korpus: blind `DocTerm@10` 18/36 → **31/36**,
 Holdout 7/12 → **12/12**, headed 36/36; `SectionTerm@10` 10/36 → 26/36.
 IBM `0.981/0.855`, Chunking `1.000/0.898`, Spring `1.000/0.866` und
 Spring Batch `1.000/0.964` bleiben unverändert; die Answerability-Gates
-bleiben grün (FPR 1,0 %, TPR 90,6 %). Ohne Query-Intent-Gate fällt IBM-MRR
-bei Boost 8.0 auf 0.664, deshalb ist der Gate Teil der Empfehlung.
+bleiben grün (FPR 1,0 %, TPR 91,7 % auf dem Paraphrase-Set). Ohne
+Query-Intent-Gate fällt IBM-MRR bei Boost 8.0 auf 0.664, deshalb ist der Gate
+Teil der Empfehlung.
+
+Die finale Answerability-Messung auf demselben Korpus: 11/12 Paraphrasen
+answerable (TPR 91,7 %), FPR 1,0 % auf 300 Sonden. `boot2` und `cobol2` sind
+behoben; `cobol1` bleibt als echte lexikalische Paraphrase offen. `confidence`
+ist im strict-Pfad IDF-gewichtet (`confidence_basis=idf_coverage`),
+`coverage_v1` bleibt der alte Skalar.
 
 ## Filter
 
