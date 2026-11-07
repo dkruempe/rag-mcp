@@ -408,6 +408,25 @@ public class KbProperties {
          * appendix (a 200-chunk reference list). 0 disables it.
          */
         private double appendixPenalty = 0.5;
+        /**
+         * Hybrid only: multiplies the fused score of {@code chunk_kind=table}
+         * by {@code 1 + boost}. Zero (default) keeps the fused order and every
+         * score byte-identical. Opt-in for table-heavy questions.
+         */
+        private double tableBoost = 0.0;
+        /**
+         * Optional product allowlist for {@link #tableBoost}; empty means all
+         * products. Useful to lift IBM tables without touching the Spring
+         * application-properties appendix.
+         */
+        private List<String> tableBoostProducts = new ArrayList<>();
+        /**
+         * Optional query-intent gate for {@link #tableBoost}. Empty means the
+         * boost applies to every query; otherwise at least one term must occur
+         * in the query (case-insensitive), so a general manual question is not
+         * reordered by a table prior.
+         */
+        private List<String> tableBoostQueryTerms = new ArrayList<>();
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.9;
         private int maxChunksPerDoc = 2;
@@ -571,6 +590,34 @@ public class KbProperties {
 
         public void setAppendixPenalty(double appendixPenalty) {
             this.appendixPenalty = appendixPenalty;
+        }
+
+        public double getTableBoost() {
+            return tableBoost;
+        }
+
+        public void setTableBoost(double tableBoost) {
+            this.tableBoost = tableBoost;
+        }
+
+        public List<String> getTableBoostProducts() {
+            return tableBoostProducts;
+        }
+
+        public void setTableBoostProducts(List<String> tableBoostProducts) {
+            this.tableBoostProducts = tableBoostProducts == null
+                    ? new ArrayList<>()
+                    : new ArrayList<>(tableBoostProducts);
+        }
+
+        public List<String> getTableBoostQueryTerms() {
+            return tableBoostQueryTerms;
+        }
+
+        public void setTableBoostQueryTerms(List<String> tableBoostQueryTerms) {
+            this.tableBoostQueryTerms = tableBoostQueryTerms == null
+                    ? new ArrayList<>()
+                    : new ArrayList<>(tableBoostQueryTerms);
         }
 
         public double getRrfBm25WeightUnscoped() {

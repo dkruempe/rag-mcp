@@ -220,7 +220,7 @@ public class KbToolCatalog {
                         the chunk id first. Each hit states chunk_kind (prose, code, table or list)
                         and section_ordinal (two hits in one section are siblings, not duplicates);
                         section_ordinal is null for chunks without a section. Score fields:
-                        `score` is the final value after heading/identifier boosts,
+                        `score` is the final value after heading/identifier/table boosts,
                         `score_raw` is the fusion value (RRF or BM25/cosine depending on
                         `score_kind`), and `score_boost = score / score_raw`. `score` is only
                         comparable within one `score_kind`; RRF values are ~1/(60+rank),
@@ -1341,8 +1341,8 @@ public class KbToolCatalog {
                 ? "score is the passage-rerank sigmoid; compare it within this query. "
                         + "score_raw/score_boost are omitted because they describe the "
                         + "pre-rerank fusion."
-                : "score is boosted per product (IBM heading boost); compare score_raw "
-                        + "within one query");
+                : "score is boosted per product (IBM heading boost and opt-in table boost); "
+                        + "compare score_raw within one query");
         // A snippet is a bounded excerpt of the chunk body, never the full
         // chunk. State it explicitly so callers do not judge parser quality,
         // duplication or content from the snippet alone.

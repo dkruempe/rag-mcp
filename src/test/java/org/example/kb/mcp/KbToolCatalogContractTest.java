@@ -133,7 +133,7 @@ class KbToolCatalogContractTest {
                 .contains("kb_get_document with")
                 .contains("comparable within one `score_kind`")
                 .contains("RRF values are ~1/(60+rank)")
-                .contains("`score` is the final value after heading/identifier boosts")
+                .contains("`score` is the final value after heading/identifier/table boosts")
                 .contains("`score_raw` is the fusion value")
                 .contains("`score_boost = score / score_raw`");
     }
@@ -596,7 +596,7 @@ class KbToolCatalogContractTest {
         Map<String, Object> hit = asMap(((List<?>) structured.get("hits")).get(0));
 
         assertThat(structured).containsEntry("score_note",
-                "score is boosted per product (IBM heading boost); compare score_raw within one query");
+                "score is boosted per product (IBM heading boost and opt-in table boost); compare score_raw within one query");
         assertThat(hit).containsEntry("score", 1.5)
                 .containsEntry("score_raw", 0.05)
                 .containsEntry("score_boost", 30.0);

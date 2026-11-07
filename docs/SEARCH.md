@@ -279,6 +279,28 @@ ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
 - `confidence` ersetzt keinen Volltext-Blick: Parserqualität und Duplikate beurteilt nur
   `kb_get_document`, nicht der Score.
 
+## Tabellen-Boost (opt-in)
+
+`kb.search.table-boost` (Default `0.0`) multipliziert nach der Fusion das
+`chunk_kind=table`-Signal mit `1 + boost`. Die optionalen Gates
+`kb.search.table-boost-products` (Produktliste) und
+`kb.search.table-boost-query-terms` (Query-Intent) verhindern, dass ein
+allgemeiner IBM-/Spring-Treffer verschoben wird. Empfohlene, gemessene
+Konfiguration für Tabellenfragen:
+
+```text
+KB_SEARCH_TABLE_BOOST=8.0
+KB_SEARCH_TABLE_BOOST_PRODUCTS=db2-luw,db2-zos,cics,cobol,zos
+KB_SEARCH_TABLE_BOOST_QUERY_TERMS=table entry,table value
+```
+
+Messung auf dem 38 095-Chunk-Korpus: blind `DocTerm@10` 18/36 → **31/36**,
+Holdout 7/12 → **12/12**, headed 36/36; `SectionTerm@10` 10/36 → 26/36.
+IBM `0.981/0.855`, Chunking `1.000/0.898`, Spring `1.000/0.866` und
+Spring Batch `1.000/0.964` bleiben unverändert; die Answerability-Gates
+bleiben grün (FPR 1,0 %, TPR 90,6 %). Ohne Query-Intent-Gate fällt IBM-MRR
+bei Boost 8.0 auf 0.664, deshalb ist der Gate Teil der Empfehlung.
+
 ## Filter
 
 `kb_search` und die UI unterstützen:

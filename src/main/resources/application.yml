@@ -66,6 +66,14 @@ kb:
     # Try 0.5 for Spring before changing the default.
     navigation-penalty: ${KB_SEARCH_NAVIGATION_PENALTY:0.5}
     appendix-penalty: ${KB_SEARCH_APPENDIX_PENALTY:0.5}
+    # Hybrid only: multiply chunk_kind=table scores by (1 + boost). 0.0
+    # (default) is a no-op. Opt-in for table-evidence questions; the product
+    # allowlist keeps IBM tables from shifting the Spring appendix.
+    table-boost: ${KB_SEARCH_TABLE_BOOST:0.0}
+    table-boost-products: ${KB_SEARCH_TABLE_BOOST_PRODUCTS:}
+    # Optional query-intent gate: only queries containing one of these terms
+    # get the table boost. Empty = every query.
+    table-boost-query-terms: ${KB_SEARCH_TABLE_BOOST_QUERY_TERMS:}
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
       # small multilingual embedding; heading rerank and phrase boosts do the

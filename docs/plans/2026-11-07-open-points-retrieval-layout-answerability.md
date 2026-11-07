@@ -161,6 +161,33 @@ Die headed-`Section@10`-Guard-Zahl fiel von 36/36 auf 35/36
 (`table-retrieval-27`, „Auto install“); das wird in Welle 2 mit dem Boost
 erneut geprüft und bei Bedarf als Einzelfrage kuratiert.
 
+### Welle 2 — abgeschlossen (2026-11-08)
+
+- `kb.search.table-boost` (Default `0.0`), `table-boost-products` und
+  `table-boost-query-terms` implementiert; Insertion nach
+  `applySourcePenalties`, vor MMR. `rawScore`/`scoreBoost` bleiben konsistent.
+- Ein globaler Boost ist unbrauchbar: 8.0 ohne Gates senkt IBM-MRR von
+  0.855 auf 0.664. Mit Produkt-Allowlist und Query-Intent
+  (`table entry,table value`) bleibt IBM unverändert.
+- Empfohlene, gemessene Konfiguration: Boost **8.0**, Produkte
+  `db2-luw,db2-zos,cics,cobol,zos`, Query-Terme `table entry,table value`.
+
+| Messung | vorher | mit Boost |
+|---|---:|---:|
+| blind `DocTerm@10` (36) | 18/36 | **31/36** |
+| blind `SectionTerm@10` (36) | 10/36 | **26/36** |
+| blind `Section@10` (36) | 10/36 | **26/36** |
+| Holdout `DocTerm@10` (12) | 7/12 | **12/12** |
+| headed `Section@10` (36) | 35/36 | **36/36** |
+| IBM Recall/MRR | 0.981/0.855 | 0.981/0.855 |
+| Chunking Recall/MRR | 1.000/0.898 | 1.000/0.898 |
+| Spring / Spring Batch | 1.000/0.866 / 1.000/0.964 | unverändert |
+| Answerability FPR/TPR | 1.0 % / 90.6 % | unverändert grün |
+
+Der Code-Default bleibt `0.0`; die Empfehlung wird als Deployment-Env
+gesetzt und live verifiziert. Der Query-Intent-Gate ist notwendig, nicht
+optional: ohne ihn ist der Boost nicht verantwortbar.
+
 ## Ziele und Gates
 
 | Bereich | Primärziel | Guard / Sekundär |

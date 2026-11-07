@@ -92,6 +92,31 @@ class LuceneSearchIndexTest {
         return new LuceneSearchIndex(properties);
     }
 
+    /** Index for the table-boost A/B: same corpus, different boost. */
+    private LuceneSearchIndex tableBoostIndex(String directory, double tableBoost,
+            List<String> products) {
+        return tableBoostIndex(directory, tableBoost, products, List.of());
+    }
+
+    private LuceneSearchIndex tableBoostIndex(String directory, double tableBoost,
+            List<String> products, List<String> queryTerms) {
+        KbProperties properties = new KbProperties();
+        properties.getIndex().setPath(tempDir.resolve("lucene-" + directory).toString());
+        properties.getIndex().setCommitIntervalDocs(100);
+        properties.getSearch().setBm25TopK(50);
+        properties.getSearch().setVectorTopK(50);
+        properties.getSearch().setRrfK(60);
+        properties.getSearch().setHeadingVectorBoost(0.0);
+        properties.getSearch().setMmrLambda(1.0);
+        properties.getSearch().setMaxChunksPerDoc(2);
+        properties.getSearch().setRrfBm25Weight(5.0);
+        properties.getSearch().setTableBoost(tableBoost);
+        properties.getSearch().setTableBoostProducts(products);
+        properties.getSearch().setTableBoostQueryTerms(queryTerms);
+        properties.getEmbedding().setDim(DIM);
+        return new LuceneSearchIndex(properties);
+    }
+
     private IndexedChunk chunk(long chunkId, long docId, String title, String heading, String body,
             String product, int lineStart, int lineEnd) {
         return chunk(chunkId, docId, title, heading, body, product, lineStart, lineEnd, null);
@@ -703,6 +728,68 @@ class LuceneSearchIndexTest {
             assertThat(result.hits()).extracting(SearchHit::title).containsExactly(
                     "Enterprise COBOL Language Reference",
                     "Enterprise COBOL Programming Guide");
+        }
+    }
+
+    @Test
+    void tableBoostIsOffByDefaultAndReordersOnlyWhenEnabled() throws Exception {
+        List<IndexedChunk> chunks = List.of(
+                new IndexedChunk(10L, "hash-10", 1L, "https://example.test/1",
+                        "Db2 SQL Reference", "Db2 > LOCK TABLE",
+                        "LOCK TABLE lock table lock table acquires an exclusive lock.",
+                        "db2-luw", "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 1, 2,
+                        new float[] {1f, 0f, 0f}, null, 100, 101, ChunkKind.PROSE, 1),
+                new IndexedChunk(11L, "hash-11", 2L, "https://example.test/2",
+                        "Db2 SQL Reference", "Db2 > LOCK TABLE",
+                        "LOCK TABLE syntax table with EXCLUSIVE mode.", "db2-luw",
+                        "11.5", "PUBLIC_WEB", "APACHE2", "en", 0, 3, 4,
+                        new float[] {0.8f, 0f, 0.2f}, null, 102, 103, ChunkKind.TABLE, 2));
+        SearchRequest request = new SearchRequest(
+                "lock table", 5, "hybrid", "db2-luw", "en", null, 200);
+        float[] queryVector = new float[] {1f, 0f, 0f};
+
+        double offTableScore;
+        try (LuceneSearchIndex off = tableBoostIndex("table-off", 0.0, List.of())) {
+            off.indexChunks(chunks);
+            off.commitAndRefresh();
+            var result = off.search(request, queryVector);
+            assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(10L, 11L);
+            offTableScore = result.hits().get(1).score();
+        }
+
+        try (LuceneSearchIndex on = tableBoostIndex("table-on", 1.0, List.of("db2-luw"))) {
+            on.indexChunks(chunks);
+            on.commitAndRefresh();
+            var result = on.search(request, queryVector);
+            assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(11L, 10L);
+            SearchHit table = result.hits().get(0);
+            assertThat(table.chunkKind()).isEqualTo("table");
+            assertThat(table.scoreBoost()).isGreaterThan(1.0);
+            assertThat(table.score()).isGreaterThan(offTableScore);
+            assertThat(table.score())
+                    .isCloseTo(table.rawScore() * table.scoreBoost(), within(1e-9));
+        }
+
+        try (LuceneSearchIndex filtered = tableBoostIndex(
+                "table-filtered", 1.0, List.of("cics"))) {
+            filtered.indexChunks(chunks);
+            filtered.commitAndRefresh();
+            var result = filtered.search(request, queryVector);
+            assertThat(result.hits()).extracting(SearchHit::chunkId).containsExactly(10L, 11L);
+        }
+
+        try (LuceneSearchIndex gated = tableBoostIndex(
+                "table-gated", 1.0, List.of(), List.of("table entry"))) {
+            gated.indexChunks(chunks);
+            gated.commitAndRefresh();
+            var withoutIntent = gated.search(request, queryVector);
+            assertThat(withoutIntent.hits()).extracting(SearchHit::chunkId)
+                    .containsExactly(10L, 11L);
+            var withIntent = gated.search(new SearchRequest(
+                    "which table entry lists lock table", 5, "hybrid", "db2-luw", "en",
+                    null, 200), queryVector);
+            assertThat(withIntent.hits()).extracting(SearchHit::chunkId)
+                    .containsExactly(11L, 10L);
         }
     }
 
