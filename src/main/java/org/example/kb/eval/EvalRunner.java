@@ -213,6 +213,19 @@ public class EvalRunner {
             SearchHit matched = rank > 0 ? result.hits().get(rank - 1) : null;
             String top1Title = result.hits().isEmpty() ? null : result.hits().get(0).title();
 
+            boolean termHitAnywhere = false;
+            if (!question.mustContainTerms().isEmpty()) {
+                for (SearchHit hit : result.hits()) {
+                    String text = chunks.findById(hit.chunkId())
+                            .map(ChunkRecord::text)
+                            .orElse(hit.snippet());
+                    if (HitMatcher.containsAllTerms(text, question.mustContainTerms())) {
+                        termHitAnywhere = true;
+                        break;
+                    }
+                }
+            }
+
             if (properties.getEval().isDiagnostics()) {
                 diagnostics.add(new QuestionDiagnostic(
                         question.id(),
@@ -220,6 +233,7 @@ public class EvalRunner {
                         question.category().slug(),
                         question.expectedDescription(),
                         rank,
+                        termHitAnywhere,
                         result.hits().stream()
                                 .map(hit -> new HitLine(hit.docId(), hit.title(), hit.headingPath(),
                                         hit.chunkKind(), hit.score()))
@@ -513,6 +527,8 @@ public class EvalRunner {
             out.append("- Question: ").append(diagnostic.question()).append('\n');
             out.append("- Expected: ").append(diagnostic.expected()).append('\n');
             out.append("- Rank: ").append(diagnostic.rank() > 0 ? diagnostic.rank() : "MISS")
+                    .append('\n');
+            out.append("- Term hit anywhere in top-k: ").append(diagnostic.termHit())
                     .append("\n\n");
             out.append("| # | doc | title | heading | kind | score |\n"
                     + "|---|---|---|---|---|---|\n");
@@ -539,7 +555,7 @@ public class EvalRunner {
     }
 
     private record QuestionDiagnostic(String id, String question, String category, String expected,
-            int rank, List<HitLine> hits) {
+            int rank, boolean termHit, List<HitLine> hits) {
     }
 
     private record HitLine(long docId, String title, String heading, String chunkKind,
