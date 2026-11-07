@@ -19,14 +19,14 @@ questions:
   must_contain_terms:
   - Adapter
 - id: table-retrieval-03
-  question: Which table entry or value is listed for Chemical?
+  question: Which table entry or value is listed for Medical and pharmaceutical?
   category: table
   source: ibm-cics
   product: cics
   external_id: cics_start_to_finish.pdf
   heading_contains: 1.10.2 CICS and world commerce
   must_contain_terms:
-  - Chemical
+  - Medical and pharmaceutical
 - id: table-retrieval-04
   question: Which table entry or value is listed for Arithmetic operator?
   category: table
@@ -55,14 +55,14 @@ questions:
   must_contain_terms:
   - EXEC CICS SPI
 - id: table-retrieval-07
-  question: Which table entry or value is listed for database?
+  question: Which table entry or value is listed for Close Database Directory Scan?
   category: table
   source: ibm-db2
   product: db2-luw
   external_id: db2_api_guide_115.pdf
-  heading_contains: Chapter 1. Administrative APIs
+  heading_contains: Chapter 2. Changed APIs and data structures
   must_contain_terms:
-  - database
+  - Close Database Directory Scan
 - id: table-retrieval-08
   question: Which table entry or value is listed for ADMIN_CMD?
   category: table
@@ -91,14 +91,14 @@ questions:
   must_contain_terms:
   - SQLF_KTN_CPUSPEED
 - id: table-retrieval-11
-  question: Which table entry or value is listed for TCP?
+  question: Which table entry or value is listed for corosync-qnetd?
   category: table
   source: ibm-db2
   product: db2-luw
   external_id: db2_data_recov_ha_115.pdf
   heading_contains: Pacemaker (Linux)
   must_contain_terms:
-  - TCP
+  - corosync-qnetd
 - id: table-retrieval-12
   question: Which table entry or value is listed for READCFG?
   category: table
@@ -109,32 +109,32 @@ questions:
   must_contain_terms:
   - READCFG
 - id: table-retrieval-13
-  question: Which table entry or value is listed for Read?
+  question: Which table entry or value is listed for DRDAONLY?
   category: table
   source: ibm-db2
   product: db2-luw
   external_id: db2_sec_guide_115.pdf
-  heading_contains: File permission requirements for the instance and database directories
+  heading_contains: Authentication methods for servers
   must_contain_terms:
-  - Read
+  - DRDAONLY
 - id: table-retrieval-14
-  question: Which table entry or value is listed for LIMIT?
+  question: Which table entry or value is listed for DOUBLE PRECISION?
   category: table
   source: ibm-db2
   product: db2-luw
   external_id: db2_sql_procedural_lang_115.pdf
-  heading_contains: Collection methods (PL/SQL)
+  heading_contains: Data types (PL/SQL)
   must_contain_terms:
-  - LIMIT
+  - DOUBLE PRECISION
 - id: table-retrieval-15
-  question: Which table entry or value is listed for ampersand?
+  question: Which table entry or value is listed for VARBINARY?
   category: table
   source: ibm-db2
   product: db2-luw
   external_id: db2_sql_reference_115.pdf
-  heading_contains: Characters
+  heading_contains: Casting between data types
   must_contain_terms:
-  - ampersand
+  - VARBINARY
 - id: table-retrieval-16
   question: Which table entry or value is listed for X'C5'?
   category: table
@@ -163,23 +163,23 @@ questions:
   must_contain_terms:
   - DL/I
 - id: table-retrieval-19
-  question: Which table entry or value is listed for STRINGS?
+  question: Which table entry or value is listed for DSNSHARING?
   category: table
   source: ibm-cics
   product: cics
   external_id: resource-reference_pdf.pdf
   heading_contains: FILE attributes
   must_contain_terms:
-  - STRINGS
+  - DSNSHARING
 - id: table-retrieval-20
-  question: Which table entry or value is listed for FORCE?
+  question: Which table entry or value is listed for BCICSPCT?
   category: table
   source: ibm-cics
   product: cics
   external_id: security-guide_pdf.pdf
-  heading_contains: The CICS segment
+  heading_contains: RACF classes for CICS resources
   must_contain_terms:
-  - FORCE
+  - BCICSPCT
 - id: table-retrieval-21
   question: Which table entry or value is listed for AES Master Key?
   category: table
@@ -199,14 +199,14 @@ questions:
   must_contain_terms:
   - RESTFS
 - id: table-retrieval-23
-  question: Which table entry or value is listed for Unit 3?
+  question: Which table entry or value is listed for BPAM?
   category: table
   source: ibm-zos
   product: zos
   external_id: zos_basics.pdf
-  heading_contains: 2.2 Early system design
+  heading_contains: 5.3 What are access methods
   must_contain_terms:
-  - Unit 3
+  - BPAM
 - id: table-retrieval-24
   question: Which table entry or value is listed for SC31-8134?
   category: table
@@ -217,32 +217,32 @@ questions:
   must_contain_terms:
   - SC31-8134
 - id: table-retrieval-25
-  question: Which table entry or value is listed for Manage a platform?
+  question: Which table entry or value is listed for Deploying a CICS platform?
   category: table
   source: ibm-cics
   product: cics
   external_id: application-programming_pdf.pdf
   heading_contains: Chapter 3. Cloud-enabling CICS Transaction Server for z/OS
   must_contain_terms:
-  - Manage a platform
+  - Deploying a CICS platform
 - id: table-retrieval-26
-  question: Which table entry or value is listed for Long lived transactions?
+  question: Which table entry or value is listed for Exclusive access to data?
   category: table
   source: ibm-cics
   product: cics
   external_id: cics_architecture.pdf
   heading_contains: 3.6.2 Batch integration
   must_contain_terms:
-  - Long lived transactions
+  - Exclusive access to data
 - id: table-retrieval-27
-  question: Which table entry or value is listed for CREATE?
+  question: Which table entry or value is listed for Auto install?
   category: table
   source: ibm-cics
   product: cics
   external_id: cics_start_to_finish.pdf
   heading_contains: 2.2.1 Resource definition options
   must_contain_terms:
-  - CREATE
+  - Auto install
 - id: table-retrieval-28
   question: Which table entry or value is listed for RECORDING MODE?
   category: table
@@ -252,3 +252,75 @@ questions:
   heading_contains: FILE SECTION entries
   must_contain_terms:
   - RECORDING MODE
+- id: table-retrieval-29
+  question: Which table entry or value is listed for %ROWCOUNT?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_procedural_lang_115.pdf
+  heading_contains: Cursor attributes (PL/SQL)
+  must_contain_terms:
+  - '%ROWCOUNT'
+- id: table-retrieval-30
+  question: Which table entry or value is listed for JIS format?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: Datetime values
+  must_contain_terms:
+  - JIS format
+- id: table-retrieval-31
+  question: Which table entry or value is listed for MON_GET_CF?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sec_guide_115.pdf
+  heading_contains: Default PUBLIC privilege for built-in routines
+  must_contain_terms:
+  - MON_GET_CF
+- id: table-retrieval-32
+  question: Which table entry or value is listed for SUPERASYNC mode?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: High availability disaster recovery (HADR)
+  must_contain_terms:
+  - SUPERASYNC mode
+- id: table-retrieval-33
+  question: Which table entry or value is listed for stderr?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 5.2 Input, output, errors with UNIX shell
+  must_contain_terms:
+  - stderr
+- id: table-retrieval-34
+  question: Which table entry or value is listed for 8 PB?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: 5.10.3 64-bit virtual address
+  must_contain_terms:
+  - 8 PB
+- id: table-retrieval-35
+  question: Which table entry or value is listed for RECORDFORMAT?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: TDQUEUE attributes
+  must_contain_terms:
+  - RECORDFORMAT
+- id: table-retrieval-36
+  question: Which table entry or value is listed for XRFSTME?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: Security-related system initialization parameters
+  must_contain_terms:
+  - XRFSTME

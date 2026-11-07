@@ -1,0 +1,37 @@
+id	external_id	heading_contains	term	source	product
+table-retrieval-01	application-programming_pdf.pdf	Transactions in CICS	INTERCOM	ibm-cics	cics
+table-retrieval-02	cics_architecture.pdf	3.4.1 Service flows	Adapter	ibm-cics	cics
+table-retrieval-03	cics_start_to_finish.pdf	1.10.2 CICS and world commerce	Medical and pharmaceutical	ibm-cics	cics
+table-retrieval-04	cobol_language_reference.pdf	Chapter 1. Characters	Arithmetic operator	ibm-cobol	cobol
+table-retrieval-05	cobol_programming_guide.pdf	Example: FILE-CONTROL entries	INDEXED3	ibm-cobol	cobol
+table-retrieval-06	configuring_pdf.pdf	How you can define CICS resources	EXEC CICS SPI	ibm-cics	cics
+table-retrieval-07	db2_api_guide_115.pdf	Chapter 2. Changed APIs and data structures	Close Database Directory Scan	ibm-db2	db2-luw
+table-retrieval-08	db2_built-in_routines_and_views_115.pdf	ADMIN_CMD - run administrative commands	ADMIN_CMD	ibm-db2	db2-luw
+table-retrieval-09	db2_commands_115.pdf	Command line processor features	DB2BQTIME	ibm-db2	db2-luw
+table-retrieval-10	db2_config_param_115.pdf	Configuration parameters summary	SQLF_KTN_CPUSPEED	ibm-db2	db2-luw
+table-retrieval-11	db2_data_recov_ha_115.pdf	Pacemaker (Linux)	corosync-qnetd	ibm-db2	db2-luw
+table-retrieval-12	db2_perf_tune_115.pdf	Governor log files	READCFG	ibm-db2	db2-luw
+table-retrieval-13	db2_sec_guide_115.pdf	Authentication methods for servers	DRDAONLY	ibm-db2	db2-luw
+table-retrieval-14	db2_sql_procedural_lang_115.pdf	Data types (PL/SQL)	DOUBLE PRECISION	ibm-db2	db2-luw
+table-retrieval-15	db2_sql_reference_115.pdf	Casting between data types	VARBINARY	ibm-db2	db2-luw
+table-retrieval-16	db2z_12_codesbook.pdf	Subcomponent identifiers in Db2 messages and codes	X'C5'	ibm-zos	db2-zos
+table-retrieval-17	intercommunication_pdf.pdf	Cross-system multiregion operation (XCF/MRO)	DFHIR000	ibm-cics	cics
+table-retrieval-18	performance_pdf.pdf	Comparison charts	DL/I	ibm-cics	cics
+table-retrieval-19	resource-reference_pdf.pdf	FILE attributes	DSNSHARING	ibm-cics	cics
+table-retrieval-20	security-guide_pdf.pdf	RACF classes for CICS resources	BCICSPCT	ibm-cics	cics
+table-retrieval-21	zos_abcs_vol1.pdf	1.6 ICSF	AES Master Key	ibm-zos	zos
+table-retrieval-22	zos_abcs_vol9.pdf	4.6 z/OS HFS root	RESTFS	ibm-zos	zos
+table-retrieval-23	zos_basics.pdf	5.3 What are access methods	BPAM	ibm-zos	zos
+table-retrieval-24	zos_program_management_advanced.pdf	Where to find more information	SC31-8134	ibm-zos	zos
+table-retrieval-25	application-programming_pdf.pdf	Chapter 3. Cloud-enabling CICS Transaction Server for z/OS	Deploying a CICS platform	ibm-cics	cics
+table-retrieval-26	cics_architecture.pdf	3.6.2 Batch integration	Exclusive access to data	ibm-cics	cics
+table-retrieval-27	cics_start_to_finish.pdf	2.2.1 Resource definition options	Auto install	ibm-cics	cics
+table-retrieval-28	cobol_programming_guide.pdf	FILE SECTION entries	RECORDING MODE	ibm-cobol	cobol
+table-retrieval-29	db2_sql_procedural_lang_115.pdf	Cursor attributes (PL/SQL)	%ROWCOUNT	ibm-db2	db2-luw
+table-retrieval-30	db2_sql_reference_115.pdf	Datetime values	JIS format	ibm-db2	db2-luw
+table-retrieval-31	db2_sec_guide_115.pdf	Default PUBLIC privilege for built-in routines	MON_GET_CF	ibm-db2	db2-luw
+table-retrieval-32	db2_data_recov_ha_115.pdf	High availability disaster recovery (HADR)	SUPERASYNC mode	ibm-db2	db2-luw
+table-retrieval-33	zos_abcs_vol9.pdf	5.2 Input, output, errors with UNIX shell	stderr	ibm-zos	zos
+table-retrieval-34	zos_abcs_vol1.pdf	5.10.3 64-bit virtual address	8 PB	ibm-zos	zos
+table-retrieval-35	resource-reference_pdf.pdf	TDQUEUE attributes	RECORDFORMAT	ibm-cics	cics
+table-retrieval-36	security-guide_pdf.pdf	Security-related system initialization parameters	XRFSTME	ibm-cics	cics

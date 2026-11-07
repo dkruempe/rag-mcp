@@ -96,6 +96,92 @@ class EvalSetLoaderTest {
     }
 
     @Test
+    void loadsCuratedTableRetrievalSetsAndKeepsThemConsistent() throws Exception {
+        Path fullFile = Path.of(getClass().getResource(
+                "/eval/questions-ibm-table-retrieval.yaml").toURI());
+        Path headedFile = Path.of(getClass().getResource(
+                "/eval/questions-ibm-table-retrieval-headed.yaml").toURI());
+        Path tuneFile = Path.of(getClass().getResource(
+                "/eval/questions-ibm-table-retrieval-tune.yaml").toURI());
+        Path holdoutFile = Path.of(getClass().getResource(
+                "/eval/questions-ibm-table-retrieval-holdout.yaml").toURI());
+
+        EvalQuestionSet full = loader.load(fullFile);
+        EvalQuestionSet headed = loader.load(headedFile);
+        EvalQuestionSet tune = loader.load(tuneFile);
+        EvalQuestionSet holdout = loader.load(holdoutFile);
+
+        assertThat(full.questions()).hasSize(36);
+        assertThat(headed.questions()).hasSize(36);
+        assertThat(tune.questions()).hasSize(24);
+        assertThat(holdout.questions()).hasSize(12);
+        assertThat(full.questions()).allSatisfy(question ->
+                assertThat(question.category()).isEqualTo(EvalQuestion.Category.TABLE));
+        assertThat(full.questions()).allSatisfy(question -> {
+            assertThat(question.headingContains()).isNotBlank();
+            assertThat(question.mustContainTerms()).hasSize(1);
+            assertThat(question.question().toLowerCase(java.util.Locale.ROOT))
+                    .doesNotContain(question.headingContains().toLowerCase(
+                            java.util.Locale.ROOT));
+        });
+        assertThat(tune.questions()).extracting(EvalQuestion::id)
+                .doesNotContainAnyElementsOf(
+                        holdout.questions().stream().map(EvalQuestion::id).toList());
+        assertThat(java.util.stream.Stream.concat(
+                tune.questions().stream(), holdout.questions().stream())
+                .map(EvalQuestion::id).collect(java.util.stream.Collectors.toSet()))
+                .containsExactlyInAnyOrderElementsOf(
+                        full.questions().stream().map(EvalQuestion::id).toList());
+    }
+
+    @Test
+    void retrievalCurationMatchesTheBlindGoldSet() throws Exception {
+        Path fullFile = Path.of(getClass().getResource(
+                "/eval/questions-ibm-table-retrieval.yaml").toURI());
+        Path curationFile = Path.of(getClass().getResource(
+                "/table-eval/retrieval-curation.tsv").toURI());
+        EvalQuestionSet full = loader.load(fullFile);
+
+        var rows = Files.readAllLines(curationFile).stream()
+                .skip(1)
+                .filter(line -> !line.isBlank())
+                .map(line -> line.split("\t", -1))
+                .toList();
+        assertThat(rows).hasSize(full.questions().size());
+        for (var row : rows) {
+            assertThat(row).hasSize(6);
+            assertThat(full.questions())
+                    .filteredOn(question -> question.id().equals(row[0]))
+                    .singleElement()
+                    .satisfies(question -> {
+                        assertThat(question.externalId()).isEqualTo(row[1]);
+                        assertThat(question.headingContains()).isEqualTo(row[2]);
+                        assertThat(question.mustContainTerms()).containsExactly(row[3]);
+                        assertThat(question.source()).isEqualTo(row[4]);
+                        assertThat(question.product()).isEqualTo(row[5]);
+                    });
+        }
+    }
+
+    @Test
+    void loadsParaphrasePositiveSet() throws Exception {
+        Path file = Path.of(getClass().getResource(
+                "/eval/questions-answerability-paraphrases.yaml").toURI());
+
+        EvalQuestionSet set = loader.load(file);
+
+        assertThat(set.questions()).hasSize(12);
+        assertThat(set.questions()).extracting(EvalQuestion::id)
+                .contains("boot2", "cobol1", "cobol2")
+                .doesNotHaveDuplicates();
+        assertThat(set.questions()).allSatisfy(question -> {
+            assertThat(question.source()).isNotBlank();
+            assertThat(question.product()).isNotBlank();
+            assertThat(question.headingContains()).isNotBlank();
+        });
+    }
+
+    @Test
     void assignsIdsWhenMissing(@TempDir Path tempDir) throws Exception {
         Path file = write(tempDir, """
                 version: 1

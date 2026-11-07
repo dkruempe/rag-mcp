@@ -35,9 +35,9 @@ KB_HOME="$HOME_DIR" java -Xms512m -Xmx3g -jar "$JAR" \
     --kb.eval.diagnostics=true \
     --kb.eval.output-dir="$OUT" >"$OUT/run.log" 2>&1
 
-python3 - "$OUT/eval-diagnostics.md" "$OUT/retrieval.md" "$TOP_K" <<'PY'
-import re, sys
-diag, out, topk = sys.argv[1], sys.argv[2], sys.argv[3]
+python3 - "$OUT/eval-diagnostics.md" "$OUT/retrieval.md" "$TOP_K" "$OUT/eval-report.json" <<'PY'
+import json, re, sys
+diag, out, topk, report_json = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 text = open(diag, encoding='utf-8').read()
 rows = []
 for section in re.split(r'\n## ', text):
@@ -48,6 +48,8 @@ for section in re.split(r'\n## ', text):
     rank_match = re.search(r'^- Rank: (\d+|MISS)$', section, re.MULTILINE)
     section_rank = 0 if not rank_match or rank_match.group(1) == 'MISS' else int(rank_match.group(1))
     term_hit = bool(re.search(r'^- Term hit anywhere in top-k: true$', section, re.MULTILINE))
+    doc_term_hit = bool(re.search(r'^- Doc term hit in top-k: true$', section, re.MULTILINE))
+    section_term_hit = bool(re.search(r'^- Section term hit in top-k: true$', section, re.MULTILINE))
     hits = [line for line in section.splitlines()
             if line.startswith('| ') and re.match(r'\|\s*\d+\s*\|', line)]
     table_rank = None
@@ -56,23 +58,52 @@ for section in re.split(r'\n## ', text):
         if len(cells) >= 6 and cells[4].lower() == 'table':
             table_rank = rank
             break
-    rows.append((question, section_rank, term_hit, table_rank, len(hits)))
+    rows.append((question, section_rank, term_hit, doc_term_hit, section_term_hit,
+                 table_rank, len(hits)))
+
+def corpus_fingerprint(path):
+    """Fingerprint from the eval report; old reports without one stay valid."""
+    try:
+        with open(path, encoding='utf-8') as handle:
+            report = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    value = report.get('corpus_fingerprint')
+    if value:
+        return str(value)
+    corpus = report.get('corpus') or {}
+    keys = ('chunks', 'documents', 'derbyRev', 'indexGeneration')
+    if not any(corpus.get(key) is not None for key in keys):
+        return None
+    return ':'.join('?' if corpus.get(key) is None else str(corpus[key]) for key in keys)
+
+def count(index):
+    return sum(1 for row in rows if row[index])
+
+fingerprint = corpus_fingerprint(report_json)
 
 with open(out, 'w', encoding='utf-8') as report:
     report.write('# Table-evidence baseline\n\n')
     report.write(f'- Questions: {len(rows)}\n')
-    report.write(f'- Section hit in top-{topk}: {sum(1 for _, s, _, _, _ in rows if s)}\n')
-    report.write(f'- Term hit anywhere in top-{topk}: {sum(1 for _, _, t, _, _ in rows if t)}\n')
-    report.write(f'- TABLE chunk hit in top-{topk}: {sum(1 for _, _, _, r, _ in rows if r)}\n\n')
-    report.write('| Question | Section rank | Term hit | TABLE rank | Hits |\n')
-    report.write('|---|---:|---|---:|---:|\n')
-    for question, section_rank, term_hit, table_rank, count in rows:
+    if fingerprint:
+        report.write(f'- Corpus fingerprint: {fingerprint}\n')
+    report.write(f'- Section hit in top-{topk}: {count(1)}\n')
+    report.write(f'- Term hit anywhere in top-{topk}: {count(2)}\n')
+    report.write(f'- Doc term hit in top-{topk}: {count(3)}\n')
+    report.write(f'- Section term hit in top-{topk}: {count(4)}\n')
+    report.write(f'- TABLE chunk hit in top-{topk}: {count(5)}\n\n')
+    report.write('| Question | Section rank | Term hit | Doc term hit | Section term hit '
+                 '| TABLE rank | Hits |\n')
+    report.write('|---|---:|---|---|---|---:|---:|\n')
+    for question, section_rank, term_hit, doc_term_hit, section_term_hit, table_rank, hits in rows:
         report.write(f'| {question} | {section_rank or "none"} | '
                      f'{"yes" if term_hit else "no"} | '
-                     f'{table_rank if table_rank else "none"} | {count} |\n')
-print(f"table-retrieval: section={sum(1 for _, s, _, _, _ in rows if s)}/{len(rows)} "
-      f"term={sum(1 for _, _, t, _, _ in rows if t)}/{len(rows)} "
-      f"table={sum(1 for _, _, _, r, _ in rows if r)}/{len(rows)}")
+                     f'{"yes" if doc_term_hit else "no"} | '
+                     f'{"yes" if section_term_hit else "no"} | '
+                     f'{table_rank if table_rank else "none"} | {hits} |\n')
+print(f"table-retrieval: section={count(1)}/{len(rows)} "
+      f"term={count(2)}/{len(rows)} doc_term={count(3)}/{len(rows)} "
+      f"section_term={count(4)}/{len(rows)} table={count(5)}/{len(rows)}")
 PY
 
 echo "table-retrieval: report $OUT/retrieval.md"

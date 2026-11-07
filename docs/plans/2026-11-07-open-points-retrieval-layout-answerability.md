@@ -106,6 +106,32 @@ Drei getrennte Defekte:
    keine Entity-/OOV-Regel greift. Eine globale Schwelle 0,5 würde
    Off-Corpus-France answerable machen und ist ausgeschlossen.
 
+## Umsetzungsstand
+
+### Welle 0 — abgeschlossen (2026-11-07)
+
+- `DocTerm@10` und `SectionTerm@10` sind in `EvalRunner`/Diagnostics und im
+  Audit-Skript implementiert; rohes `Term@10` bleibt Diagnose.
+- 36 blinde Fragen + 36 headed + 24 Tune + 12 Holdout + Kuratierungs-TSV
+  committet. Alle 36 lösen auf ein gültiges Gold-Dokument auf.
+- Neues Paraphrase-Set (12 Fragen) inkl. `boot2`, `cobol1`, `cobol2`.
+
+Baseline auf dem 38 100-Chunk-Korpus (vor Welle 1):
+
+| Satz | Section@10 | Term@10 | DocTerm@10 | SectionTerm@10 | TABLE@10 |
+|---|---:|---:|---:|---:|---:|
+| blind gesamt (36) | 10/36 | 23/36 | 18/36 | 10/36 | 11/36 |
+| blind Tune (24) | 7/24 | 14/24 | 11/24 | 7/24 | 7/24 |
+| blind Holdout (12) | 3/12 | 9/12 | 7/12 | 3/12 | 4/12 |
+| headed (36) | 36/36 | 33/36 | 33/36 | 33/36 | 29/36 |
+
+Hauptevals: IBM `0.975/0.858`, Chunking `1.000/0.898`, Spring
+`1.000/0.866`, Spring Batch `1.000/0.964` (Recall/MRR, hybrid, Top-10).
+Answerability-Paraphrasen: 9/12 answerable (TPR 75 %, FPR 1 % auf 300
+Sonden); die drei FN sind exakt `boot2` (0.40), `cobol1` (0.50),
+`cobol2` (0.50). `answerability-gate.sh` ist deshalb erwartungsgemäß rot,
+bis Welle 3 die FN adressiert.
+
 ## Ziele und Gates
 
 | Bereich | Primärziel | Guard / Sekundär |

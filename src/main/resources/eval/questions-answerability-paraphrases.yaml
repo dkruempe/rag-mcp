@@ -1,0 +1,86 @@
+version: 1
+questions:
+- id: boot2
+  question: How do I externalize configuration with profiles?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/profiles.adoc
+  heading_contains: Profile-specific Configuration Files
+- id: boot-config-import
+  question: How do I load settings from an extra configuration file?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/external-config.adoc
+  heading_contains: Importing Additional Data
+- id: boot-log-file
+  question: How do I write logs to a file instead of only the console?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/logging.adoc
+  heading_contains: File Output
+- id: boot-active-profile
+  question: How do I activate a profile with spring.profiles.active?
+  category: en-natural
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/profiles.adoc
+  heading_contains: Adding Active Profiles
+- id: cobol1
+  question: How do I declare a variable in working storage?
+  category: en-natural
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: WORKING-STORAGE SECTION
+- id: cobol2
+  question: EVALUATE statement syntax and WHEN clause
+  category: en-natural
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: EVALUATE statement
+- id: cobol-initialize
+  question: How do I initialize a data item?
+  category: en-natural
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: INITIALIZE statement
+- id: cics-channel-link
+  question: How do I pass a channel on LINK or XCTL?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Channels in LINK and XCTL commands
+- id: cics-getmain-shared
+  question: What is GETMAIN SHARED used for?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: GETMAIN SHARED command
+- id: db2-sqlcode-803
+  question: What does SQLCODE -803 mean?
+  category: en-natural
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Error
+- id: db2-lock-table
+  question: How do I lock a table explicitly?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: LOCK TABLE
+- id: zos-jcl-disp
+  question: What does the DISP parameter on a DD statement control?
+  category: en-natural
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: 6.3 Data set disposition and the DISP parameter
