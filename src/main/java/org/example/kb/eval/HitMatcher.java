@@ -70,6 +70,32 @@ public final class HitMatcher {
     }
 
     /**
+     * Section-bound match for a single hit: the hit must belong to one of the
+     * expected documents and its heading path must satisfy the normalized
+     * {@link #headingMatches} check.
+     *
+     * <p>Unlike {@link #firstMatchingRank}, a null or blank heading is not a
+     * document-level match here. Section-bound metrics must never silently
+     * degrade into document-wide metrics; callers that want document-only
+     * matching use {@link #firstMatchingRank} or {@link #firstMatchingRankStrict}.
+     */
+    public static boolean matchesSection(SearchHit hit, Set<Long> expectedDocIds,
+            String headingContains) {
+        if (hit == null || expectedDocIds == null || expectedDocIds.isEmpty()) {
+            return false;
+        }
+        if (!expectedDocIds.contains(hit.docId())) {
+            return false;
+        }
+        String expectedHeading = normalize(headingContains);
+        if (expectedHeading == null) {
+            return false;
+        }
+        String actualHeading = normalize(hit.headingPath());
+        return actualHeading != null && headingMatches(actualHeading, expectedHeading);
+    }
+
+    /**
      * Section match on the normalized heading path. An exact substring is the
      * common case. Otherwise all expected heading words must occur in the
      * actual path and at least two of them must be adjacent there; that accepts

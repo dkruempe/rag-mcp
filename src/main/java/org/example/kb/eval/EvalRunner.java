@@ -214,14 +214,23 @@ public class EvalRunner {
             String top1Title = result.hits().isEmpty() ? null : result.hits().get(0).title();
 
             boolean termHitAnywhere = false;
+            boolean docTermHit = false;
+            boolean sectionTermHit = false;
             if (!question.mustContainTerms().isEmpty()) {
                 for (SearchHit hit : result.hits()) {
                     String text = chunks.findById(hit.chunkId())
                             .map(ChunkRecord::text)
                             .orElse(hit.snippet());
-                    if (HitMatcher.containsAllTerms(text, question.mustContainTerms())) {
-                        termHitAnywhere = true;
-                        break;
+                    if (!HitMatcher.containsAllTerms(text, question.mustContainTerms())) {
+                        continue;
+                    }
+                    termHitAnywhere = true;
+                    if (resolution.docIds().contains(hit.docId())) {
+                        docTermHit = true;
+                        if (HitMatcher.matchesSection(
+                                hit, resolution.docIds(), question.headingContains())) {
+                            sectionTermHit = true;
+                        }
                     }
                 }
             }
@@ -234,6 +243,8 @@ public class EvalRunner {
                         question.expectedDescription(),
                         rank,
                         termHitAnywhere,
+                        docTermHit,
+                        sectionTermHit,
                         result.hits().stream()
                                 .map(hit -> new HitLine(hit.docId(), hit.title(), hit.headingPath(),
                                         hit.chunkKind(), hit.score()))
@@ -529,6 +540,10 @@ public class EvalRunner {
             out.append("- Rank: ").append(diagnostic.rank() > 0 ? diagnostic.rank() : "MISS")
                     .append('\n');
             out.append("- Term hit anywhere in top-k: ").append(diagnostic.termHit())
+                    .append('\n');
+            out.append("- Doc term hit in top-k: ").append(diagnostic.docTermHit())
+                    .append('\n');
+            out.append("- Section term hit in top-k: ").append(diagnostic.sectionTermHit())
                     .append("\n\n");
             out.append("| # | doc | title | heading | kind | score |\n"
                     + "|---|---|---|---|---|---|\n");
@@ -555,7 +570,8 @@ public class EvalRunner {
     }
 
     private record QuestionDiagnostic(String id, String question, String category, String expected,
-            int rank, boolean termHit, List<HitLine> hits) {
+            int rank, boolean termHit, boolean docTermHit, boolean sectionTermHit,
+            List<HitLine> hits) {
     }
 
     private record HitLine(long docId, String title, String heading, String chunkKind,

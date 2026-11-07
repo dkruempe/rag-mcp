@@ -137,6 +137,116 @@ class SearchServiceTest {
     }
 
     @Test
+    void titleAndHeadingEvidenceMakesAParaphraseAnswerable() throws Exception {
+        LuceneSearchIndex index = new LuceneSearchIndex(properties());
+        try (index) {
+            index.indexChunks(List.of(new IndexedChunk(900L, "hash-900", 90L,
+                    "https://example.test/90", "Spring Boot Reference",
+                    "Externalized Configuration",
+                    "These settings are imported automatically.", "spring-boot", "3.5",
+                    "SPRING_DOCS", "APACHE2", "en", 0, 1, 2, null)));
+            index.commitAndRefresh();
+            SearchService service = service(index);
+
+            SearchResult result = service.search(new SearchRequest(
+                    "Externalized configuration", 5, "keyword", "spring-boot", null, null, 40));
+
+            // The body alone shares no query token; only title and heading do.
+            assertThat(result.answerable()).isTrue();
+            assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        }
+    }
+
+    @Test
+    void strictRuleReportsIdfConfidenceAndKeepsTheV1Scalar() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(920L, 42L, 1.0, "The capital city of the country.")),
+                1, "keyword"));
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(new SearchIndex.TermStats(1000,
+                        java.util.Map.of("capital", 500)));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("What is the capital of France?", 5, 0, null));
+
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.confidence()).isLessThan(0.5);
+        assertThat(result.coverageV1()).isGreaterThanOrEqualTo(0.5);
+        assertThat(result.confidenceBasis()).isEqualTo(SearchResult.CONFIDENCE_BASIS_IDF);
+
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(SearchIndex.TermStats.UNAVAILABLE);
+        SearchResult fallback = service.search(
+                request("What is the capital of France?", 5, 0, null));
+
+        assertThat(fallback.confidence()).isEqualTo(fallback.coverageV1());
+        assertThat(fallback.confidenceBasis())
+                .isEqualTo(SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE);
+    }
+
+    @Test
+    void answerableResultCanHaveConfidenceBelowTheGateThreshold() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(921L, 42L, 1.0, "alpha beta passage")), 1, "keyword"));
+        when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(new SearchIndex.TermStats(1000,
+                        java.util.Map.of("alpha", 500, "beta", 500)));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("alpha beta gamma", 5, 0, null));
+
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.confidence()).isLessThan(Answerability.DEFAULT_THRESHOLD);
+        assertThat(result.coverageV1()).isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+        assertThat(result.confidenceBasis()).isEqualTo(SearchResult.CONFIDENCE_BASIS_IDF);
+    }
+
+    @Test
+    void cobolProductScopeCountsTheUppercaseWhenKeyword() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(950L, "cobol",
+                        "EVALUATE statement WHEN OTHER performs the default action.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+        String query = "EVALUATE statement syntax and WHEN clause";
+
+        SearchResult scoped = service.search(new SearchRequest(
+                query, 5, "keyword", "cobol", null, null, 200));
+        SearchResult unscoped = service.search(request(query, 5, 0, null));
+
+        assertThat(scoped.answerable()).isTrue();
+        assertThat(scoped.confidence()).isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+        assertThat(unscoped.answerable()).isFalse();
+        assertThat(unscoped.confidence()).isLessThan(Answerability.DEFAULT_THRESHOLD);
+    }
+
+    @Test
+    void snippetBudgetDoesNotChangeTheAnswerabilityVerdict() throws Exception {
+        LuceneSearchIndex index = new LuceneSearchIndex(properties());
+        try (index) {
+            index.indexChunks(List.of(new IndexedChunk(901L, "hash-901", 91L,
+                    "https://example.test/91", "Db2 for z/OS Administration Guide",
+                    "Db2 > Utilities > COPY",
+                    "The utility copies data into a data set.", "db2-luw", "12",
+                    "IBM_DOCS", "IBM_INTERNAL", "en", 0, 1, 2, null)));
+            index.commitAndRefresh();
+            SearchService service = service(index);
+
+            SearchResult small = service.search(new SearchRequest(
+                    "Db2 COPY utility", 5, "keyword", "db2-luw", null, null, 40));
+            SearchResult large = service.search(new SearchRequest(
+                    "Db2 COPY utility", 5, "keyword", "db2-luw", null, null, 300));
+
+            assertThat(small.answerable()).isEqualTo(large.answerable());
+            assertThat(small.confidence()).isEqualTo(large.confidence());
+            assertThat(small.answerabilityReason()).isEqualTo(large.answerabilityReason());
+        }
+    }
+
+    @Test
     void nounOnlyGermanQuestionFlipsToAnswerableAtTheGermanThreshold() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         QueryExpander expander = mock(QueryExpander.class);

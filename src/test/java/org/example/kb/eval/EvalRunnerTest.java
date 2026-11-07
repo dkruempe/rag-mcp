@@ -254,7 +254,86 @@ class EvalRunnerTest {
                 .contains("# KB retrieval diagnostics")
                 .contains("Locking Manual > LOCK TABLE")
                 .contains("| # | doc | title | heading | kind | score |")
-                .contains("Term hit anywhere in top-k:");
+                .contains("Term hit anywhere in top-k:")
+                .contains("- Doc term hit in top-k:")
+                .contains("- Section term hit in top-k:");
+    }
+
+    @Test
+    void docTermHitIgnoresTermsInOtherDocuments() throws Exception {
+        properties.getEval().setDiagnostics(true);
+        when(search.search(any(SearchRequest.class))).thenAnswer(invocation ->
+                result(invocation.getArgument(0), List.of(
+                        hit(11L, "Other Manual > LOCK TABLE", "exclusive lock on a table"),
+                        hit(10L, "Locking Manual > LOCK TABLE", "table statement only"))));
+        when(chunks.findById(110L)).thenReturn(Optional.empty());
+        when(chunks.findById(100L)).thenReturn(Optional.of(new org.example.kb.domain.ChunkRecord(
+                100L, 10L, null, 0, "table statement only", 10, "hash",
+                org.example.kb.domain.ChunkKind.PROSE, 1, 2)));
+        Path file = write("""
+                questions:
+                  - id: wrong-document
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                    must_contain_terms: ["exclusive"]
+                """);
+
+        runner.runAndWrite(file);
+
+        assertThat(Files.readString(tempDir.resolve("eval/eval-diagnostics.md")))
+                .contains("- Term hit anywhere in top-k: true")
+                .contains("- Doc term hit in top-k: false")
+                .contains("- Section term hit in top-k: false");
+    }
+
+    @Test
+    void sectionTermHitRequiresTheExpectedHeading() throws Exception {
+        properties.getEval().setDiagnostics(true);
+        when(search.search(any(SearchRequest.class))).thenAnswer(invocation ->
+                result(invocation.getArgument(0), List.of(
+                        hit(10L, "Locking Manual > Overview", "exclusive lock on a table"))));
+        Path file = write("""
+                questions:
+                  - id: wrong-heading
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    heading_contains: "LOCK TABLE"
+                    must_contain_terms: ["exclusive"]
+                """);
+
+        runner.runAndWrite(file);
+
+        assertThat(Files.readString(tempDir.resolve("eval/eval-diagnostics.md")))
+                .contains("- Doc term hit in top-k: true")
+                .contains("- Section term hit in top-k: false");
+    }
+
+    @Test
+    void sectionTermHitIsFalseWithoutHeadingContains() throws Exception {
+        properties.getEval().setDiagnostics(true);
+        when(search.search(any(SearchRequest.class))).thenAnswer(invocation ->
+                result(invocation.getArgument(0), List.of(
+                        hit(10L, "Locking Manual > LOCK TABLE", "exclusive lock on a table"))));
+        Path file = write("""
+                questions:
+                  - id: no-heading
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                    must_contain_terms: ["exclusive"]
+                """);
+
+        runner.runAndWrite(file);
+
+        assertThat(Files.readString(tempDir.resolve("eval/eval-diagnostics.md")))
+                .contains("- Doc term hit in top-k: true")
+                .contains("- Section term hit in top-k: false");
     }
 
     @Test

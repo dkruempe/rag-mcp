@@ -552,6 +552,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         }
         applyDocumentAuthority(reranked, byChunkId);
         applySourcePenalties(reranked, byChunkId);
+        applyChunkKindBoost(reranked, byChunkId, request.query());
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(reranked.size());
         for (Map.Entry<Long, Double> entry : reranked.entrySet()) {
@@ -811,6 +812,47 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                     candidate.document().get(LuceneFields.TITLE));
             entry.setValue(entry.getValue()
                     * DocumentAuthority.multiplier(level, boost));
+        }
+    }
+
+    /**
+     * Opt-in multiplier for table chunks after fusion, heading rerank and the
+     * source penalties, before MMR picks the final order. The table signal is
+     * a multiplier like the other reranks, so {@code rawScore}/{@code
+     * scoreBoost} stay meaningful and the candidate set is unchanged. Default
+     * 0.0 is a no-op; keyword and vector modes keep their branch order.
+     */
+    private void applyChunkKindBoost(Map<Long, Double> scores,
+            Map<Long, Candidate> byChunkId, String query) {
+        double boost = properties.getSearch().getTableBoost();
+        // Written as !(> 0) so NaN is treated like the disabled default.
+        if (!(boost > 0.0)) {
+            return;
+        }
+        List<String> queryTerms = properties.getSearch().getTableBoostQueryTerms();
+        if (!queryTerms.isEmpty()) {
+            String lowered = query == null ? "" : query.toLowerCase(Locale.ROOT);
+            boolean matches = queryTerms.stream()
+                    .filter(term -> term != null && !term.isBlank())
+                    .anyMatch(term -> lowered.contains(term.toLowerCase(Locale.ROOT)));
+            if (!matches) {
+                return;
+            }
+        }
+        List<String> products = properties.getSearch().getTableBoostProducts();
+        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
+            Candidate candidate = byChunkId.get(entry.getKey());
+            if (candidate == null
+                    || !"table".equals(candidate.document().get(LuceneFields.CHUNK_KIND))) {
+                continue;
+            }
+            if (!products.isEmpty()) {
+                String product = candidate.document().get(LuceneFields.PRODUCT);
+                if (product == null || products.stream().noneMatch(p -> p.equalsIgnoreCase(product))) {
+                    continue;
+                }
+            }
+            entry.setValue(entry.getValue() * (1.0 + boost));
         }
     }
 
@@ -1253,12 +1295,17 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private record RankedDoc(Document document, ScoreDoc scoreDoc, int rank) {
     }
 
-    /** Full chunk texts of the first {@link #EVIDENCE_WINDOW} ranked entries. */
+    /**
+     * Evidence text for the first {@link #EVIDENCE_WINDOW} ranked entries:
+     * title, heading path and chunk body, separated by newlines. The gate
+     * documents this basis as {@code title + heading_path + body}; body-only
+     * evidence lost real questions whose wording lives in the title or heading.
+     */
     private static List<String> headBodies(List<RankedDoc> ranked) {
         int window = Math.min(EVIDENCE_WINDOW, ranked.size());
         List<String> bodies = new ArrayList<>(window);
         for (int index = 0; index < window; index++) {
-            bodies.add(ranked.get(index).document().get(LuceneFields.BODY));
+            bodies.add(evidenceText(ranked.get(index).document()));
         }
         return bodies;
     }
@@ -1268,9 +1315,28 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         int window = Math.min(EVIDENCE_WINDOW, chunkOrder.size());
         List<String> bodies = new ArrayList<>(window);
         for (int index = 0; index < window; index++) {
-            bodies.add(byChunkId.get(chunkOrder.get(index)).document().get(LuceneFields.BODY));
+            bodies.add(evidenceText(byChunkId.get(chunkOrder.get(index)).document()));
         }
         return bodies;
+    }
+
+    /** Title, heading path and body, separated by newlines; blank parts are skipped. */
+    private static String evidenceText(Document document) {
+        StringBuilder text = new StringBuilder();
+        appendEvidence(text, document.get(LuceneFields.TITLE));
+        appendEvidence(text, document.get(LuceneFields.HEADING_PATH));
+        appendEvidence(text, document.get(LuceneFields.BODY));
+        return text.toString();
+    }
+
+    private static void appendEvidence(StringBuilder text, String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        if (!text.isEmpty()) {
+            text.append('\n');
+        }
+        text.append(value);
     }
 
     /**

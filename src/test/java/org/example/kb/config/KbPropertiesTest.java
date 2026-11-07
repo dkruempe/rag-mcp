@@ -54,6 +54,20 @@ class KbPropertiesTest {
     }
 
     @Test
+    void tableBoostDefaultsToOffAndAcceptsAProductAllowlist() {
+        KbProperties properties = new KbProperties();
+
+        assertThat(properties.getSearch().getTableBoost()).isZero();
+        assertThat(properties.getSearch().getTableBoostProducts()).isEmpty();
+
+        properties.getSearch().setTableBoost(0.5);
+        properties.getSearch().setTableBoostProducts(java.util.List.of("db2-luw", "cics"));
+        assertThat(properties.getSearch().getTableBoost()).isEqualTo(0.5);
+        assertThat(properties.getSearch().getTableBoostProducts())
+                .containsExactly("db2-luw", "cics");
+    }
+
+    @Test
     void headingVectorEncodingDefaultsToFloat16AndRejectsUnknownValues() {
         KbProperties properties = new KbProperties();
 

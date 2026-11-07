@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -162,6 +163,75 @@ public final class PdfLayoutExtractor {
 
     /** Lines must end/start this far from the gutter to count as column evidence. */
     private static final float COLUMN_GUTTER_MARGIN = 8.0f;
+
+    /**
+     * A side-column gutter sits in the left page band, closer to the margin
+     * than the {@link #COLUMN_MARGIN_FRACTION} band of the primary detector.
+     * On page 271 of the z/OS basics manual the sidebar labels start at
+     * x = 95.76 and the main body at x = 164.16, which is 16.8 % of the
+     * 428.1 pt text span.
+     */
+    private static final float SIDE_COLUMN_MIN_FRACTION = 0.08f;
+
+    /** Upper bound of the side-column band; the primary detector starts here. */
+    private static final float SIDE_COLUMN_MAX_FRACTION = 0.25f;
+
+    /**
+     * A side-column line must end at most this far left of the gutter.
+     *
+     * <p>Derived from the line-end gaps on page 271 of the z/OS basics manual:
+     * the sidebar lines end 5.84, 6.68, 10.33, 10.50, 17.68 and 18.42 pt
+     * before the main column, while one wrapped control line ends 38.96 pt
+     * before it. 22 pt keeps every real sidebar line and rejects that control
+     * line, leaving about 3.6 pt of headroom above the widest observed gap.
+     * Measuring from the line end (x + width) rather than from a glyph-free
+     * corridor is deliberate: the sidebar and the main column share baselines
+     * on these pages, so a corridor scan would see the fused rows as ink.</p>
+     */
+    private static final float MAX_SIDE_GUTTER = 22.0f;
+
+    /**
+     * Minimum gap between a sidebar line end and the side gutter.
+     *
+     * <p>1 pt below the primary {@link #MIN_COLUMN_GUTTER_WIDTH}: page 80 of
+     * the z/OS basics manual has a true 3.49 pt gap. A 4 pt gate skipped that
+     * gutter and selected an indent 6 pt to its right instead, which cut the
+     * first glyph off every main-column line. The extra point is the same
+     * sub-point jitter {@link #COLUMN_EDGE_JITTER} already allows for.</p>
+     */
+    private static final float MIN_SIDE_COLUMN_GUTTER = 3.0f;
+
+    /** Minimum full-width lines that cross the side gutter. */
+    private static final int MIN_SIDE_CROSSING_LINES = 2;
+
+    /** A main-column line needs this many words to count as running prose. */
+    private static final int MIN_MAIN_COLUMN_WORDS = 8;
+
+    /** Minimum main-column prose lines before the left band is a sidebar. */
+    private static final int MIN_MAIN_COLUMN_PROSE_LINES = 3;
+
+    /**
+     * Minimum width of the sidebar itself, as a share of the text span.
+     *
+     * <p>A real sidebar is a few centimetres wide: on page 271 of the z/OS
+     * basics manual it runs from x = 95.76 to the gutter at x = 164.16, which
+     * is 16 % of the 428 pt span. Table and code pages instead indent one
+     * column by only 15-17 pt (about 3-4 % of the span); without this gate the
+     * value/description columns on CICS security page 273 and the bullet and
+     * table layout on COBOL Language Reference page 432 were split in the
+     * middle of words.</p>
+     */
+    private static final float SIDE_COLUMN_MIN_WIDTH_FRACTION = 0.10f;
+
+    /**
+     * A sidebar starts at the page's left text margin, not at a body or table
+     * indent. Page 271 puts the labels at x = 95.76 while the leftmost text
+     * (the section heading) starts at x = 92.16, a 3.6 pt offset. The wrongly
+     * detected DB2 bullet page 1635 puts its "sidebar" 17 pt inside the page
+     * margin. 2 % of the text span (~9 pt here) accepts the note columns and
+     * rejects those body indents.
+     */
+    private static final float SIDE_COLUMN_MAX_START_OFFSET_FRACTION = 0.02f;
 
     /**
      * A column start must be preceded by at least this much glyph-free space.
@@ -418,10 +488,23 @@ public final class PdfLayoutExtractor {
             }
         }
         Float gutter = detectColumnGutter(provisional, positions);
+        SideColumnGutter side = null;
+        if (gutter == null) {
+            // The primary detector only scans the middle half of the page. A
+            // narrow sidebar sits much closer to the left margin, so try the
+            // dedicated side-column detector before falling back to one column.
+            side = detectSideColumnGutter(provisional, positions);
+            if (side != null) {
+                gutter = side.gutter();
+            }
+        }
         if (gutter == null) {
             return List.copyOf(provisional);
         }
-        return columnLines(groups, gutter, page);
+        if (side == null) {
+            return columnLines(groups, gutter, page);
+        }
+        return columnLines(groups, gutter, page, side.startX());
     }
 
     private static List<List<TextPosition>> groupByBaseline(List<TextPosition> positions) {
@@ -646,6 +729,219 @@ public final class PdfLayoutExtractor {
     }
 
     /**
+     * Detects a narrow sidebar in the left page band when the primary
+     * mid-page detector found nothing.
+     *
+     * <p>Doc 111 page 271 (z/OS basics, DISP) has a sidebar with short labels
+     * ("Job step:", "The JCL", "statements that", ...) at x = 95.76 and a wide
+     * prose column at x = 164.16. The gutter is only 16.8 % into the text
+     * span, so {@link #detectColumnGutter} never examines it. Lowering the
+     * global 25 % margin is unsafe: on pages 236 and 268 of the same manual the
+     * left main column would then be cut and definitions would fuse with prose.
+     * This detector therefore runs only when the primary one returned
+     * {@code null}, and it demands stronger local evidence.</p>
+     *
+     * <p>Candidates are line starts in
+     * [{@code left + 0.08*span}, {@code left + 0.25*span}). The leftmost
+     * candidate that passes all gates wins, not the widest gap: a narrower
+     * candidate further left is the column edge, while a later indent inside
+     * the main column is not.</p>
+     *
+     * @param lines     provisional single-line rows of the page
+     * @param positions glyphs of the page, used for the corridor check
+     * @return gutter and shared sidebar start, or {@code null} for
+     *         single-column pages
+     */
+    private static SideColumnGutter detectSideColumnGutter(List<PdfLine> lines,
+            List<TextPosition> positions) {
+        if (lines == null || lines.size() < MIN_COLUMN_STARTS * 2 || positions == null) {
+            return null;
+        }
+        float left = Float.MAX_VALUE;
+        float right = Float.NEGATIVE_INFINITY;
+        for (PdfLine line : lines) {
+            left = Math.min(left, line.x());
+            right = Math.max(right, line.x() + line.width());
+        }
+        float span = right - left;
+        if (span < 60f) {
+            return null;
+        }
+        float from = left + span * SIDE_COLUMN_MIN_FRACTION;
+        float to = left + span * SIDE_COLUMN_MAX_FRACTION;
+
+        Set<Float> candidates = new TreeSet<>();
+        for (PdfLine line : lines) {
+            if (line.x() >= from && line.x() < to && line.width() > 0f) {
+                candidates.add(line.x());
+            }
+        }
+        for (float x : candidates) {
+            if (sideCorridorWidth(positions, x) < MIN_SIDE_COLUMN_GUTTER) {
+                continue;
+            }
+            Float sideStart = sideColumnStart(lines, x, span, left);
+            if (sideStart != null) {
+                return new SideColumnGutter(x, sideStart);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Width of the glyph-free strip immediately left of a side gutter.
+     *
+     * <p>Baselines whose ink reaches across the gutter are full-width headings
+     * or bands and are skipped. For every other baseline the rightmost glyph
+     * end left of the gutter is the start of the strip. This rejects table and
+     * code pages where a left cell or word ends exactly on the candidate: the
+     * corridor is zero, so splitting there would cut a word or cell in half.
+     * The same pages still produced three short line ends, which is why the
+     * line-level gates alone were not enough.</p>
+     *
+     * @param positions glyphs of the page
+     * @param x         candidate gutter
+     * @return corridor width in points, or {@link Float#MAX_VALUE} when no
+     *         glyph sits left of the gutter
+     */
+    private static float sideCorridorWidth(List<TextPosition> positions, float x) {
+        float maxEnd = Float.NEGATIVE_INFINITY;
+        for (List<TextPosition> group : groupByBaseline(positions)) {
+            float minStart = Float.MAX_VALUE;
+            float maxGroupEnd = Float.NEGATIVE_INFINITY;
+            for (TextPosition glyph : group) {
+                if (glyph.getUnicode() == null || glyph.getUnicode().isBlank()) {
+                    continue;
+                }
+                double start = glyph.getXDirAdj();
+                double end = start + Math.max(0, glyph.getWidthDirAdj());
+                minStart = Math.min(minStart, (float) start);
+                maxGroupEnd = Math.max(maxGroupEnd, (float) end);
+            }
+            // A full-width heading or band may cross the gutter between glyphs
+            // rather than inside one glyph; use the whole group extent.
+            if (minStart < x - COLUMN_EDGE_JITTER
+                    && maxGroupEnd > x + COLUMN_EDGE_JITTER) {
+                continue;
+            }
+            float leftEnd = Float.NEGATIVE_INFINITY;
+            for (TextPosition glyph : group) {
+                if (glyph.getUnicode() == null || glyph.getUnicode().isBlank()) {
+                    continue;
+                }
+                double start = glyph.getXDirAdj();
+                double end = start + Math.max(0, glyph.getWidthDirAdj());
+                if (start < x - COLUMN_EDGE_JITTER && end <= x + COLUMN_EDGE_JITTER) {
+                    leftEnd = Math.max(leftEnd, (float) end);
+                }
+            }
+            maxEnd = Math.max(maxEnd, leftEnd);
+        }
+        return maxEnd == Float.NEGATIVE_INFINITY ? Float.MAX_VALUE : x - maxEnd;
+    }
+
+    /** Detected side-column gutter and the shared left edge of its lines. */
+    private record SideColumnGutter(float gutter, float startX) {
+    }
+
+    /**
+     * Applies the side-column gates for one candidate gutter.
+     *
+     * <p>The sidebar may be made of short labels, so its lines only have to
+     * share one start edge. The main column must look like running prose
+     * (single-cell lines with several words), which rejects figure labels,
+     * short definition-list terms and table rows that also leave a small gap
+     * in the left band.</p>
+     *
+     * @return shared sidebar start when the candidate passes, else
+     *         {@code null}
+     */
+    private static Float sideColumnStart(List<PdfLine> lines, float x, float span, float left) {
+        int starts = 0;
+        int crossing = 0;
+        int mainProse = 0;
+        int mainProseAtCandidate = 0;
+        float sideStartMin = Float.MAX_VALUE;
+        float sideStartMax = Float.NEGATIVE_INFINITY;
+        int sideLines = 0;
+        for (PdfLine line : lines) {
+            float start = line.x();
+            float end = start + line.width();
+            boolean mainProseLine = isMainProse(line);
+            if (Math.abs(start - x) <= COLUMN_X_TOLERANCE) {
+                starts++;
+                if (mainProseLine) {
+                    mainProseAtCandidate++;
+                }
+            }
+            if (start < x
+                    && end >= x - MAX_SIDE_GUTTER
+                    && end <= x - MIN_SIDE_COLUMN_GUTTER) {
+                sideLines++;
+                sideStartMin = Math.min(sideStartMin, start);
+                sideStartMax = Math.max(sideStartMax, start);
+            }
+            if (start < x - COLUMN_GUTTER_MARGIN && end > x + COLUMN_GUTTER_MARGIN) {
+                crossing++;
+            }
+            // Table rows split into several wide-gap cells; a real main text
+            // column starts with single-cell prose lines.
+            if (start >= x - COLUMN_X_TOLERANCE && mainProseLine) {
+                mainProse++;
+            }
+        }
+        if (starts < MIN_COLUMN_STARTS
+                || sideLines < MIN_COLUMN_STARTS
+                || crossing < MIN_SIDE_CROSSING_LINES
+                || mainProse < MIN_MAIN_COLUMN_PROSE_LINES) {
+            return null;
+        }
+        // Figure labels can sit near a gutter but rarely align on one edge.
+        if (sideStartMax - sideStartMin > COLUMN_X_TOLERANCE) {
+            return null;
+        }
+        // The sidebar must be a real band, not an indent inside a column.
+        if (x - sideStartMin < span * SIDE_COLUMN_MIN_WIDTH_FRACTION) {
+            return null;
+        }
+        // It must also sit at the page margin, not at a body/table indent.
+        if (sideStartMin - left > span * SIDE_COLUMN_MAX_START_OFFSET_FRACTION) {
+            return null;
+        }
+        // The gutter must carry the dominant run of main-column prose. On a
+        // table or bullet page the body text starts at the page margin and an
+        // indented continuation column only holds a minority of the prose;
+        // cutting at that indent splits words.
+        if (mainProseAtCandidate < dominantProseCount(lines)) {
+            return null;
+        }
+        return sideStartMin;
+    }
+
+    private static boolean isMainProse(PdfLine line) {
+        return line.cells().size() <= 1
+                && line.text().strip().split("\\s+").length >= MIN_MAIN_COLUMN_WORDS;
+    }
+
+    private static int dominantProseCount(List<PdfLine> lines) {
+        int best = 0;
+        for (PdfLine line : lines) {
+            if (!isMainProse(line)) {
+                continue;
+            }
+            int count = 0;
+            for (PdfLine other : lines) {
+                if (isMainProse(other)
+                        && Math.abs(other.x() - line.x()) <= COLUMN_X_TOLERANCE) {
+                    count++;
+                }
+            }
+            best = Math.max(best, count);
+        }
+        return best;
+    }
+
+    /**
      * Width of the glyph-free strip immediately left of a candidate column
      * start, measured next to the body of the second column.
      *
@@ -716,10 +1012,33 @@ public final class PdfLayoutExtractor {
      */
     private static List<PdfLine> columnLines(List<List<TextPosition>> groups, float gutter,
             int page) {
+        return columnLines(groups, gutter, page, null);
+    }
+
+    /**
+     * Column split with an optional sidebar left edge.
+     *
+     * <p>On a side-column page a full-width heading or footer often starts at
+     * the page margin, a few points left of the sidebar edge. Such a line is
+     * still a band even when a word gap happens to sit exactly on the gutter
+     * and no single glyph crosses it; splitting there would cut the heading in
+     * the middle of a word. A group that starts clearly left of the sidebar
+     * edge and reaches across the gutter is therefore always kept whole.</p>
+     */
+    private static List<PdfLine> columnLines(List<List<TextPosition>> groups, float gutter,
+            int page, Float sideColumnStart) {
         List<PdfLine> result = new ArrayList<>();
         List<PdfLine> left = new ArrayList<>();
         List<PdfLine> right = new ArrayList<>();
         for (List<TextPosition> group : groups) {
+            if (sideColumnStart != null && isSideColumnBand(group, gutter, sideColumnStart)) {
+                flushColumns(result, left, right);
+                PdfLine band = toLine(group, page);
+                if (band != null) {
+                    result.add(band);
+                }
+                continue;
+            }
             List<TextPosition> leftGlyphs = new ArrayList<>();
             List<TextPosition> rightGlyphs = new ArrayList<>();
             boolean spansGutter = false;
@@ -755,6 +1074,29 @@ public final class PdfLayoutExtractor {
         }
         flushColumns(result, left, right);
         return List.copyOf(result);
+    }
+
+    private static boolean isSideColumnBand(List<TextPosition> group, float gutter,
+            float sideColumnStart) {
+        double minX = Double.MAX_VALUE;
+        double maxEnd = Double.NEGATIVE_INFINITY;
+        for (TextPosition glyph : group) {
+            String unicode = glyph.getUnicode();
+            if (unicode == null || unicode.isBlank()) {
+                continue;
+            }
+            double start = glyph.getXDirAdj();
+            double end = start + Math.max(0, glyph.getWidthDirAdj());
+            minX = Math.min(minX, start);
+            maxEnd = Math.max(maxEnd, end);
+        }
+        // A full-width heading may start only a few points left of the
+        // sidebar edge (page 271: 3.6 pt). Keep a 1.5 pt margin so the
+        // heading is treated as a band, not split at a word gap on the
+        // gutter, while a genuine sidebar label at the shared edge still
+        // splits.
+        return minX < sideColumnStart - 1.5f
+                && maxEnd > gutter + COLUMN_EDGE_JITTER;
     }
 
     private static void flushColumns(List<PdfLine> result, List<PdfLine> left,

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 
 /**
@@ -116,6 +117,77 @@ public record ZeroHitDiagnosis(String reason, List<String> suggestions) {
         suggestions.add("Shorten the query to the essential terms or use one exact identifier "
                 + "such as SQLCODE -803.");
         return List.copyOf(suggestions);
+    }
+
+    /**
+     * Reason-aware suggestions for a page that has hits but was judged
+     * unanswerable. Filter removal is only sensible for a real zero-hit filter
+     * mismatch; when the hits already match the product filter and the gate
+     * rejects them for coverage or a missing entity, the filter is not the
+     * problem. A product mismatch names the concrete products instead of
+     * suggesting that every filter be removed.
+     */
+    public static List<String> suggestionsFor(SearchRequest request, String reason,
+            List<SearchHit> hits) {
+        List<String> suggestions = new ArrayList<>();
+        String productMismatch = productMismatchSuggestion(request, reason, hits);
+        if (productMismatch != null) {
+            suggestions.add(productMismatch);
+        }
+        if (request.mode() != null
+                && !"keyword".equals(request.mode().strip().toLowerCase(Locale.ROOT))) {
+            suggestions.add("Retry with mode=keyword to force exact BM25 matching.");
+        }
+        if (request.product() == null || request.product().isBlank()) {
+            String detected = suggestedProduct(request.query());
+            suggestions.add(detected == null
+                    ? "Add a product name such as db2, cics, cobol, zos or spring-boot."
+                    : "Add product=" + detected + " to scope the search to the product the "
+                            + "question names.");
+        }
+        if (looksGerman(request.query())) {
+            suggestions.add("The indexed manuals are English; query with the English technical "
+                    + "term (for example \"placeholder\" instead of \"Platzhalter\").");
+        }
+        suggestions.add("Shorten the query to the essential terms or use one exact identifier "
+                + "such as SQLCODE -803.");
+        // The filter hint is last and only for the real zero-hit filter case:
+        // with in-product hits the filter cannot be the cause.
+        if (FILTER_MISMATCH.equals(reason) && hasFilter(request)) {
+            suggestions.add("Remove the product, lang or license_tag filter and search again.");
+        }
+        return List.copyOf(suggestions);
+    }
+
+    /**
+     * The concrete product mismatch, or null when the reason is not a product
+     * mismatch or the involved products cannot be named.
+     */
+    private static String productMismatchSuggestion(SearchRequest request, String reason,
+            List<SearchHit> hits) {
+        if (!Answerability.REASON_PRODUCT_MISMATCH.equals(reason)
+                || hits == null || hits.isEmpty()) {
+            return null;
+        }
+        return mismatchText(mismatchRequestedProduct(request), hits.get(0).product());
+    }
+
+    private static String mismatchRequestedProduct(SearchRequest request) {
+        String product = ProductScope.normalize(request.product());
+        return product != null ? product : suggestedProduct(request.query());
+    }
+
+    private static String mismatchText(String requested, String topProduct) {
+        String top = ProductScope.normalize(topProduct);
+        if (top == null) {
+            return null;
+        }
+        if (requested == null) {
+            return "The top hit belongs to product " + top + "; add the product the question "
+                    + "names or remove the product filter.";
+        }
+        return "The top hit belongs to " + top + ", but the question asks for " + requested
+                + "; change the product filter to " + requested + " or remove it.";
     }
 
     /**

@@ -216,9 +216,26 @@ Query-Inhaltstoken im vollen Text der ersten fünf erreichbaren Treffer (nicht i
 Anzeige-Snippet):
 
 ```
-confidence = 0.6 · Abdeckung(Top-1) + 0.4 · Abdeckung(Top-5)
-answerable = identifier_anchored || confidence >= 0.55
+coverage_v1 = 0.6 · Abdeckung(Top-1) + 0.4 · Abdeckung(Top-5)
+answerable  = identifier_anchored || coverage_v1 >= 0.55
 ```
+
+`confidence` ist der gemeldete Evidenz-Wert (`evidence_confidence` ist derselbe Wert).
+Unter der Regel `strict` mit verfügbaren Termstatistiken ist er IDF-gewichtet
+(`confidence_basis: "idf_coverage"`, `0.6 · idfCoverageTop1 + 0.4 · idfCoverageTop5`);
+sonst bleibt er der alte Skalar (`confidence_basis: "term_coverage_v1"`).
+`coverage_v1` wird immer zusätzlich ausgeliefert, damit der alte Wert sichtbar bleibt.
+Die Entscheidung `answerable` hängt weiterhin nur am bestehenden Gate — ein
+`answerable=true` mit niedriger `confidence` ist deshalb erlaubt und kein Fehler.
+Fällt die Statistik im strict-Pfad aus, ist `confidence = coverage_v1` und die Basis
+`term_coverage_v1` (dokumentierter Fallback, keine stille Alternative).
+
+Technische Großschreibung: Für `cobol`, `cics`, `jcl` und `db2`/`db2-luw`/`db2-zos`
+zählt ein großgeschriebenes Query-Token wie `WHEN`, das sonst ein Stopwort oder kein
+Content-Token ist, als technisches Token — aber nur, wenn die Evidenz es
+**case-sensitiv** (Code, Syntaxdiagramm) enthält. Prosa-`when` und Queries ohne
+Produkt-Scope lösen die Ausnahme nicht aus; die globale Stopwortliste bleibt
+unverändert.
 
 Ein exakter Identifier im Top-Treffer (`SQLCODE -803`, `DFHAC2206`, `EXEC CICS LINK`)
 überstimmt die Abdeckung; Code-Kataloge, die nur `-803` drucken, zählen ebenfalls als
@@ -226,8 +243,9 @@ Anker. Bei `answerable=false` beginnt der MCP-Text mit einem Warnsatz und nennt
 Korrekturvorschläge. Off-Corpus-Fragen (Kubernetes, Kafka, React, …) werden damit als
 nicht beantwortbar markiert, obwohl BM25 weiterhin Treffer liefert.
 
-Die Abdeckung wird aus dem **vollen Chunk-Text** berechnet, nicht aus dem Anzeige-Snippet:
-`max_snippet_tokens` ändert das Urteil nicht (40 und 300 Token liefern denselben Wert).
+Die Abdeckung wird aus **Titel, Heading-Pfad und vollem Chunk-Text** berechnet, nicht aus
+dem Anzeige-Snippet: `max_snippet_tokens` ändert das Urteil nicht (40 und 300 Token
+liefern denselben Wert).
 Deutsche Fragen haben eine eigene Schwelle (0,40 statt 0,55), weil die Belege englisch
 sind und die Wortabdeckung dadurch systematisch niedriger liegt; die Off-Domain-Sonden
 bleiben auch damit unter der Schwelle.
@@ -267,9 +285,11 @@ den englischen Fachbegriff plus Produktfilter.
 
 ### Was `confidence` nicht ist
 
-`confidence` ist **Wortabdeckung** der Query-Inhaltstoken in `title + heading_path +
-snippet` (`answerability_method: "term_coverage_v1"`, im strukturierten Ergebnis
-ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
+`confidence` ist **Evidenzabdeckung** der Query-Inhaltstoken in `title + heading_path +
+body`, keine Korrektheits- oder Relevanzwahrscheinlichkeit. Die Basis steht als
+`confidence_basis` im strukturierten Ergebnis: `term_coverage_v1` für den alten
+ungewichteten Skalar (`coverage_v1`), `idf_coverage` für die IDF-gewichtete
+Abdeckung im strict-Pfad. Konkret:
 
 - Ein hoher Wert heißt nur, dass die Fragewörter im Treffer vorkommen — nicht, dass die
   Passage die Frage beantwortet. Ein falsches Top-1 kann 0,7–0,88 erreichen.
@@ -278,6 +298,35 @@ ausgewiesen), keine Korrektheits- oder Relevanzwahrscheinlichkeit. Konkret:
 - Werte sind **nicht query-übergreifend** und nicht zwischen Modi vergleichbar.
 - `confidence` ersetzt keinen Volltext-Blick: Parserqualität und Duplikate beurteilt nur
   `kb_get_document`, nicht der Score.
+
+## Tabellen-Boost (opt-in)
+
+`kb.search.table-boost` (Default `0.0`) multipliziert nach der Fusion das
+`chunk_kind=table`-Signal mit `1 + boost`. Die optionalen Gates
+`kb.search.table-boost-products` (Produktliste) und
+`kb.search.table-boost-query-terms` (Query-Intent) verhindern, dass ein
+allgemeiner IBM-/Spring-Treffer verschoben wird. Empfohlene, gemessene
+Konfiguration für Tabellenfragen:
+
+```text
+KB_SEARCH_TABLE_BOOST=8.0
+KB_SEARCH_TABLE_BOOST_PRODUCTS=db2-luw,db2-zos,cics,cobol,zos
+KB_SEARCH_TABLE_BOOST_QUERY_TERMS=table entry,table value
+```
+
+Messung auf dem 38 095-Chunk-Korpus: blind `DocTerm@10` 18/36 → **31/36**,
+Holdout 7/12 → **12/12**, headed 36/36; `SectionTerm@10` 10/36 → 26/36.
+IBM `0.981/0.855`, Chunking `1.000/0.898`, Spring `1.000/0.866` und
+Spring Batch `1.000/0.964` bleiben unverändert; die Answerability-Gates
+bleiben grün (FPR 1,0 %, TPR 91,7 % auf dem Paraphrase-Set). Ohne
+Query-Intent-Gate fällt IBM-MRR bei Boost 8.0 auf 0.664, deshalb ist der Gate
+Teil der Empfehlung.
+
+Die finale Answerability-Messung auf demselben Korpus: 11/12 Paraphrasen
+answerable (TPR 91,7 %), FPR 1,0 % auf 300 Sonden. `boot2` und `cobol2` sind
+behoben; `cobol1` bleibt als echte lexikalische Paraphrase offen. `confidence`
+ist im strict-Pfad IDF-gewichtet (`confidence_basis=idf_coverage`),
+`coverage_v1` bleibt der alte Skalar.
 
 ## Filter
 

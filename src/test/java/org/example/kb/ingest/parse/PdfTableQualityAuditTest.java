@@ -44,11 +44,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * </ul>
  *
  * <p>Optional page cap: {@code -Dkb.audit.table.maxpages=40}. Without it every
- * page of every PDF under {@code data/ibm} is read.</p>
+ * page of every PDF under {@code data/ibm} is read. The corpus root can be
+ * moved with {@code -Dkb.audit.data-dir}; with the audit flag set a missing
+ * root fails instead of skipping.</p>
  */
 class PdfTableQualityAuditTest {
 
-    private static final Path CORPUS = Path.of("data", "ibm");
     private static final Path OUTPUT = Path.of("target", "table-audit");
 
     /** Same separator as {@link PdfLayoutExtractor} and {@code ChunkBodyRenderer}. */
@@ -64,10 +65,13 @@ class PdfTableQualityAuditTest {
         assumeTrue(Boolean.getBoolean("kb.audit.table")
                 || "true".equals(System.getProperty("kb.audit.table")),
                 "enable with -Dkb.audit.table=true");
-        assumeTrue(Files.isDirectory(CORPUS), "IBM PDF corpus not available: " + CORPUS);
+        Path corpus = dataRoot();
+        assertThat(Files.isDirectory(corpus))
+                .as("IBM PDF corpus not available: %s (set -Dkb.audit.data-dir)", corpus)
+                .isTrue();
 
         List<Path> pdfs;
-        try (Stream<Path> stream = Files.walk(CORPUS)) {
+        try (Stream<Path> stream = Files.walk(corpus)) {
             pdfs = stream
                     .filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString()
@@ -75,7 +79,7 @@ class PdfTableQualityAuditTest {
                     .sorted()
                     .toList();
         }
-        assumeTrue(!pdfs.isEmpty(), "no PDFs under " + CORPUS);
+        assertThat(pdfs).as("no PDFs under %s", corpus).isNotEmpty();
 
         int maxPages = Integer.getInteger("kb.audit.table.maxpages", 0);
         PdfLayoutExtractor extractor = new PdfLayoutExtractor();
@@ -90,7 +94,7 @@ class PdfTableQualityAuditTest {
 
         for (int index = 0; index < pdfs.size(); index++) {
             Path pdf = pdfs.get(index);
-            String file = CORPUS.relativize(pdf).toString().replace('\\', '/');
+            String file = corpus.relativize(pdf).toString().replace('\\', '/');
             int tablesBefore = tables.size();
             int missedBefore = missed.size();
             int indexBefore = indexLike.size();
@@ -277,6 +281,13 @@ class PdfTableQualityAuditTest {
             }
         }
         return new Mode(mode, best);
+    }
+
+    private static Path dataRoot() {
+        String configured = System.getProperty("kb.audit.data-dir");
+        return Path.of(configured == null || configured.isBlank()
+                ? "data/ibm"
+                : configured.strip());
     }
 
     private static boolean looksLikeHeader(List<String> row) {

@@ -1,0 +1,110 @@
+version: 1
+questions:
+- id: table-retrieval-02
+  question: Which table entry or value is listed for Adapter?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 3.4.1 Service flows
+  must_contain_terms:
+  - Adapter
+- id: table-retrieval-05
+  question: Which table entry or value is listed for INDEXED3?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: 'Example: FILE-CONTROL entries'
+  must_contain_terms:
+  - INDEXED3
+- id: table-retrieval-08
+  question: Which table entry or value is listed for ADMIN_CMD?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: ADMIN_CMD - run administrative commands
+  must_contain_terms:
+  - ADMIN_CMD
+- id: table-retrieval-11
+  question: Which table entry or value is listed for corosync-qnetd?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: Pacemaker (Linux)
+  must_contain_terms:
+  - corosync-qnetd
+- id: table-retrieval-14
+  question: Which table entry or value is listed for DOUBLE PRECISION?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_procedural_lang_115.pdf
+  heading_contains: Data types (PL/SQL)
+  must_contain_terms:
+  - DOUBLE PRECISION
+- id: table-retrieval-17
+  question: Which table entry or value is listed for DFHIR000?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: intercommunication_pdf.pdf
+  heading_contains: Cross-system multiregion operation (XCF/MRO)
+  must_contain_terms:
+  - DFHIR000
+- id: table-retrieval-20
+  question: Which table entry or value is listed for BCICSPCT?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: RACF classes for CICS resources
+  must_contain_terms:
+  - BCICSPCT
+- id: table-retrieval-23
+  question: Which table entry or value is listed for BPAM?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: 5.3 What are access methods
+  must_contain_terms:
+  - BPAM
+- id: table-retrieval-26
+  question: Which table entry or value is listed for Exclusive access to data?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 3.6.2 Batch integration
+  must_contain_terms:
+  - Exclusive access to data
+- id: table-retrieval-29
+  question: Which table entry or value is listed for %ROWCOUNT?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_procedural_lang_115.pdf
+  heading_contains: Cursor attributes (PL/SQL)
+  must_contain_terms:
+  - '%ROWCOUNT'
+- id: table-retrieval-32
+  question: Which table entry or value is listed for SUPERASYNC mode?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: High availability disaster recovery (HADR)
+  must_contain_terms:
+  - SUPERASYNC mode
+- id: table-retrieval-35
+  question: Which table entry or value is listed for RECORDFORMAT?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: TDQUEUE attributes
+  must_contain_terms:
+  - RECORDFORMAT

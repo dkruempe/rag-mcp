@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -171,7 +172,73 @@ class ZeroHitDiagnosisTest {
                 .isEqualTo(ZeroHitDiagnosis.suggestionsFor(request));
     }
 
+    @Test
+    void filterRemovalIsOnlySuggestedForARealZeroHitFilterMismatch() {
+        SearchRequest scoped = scopedRequest("How do I lock a table?", "db2-luw", "hybrid");
+
+        assertThat(ZeroHitDiagnosis.suggestionsFor(scoped, Answerability.REASON_LOW_COVERAGE,
+                List.of(hit(1L, "db2-luw"))))
+                .noneMatch(suggestion -> suggestion.toLowerCase(java.util.Locale.ROOT)
+                        .contains("remove the product"))
+                .contains("Retry with mode=keyword to force exact BM25 matching.",
+                        "Shorten the query to the essential terms or use one exact identifier "
+                                + "such as SQLCODE -803.");
+
+        assertThat(ZeroHitDiagnosis.suggestionsFor(scoped, ZeroHitDiagnosis.FILTER_MISMATCH,
+                List.of()))
+                .contains("Remove the product, lang or license_tag filter and search again.");
+    }
+
+    @Test
+    void productMismatchNamesTheConcreteProductDifference() {
+        SearchRequest scoped = scopedRequest("How do I lock a table in Db2?", "db2-luw", "hybrid");
+
+        List<String> suggestions = ZeroHitDiagnosis.suggestionsFor(scoped,
+                Answerability.REASON_PRODUCT_MISMATCH, List.of(hit(1L, "cics")));
+
+        assertThat(suggestions)
+                .anySatisfy(suggestion -> assertThat(suggestion)
+                        .contains("cics", "db2-luw"))
+                .noneMatch(suggestion -> suggestion.toLowerCase(java.util.Locale.ROOT)
+                        .contains("remove the product, lang or license_tag filter"));
+    }
+
+    @Test
+    void productMismatchFallsBackToTheProductTheQuestionNames() {
+        SearchRequest scoped = scopedRequest("How do I lock a table in Db2?", null, "hybrid");
+
+        assertThat(ZeroHitDiagnosis.suggestionsFor(scoped,
+                Answerability.REASON_PRODUCT_MISMATCH, List.of(hit(1L, "cics"))))
+                .anySatisfy(suggestion -> assertThat(suggestion).contains("cics", "db2"));
+    }
+
+    @Test
+    void identifierAbsentKeepsIdentifierAndModeAdviceWithoutFilterRemoval() {
+        SearchRequest scoped = scopedRequest("What does SQLCODE -9999 mean?", "db2-luw",
+                "hybrid");
+
+        List<String> suggestions = ZeroHitDiagnosis.suggestionsFor(scoped,
+                Answerability.REASON_IDENTIFIER_ABSENT, List.of(hit(1L, "db2-luw")));
+
+        assertThat(suggestions)
+                .contains("Retry with mode=keyword to force exact BM25 matching.",
+                        "Shorten the query to the essential terms or use one exact identifier "
+                                + "such as SQLCODE -803.")
+                .noneMatch(suggestion -> suggestion.toLowerCase(java.util.Locale.ROOT)
+                        .contains("remove the product"));
+    }
+
     private static SearchRequest request(String query, String licenseTag, String mode) {
         return new SearchRequest(query, 5, mode, null, null, licenseTag, 200);
+    }
+
+    private static SearchRequest scopedRequest(String query, String product, String mode) {
+        return new SearchRequest(query, 5, mode, product, null, null, 200);
+    }
+
+    private static SearchHit hit(long chunkId, String product) {
+        return new SearchHit(chunkId, chunkId * 10, "Title", "https://example.test/" + chunkId,
+                product, "12", "IBM_DOCS", "IBM_INTERNAL", "en", "Db2 > SQL", 0.5,
+                "LOCK TABLE acquires a lock.", 1, 20);
     }
 }

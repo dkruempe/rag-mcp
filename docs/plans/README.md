@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-07
 supersedes: []
 ---
 
@@ -34,6 +34,7 @@ ohne Enddatum.
 | [2026-11-03-cobol-syntax-vector.md](2026-11-03-cobol-syntax-vector.md) | Vektordiagramme als SVG korrekt anzeigen (300-DPI-Fallback) | vorgeschlagen | SVG, alle Diagramme, Fixture-/SSIM-/IBM-Audit-Tests umgesetzt |
 | [2026-11-05-pdf-table-quality.md](2026-11-05-pdf-table-quality.md) | PDF-Tabellen als echte HTML-Tabellen mit korrekten Spalten | umgesetzt, Dev-Re-Ingest fertig, Deployment offen | HTML-Quote ≥ 90 %, 2-col-Verpasste ≤ 150, Gitter-Fehlpositive 0 |
 | [2026-11-06-evidence-provenance-and-table-verification.md](2026-11-06-evidence-provenance-and-table-verification.md) | Build-/Korpus-Provenienz, ehrliche Zitate, Tabellen messbar machen | P0/P1/P2/P4 umgesetzt, P3-Baseline gemessen, P5-Automatisierung offen | Build+Fingerprint belegbar, Zitat-Overlap sichtbar, Tabellen-Labels 40/40, Table-Evidence 2/7 |
+| [2026-11-07-open-points-retrieval-layout-answerability.md](2026-11-07-open-points-retrieval-layout-answerability.md) | Tabellen-Retrieval, DISP-Lesereihenfolge und Answerability getrennt schließen | umgesetzt, Live-Deployment offen | blind DocTerm@10 31/36 (Holdout 12/12), DISP-Seite 271 getrennt, Paraphrase-TPR 91,7 %/FPR 1 %, Doku+Deploy belegt |
 
 ## Backlog aus archivierten Plänen
 

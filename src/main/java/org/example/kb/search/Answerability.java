@@ -62,6 +62,15 @@ public final class Answerability {
      */
     public static final double DEFAULT_THRESHOLD_GERMAN = 0.40;
 
+    /**
+     * Products whose manuals use all-caps technical keywords such as
+     * {@code WHEN} in syntax diagrams and code samples. The uppercase exception
+     * is scoped to these products: without a product scope, an uppercase
+     * function word is ordinary English again.
+     */
+    private static final Set<String> TECHNICAL_KEYWORD_PRODUCTS = Set.of(
+            "cobol", "cics", "jcl", "db2", "db2-luw", "db2-zos", "zos");
+
     public static final String REASON_NO_MATCH = "no_match";
     public static final String REASON_IDENTIFIER_MATCH = "identifier_match";
     public static final String REASON_CONFIDENT = "confident";
@@ -201,25 +210,45 @@ public final class Answerability {
         return evaluate(query, hits, topHitText, windowText, effectiveThreshold(query));
     }
 
+    /** Same as above with a product scope for the uppercase-keyword exception. */
+    public Verdict evaluate(String query, List<SearchHit> hits, String topHitText,
+            String windowText, String product) {
+        return evaluate(query, hits, topHitText, windowText, effectiveThreshold(query), product);
+    }
+
     /** Same as above with an explicit threshold (used for cross-lingual checks). */
     public Verdict evaluate(String query, List<SearchHit> hits, String topHitText,
             String windowText, double thresholdOverride) {
+        return evaluate(query, hits, topHitText, windowText, thresholdOverride, null);
+    }
+
+    /**
+     * Same as above with an explicit threshold and a product scope. For COBOL,
+     * CICS, JCL and Db2 the query's all-caps function words ({@code WHEN}) count
+     * as technical tokens, but only when the evidence spells them in upper case
+     * (code or syntax diagram), never for prose {@code when}.
+     */
+    public Verdict evaluate(String query, List<SearchHit> hits, String topHitText,
+            String windowText, double thresholdOverride, String product) {
         List<SearchHit> ranked = hits == null ? List.of() : hits;
         if (ranked.isEmpty()) {
             return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_NO_MATCH);
         }
         Set<String> queryTokens = contentTokens(query);
-        if (queryTokens.isEmpty()) {
+        Set<String> technicalTokens = technicalTokens(query, product);
+        if (queryTokens.isEmpty() && technicalTokens.isEmpty()) {
             return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_LOW_COVERAGE);
         }
+        int tokenCount = queryTokens.size() + technicalTokens.size();
         double coverageTop1 = topHitText != null
-                ? coverage(queryTokens, topHitText)
-                : matchedCount(queryTokens, ranked.subList(0, 1))
-                        / (double) queryTokens.size();
+                ? coverage(queryTokens, technicalTokens, topHitText)
+                : matchedCount(queryTokens, technicalTokens, ranked.subList(0, 1))
+                        / (double) tokenCount;
         double coverageTop5 = windowText != null
-                ? coverage(queryTokens, windowText)
-                : matchedCount(queryTokens, ranked.subList(0, Math.min(TOP_WINDOW, ranked.size())))
-                        / (double) queryTokens.size();
+                ? coverage(queryTokens, technicalTokens, windowText)
+                : matchedCount(queryTokens, technicalTokens,
+                        ranked.subList(0, Math.min(TOP_WINDOW, ranked.size())))
+                        / (double) tokenCount;
         boolean identifierAnchored = topHitText != null
                 ? identifierAnchoredIn(query, topHitText)
                 : identifierAnchored(query, ranked.get(0));
@@ -640,7 +669,17 @@ public final class Answerability {
 
     /** Fraction of query tokens that occur anywhere in the text. */
     static double coverage(Set<String> queryTokens, String text) {
-        if (queryTokens.isEmpty()) {
+        return coverage(queryTokens, Set.of(), text);
+    }
+
+    /**
+     * Fraction of content plus technical query tokens that occur in the text.
+     * Technical tokens are matched case-sensitively against the raw evidence;
+     * content tokens keep the historical case-insensitive vocabulary.
+     */
+    static double coverage(Set<String> queryTokens, Set<String> technicalTokens, String text) {
+        int tokenCount = queryTokens.size() + technicalTokens.size();
+        if (tokenCount == 0) {
             return 0.0;
         }
         Set<String> textTokens = contentTokens(text);
@@ -650,7 +689,15 @@ public final class Answerability {
                 matched++;
             }
         }
-        return matched / (double) queryTokens.size();
+        if (!technicalTokens.isEmpty()) {
+            Set<String> rawWords = rawWordSet(text);
+            for (String token : technicalTokens) {
+                if (rawWords.contains(token)) {
+                    matched++;
+                }
+            }
+        }
+        return matched / (double) tokenCount;
     }
 
     /**
@@ -686,12 +733,27 @@ public final class Answerability {
 
     /** Number of query tokens found in at least one of the given hits. */
     private static int matchedCount(Set<String> queryTokens, List<SearchHit> hits) {
+        return matchedCount(queryTokens, Set.of(), hits);
+    }
+
+    /**
+     * Number of content plus technical query tokens found in at least one of
+     * the given hits. Technical tokens are matched case-sensitively against the
+     * raw title, heading and snippet.
+     */
+    private static int matchedCount(Set<String> queryTokens, Set<String> technicalTokens,
+            List<SearchHit> hits) {
         List<String> texts = new ArrayList<>(hits.size());
+        List<String> rawTexts = new ArrayList<>(hits.size());
         List<Set<String>> words = new ArrayList<>(hits.size());
+        List<Set<String>> rawWords = new ArrayList<>(hits.size());
         for (SearchHit hit : hits) {
             String text = haystack(hit);
             texts.add(text);
             words.add(wordSet(text));
+            String raw = rawHaystack(hit);
+            rawTexts.add(raw);
+            rawWords.add(rawWordSet(raw));
         }
         int matched = 0;
         for (String token : queryTokens) {
@@ -702,7 +764,44 @@ public final class Answerability {
                 }
             }
         }
+        for (String token : technicalTokens) {
+            for (int i = 0; i < rawTexts.size(); i++) {
+                if (rawWords.get(i).contains(token)) {
+                    matched++;
+                    break;
+                }
+            }
+        }
         return matched;
+    }
+
+    /**
+     * All-caps query tokens outside the normal content vocabulary, or an empty
+     * set when the request names no technical-keyword product. The uppercase
+     * form is kept so evidence matching can stay case-sensitive.
+     */
+    static Set<String> technicalTokens(String query, String product) {
+        if (!isTechnicalKeywordProduct(product) || query == null || query.isBlank()) {
+            return Set.of();
+        }
+        Set<String> content = contentTokens(query);
+        Set<String> technical = new LinkedHashSet<>();
+        for (String raw : WORD_SEPARATORS.split(query)) {
+            if (raw.length() < MIN_TOKEN_LENGTH) {
+                continue;
+            }
+            boolean allCaps = raw.equals(raw.toUpperCase(Locale.ROOT))
+                    && raw.chars().anyMatch(Character::isLetter);
+            if (allCaps && !content.contains(raw.toLowerCase(Locale.ROOT))) {
+                technical.add(raw);
+            }
+        }
+        return technical;
+    }
+
+    private static boolean isTechnicalKeywordProduct(String product) {
+        String normalized = ProductScope.normalize(product);
+        return normalized != null && TECHNICAL_KEYWORD_PRODUCTS.contains(normalized);
     }
 
     /**
@@ -748,13 +847,23 @@ public final class Answerability {
         return words;
     }
 
+    /** Case-sensitive word set, used only for uppercase technical tokens. */
+    private static Set<String> rawWordSet(String text) {
+        return wordSet(text);
+    }
+
     /** Lower-case title, heading path and snippet of one hit. */
     static String haystack(SearchHit hit) {
+        return rawHaystack(hit).toLowerCase(Locale.ROOT);
+    }
+
+    /** Title, heading path and snippet of one hit, original case. */
+    private static String rawHaystack(SearchHit hit) {
         StringBuilder text = new StringBuilder();
         append(text, hit.title());
         append(text, hit.headingPath());
         append(text, hit.snippet());
-        return text.toString().toLowerCase(Locale.ROOT);
+        return text.toString();
     }
 
     private static void append(StringBuilder text, String value) {

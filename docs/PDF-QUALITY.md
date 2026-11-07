@@ -830,6 +830,14 @@ headerlosen Tabellen auf `<pre class="table-block">` zurück.
 
 - `PdfLine` trägt exakte Zellkanten (`PdfCell.startX/endX`) aus den
   Glyph-Gaps; `cells()` nutzt sie statt des Zeichenoffsets.
+- **Seitenspalten-Lesereihenfolge:** `detectSideColumnGutter` läuft nur, wenn
+  der Primär-Gutter `null` ist, und trennt schmale linke Randspalten vom
+  Haupttext (Doc 111/Seite 271, DISP). Der Corpus-Audit
+  `PdfSideColumnAuditTest` vergleicht vor/nach: 55 von 16 960 Seiten ändern
+  sich, die negativen Seiten 236/268 bleiben identisch. Der Detektor ist
+  kein Tabellenfix; die 82 verpassten Zweispalten-*Tabellen*läufe bleiben
+  ein separates Tabellenerkennungs-Thema.
+
 - `PdfLayoutExtractor.twoColumnTableEnd` erkennt Zweispalten-Tabellen aus
   stabilen Spaltenkanten, losem Zeilenabstand, kurzen Labelspalten und einem
   echten Gutter. Index/TOC, zweispaltige Prosa, Bullet-Listen und Running

@@ -83,6 +83,26 @@ class HitMatcherTest {
     }
 
     @Test
+    void matchesSectionRequiresExpectedDocumentAndHeading() {
+        assertThat(HitMatcher.matchesSection(
+                hit(10L, "Manual > LOCK TABLE", "x"), Set.of(10L), "LOCK TABLE")).isTrue();
+        assertThat(HitMatcher.matchesSection(
+                hit(99L, "Other > LOCK TABLE", "x"), Set.of(10L), "LOCK TABLE")).isFalse();
+        assertThat(HitMatcher.matchesSection(
+                hit(10L, "Manual > Overview", "x"), Set.of(10L), "LOCK TABLE")).isFalse();
+    }
+
+    @Test
+    void matchesSectionNeverFallsBackToDocumentLevel() {
+        SearchHit hit = hit(10L, "Manual > LOCK TABLE", "x");
+
+        assertThat(HitMatcher.matchesSection(hit, Set.of(10L), null)).isFalse();
+        assertThat(HitMatcher.matchesSection(hit, Set.of(10L), "  ")).isFalse();
+        assertThat(HitMatcher.matchesSection(null, Set.of(10L), "LOCK TABLE")).isFalse();
+        assertThat(HitMatcher.matchesSection(hit, Set.of(), "LOCK TABLE")).isFalse();
+    }
+
+    @Test
     void headingAndTermMatchingIsCaseAndWhitespaceInsensitive() {
         List<SearchHit> hits = List.of(hit(10L, "Manual  >  lock   table", "an EXCLUSIVE lock"));
 
