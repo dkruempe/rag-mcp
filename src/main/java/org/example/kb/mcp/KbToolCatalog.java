@@ -34,6 +34,7 @@ import org.example.kb.search.SearchFilterOptions;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.ops.KbMetrics;
+import org.example.kb.search.KbReadCache;
 import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.QueryLogRepository;
@@ -93,11 +94,12 @@ public class KbToolCatalog {
     private final Optional<AdminIngestService> adminIngest;
     private final KbProperties properties;
     private final KbMetrics metrics;
+    private final KbReadCache readCache;
 
     public KbToolCatalog(SearchService searchService, DocumentService documentService,
             StatsService statsService, SourceRepository sources, DocumentRepository documents,
             RuntimeStatusService runtimeStatus, Optional<AdminIngestService> adminIngest,
-            KbProperties properties, KbMetrics metrics) {
+            KbProperties properties, KbMetrics metrics, KbReadCache readCache) {
         this.searchService = searchService;
         this.documentService = documentService;
         this.statsService = statsService;
@@ -107,6 +109,7 @@ public class KbToolCatalog {
         this.adminIngest = adminIngest;
         this.properties = properties;
         this.metrics = metrics;
+        this.readCache = readCache;
     }
 
     /**
@@ -895,13 +898,13 @@ public class KbToolCatalog {
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(tool)
                 .callHandler((exchange, request) -> {
-                    StatsService.KbStats stats = statsService.stats();
-                    QueryLogRepository.AnswerabilityFillRate fillRate =
-                            statsService.answerabilityFillRate();
+                    KbReadCache.CachedStats cached = readCache.stats();
+                    StatsService.KbStats stats = cached.stats();
+                    QueryLogRepository.AnswerabilityFillRate fillRate = cached.fillRate();
                     StatsService.OnlineMetrics online = stats.onlineMetrics();
                     StatsService.StageMetrics stages = online.stages();
-                    Map<Long, Long> chunksBySource = documents.countChunksBySource();
-                    Map<String, Long> chunksByKind = chunksByKind();
+                    Map<Long, Long> chunksBySource = cached.chunksBySource();
+                    Map<String, Long> chunksByKind = kindNames(cached.chunksByKind());
                     StringBuilder text = new StringBuilder("""
                             Documents: %d
                             Chunks in Derby: %d
@@ -944,7 +947,7 @@ public class KbToolCatalog {
                             .append(" (n=").append(stages.sampleCount()).append(")\n");
                     text.append("Build: ").append(BuildInfo.commit())
                             .append(" (dirty=").append(BuildInfo.dirty()).append(")\n");
-                    String corpusFingerprint = corpusFingerprint();
+                    String corpusFingerprint = cached.corpusFingerprint();
                     if (corpusFingerprint != null) {
                         text.append("Corpus fingerprint: ").append(corpusFingerprint).append('\n');
                     }
@@ -1013,6 +1016,10 @@ public class KbToolCatalog {
                     structured.put("mcp_search_tool_sample_count", mcpTool.count());
                     structured.put("mcp_http_post_sample_count", mcpHttp.count());
                     structured.put("stats_refresh_sample_count", statsRefresh.count());
+                    structured.put("cache_age_ms", Math.max(0L,
+                            System.currentTimeMillis() - cached.capturedAt().toEpochMilli()));
+                    structured.put("cache_stale", cached.stale());
+                    structured.put("cached_at", cached.capturedAt().toString());
                     structured.put("zero_hits", online.zeroHits());
                     structured.put("rows_with_verdict", online.rowsWithVerdict());
                     structured.put("answerable_queries", online.answerable());
@@ -1079,7 +1086,8 @@ public class KbToolCatalog {
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(tool)
                 .callHandler((exchange, request) -> {
-                    RuntimeStatus status = runtimeStatus.status();
+                    KbReadCache.CachedHealth cachedHealth = readCache.health();
+                    RuntimeStatus status = cachedHealth.status();
                     StringBuilder text = new StringBuilder("Status: ")
                             .append(status.status().name()).append("\n");
                     if (status.reasons().isEmpty()) {
@@ -1097,14 +1105,12 @@ public class KbToolCatalog {
                     structured.put("next_step", status.nextStep());
                     structured.put("details", status.details());
                     structured.putAll(BuildInfo.asMap());
-                    Object statusFingerprint = status.details() == null
-                            ? null
-                            : status.details().get("corpus_fingerprint");
-                    String corpusFingerprint = statusFingerprint == null
-                            ? corpusFingerprint()
-                            : String.valueOf(statusFingerprint);
-                    if (corpusFingerprint != null) {
-                        structured.put("corpus_fingerprint", corpusFingerprint);
+                    structured.put("cache_age_ms", Math.max(0L,
+                            System.currentTimeMillis() - cachedHealth.capturedAt().toEpochMilli()));
+                    structured.put("cache_stale", cachedHealth.stale());
+                    structured.put("cached_at", cachedHealth.capturedAt().toString());
+                    if (cachedHealth.corpusFingerprint() != null) {
+                        structured.put("corpus_fingerprint", cachedHealth.corpusFingerprint());
                     }
                     return success(text.toString(), structured);
                 })
@@ -1528,19 +1534,13 @@ public class KbToolCatalog {
         }
     }
 
-    private Map<String, Long> chunksByKind() {
-        try {
-            Map<org.example.kb.domain.ChunkKind, Long> kinds = statsService.chunkKinds();
-            if (kinds == null || kinds.isEmpty()) {
-                return Map.of();
-            }
-            Map<String, Long> byKind = new LinkedHashMap<>();
-            kinds.forEach((kind, count) ->
-                    byKind.put(kind.name().toLowerCase(Locale.ROOT), count));
-            return byKind;
-        } catch (RuntimeException e) {
+    private static Map<String, Long> kindNames(Map<org.example.kb.domain.ChunkKind, Long> kinds) {
+        if (kinds == null || kinds.isEmpty()) {
             return Map.of();
         }
+        Map<String, Long> byKind = new LinkedHashMap<>();
+        kinds.forEach((kind, count) -> byKind.put(kind.name().toLowerCase(Locale.ROOT), count));
+        return byKind;
     }
 
     /**

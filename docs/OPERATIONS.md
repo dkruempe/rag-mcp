@@ -99,6 +99,11 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
   explizit; Stage-Perzentile kommen aus den Schema-v8-Spalten, MCP-/HTTP-/Provenance-
   Perzentile aus dem In-Memory-Ring und sind nach einem Neustart leer. `n` steht
   jeweils in `*_sample_count`/`latency_sample_count`.
+  `kb_stats`/`kb_health` sind read-through gecacht (`KbReadCache`): der erste
+  Aufruf berechnet, Folgetreffer lesen den Cache. Index-/Korpus-Änderungen
+  (`derbyRev`, `luceneGen`, `chunkCount`) oder TTL starten einen
+  Hintergrund-Refresh; der Aufrufer sieht den alten Wert mit `cache_stale=true`.
+  TTLs: `kb.cache.stats-ttl-seconds` (30), `kb.cache.health-ttl-seconds` (60).
 - `kb_ingest_status` liefert zusätzlich zu Status/Timings die Spring-Batch-Zähler
   `read_count`, `write_count`, `commit_count`, `read_skip_count`, `write_skip_count`,
   `filter_count`, `failed_count`, `exit_code`, `start_time` und `end_time`.

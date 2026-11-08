@@ -440,6 +440,11 @@ markiert eine nicht exakte Auflösung mit `line_range_alignment: "overlap"`,
 
 `kb_stats` meldet zusätzlich `chunks_by_kind`, `zero_hit_rate`, `answerable_rate`, `latency_p50_ms` und
 `latency_p95_ms` aus `query_log`, global und pro Produkt in `query_metrics_by_product`.
+`kb_stats` und `kb_health` werden intern gecacht: der erste Aufruf berechnet,
+weitere Aufrufe lesen den Cache. Index-/Korpus-Änderungen und TTLs
+(`kb.cache.stats-ttl-seconds`/`health-ttl-seconds`) aktualisieren ihn im
+Hintergrund; es gibt keinen `refresh`-Parameter. Antworten nennen
+`cache_age_ms`, `cache_stale` und `cached_at`.
 Zusätzlich: `search_p50/p95_ms` (Alias), Stage-Perzentile (`embedding_*`, `lucene_*`,
 `passage_rerank_*`, `cross_encoder_*`, `answerability_*`, `resolve_*`),
 `mcp_search_tool_p50/p95_ms`, `mcp_http_post_p50/p95_ms`,

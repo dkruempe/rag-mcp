@@ -25,7 +25,9 @@ Lokaler `serve` auf Port 18080, `KB_SEARCH_RESULT_CACHE_SIZE=0`, 20 Warmup +
 | Provenance/Stats-Refresh | 0 ms | 0 ms | 317 |
 
 Der Client-Wert 678–1097 ms aus dem externen MCP-Client ist damit **nicht** die
-Search-Core-Zeit. Auf einer warmen lokalen Session liegt der komplette
+Search-Core-Zeit. Die teuren Status-Tools sind inzwischen gecacht: `kb_stats`
+59 ms beim ersten und 8–9 ms bei Folgetreffern, `kb_health` 5–7 ms
+(vorher 1 576–1 785 ms). Auf einer warmen lokalen Session liegt der komplette
 Tool-Roundtrip bei p95 67 ms. Der Rest ist Client-/Session-Setup, Tool-Discovery,
 Netzwerk/Transport, Client-Parsing oder Agent-Zeit. `kb_stats` weist diese
 Stufen jetzt getrennt aus; `latency_p50_ms` allein ist keine End-to-End-Zahl.

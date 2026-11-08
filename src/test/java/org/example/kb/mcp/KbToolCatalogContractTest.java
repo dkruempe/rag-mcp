@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,6 +26,7 @@ import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
+import org.example.kb.domain.IndexState;
 import org.example.kb.domain.DocumentSummary;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
@@ -34,12 +36,14 @@ import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceSummary;
 import org.example.kb.ops.KbMetrics;
 import org.example.kb.search.DocumentService;
+import org.example.kb.search.KbReadCache;
 import org.example.kb.search.ProductScope;
 import org.example.kb.search.SearchException;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.IndexStateRepository;
 import org.example.kb.store.QueryLogRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -103,9 +107,17 @@ class KbToolCatalogContractTest {
         when(statsService.corpusFingerprint()).thenReturn("test-fingerprint");
         when(statsService.chunkKinds()).thenReturn(Map.of(
                 ChunkKind.PROSE, 10L, ChunkKind.TABLE, 2L));
+        when(statsService.answerabilityFillRate()).thenReturn(
+                new QueryLogRepository.AnswerabilityFillRate(1, 1, 1.0));
+        when(documentRepository.countChunksBySource()).thenReturn(Map.of());
+        IndexStateRepository indexStateRepository = mock(IndexStateRepository.class);
+        when(indexStateRepository.load()).thenReturn(new IndexState(
+                7L, 3L, 1L, Instant.parse("2026-10-24T10:00:00Z")));
 
-        when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
-                RuntimeStatus.Status.READY, List.of(), "none", Map.of("derby", "ok")));
+        RuntimeStatus runtime = new RuntimeStatus(
+                RuntimeStatus.Status.READY, List.of(), "none", Map.of("derby", "ok"));
+        when(runtimeStatus.status()).thenReturn(runtime);
+        when(runtimeStatus.status(true)).thenReturn(runtime);
 
         when(sourceRepository.findAllSummaries()).thenReturn(List.of(
                 source(3L, "zeta"),
@@ -117,7 +129,9 @@ class KbToolCatalogContractTest {
 
         catalog = new KbToolCatalog(searchService, documentService, statsService,
                 sourceRepository, documentRepository, runtimeStatus, Optional.empty(), properties,
-                new KbMetrics(new SimpleMeterRegistry()));
+                new KbMetrics(new SimpleMeterRegistry()),
+                new KbReadCache(statsService, runtimeStatus, mock(IndexStateRepository.class),
+                        documentRepository, properties));
     }
 
     @Test
@@ -1198,6 +1212,20 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void statsAndHealthReadTheCacheWithoutARefreshOption() {
+        call("kb_stats", Map.of());
+        call("kb_stats", Map.of());
+        verify(statsService, times(1)).stats();
+
+        call("kb_health", Map.of());
+        call("kb_health", Map.of());
+        verify(runtimeStatus, times(1)).status();
+
+        assertThat(catalog.toolSpecifications()).allSatisfy(spec ->
+                assertThat(spec.tool().inputSchema().toString()).doesNotContain("refresh"));
+    }
+
+    @Test
     void healthShowsVectorsCoveredChunksAndStaleRows() {
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(
                 RuntimeStatus.Status.READY, List.of(), "none",
@@ -1389,7 +1417,9 @@ class KbToolCatalogContractTest {
         KbToolCatalog adminCatalog = new KbToolCatalog(searchService, documentService,
                 statsService, sourceRepository, documentRepository,
                 mock(RuntimeStatusService.class), Optional.of(admin), properties,
-                new KbMetrics(new SimpleMeterRegistry()));
+                new KbMetrics(new SimpleMeterRegistry()),
+                new KbReadCache(statsService, mock(RuntimeStatusService.class),
+                        mock(IndexStateRepository.class), documentRepository, properties));
 
         McpServerFeatures.SyncToolSpecification spec = adminCatalog.toolSpecifications().stream()
                 .filter(candidate -> candidate.tool().name().equals("kb_ingest_status"))
