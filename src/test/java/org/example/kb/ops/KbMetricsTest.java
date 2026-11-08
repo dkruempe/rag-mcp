@@ -55,6 +55,43 @@ class KbMetricsTest {
     }
 
     @Test
+    void recordsStageAndCacheMetrics() {
+        metrics.searchStage("embedding", "hybrid", "deep", 2_000_000L);
+        metrics.searchCache("hit");
+
+        assertThat(registry.get(KbMetrics.SEARCH_STAGE)
+                .tags("stage", "embedding", "mode", "hybrid", "requested_mode", "deep")
+                .timer().count()).isEqualTo(1);
+        assertThat(registry.get(KbMetrics.SEARCH_CACHE).tag("event", "hit")
+                .counter().count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void keepsBoundedToolHttpAndStatsRefreshWindows() {
+        metrics.mcpTool("kb_search", "ok", 30_000_000L);
+        metrics.mcpTool("kb_search", "ok", 50_000_000L);
+        metrics.mcpHttp("POST", 200, "reused", "http", 70_000_000L);
+        metrics.mcpHttp("GET", 200, "reused", "http", 900_000_000L);
+        metrics.statsRefresh("kb_search", 4_000_000L);
+
+        assertThat(metrics.mcpSearchToolLatency().count()).isEqualTo(2);
+        assertThat(metrics.mcpSearchToolLatency().p50Ms()).isEqualTo(30);
+        assertThat(metrics.mcpSearchToolLatency().p95Ms()).isEqualTo(50);
+        // GET streams never enter the POST request window.
+        assertThat(metrics.mcpHttpLatency().count()).isEqualTo(1);
+        assertThat(metrics.mcpHttpLatency().p95Ms()).isEqualTo(70);
+        assertThat(metrics.statsRefreshSearchLatency().p50Ms()).isEqualTo(4);
+    }
+
+    @Test
+    void emptyLatencyRingReturnsNullNotZero() {
+        LatencyRing ring = new LatencyRing(4);
+        assertThat(ring.snapshot().count()).isZero();
+        assertThat(ring.snapshot().p50Ms()).isNull();
+        assertThat(ring.snapshot().p95Ms()).isNull();
+    }
+
+    @Test
     void normalizesMissingTags() {
         metrics.ingest(null, 1_000_000L);
 

@@ -168,12 +168,12 @@ nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby
 | `document_asset` | Lokal erfasste Bilder textbasierter Quellen, extrahierte PDF-Rastergrafiken und erkannte Vektordiagramme (`doc_id`, `logical_path` im `raw/`-BlobStore, `mime`, `size`); der logische Pfad ist nur ein Lookup-Schlüssel. Diagramme liegen unter `pdf/diagram/page-<n>/<ordinal>.png` |
 | `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
 | `index_state` | Kopplung Derby ↔ Lucene |
-| `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz sowie Answerability-Entscheidung (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) |
+| `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz, Answerability-Entscheidung (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) sowie seit v8 Stage-Timings (`resolve_ms`, `embedding_ms`, `lucene_ms`, `passage_rerank_ms`, `cross_encoder_ms`, `answerability_ms`, `cache_hit`, `coalesced`, `attempts`); alte Zeilen bleiben `NULL` |
 | `term_alias` | Glossar Deutsch → Englisch |
 | `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
 | `admin_job` | Web-getriggerte Admin-Jobs, Status, Fortschritt und Historie |
 | `metric_snapshot` | Persistierte Status-/Metrikwerte (`source`, `scope`, `metric`, `value`, `text_value`, `attributes`); Dashboard/Status lesen den letzten Lauf, künftige Quellen (JUnit, HomeAssistant) schreiben dasselbe Modell |
-| `schema_version` | Schema-Version (aktuell 7), idempotente v1→v7-Migration mit Backfill, additiven `query_log`-Spalten, v5-Quellzeilen/`presentation`/`document_asset`, v6-`metric_snapshot` und v7-Diagrammtexten (`document_asset.description`), Fail-fast nur bei neuerer Version |
+| `schema_version` | Schema-Version (aktuell 8), idempotente v1→v8-Migration mit Backfill, additiven `query_log`-Spalten (inkl. Stage-Timings), v5-Quellzeilen/`presentation`/`document_asset`, v6-`metric_snapshot` und v7-Diagrammtexten (`document_asset.description`), Fail-fast nur bei neuerer Version |
 
 Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 

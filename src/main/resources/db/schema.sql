@@ -119,7 +119,16 @@ CREATE TABLE query_log (
   top_chunk_id        BIGINT,
   expanded_query      VARCHAR(2000),
   top_score           DOUBLE,
-  result_mode         VARCHAR(16)
+  result_mode         VARCHAR(16),
+  resolve_ms          INT,
+  embedding_ms        INT,
+  lucene_ms           INT,
+  passage_rerank_ms   INT,
+  cross_encoder_ms    INT,
+  answerability_ms    INT,
+  cache_hit           BOOLEAN,
+  coalesced           BOOLEAN,
+  attempts            INT
 );
 
 CREATE TABLE term_alias (

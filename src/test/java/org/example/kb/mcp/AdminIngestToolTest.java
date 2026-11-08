@@ -22,13 +22,17 @@ import org.example.kb.config.KbProperties;
 import org.example.kb.config.RuntimeStatusService;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
+import org.example.kb.ops.KbMetrics;
+import org.example.kb.search.KbReadCache;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
 import org.example.kb.search.StatsService;
 import org.example.kb.store.DocumentRepository;
+import org.example.kb.store.IndexStateRepository;
 import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.mockito.ArgumentCaptor;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;
@@ -298,7 +302,10 @@ class AdminIngestToolTest {
         return new KbToolCatalog(mock(SearchService.class), mock(DocumentService.class),
                 mock(StatsService.class), mock(SourceRepository.class),
                 mock(DocumentRepository.class), mock(RuntimeStatusService.class), adminIngest,
-                properties);
+                properties, new KbMetrics(new SimpleMeterRegistry()),
+                new KbReadCache(mock(StatsService.class), mock(RuntimeStatusService.class),
+                        mock(IndexStateRepository.class), mock(org.example.kb.store.DocumentRepository.class),
+                        properties));
     }
 
     private static Set<String> toolNames(KbToolCatalog catalog) {

@@ -21,10 +21,14 @@ public class JdbcQueryLogRepository implements QueryLogRepository {
         jdbc.sql("""
                 INSERT INTO query_log (ts, query_text, mode, top_doc_id, hit_count, latency_ms,
                         product, answerable, confidence, answerability_method, top_chunk_id,
-                        expanded_query, top_score, result_mode)
+                        expanded_query, top_score, result_mode, resolve_ms, embedding_ms,
+                        lucene_ms, passage_rerank_ms, cross_encoder_ms, answerability_ms,
+                        cache_hit, coalesced, attempts)
                 VALUES (:ts, :queryText, :mode, :topDocId, :hitCount, :latencyMs,
                         :product, :answerable, :confidence, :answerabilityMethod, :topChunkId,
-                        :expandedQuery, :topScore, :resultMode)
+                        :expandedQuery, :topScore, :resultMode, :resolveMs, :embeddingMs,
+                        :luceneMs, :passageRerankMs, :crossEncoderMs, :answerabilityMs,
+                        :cacheHit, :coalesced, :attempts)
                 """)
                 .param("ts", JdbcMapping.timestamp(Instant.now()))
                 .param("queryText", truncate(entry.queryText(), 2000))
@@ -40,7 +44,37 @@ public class JdbcQueryLogRepository implements QueryLogRepository {
                 .param("expandedQuery", truncate(entry.expandedQuery(), 2000))
                 .param("topScore", entry.topScore())
                 .param("resultMode", truncate(entry.resultMode(), 16))
+                .param("resolveMs", entry.timings().resolveMs())
+                .param("embeddingMs", entry.timings().embeddingMs())
+                .param("luceneMs", entry.timings().luceneMs())
+                .param("passageRerankMs", entry.timings().passageRerankMs())
+                .param("crossEncoderMs", entry.timings().crossEncoderMs())
+                .param("answerabilityMs", entry.timings().answerabilityMs())
+                .param("cacheHit", entry.timings().cacheHit())
+                .param("coalesced", entry.timings().coalesced())
+                .param("attempts", entry.timings().attempts())
                 .update();
+    }
+
+    @Override
+    public java.util.List<StageLatencySample> stageLatencySamples() {
+        return jdbc.sql("""
+                SELECT resolve_ms, embedding_ms, lucene_ms, passage_rerank_ms,
+                       cross_encoder_ms, answerability_ms
+                  FROM query_log
+                 WHERE latency_ms IS NOT NULL
+                 ORDER BY id DESC
+                 FETCH FIRST 20000 ROWS ONLY
+                """)
+                .query((rs, rowNum) -> new StageLatencySample(
+                        nullableInt(rs, 1), nullableInt(rs, 2), nullableInt(rs, 3),
+                        nullableInt(rs, 4), nullableInt(rs, 5), nullableInt(rs, 6)))
+                .list();
+    }
+
+    private static Integer nullableInt(java.sql.ResultSet rs, int index) throws java.sql.SQLException {
+        int value = rs.getInt(index);
+        return rs.wasNull() ? null : value;
     }
 
     @Override

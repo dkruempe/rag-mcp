@@ -47,6 +47,29 @@ public class StatsService {
         this.embeddings = embeddings;
     }
 
+    /**
+     * Lightweight index provenance for the search/document hot path. One
+     * primary-key read; no document counts, no corpus hash, no 20k query-log
+     * scan. {@code updatedAt} is null when the index state is still empty
+     * ({@code Instant.EPOCH} is not a real timestamp).
+     */
+    public Provenance provenance() {
+        IndexState state = indexState.load();
+        if (state == null) {
+            return new Provenance(0L, 0L, 0L, null);
+        }
+        Instant updatedAt = state.updatedAt();
+        if (updatedAt != null && Instant.EPOCH.equals(updatedAt)) {
+            updatedAt = null;
+        }
+        return new Provenance(state.derbyRev(), state.luceneGen(), state.chunkCount(),
+                updatedAt);
+    }
+
+    /** Minimal index-state view for per-response provenance. */
+    public record Provenance(long derbyRev, long luceneGen, long chunkCount, Instant updatedAt) {
+    }
+
     /** ACTIVE chunks grouped by kind; empty when the repository has no data. */
     public Map<org.example.kb.domain.ChunkKind, Long> chunkKinds() {
         Map<org.example.kb.domain.ChunkKind, Long> kinds = chunks.countByKind();
@@ -184,6 +207,20 @@ public class StatsService {
             latenciesByProduct.computeIfAbsent(productLabel(sample.product()),
                     key -> new ArrayList<>()).add(sample.latencyMs());
         }
+        List<Integer> resolve = new ArrayList<>();
+        List<Integer> embedding = new ArrayList<>();
+        List<Integer> lucene = new ArrayList<>();
+        List<Integer> passage = new ArrayList<>();
+        List<Integer> cross = new ArrayList<>();
+        List<Integer> answerability = new ArrayList<>();
+        for (QueryLogRepository.StageLatencySample sample : queryLog.stageLatencySamples()) {
+            addIfPresent(resolve, sample.resolveMs());
+            addIfPresent(embedding, sample.embeddingMs());
+            addIfPresent(lucene, sample.luceneMs());
+            addIfPresent(passage, sample.passageRerankMs());
+            addIfPresent(cross, sample.crossEncoderMs());
+            addIfPresent(answerability, sample.answerabilityMs());
+        }
         List<ProductMetrics> byProduct = new ArrayList<>();
         for (QueryLogRepository.ProductQueryCounts product : queryLog.productQueryCounts()) {
             String label = productLabel(product.product());
@@ -201,7 +238,21 @@ public class StatsService {
                 counts.rowsWithVerdict(), counts.answerable(),
                 ratio(counts.answerable(), counts.rowsWithVerdict()),
                 percentile(allLatencies, 0.50), percentile(allLatencies, 0.95),
-                List.copyOf(byProduct));
+                List.copyOf(byProduct),
+                new StageMetrics(
+                        percentile(resolve, 0.50), percentile(resolve, 0.95),
+                        percentile(embedding, 0.50), percentile(embedding, 0.95),
+                        percentile(lucene, 0.50), percentile(lucene, 0.95),
+                        percentile(passage, 0.50), percentile(passage, 0.95),
+                        percentile(cross, 0.50), percentile(cross, 0.95),
+                        percentile(answerability, 0.50), percentile(answerability, 0.95),
+                        allLatencies.size()));
+    }
+
+    private static void addIfPresent(List<Integer> values, Integer value) {
+        if (value != null) {
+            values.add(value);
+        }
     }
 
     private static String productLabel(String product) {
@@ -321,14 +372,50 @@ public class StatsService {
             Double answerableRate,
             Integer latencyP50Ms,
             Integer latencyP95Ms,
-            List<ProductMetrics> byProduct) {
+            List<ProductMetrics> byProduct,
+            StageMetrics stages) {
 
         public static OnlineMetrics empty() {
-            return new OnlineMetrics(0, 0, null, 0, 0, null, null, null, List.of());
+            return new OnlineMetrics(0, 0, null, 0, 0, null, null, null, List.of(),
+                    StageMetrics.empty());
+        }
+
+        /** Compatibility constructor for callers that predate stage metrics. */
+        public OnlineMetrics(long queries, long zeroHits, Double zeroHitRate,
+                long rowsWithVerdict, long answerable, Double answerableRate,
+                Integer latencyP50Ms, Integer latencyP95Ms, List<ProductMetrics> byProduct) {
+            this(queries, zeroHits, zeroHitRate, rowsWithVerdict, answerable, answerableRate,
+                    latencyP50Ms, latencyP95Ms, byProduct, StageMetrics.empty());
         }
 
         public OnlineMetrics {
             byProduct = byProduct == null ? List.of() : List.copyOf(byProduct);
+            stages = stages == null ? StageMetrics.empty() : stages;
+        }
+    }
+
+    /**
+     * Per-stage percentiles from the query log. Each stage has its own sample
+     * population; a null percentile means the stage never ran in the window.
+     */
+    public record StageMetrics(
+            Integer resolveP50Ms,
+            Integer resolveP95Ms,
+            Integer embeddingP50Ms,
+            Integer embeddingP95Ms,
+            Integer luceneP50Ms,
+            Integer luceneP95Ms,
+            Integer passageRerankP50Ms,
+            Integer passageRerankP95Ms,
+            Integer crossEncoderP50Ms,
+            Integer crossEncoderP95Ms,
+            Integer answerabilityP50Ms,
+            Integer answerabilityP95Ms,
+            int sampleCount) {
+
+        public static StageMetrics empty() {
+            return new StageMetrics(null, null, null, null, null, null, null, null,
+                    null, null, null, null, 0);
         }
     }
 

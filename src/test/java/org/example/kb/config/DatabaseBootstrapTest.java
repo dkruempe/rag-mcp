@@ -120,6 +120,40 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void migratesV7ToV8WithStageTimingColumns() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN resolve_ms");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN embedding_ms");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN lucene_ms");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN passage_rerank_ms");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN cross_encoder_ms");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN answerability_ms");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN cache_hit");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN coalesced");
+            statement.executeUpdate("ALTER TABLE query_log DROP COLUMN attempts");
+            statement.executeUpdate("UPDATE schema_version SET version = 7");
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(columnExists(dataSource, "QUERY_LOG", "EMBEDDING_MS")).isTrue();
+        assertThat(columnExists(dataSource, "QUERY_LOG", "LUCENE_MS")).isTrue();
+        assertThat(columnExists(dataSource, "QUERY_LOG", "ANSWERABILITY_MS")).isTrue();
+        assertThat(columnExists(dataSource, "QUERY_LOG", "ATTEMPTS")).isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet versions = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            versions.next();
+            assertThat(versions.getInt(1)).isEqualTo(2);
+            assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
     void migratesV5ToV6WithMetricSnapshotTableAndIndex() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

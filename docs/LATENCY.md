@@ -1,10 +1,41 @@
 ---
 status: active
-updated: 2026-10-28
+updated: 2026-11-08
 supersedes: []
 ---
 
 # Latenzmessung
+
+## MCP-Attribution 2026-11-08
+
+Lokaler `serve` auf Port 18080, `KB_SEARCH_RESULT_CACHE_SIZE=0`, 20 Warmup +
+200 gemessene `tools/call kb_search` auf einer wiederverwendeten MCP-Session,
+200 verschiedene Queries, Hybrid/Top-8. Rohdaten:
+`/tmp/opencode/mcp-latency.csv` (nicht im Repo).
+
+| Stufe | p50 | p95 | n |
+|---|---:|---:|---:|
+| MCP `tools/call` (Client-Wall, TTFB) | 43,5 ms | 67,1 ms | 200 |
+| MCP-Search-Tool (Server-Ring) | 42 ms | 84 ms | 317 |
+| POST `/mcp` (Server-Ring) | 44 ms | 89 ms | 325 |
+| Search-Core (`kb_stats`) | 44 ms | 101 ms | 20 000 (Recency-Fenster) |
+| Embedding-Stage | 23 ms | 37 ms | – |
+| Lucene/Fusion-Stage | 17 ms | 42 ms | – |
+| Answerability-Stage | 2 ms | 4 ms | – |
+| Provenance/Stats-Refresh | 0 ms | 0 ms | 317 |
+
+Der Client-Wert 678–1097 ms aus dem externen MCP-Client ist damit **nicht** die
+Search-Core-Zeit. Die teuren Status-Tools sind inzwischen gecacht: `kb_stats`
+59 ms beim ersten und 8–9 ms bei Folgetreffern, `kb_health` 5–7 ms
+(vorher 1 576–1 785 ms). Auf einer warmen lokalen Session liegt der komplette
+Tool-Roundtrip bei p95 67 ms. Der Rest ist Client-/Session-Setup, Tool-Discovery,
+Netzwerk/Transport, Client-Parsing oder Agent-Zeit. `kb_stats` weist diese
+Stufen jetzt getrennt aus; `latency_p50_ms` allein ist keine End-to-End-Zahl.
+
+Vor Schema v8 und dem leichten Provenance-Pfad rief jeder `kb_search` und
+`kb_get_document` `StatsService.stats()` mit einem 20 000-Zeilen-`query_log`-Scan
+auf. Dieses Work hat `stats_refresh` auf 0 ms im Ring reduziert; die
+Search-Core-Qualität blieb unverändert.
 
 ## Aktueller Stand 2026-10-28
 

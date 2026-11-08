@@ -31,6 +31,12 @@ public interface QueryLogRepository {
     /** Non-null latency samples with their product label, for percentiles in Java. */
     java.util.List<LatencySample> latencySamples();
 
+    /**
+     * Recent per-stage timings. Fields are null when the stage did not run or
+     * the row predates schema v8; the total latency sample remains the filter.
+     */
+    java.util.List<StageLatencySample> stageLatencySamples();
+
     /** {@code queries} rows, {@code zeroHits} with {@code hit_count=0}, and verdict counters. */
     record OnlineQueryCounts(long queries, long zeroHits, long rowsWithVerdict, long answerable) {
     }
@@ -42,6 +48,11 @@ public interface QueryLogRepository {
 
     /** One logged latency; {@code product} is null for unfiltered queries. */
     record LatencySample(String product, int latencyMs) {
+    }
+
+    /** One row's stage timings; null means the stage did not run or predates v8. */
+    record StageLatencySample(Integer resolveMs, Integer embeddingMs, Integer luceneMs,
+            Integer passageRerankMs, Integer crossEncoderMs, Integer answerabilityMs) {
     }
 
     /**

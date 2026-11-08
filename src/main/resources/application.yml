@@ -1,5 +1,11 @@
 kb:
   home: ${KB_HOME:./data}
+  cache:
+    # kb_stats/kb_health are read from a cache; the first call computes, later
+    # calls return immediately. Index changes invalidate both; these TTLs also
+    # refresh query-log metrics and the ANN probe.
+    stats-ttl-seconds: ${KB_CACHE_STATS_TTL_SECONDS:30}
+    health-ttl-seconds: ${KB_CACHE_HEALTH_TTL_SECONDS:60}
   mode: ${KB_MODE:serve}
   db:
     # Derby remains the default. Override with KB_DB_URL (or --kb.db.url=...) to

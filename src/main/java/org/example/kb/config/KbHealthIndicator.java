@@ -19,7 +19,7 @@ public class KbHealthIndicator implements HealthIndicator {
 
     @Override
     public Health health() {
-        RuntimeStatus status = runtimeStatus.status();
+        RuntimeStatus status = runtimeStatus.status(false);
         Health.Builder builder = switch (status.status()) {
             case READY -> Health.up();
             case DEGRADED -> Health.status("DEGRADED");

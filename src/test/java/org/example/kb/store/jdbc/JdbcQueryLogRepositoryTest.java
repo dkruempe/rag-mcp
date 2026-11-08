@@ -9,6 +9,7 @@ import java.sql.Statement;
 import javax.sql.DataSource;
 
 import org.example.kb.config.DatabaseBootstrap;
+import org.example.kb.domain.SearchTimings;
 import org.example.kb.store.QueryLogEntry;
 import org.example.kb.store.QueryLogRepository.AnswerabilityFillRate;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +48,37 @@ class JdbcQueryLogRepositoryTest {
                         .map(org.example.kb.store.QueryLogRepository.QueryLogRow::id).toList());
         assertThat(queryLog.sample(50, 7L)).hasSize(20);
         assertThat(queryLog.sample(0, 7L)).isEmpty();
+    }
+
+    @Test
+    void roundTripsStageTimingsAndLeavesOldRowsNull() throws Exception {
+        queryLog.log(new QueryLogEntry("stage", "hybrid", 1L, 1, 12, "db2",
+                true, 0.8, "strict", 101L, "stage", 0.5, "hybrid",
+                new SearchTimings(12, 2, 3, 4, null, null, 3, false, false, 1)));
+
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("""
+                        SELECT resolve_ms, embedding_ms, lucene_ms, passage_rerank_ms,
+                               cross_encoder_ms, answerability_ms, cache_hit, coalesced, attempts
+                          FROM query_log
+                        """)) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getInt("resolve_ms")).isEqualTo(2);
+            assertThat(rs.getInt("embedding_ms")).isEqualTo(3);
+            assertThat(rs.getInt("lucene_ms")).isEqualTo(4);
+            assertThat(rs.getObject("passage_rerank_ms")).isNull();
+            assertThat(rs.getObject("cross_encoder_ms")).isNull();
+            assertThat(rs.getInt("answerability_ms")).isEqualTo(3);
+            assertThat(rs.getBoolean("cache_hit")).isFalse();
+            assertThat(rs.getBoolean("coalesced")).isFalse();
+            assertThat(rs.getInt("attempts")).isEqualTo(1);
+        }
+
+        var stageSamples = queryLog.stageLatencySamples();
+        assertThat(stageSamples).hasSize(1);
+        assertThat(stageSamples.get(0).embeddingMs()).isEqualTo(3);
+        assertThat(stageSamples.get(0).passageRerankMs()).isNull();
     }
 
     @Test

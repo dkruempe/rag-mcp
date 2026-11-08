@@ -95,7 +95,15 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
   `kb_list_sources` bleibt die paging-fähige Quellenliste, `kb_health` die
   Zustandsampel. Die Online-Perzentile (`latency_p50_ms`/`latency_p95_ms`) nutzen die
   letzten 20 000 `query_log`-Zeilen mit Latenz, damit die Übersicht bei wachsendem
-  Verlauf nicht immer teurer wird.
+  Verlauf nicht immer teurer wird. `search_p50/p95_ms` benennt denselben Search-Core
+  explizit; Stage-Perzentile kommen aus den Schema-v8-Spalten, MCP-/HTTP-/Provenance-
+  Perzentile aus dem In-Memory-Ring und sind nach einem Neustart leer. `n` steht
+  jeweils in `*_sample_count`/`latency_sample_count`.
+  `kb_stats`/`kb_health` sind read-through gecacht (`KbReadCache`): der erste
+  Aufruf berechnet, Folgetreffer lesen den Cache. Index-/Korpus-Änderungen
+  (`derbyRev`, `luceneGen`, `chunkCount`) oder TTL starten einen
+  Hintergrund-Refresh; der Aufrufer sieht den alten Wert mit `cache_stale=true`.
+  TTLs: `kb.cache.stats-ttl-seconds` (30), `kb.cache.health-ttl-seconds` (60).
 - `kb_ingest_status` liefert zusätzlich zu Status/Timings die Spring-Batch-Zähler
   `read_count`, `write_count`, `commit_count`, `read_skip_count`, `write_skip_count`,
   `filter_count`, `failed_count`, `exit_code`, `start_time` und `end_time`.
@@ -414,6 +422,12 @@ wird der Lauf als `SKIPPED` verbucht. Alternative: externer Timer plus
 `--kb.mode=batch` (dann muss `serve` für den Lauf gestoppt werden).
 
 ## Retention und Garbage Collection
+
+> **Stand 2026-11-08:** Die `--kb.retention.*`-Flags sind in diesem Build
+> **nicht implementiert**. `doctor` meldet derzeit keine Raw-GC/Query-Log-
+> Retention, und die folgenden Befehle sind Zielbild, nicht aktuelles
+> Verhalten. Nur `metric_snapshot` hat eine Retention. Siehe
+> [SEARCH.md](SEARCH.md#online-metriken).
 
 Raw-Blobs sind content-addressed und werden beim Re-Ingest nicht überschrieben; ohne GC
 wächst `$KB_HOME/raw` monoton. `doctor` berechnet deshalb den Referenzabgleich gegen

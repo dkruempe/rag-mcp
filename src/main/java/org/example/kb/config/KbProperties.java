@@ -15,6 +15,7 @@ public class KbProperties {
 
     private String home = "./data";
     private String mode = "serve";
+    private Cache cache = new Cache();
     private String job = "ingestJob";
     private String source;
     private boolean fullRescan;
@@ -43,6 +44,14 @@ public class KbProperties {
 
     public void setHome(String home) {
         this.home = home;
+    }
+
+    public Cache getCache() {
+        return cache;
+    }
+
+    public void setCache(Cache cache) {
+        this.cache = cache == null ? new Cache() : cache;
     }
 
     public String getMode() {
@@ -349,6 +358,28 @@ public class KbProperties {
 
         public boolean isHalfPrecisionHeadingVector() {
             return "float16".equals(headingVectorEncoding);
+        }
+    }
+
+    /** Read-cache TTLs for the expensive MCP status tools. */
+    public static class Cache {
+        private int statsTtlSeconds = 30;
+        private int healthTtlSeconds = 60;
+
+        public int getStatsTtlSeconds() {
+            return statsTtlSeconds;
+        }
+
+        public void setStatsTtlSeconds(int statsTtlSeconds) {
+            this.statsTtlSeconds = Math.max(0, statsTtlSeconds);
+        }
+
+        public int getHealthTtlSeconds() {
+            return healthTtlSeconds;
+        }
+
+        public void setHealthTtlSeconds(int healthTtlSeconds) {
+            this.healthTtlSeconds = Math.max(0, healthTtlSeconds);
         }
     }
 

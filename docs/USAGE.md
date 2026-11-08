@@ -439,7 +439,17 @@ markiert eine nicht exakte Auflösung mit `line_range_alignment: "overlap"`,
 `doc_rev`, `content_hash`, `chunk_hash`, `index_generation` sowie `indexed_at`.
 
 `kb_stats` meldet zusätzlich `chunks_by_kind`, `zero_hit_rate`, `answerable_rate`, `latency_p50_ms` und
-`latency_p95_ms` aus `query_log`, global und pro Produkt in `query_metrics_by_product`
+`latency_p95_ms` aus `query_log`, global und pro Produkt in `query_metrics_by_product`.
+`kb_stats` und `kb_health` werden intern gecacht: der erste Aufruf berechnet,
+weitere Aufrufe lesen den Cache. Index-/Korpus-Änderungen und TTLs
+(`kb.cache.stats-ttl-seconds`/`health-ttl-seconds`) aktualisieren ihn im
+Hintergrund; es gibt keinen `refresh`-Parameter. Antworten nennen
+`cache_age_ms`, `cache_stale` und `cached_at`.
+Zusätzlich: `search_p50/p95_ms` (Alias), Stage-Perzentile (`embedding_*`, `lucene_*`,
+`passage_rerank_*`, `cross_encoder_*`, `answerability_*`, `resolve_*`),
+`mcp_search_tool_p50/p95_ms`, `mcp_http_post_p50/p95_ms`,
+`stats_refresh_p50/p95_ms` und `*_sample_count`. `latency_*` bleibt der
+Search-Core und ist eine gemischte Population über die letzten 20 000 Zeilen.
 (`unscoped` steht für Zeilen mit NULL-Produkt). `zero_hit_rate` teilt durch alle Queries,
 `answerable_rate` nur durch Zeilen mit Urteil; ohne Nenner ist der Wert `null`, nicht 0.
 
@@ -517,6 +527,12 @@ Der Lauf nutzt denselben guarded Pfad wie `kb_ingest` (ein Job gleichzeitig), se
 als `SKIPPED` mit Begründung verbucht.
 
 ## Retention und Garbage Collection
+
+> **Stand 2026-11-08:** Die `--kb.retention.*`-Flags sind in diesem Build
+> **nicht implementiert**. `doctor` meldet derzeit keine Raw-GC/Query-Log-
+> Retention, und die folgenden Befehle sind Zielbild, nicht aktuelles
+> Verhalten. Nur `metric_snapshot` hat eine Retention. Siehe
+> [SEARCH.md](SEARCH.md#online-metriken).
 
 `--kb.mode=doctor` meldet zusätzlich, wie viel Platz `$KB_HOME/raw` belegt und wie alt die
 ältesten `query_log`-Zeilen sind. Beide Löschpfade sind standardmäßig **Dry-Run**;

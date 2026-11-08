@@ -1,5 +1,7 @@
 package org.example.kb.store;
 
+import org.example.kb.domain.SearchTimings;
+
 /**
  * One search request as it should appear in {@code query_log}.
  *
@@ -28,5 +30,16 @@ public record QueryLogEntry(
         Long topChunkId,
         String expandedQuery,
         Double topScore,
-        String resultMode) {
+        String resultMode,
+        SearchTimings timings) {
+
+    /** Compatibility constructor for callers that predate stage timings. */
+    public QueryLogEntry(String queryText, String mode, Long topDocId, int hitCount,
+            int latencyMs, String product, Boolean answerable, Double confidence,
+            String answerabilityMethod, Long topChunkId, String expandedQuery,
+            Double topScore, String resultMode) {
+        this(queryText, mode, topDocId, hitCount, latencyMs, product, answerable, confidence,
+                answerabilityMethod, topChunkId, expandedQuery, topScore, resultMode,
+                SearchTimings.EMPTY);
+    }
 }
