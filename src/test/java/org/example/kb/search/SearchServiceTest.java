@@ -35,6 +35,7 @@ import org.example.kb.ops.KbMetrics;
 import org.example.kb.rerank.CrossEncoderReranker;
 import org.example.kb.rerank.PassageReranker;
 import org.example.kb.store.QueryLogEntry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.example.kb.store.QueryLogRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -46,6 +47,33 @@ class SearchServiceTest {
 
     @TempDir
     Path tempDir;
+
+    @Test
+    void exposesSearchTimingsAndPersistsTheSameBreakdown() throws Exception {
+        LuceneSearchIndex index = new LuceneSearchIndex(properties());
+        try (index) {
+            index.indexChunks(List.of(chunk(10L, 1L, "alpha one", 1, 2)));
+            index.commitAndRefresh();
+            QueryLogRepository queryLog = mock(QueryLogRepository.class);
+            SearchService service = new SearchService(index, mock(EmbeddingService.class),
+                    expander(), mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                    queryLog, new KbMetrics(new SimpleMeterRegistry()), properties());
+
+            SearchResult result = service.search(request("alpha", 2, 0, null));
+
+            assertThat(result.timings().totalMs()).isGreaterThanOrEqualTo(0);
+            assertThat(result.timings().attempts()).isEqualTo(1);
+            assertThat(result.timings().luceneMs()).isNotNull();
+            assertThat(result.timings().answerabilityMs()).isNotNull();
+
+            ArgumentCaptor<QueryLogEntry> entry = ArgumentCaptor.forClass(QueryLogEntry.class);
+            verify(queryLog).log(entry.capture());
+            assertThat(entry.getValue().timings().totalMs())
+                    .isEqualTo(result.timings().totalMs());
+            assertThat(entry.getValue().timings().luceneMs())
+                    .isEqualTo(result.timings().luceneMs());
+        }
+    }
 
     @Test
     void paginatesRankedHitsAndReportsTruncation() throws Exception {

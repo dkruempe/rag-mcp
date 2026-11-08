@@ -62,11 +62,40 @@ class StatsServiceTest {
                 .thenReturn(new QueryLogRepository.OnlineQueryCounts(0, 0, 0, 0));
         when(queryLog.productQueryCounts()).thenReturn(List.of());
         when(queryLog.latencySamples()).thenReturn(List.of());
+        when(queryLog.stageLatencySamples()).thenReturn(List.of());
         when(embeddings.modelId()).thenReturn("multilingual-e5-small");
         when(sources.findAllSummaries()).thenReturn(List.of(
                 new SourceSummary(1L, SourceKind.IBM_DOCS, "ibm-db2", null, "IBM_COPYRIGHT",
                         true, null, 178L)));
         when(documents.attachVersions(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void exposesStagePercentilesWithPerStagePopulations() {
+        when(queryLog.latencySamples()).thenReturn(List.of(
+                new QueryLogRepository.LatencySample("db2", 40),
+                new QueryLogRepository.LatencySample("db2", 60)));
+        when(queryLog.stageLatencySamples()).thenReturn(List.of(
+                new QueryLogRepository.StageLatencySample(2, 10, 20, null, null, 5),
+                new QueryLogRepository.StageLatencySample(4, 14, 30, 8, null, 7)));
+
+        StatsService.OnlineMetrics online = service.onlineMetrics();
+
+        assertThat(online.stages().sampleCount()).isEqualTo(2);
+        assertThat(online.stages().resolveP50Ms()).isEqualTo(2);
+        assertThat(online.stages().embeddingP95Ms()).isEqualTo(14);
+        assertThat(online.stages().luceneP50Ms()).isEqualTo(20);
+        assertThat(online.stages().passageRerankP50Ms()).isEqualTo(8);
+        assertThat(online.stages().crossEncoderP50Ms()).isNull();
+        assertThat(online.stages().answerabilityP95Ms()).isEqualTo(7);
+    }
+
+    @Test
+    void provenanceUsesOnlyIndexStateAndMapsEpochToNull() {
+        assertThat(service.provenance()).isEqualTo(new StatsService.Provenance(
+                12L, 7L, 34_791L, Instant.parse("2026-10-24T10:00:00Z")));
+        when(indexState.load()).thenReturn(IndexState.empty());
+        assertThat(service.provenance().updatedAt()).isNull();
     }
 
     @Test

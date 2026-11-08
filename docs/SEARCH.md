@@ -1096,10 +1096,30 @@ alte Zeilen ohne Urteil zählen deshalb nicht in den Answerability-Nenner. `late
 und `latency_p95_ms` werden in Java als Nearest-Rank-Perzentile aus den nicht-NULL
 `latency_ms` berechnet, nicht in SQL. Ist ein Nenner leer, liefert `kb_stats` `null`
 statt einer stillen 0; die strukturierten Felder heißen `zero_hit_rate`, `answerable_rate`,
-`latency_p50_ms`, `latency_p95_ms` und `query_metrics_by_product`. Nach einer
-`query_log`-Retention (`--kb.retention.query-log-days`, siehe
-[USAGE.md](USAGE.md#retention-und-garbage-collection)) beziehen sich alle Online-Metriken
-nur noch auf das aufbewahrte Fenster; die Rohhistorie wird nicht verdichtet.
+`latency_p50_ms`, `latency_p95_ms`, `search_p50_ms`, `search_p95_ms` und
+`query_metrics_by_product`.
+
+`latency_p50_ms` bleibt der **Search-Core** (Query-Expansion, Cache, Embedding,
+Lucene/Fusion, Rerank, Answerability) und ist eine gemischte Population aus Modi und
+Cache-Zuständen über die letzten 20 000 Zeilen. `search_p50_ms` ist derselbe Wert
+unter explizitem Namen. Zusätzlich liefert `kb_stats`:
+
+- `resolve_p50/p95_ms`, `embedding_p50/p95_ms`, `lucene_p50/p95_ms`,
+  `passage_rerank_p50/p95_ms`, `cross_encoder_p50/p95_ms`,
+  `answerability_p50/p95_ms` aus den Stage-Spalten (Schema v8; alte Zeilen `NULL`),
+- `mcp_search_tool_p50/p95_ms`, `mcp_http_post_p50/p95_ms`,
+  `stats_refresh_p50/p95_ms` und die jeweiligen `*_sample_count` aus dem
+  In-Memory-Ring.
+
+Stage-Perzentile sind **nicht additiv**; jede Stufe hat eine eigene Population
+(nur Zeilen, in denen die Stufe lief). `mcp_http_post` umfasst alle POST `/mcp`
+(initialize, tools/list, tools/call, 401), nicht GET-SSE-Streams. Nach einem Neustart
+sind die Ring-Werte weg; die Stage-Spalten in `query_log` bleiben erhalten.
+
+`query_log` hat in diesem Stand **keine** automatische Retention-Implementierung;
+die 20 000 Zeilen sind ein Recency-Fenster, kein Zufallssample. Die Docs-Flags unter
+`--kb.retention.query-log-*` sind derzeit nicht im Code vorhanden und dürfen nicht als
+funktionierend angenommen werden.
 
 ## Cross-Encoder IBM: Eingabeformat-Experiment (2026-10-30)
 

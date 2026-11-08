@@ -30,7 +30,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 7;
+    public static final int CURRENT_SCHEMA_VERSION = 8;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -265,6 +265,17 @@ public class DatabaseBootstrap implements InitializingBean {
         addColumnIfMissing(connection, "QUERY_LOG", "EXPANDED_QUERY", "VARCHAR(2000)");
         addColumnIfMissing(connection, "QUERY_LOG", "TOP_SCORE", "DOUBLE");
         addColumnIfMissing(connection, "QUERY_LOG", "RESULT_MODE", "VARCHAR(16)");
+        // v8: per-stage search timings; NULL on old rows and on stages that did
+        // not run. The total latency_ms keeps its historical definition.
+        addColumnIfMissing(connection, "QUERY_LOG", "RESOLVE_MS", "INT");
+        addColumnIfMissing(connection, "QUERY_LOG", "EMBEDDING_MS", "INT");
+        addColumnIfMissing(connection, "QUERY_LOG", "LUCENE_MS", "INT");
+        addColumnIfMissing(connection, "QUERY_LOG", "PASSAGE_RERANK_MS", "INT");
+        addColumnIfMissing(connection, "QUERY_LOG", "CROSS_ENCODER_MS", "INT");
+        addColumnIfMissing(connection, "QUERY_LOG", "ANSWERABILITY_MS", "INT");
+        addColumnIfMissing(connection, "QUERY_LOG", "CACHE_HIT", "BOOLEAN");
+        addColumnIfMissing(connection, "QUERY_LOG", "COALESCED", "BOOLEAN");
+        addColumnIfMissing(connection, "QUERY_LOG", "ATTEMPTS", "INT");
     }
 
     /**

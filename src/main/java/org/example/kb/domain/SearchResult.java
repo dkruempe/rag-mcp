@@ -3,6 +3,8 @@ package org.example.kb.domain;
 import java.time.Instant;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 /**
  * Paged search result.
  *
@@ -36,10 +38,26 @@ public record SearchResult(
         String answerabilityMethod,
         boolean passageReranked,
         double coverageV1,
-        String confidenceBasis) {
+        String confidenceBasis,
+        @JsonIgnore SearchTimings timings) {
 
     /** Reason used by constructors that predate the answerability gate. */
     public static final String UNSPECIFIED_REASON = "unspecified";
+
+    /**
+     * Compatibility constructor for callers that predate {@link SearchTimings}.
+     * They get no stage breakdown, only the existing latency/answerability view.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason, String answerabilityMethod, boolean passageReranked,
+            double coverageV1, String confidenceBasis) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                answerabilityMethod, passageReranked, coverageV1, confidenceBasis,
+                SearchTimings.EMPTY);
+    }
 
     /** Method used by constructors that predate the method field. */
     public static final String UNSPECIFIED_METHOD = "unspecified";
@@ -145,5 +163,6 @@ public record SearchResult(
         confidenceBasis = confidenceBasis == null || confidenceBasis.isBlank()
                 ? CONFIDENCE_BASIS_TERM_COVERAGE
                 : confidenceBasis;
+        timings = timings == null ? SearchTimings.EMPTY : timings;
     }
 }

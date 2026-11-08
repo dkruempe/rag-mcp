@@ -17,6 +17,7 @@ import org.example.kb.config.KbProperties;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
+import org.example.kb.domain.SearchTimings;
 import org.example.kb.embed.EmbeddingService;
 import org.example.kb.index.IdentifierExtractor;
 import org.example.kb.index.SearchIndex;
@@ -173,12 +174,20 @@ public class SearchService {
         // a natural-language question wants the hybrid branch. Resolving here
         // keeps the requested value in the response and the resolved one in
         // retrieval.
+        TimingCollector timings = new TimingCollector();
+        long resolveStart = System.nanoTime();
         SearchRequest request = resolveAutoScope(resolveAutoMode(original));
+        timings.resolveNanos = System.nanoTime() - resolveStart;
+        metrics.searchStage("resolve", request.mode(), original.mode(), timings.resolveNanos);
         long start = System.nanoTime();
+        long expandStart = System.nanoTime();
         SearchRequest effective = expandedRequest(request);
+        timings.addExpand(System.nanoTime() - expandStart);
+        metrics.searchStage("expand", request.mode(), original.mode(), timings.expandNanos);
         boolean german = ZeroHitDiagnosis.looksGerman(request.query());
         boolean deep = isDeep(request.mode());
-        Retrieval retrieval = retrieve(request, effective, german, start, deep);
+        Retrieval retrieval = retrieve(request, effective, german, start, deep, timings,
+                original.mode());
         SearchOutcome outcome = retrieval.outcome();
         boolean passageReranked = retrieval.passageReranked();
         if (properties.getSearch().isAutoCorrect()
@@ -193,7 +202,8 @@ public class SearchService {
                         request.expand()));
                 SearchRequest correctedEffective = expandedRequest(correctedRequest);
                 Retrieval correctedRetrieval = retrieve(correctedRequest, correctedEffective,
-                        ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start, deep);
+                        ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start, deep,
+                        timings, correctedRequest.mode());
                 if (correctionHelps(outcome, correctedRetrieval.outcome(),
                         corrected.get().terms())) {
                     log.info("Auto-corrected query to \"{}\"", corrected.get().query());
@@ -202,6 +212,7 @@ public class SearchService {
                     german = ZeroHitDiagnosis.looksGerman(request.query());
                     outcome = correctedRetrieval.outcome();
                     passageReranked = correctedRetrieval.passageReranked();
+                    timings.attempts++;
                 } else {
                     log.info("Rejected auto-correction to \"{}\": top hit did not improve",
                             corrected.get().query());
@@ -235,6 +246,7 @@ public class SearchService {
         String answerabilityProduct = answerabilityProduct(request);
         String rule = properties.getSearch().effectiveAnswerabilityRule();
 
+        long answerStart = System.nanoTime();
         Answerability.Verdict v1 = Answerability.offsetExhausted();
         Answerability.Verdict v2 = null;
         Answerability.Verdict mixed = null;
@@ -377,20 +389,28 @@ public class SearchService {
                     0.6 * features.idfCoverageTop1() + 0.4 * features.idfCoverageTop5()));
             confidenceBasis = SearchResult.CONFIDENCE_BASIS_IDF;
         }
+        timings.addAnswerability(System.nanoTime() - answerStart);
+        metrics.searchStage("answerability", request.mode(), original.mode(),
+                timings.answerabilityNanos);
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
         metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
         Long topDocId = page.isEmpty() ? null : page.get(0).docId();
         Long topChunkId = page.isEmpty() ? null : page.get(0).chunkId();
         Double topScore = page.isEmpty() ? null : page.get(0).score();
+        SearchTimings persistedTimings = timings.toTimings(elapsedNanos);
+        long logStart = System.nanoTime();
         try {
             queryLog.log(new QueryLogEntry(request.query(), outcome.mode(), topDocId, returned,
                     (int) latencyMs, request.product(), verdict.answerable(),
                     reportedConfidence, method, topChunkId, effective.query(), topScore,
-                    request.mode()));
+                    request.mode(), persistedTimings));
         } catch (RuntimeException e) {
             log.warn("Could not write query log: {}", e.getMessage());
         }
+        metrics.searchStage("log_write", request.mode(), original.mode(),
+                System.nanoTime() - logStart);
+        long resultStart = System.nanoTime();
         SearchResult result = new SearchResult(
                 request.query(),
                 effective.query(),
@@ -408,7 +428,10 @@ public class SearchService {
                 method,
                 passageReranked,
                 coverageV1,
-                confidenceBasis);
+                confidenceBasis,
+                persistedTimings);
+        metrics.searchStage("result_build", request.mode(), original.mode(),
+                System.nanoTime() - resultStart);
         return new Execution(result, v1, v2, mixed, strict, features,
                 calibratedProbability, method);
     }
@@ -424,7 +447,7 @@ public class SearchService {
      * waiters of that same moment but is not cached; a later request retries.</p>
      */
     private Retrieval retrieve(SearchRequest request, SearchRequest effective, boolean german,
-            long start, boolean deep) {
+            long start, boolean deep, TimingCollector timings, String requestedMode) {
         // The key is the post-expansion request plus everything else that
         // changes retrieval output. The raw pre-expansion query is part of it
         // because the passage reranker scores with the caller's phrasing. The
@@ -435,20 +458,30 @@ public class SearchService {
                 SearchResultCache.key(effective, request.query(), german, generation);
         SearchResultCache.Cached cached = resultCache.getEntry(key, generation);
         if (cached != null) {
+            timings.cacheHit = true;
+            metrics.searchCache("hit");
             return new Retrieval(cached.outcome(), cached.passageReranked());
         }
         if (!resultCache.enabled()) {
-            return retrieveUncached(request, effective, german, start, deep, generation);
+            timings.cacheHit = null;
+            return retrieveUncached(request, effective, german, start, deep, generation, timings,
+                    requestedMode);
         }
+        timings.cacheHit = false;
+        metrics.searchCache("miss");
         CompletableFuture<Retrieval> mine = new CompletableFuture<>();
         CompletableFuture<Retrieval> leader = inFlight.putIfAbsent(key, mine);
         if (leader != null) {
             coalescedSearches.increment();
+            timings.coalesced = true;
+            metrics.searchCache("coalesced");
             return await(leader);
         }
+        timings.coalesced = false;
         try {
             Retrieval computed =
-                    retrieveUncached(request, effective, german, start, deep, generation);
+                    retrieveUncached(request, effective, german, start, deep, generation,
+                            timings, requestedMode);
             mine.complete(computed);
             return computed;
         } catch (RuntimeException | Error e) {
@@ -480,12 +513,21 @@ public class SearchService {
     }
 
     private Retrieval retrieveUncached(SearchRequest request, SearchRequest effective,
-            boolean german, long start, boolean deep, long generation) {
+            boolean german, long start, boolean deep, long generation, TimingCollector timings,
+            String requestedMode) {
         try {
+            long embedStart = System.nanoTime();
             float[] queryVector = needsVector(request.mode())
                     ? embeddings.queryVector(effective.query()).orElse(null)
                     : null;
+            long embedNanos = System.nanoTime() - embedStart;
+            timings.addEmbedding(embedNanos);
+            metrics.searchStage("embed", request.mode(), requestedMode, embedNanos);
+            long luceneStart = System.nanoTime();
             SearchOutcome outcome = index.search(effective, queryVector);
+            long luceneNanos = System.nanoTime() - luceneStart;
+            timings.addLucene(luceneNanos);
+            metrics.searchStage("lucene", request.mode(), requestedMode, luceneNanos);
             // Opt-in passage cascade. `deep` forces it for one request; the
             // product-wide flag and its trigger keep it off for everyone else.
             // The harness that measured support@1 0.505 scores the caller's
@@ -496,6 +538,7 @@ public class SearchService {
                     && (deep || (properties.getSearch().getPassageRerank().isEnabled()
                             && passageReranker.appliesTo(request.product())
                             && passageReranker.shouldRerank(outcome.hits())))) {
+                long passageStart = System.nanoTime();
                 List<SearchHit> before = outcome.hits();
                 List<SearchHit> reranked = passageReranker.rerank(request.query(), before,
                         request.maxSnippetTokens());
@@ -503,6 +546,10 @@ public class SearchService {
                     reranked = before;
                 }
                 passageReranked = !sameChunkOrder(before, reranked);
+                long passageNanos = System.nanoTime() - passageStart;
+                timings.addPassageRerank(passageNanos);
+                metrics.searchStage("passage_rerank", request.mode(), requestedMode,
+                        passageNanos);
                 outcome = new SearchOutcome(
                         reranked,
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
@@ -512,10 +559,15 @@ public class SearchService {
             // On German free-form questions it is neutral-to-negative and it is
             // the dominant latency tail, so it is skipped for German queries.
             if ("hybrid".equals(outcome.mode()) && !german) {
+                long crossStart = System.nanoTime();
                 outcome = new SearchOutcome(
                         reranker.rerank(effective.query(), request.product(), outcome.hits()),
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
                         outcome.evidence(), outcome.vectorScores());
+                long crossNanos = System.nanoTime() - crossStart;
+                timings.addCrossEncoder(crossNanos);
+                metrics.searchStage("cross_encoder", request.mode(), requestedMode,
+                        crossNanos);
             }
             // A request that asked for hybrid/vector/deep but silently degraded
             // to keyword (missing or transiently failing query vector) must not
@@ -529,6 +581,7 @@ public class SearchService {
                     && (!deep || passageReranked)) {
                 resultCache.put(effective, request.query(), german, generation, outcome,
                         passageReranked);
+                metrics.searchCache("put");
             }
             return new Retrieval(outcome, passageReranked);
         } catch (IOException e) {
@@ -719,6 +772,63 @@ public class SearchService {
 
     /** Result of one retrieval pass plus whether the cascade reordered it. */
     private record Retrieval(SearchOutcome outcome, boolean passageReranked) {
+    }
+
+    /**
+     * Mutable per-request timing accumulator. Stages are summed across
+     * auto-correction attempts; {@code -1} means the stage never ran.
+     */
+    private static final class TimingCollector {
+        private long resolveNanos;
+        private long expandNanos = -1;
+        private long embeddingNanos = -1;
+        private long luceneNanos = -1;
+        private long passageRerankNanos = -1;
+        private long crossEncoderNanos = -1;
+        private long answerabilityNanos = -1;
+        private Boolean cacheHit;
+        private Boolean coalesced;
+        private int attempts = 1;
+
+        private void addExpand(long nanos) {
+            expandNanos = add(expandNanos, nanos);
+        }
+
+        private void addEmbedding(long nanos) {
+            embeddingNanos = add(embeddingNanos, nanos);
+        }
+
+        private void addLucene(long nanos) {
+            luceneNanos = add(luceneNanos, nanos);
+        }
+
+        private void addPassageRerank(long nanos) {
+            passageRerankNanos = add(passageRerankNanos, nanos);
+        }
+
+        private void addCrossEncoder(long nanos) {
+            crossEncoderNanos = add(crossEncoderNanos, nanos);
+        }
+
+        private void addAnswerability(long nanos) {
+            answerabilityNanos = add(answerabilityNanos, nanos);
+        }
+
+        private static long add(long current, long nanos) {
+            return current < 0 ? nanos : current + nanos;
+        }
+
+        private SearchTimings toTimings(long totalNanos) {
+            return new SearchTimings(
+                    (int) (totalNanos / 1_000_000),
+                    millis(resolveNanos), millis(embeddingNanos), millis(luceneNanos),
+                    millis(passageRerankNanos), millis(crossEncoderNanos),
+                    millis(answerabilityNanos), cacheHit, coalesced, attempts);
+        }
+
+        private static Integer millis(long nanos) {
+            return nanos < 0 ? null : (int) (nanos / 1_000_000);
+        }
     }
 
     private record Execution(SearchResult result, Answerability.Verdict v1,

@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Map;
 
 import org.example.kb.config.KbProperties;
+import org.example.kb.ops.KbMetrics;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -49,11 +50,23 @@ public class McpHttpConfiguration {
     }
 
     @Bean
+    public FilterRegistrationBean<McpRequestTimingFilter> mcpRequestTimingFilter(
+            KbProperties properties, KbMetrics metrics) {
+        FilterRegistrationBean<McpRequestTimingFilter> registration =
+                new FilterRegistrationBean<>(new McpRequestTimingFilter(metrics));
+        registration.addUrlPatterns(properties.getMcp().getPath());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        registration.setAsyncSupported(true);
+        return registration;
+    }
+
+    @Bean
     public FilterRegistrationBean<McpTokenFilter> mcpTokenFilter(KbProperties properties) {
         FilterRegistrationBean<McpTokenFilter> registration =
                 new FilterRegistrationBean<>(new McpTokenFilter(properties.getMcp().getToken()));
         registration.addUrlPatterns(properties.getMcp().getPath());
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.setAsyncSupported(true);
         return registration;
     }
 
@@ -66,7 +79,8 @@ public class McpHttpConfiguration {
         FilterRegistrationBean<McpSessionHintFilter> registration =
                 new FilterRegistrationBean<>(new McpSessionHintFilter());
         registration.addUrlPatterns(properties.getMcp().getPath());
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+        registration.setAsyncSupported(true);
         return registration;
     }
 
