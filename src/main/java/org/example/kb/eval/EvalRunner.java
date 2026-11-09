@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 
 import org.example.kb.config.DatabaseBootstrap;
 import org.example.kb.config.KbProperties;
+import org.example.kb.domain.ChunkKind;
 import org.example.kb.domain.ChunkRecord;
 import org.example.kb.domain.DocumentRecord;
 import org.example.kb.domain.DocumentStatus;
@@ -26,6 +27,7 @@ import org.example.kb.domain.IndexState;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
 import org.example.kb.domain.SearchResult;
+import org.example.kb.domain.SectionRecord;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
@@ -66,6 +68,8 @@ public class EvalRunner {
     private final IndexStateRepository indexState;
     private final SectionRepository sections;
     private volatile List<QuestionDiagnostic> lastDiagnostics = List.of();
+    private volatile List<Map<String, Object>> lastTableDiagnostics = List.of();
+    private volatile List<Map<String, Object>> lastCapture = List.of();
     private volatile AnswerabilityCounts lastAnswerability = new AnswerabilityCounts(0, 0, 0, 0);
     private volatile java.util.List<String> lastFalseNegatives = java.util.List.of();
     private volatile java.util.List<AnswerabilitySample> lastPositiveSamples = java.util.List.of();
@@ -98,10 +102,25 @@ public class EvalRunner {
         mapper.writeValue(json.toFile(), report);
         Files.writeString(markdown, report.renderMarkdown());
 
+        String captureDir = properties.getEval().getCapture();
+        if (captureDir != null && !captureDir.isBlank()) {
+            Path dir = Path.of(captureDir).toAbsolutePath().normalize();
+            Files.createDirectories(dir);
+            String name = evalFile.getFileName() == null
+                    ? "eval"
+                    : evalFile.getFileName().toString().replaceFirst("\\.[^.]+$", "");
+            Path capture = dir.resolve(name + ".json");
+            mapper.writeValue(capture.toFile(), lastCapture);
+            log.info("Eval capture written to {}", capture.toAbsolutePath());
+        }
+
         if (properties.getEval().isDiagnostics()) {
             Path diagnostics = outputDir.resolve("eval-diagnostics.md");
             Files.writeString(diagnostics, renderDiagnostics());
-            log.info("Eval diagnostics written to {}", diagnostics.toAbsolutePath());
+            Path tableDiagnostics = outputDir.resolve("eval-table-diagnostics.json");
+            mapper.writeValue(tableDiagnostics.toFile(), lastTableDiagnostics);
+            log.info("Eval diagnostics written to {} and {}", diagnostics.toAbsolutePath(),
+                    tableDiagnostics.toAbsolutePath());
         }
 
         log.info("Eval report written to {} and {}", markdown.toAbsolutePath(), json.toAbsolutePath());
@@ -134,6 +153,8 @@ public class EvalRunner {
         }
         List<EvalReport.QuestionResult> results = new ArrayList<>();
         List<QuestionDiagnostic> diagnostics = new ArrayList<>();
+        List<Map<String, Object>> tableDiagnostics = new ArrayList<>();
+        List<Map<String, Object>> capture = new ArrayList<>();
         List<Integer> validRanks = new ArrayList<>();
         List<Integer> strictRanks = new ArrayList<>();
         List<Long> latencies = new ArrayList<>();
@@ -147,6 +168,23 @@ public class EvalRunner {
         long citationResolvable = 0;
         long termChecked = 0;
         long termMatched = 0;
+        long tableSectionCount = 0;
+        long tableDocTermCount = 0;
+        long tableSectionTermCount = 0;
+        long tableSectionTermStrictCount = 0;
+        long tableTargetTotal = 0;
+        long docTermCount = 0;
+        long sectionCount = 0;
+        int tableBranchActiveQuestions = 0;
+        int tableIntentPrefilterCount = 0;
+        int tableIntentFinalCount = 0;
+        int tableIntentFalsePositiveCount = 0;
+        boolean tableIntentRarityEvaluated = false;
+        java.util.List<Long> tableTargetIds = new ArrayList<>();
+        java.util.List<EvalReport.TargetAnchor> tableTargetAnchors = new ArrayList<>();
+        java.util.List<EvalReport.TargetAnchor> tableExcludedAnchors = new ArrayList<>();
+        boolean intentProbes = evalFile.getFileName() != null
+                && evalFile.getFileName().toString().contains("intent-negative");
         String effectiveMode = mode;
 
         long warmupMs = 0;
@@ -183,6 +221,25 @@ public class EvalRunner {
                     question.question(), topK, mode, ignoreProduct ? null : question.product(),
                     null, null, snippetTokens));
             SearchResult result = explanation.result();
+            if (properties.getEval().getCapture() != null
+                    && !properties.getEval().getCapture().isBlank()) {
+                Map<String, Object> captured = new LinkedHashMap<>();
+                captured.put("id", question.id());
+                captured.put("mode", result.mode());
+                captured.put("requestedMode", mode);
+                captured.put("chunkIds", result.hits().stream().map(SearchHit::chunkId).toList());
+                captured.put("scores", result.hits().stream().map(SearchHit::score).toList());
+                captured.put("keywordRanks",
+                        result.hits().stream().map(SearchHit::keywordRank).toList());
+                captured.put("vectorRanks",
+                        result.hits().stream().map(SearchHit::vectorRank).toList());
+                captured.put("tableIntentPrefilter",
+                        explanation.stages().tableIntentPrefilter());
+                captured.put("tableBranchActive", explanation.stages().tableBranchActive());
+                captured.put("buildSha", org.example.kb.config.BuildInfo.commit());
+                capture.add(captured);
+            }
+            TableGold tableGold = tableGold(question, resolution);
             // `deep` is a requested mode that resolves to hybrid at retrieval.
             // Keep the requested label in the report so a deep run is not
             // indistinguishable from a plain hybrid run.
@@ -233,6 +290,75 @@ public class EvalRunner {
                         }
                     }
                 }
+            }
+
+            boolean tableSectionHit = tableGold.sectionIds().stream()
+                    .anyMatch(id -> result.hits().stream()
+                            .anyMatch(hit -> hit.chunkId() == id && "table".equals(hit.chunkKind())));
+            boolean tableDocTermHit = tableGold.docTermIds().stream()
+                    .anyMatch(id -> result.hits().stream()
+                            .anyMatch(hit -> hit.chunkId() == id && "table".equals(hit.chunkKind())));
+            boolean tableSectionTermHit = tableGold.sectionTermIds().stream()
+                    .anyMatch(id -> result.hits().stream()
+                            .anyMatch(hit -> hit.chunkId() == id && "table".equals(hit.chunkKind())));
+            boolean tableSectionTermStrictHit = tableGold.sectionTermStrictIds().stream()
+                    .anyMatch(id -> result.hits().stream()
+                            .anyMatch(hit -> hit.chunkId() == id && "table".equals(hit.chunkKind())));
+            if (tableGold.target()) {
+                tableTargetTotal++;
+                tableTargetIds.addAll(tableGold.tableIds());
+                tableTargetAnchors.add(anchor(question));
+                if (tableSectionHit) {
+                    tableSectionCount++;
+                }
+                if (tableDocTermHit) {
+                    tableDocTermCount++;
+                }
+                if (tableSectionTermHit) {
+                    tableSectionTermCount++;
+                }
+                if (tableSectionTermStrictHit) {
+                    tableSectionTermStrictCount++;
+                }
+            } else {
+                tableExcludedAnchors.add(anchor(question));
+            }
+            if (docTermHit) {
+                docTermCount++;
+            }
+            if (rank > 0) {
+                sectionCount++;
+            }
+            if (explanation.stages().tableBranchActive()) {
+                tableBranchActiveQuestions++;
+            }
+            if (explanation.stages().tableIntentPrefilter()) {
+                tableIntentPrefilterCount++;
+                if (intentProbes) {
+                    tableIntentFalsePositiveCount++;
+                }
+            }
+            if (explanation.stages().tableIntentFinal()) {
+                tableIntentFinalCount++;
+            }
+            tableIntentRarityEvaluated |= explanation.stages().tableIntentRarityEvaluated();
+            if (properties.getEval().isDiagnostics()) {
+                Map<String, Object> stage = new LinkedHashMap<>();
+                stage.put("id", question.id());
+                stage.put("goldTableChunkIds", tableGold.tableIds());
+                stage.put("bm25Ranks", explanation.stages().bm25Ranks());
+                stage.put("vectorRanks", explanation.stages().vectorRanks());
+                stage.put("tableRanks", explanation.stages().tableRanks());
+                stage.put("fusedScores", explanation.stages().fusedScores());
+                stage.put("preMmrScores", explanation.stages().preMmrScores());
+                stage.put("mmrOrder", explanation.stages().mmrOrder());
+                stage.put("tableBranchActive", explanation.stages().tableBranchActive());
+                stage.put("tableIntentPrefilter", explanation.stages().tableIntentPrefilter());
+                stage.put("tableIntentFinal", explanation.stages().tableIntentFinal());
+                stage.put("tableIntentRarityEvaluated",
+                        explanation.stages().tableIntentRarityEvaluated());
+                stage.put("bestTableCoverage", explanation.stages().tableCoverage());
+                tableDiagnostics.add(stage);
             }
 
             if (properties.getEval().isDiagnostics()) {
@@ -296,10 +422,53 @@ public class EvalRunner {
 
         int invalidCount = results.size() - validRanks.size();
         lastDiagnostics = List.copyOf(diagnostics);
+        lastTableDiagnostics = List.copyOf(tableDiagnostics);
+        lastCapture = List.copyOf(capture);
         lastAnswerability = new AnswerabilityCounts(positives, positivesAnswerable,
                 positivesWithHit, positiveHitsAnswerable);
         lastFalseNegatives = java.util.List.copyOf(falseNegatives);
         lastPositiveSamples = java.util.List.copyOf(positiveSamples);
+        String documentsFingerprint = documents.corpusFingerprint();
+        String corpusFingerprint = documentsFingerprint == null
+                ? null
+                : chunks.countActive() + ":" + documentsFingerprint;
+        String contentSha = documentsFingerprint == null
+                ? null
+                : documentsFingerprint.substring(documentsFingerprint.lastIndexOf(':') + 1);
+        EvalReport.TableMetrics table = new EvalReport.TableMetrics(
+                tableSectionCount,
+                tableTargetTotal == 0 ? 0.0 : (double) tableSectionCount / tableTargetTotal,
+                tableDocTermCount,
+                tableTargetTotal == 0 ? 0.0 : (double) tableDocTermCount / tableTargetTotal,
+                tableSectionTermCount,
+                tableTargetTotal == 0 ? 0.0 : (double) tableSectionTermCount / tableTargetTotal,
+                tableSectionTermStrictCount,
+                tableTargetTotal,
+                tableTargetIds,
+                tableTargetAnchors,
+                tableExcludedAnchors,
+                docTermCount,
+                validRanks.isEmpty() ? 0.0 : (double) docTermCount / validRanks.size(),
+                sectionCount,
+                validRanks.isEmpty() ? 0.0 : (double) sectionCount / validRanks.size(),
+                corpusFingerprint,
+                contentSha,
+                sha256(evalFile),
+                properties.getSearch().isTableBranchEnabled(),
+                properties.getSearch().getTableBoost(),
+                properties.getSearch().getTableBranchWeight(),
+                properties.getSearch().getTableBranchWeightUnscoped(),
+                properties.getSearch().getTableBranchTopK(),
+                properties.getSearch().getTableIntentMaxDocFreqRatio(),
+                tableBranchActiveQuestions,
+                tableIntentPrefilterCount,
+                tableIntentFinalCount,
+                tableIntentRarityEvaluated,
+                intentProbes ? tableIntentFalsePositiveCount : null,
+                intentProbes && !validRanks.isEmpty()
+                        ? 1.0 - (double) tableIntentFalsePositiveCount / validRanks.size()
+                        : null,
+                intentProbes);
         return new EvalReport(
                 Instant.now().toString(),
                 evalFile.toString(),
@@ -322,6 +491,7 @@ public class EvalRunner {
                 termMatched,
                 categoryMetrics(results),
                 List.copyOf(results),
+                table,
                 fingerprint);
     }
 
@@ -613,6 +783,83 @@ public class EvalRunner {
                 null,
                 !question.mustContainTerms().isEmpty(),
                 false);
+    }
+
+    private record TableGold(Set<Long> tableIds, Set<Long> sectionIds, Set<Long> docTermIds,
+            Set<Long> sectionTermIds, Set<Long> sectionTermStrictIds) {
+
+        static TableGold none() {
+            return new TableGold(Set.of(), Set.of(), Set.of(), Set.of(), Set.of());
+        }
+
+        boolean target() {
+            return !tableIds.isEmpty();
+        }
+    }
+
+    private TableGold tableGold(EvalQuestion question, Resolution resolution) {
+        if (!resolution.valid()) {
+            return TableGold.none();
+        }
+        Set<Long> tableIds = new java.util.LinkedHashSet<>();
+        Set<Long> sectionIds = new java.util.LinkedHashSet<>();
+        Set<Long> docTermIds = new java.util.LinkedHashSet<>();
+        Set<Long> sectionTermIds = new java.util.LinkedHashSet<>();
+        Set<Long> sectionTermStrictIds = new java.util.LinkedHashSet<>();
+        String expected = question.headingContains();
+        for (long docId : resolution.docIds()) {
+            Map<Long, String> headingBySection = new HashMap<>();
+            for (SectionRecord section : sections.findByDocId(docId)) {
+                headingBySection.put(section.id(), section.headingPath());
+            }
+            for (ChunkRecord chunk : chunks.findByDocId(docId)) {
+                if (chunk.kind() != ChunkKind.TABLE) {
+                    continue;
+                }
+                tableIds.add(chunk.id());
+                String heading = chunk.sectionId() == null
+                        ? null
+                        : headingBySection.get(chunk.sectionId());
+                boolean sectionMatch = HitMatcher.matchesTableSection(
+                        chunk.docId(), heading, resolution.docIds(), expected);
+                boolean termMatch = !question.mustContainTerms().isEmpty()
+                        && HitMatcher.containsAllTerms(chunk.text(), question.mustContainTerms());
+                if (termMatch) {
+                    docTermIds.add(chunk.id());
+                }
+                if (sectionMatch) {
+                    sectionIds.add(chunk.id());
+                    if (termMatch) {
+                        sectionTermIds.add(chunk.id());
+                        String normalizedActual = heading == null ? null : heading
+                                .toLowerCase(java.util.Locale.ROOT).strip();
+                        String normalizedExpected = expected == null ? null : expected
+                                .toLowerCase(java.util.Locale.ROOT).strip();
+                        if (normalizedActual != null && normalizedExpected != null
+                                && normalizedActual.contains(normalizedExpected)) {
+                            sectionTermStrictIds.add(chunk.id());
+                        }
+                    }
+                }
+            }
+        }
+        return new TableGold(tableIds, sectionIds, docTermIds, sectionTermIds,
+                sectionTermStrictIds);
+    }
+
+    private static String sha256(Path file) {
+        try {
+            byte[] bytes = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(Files.readAllBytes(file));
+            return java.util.HexFormat.of().formatHex(bytes);
+        } catch (IOException | java.security.NoSuchAlgorithmException e) {
+            return null;
+        }
+    }
+
+    private static EvalReport.TargetAnchor anchor(EvalQuestion question) {
+        return new EvalReport.TargetAnchor(question.externalId(), question.headingContains(),
+                question.mustContainTerms());
     }
 
     private Resolution resolve(EvalQuestion question) {

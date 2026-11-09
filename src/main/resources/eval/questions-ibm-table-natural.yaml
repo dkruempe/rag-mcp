@@ -1,0 +1,362 @@
+version: 1
+questions:
+- id: table-retrieval-01
+  question: What is INTERCOM?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Transactions in CICS
+  must_contain_terms:
+  - INTERCOM
+  activate_via: cell
+- id: table-retrieval-02
+  question: Which value is documented for Adapter?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 3.4.1 Service flows
+  must_contain_terms:
+  - Adapter
+  activate_via: lookup
+- id: table-retrieval-03
+  question: Which value is documented for Medical and pharmaceutical?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: 1.10.2 CICS and world commerce
+  must_contain_terms:
+  - Medical and pharmaceutical
+  activate_via: lookup
+- id: table-retrieval-04
+  question: Which value is documented for Arithmetic operator?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_language_reference.pdf
+  heading_contains: Chapter 1. Characters
+  must_contain_terms:
+  - Arithmetic operator
+  activate_via: lookup
+- id: table-retrieval-05
+  question: What is INDEXED3?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: 'Example: FILE-CONTROL entries'
+  must_contain_terms:
+  - INDEXED3
+  activate_via: cell
+- id: table-retrieval-06
+  question: Which value is documented for EXEC CICS SPI?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: How you can define CICS resources
+  must_contain_terms:
+  - EXEC CICS SPI
+  activate_via: lookup
+- id: table-retrieval-07
+  question: Which value is documented for Close Database Directory Scan?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_api_guide_115.pdf
+  heading_contains: Chapter 2. Changed APIs and data structures
+  must_contain_terms:
+  - Close Database Directory Scan
+  activate_via: lookup
+- id: table-retrieval-08
+  question: What is ADMIN_CMD?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_built-in_routines_and_views_115.pdf
+  heading_contains: ADMIN_CMD - run administrative commands
+  must_contain_terms:
+  - ADMIN_CMD
+  activate_via: cell
+- id: table-retrieval-09
+  question: What is DB2BQTIME?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_commands_115.pdf
+  heading_contains: Command line processor features
+  must_contain_terms:
+  - DB2BQTIME
+  activate_via: cell
+- id: table-retrieval-10
+  question: What is SQLF_KTN_CPUSPEED?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_config_param_115.pdf
+  heading_contains: Configuration parameters summary
+  must_contain_terms:
+  - SQLF_KTN_CPUSPEED
+  activate_via: cell
+- id: table-retrieval-11
+  question: Which value is documented for corosync-qnetd?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: Pacemaker (Linux)
+  must_contain_terms:
+  - corosync-qnetd
+  activate_via: lookup
+- id: table-retrieval-12
+  question: What is READCFG?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: Governor log files
+  must_contain_terms:
+  - READCFG
+  activate_via: cell
+- id: table-retrieval-13
+  question: What is DRDAONLY?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sec_guide_115.pdf
+  heading_contains: Authentication methods for servers
+  must_contain_terms:
+  - DRDAONLY
+  activate_via: cell
+- id: table-retrieval-14
+  question: What is DOUBLE PRECISION?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_procedural_lang_115.pdf
+  heading_contains: Data types (PL/SQL)
+  must_contain_terms:
+  - DOUBLE PRECISION
+  activate_via: cell
+- id: table-retrieval-15
+  question: What is VARBINARY?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: Casting between data types
+  must_contain_terms:
+  - VARBINARY
+  activate_via: cell
+- id: table-retrieval-16
+  question: Which value is documented for X'C5'?
+  category: table
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Subcomponent identifiers in Db2 messages and codes
+  must_contain_terms:
+  - X'C5'
+  activate_via: lookup
+- id: table-retrieval-17
+  question: What is DFHIR000?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: intercommunication_pdf.pdf
+  heading_contains: Cross-system multiregion operation (XCF/MRO)
+  must_contain_terms:
+  - DFHIR000
+  activate_via: identifier
+- id: table-retrieval-18
+  question: Which value is documented for DL/I?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: performance_pdf.pdf
+  heading_contains: Comparison charts
+  must_contain_terms:
+  - DL/I
+  activate_via: lookup
+- id: table-retrieval-19
+  question: What is DSNSHARING?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: FILE attributes
+  must_contain_terms:
+  - DSNSHARING
+  activate_via: cell
+- id: table-retrieval-20
+  question: What is BCICSPCT?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: RACF classes for CICS resources
+  must_contain_terms:
+  - BCICSPCT
+  activate_via: cell
+- id: table-retrieval-21
+  question: Which value is documented for AES Master Key?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: 1.6 ICSF
+  must_contain_terms:
+  - AES Master Key
+  activate_via: lookup
+- id: table-retrieval-22
+  question: What is RESTFS?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 4.6 z/OS HFS root
+  must_contain_terms:
+  - RESTFS
+  activate_via: cell
+- id: table-retrieval-23
+  question: Which value is documented for BPAM?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_basics.pdf
+  heading_contains: 5.3 What are access methods
+  must_contain_terms:
+  - BPAM
+  activate_via: lookup
+- id: table-retrieval-24
+  question: What is SC31-8134?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_program_management_advanced.pdf
+  heading_contains: Where to find more information
+  must_contain_terms:
+  - SC31-8134
+  activate_via: identifier
+- id: table-retrieval-25
+  question: Which value is documented for Deploying a CICS platform?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Chapter 3. Cloud-enabling CICS Transaction Server for z/OS
+  must_contain_terms:
+  - Deploying a CICS platform
+  activate_via: lookup
+- id: table-retrieval-26
+  question: Which value is documented for Exclusive access to data?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_architecture.pdf
+  heading_contains: 3.6.2 Batch integration
+  must_contain_terms:
+  - Exclusive access to data
+  activate_via: lookup
+- id: table-retrieval-27
+  question: Which value is documented for Auto install?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: 2.2.1 Resource definition options
+  must_contain_terms:
+  - Auto install
+  activate_via: lookup
+- id: table-retrieval-28
+  question: What is RECORDING MODE?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: FILE SECTION entries
+  must_contain_terms:
+  - RECORDING MODE
+  activate_via: cell
+- id: table-retrieval-29
+  question: What is %ROWCOUNT?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_procedural_lang_115.pdf
+  heading_contains: Cursor attributes (PL/SQL)
+  must_contain_terms:
+  - '%ROWCOUNT'
+  activate_via: cell
+- id: table-retrieval-30
+  question: Which value is documented for JIS format?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sql_reference_115.pdf
+  heading_contains: Datetime values
+  must_contain_terms:
+  - JIS format
+  activate_via: lookup
+- id: table-retrieval-31
+  question: What is MON_GET_CF?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_sec_guide_115.pdf
+  heading_contains: Default PUBLIC privilege for built-in routines
+  must_contain_terms:
+  - MON_GET_CF
+  activate_via: cell
+- id: table-retrieval-32
+  question: What is SUPERASYNC mode?
+  category: table
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_data_recov_ha_115.pdf
+  heading_contains: High availability disaster recovery (HADR)
+  must_contain_terms:
+  - SUPERASYNC mode
+  activate_via: cell
+- id: table-retrieval-33
+  question: Which value is documented for stderr?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol9.pdf
+  heading_contains: 5.2 Input, output, errors with UNIX shell
+  must_contain_terms:
+  - stderr
+  activate_via: lookup
+- id: table-retrieval-34
+  question: Which value is documented for 8 PB?
+  category: table
+  source: ibm-zos
+  product: zos
+  external_id: zos_abcs_vol1.pdf
+  heading_contains: 5.10.3 64-bit virtual address
+  must_contain_terms:
+  - 8 PB
+  activate_via: lookup
+- id: table-retrieval-35
+  question: What is RECORDFORMAT?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: TDQUEUE attributes
+  must_contain_terms:
+  - RECORDFORMAT
+  activate_via: cell
+- id: table-retrieval-36
+  question: What is XRFSTME?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: security-guide_pdf.pdf
+  heading_contains: Security-related system initialization parameters
+  must_contain_terms:
+  - XRFSTME
+  activate_via: cell

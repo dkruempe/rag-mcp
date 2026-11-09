@@ -249,6 +249,34 @@ class EvalSetLoaderTest {
     }
 
     @Test
+    void acceptsActivateViaAndStillRejectsUnknownFields(@TempDir Path tempDir) throws Exception {
+        Path file = write(tempDir, """
+                questions:
+                  - id: table-1
+                    question: "What is INTERCOM?"
+                    source: docs
+                    external_id: a.pdf
+                    category: table
+                    activate_via: cell
+                """);
+        EvalQuestionSet set = loader.load(file);
+        assertThat(set.questions()).singleElement()
+                .extracting(EvalQuestion::activateVia).isEqualTo("cell");
+
+        Path unknown = write(tempDir, """
+                questions:
+                  - id: table-2
+                    question: "What is INTERCOM?"
+                    source: docs
+                    external_id: a.pdf
+                    category: table
+                    activate_vai: cell
+                """);
+        assertThatThrownBy(() -> loader.load(unknown))
+                .isInstanceOf(EvalException.class);
+    }
+
+    @Test
     void reportsMissingFile() {
         assertThatThrownBy(() -> loader.load(Path.of("does/not/exist.yaml")))
                 .isInstanceOf(EvalException.class)

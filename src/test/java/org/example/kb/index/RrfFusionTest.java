@@ -65,6 +65,15 @@ class RrfFusionTest {
     }
 
     @Test
+    void tableBranchAddsItsOwnRankEvidenceAndKeepsInsertionOrderOnTies() {
+        Map<Long, Double> fused = RrfFusion.fuse(List.of(1L), List.of(2L), List.of(3L),
+                60, 5.0, 1.0, 5.0);
+
+        assertThat(fused.keySet()).containsExactly(1L, 3L, 2L);
+        assertThat(fused.get(3L)).isCloseTo(5.0 / 61, org.assertj.core.data.Offset.offset(1e-12));
+    }
+
+    @Test
     void zeroWeightRemovesThatBranchFromTheFusion() {
         Map<Long, Double> fused = RrfFusion.fuse(List.of(1L), List.of(2L), 60, 1.0, 0.0);
 

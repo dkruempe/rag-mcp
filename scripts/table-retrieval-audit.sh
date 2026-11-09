@@ -1,31 +1,45 @@
 #!/usr/bin/env bash
-# Table-evidence baseline: run the chunking eval with diagnostics and report
-# whether `category: table` questions reach a TABLE chunk in the top-k.
+# Table-evidence baseline: run the blind table eval with diagnostics.
 #
 #   KB_HOME=./data scripts/table-retrieval-audit.sh
 #
-# The KB home must be stopped (eval takes the single-writer lock). Output:
+# The KB home must be stopped (eval takes the single-writer lock). The
+# legacy table boost is opt-in; set KB_SEARCH_TABLE_BOOST* explicitly when
+# you want the old multiplier in the comparison. Output:
 #   target/table-audit/retrieval.md
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOME_DIR="${KB_HOME:-$ROOT/data}"
 JAR="${KB_JAR:-$ROOT/target/kb.jar}"
-EVAL_FILE="${KB_EVAL_FILE:-$ROOT/src/test/resources/eval/questions-ibm-chunking.yaml}"
+EVAL_FILE="${KB_EVAL_FILE:-$ROOT/src/test/resources/eval/questions-ibm-table-retrieval.yaml}"
 OUT="${KB_TABLE_AUDIT_OUT:-$ROOT/target/table-audit/retrieval}"
 TOP_K="${KB_EVAL_TOP_K:-10}"
 
 [[ -d "$HOME_DIR" ]] || { echo "table-retrieval: missing KB_HOME $HOME_DIR" >&2; exit 2; }
 [[ -f "$JAR" ]] || { echo "table-retrieval: missing $JAR; run mvn package" >&2; exit 2; }
 [[ -f "$EVAL_FILE" ]] || { echo "table-retrieval: missing $EVAL_FILE" >&2; exit 2; }
+# KbInstanceLock uses FileChannel.tryLock (fcntl), not flock, and never
+# deletes .kb.lock. The process id in instance.json is the portable signal;
+# the JVM's own KbInstanceLockException remains the backstop.
 if [[ -f "$HOME_DIR/instance.json" ]]; then
-    echo "table-retrieval: stop serve for $HOME_DIR first" >&2
-    exit 2
+    pid="$(python3 - "$HOME_DIR/instance.json" <<'PY'
+import json, sys
+try:
+    print(json.load(open(sys.argv[1])).get("pid", ""))
+except Exception:
+    print("")
+PY
+)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        echo "table-retrieval: stop serve (pid $pid) for $HOME_DIR first" >&2
+        exit 2
+    fi
 fi
 
 mkdir -p "$OUT"
 rm -f "$OUT/eval-report.json" "$OUT/eval-report.md" "$OUT/eval-diagnostics.md" \
-    "$OUT/run.log" "$OUT/retrieval.md"
+    "$OUT/eval-table-diagnostics.json" "$OUT/run.log" "$OUT/retrieval.md"
 KB_HOME="$HOME_DIR" java -Xms512m -Xmx3g -jar "$JAR" \
     --kb.home="$HOME_DIR" \
     --kb.mode=eval \

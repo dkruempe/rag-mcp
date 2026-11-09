@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-07
+updated: 2026-11-08
 supersedes: []
 ---
 
@@ -34,8 +34,9 @@ ohne Enddatum.
 | [2026-11-03-cobol-syntax-vector.md](2026-11-03-cobol-syntax-vector.md) | Vektordiagramme als SVG korrekt anzeigen (300-DPI-Fallback) | vorgeschlagen | SVG, alle Diagramme, Fixture-/SSIM-/IBM-Audit-Tests umgesetzt |
 | [2026-11-05-pdf-table-quality.md](2026-11-05-pdf-table-quality.md) | PDF-Tabellen als echte HTML-Tabellen mit korrekten Spalten | umgesetzt, Dev-Re-Ingest fertig, Deployment offen | HTML-Quote ≥ 90 %, 2-col-Verpasste ≤ 150, Gitter-Fehlpositive 0 |
 | [2026-11-06-evidence-provenance-and-table-verification.md](2026-11-06-evidence-provenance-and-table-verification.md) | Build-/Korpus-Provenienz, ehrliche Zitate, Tabellen messbar machen | P0/P1/P2/P4 umgesetzt, P3-Baseline gemessen, P5-Automatisierung offen | Build+Fingerprint belegbar, Zitat-Overlap sichtbar, Tabellen-Labels 40/40, Table-Evidence 2/7 |
-| [2026-11-07-open-points-retrieval-layout-answerability.md](2026-11-07-open-points-retrieval-layout-answerability.md) | Tabellen-Retrieval, DISP-Lesereihenfolge und Answerability getrennt schließen | umgesetzt, Merge `55b2d58`, Live-Deployment blockiert (sudo) | blind DocTerm@10 31/36 (Holdout 12/12), DISP-Seite 271 getrennt, Paraphrase-TPR 91,7 %/FPR 1 %, Doku belegt |
+| [2026-11-07-open-points-retrieval-layout-answerability.md](2026-11-07-open-points-retrieval-layout-answerability.md) | Tabellen-Retrieval, DISP-Lesereihenfolge und Answerability getrennt schließen | umgesetzt, Merge `55b2d58`, Live-Deployment blockiert (sudo) | blind DocTerm@10 31/36 (Holdout 12/12, **nicht tabellengebunden**, abgelöst durch 2026-11-08), DISP-Seite 271 getrennt, Paraphrase-TPR 91,7 %/FPR 1 %, Doku belegt |
 | [2026-11-08-kb-health-stats-cache.md](2026-11-08-kb-health-stats-cache.md) | `kb_stats`/`kb_health` einmal berechnen und gecacht ausliefern | umgesetzt | erster Zugriff berechnet, Folgetreffer Cache; Index-Invalidierung + TTL; kein MCP-Refresh |
+| [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md) | Tabellen-Retrieval über eine korrekte Metrik und einen eigenen Retriever statt Boost reparieren | umgesetzt, W1/W2 | blind 34/36, natural 30/36, fresh12 12/12, headed 35/36; Regression-Gates grün; Boost bleibt 0.0 |
 
 ## Backlog aus archivierten Plänen
 
@@ -45,3 +46,5 @@ ohne Enddatum.
 | Usability P5: Packaging via `jpackage` | ebenda | offen, kein Plan |
 | Gitea-Registry-Push verifizieren | [../archive/plans/2026-10-25-platform.md](../archive/plans/2026-10-25-platform.md) | Workflow existiert, Push ungetestet |
 | Admin-UI optional: OIDC/Reverse-Proxy, Management-Sidecar, Login-Rate-Limit, Filter in der Job-Historie | [../archive/plans/2026-10-26-admin-ui.md](../archive/plans/2026-10-26-admin-ui.md) | offen, optional |
+| 82 verpasste Zweispalten-Tabellenläufe (Tabellenerkennung, nicht DISP) | [2026-11-07-open-points-retrieval-layout-answerability.md](2026-11-07-open-points-retrieval-layout-answerability.md) | offen, Parser-Backlog |
+| `ADMIN_CMD`-Tabelle bleibt `PROSE` (Frage `table-retrieval-08`) | [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md) | offen, Full-Rescan nötig |

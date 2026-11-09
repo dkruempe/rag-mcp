@@ -38,6 +38,22 @@ final class RrfFusion {
         return sorted;
     }
 
+    static Map<Long, Double> fuse(List<Long> first, List<Long> second, List<Long> third, int k,
+            double firstWeight, double secondWeight, double thirdWeight) {
+        int rankConstant = Math.max(1, k);
+        Map<Long, Double> scores = new LinkedHashMap<>();
+        add(scores, first, rankConstant, Math.max(0.0, firstWeight));
+        add(scores, second, rankConstant, Math.max(0.0, secondWeight));
+        add(scores, third, rankConstant, Math.max(0.0, thirdWeight));
+        List<Map.Entry<Long, Double>> ordered = new ArrayList<>(scores.entrySet());
+        ordered.sort(Comparator.comparingDouble(entry -> -entry.getValue()));
+        Map<Long, Double> sorted = new LinkedHashMap<>();
+        for (Map.Entry<Long, Double> entry : ordered) {
+            sorted.put(entry.getKey(), entry.getValue());
+        }
+        return sorted;
+    }
+
     private static void add(Map<Long, Double> scores, List<Long> ranking, int k, double weight) {
         for (int index = 0; index < ranking.size(); index++) {
             long chunkId = ranking.get(index);

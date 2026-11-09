@@ -23,6 +23,50 @@ class LuceneSearchIndexTest {
     Path tempDir;
 
     @Test
+    void tableBranchReturnsTheTableChunkAndItsRank() throws Exception {
+        try (LuceneSearchIndex index = branchIndex()) {
+            index.indexChunks(List.of(
+                    new IndexedChunk(100L, "hash-100", 1L, "https://example.test/1", "Manual",
+                            "Manual > Transactions", "| INTERCOM | Queue manager |",
+                            "cics", "5.6", "PDF_DIR", "IBM_COPYRIGHT", "en", 0, 1, 3,
+                            new float[] {1, 0, 0}, null, null, null, ChunkKind.TABLE, 0),
+                    new IndexedChunk(101L, "hash-101", 1L, "https://example.test/1", "Manual",
+                            "Manual > Transactions", "INTERCOM is a transaction identifier.",
+                            "cics", "5.6", "PDF_DIR", "IBM_COPYRIGHT", "en", 1, 4, 6,
+                            new float[] {1, 0, 0}, null, null, null, ChunkKind.PROSE, 0)));
+            index.commitAndRefresh();
+
+            SearchOutcome outcome = index.search(
+                    new SearchRequest("What is INTERCOM?", 5, "hybrid", "cics", "en", null, 200),
+                    new float[] {1, 0, 0}, new org.example.kb.search.TableIntent.Decision(
+                            true, true, false, true));
+
+            assertThat(outcome.hits()).anySatisfy(hit -> {
+                if (hit.chunkId() == 100L) {
+                    assertThat(hit.chunkKind()).isEqualTo("table");
+                    assertThat(hit.tableRank()).isNotNull();
+                }
+            });
+        }
+    }
+
+    @Test
+    void termStatsFindsCellTokensInATableBody() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(new IndexedChunk(1L, "hash-1", 1L,
+                    "https://example.test/1", "Manual", "Manual > Transactions",
+                    "| Transaction | Description |\n| --- | --- |\n| INTERCOM | Queue manager |",
+                    "cics", "5.6", "PDF_DIR", "IBM_COPYRIGHT", "en", 0, 1, 3, null, null,
+                    null, null, ChunkKind.TABLE, 0)));
+            index.commitAndRefresh();
+
+            SearchIndex.TermStats stats = index.termStats(List.of("INTERCOM"));
+            assertThat(stats.available()).isTrue();
+            assertThat(stats.df("INTERCOM")).isEqualTo(1);
+        }
+    }
+
+    @Test
     void generationAdvancesOnlyWhenANewSearcherIsPublished() throws Exception {
         try (LuceneSearchIndex index = index()) {
             long initial = index.generation();
@@ -69,6 +113,22 @@ class LuceneSearchIndexTest {
         properties.getSearch().setHeadingVectorBoost(headingWeight);
         properties.getSearch().setMmrLambda(mmrLambda);
         properties.getSearch().setMaxChunksPerDoc(2);
+        properties.getEmbedding().setDim(DIM);
+        return new LuceneSearchIndex(properties);
+    }
+
+    private LuceneSearchIndex branchIndex() {
+        KbProperties properties = new KbProperties();
+        properties.getIndex().setPath(tempDir.resolve("lucene-branch").toString());
+        properties.getIndex().setCommitIntervalDocs(100);
+        properties.getSearch().setBm25TopK(50);
+        properties.getSearch().setVectorTopK(50);
+        properties.getSearch().setRrfK(60);
+        properties.getSearch().setHeadingVectorBoost(0.0);
+        properties.getSearch().setMmrLambda(1.0);
+        properties.getSearch().setMaxChunksPerDoc(2);
+        properties.getSearch().setTableBranchEnabled(true);
+        properties.getSearch().setTableBranchWeight(5.0);
         properties.getEmbedding().setDim(DIM);
         return new LuceneSearchIndex(properties);
     }

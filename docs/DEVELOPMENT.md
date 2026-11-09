@@ -218,6 +218,11 @@ scripts/eval-gate.sh data/eval/reload-<UTC> data/eval/baseline
 
 # oder beides zusammen, inklusive Unit-Tests:
 KB_RELEASE_EVAL=1 scripts/release-check.sh
+
+# Tabellen-Retrieval (blind/natural/fresh12), Pin + 80-%-Schwelle:
+scripts/table-gate.sh --set=blind --accept --report=<run>/eval-report.json
+scripts/table-gate.sh --set=natural --accept --report=<run>/eval-report.json
+scripts/table-gate-selftest.sh
 ```
 
 `release-check.sh` führt immer `mvn test` aus. Mit `KB_RELEASE_EVAL=1` prüft es

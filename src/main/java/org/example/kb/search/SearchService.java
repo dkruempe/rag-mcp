@@ -165,7 +165,7 @@ public class SearchService {
         Execution execution = execute(original, true);
         return new SearchExplanation(execution.result(), execution.v1(), execution.v2(),
                 execution.mixed(), execution.strict(), execution.features(),
-                execution.calibratedProbability(), execution.method());
+                execution.calibratedProbability(), execution.method(), execution.stages());
     }
 
     private Execution execute(SearchRequest original, boolean explain) {
@@ -176,7 +176,9 @@ public class SearchService {
         // retrieval.
         TimingCollector timings = new TimingCollector();
         long resolveStart = System.nanoTime();
-        SearchRequest request = resolveAutoScope(resolveAutoMode(original));
+        SearchRequest scoped = resolveAutoScope(original);
+        TableIntent.Decision tableIntent = tableIntentDecision(scoped.query());
+        SearchRequest request = resolveAutoMode(scoped, tableIntent);
         timings.resolveNanos = System.nanoTime() - resolveStart;
         metrics.searchStage("resolve", request.mode(), original.mode(), timings.resolveNanos);
         long start = System.nanoTime();
@@ -187,7 +189,7 @@ public class SearchService {
         boolean german = ZeroHitDiagnosis.looksGerman(request.query());
         boolean deep = isDeep(request.mode());
         Retrieval retrieval = retrieve(request, effective, german, start, deep, timings,
-                original.mode());
+                original.mode(), tableIntent);
         SearchOutcome outcome = retrieval.outcome();
         boolean passageReranked = retrieval.passageReranked();
         if (properties.getSearch().isAutoCorrect()
@@ -201,9 +203,11 @@ public class SearchService {
                         request.maxSnippetTokens(), request.offset(), request.version(),
                         request.expand()));
                 SearchRequest correctedEffective = expandedRequest(correctedRequest);
+                TableIntent.Decision correctedIntent =
+                        tableIntentDecision(correctedRequest.query());
                 Retrieval correctedRetrieval = retrieve(correctedRequest, correctedEffective,
                         ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start, deep,
-                        timings, correctedRequest.mode());
+                        timings, correctedRequest.mode(), correctedIntent);
                 if (correctionHelps(outcome, correctedRetrieval.outcome(),
                         corrected.get().terms())) {
                     log.info("Auto-corrected query to \"{}\"", corrected.get().query());
@@ -433,7 +437,7 @@ public class SearchService {
         metrics.searchStage("result_build", request.mode(), original.mode(),
                 System.nanoTime() - resultStart);
         return new Execution(result, v1, v2, mixed, strict, features,
-                calibratedProbability, method);
+                calibratedProbability, method, outcome.stages());
     }
 
     /**
@@ -447,7 +451,8 @@ public class SearchService {
      * waiters of that same moment but is not cached; a later request retries.</p>
      */
     private Retrieval retrieve(SearchRequest request, SearchRequest effective, boolean german,
-            long start, boolean deep, TimingCollector timings, String requestedMode) {
+            long start, boolean deep, TimingCollector timings, String requestedMode,
+            TableIntent.Decision tableIntent) {
         // The key is the post-expansion request plus everything else that
         // changes retrieval output. The raw pre-expansion query is part of it
         // because the passage reranker scores with the caller's phrasing. The
@@ -465,7 +470,7 @@ public class SearchService {
         if (!resultCache.enabled()) {
             timings.cacheHit = null;
             return retrieveUncached(request, effective, german, start, deep, generation, timings,
-                    requestedMode);
+                    requestedMode, tableIntent);
         }
         timings.cacheHit = false;
         metrics.searchCache("miss");
@@ -481,7 +486,7 @@ public class SearchService {
         try {
             Retrieval computed =
                     retrieveUncached(request, effective, german, start, deep, generation,
-                            timings, requestedMode);
+                            timings, requestedMode, tableIntent);
             mine.complete(computed);
             return computed;
         } catch (RuntimeException | Error e) {
@@ -490,6 +495,14 @@ public class SearchService {
         } finally {
             inFlight.remove(key, mine);
         }
+    }
+
+    private static SearchOutcome withTableIntent(SearchOutcome outcome,
+            TableIntent.Decision decision) {
+        return new SearchOutcome(outcome.hits(), outcome.totalMatches(),
+                outcome.candidateMatches(), outcome.mode(), outcome.evidence(),
+                outcome.vectorScores(), outcome.stages().withTableIntent(
+                        decision.prefilter(), decision.lookup(), decision.rarityEvaluated()));
     }
 
     /** Waits for the coalesced leader and rethrows its failure unchanged. */
@@ -514,7 +527,7 @@ public class SearchService {
 
     private Retrieval retrieveUncached(SearchRequest request, SearchRequest effective,
             boolean german, long start, boolean deep, long generation, TimingCollector timings,
-            String requestedMode) {
+            String requestedMode, TableIntent.Decision tableIntent) {
         try {
             long embedStart = System.nanoTime();
             float[] queryVector = needsVector(request.mode())
@@ -524,7 +537,12 @@ public class SearchService {
             timings.addEmbedding(embedNanos);
             metrics.searchStage("embed", request.mode(), requestedMode, embedNanos);
             long luceneStart = System.nanoTime();
-            SearchOutcome outcome = index.search(effective, queryVector);
+            boolean tableActive = TableBranchPolicy.evaluate(request, tableIntent,
+                    queryVector != null, properties).active();
+            SearchOutcome outcome = tableActive
+                    ? index.search(effective, queryVector, tableIntent)
+                    : index.search(effective, queryVector);
+            outcome = withTableIntent(outcome, tableIntent);
             long luceneNanos = System.nanoTime() - luceneStart;
             timings.addLucene(luceneNanos);
             metrics.searchStage("lucene", request.mode(), requestedMode, luceneNanos);
@@ -553,7 +571,7 @@ public class SearchService {
                 outcome = new SearchOutcome(
                         reranked,
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
-                        outcome.evidence(), outcome.vectorScores());
+                        outcome.evidence(), outcome.vectorScores(), outcome.stages());
             }
             // The cross-encoder is tuned on English Spring Batch gold questions.
             // On German free-form questions it is neutral-to-negative and it is
@@ -563,7 +581,7 @@ public class SearchService {
                 outcome = new SearchOutcome(
                         reranker.rerank(effective.query(), request.product(), outcome.hits()),
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
-                        outcome.evidence(), outcome.vectorScores());
+                        outcome.evidence(), outcome.vectorScores(), outcome.stages());
                 long crossNanos = System.nanoTime() - crossStart;
                 timings.addCrossEncoder(crossNanos);
                 metrics.searchStage("cross_encoder", request.mode(), requestedMode,
@@ -700,17 +718,39 @@ public class SearchService {
      * identifier (SQLCODE, message id, EXEC CICS command, dotted key) and
      * {@code hybrid} otherwise. Every explicit mode is passed through untouched.
      */
-    private static SearchRequest resolveAutoMode(SearchRequest request) {
+    private SearchRequest resolveAutoMode(SearchRequest request, TableIntent.Decision tableIntent) {
         String mode = request.mode();
         if (mode == null || !MODE_AUTO.equals(mode.strip().toLowerCase(Locale.ROOT))) {
             return request;
         }
-        String resolved = IdentifierExtractor.extractQuery(request.query()).isEmpty()
+        boolean tableActive = TableBranchPolicy.evaluate(request, tableIntent,
+                embeddings.available(), properties).active();
+        String resolved = tableActive || IdentifierExtractor.extractQuery(request.query()).isEmpty()
                 ? "hybrid"
                 : "keyword";
         return new SearchRequest(request.query(), request.topK(), resolved, request.product(),
                 request.lang(), request.licenseTag(), request.maxSnippetTokens(), request.offset(),
                 request.version(), request.expand());
+    }
+
+    private TableIntent.Decision tableIntentDecision(String query) {
+        if (!properties.getSearch().isTableBranchEnabled()) {
+            return new TableIntent.Decision(false, false);
+        }
+        TableIntent.Signal signal = TableIntent.prefilter(query);
+        if (!signal.lookup()) {
+            return new TableIntent.Decision(false, false);
+        }
+        TermStats stats = TermStats.UNAVAILABLE;
+        if (!signal.candidateTokens().isEmpty()) {
+            try {
+                stats = index.termStats(signal.candidateTokens());
+            } catch (IOException e) {
+                log.debug("Table-intent rarity stats unavailable: {}", e.getMessage());
+            }
+        }
+        return TableIntent.decide(query, stats,
+                properties.getSearch().getTableIntentMaxDocFreqRatio());
     }
 
     /**
@@ -835,7 +875,8 @@ public class SearchService {
             Answerability.Verdict v2, Answerability.Verdict mixed,
             Answerability.Verdict strict,
             AnswerabilityFeatures features,
-            Double calibratedProbability, String method) {
+            Double calibratedProbability, String method,
+            org.example.kb.domain.SearchStages stages) {
     }
 
     /**
@@ -847,14 +888,24 @@ public class SearchService {
             Answerability.Verdict v2, Answerability.Verdict mixed,
             Answerability.Verdict strict,
             AnswerabilityFeatures features,
-            Double calibratedProbability, String method) {
+            Double calibratedProbability, String method,
+            org.example.kb.domain.SearchStages stages) {
+
+        /** Compatibility constructor for callers that predate stage diagnostics. */
+        public SearchExplanation(SearchResult result, Answerability.Verdict v1,
+                Answerability.Verdict v2, Answerability.Verdict mixed,
+                Answerability.Verdict strict, AnswerabilityFeatures features,
+                Double calibratedProbability, String method) {
+            this(result, v1, v2, mixed, strict, features, calibratedProbability, method,
+                    org.example.kb.domain.SearchStages.EMPTY);
+        }
 
         /** Explanations for callers that only have a result (tests, replay). */
         public static SearchExplanation of(SearchResult result) {
             Answerability.Verdict v1 = new Answerability.Verdict(result.answerable(),
                     result.confidence(), 0.0, 0.0, false, result.answerabilityReason());
             return new SearchExplanation(result, v1, null, null, null, null, null,
-                    result.answerabilityMethod());
+                    result.answerabilityMethod(), org.example.kb.domain.SearchStages.EMPTY);
         }
     }
 }

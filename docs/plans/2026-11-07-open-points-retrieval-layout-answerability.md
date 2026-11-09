@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-07
+updated: 2026-11-08
 supersedes: []
 ---
 
@@ -50,8 +50,11 @@ durch:
 - **`TABLE@10`** — irgendein `chunk_kind=table` (nur Rendering-Signal);
 - rohes `Term@10` — nur noch Diagnose.
 
-Primärziel: blind `DocTerm@10` ≥ 80 % auf dem **Gesamtsatz** (≥ 29/36) als
-Punktschätzung. Der Holdout (12 Fragen) ist ein **Richtungs-Guard** (≥ 10/12),
+Primärziel (**überholt 2026-11-08**, siehe
+[2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md)):
+blind `DocTerm@10` ≥ 80 % auf dem **Gesamtsatz** (≥ 29/36) als
+Punktschätzung. `DocTerm@10` ist nicht tabellengebunden; das Nachfolgeziel
+ist `TableSectionTerm@10`. Der Holdout (12 Fragen) ist ein **Richtungs-Guard** (≥ 10/12),
 kein zweiter 80-%-Test; ein einzelner Holdout-Fall sind 8,3 pp. Wilson-Intervalle
 für 29/36 und 10/12 werden berichtet. Guards: `SectionTerm@10` und `Section@10`
 nicht unter der Post-Rescan-Baseline; headed `Section@10` = 36/36 (der
@@ -251,7 +254,12 @@ Schwellensenkung) und die 82 verpassten Zweispalten-*Tabellen*läufe
   sind `sudo` (Passwort nötig) und der Docker-Socket nicht verfügbar; damit
   sind `deploy-check.sh`, `--rsync --sync-only`, `/srv/kb/.env` und
   `/actuator/info` nicht prüfbar. Kein Deploy aus einem unbestätigten Image.
-- Offene Ausführung (mit sudo):
+- **Überholt 2026-11-08:** Der folgende Boost-Deployment-Schritt wird nicht
+  mehr empfohlen. Das Nachfolgeziel ist
+  [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md);
+  `KB_SEARCH_TABLE_BOOST` bleibt `0.0`, solange der Tabellen-Zweig aktiv ist.
+  Der Schritt bleibt nur als historische Rollback-Option dokumentiert.
+- Offene Ausführung (mit sudo, **nicht mehr ausführen**):
   ```bash
   # /srv/kb/.env ergänzen:
   # KB_SEARCH_TABLE_BOOST=8.0
@@ -276,6 +284,13 @@ Schwellensenkung) und die 82 verpassten Zweispalten-*Tabellen*läufe
 | Answerability | Paraphrase-TPR steigt (boot2, cobol2; cobol1 gemessen entschieden), FPR ≤ Baseline | `answerability-gate.sh --rule=strict` bleibt grün; 300 Sonden unverändert gültig; Suggestion nennt keinen Filter, wenn der Treffer zum Filter passt |
 | Off-Corpus-Confidence | Off-Corpus-Evidenz deutlich unter 0,5 | Entscheidung (`answerable`) bleibt unverändert; `confidence` wird nicht zur neuen Gate-Schwelle |
 | Betrieb | finales Bild trägt den gemergten SHA, `build_dirty=false`, Fingerprint passt | `deploy-check.sh` grün, `/actuator/health` UP, `--rsync`-Pfad unverändert |
+
+**Nachtrag 2026-11-08:** Das Tabellen-Primärziel `DocTerm@10 ≥ 29/36` ist
+nicht tabellengebunden (es prüft nur den Key und alle Eval-Fragen enthalten die
+Gate-Phrase). Es wird durch
+[2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md)
+mit `TableSectionTerm@10` als Primärziel ersetzt. Die hier dokumentierten
+Boost-Zahlen bleiben als Vergleichswert gültig, sind aber kein Tabellen-Recall.
 
 **Nicht-Ziele:** keine pauschale Parser-Neujustierung, kein Default-Table-Boost
 ohne Messung, kein Post-Top-k-Filter, keine Änderung des
@@ -476,8 +491,10 @@ und auf dem eingefrorenen Korpus messen.
   Richtungs-Guard. Kandidaten **vorab** festlegen: `0.25`, `0.5`, `1.0`,
   `2.0`, jeweils global und IBM-only
   (`table-boost-products=db2-luw,db2-zos,cics,cobol,zos`). Primär
-  `DocTerm@10`; Guards `SectionTerm@10`, `Section@10`; sekundär `TABLE@10`,
-  rohes `Term@10`. Regressionsläufe: IBM, Chunking, Spring, Spring Batch,
+  `DocTerm@10` (**überholt 2026-11-08**, siehe
+  [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md));
+  Guards `SectionTerm@10`, `Section@10`; sekundär `TABLE@10`, rohes
+  `Term@10`. Regressionsläufe: IBM, Chunking, Spring, Spring Batch,
   Answerability-Negativsonden (Rangänderungen können das Gate beeinflussen).
   Berichtet werden: Tune-Ergebnis, Holdout-Richtung (≥ 10/12), Gesamtsatz
   29/36 als **tune-kontaminierte Punktschätzung**, 95-%-Wilson-Intervalle
@@ -497,7 +514,8 @@ und auf dem eingefrorenen Korpus messen.
   `.env`); `/srv/kb/.env` setzt die Live-Werte, und
   `/srv/kb/docker-compose.yml` liest sie bereits über `env_file`. Welle 4
   misst mit **exakt dieser Deployment-Konfiguration**;
-  Welle 5 verifiziert live `score_boost > 1`. Wenn kein Wert die 80-%-Marke
+  Welle 5 verifiziert live `score_boost > 1` (**überholt 2026-11-08**:
+  `table_rank`/`TableSectionTerm@10`). Wenn kein Wert die 80-%-Marke
   auf dem Gesamtsatz erreicht oder ein Guard fällt, wird kein Wert deployt
   und die Lücke mit Zahlen als offen dokumentiert.
 - `KbToolCatalog.score_note` und `docs/SEARCH.md` erklären den Boost
@@ -662,18 +680,18 @@ aktuell; Arbeitsbaum sauber.
   **nicht** direkt nach dem Deployment als zweiter destruktiver Sync
   wiederholt. Ein späterer Wartungs-Deploy mit vollem `--rsync -y` ist der
   Regressionstest dafür.
-- Die in Welle 2 empfohlenen `KB_SEARCH_TABLE_BOOST`-Werte werden in
-  `/srv/kb/.env` gesetzt (dortiges Compose liest `env_file: .env`); die
-  Repo-`docker-compose.yml` erhält dieselben Variablen als explizite
-  `environment`-Defaults, damit lokale und Ziel-Konfiguration nicht
-  auseinanderlaufen.
+- **Überholt 2026-11-08:** Die in Welle 2 empfohlenen
+  `KB_SEARCH_TABLE_BOOST`-Werte werden **nicht** mehr gesetzt. Vor einem
+  Tabellen-Zweig-Rollout müssen `KB_SEARCH_TABLE_BOOST*` in
+  `/srv/kb/.env` entfernt werden; siehe
+  [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md).
 - **Ziel-Backup vor `--rsync`:** `/srv/kb/data` (DB, `raw/`, Lucene) vor dem
   Sync sichern. `--rsync` nutzt `--delete`; ein Rollback nur des Images
   würde sonst die alte Ziel-Datenbasis nicht wiederherstellen.
 - Live prüfen: `/actuator/health` UP, `/actuator/info` SHA/Branch/Dirty,
   Korpus-Fingerprint, `chunks_by_kind`, Doc 111/271, eine Tabellen- und eine
-  Paraphrase-Stichprobe per MCP; bei Tabellen-Query `score_boost > 1`
-  bestätigen.
+  Paraphrase-Stichprobe per MCP. Der frühere `score_boost > 1`-Check für
+  Tabellen entfällt mit dem Boost; maßgeblich ist `table_rank`.
 - Rollback: vorherige Image-ID + `docker tag` bereithalten; bei Fehler
   Container auf das alte Image zurücksetzen, **Ziel-Daten** aus dem
   Pre-Rsync-Backup und Dev-Daten aus dem W1-Backup wiederherstellen,
@@ -690,7 +708,7 @@ funktioniert.
 ```text
 W0 Metrik + kuratierte Baseline
   -> W1 DISP-Parser + Backup + genau ein Full-Rescan + wave-1b
-  -> W2 Table-Boost (auf wave-1b)
+  -> W2 Table-Boost (auf wave-1b; **überholt 2026-11-08**)
   -> W3 Answerability (auf wave-1b)
   -> W4 Integration/Doku/finale Messung (wave-1b als Gate)
   -> W5 Merge/CI/Deploy
@@ -711,14 +729,14 @@ W0 Metrik + kuratierte Baseline
 |---|---|
 | `DocTerm@10` immer noch gamebar über generische Terme | Kuratierung: eindeutiger Datenzellenwert, Seiten-/Zellanker, kein Heading/Dateiname in der Frage; `SectionTerm@10` als Guard |
 | Table-Boost verschiebt Spring-Boot-Anhang oder Answerability | Default 0; Produkt-Allowlist; Tune/Holdout; Messmatrix inkl. Negativsonden; Gate auf Section@10 |
-| `chunk_kind=table` ist bei gemischten/nicht-IBM Chunks `PROSE` | Boost nur als zusätzliches Signal; `DocTerm@10` bleibt primär; keine Filter-Pflicht |
+| `chunk_kind=table` ist bei gemischten/nicht-IBM Chunks `PROSE` | Boost nur als zusätzliches Signal; `DocTerm@10` bleibt primär (**überholt 2026-11-08**); keine Filter-Pflicht |
 | Titel/Heading in Evidenz hebt Off-Corpus-FPR | direkt gegen 300 Sonden messen; bei Regression nur Body-Evidenz oder produktgescopt |
 | Query-Token-Fix zählt Off-Corpus-„when“ | Technical-Keyword-Matcher nur Produkt-Scope + Großschreibung/Code-Kontext; Body-Stopwortliste unverändert |
 | `confidence`-Semantikwechsel bricht Consumer | `coverage_v1` + `confidence_basis` + Fallback; Entscheidung unverändert; Doku/Tests; additiver Fallback falls Vertrag es verlangt |
 | Side-Column-Detektor zerschneidet normale Seiten | nur wenn Primär-Gutter `null`; negatives Set 236/268; Audit zählt alle Feuerungen; Änderungen sampeln |
 | Full-Rescan dauert ~11 min und ändert alle Chunks | Backup vorher; ein Rescan in W1, ein korrigierender nach fehlgeschlagenem Audit erlaubt; kein Timeout; `threads=2`, `batch-size=8`; danach `doctor` |
 | `--rsync` überschreibt Ziel-Daten mit `--delete` | `/srv/kb/data` vor dem Sync sichern; Rollback stellt Ziel- und Dev-Daten getrennt wieder her |
-| Boost nur im Code, nicht im Container | `KB_SEARCH_TABLE_BOOST*` in `docker-compose.yml` + `/srv/kb/.env`; W4 misst exakt diese Konfiguration; Live-Check `score_boost > 1` |
+| Boost nur im Code, nicht im Container | **überholt 2026-11-08**: `KB_SEARCH_TABLE_BOOST*` bleibt unset; Live-Check ist `table_rank`/`TableSectionTerm@10` |
 | Deployment aus dirty Tree oder falschem Repo | erst committen/mergen; Hauptrepo pullen+bauen; `deploy-check.sh` verweigert dirty/fingerprint-fremd |
 | MCP-Sessions nach Redeploy ungültig | als erwartet dokumentieren; neue Session für Live-Test |
 
@@ -828,3 +846,8 @@ scripts/check-docs.sh
   Plan archiviert, Reste im Backlog.
 - Merge-SHA deployt, `build_dirty=false`, Health UP, Live-Stichproben
   (DISP + Tabelle + Paraphrase) belegt; `--rsync`-Pfad unverändert.
+  **Nachtrag 2026-11-08:** Der Tabellen-Boost-Teil dieses DoD ist überholt.
+  Abnahme ist `TableSectionTerm@10` + Fresh-12 aus
+  [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md);
+  `table_rank` ist nur ein Live-Smoke-Check, keine Abnahmemetrik.
+  DISP-/Answerability-Teile bleiben gültig.

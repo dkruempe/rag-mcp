@@ -80,6 +80,14 @@ kb:
     # Optional query-intent gate: only queries containing one of these terms
     # get the table boost. Empty = every query.
     table-boost-query-terms: ${KB_SEARCH_TABLE_BOOST_QUERY_TERMS:}
+    # W2 table-only BM25 branch for lookup queries. Disabled until the
+    # table-bound metric (TableSectionTerm@10) has been measured.
+    table-branch-enabled: ${KB_SEARCH_TABLE_BRANCH_ENABLED:true}
+    table-branch-top-k: ${KB_SEARCH_TABLE_BRANCH_TOP_K:10}
+    # -1 = derive from the product BM25 weight; 0 = table mode off.
+    table-branch-weight: ${KB_SEARCH_TABLE_BRANCH_WEIGHT:-1}
+    table-branch-weight-unscoped: ${KB_SEARCH_TABLE_BRANCH_WEIGHT_UNSCOPED:1.0}
+    table-intent-max-doc-freq-ratio: ${KB_SEARCH_TABLE_INTENT_MAX_DOC_FREQ_RATIO:0.002}
     rrf-bm25-weights:
       # IBM PDFs: exact technical phrases are much stronger in BM25 than in the
       # small multilingual embedding; heading rerank and phrase boosts do the
@@ -287,6 +295,9 @@ kb:
     snippet-tokens: 1000
     mode: ${KB_EVAL_MODE:keyword}
     warmup: ${KB_EVAL_WARMUP:true}
+    diagnostics: ${KB_EVAL_DIAGNOSTICS:false}
+    # Optional directory for per-question capture JSON (table-branch diff).
+    capture: ${KB_EVAL_CAPTURE:}
     # Deterministic tune/validate split of the loaded gold questions: off uses
     # every question, tune and validate are disjoint and cover the whole set.
     split: ${KB_EVAL_SPLIT:off}

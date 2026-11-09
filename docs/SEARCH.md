@@ -299,28 +299,69 @@ Abdeckung im strict-Pfad. Konkret:
 - `confidence` ersetzt keinen Volltext-Blick: Parserqualität und Duplikate beurteilt nur
   `kb_get_document`, nicht der Score.
 
-## Tabellen-Boost (opt-in)
+## Tabellen-Retrieval: struktureller Tabellen-Zweig
 
-`kb.search.table-boost` (Default `0.0`) multipliziert nach der Fusion das
-`chunk_kind=table`-Signal mit `1 + boost`. Die optionalen Gates
-`kb.search.table-boost-products` (Produktliste) und
-`kb.search.table-boost-query-terms` (Query-Intent) verhindern, dass ein
-allgemeiner IBM-/Spring-Treffer verschoben wird. Empfohlene, gemessene
-Konfiguration für Tabellenfragen:
+Tabellen werden über einen eigenen BM25-Zweig gefunden, nicht über einen
+Score-Multiplikator. Der Zweig läuft nur für Lookup-förmige Queries
+(`What is …?`, `Which …?`, `Where is …?`) mit einem Lookup-Wort, einem
+Identifier oder einem zellförmigen Token und nur, wenn der Tabellen-Zweig
+einen Treffer mit ausreichender Coverage liefert. Für diese Queries wird der
+Heading-Vektor-Rerank der ganzen Query deaktiviert, weil er die Section, nicht
+die Tabellenzeile beschreibt; der beste Tabellen-Zweig-Treffer ist
+cap-exempt. Alle anderen Queries bleiben byte-identisch.
+
+Metriken (tabellengebunden, nicht `DocTerm@10`):
+
+- `TableSectionTerm@k`: Gold-Dokument + Gold-Heading (inkl. numerischer
+  Kind-Sections) + `chunk_kind=table` + Term.
+- `TableSection@k`: wie oben ohne Term.
+- `TableDocTerm@k`: Gold-Dokument + `chunk_kind=table` + Term.
+- `TableSectionTermStrict@k`: reiner Heading-Substring, nur Diagnose.
+- `table_target_total`: Fragen mit mindestens einem Gold-Tabellen-Chunk;
+  `table_target_anchors` sind content-stabil (`external_id`,
+  `heading_contains`, `must_contain_terms`).
+
+Konfiguration (Defaults):
 
 ```text
-KB_SEARCH_TABLE_BOOST=8.0
-KB_SEARCH_TABLE_BOOST_PRODUCTS=db2-luw,db2-zos,cics,cobol,zos
-KB_SEARCH_TABLE_BOOST_QUERY_TERMS=table entry,table value
+KB_SEARCH_TABLE_BRANCH_ENABLED=true
+KB_SEARCH_TABLE_BRANCH_TOP_K=10
+KB_SEARCH_TABLE_BRANCH_WEIGHT=-1        # -1 = Produkt-BM25-Gewicht, 0 = aus
+KB_SEARCH_TABLE_BRANCH_WEIGHT_UNSCOPED=1.0
+KB_SEARCH_TABLE_INTENT_MAX_DOC_FREQ_RATIO=0.002
 ```
 
-Messung auf dem 38 095-Chunk-Korpus: blind `DocTerm@10` 18/36 → **31/36**,
-Holdout 7/12 → **12/12**, headed 36/36; `SectionTerm@10` 10/36 → 26/36.
-IBM `0.981/0.855`, Chunking `1.000/0.898`, Spring `1.000/0.866` und
-Spring Batch `1.000/0.964` bleiben unverändert; die Answerability-Gates
-bleiben grün (FPR 1,0 %, TPR 91,7 % auf dem Paraphrase-Set). Ohne
-Query-Intent-Gate fällt IBM-MRR bei Boost 8.0 auf 0.664, deshalb ist der Gate
-Teil der Empfehlung.
+`table-boost` bleibt als Legacy-Multiplikator opt-in (`0.0`). Ein gesetztes
+`KB_SEARCH_TABLE_BOOST>0` deaktiviert den strukturellen Zweig beim Start
+(`TableBranchConfigGuard`), damit sich beide Signale nicht stapeln.
+
+Messung auf dem 38 095-Chunk-Korpus (`38095:207:10339:d6e7…`), `table-boost=0`:
+
+| Satz | TableSectionTerm@10 ohne Zweig | mit Zweig |
+|---|---:|---:|
+| blind 36 | 9/36 | **34/36** |
+| natural 36 | 13/36 | **30/36** |
+| fresh12 | 11/12 | **12/12** |
+| tune 24 | – | 23/24 |
+| holdout 12 | – | 11/12 |
+| headed 36 | – | 35/36 |
+
+Regressionen: IBM `0.981/0.855`, Chunking `1.000/0.898`, Spring
+`1.000/0.866`, Spring Batch `1.000/0.964`; Answerability strict TPR 91,7 %,
+FPR 1,0 %. Unscoped natural erreicht mit Weight 1,0 29/36.
+
+`kb_search`-Treffer tragen `table_rank` nur, wenn der Tabellen-Zweig den Chunk
+gefunden hat; der Key fehlt sonst vollständig. `candidate_matches` ist im
+Tabellenmodus die Union inkl. Tabellen-Zweig.
+
+## Tabellen-Boost (Legacy, opt-in)
+
+`kb.search.table-boost` (Default `0.0`) multipliziert nach der Fusion das
+`chunk_kind=table`-Signal mit `1 + boost`. Die Gates
+`table-boost-products`/`table-boost-query-terms` bleiben für Rollbacks
+verfügbar. Die früher empfohlenen `8.0`-Werte sind **überholt**; die
+`DocTerm@10`-Zahlen 18/36 → 31/36 sind nicht tabellengebunden und werden
+nicht mehr als Tabellenmetrik berichtet.
 
 Die finale Answerability-Messung auf demselben Korpus: 11/12 Paraphrasen
 answerable (TPR 91,7 %), FPR 1,0 % auf 300 Sonden. `boot2` und `cobol2` sind

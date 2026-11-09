@@ -259,7 +259,9 @@ public class KbToolCatalog {
                         Set product when the question names a product (db2, cics, cobol, zos,
                         spring-boot, spring-batch): scoped search is markedly more precise. mode=auto
                         (the default) uses keyword for exact identifiers, error codes and command
-                        names and hybrid for natural-language questions.
+                        names and hybrid for natural-language questions. Lookup-shaped table
+                        questions ("What is X?", "Which value ...?") stay hybrid so the structural
+                        table branch can run.
                         Check answerable before trusting hits: when it is false, verify the passages
                         before citing them — usually the query needs the English technical term or a
                         product filter. `confidence` is the reported evidence confidence
@@ -1653,6 +1655,9 @@ public class KbToolCatalog {
         // Null means the branch did not contain it (for example vector-only).
         map.put("keyword_rank", hit.keywordRank());
         map.put("vector_rank", hit.vectorRank());
+        if (hit.tableRank() != null) {
+            map.put("table_rank", hit.tableRank());
+        }
         map.put("lines", Map.of("start", hit.lineStart(), "end", hit.lineEnd()));
         map.put("pages", pageRange(hit));
         map.put("citation", hit.citation());
