@@ -1,0 +1,31 @@
+expected_lookup	question	source
+true	What is INTERCOM?	natural:table-retrieval-01
+true	Which value is documented for Adapter?	natural:table-retrieval-02
+true	Which value is documented for Medical and pharmaceutical?	natural:table-retrieval-03
+true	Which value is documented for Arithmetic operator?	natural:table-retrieval-04
+true	What is INDEXED3?	natural:table-retrieval-05
+true	Which value is documented for EXEC CICS SPI?	natural:table-retrieval-06
+true	Which value is documented for Close Database Directory Scan?	natural:table-retrieval-07
+true	What is ADMIN_CMD?	natural:table-retrieval-08
+true	What is DB2BQTIME?	natural:table-retrieval-09
+true	What is SQLF_KTN_CPUSPEED?	natural:table-retrieval-10
+true	Which value is documented for corosync-qnetd?	natural:table-retrieval-11
+true	What is READCFG?	natural:table-retrieval-12
+true	What is DRDAONLY?	natural:table-retrieval-13
+true	What is DOUBLE PRECISION?	natural:table-retrieval-14
+true	What is VARBINARY?	natural:table-retrieval-15
+true	Which value is documented for X'C5'?	natural:table-retrieval-16
+true	What is DFHIR000?	natural:table-retrieval-17
+true	Which value is documented for DL/I?	natural:table-retrieval-18
+false	What information does the CICS execute interface block (EIB) contain?	negative:cics-eib-fields
+false	How does CICS handle abends in an application program?	negative:cics-abend-handling
+false	What are the best practices for designing a channel?	negative:cics-channel-best-practices
+false	What is the CICS command-level interpreter (CECI) used for?	negative:cics-ceci
+false	How do I set up document templates in CICS?	negative:cics-document-templates
+false	How does function shipping work in CICS?	negative:cics-function-shipping
+false	How does transaction routing work in CICS?	negative:cics-transaction-routing
+false	How do I start a remote transaction asynchronously?	negative:cics-async-start-retrieve
+false	How do I install a resource group with CEDA?	negative:cics-ceda-install
+false	How do I set the maximum number of concurrent tasks in a CICS region?	negative:cics-mxt
+false	How do I tune the CICS Db2 attachment facility?	negative:cics-db2-attachment-tuning
+false	What causes short-on-storage conditions in dynamic storage areas?	negative:cics-sos-dsa

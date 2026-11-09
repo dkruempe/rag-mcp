@@ -56,7 +56,8 @@ public class EvalSetLoader {
             }
             questions.add(new EvalQuestion(id, question.question(), question.category(),
                     question.source(), question.product(), question.externalId(),
-                    question.titleRegex(), question.headingContains(), question.mustContainTerms()));
+                    question.titleRegex(), question.headingContains(), question.mustContainTerms(),
+                    question.activateVia()));
         }
         int version = raw.version() == null ? 1 : raw.version();
         return new EvalQuestionSet(version, questions);

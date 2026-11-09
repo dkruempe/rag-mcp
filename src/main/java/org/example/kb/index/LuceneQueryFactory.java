@@ -113,6 +113,25 @@ final class LuceneQueryFactory {
         return build(request, operator, true);
     }
 
+    /** Table-only filter; the product/language filter is already inside build(). */
+    Query tableFilterOnly() {
+        return new TermQuery(new Term(LuceneFields.CHUNK_KIND, "table"));
+    }
+
+    /**
+     * Table branch: the full BM25 query without the identifier MUST, restricted
+     * to {@code chunk_kind=table}. OR is deliberate: a table chunk rarely
+     * contains every query token, and the branch must not be empty for natural
+     * questions. All product/phrase boosts from {@link #build} are preserved.
+     */
+    Query tableBranch(SearchRequest request) throws IOException {
+        Query built = build(request, QueryParser.Operator.OR, false);
+        BooleanQuery.Builder branch = new BooleanQuery.Builder();
+        branch.add(built, BooleanClause.Occur.MUST);
+        branch.add(tableFilterOnly(), BooleanClause.Occur.FILTER);
+        return branch.build();
+    }
+
     /**
      * @param allowIdentifiers when {@code false}, skip the exact identifier
      *                         restriction. Used as a one-shot fallback when the

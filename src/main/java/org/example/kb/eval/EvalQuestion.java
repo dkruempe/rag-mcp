@@ -22,7 +22,19 @@ public record EvalQuestion(
         String externalId,
         String titleRegex,
         String headingContains,
-        List<String> mustContainTerms) {
+        List<String> mustContainTerms,
+        String activateVia) {
+
+    /**
+     * Compatibility constructor for callers without the optional
+     * {@code activate_via} annotation (all existing eval sets).
+     */
+    public EvalQuestion(String id, String question, Category category, String source,
+            String product, String externalId, String titleRegex, String headingContains,
+            List<String> mustContainTerms) {
+        this(id, question, category, source, product, externalId, titleRegex, headingContains,
+                mustContainTerms, null);
+    }
 
     public enum Category {
         IDENTIFIER("identifier"),
@@ -80,6 +92,11 @@ public record EvalQuestion(
         }
         headingContains = blankToNull(headingContains);
         mustContainTerms = mustContainTerms == null ? List.of() : List.copyOf(mustContainTerms);
+        activateVia = blankToNull(activateVia);
+        if (activateVia != null && !List.of("lookup", "identifier", "cell").contains(activateVia)) {
+            throw new IllegalArgumentException(
+                    "activate_via must be one of lookup, identifier or cell");
+        }
     }
 
     public String expectedDescription() {

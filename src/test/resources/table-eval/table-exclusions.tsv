@@ -1,0 +1,2 @@
+id	doc_id	section	table_chunks	reason
+table-retrieval-08	101	ADMIN_CMD - run administrative commands	0	table text is PROSE; parser/chunker backlog (full rescan)

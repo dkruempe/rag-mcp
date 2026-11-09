@@ -3,6 +3,9 @@ package org.example.kb.eval;
 import java.util.List;
 import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+
 /**
  * Immutable evaluation result. Rendered to Markdown for humans and serialized
  * to JSON for tooling and trend tracking.
@@ -29,6 +32,7 @@ public record EvalReport(
         long termMatched,
         List<CategoryMetrics> categories,
         List<QuestionResult> results,
+        @JsonUnwrapped TableMetrics table,
         CorpusFingerprint corpus) {
 
     /**
@@ -71,6 +75,65 @@ public record EvalReport(
     }
 
     /**
+     * Table-specific metrics and run switches. Serialized unwrapped so the
+     * keys are top-level, which keeps {@code table-gate.sh} simple.
+     */
+    public record TableMetrics(
+            @JsonProperty("table_section_count") long sectionCount,
+            @JsonProperty("table_section_rate") double sectionRate,
+            @JsonProperty("table_doc_term_count") long docTermCount,
+            @JsonProperty("table_doc_term_rate") double docTermRate,
+            @JsonProperty("table_section_term_count") long sectionTermCount,
+            @JsonProperty("table_section_term_rate") double sectionTermRate,
+            @JsonProperty("table_section_term_strict_count") long sectionTermStrictCount,
+            @JsonProperty("table_target_total") long targetTotal,
+            @JsonProperty("table_target_ids") List<Long> targetIds,
+            @JsonProperty("table_target_anchors") List<TargetAnchor> targetAnchors,
+            @JsonProperty("table_excluded_anchors") List<TargetAnchor> excludedAnchors,
+            @JsonProperty("doc_term_count") long globalDocTermCount,
+            @JsonProperty("doc_term_rate") double globalDocTermRate,
+            @JsonProperty("section_count") long globalSectionCount,
+            @JsonProperty("section_rate") double globalSectionRate,
+            @JsonProperty("corpus_fingerprint") String corpusFingerprint,
+            @JsonProperty("corpus_content_sha256") String corpusContentSha256,
+            @JsonProperty("eval_file_sha256") String evalFileSha256,
+            @JsonProperty("table_branch_enabled") boolean tableBranchEnabled,
+            @JsonProperty("table_boost") double tableBoost,
+            @JsonProperty("table_branch_weight") double tableBranchWeight,
+            @JsonProperty("table_branch_weight_unscoped") double tableBranchWeightUnscoped,
+            @JsonProperty("table_branch_top_k") int tableBranchTopK,
+            @JsonProperty("table_intent_max_doc_freq_ratio") double tableIntentMaxDocFreqRatio,
+            @JsonProperty("table_branch_active_questions") int tableBranchActiveQuestions,
+            @JsonProperty("table_intent_prefilter_count") int tableIntentPrefilterCount,
+            @JsonProperty("table_intent_final_count") int tableIntentFinalCount,
+            @JsonProperty("table_intent_rarity_evaluated") boolean tableIntentRarityEvaluated,
+            @JsonProperty("table_intent_false_positive_count") Integer intentFalsePositiveCount,
+            @JsonProperty("table_intent_recall_rate") Double intentRecallRate,
+            @JsonProperty("intent_probes") boolean intentProbes) {
+
+        public static final TableMetrics EMPTY = new TableMetrics(
+                0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of(), List.of(), 0, 0, 0, 0,
+                null, null, null, false, 0, 0, 0, 0, 0, 0, 0, 0, false, null, null, false);
+
+        public TableMetrics {
+            targetIds = targetIds == null ? List.of() : List.copyOf(targetIds);
+            targetAnchors = targetAnchors == null ? List.of() : List.copyOf(targetAnchors);
+            excludedAnchors = excludedAnchors == null ? List.of() : List.copyOf(excludedAnchors);
+        }
+    }
+
+    /** Content-stable gold anchor used by {@code scripts/table-target.json}. */
+    public record TargetAnchor(
+            @JsonProperty("external_id") String externalId,
+            @JsonProperty("heading_contains") String headingContains,
+            @JsonProperty("must_contain_terms") List<String> mustContainTerms) {
+
+        public TargetAnchor {
+            mustContainTerms = mustContainTerms == null ? List.of() : List.copyOf(mustContainTerms);
+        }
+    }
+
+    /**
      * Compatibility constructor for callers and tests that predate the
      * fingerprint. Serialized JSON stays valid; only {@code corpus} is null.
      */
@@ -99,7 +162,37 @@ public record EvalReport(
         this(generatedAt, evalFile, topK, mode, ignoreProduct, totalQuestions, validQuestions,
                 invalidQuestions, recallAtK, mrrAtK, strictRecallAtK, strictMrrAtK, p50LatencyMs,
                 p95LatencyMs, warmupMs, citationChecked, citationResolvable, termChecked,
-                termMatched, categories, results, null);
+                termMatched, categories, results, TableMetrics.EMPTY, null);
+    }
+
+    /** Compatibility constructor for callers that predate table metrics. */
+    public EvalReport(
+            String generatedAt,
+            String evalFile,
+            int topK,
+            String mode,
+            boolean ignoreProduct,
+            int totalQuestions,
+            int validQuestions,
+            int invalidQuestions,
+            double recallAtK,
+            double mrrAtK,
+            double strictRecallAtK,
+            double strictMrrAtK,
+            long p50LatencyMs,
+            long p95LatencyMs,
+            long warmupMs,
+            long citationChecked,
+            long citationResolvable,
+            long termChecked,
+            long termMatched,
+            List<CategoryMetrics> categories,
+            List<QuestionResult> results,
+            CorpusFingerprint corpus) {
+        this(generatedAt, evalFile, topK, mode, ignoreProduct, totalQuestions, validQuestions,
+                invalidQuestions, recallAtK, mrrAtK, strictRecallAtK, strictMrrAtK, p50LatencyMs,
+                p95LatencyMs, warmupMs, citationChecked, citationResolvable, termChecked,
+                termMatched, categories, results, TableMetrics.EMPTY, corpus);
     }
 
     public enum Status {
@@ -198,6 +291,20 @@ public record EvalReport(
             out.append("| Expected terms found | ").append(percent(termRate()))
                     .append(" (").append(termMatched).append('/').append(termChecked)
                     .append(") |\n");
+        }
+        if (table != null && table.targetTotal() > 0) {
+            out.append("| TableSectionTerm@").append(topK).append(" | ")
+                    .append(percent(table.sectionTermRate()))
+                    .append(" (").append(table.sectionTermCount()).append('/')
+                    .append(table.targetTotal()).append(") |\n");
+            out.append("| TableSection@").append(topK).append(" | ")
+                    .append(percent(table.sectionRate()))
+                    .append(" (").append(table.sectionCount()).append('/')
+                    .append(table.targetTotal()).append(") |\n");
+            out.append("| TableDocTerm@").append(topK).append(" | ")
+                    .append(percent(table.docTermRate()))
+                    .append(" (").append(table.docTermCount()).append('/')
+                    .append(table.targetTotal()).append(") |\n");
         }
         out.append('\n');
 

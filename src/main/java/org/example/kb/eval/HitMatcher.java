@@ -96,6 +96,49 @@ public final class HitMatcher {
     }
 
     /**
+     * Table-specific section match: {@link #headingMatches} plus a
+     * segment-bound numeric child rule. A table in {@code 6.3.1} counts for
+     * gold {@code 6.3}, but {@code 6.30} does not. The same helper is used for
+     * hits and for gold chunks so the numerator and denominator cannot drift.
+     */
+    public static boolean matchesTableSection(SearchHit hit, Set<Long> expectedDocIds,
+            String headingContains) {
+        if (hit == null || expectedDocIds == null || expectedDocIds.isEmpty()
+                || !expectedDocIds.contains(hit.docId())) {
+            return false;
+        }
+        return matchesTableSection(hit.headingPath(), headingContains);
+    }
+
+    /** Gold-chunk variant of {@link #matchesTableSection(SearchHit, Set, String)}. */
+    public static boolean matchesTableSection(long docId, String headingPath,
+            Set<Long> expectedDocIds, String headingContains) {
+        return expectedDocIds != null && expectedDocIds.contains(docId)
+                && matchesTableSection(headingPath, headingContains);
+    }
+
+    static boolean matchesTableSection(String actualHeading, String expectedHeading) {
+        String actual = normalize(actualHeading);
+        String expected = normalize(expectedHeading);
+        if (actual == null || expected == null) {
+            return false;
+        }
+        if (headingMatches(actual, expected)) {
+            return true;
+        }
+        List<String> expectedNumbers = leadingNumbers(expected);
+        if (expectedNumbers.isEmpty()) {
+            return false;
+        }
+        List<String> actualNumbers = leadingNumbers(leaf(actual));
+        if (actualNumbers.size() <= expectedNumbers.size()
+                || !actualNumbers.subList(0, expectedNumbers.size()).equals(expectedNumbers)) {
+            return false;
+        }
+        return words(actual).containsAll(words(expected));
+    }
+
+    /**
      * Section match on the normalized heading path. An exact substring is the
      * common case. Otherwise all expected heading words must occur in the
      * actual path and at least two of them must be adjacent there; that accepts

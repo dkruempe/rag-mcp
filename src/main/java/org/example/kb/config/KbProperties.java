@@ -458,6 +458,18 @@ public class KbProperties {
          * reordered by a table prior.
          */
         private List<String> tableBoostQueryTerms = new ArrayList<>();
+        /**
+         * W2: table-only BM25 branch for lookup queries. Disabled by default
+         * until the table-bound metric has been measured.
+         */
+        private boolean tableBranchEnabled = true;
+        private int tableBranchTopK = 10;
+        /**
+         * -1 derives from the product BM25 weight; 0 disables the table mode.
+         */
+        private double tableBranchWeight = -1.0;
+        private double tableBranchWeightUnscoped = 1.0;
+        private double tableIntentMaxDocFreqRatio = 0.002;
         private Map<String, Double> rrfBm25Weights = new LinkedHashMap<>();
         private double mmrLambda = 0.9;
         private int maxChunksPerDoc = 2;
@@ -649,6 +661,46 @@ public class KbProperties {
             this.tableBoostQueryTerms = tableBoostQueryTerms == null
                     ? new ArrayList<>()
                     : new ArrayList<>(tableBoostQueryTerms);
+        }
+
+        public boolean isTableBranchEnabled() {
+            return tableBranchEnabled;
+        }
+
+        public void setTableBranchEnabled(boolean tableBranchEnabled) {
+            this.tableBranchEnabled = tableBranchEnabled;
+        }
+
+        public int getTableBranchTopK() {
+            return tableBranchTopK;
+        }
+
+        public void setTableBranchTopK(int tableBranchTopK) {
+            this.tableBranchTopK = Math.max(1, tableBranchTopK);
+        }
+
+        public double getTableBranchWeight() {
+            return tableBranchWeight;
+        }
+
+        public void setTableBranchWeight(double tableBranchWeight) {
+            this.tableBranchWeight = tableBranchWeight;
+        }
+
+        public double getTableBranchWeightUnscoped() {
+            return tableBranchWeightUnscoped;
+        }
+
+        public void setTableBranchWeightUnscoped(double tableBranchWeightUnscoped) {
+            this.tableBranchWeightUnscoped = tableBranchWeightUnscoped;
+        }
+
+        public double getTableIntentMaxDocFreqRatio() {
+            return tableIntentMaxDocFreqRatio;
+        }
+
+        public void setTableIntentMaxDocFreqRatio(double tableIntentMaxDocFreqRatio) {
+            this.tableIntentMaxDocFreqRatio = Math.max(0.0, tableIntentMaxDocFreqRatio);
         }
 
         public double getRrfBm25WeightUnscoped() {
@@ -1513,6 +1565,8 @@ public class KbProperties {
         private String outputDir;
         private boolean warmup = true;
         private boolean diagnostics = false;
+        /** Optional directory for per-question retrieval captures (W1/W2 diff). */
+        private String capture;
         private boolean ignoreProduct = false;
         /**
          * Tune/validate split of the loaded questions: {@code off} (all),
@@ -1584,6 +1638,14 @@ public class KbProperties {
 
         public void setDiagnostics(boolean diagnostics) {
             this.diagnostics = diagnostics;
+        }
+
+        public String getCapture() {
+            return capture;
+        }
+
+        public void setCapture(String capture) {
+            this.capture = capture;
         }
 
         public String getOutputDir() {

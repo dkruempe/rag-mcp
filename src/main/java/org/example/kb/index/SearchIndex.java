@@ -38,6 +38,17 @@ public interface SearchIndex extends AutoCloseable {
      */
     SearchOutcome search(SearchRequest request, float[] queryVector) throws IOException;
 
+    /**
+     * Same as {@link #search(SearchRequest, float[])} plus the cheap
+     * table-intent signal. Implementations that do not know the table branch
+     * ignore it. Callers only use this overload when the branch is enabled and
+     * the signal says lookup, so mocks that stub the two-arg form keep working.
+     */
+    default SearchOutcome search(SearchRequest request, float[] queryVector,
+            org.example.kb.search.TableIntent.Decision tableIntent) throws IOException {
+        return search(request, queryVector);
+    }
+
     IndexStats stats() throws IOException;
 
     /**
@@ -108,7 +119,15 @@ public interface SearchIndex extends AutoCloseable {
 
         /** Document frequency, 0 when the token does not occur. */
         public int df(String token) {
-            return docFreq.getOrDefault(token, 0);
+            Integer exact = docFreq.get(token);
+            if (exact != null) {
+                return exact;
+            }
+            // The map is keyed by the caller's token; the body analyzer folds
+            // case, so a caller asking for the lower-case form still gets the
+            // statistics of an upper-case query token.
+            return docFreq.getOrDefault(token == null ? null
+                    : token.toLowerCase(java.util.Locale.ROOT), 0);
         }
     }
 

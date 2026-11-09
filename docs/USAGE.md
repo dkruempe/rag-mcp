@@ -432,7 +432,10 @@ keine Client-Konfiguration. Im stdio-Modus bleibt stdout ausschließlich JSON-RP
 | `kb_ingest_status` | Admin, read-only: Status/Timings/Zähler eines Ingestion-Laufs |
 
 Jeder Treffer enthält eine Zitation `[doc_id:Lx-Ly]`, die Chunk-ID (`id`) und bei PDFs
-`pages` (`from`/`to` oder `null`). Der Client soll jede Behauptung damit belegen.
+`pages` (`from`/`to` oder `null`). Lookup-Queries mit aktivem Tabellen-Zweig tragen
+zusätzlich `table_rank` (1-basiert); außerhalb des Zweigs fehlt der Key. `score_raw`
+enthält den Tabellen-RRF-Beitrag, `candidate_matches` ist dann die Union inkl.
+Tabellen-Zweig. Der Client soll jede Behauptung damit belegen.
 `chunk_id` ist der exakte Anker; `lines` ist best effort über Re-Ingests. `kb_get_document`
 markiert eine nicht exakte Auflösung mit `line_range_alignment: "overlap"`,
 `unaligned_range: true`, `resolved_citation` und `line_range_warning` und liefert
@@ -590,6 +593,11 @@ Die wichtigsten Werte:
 | `kb.rerank.threads` / `batch-size` | `0` (AUTO) / `5` | gleiche AUTO-Regel wie `kb.embedding.threads`; effektiv hart auf ≤ 2 / ≤ 8 begrenzt |
 | `kb.search.mmr-lambda` | `0.9` | MMR-Diversität; `1.0` = reine Fusion |
 | `kb.search.heading-vector-boost` | `14.0` | IBM-only Heading-Rerank; `0` = aus |
+| `kb.search.table-branch-enabled` | `true` | struktureller Tabellen-Zweig für Lookup-Queries; `table-boost>0` deaktiviert ihn beim Start |
+| `kb.search.table-branch-top-k` | `10` | Breite des Tabellen-Zweigs |
+| `kb.search.table-branch-weight` | `-1` | `-1` = Produkt-BM25-Gewicht, `0` = Tabellenmodus aus |
+| `kb.search.table-branch-weight-unscoped` | `1.0` | Gewicht ohne Produktfilter |
+| `kb.search.table-intent-max-doc-freq-ratio` | `0.002` | Rarity-Schwelle für zellförmige Tokens; Untergrenze 10 Chunks |
 | `kb.index.heading-vector-encoding` | `float16` | gespeicherte Encoding des Heading-Vektors im Lucene-Index; `float16` halbiert das Feld (768·2 statt 768·4 Bytes) und braucht `--kb.mode=rebuild-index`; Derby bleibt float32, der Reader erkennt die Breite pro Dokument. Auf dem 35.803-Chunk-Korpus waren alle fünf Eval-Sets ranggleich; der kompakte Index sank von 214 MB auf 175 MB. `float32` bleibt als Opt-out |
 | `kb.ingest.drop-boilerplate` | `true` | IBM-TOC/Notices/Trademarks/Index/Preface/About this book/Bibliography vor dem Chunking verwerfen |
 | `kb.ingest.pdf-layout` | `true` | PDF-Blöcke aus Font-/Positionsdaten; Multi-Heading-Split füllt leere Abschnitte. `false` ist der Rollback (IBM 160 0,994/0,870 mit `true`) |

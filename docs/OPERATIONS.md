@@ -104,6 +104,10 @@ Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cach
   (`derbyRev`, `luceneGen`, `chunkCount`) oder TTL starten einen
   Hintergrund-Refresh; der Aufrufer sieht den alten Wert mit `cache_stale=true`.
   TTLs: `kb.cache.stats-ttl-seconds` (30), `kb.cache.health-ttl-seconds` (60).
+  Der strukturelle Tabellen-Zweig (`kb.search.table-branch-*`) läuft nur für
+  Lookup-Queries und nur im Hybrid-Pfad mit Query-Vektor. `table_rank` fehlt
+  außerhalb des Zweigs; ein gesetztes `KB_SEARCH_TABLE_BOOST>0` deaktiviert
+  den Zweig beim Start (`TableBranchConfigGuard`, WARN im Log).
 - `kb_ingest_status` liefert zusätzlich zu Status/Timings die Spring-Batch-Zähler
   `read_count`, `write_count`, `commit_count`, `read_skip_count`, `write_skip_count`,
   `filter_count`, `failed_count`, `exit_code`, `start_time` und `end_time`.

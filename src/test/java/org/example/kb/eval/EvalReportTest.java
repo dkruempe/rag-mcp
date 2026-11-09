@@ -41,6 +41,26 @@ class EvalReportTest {
     }
 
     @Test
+    void serializesTableMetricsUnwrappedAtTopLevel() throws Exception {
+        EvalReport.TableMetrics table = new EvalReport.TableMetrics(
+                10, 0.5, 11, 0.55, 12, 0.6, 7, 20,
+                List.of(1L, 2L), List.of(new EvalReport.TargetAnchor("a.pdf", "Section", List.of("X"))),
+                List.of(), 9, 0.45, 8, 0.4,
+                "38095:207:10339:abc", "abc", "def", true, 0.0, 5.0, 0.4, 20, 0.002,
+                12, 20, 15, true, null, null, false);
+        EvalReport report = new EvalReport("2026-11-08T00:00:00Z", "questions.yaml", 10,
+                "hybrid", false, 20, 20, 0, 1.0, 1.0, 1.0, 1.0, 5, 12, 0, 1, 1, 0, 0,
+                List.of(), List.of(), table, CORPUS);
+
+        String json = new ObjectMapper().writeValueAsString(report);
+        assertThat(json)
+                .contains("\"table_section_term_count\":12")
+                .contains("\"table_target_total\":20")
+                .contains("\"corpus_content_sha256\":\"abc\"")
+                .contains("\"table_branch_enabled\":true");
+    }
+
+    @Test
     void legacyJsonWithoutFingerprintStillDeserializes() throws Exception {
         String legacy = """
                 {

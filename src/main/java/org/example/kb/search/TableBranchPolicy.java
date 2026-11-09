@@ -1,0 +1,27 @@
+package org.example.kb.search;
+
+import org.example.kb.config.KbProperties;
+import org.example.kb.domain.SearchRequest;
+
+/**
+ * Single source of truth for "may the table branch run?".
+ *
+ * <p>The policy is query-shape and configuration only; it never inspects
+ * retrieval results. {@code tableBoost > 0} deliberately disables the branch
+ * so the old score multiplier and the structural branch cannot stack.</p>
+ */
+public record TableBranchPolicy(boolean active, boolean lookup, double weight) {
+
+    public static TableBranchPolicy evaluate(SearchRequest request, TableIntent.Decision decision,
+            boolean embeddingsAvailable, KbProperties properties) {
+        boolean lookup = decision != null && decision.lookup();
+        double weight = SearchWeights.tableWeight(request, properties);
+        boolean boostOff = !(properties.getSearch().getTableBoost() > 0.0);
+        boolean active = properties.getSearch().isTableBranchEnabled()
+                && lookup
+                && weight > 0.0
+                && boostOff
+                && embeddingsAvailable;
+        return new TableBranchPolicy(active, lookup, weight);
+    }
+}

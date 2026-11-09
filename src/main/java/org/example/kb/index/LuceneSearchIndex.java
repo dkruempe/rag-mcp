@@ -50,9 +50,13 @@ import org.example.kb.config.KbProperties;
 import org.example.kb.domain.IndexedChunk;
 import org.example.kb.domain.SearchHit;
 import org.example.kb.domain.SearchRequest;
+import org.example.kb.domain.SearchStages;
 import org.example.kb.embed.VectorCodec;
 import org.example.kb.search.Answerability;
 import org.example.kb.search.ProductScope;
+import org.example.kb.search.SearchWeights;
+import org.example.kb.search.TableBranchPolicy;
+import org.example.kb.search.TableIntent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -201,6 +205,12 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     @Override
     public SearchOutcome search(SearchRequest request, float[] queryVector) throws IOException {
+        return search(request, queryVector, null);
+    }
+
+    @Override
+    public SearchOutcome search(SearchRequest request, float[] queryVector,
+            org.example.kb.search.TableIntent.Decision tableIntent) throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
         try {
             LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties);
@@ -219,7 +229,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             try {
                 return switch (mode) {
                     case "vector" -> vectorOnly(searcher, request, queryVector, queries);
-                    case "hybrid" -> hybrid(searcher, request, queryVector, queries);
+                    case "hybrid" -> hybrid(searcher, request, queryVector, queries,
+                            tableIntent);
                     default -> keywordOnly(searcher, request, queries);
                 };
             } catch (IllegalArgumentException e) {
@@ -303,7 +314,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         Bm25Hits bm25 = bm25Search(searcher, request, queries);
         ReachableHits reachable = bm25Reachable(searcher, request, bm25.query(), bm25.topDocs());
         return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
-                bm25.topDocs().totalHits.value(), "keyword", reachable.evidence());
+                bm25.topDocs().totalHits.value(), "keyword", reachable.evidence(), Map.of(),
+                new SearchStages(ranks(searcher, bm25.topDocs()), Map.of(), Map.of(), Map.of(),
+                        Map.of(), List.of(), false, false, false, false));
     }
 
     private SearchOutcome vectorOnly(IndexSearcher searcher, SearchRequest request,
@@ -352,11 +365,14 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                     (double) ranked.scoreDoc().score);
         }
         return new SearchOutcome(hits, reachableOrder.size(), topDocs.totalHits.value(), "vector",
-                evidence(headBodies(reachableOrder)), vectorScores);
+                evidence(headBodies(reachableOrder)), vectorScores,
+                new SearchStages(Map.of(), ranks(searcher, topDocs), Map.of(), Map.of(),
+                        Map.of(), List.of(), false, false, false, false));
     }
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
-            LuceneQueryFactory queries) throws IOException {
+            LuceneQueryFactory queries, org.example.kb.search.TableIntent.Decision tableIntent)
+            throws IOException {
         Bm25Hits bm25Hits = bm25Search(searcher, request, queries);
         Query bm25Query = bm25Hits.query();
         TopDocs bm25 = bm25Hits.topDocs();
@@ -380,7 +396,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         if (vector.scoreDocs.length == 0) {
             ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
             return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
-                    bm25.totalHits.value(), "keyword", reachable.evidence());
+                    bm25.totalHits.value(), "keyword", reachable.evidence(), Map.of(),
+                    new SearchStages(ranks(searcher, bm25), Map.of(), Map.of(), Map.of(),
+                            Map.of(), List.of(), false, false, false, false));
         }
 
         StoredFields storedFields = searcher.storedFields();
@@ -437,8 +455,44 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             // an empty hybrid result.
             ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
             return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
-                    bm25.totalHits.value(), "keyword", reachable.evidence());
+                    bm25.totalHits.value(), "keyword", reachable.evidence(), Map.of(),
+                    new SearchStages(ranks(searcher, bm25), Map.of(), Map.of(), Map.of(),
+                            Map.of(), List.of(), false,
+                            tableIntent != null && tableIntent.prefilter(), false, false));
         }
+
+        // Table branch: a second BM25 query restricted to chunk_kind=table.
+        // It is fused as a third RRF list so exact table evidence is not
+        // dependent on the heading prior or the per-document cap.
+        java.util.List<Long> tableOrder = new ArrayList<>();
+        Map<Long, Integer> tableRanks = new HashMap<>();
+        TableBranchPolicy tablePolicy = TableBranchPolicy.evaluate(
+                request, tableIntent, queryVector != null, properties);
+        if (tablePolicy.active()) {
+            TopDocs tableDocs = searcher.search(queries.tableBranch(request),
+                    Math.max(1, properties.getSearch().getTableBranchTopK()));
+            StoredFields tableFields = searcher.storedFields();
+            int tableRank = 0;
+            for (ScoreDoc scoreDoc : tableDocs.scoreDocs) {
+                tableRank++;
+                Candidate candidate = candidate(tableFields, scoreDoc, null);
+                tableOrder.add(candidate.chunkId());
+                tableRanks.putIfAbsent(candidate.chunkId(), tableRank);
+                byChunkId.putIfAbsent(candidate.chunkId(), candidate);
+            }
+        }
+        double tableCoverage = -1.0;
+        if (tablePolicy.active() && !tableOrder.isEmpty()) {
+            Set<String> tableQueryTokens = Answerability.contentTokens(request.query());
+            Candidate bestTable = byChunkId.get(tableOrder.get(0));
+            if (bestTable != null && !tableQueryTokens.isEmpty()) {
+                tableCoverage = (double) lexicalOverlap(
+                        bestTable.document().get(LuceneFields.BODY), tableQueryTokens)
+                        / tableQueryTokens.size();
+            }
+        }
+        boolean tableBranchActive = tablePolicy.active() && !tableOrder.isEmpty()
+                && (tableIntent.explicitTable() || tableCoverage >= 0.3);
 
         // Lexical anchor: the strongest BM25 chunk that the vector branch does
         // not corroborate. Such a chunk is exactly the one RRF under-rates (it
@@ -453,6 +507,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 && !vectorChunks.contains(bm25Order.get(0))
                         ? Set.of(bm25Order.get(0))
                         : Set.of();
+        if (tableBranchActive && !tableOrder.isEmpty()) {
+            Set<Long> withTable = new HashSet<>(anchorChunks);
+            withTable.add(tableOrder.get(0));
+            anchorChunks = Set.copyOf(withTable);
+        }
 
         // The heading signals were tuned on IBM manuals. Applying them to a
         // mixed-product query gives IBM candidates a boost that Spring pages
@@ -470,7 +529,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // withhold the heading score from candidates outside that cut.
         // Identifier queries stay on the exact-match path.
         Map<Long, Double> headingSimilarity = Map.of();
-        if (ibmScope && headingBranchEnabled() && identifiers.isEmpty()) {
+        int tableQueryTokens = Answerability.contentTokens(request.query()).size();
+        boolean tableHeadingOff = tableBranchActive
+                && (tableIntent.explicitTable() || tableCoverage >= 0.5
+                        || (tableCoverage >= 0.33 && tableQueryTokens <= 4));
+        if (ibmScope && headingBranchEnabled() && identifiers.isEmpty() && !tableHeadingOff) {
             Map<Long, Double> scores = new HashMap<>();
             for (Map.Entry<Long, Candidate> entry : byChunkId.entrySet()) {
                 if (!isIbmProduct(entry.getValue().document().get(LuceneFields.PRODUCT))) {
@@ -496,9 +559,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         }
 
         int rrfK = Math.max(1, properties.getSearch().getRrfK());
-        Map<Long, Double> fused = RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
-                bm25Weight(request),
-                vectorWeight(request));
+        Map<Long, Double> fused = tableBranchActive
+                ? RrfFusion.fuse(bm25Order, vectorOrder, tableOrder, rrfK,
+                        bm25Weight(request), vectorWeight(request), tablePolicy.weight())
+                : RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
+                        bm25Weight(request), vectorWeight(request));
         // RRF only sees ranks, so an IBM section whose heading repeats the
         // question can lose to prose. Lift by heading token overlap before MMR;
         // scores only grow, so the candidate set and the per-doc cap are intact.
@@ -590,10 +655,14 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             double scoreBoost = rawScore > 0.0 ? finalScore / rawScore : 1.0;
             hits.add(toHit(candidate.document(), candidate.scoreDoc(), snippet,
                     finalScore, bm25Ranks.get(chunkId), vectorRanks.get(chunkId),
-                    rawScore, scoreBoost));
+                    rawScore, scoreBoost, tableRanks.get(chunkId)));
         }
         return new SearchOutcome(hits, totalMatches, reranked.size(), "hybrid",
-                evidence(headBodies(byChunkId, diversified)), vectorScores);
+                evidence(headBodies(byChunkId, diversified)), vectorScores,
+                new SearchStages(bm25Ranks, vectorRanks, tableRanks, fused, reranked,
+                        diversified, tableBranchActive,
+                        tableIntent != null && tableIntent.prefilter(),
+                        tableIntent != null && tableIntent.lookup(), false, tableCoverage));
     }
 
     /**
@@ -644,6 +713,19 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         return false;
     }
 
+    /** 1-based chunk-id ranks for one branch, used only by stage diagnostics. */
+    private Map<Long, Integer> ranks(IndexSearcher searcher, TopDocs topDocs) throws IOException {
+        Map<Long, Integer> ranks = new HashMap<>();
+        StoredFields storedFields = searcher.storedFields();
+        int rank = 0;
+        for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
+            rank++;
+            ranks.putIfAbsent(Long.parseLong(
+                    storedFields.document(scoreDoc.doc).get(LuceneFields.ID)), rank);
+        }
+        return ranks;
+    }
+
     private Candidate candidate(StoredFields storedFields, ScoreDoc scoreDoc, Query snippetQuery)
             throws IOException {
         Document doc = storedFields.document(scoreDoc.doc);
@@ -666,6 +748,13 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     private SearchHit toHit(Document doc, ScoreDoc scoreDoc, String snippet, double score,
             Integer keywordRank, Integer vectorRank, double rawScore, double scoreBoost) {
+        return toHit(doc, scoreDoc, snippet, score, keywordRank, vectorRank, rawScore,
+                scoreBoost, null);
+    }
+
+    private SearchHit toHit(Document doc, ScoreDoc scoreDoc, String snippet, double score,
+            Integer keywordRank, Integer vectorRank, double rawScore, double scoreBoost,
+            Integer tableRank) {
         return new SearchHit(
                 Long.parseLong(doc.get(LuceneFields.ID)),
                 Long.parseLong(doc.get(LuceneFields.DOC_ID)),
@@ -690,7 +779,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 rawScore,
                 scoreBoost,
                 intOrNull(doc, LuceneFields.SOURCE_LINE_START),
-                intOrNull(doc, LuceneFields.SOURCE_LINE_END));
+                intOrNull(doc, LuceneFields.SOURCE_LINE_END),
+                tableRank);
     }
 
     /** Number of query content tokens that also occur in the passage body. */
@@ -736,17 +826,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     }
 
     private double bm25Weight(SearchRequest request) {
-        if (request.product() == null || request.product().isBlank()) {
-            return properties.getSearch().getRrfBm25WeightUnscoped();
-        }
-        Map<String, Double> weights = properties.getSearch().getRrfBm25Weights();
-        for (String key : ProductScope.lookupKeys(request.product())) {
-            Double perProduct = weights.get(key);
-            if (perProduct != null) {
-                return perProduct;
-            }
-        }
-        return properties.getSearch().getRrfBm25Weight();
+        return SearchWeights.bm25Weight(request, properties);
     }
 
     /**

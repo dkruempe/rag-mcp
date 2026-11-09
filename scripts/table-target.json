@@ -1,0 +1,614 @@
+{
+ "blind": {
+  "corpus_content_sha256": "d6e7e66cdc55b67df1919e88d122aca5a765be80c67aa51fbb39d71aa8263adf",
+  "eval_file_sha256": "1775aca45dfa6395b4cfd81730e5f02141b63db8d140a96f630a91b3f680f737",
+  "table_target_total": 36,
+  "anchors": [
+   {
+    "external_id": "application-programming_pdf.pdf",
+    "heading_contains": "Transactions in CICS",
+    "must_contain_terms": [
+     "INTERCOM"
+    ]
+   },
+   {
+    "external_id": "cics_architecture.pdf",
+    "heading_contains": "3.4.1 Service flows",
+    "must_contain_terms": [
+     "Adapter"
+    ]
+   },
+   {
+    "external_id": "cics_start_to_finish.pdf",
+    "heading_contains": "1.10.2 CICS and world commerce",
+    "must_contain_terms": [
+     "Medical and pharmaceutical"
+    ]
+   },
+   {
+    "external_id": "cobol_language_reference.pdf",
+    "heading_contains": "Chapter 1. Characters",
+    "must_contain_terms": [
+     "Arithmetic operator"
+    ]
+   },
+   {
+    "external_id": "cobol_programming_guide.pdf",
+    "heading_contains": "Example: FILE-CONTROL entries",
+    "must_contain_terms": [
+     "INDEXED3"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "How you can define CICS resources",
+    "must_contain_terms": [
+     "EXEC CICS SPI"
+    ]
+   },
+   {
+    "external_id": "db2_api_guide_115.pdf",
+    "heading_contains": "Chapter 2. Changed APIs and data structures",
+    "must_contain_terms": [
+     "Close Database Directory Scan"
+    ]
+   },
+   {
+    "external_id": "db2_built-in_routines_and_views_115.pdf",
+    "heading_contains": "ADMIN_CMD - run administrative commands",
+    "must_contain_terms": [
+     "ADMIN_CMD"
+    ]
+   },
+   {
+    "external_id": "db2_commands_115.pdf",
+    "heading_contains": "Command line processor features",
+    "must_contain_terms": [
+     "DB2BQTIME"
+    ]
+   },
+   {
+    "external_id": "db2_config_param_115.pdf",
+    "heading_contains": "Configuration parameters summary",
+    "must_contain_terms": [
+     "SQLF_KTN_CPUSPEED"
+    ]
+   },
+   {
+    "external_id": "db2_data_recov_ha_115.pdf",
+    "heading_contains": "Pacemaker (Linux)",
+    "must_contain_terms": [
+     "corosync-qnetd"
+    ]
+   },
+   {
+    "external_id": "db2_perf_tune_115.pdf",
+    "heading_contains": "Governor log files",
+    "must_contain_terms": [
+     "READCFG"
+    ]
+   },
+   {
+    "external_id": "db2_sec_guide_115.pdf",
+    "heading_contains": "Authentication methods for servers",
+    "must_contain_terms": [
+     "DRDAONLY"
+    ]
+   },
+   {
+    "external_id": "db2_sql_procedural_lang_115.pdf",
+    "heading_contains": "Data types (PL/SQL)",
+    "must_contain_terms": [
+     "DOUBLE PRECISION"
+    ]
+   },
+   {
+    "external_id": "db2_sql_reference_115.pdf",
+    "heading_contains": "Casting between data types",
+    "must_contain_terms": [
+     "VARBINARY"
+    ]
+   },
+   {
+    "external_id": "db2z_12_codesbook.pdf",
+    "heading_contains": "Subcomponent identifiers in Db2 messages and codes",
+    "must_contain_terms": [
+     "X'C5'"
+    ]
+   },
+   {
+    "external_id": "intercommunication_pdf.pdf",
+    "heading_contains": "Cross-system multiregion operation (XCF/MRO)",
+    "must_contain_terms": [
+     "DFHIR000"
+    ]
+   },
+   {
+    "external_id": "performance_pdf.pdf",
+    "heading_contains": "Comparison charts",
+    "must_contain_terms": [
+     "DL/I"
+    ]
+   },
+   {
+    "external_id": "resource-reference_pdf.pdf",
+    "heading_contains": "FILE attributes",
+    "must_contain_terms": [
+     "DSNSHARING"
+    ]
+   },
+   {
+    "external_id": "security-guide_pdf.pdf",
+    "heading_contains": "RACF classes for CICS resources",
+    "must_contain_terms": [
+     "BCICSPCT"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol1.pdf",
+    "heading_contains": "1.6 ICSF",
+    "must_contain_terms": [
+     "AES Master Key"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol9.pdf",
+    "heading_contains": "4.6 z/OS HFS root",
+    "must_contain_terms": [
+     "RESTFS"
+    ]
+   },
+   {
+    "external_id": "zos_basics.pdf",
+    "heading_contains": "5.3 What are access methods",
+    "must_contain_terms": [
+     "BPAM"
+    ]
+   },
+   {
+    "external_id": "zos_program_management_advanced.pdf",
+    "heading_contains": "Where to find more information",
+    "must_contain_terms": [
+     "SC31-8134"
+    ]
+   },
+   {
+    "external_id": "application-programming_pdf.pdf",
+    "heading_contains": "Chapter 3. Cloud-enabling CICS Transaction Server for z/OS",
+    "must_contain_terms": [
+     "Deploying a CICS platform"
+    ]
+   },
+   {
+    "external_id": "cics_architecture.pdf",
+    "heading_contains": "3.6.2 Batch integration",
+    "must_contain_terms": [
+     "Exclusive access to data"
+    ]
+   },
+   {
+    "external_id": "cics_start_to_finish.pdf",
+    "heading_contains": "2.2.1 Resource definition options",
+    "must_contain_terms": [
+     "Auto install"
+    ]
+   },
+   {
+    "external_id": "cobol_programming_guide.pdf",
+    "heading_contains": "FILE SECTION entries",
+    "must_contain_terms": [
+     "RECORDING MODE"
+    ]
+   },
+   {
+    "external_id": "db2_sql_procedural_lang_115.pdf",
+    "heading_contains": "Cursor attributes (PL/SQL)",
+    "must_contain_terms": [
+     "%ROWCOUNT"
+    ]
+   },
+   {
+    "external_id": "db2_sql_reference_115.pdf",
+    "heading_contains": "Datetime values",
+    "must_contain_terms": [
+     "JIS format"
+    ]
+   },
+   {
+    "external_id": "db2_sec_guide_115.pdf",
+    "heading_contains": "Default PUBLIC privilege for built-in routines",
+    "must_contain_terms": [
+     "MON_GET_CF"
+    ]
+   },
+   {
+    "external_id": "db2_data_recov_ha_115.pdf",
+    "heading_contains": "High availability disaster recovery (HADR)",
+    "must_contain_terms": [
+     "SUPERASYNC mode"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol9.pdf",
+    "heading_contains": "5.2 Input, output, errors with UNIX shell",
+    "must_contain_terms": [
+     "stderr"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol1.pdf",
+    "heading_contains": "5.10.3 64-bit virtual address",
+    "must_contain_terms": [
+     "8 PB"
+    ]
+   },
+   {
+    "external_id": "resource-reference_pdf.pdf",
+    "heading_contains": "TDQUEUE attributes",
+    "must_contain_terms": [
+     "RECORDFORMAT"
+    ]
+   },
+   {
+    "external_id": "security-guide_pdf.pdf",
+    "heading_contains": "Security-related system initialization parameters",
+    "must_contain_terms": [
+     "XRFSTME"
+    ]
+   }
+  ],
+  "excluded_anchors": []
+ },
+ "natural": {
+  "corpus_content_sha256": "d6e7e66cdc55b67df1919e88d122aca5a765be80c67aa51fbb39d71aa8263adf",
+  "eval_file_sha256": "94b593f80209b2da426df6dc6f77f7bded5e3ce8c9c5688e1b10ccc797871fae",
+  "table_target_total": 36,
+  "anchors": [
+   {
+    "external_id": "application-programming_pdf.pdf",
+    "heading_contains": "Transactions in CICS",
+    "must_contain_terms": [
+     "INTERCOM"
+    ]
+   },
+   {
+    "external_id": "cics_architecture.pdf",
+    "heading_contains": "3.4.1 Service flows",
+    "must_contain_terms": [
+     "Adapter"
+    ]
+   },
+   {
+    "external_id": "cics_start_to_finish.pdf",
+    "heading_contains": "1.10.2 CICS and world commerce",
+    "must_contain_terms": [
+     "Medical and pharmaceutical"
+    ]
+   },
+   {
+    "external_id": "cobol_language_reference.pdf",
+    "heading_contains": "Chapter 1. Characters",
+    "must_contain_terms": [
+     "Arithmetic operator"
+    ]
+   },
+   {
+    "external_id": "cobol_programming_guide.pdf",
+    "heading_contains": "Example: FILE-CONTROL entries",
+    "must_contain_terms": [
+     "INDEXED3"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "How you can define CICS resources",
+    "must_contain_terms": [
+     "EXEC CICS SPI"
+    ]
+   },
+   {
+    "external_id": "db2_api_guide_115.pdf",
+    "heading_contains": "Chapter 2. Changed APIs and data structures",
+    "must_contain_terms": [
+     "Close Database Directory Scan"
+    ]
+   },
+   {
+    "external_id": "db2_built-in_routines_and_views_115.pdf",
+    "heading_contains": "ADMIN_CMD - run administrative commands",
+    "must_contain_terms": [
+     "ADMIN_CMD"
+    ]
+   },
+   {
+    "external_id": "db2_commands_115.pdf",
+    "heading_contains": "Command line processor features",
+    "must_contain_terms": [
+     "DB2BQTIME"
+    ]
+   },
+   {
+    "external_id": "db2_config_param_115.pdf",
+    "heading_contains": "Configuration parameters summary",
+    "must_contain_terms": [
+     "SQLF_KTN_CPUSPEED"
+    ]
+   },
+   {
+    "external_id": "db2_data_recov_ha_115.pdf",
+    "heading_contains": "Pacemaker (Linux)",
+    "must_contain_terms": [
+     "corosync-qnetd"
+    ]
+   },
+   {
+    "external_id": "db2_perf_tune_115.pdf",
+    "heading_contains": "Governor log files",
+    "must_contain_terms": [
+     "READCFG"
+    ]
+   },
+   {
+    "external_id": "db2_sec_guide_115.pdf",
+    "heading_contains": "Authentication methods for servers",
+    "must_contain_terms": [
+     "DRDAONLY"
+    ]
+   },
+   {
+    "external_id": "db2_sql_procedural_lang_115.pdf",
+    "heading_contains": "Data types (PL/SQL)",
+    "must_contain_terms": [
+     "DOUBLE PRECISION"
+    ]
+   },
+   {
+    "external_id": "db2_sql_reference_115.pdf",
+    "heading_contains": "Casting between data types",
+    "must_contain_terms": [
+     "VARBINARY"
+    ]
+   },
+   {
+    "external_id": "db2z_12_codesbook.pdf",
+    "heading_contains": "Subcomponent identifiers in Db2 messages and codes",
+    "must_contain_terms": [
+     "X'C5'"
+    ]
+   },
+   {
+    "external_id": "intercommunication_pdf.pdf",
+    "heading_contains": "Cross-system multiregion operation (XCF/MRO)",
+    "must_contain_terms": [
+     "DFHIR000"
+    ]
+   },
+   {
+    "external_id": "performance_pdf.pdf",
+    "heading_contains": "Comparison charts",
+    "must_contain_terms": [
+     "DL/I"
+    ]
+   },
+   {
+    "external_id": "resource-reference_pdf.pdf",
+    "heading_contains": "FILE attributes",
+    "must_contain_terms": [
+     "DSNSHARING"
+    ]
+   },
+   {
+    "external_id": "security-guide_pdf.pdf",
+    "heading_contains": "RACF classes for CICS resources",
+    "must_contain_terms": [
+     "BCICSPCT"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol1.pdf",
+    "heading_contains": "1.6 ICSF",
+    "must_contain_terms": [
+     "AES Master Key"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol9.pdf",
+    "heading_contains": "4.6 z/OS HFS root",
+    "must_contain_terms": [
+     "RESTFS"
+    ]
+   },
+   {
+    "external_id": "zos_basics.pdf",
+    "heading_contains": "5.3 What are access methods",
+    "must_contain_terms": [
+     "BPAM"
+    ]
+   },
+   {
+    "external_id": "zos_program_management_advanced.pdf",
+    "heading_contains": "Where to find more information",
+    "must_contain_terms": [
+     "SC31-8134"
+    ]
+   },
+   {
+    "external_id": "application-programming_pdf.pdf",
+    "heading_contains": "Chapter 3. Cloud-enabling CICS Transaction Server for z/OS",
+    "must_contain_terms": [
+     "Deploying a CICS platform"
+    ]
+   },
+   {
+    "external_id": "cics_architecture.pdf",
+    "heading_contains": "3.6.2 Batch integration",
+    "must_contain_terms": [
+     "Exclusive access to data"
+    ]
+   },
+   {
+    "external_id": "cics_start_to_finish.pdf",
+    "heading_contains": "2.2.1 Resource definition options",
+    "must_contain_terms": [
+     "Auto install"
+    ]
+   },
+   {
+    "external_id": "cobol_programming_guide.pdf",
+    "heading_contains": "FILE SECTION entries",
+    "must_contain_terms": [
+     "RECORDING MODE"
+    ]
+   },
+   {
+    "external_id": "db2_sql_procedural_lang_115.pdf",
+    "heading_contains": "Cursor attributes (PL/SQL)",
+    "must_contain_terms": [
+     "%ROWCOUNT"
+    ]
+   },
+   {
+    "external_id": "db2_sql_reference_115.pdf",
+    "heading_contains": "Datetime values",
+    "must_contain_terms": [
+     "JIS format"
+    ]
+   },
+   {
+    "external_id": "db2_sec_guide_115.pdf",
+    "heading_contains": "Default PUBLIC privilege for built-in routines",
+    "must_contain_terms": [
+     "MON_GET_CF"
+    ]
+   },
+   {
+    "external_id": "db2_data_recov_ha_115.pdf",
+    "heading_contains": "High availability disaster recovery (HADR)",
+    "must_contain_terms": [
+     "SUPERASYNC mode"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol9.pdf",
+    "heading_contains": "5.2 Input, output, errors with UNIX shell",
+    "must_contain_terms": [
+     "stderr"
+    ]
+   },
+   {
+    "external_id": "zos_abcs_vol1.pdf",
+    "heading_contains": "5.10.3 64-bit virtual address",
+    "must_contain_terms": [
+     "8 PB"
+    ]
+   },
+   {
+    "external_id": "resource-reference_pdf.pdf",
+    "heading_contains": "TDQUEUE attributes",
+    "must_contain_terms": [
+     "RECORDFORMAT"
+    ]
+   },
+   {
+    "external_id": "security-guide_pdf.pdf",
+    "heading_contains": "Security-related system initialization parameters",
+    "must_contain_terms": [
+     "XRFSTME"
+    ]
+   }
+  ],
+  "excluded_anchors": []
+ },
+ "fresh12": {
+  "corpus_content_sha256": "d6e7e66cdc55b67df1919e88d122aca5a765be80c67aa51fbb39d71aa8263adf",
+  "eval_file_sha256": "3c89e9f44a7fc1d0a33c4dfa7c706291be27adb864e178725eea344a9f09f911",
+  "table_target_total": 12,
+  "anchors": [
+   {
+    "external_id": "application-programming_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Developing CICS Applications > Chapter 15. Deploying applications > Installing application programs > Using the CICS-supplied procedures to install application programs",
+    "must_contain_terms": [
+     "DFHYXTPL"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Setting up CICS data sets > Reviewing the CICS data sets",
+    "must_contain_terms": [
+     "DFHDMPA"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a CICS region > Defining data sets > Setting up CICS data sets > Reviewing the CICS data sets",
+    "must_contain_terms": [
+     "DFHBRNSF"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 5. Setting up CICS data sharing servers > Setting up and running a temporary storage server > Overview of the temporary storage data sharing server",
+    "must_contain_terms": [
+     "DFHXQMN"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 5. Setting up CICS data sharing servers > Setting up and running a coupling facility data table server > Overview of a coupling facility data table server",
+    "must_contain_terms": [
+     "DFHCFMN"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 5. Setting up CICS data sharing servers > Setting up and running a named counter server > Named counter server overview",
+    "must_contain_terms": [
+     "DFHNCMN"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Macro resource definition > Defining resources in CICS control tables",
+    "must_contain_terms": [
+     "SDFHAUTH"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources > Macro resource definition > Defining resources in CICS control tables",
+    "must_contain_terms": [
+     "SDFHLOAD"
+    ]
+   },
+   {
+    "external_id": "configuring_pdf.pdf",
+    "heading_contains": "CICS TS for z/OS: Configuring CICS > Chapter 7. Configuring shared data tables > Planning to use data tables > Preparing to use shared data tables support > Load modules",
+    "must_contain_terms": [
+     "DFHDTAOR"
+    ]
+   },
+   {
+    "external_id": "cobol_programming_guide.pdf",
+    "heading_contains": "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Appendix H. Using sample programs > IGYTSALE: nested program application > Preparing to run IGYTSALE > Running IGYTSALE",
+    "must_contain_terms": [
+     "IS4200"
+    ]
+   },
+   {
+    "external_id": "cobol_programming_guide.pdf",
+    "heading_contains": "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Appendix H. Using sample programs > IGYTSALE: nested program application > Preparing to run IGYTSALE > Running IGYTSALE",
+    "must_contain_terms": [
+     "IS1900"
+    ]
+   },
+   {
+    "external_id": "cobol_programming_guide.pdf",
+    "heading_contains": "Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide > Appendix H. Using sample programs > IGYTSALE: nested program application > Preparing to run IGYTSALE > Running IGYTSALE",
+    "must_contain_terms": [
+     "IA7690-7770"
+    ]
+   }
+  ],
+  "excluded_anchors": []
+ }
+}

@@ -1,0 +1,144 @@
+version: 1
+questions:
+- id: table-fresh-01
+  question: What is DFHYXTPL?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Developing CICS Applications > Chapter 15.
+    Deploying applications > Installing application programs > Using the CICS-supplied
+    procedures to install application programs'
+  must_contain_terms:
+  - DFHYXTPL
+  activate_via: identifier
+- id: table-fresh-02
+  question: What is DFHDMPA?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a
+    CICS region > Defining data sets > Setting up CICS data sets > Reviewing the CICS
+    data sets'
+  must_contain_terms:
+  - DFHDMPA
+  activate_via: identifier
+- id: table-fresh-03
+  question: What is DFHBRNSF?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 4. Setting up a
+    CICS region > Defining data sets > Setting up CICS data sets > Reviewing the CICS
+    data sets'
+  must_contain_terms:
+  - DFHBRNSF
+  activate_via: identifier
+- id: table-fresh-04
+  question: What is DFHXQMN?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 5. Setting up CICS
+    data sharing servers > Setting up and running a temporary storage server > Overview
+    of the temporary storage data sharing server'
+  must_contain_terms:
+  - DFHXQMN
+  activate_via: identifier
+- id: table-fresh-05
+  question: What is DFHCFMN?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 5. Setting up CICS
+    data sharing servers > Setting up and running a coupling facility data table server
+    > Overview of a coupling facility data table server'
+  must_contain_terms:
+  - DFHCFMN
+  activate_via: identifier
+- id: table-fresh-06
+  question: What is DFHNCMN?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 5. Setting up CICS
+    data sharing servers > Setting up and running a named counter server > Named counter
+    server overview'
+  must_contain_terms:
+  - DFHNCMN
+  activate_via: identifier
+- id: table-fresh-07
+  question: What is SDFHAUTH?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources
+    > Macro resource definition > Defining resources in CICS control tables'
+  must_contain_terms:
+  - SDFHAUTH
+  activate_via: identifier
+- id: table-fresh-08
+  question: What is SDFHLOAD?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 6. Defining resources
+    > Macro resource definition > Defining resources in CICS control tables'
+  must_contain_terms:
+  - SDFHLOAD
+  activate_via: identifier
+- id: table-fresh-09
+  question: What is DFHDTAOR?
+  category: table
+  source: ibm-cics
+  product: cics
+  external_id: configuring_pdf.pdf
+  heading_contains: 'CICS TS for z/OS: Configuring CICS > Chapter 7. Configuring shared
+    data tables > Planning to use data tables > Preparing to use shared data tables
+    support > Load modules'
+  must_contain_terms:
+  - DFHDTAOR
+  activate_via: identifier
+- id: table-fresh-10
+  question: What is IS4200?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: 'Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming
+    Guide > Appendix H. Using sample programs > IGYTSALE: nested program application
+    > Preparing to run IGYTSALE > Running IGYTSALE'
+  must_contain_terms:
+  - IS4200
+  activate_via: identifier
+- id: table-fresh-11
+  question: What is IS1900?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: 'Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming
+    Guide > Appendix H. Using sample programs > IGYTSALE: nested program application
+    > Preparing to run IGYTSALE > Running IGYTSALE'
+  must_contain_terms:
+  - IS1900
+  activate_via: identifier
+- id: table-fresh-12
+  question: What is IA7690-7770?
+  category: table
+  source: ibm-cobol
+  product: cobol
+  external_id: cobol_programming_guide.pdf
+  heading_contains: 'Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming
+    Guide > Appendix H. Using sample programs > IGYTSALE: nested program application
+    > Preparing to run IGYTSALE > Running IGYTSALE'
+  must_contain_terms:
+  - IA7690-7770
+  activate_via: identifier

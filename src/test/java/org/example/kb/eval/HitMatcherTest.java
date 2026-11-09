@@ -93,6 +93,27 @@ class HitMatcherTest {
     }
 
     @Test
+    void matchesTableSectionIncludesNumericChildSectionsButNotSiblings() {
+        assertThat(HitMatcher.matchesTableSection(
+                "Manual > 6.3 Orchestration > 6.3.1 Details", "6.3 Orchestration")).isTrue();
+        assertThat(HitMatcher.matchesTableSection(
+                "Manual > 6.3 Orchestration", "6.3 Orchestration")).isTrue();
+        assertThat(HitMatcher.matchesTableSection(
+                "Manual > 6.30 Other", "6.3 Orchestration")).isFalse();
+        assertThat(HitMatcher.matchesTableSection(
+                "Manual > 6.3 Orchestration > 6.4 Sibling", "6.3 Orchestration")).isFalse();
+    }
+
+    @Test
+    void matchesTableSectionAlsoWorksForGoldChunks() {
+        assertThat(HitMatcher.matchesTableSection(10L,
+                "Manual > 6.3 Orchestration > 6.3.1 Details", Set.of(10L),
+                "6.3 Orchestration")).isTrue();
+        assertThat(HitMatcher.matchesTableSection(99L,
+                "Manual > 6.3 Orchestration", Set.of(10L), "6.3 Orchestration")).isFalse();
+    }
+
+    @Test
     void matchesSectionNeverFallsBackToDocumentLevel() {
         SearchHit hit = hit(10L, "Manual > LOCK TABLE", "x");
 

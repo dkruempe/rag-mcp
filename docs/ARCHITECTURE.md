@@ -184,13 +184,18 @@ Query
   → Normalisierung + Glossar
   → BM25 (Top 50) ─┐
   → Body-KNN (Top 50) ─┼→ RRF → Heading-Token-Rerank → Heading-Vektor-Rerank (IBM)
-  └───────────────────┘        → MMR → Snippets → Zitation
+  → Table-BM25 (Top 10) ┘        → MMR → Snippets → Zitation
 ```
 
 - **BM25** ist die immer verfügbare Baseline, mit Identifier-Boost und produktspezifischen
   Phrase-Ankern.
 - **HNSW/Body-KNN** ist additiv; ohne Modell fällt `hybrid` auf `keyword` zurück.
 - **RRF** fusioniert Ranglisten, ohne Scores vergleichbar zu machen.
+- **Tabellen-Zweig:** Für Lookup-förmige Queries (`TableIntent`) läuft eine
+  zusätzliche BM25-Suche mit `chunk_kind=table` als dritte RRF-Liste. Der
+  Heading-Vektor-Rerank wird für diese Query deaktiviert; der Top-1 des
+  Tabellen-Zweigs ist cap-exempt. `table_rank` markiert den Treffer in der
+  MCP-Antwort. Details: [SEARCH.md](SEARCH.md).
 - **Heading-Vektor-Rerank** vergleicht die Query mit dem gespeicherten Heading-Vektor,
   normalisiert pro Dokument und wirkt nur für IBM-Produkte.
 - **MMR** reduziert Near-Duplicates; der Doc-Cap begrenzt Chunks pro Dokument.

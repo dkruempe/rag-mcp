@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.example.kb.domain.SearchHit;
+import org.example.kb.domain.SearchStages;
 
 /**
  * Raw index result.
@@ -22,9 +23,12 @@ import org.example.kb.domain.SearchHit;
  * returned. Fusion replaces the per-hit score with RRF, so without this map the
  * answerability features could not see semantic similarity in hybrid mode. It
  * is empty for keyword-only results and for callers that predate the field.
+ *
+ * <p>{@code stages} is a diagnostic view of the same pass. It is never read by
+ * ranking and is empty for callers that predate the field.
  */
 public record SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
-        String mode, Evidence evidence, Map<Long, Double> vectorScores) {
+        String mode, Evidence evidence, Map<Long, Double> vectorScores, SearchStages stages) {
 
     /**
      * Full chunk text of the best hit and of the first five hits. The
@@ -38,20 +42,28 @@ public record SearchOutcome(List<SearchHit> hits, long totalMatches, long candid
         hits = List.copyOf(hits);
         mode = mode == null ? "keyword" : mode;
         vectorScores = vectorScores == null ? Map.of() : Map.copyOf(vectorScores);
+        stages = stages == null ? SearchStages.EMPTY : stages;
+    }
+
+    public SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
+            String mode, Evidence evidence, Map<Long, Double> vectorScores) {
+        this(hits, totalMatches, candidateMatches, mode, evidence, vectorScores,
+                SearchStages.EMPTY);
     }
 
     public SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
             String mode, Evidence evidence) {
-        this(hits, totalMatches, candidateMatches, mode, evidence, Map.of());
+        this(hits, totalMatches, candidateMatches, mode, evidence, Map.of(),
+                SearchStages.EMPTY);
     }
 
     public SearchOutcome(List<SearchHit> hits, long totalMatches, long candidateMatches,
             String mode) {
-        this(hits, totalMatches, candidateMatches, mode, null, Map.of());
+        this(hits, totalMatches, candidateMatches, mode, null, Map.of(), SearchStages.EMPTY);
     }
 
     /** Compatibility constructor: no separate raw count is available. */
     public SearchOutcome(List<SearchHit> hits, long totalMatches, String mode) {
-        this(hits, totalMatches, totalMatches, mode, null, Map.of());
+        this(hits, totalMatches, totalMatches, mode, null, Map.of(), SearchStages.EMPTY);
     }
 }

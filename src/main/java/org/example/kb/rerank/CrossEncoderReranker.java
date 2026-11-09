@@ -134,7 +134,7 @@ public class CrossEncoderReranker {
                 hit.headingPath(), score, hit.snippet(), hit.lineStart(), hit.lineEnd(),
                 hit.pageFrom(), hit.pageTo(), hit.keywordRank(), hit.vectorRank(),
                 hit.chunkKind(), hit.sectionOrdinal(), hit.rawScore(), hit.scoreBoost(),
-                hit.sourceLineStart(), hit.sourceLineEnd());
+                hit.sourceLineStart(), hit.sourceLineEnd(), hit.tableRank());
     }
 
     /** Bounded display score; ordering uses the raw logit. */

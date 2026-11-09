@@ -32,6 +32,9 @@ mvn -B -ntp -DskipTests package     # jar only
   a `--kb.full-rescan=true` has rebuilt the chunking.
 - `SqlCodeReachabilityAuditTest` is opt-in:
   `mvn -Dtest=SqlCodeReachabilityAuditTest -Dkb.audit.reachability=true test`.
+- `TableIntentLabelTest` is opt-in (cheap prefilter labels, no index):
+  `mvn -Dtest=TableIntentLabelTest -Dkb.audit.intent=true test`; labels are in
+  `src/test/resources/table-eval/intent-labels.tsv`.
 - `target/` and `data/` are gitignored. Never commit `data/`, model files, logs, or
   `hs_err_pid*.log`.
 - `scripts/check-docs.sh` validates documentation links, front matter and lifecycle

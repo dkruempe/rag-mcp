@@ -1,0 +1,86 @@
+version: 1
+questions:
+- id: cics-eib-fields
+  question: What information does the CICS execute interface block (EIB) contain?
+  category: identifier
+  source: ibm-cics
+  product: cics
+  external_id: cics_start_to_finish.pdf
+  heading_contains: The Execute interface block
+- id: cics-abend-handling
+  question: How does CICS handle abends in an application program?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Handling abends and program level abend exits
+- id: cics-channel-best-practices
+  question: What are the best practices for designing a channel?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: 'Designing a channel: Best practices'
+- id: cics-ceci
+  question: What is the CICS command-level interpreter (CECI) used for?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Command-level interpreter (CECI)
+- id: cics-document-templates
+  question: How do I set up document templates in CICS?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: application-programming_pdf.pdf
+  heading_contains: Setting up document templates
+- id: cics-function-shipping
+  question: How does function shipping work in CICS?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: intercommunication_pdf.pdf
+  heading_contains: CICS function shipping
+- id: cics-transaction-routing
+  question: How does transaction routing work in CICS?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: intercommunication_pdf.pdf
+  heading_contains: CICS transaction routing
+- id: cics-async-start-retrieve
+  question: How do I start a remote transaction asynchronously?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: intercommunication_pdf.pdf
+  heading_contains: Asynchronous processing using START and RETRIEVE commands
+- id: cics-ceda-install
+  question: How do I install a resource group with CEDA?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: resource-reference_pdf.pdf
+  heading_contains: The CEDA INSTALL command
+- id: cics-mxt
+  question: How do I set the maximum number of concurrent tasks in a CICS region?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: performance_pdf.pdf
+  heading_contains: Setting the maximum task specification (MXT)
+- id: cics-db2-attachment-tuning
+  question: How do I tune the CICS Db2 attachment facility?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: performance_pdf.pdf
+  heading_contains: Tuning the CICS Db2 attachment facility
+- id: cics-sos-dsa
+  question: What causes short-on-storage conditions in dynamic storage areas?
+  category: en-natural
+  source: ibm-cics
+  product: cics
+  external_id: performance_pdf.pdf
+  heading_contains: Short-on-storage conditions in dynamic storage areas
