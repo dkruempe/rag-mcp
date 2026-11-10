@@ -7,6 +7,7 @@ import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.MalformedDocumentException;
 import org.example.kb.ingest.RawDocument;
 import org.example.kb.ingest.SourceConfig;
+import org.example.kb.util.UrlRedaction;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -67,7 +68,8 @@ public class HtmlDocumentParser implements DocumentParser {
         List<NormSection> sections = collector.finish();
 
         if (sections.isEmpty()) {
-            throw new MalformedDocumentException("HTML document contains no extractable content: " + baseUri);
+            throw new MalformedDocumentException(
+                    "HTML document contains no extractable content: " + UrlRedaction.safe(baseUri));
         }
 
         String uri = candidate != null && candidate.uri() != null ? candidate.uri() : raw.uri();

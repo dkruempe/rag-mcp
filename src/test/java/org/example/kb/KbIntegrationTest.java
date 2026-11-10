@@ -14,6 +14,7 @@ import org.example.kb.domain.SearchResult;
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.ingest.batch.IngestDigestListener;
+import org.example.kb.ingest.connector.ConnectorRegistry;
 import org.example.kb.mcp.KbToolCatalog;
 import org.example.kb.search.DocumentService;
 import org.example.kb.search.SearchService;
@@ -111,6 +112,15 @@ class KbIntegrationTest {
     private EmbeddingRepository embeddingRepository;
     @Autowired
     private KbToolCatalog tools;
+    @Autowired
+    private ConnectorRegistry connectors;
+
+    @Test
+    void everySourceKindResolvesToAConnector() {
+        for (SourceKind kind : SourceKind.values()) {
+            assertThat(connectors.connectorFor(kind)).isNotNull();
+        }
+    }
 
     @Test
     void storesAndReadsEmbeddingVectorsInDerby() {

@@ -1,0 +1,118 @@
+# Home Assistant evaluation set with validated gold paths.
+#
+# All 14 external_id paths were verified on 2026-11-09 against
+# `git ls-tree -r --name-only HEAD -- source` of the
+# home-assistant/home-assistant.io checkout on branch `current`. The admin
+# whitelist lists this file as a bundled eval set. Metrics and the baseline are
+# still pending: they require a real corpus eval (preflight/batch + kb.eval
+# against an ingested home-assistant-docs source), so treat this set as gold
+# only, not as measured quality.
+version: 1
+questions:
+- id: ha-mqtt-broker-setup
+  question: How do I set up an MQTT broker for Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/mqtt.markdown
+  heading_contains: Setting up a broker
+  must_contain_terms:
+  - Mosquitto
+- id: ha-mqtt-discovery
+  question: What does MQTT Discovery mean in Home Assistant?
+  category: heading
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/mqtt.markdown
+  heading_contains: MQTT Discovery
+  must_contain_terms:
+  - discovery
+- id: ha-mqtt-device-identifiers
+  question: Which identifiers configure an MQTT device?
+  category: identifier
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/mqtt.markdown
+  heading_contains: MQTT device configuration
+  must_contain_terms:
+  - identifiers
+- id: ha-automation-getting-started
+  question: How do I get started with automations in Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation.markdown
+  heading_contains: Getting started
+- id: ha-automation-parts
+  question: What are the parts of an automation?
+  category: heading
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation/basics.markdown
+  heading_contains: Parts of an automation
+- id: ha-light-turn-on-brightness
+  question: How do I set brightness when turning on a light?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_actions/light.turn_on.markdown
+  heading_contains: Options in YAML
+  must_contain_terms:
+  - brightness
+- id: ha-state-trigger-targets
+  question: Which targets can a state trigger watch?
+  category: heading
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_triggers/state.markdown
+  heading_contains: Targets of the trigger
+- id: ha-hue-scenes
+  question: How do I use scenes with Philips Hue?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/hue.markdown
+  heading_contains: Scenes
+- id: ha-hue-configuration-options
+  question: Which configuration options does the Hue integration offer?
+  category: heading
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_integrations/hue.markdown
+  heading_contains: Configuration options
+- id: ha-template-states-are-strings
+  question: Why does a template state always return a string?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_template_functions/states.markdown
+  heading_contains: "Important: states are always strings"
+- id: ha-dashboard-entity-options
+  question: Which options can I set for an entity on a dashboard?
+  category: heading
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_dashboards/entities.markdown
+  heading_contains: Options for entities
+- id: ha-dashboard-energy-date-picker
+  question: How do I change the date range in the energy dashboard?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_dashboards/energy.markdown
+  heading_contains: Energy date picker
+- id: ha-choose-examples
+  question: What does a choose building block example look like?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_building_blocks/choose.markdown
+  heading_contains: Examples
+- id: ha-faq-yaml
+  question: Do I need to learn YAML to use Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_faq/do-i-need-yaml.markdown
+  must_contain_terms:
+  - YAML

@@ -1,6 +1,7 @@
 package org.example.kb.ingest.connector;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -16,6 +17,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -50,18 +52,23 @@ public class ConfluenceConnector implements SourceConnector {
     private static final DateTimeFormatter CQL_DATE = DateTimeFormatter.ISO_LOCAL_DATE
             .withZone(ZoneOffset.UTC);
     private static final int MAX_PAGES = 10_000;
+    private static final int MAX_REDIRECTS = 5;
+    private static final long MAX_BODY_BYTES = 64L * 1024 * 1024;
 
     private final SourceConfigCodec configCodec;
     private final ObjectMapper json;
     private final HttpClient http;
     private final Map<String, RawDocument> bodyCache = new ConcurrentHashMap<>();
+    private volatile boolean cleartextWarned;
 
     public ConfluenceConnector(SourceConfigCodec configCodec, ObjectMapper json) {
         this.configCodec = configCodec;
         this.json = json;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                // Redirects are resolved manually so a cross-origin or
+                // scheme-changing hop can be rejected without a request.
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
     }
 
@@ -75,6 +82,7 @@ public class ConfluenceConnector implements SourceConnector {
         SourceConfig config = configCodec.parse(source.configJson());
         String base = baseUrl(source);
         String token = tokenIfNeeded(config);
+        warnOnCleartextCredentials(source, base, config);
         String spaceKey = require(config.spaceKey(), "configJson.spaceKey is required for Confluence");
         bodyCache.clear();
 
@@ -82,7 +90,7 @@ public class ConfluenceConnector implements SourceConnector {
                 + "&type=page&status=current&expand=version,space,ancestors";
         Map<String, IngestCandidate> metadata = new LinkedHashMap<>();
         Set<String> allIds = new LinkedHashSet<>();
-        for (JsonNode page : paged(metadataUrl, config, token)) {
+        for (JsonNode page : paged(base, metadataUrl, config, token)) {
             String id = page.path("id").asText();
             if (id.isBlank()) {
                 continue;
@@ -101,7 +109,7 @@ public class ConfluenceConnector implements SourceConnector {
         String searchUrl = base + "/rest/api/content/search?cql=" + encode(cql)
                 + "&expand=body.storage,version,space,ancestors";
         Map<String, IngestCandidate> changed = new LinkedHashMap<>();
-        for (JsonNode page : paged(searchUrl, config, token)) {
+        for (JsonNode page : paged(base, searchUrl, config, token)) {
             String id = page.path("id").asText();
             if (id.isBlank()) {
                 continue;
@@ -134,9 +142,10 @@ public class ConfluenceConnector implements SourceConnector {
         SourceConfig config = configCodec.parse(source.configJson());
         String base = baseUrl(source);
         String token = tokenIfNeeded(config);
+        warnOnCleartextCredentials(source, base, config);
         String url = base + "/rest/api/content/" + encode(candidate.externalId())
                 + "?expand=body.storage,version,space,ancestors";
-        HttpResult result = send(url, config, token, previous);
+        HttpResult result = send(base, url, config, token, previous);
         JsonNode page = result.json();
         String body = page.path("body").path("storage").path("value").asText("");
         if (body.isBlank()) {
@@ -146,13 +155,13 @@ public class ConfluenceConnector implements SourceConnector {
                 result.etag(), result.lastModified());
     }
 
-    private List<JsonNode> paged(String url, SourceConfig config, String token) {
+    private List<JsonNode> paged(String base, String url, SourceConfig config, String token) {
         List<JsonNode> results = new ArrayList<>();
         int pageSize = Math.min(1000, Math.max(1, config.pageSizeOrDefault()));
         int start = 0;
         for (int page = 0; page < MAX_PAGES; page++) {
             String separator = url.contains("?") ? "&" : "?";
-            JsonNode root = getJson(url + separator + "limit=" + pageSize + "&start=" + start,
+            JsonNode root = getJson(base, url + separator + "limit=" + pageSize + "&start=" + start,
                     config, token);
             JsonNode pageResults = root.path("results");
             if (!pageResults.isArray()) {
@@ -170,20 +179,103 @@ public class ConfluenceConnector implements SourceConnector {
         return results;
     }
 
-    private JsonNode getJson(String url, SourceConfig config, String token) {
-        return send(url, config, token, null).json();
+    private JsonNode getJson(String base, String url, SourceConfig config, String token) {
+        return send(base, url, config, token, null).json();
     }
 
-    private HttpResult send(String url, SourceConfig config, String token, DocumentRecord previous) {
+    private HttpResult send(String base, String url, SourceConfig config, String token,
+            DocumentRecord previous) {
+        URI origin;
+        try {
+            origin = URI.create(url);
+        } catch (IllegalArgumentException e) {
+            throw new ConnectorException("Confluence invalid request URL "
+                    + HttpSupport.safeUrl(url), e);
+        }
         String authorization = authorization(config, token);
         String ifNoneMatch = previous == null ? null : previous.etag();
         String ifModifiedSince = previous == null ? null : previous.lastModified();
         boolean conditional = notBlank(ifNoneMatch) || notBlank(ifModifiedSince);
         int lastStatus = -1;
         for (int attempt = 1; attempt <= 3; attempt++) {
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
+            HttpResponse<InputStream> response = null;
+            try {
+                response = sendFollowingRedirects(base, origin, config, authorization,
+                        ifNoneMatch, ifModifiedSince);
+                int status = response.statusCode();
+                if (status == 304) {
+                    HttpSupport.closeQuietly(response);
+                    if (conditional) {
+                        throw new NotModifiedException("Confluence page not modified: "
+                                + HttpSupport.safeUrl(url));
+                    }
+                    throw new ConnectorException(
+                            "Confluence returned HTTP 304 without conditional request for "
+                                    + HttpSupport.safeUrl(url));
+                }
+                if (status / 100 == 2) {
+                    String contentLength = header(response, "Content-Length");
+                    if (contentLength != null) {
+                        try {
+                            long length = Long.parseLong(contentLength.strip());
+                            if (length > MAX_BODY_BYTES) {
+                                HttpSupport.closeQuietly(response);
+                                throw new ConnectorException("Confluence response for "
+                                        + HttpSupport.safeUrl(url) + " exceeds the "
+                                        + MAX_BODY_BYTES + "-byte limit");
+                            }
+                        } catch (NumberFormatException e) {
+                            // A malformed Content-Length is ignored; readBounded
+                            // still enforces the limit while streaming.
+                        }
+                    }
+                    byte[] body;
+                    try (InputStream input = response.body()) {
+                        body = HttpSupport.readBounded(input, MAX_BODY_BYTES,
+                                "Confluence response for " + HttpSupport.safeUrl(url));
+                    }
+                    return new HttpResult(json.readTree(body),
+                            header(response, "ETag"), header(response, "Last-Modified"));
+                }
+                String retryAfter = header(response, "Retry-After");
+                HttpSupport.closeQuietly(response);
+                if (status == 408 || status == 429 || status >= 500) {
+                    lastStatus = status;
+                    sleep(HttpSupport.retryAfterMillis(retryAfter, attempt));
+                    continue;
+                }
+                throw new ConnectorException("Confluence API " + status + " for "
+                        + HttpSupport.safeUrl(url));
+            } catch (IOException e) {
+                HttpSupport.closeQuietly(response);
+                if (attempt == 3) {
+                    // The client's own message can contain the full URI, so
+                    // only the sanitized URL and the exception type are reported.
+                    throw new TransientConnectorException("Confluence request failed for "
+                            + HttpSupport.safeUrl(url) + " (" + e.getClass().getSimpleName() + ")", e);
+                }
+                sleep(500L * attempt);
+            } catch (InterruptedException e) {
+                HttpSupport.closeQuietly(response);
+                Thread.currentThread().interrupt();
+                throw new ConnectorException("Confluence request interrupted", e);
+            }
+        }
+        throw new TransientConnectorException("Confluence request failed after retries (last HTTP status "
+                + lastStatus + "): " + HttpSupport.safeUrl(url));
+    }
+
+    private HttpResponse<InputStream> sendFollowingRedirects(String base, URI origin,
+            SourceConfig config, String authorization, String ifNoneMatch, String ifModifiedSince)
+            throws IOException, InterruptedException {
+        URI current = origin;
+        // Validate the origin once before the first request.
+        HttpSupport.originOf(origin);
+        for (int redirects = 0;; redirects++) {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(current)
                     .timeout(Duration.ofSeconds(60))
                     .header("Accept", "application/json")
+                    .header("User-Agent", config.userAgentOrDefault())
                     .GET();
             if (authorization != null) {
                 builder.header("Authorization", authorization);
@@ -194,41 +286,48 @@ public class ConfluenceConnector implements SourceConnector {
             if (notBlank(ifModifiedSince)) {
                 builder.header("If-Modified-Since", ifModifiedSince);
             }
-            HttpRequest request = builder.build();
-            try {
-                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-                int status = response.statusCode();
-                if (status == 304) {
-                    if (conditional) {
-                        throw new NotModifiedException("Confluence page not modified: " + url);
-                    }
-                    throw new ConnectorException(
-                            "Confluence returned HTTP 304 without conditional request for " + url);
-                }
-                if (status / 100 == 2) {
-                    return new HttpResult(json.readTree(response.body()),
-                            header(response, "ETag"), header(response, "Last-Modified"));
-                }
-                if (status == 408 || status == 429 || status >= 500) {
-                    lastStatus = status;
-                    sleep(retryAfterMillis(response, attempt));
-                    continue;
-                }
-                throw new ConnectorException("Confluence API " + status + " for " + url
-                        + ": " + truncate(response.body()));
-            } catch (IOException e) {
-                if (attempt == 3) {
-                    throw new TransientConnectorException(
-                            "Confluence request failed: " + e.getMessage(), e);
-                }
-                sleep(500L * attempt);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new ConnectorException("Confluence request interrupted", e);
+            HttpResponse<InputStream> response = http.send(builder.build(),
+                    HttpResponse.BodyHandlers.ofInputStream());
+            int status = response.statusCode();
+            if (status != 301 && status != 302 && status != 303 && status != 307
+                    && status != 308) {
+                return response;
             }
+            String location = header(response, "Location");
+            HttpSupport.closeQuietly(response);
+            if (location == null || location.isBlank()) {
+                throw new ConnectorException("Confluence redirect without Location for "
+                        + HttpSupport.safeUrl(current.toString()));
+            }
+            if (redirects >= MAX_REDIRECTS) {
+                throw new ConnectorException("Confluence exceeded " + MAX_REDIRECTS
+                        + " redirects for " + HttpSupport.safeUrl(origin.toString()));
+            }
+            URI next;
+            try {
+                next = current.resolve(location.strip());
+            } catch (RuntimeException e) {
+                throw new ConnectorException("Confluence invalid redirect Location for "
+                        + HttpSupport.safeUrl(current.toString()), e);
+            }
+            boolean same;
+            try {
+                same = HttpSupport.sameOrigin(origin, next);
+            } catch (ConnectorException e) {
+                throw new ConnectorException(redirectRefused(base, next), e);
+            }
+            if (!same) {
+                throw new ConnectorException(redirectRefused(base, next));
+            }
+            current = next;
         }
-        throw new TransientConnectorException("Confluence request failed after retries (last HTTP status "
-                + lastStatus + "): " + url);
+    }
+
+    private static String redirectRefused(String base, URI target) {
+        return "Confluence refused a cross-origin or scheme-changing redirect to "
+                + HttpSupport.safeUrl(target.toString())
+                + "; set the configured baseUri to the HTTPS URL "
+                + HttpSupport.safeUrl(base);
     }
 
     private static boolean notBlank(String value) {
@@ -270,8 +369,56 @@ public class ConfluenceConnector implements SourceConnector {
         return cql.toString();
     }
 
-    private static String authorization(SourceConfig config, String token) {
-        String auth = config.auth() == null ? "bearer" : config.auth().strip().toLowerCase();
+    /**
+     * Warns once per connector instance when credentials would cross a
+     * non-loopback cleartext HTTP connection. Behavior is unchanged: the
+     * request still carries the configured authorization header.
+     */
+    private void warnOnCleartextCredentials(SourceRecord source, String base, SourceConfig config) {
+        if (cleartextWarned || !isCleartextNonLoopbackAuth(base, config.auth())) {
+            return;
+        }
+        synchronized (this) {
+            if (cleartextWarned) {
+                return;
+            }
+            cleartextWarned = true;
+            log.warn("Confluence source '{}' uses an HTTP baseUri with auth '{}'; credentials "
+                            + "are sent in cleartext to {}",
+                    source.name(), config.auth() == null ? "bearer" : config.auth().strip(),
+                    HttpSupport.safeUrl(base));
+        }
+    }
+
+    /** True when {@code auth} is enabled and {@code base} is plain HTTP off-loopback. */
+    static boolean isCleartextNonLoopbackAuth(String base, String auth) {
+        String mode = auth == null ? "bearer" : auth.strip().toLowerCase(Locale.ROOT);
+        if ("none".equals(mode)) {
+            return false;
+        }
+        URI uri;
+        try {
+            uri = URI.create(base);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        return "http".equalsIgnoreCase(uri.getScheme())
+                && uri.getHost() != null
+                && !isLoopbackHost(uri.getHost());
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        String value = host.toLowerCase(Locale.ROOT);
+        if (value.startsWith("[") && value.endsWith("]")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        return "localhost".equals(value)
+                || "127.0.0.1".equals(value)
+                || "::1".equals(value)
+                || "0:0:0:0:0:0:0:1".equals(value);
+    }
+
+    private static String authorization(SourceConfig config, String token) {        String auth = config.auth() == null ? "bearer" : config.auth().strip().toLowerCase();
         return switch (auth) {
             case "none" -> null;
             case "bearer" -> "Bearer " + token;
@@ -322,7 +469,8 @@ public class ConfluenceConnector implements SourceConnector {
             throw new ConnectorException("Confluence source '" + source.name() + "' has no baseUri");
         }
         if (!base.startsWith("http://") && !base.startsWith("https://")) {
-            throw new ConnectorException("Confluence baseUri must be http(s): " + base);
+            throw new ConnectorException("Confluence baseUri must be http(s): "
+                    + HttpSupport.safeUrl(base));
         }
         return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
     }
@@ -342,18 +490,6 @@ public class ConfluenceConnector implements SourceConnector {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    private static long retryAfterMillis(HttpResponse<String> response, int attempt) {
-        return response.headers().firstValue("Retry-After")
-                .map(value -> {
-                    try {
-                        return Math.max(100L, Long.parseLong(value.strip()) * 1000L);
-                    } catch (NumberFormatException e) {
-                        return 1000L;
-                    }
-                })
-                .orElse(500L * attempt);
-    }
-
     private static void sleep(long millis) {
         try {
             Thread.sleep(millis);
@@ -361,13 +497,6 @@ public class ConfluenceConnector implements SourceConnector {
             Thread.currentThread().interrupt();
             throw new ConnectorException("Confluence retry interrupted", e);
         }
-    }
-
-    private static String truncate(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.length() <= 300 ? value : value.substring(0, 300) + "...";
     }
 
     private record HttpResult(JsonNode json, String etag, String lastModified) {

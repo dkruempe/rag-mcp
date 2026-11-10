@@ -425,6 +425,24 @@ class KbToolCatalogContractTest {
     }
 
     @Test
+    void listSourcesRedactsCredentialsAndTokensInStructuredBaseUri() {
+        when(sourceRepository.findAllSummaries()).thenReturn(List.of(
+                new SourceSummary(3L, SourceKind.GIT_REPO, "zeta",
+                        "https://user:secret@git.example/org/repo.git?token=abc#main",
+                        "TEST", true, null, 2)));
+
+        McpSchema.CallToolResult result = call("kb_list_sources", Map.of());
+
+        Map<String, Object> source = asMap(sources(structured(result)).get(0));
+        assertThat(source).containsEntry("base_uri",
+                "https://git.example/org/repo.git");
+        String text = ((McpSchema.TextContent) result.content().get(0)).text();
+        assertThat(text)
+                .contains("zeta")
+                .doesNotContain("secret", "token=abc", "user@");
+    }
+
+    @Test
     void listSourcesReportsChunksPerSource() {
         when(documentRepository.countChunksBySource())
                 .thenReturn(Map.of(1L, 40L, 2L, 3L, 3L, 7L));

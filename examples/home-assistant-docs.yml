@@ -1,0 +1,32 @@
+# Home Assistant documentation (home-assistant/home-assistant.io).
+#
+# License: CC BY-NC-SA 4.0 (Creative Commons Attribution-NonCommercial-ShareAlike
+# 4.0 International). Attribution: (c) Home Assistant contributors,
+# https://www.home-assistant.io/. Run this source for non-commercial use only and
+# keep the attribution.
+#
+# The repository is large: a shallow checkout is ~620 MB, of which ~482 MB is
+# source/images. It has no release tags and the default branch is `current`, so
+# the corpus drifts with every upstream commit. `version: current` records that
+# drift instead of pretending to be a pinned release; re-running later can change
+# the indexed text without any local change.
+#
+# `excludeGlobs` shrinks the index, not the checkout: JGit 7.8 has no sparse
+# checkout, so the clone still contains source/images and every excluded file.
+# The Jekyll `{% include %}` fragments under source/_includes are excluded and the
+# Markdown preprocessor drops the tags themselves, so setup steps documented only
+# in those fragments can be missing from the indexed text.
+#
+# YAML is bootstrap-only: once the source row exists in Derby, editing this file
+# has no effect. Change the source in the admin UI (or use a new source name).
+#
+# Run: --kb.mode=batch --kb.source=home-assistant-docs --kb.full-rescan=true
+kb:
+  embedding:
+    enabled: true
+  sources:
+    - kind: GIT_REPO
+      name: home-assistant-docs
+      baseUri: https://github.com/home-assistant/home-assistant.io.git
+      licenseTag: CC-BY-NC-SA-4.0
+      configJson: '{"ref":"current","subdir":"source","product":"home-assistant","version":"current","lang":"en","shallow":true,"includeGlobs":["source/*.markdown","source/**/*.markdown","source/*.md","source/**/*.md"],"excludeGlobs":["source/_posts/**","source/changelogs/**","source/_includes/**","source/_data/**","source/_layouts/**","source/_templates/**","source/_integrations/_integration_docs_template.markdown"]}'

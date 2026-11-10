@@ -3,6 +3,7 @@ package org.example.kb.admin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.kb.config.KbProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -29,20 +30,32 @@ public class AdminEvalService {
 
     private final AdminJobService jobs;
     private final Path homeEval;
-    private final Path devEval = Path.of("src/test/resources/eval").toAbsolutePath().normalize();
+    private final Path devEval;
+    private final List<String> bundledEval;
     private final ObjectMapper mapper = new ObjectMapper();
 
+    @Autowired
     public AdminEvalService(KbProperties properties, AdminJobService jobs) {
+        this(properties, jobs,
+                Path.of("src/test/resources/eval").toAbsolutePath().normalize(),
+                List.of("questions.yaml", "questions-ibm.yaml",
+                        "questions-ibm-chunking.yaml", "questions-spring-batch.yaml",
+                        "questions-home-assistant.yaml"));
+    }
+
+    AdminEvalService(KbProperties properties, AdminJobService jobs, Path devEval,
+            List<String> bundledEval) {
         this.jobs = jobs;
         this.homeEval = Path.of(properties.getHome()).toAbsolutePath().normalize().resolve("eval");
+        this.devEval = devEval;
+        this.bundledEval = List.copyOf(bundledEval);
     }
 
     public List<EvalFile> files() throws IOException {
         List<EvalFile> result = new ArrayList<>();
         addYaml(result, homeEval);
         addYaml(result, devEval);
-        for (String name : List.of("questions.yaml", "questions-ibm.yaml",
-                "questions-ibm-chunking.yaml", "questions-spring-batch.yaml")) {
+        for (String name : bundledEval) {
             if (new ClassPathResource("eval/" + name).exists()
                     && result.stream().noneMatch(item -> item.name().equals(name))) {
                 result.add(new EvalFile(name));

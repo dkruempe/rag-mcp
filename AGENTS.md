@@ -58,7 +58,7 @@ mvn -B -ntp -DskipTests package     # jar only
   `--kb.retention.*-dry-run=false` flag is set.
 - The ingest scheduler is opt-in via `kb.ingest.schedule.cron` (empty = off). It never sets
   `full-rescan=true` and skips while another admin/ingest job is active.
-- Schema version is 7; `metric_snapshot` stores persisted dashboard/status values.
+- Schema version is 8; `metric_snapshot` stores persisted dashboard/status values.
   Do not add per-source tables for JUnit/HomeAssistant; use `source`/`scope`/`metric`
   rows.
 - `KbApplication` handles `init`, `connect`, `probe`, and `apply-import` before Spring.
@@ -108,8 +108,9 @@ rerun `--kb.mode=rebuild-index` (embeddings resume from the cache), then
   bypasses the hash skip, not 304s.
 - **Parser, chunker, or page-metadata changes require `--kb.full-rescan=true`.**
   `rebuild-index` reuses stored chunks; it does not re-parse or re-chunk.
-- Source discovery only deletes upstream-missing documents when the connector reports
-  discovery complete. Partial discovery cannot propagate deletions.
+- Source discovery deletes upstream-missing documents when the connector reports
+  complete discovery or supplies an ID sweep (`Discovery.allExternalIds`). Only when
+  neither is available (incomplete discovery without an ID set) are deletions skipped.
 - Directory sidecar metadata can override title/product/version/lang, but the source
   row's `licenseTag` wins.
 - Skips become `FAILED` + `skipped_item`; `--kb.mode=retry-failed` resets/resolves them.

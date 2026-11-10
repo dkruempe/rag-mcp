@@ -457,6 +457,21 @@ class LuceneQueryFactoryTest {
                 .containsExactly("db2-zos");
     }
 
+    @Test
+    void homeAssistantProductAddsAFilterAndSkipsTheIbmPhrasePath() throws IOException {
+        SearchRequest request = request("How do I lock a table explicitly?", "home-assistant");
+
+        Query query = factory.build(request, QueryParser.Operator.OR);
+
+        assertThat(filterProductTerms(query)).containsExactly("home-assistant");
+        // IBM products add extracted phrase boosts; home-assistant stays on the
+        // default (non-IBM) query path.
+        assertThat(phraseQueries(query)).isEmpty();
+        assertThat(LuceneQueryFactory.isIbmProduct("home-assistant")).isFalse();
+        assertThat(filterProductTerms(factory.vectorFilter(request, Set.of())))
+                .containsExactly("home-assistant");
+    }
+
     private static SearchRequest request(String query) {
         return request(query, "db2");
     }

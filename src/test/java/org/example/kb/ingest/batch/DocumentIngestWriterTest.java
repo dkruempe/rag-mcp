@@ -3,6 +3,7 @@ package org.example.kb.ingest.batch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -108,6 +109,31 @@ class DocumentIngestWriterTest {
                 .containsExactly(0, 2);
         assertThat(storedSections.getAllValues()).extracting(SectionRecord::parentId)
                 .containsExactly(null, 501L);
+    }
+
+    @Test
+    void clearsStaleSectionsAndChunksForAZeroChunkChangedDocument() throws Exception {
+        DocumentRepository documents = mock(DocumentRepository.class);
+        SectionRepository sections = mock(SectionRepository.class);
+        ChunkRepository chunks = mock(ChunkRepository.class);
+        when(documents.nextRev()).thenReturn(2L);
+
+        NormDoc empty = new NormDoc("db2-codes", "https://example.test/codes",
+                "Db2 12 for z/OS: Codes", "db2", "12", "en", null,
+                "text/markdown", List.of());
+        // A valid stub page stores the new hash with no chunks so the next run
+        // takes the unchanged fast path; stale chunks from an earlier version
+        // must still be deleted.
+        ChangedDocument changed = new ChangedDocument(document(), "hash", "text/markdown",
+                "raw/x", empty, List.of());
+
+        new DocumentIngestWriter(documents, sections, chunks, 0L)
+                .write(new Chunk<>(List.of(changed)));
+
+        verify(chunks).deleteByDocId(7L);
+        verify(sections).deleteByDocId(7L);
+        verify(chunks, never()).insert(any());
+        verify(sections, never()).insert(any());
     }
 
     private static NormSection proseSection(int level, String heading, String text) {

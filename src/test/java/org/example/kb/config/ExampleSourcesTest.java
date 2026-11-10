@@ -1,0 +1,158 @@
+package org.example.kb.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.eclipse.jgit.api.Git;
+import org.example.kb.domain.SourceKind;
+import org.example.kb.domain.SourceRecord;
+import org.example.kb.ingest.IngestCandidate;
+import org.example.kb.ingest.SourceConfig;
+import org.example.kb.ingest.SourceConfigCodec;
+import org.example.kb.ingest.connector.ConnectorRegistry;
+import org.example.kb.ingest.connector.GitRepositoryConnector;
+import org.example.kb.ingest.connector.PublicWebConnector;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.FileSystemResource;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/**
+ * Validates that the shipped example source files bind into {@link KbProperties},
+ * parse into a {@link SourceConfig} and map to a registered connector. The Home
+ * Assistant example is additionally run against a local fixture repository so
+ * the include/exclude globs are exercised without network access and without
+ * touching {@code ./data/repos}.
+ */
+class ExampleSourcesTest {
+
+    private final SourceConfigCodec codec = new SourceConfigCodec(new ObjectMapper());
+
+    @Test
+    void homeAssistantExampleDeclaresTheExactGlobsAndResolvesItsConnector(@TempDir Path tempDir)
+            throws Exception {
+        KbProperties properties = bind("examples/home-assistant-docs.yml");
+
+        assertThat(properties.getSources()).hasSize(1);
+        KbProperties.SourceDefinition source = properties.getSources().get(0);
+        assertThat(source.getKind()).isEqualTo(SourceKind.GIT_REPO);
+        assertThat(source.getName()).isEqualTo("home-assistant-docs");
+        assertThat(source.getBaseUri())
+                .isEqualTo("https://github.com/home-assistant/home-assistant.io.git");
+        assertThat(source.getLicenseTag()).isEqualTo("CC-BY-NC-SA-4.0");
+
+        SourceConfig config = codec.parse(source.getConfigJson());
+        assertThat(config.ref()).isEqualTo("current");
+        assertThat(config.subdir()).isEqualTo("source");
+        assertThat(config.product()).isEqualTo("home-assistant");
+        assertThat(config.version()).isEqualTo("current");
+        assertThat(config.lang()).isEqualTo("en");
+        assertThat(config.shallow()).isTrue();
+        assertThat(config.includeGlobs()).containsExactly(
+                "source/*.markdown",
+                "source/**/*.markdown",
+                "source/*.md",
+                "source/**/*.md");
+        assertThat(config.excludeGlobs()).containsExactly(
+                "source/_posts/**",
+                "source/changelogs/**",
+                "source/_includes/**",
+                "source/_data/**",
+                "source/_layouts/**",
+                "source/_templates/**",
+                "source/_integrations/_integration_docs_template.markdown");
+
+        assertThat(registry(tempDir).connectorFor(source.getKind()))
+                .isInstanceOf(GitRepositoryConnector.class);
+    }
+
+    @Test
+    void publicWebExampleResolvesItsConnector(@TempDir Path tempDir) throws Exception {
+        KbProperties properties = bind("examples/public-web.yml");
+
+        assertThat(properties.getSources()).hasSize(1);
+        KbProperties.SourceDefinition source = properties.getSources().get(0);
+        assertThat(source.getKind()).isEqualTo(SourceKind.PUBLIC_WEB);
+
+        SourceConfig config = codec.parse(source.getConfigJson());
+        assertThat(config.sitemap()).isNotBlank();
+        assertThat(registry(tempDir).connectorFor(source.getKind()))
+                .isInstanceOf(PublicWebConnector.class);
+    }
+
+    @Test
+    void homeAssistantGlobsDiscoverOnlyTheIncludedMarkdownFiles(@TempDir Path tempDir)
+            throws Exception {
+        KbProperties properties = bind("examples/home-assistant-docs.yml");
+        String configJson = properties.getSources().get(0).getConfigJson();
+
+        Path remote = tempDir.resolve("home-assistant.io");
+        Files.createDirectories(remote.resolve("source/_integrations"));
+        Files.createDirectories(remote.resolve("source/_posts"));
+        Files.createDirectories(remote.resolve("source/_includes"));
+        Files.writeString(remote.resolve("source/_integrations/x.markdown"),
+                "# Integration\n\nText.\n");
+        Files.writeString(remote.resolve("source/_integrations/_integration_docs_template.markdown"),
+                "# Template\n\nPlaceholder.\n");
+        Files.writeString(remote.resolve("source/index.markdown"), "# Index\n\nText.\n");
+        Files.writeString(remote.resolve("source/_posts/y.markdown"), "# Post\n\nText.\n");
+        Files.writeString(remote.resolve("source/_includes/z.html"),
+                "<html><body>Include</body></html>");
+        commit(remote, "current");
+
+        KbProperties home = new KbProperties();
+        home.setHome(tempDir.resolve("home").toString());
+        GitRepositoryConnector connector = new GitRepositoryConnector(home, codec);
+        SourceRecord source = new SourceRecord(1L, SourceKind.GIT_REPO, "home-assistant-docs",
+                remote.toUri().toString(), "CC-BY-NC-SA-4.0", configJson, true, null);
+
+        List<String> externalIds = connector.discover(source).candidates().stream()
+                .map(IngestCandidate::externalId)
+                .toList();
+
+        assertThat(externalIds).containsExactly(
+                "source/_integrations/x.markdown",
+                "source/index.markdown");
+        assertThat(externalIds).noneMatch(id -> id.contains("_posts") || id.contains("_includes"));
+    }
+
+    private ConnectorRegistry registry(Path tempDir) throws IOException {
+        KbProperties home = new KbProperties();
+        home.setHome(tempDir.resolve("home").toString());
+        return new ConnectorRegistry(List.of(
+                new GitRepositoryConnector(home, codec),
+                new PublicWebConnector(codec)));
+    }
+
+    private static KbProperties bind(String example) throws IOException {
+        YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
+        List<PropertySource<?>> sources = loader.load(example,
+                new FileSystemResource(Path.of(example)));
+        StandardEnvironment environment = new StandardEnvironment();
+        sources.forEach(environment.getPropertySources()::addFirst);
+        return Binder.get(environment).bind("kb", KbProperties.class).get();
+    }
+
+    private static void commit(Path repository, String branch) throws Exception {
+        try (Git git = Git.init()
+                .setDirectory(repository.toFile())
+                .setInitialBranch(branch)
+                .call()) {
+            git.add().addFilepattern(".").call();
+            git.commit()
+                    .setMessage("fixture")
+                    .setAuthor("Test", "test@example.com")
+                    .setCommitter("Test", "test@example.com")
+                    .call();
+        }
+    }
+}

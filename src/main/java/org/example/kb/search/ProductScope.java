@@ -42,7 +42,9 @@ public final class ProductScope {
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)),
             new ProductPattern("cobol", word("cobol")),
             new ProductPattern("db2", word("db2")),
-            new ProductPattern("zos", word("z/?os|jcl|racf")));
+            new ProductPattern("zos", word("z/?os|jcl|racf")),
+            new ProductPattern("home-assistant",
+                    word("home[\\s-]+assistant|homeassistant|hass\\.io|hassio")));
 
     private ProductScope() {
     }

@@ -1,0 +1,27 @@
+# Public documentation site indexed through its sitemap (kind: PUBLIC_WEB).
+# Replace baseUri/sitemap with the real site; the placeholders below never call
+# the network during tests.
+#
+# The sitemap must list the HTML and PDF URLs to ingest (a sitemap index is
+# supported). URLs are matched path-relative without the leading slash:
+# `integrations/**` matches `/integrations/mqtt/`, `docs/*` matches one path
+# segment below `docs/`. Include/exclude globs also remove URLs from
+# allExternalIds, so narrowing them deletes previously ingested documents on
+# the next complete run.
+#
+# Keep requestDelayMs polite (default 1000 ms) and put a real contact address
+# in the User-Agent.
+#
+# License: UNKNOWN is a placeholder for a public documentation site; replace
+# it with the site's actual license before ingesting real content.
+#
+# Run: --kb.mode=batch --kb.source=public-docs
+kb:
+  embedding:
+    enabled: true
+  sources:
+    - kind: PUBLIC_WEB
+      name: public-docs
+      baseUri: https://docs.example.com
+      licenseTag: UNKNOWN
+      configJson: '{"sitemap":"https://docs.example.com/sitemap.xml","product":"public-docs","version":"current","lang":"en","includeGlobs":["docs/**","guides/**"],"excludeGlobs":["docs/archive/**"],"requestDelayMs":1000,"userAgent":"kb-ingest/1.0 (contact: docs-ops@example.com)"}'

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-10
 supersedes: []
 ---
 
@@ -23,6 +23,8 @@ Archivieren in die Referenzdocs, offene Reste in den Backlog von
 | [plans/2026-11-02-usability-ascii-structure.md](plans/2026-11-02-usability-ascii-structure.md) | AsciiDoc-Quellzeilen, vorgerenderte Chunk-Präsentation, Bild-Assets und Quelltext-Viewer umgesetzt; Schema v5 |
 | [plans/2026-11-02-ibm-pdf-structure.md](plans/2026-11-02-ibm-pdf-structure.md) | Strukturierte PDF-Chunk-Präsentation für IBM-Handbücher; Grafiken bleiben im PDF-Viewer |
 | [plans/2026-11-03-jpx-jpeg2000.md](plans/2026-11-03-jpx-jpeg2000.md) | JPX-Decoding, Schema v7-Diagrammtexte und korrekte Chunk-Zuordnung; 0 JPX-Errors |
+| [plans/2026-11-09-source-onboarding-home-assistant.md](plans/2026-11-09-source-onboarding-home-assistant.md) ([Wellenplan](plans/2026-11-09-source-onboarding-home-assistant.waves.md)) | PUBLIC_WEB, Mehrfach-Globs und Markdown-Härtung umgesetzt; HA-Quelle dokumentiert und per Preflight belegt |
+| [plans/2026-11-10-backlog-hardening.md](plans/2026-11-10-backlog-hardening.md) ([Wellenplan](plans/2026-11-10-backlog-hardening.waves.md)) | Quellennamen eindeutig, Confluence-/Redaktionsgrenzen, Markdown-Kanten und HA-Baseline umgesetzt |
 
 ## Reviews
 
@@ -40,3 +42,5 @@ Archivieren in die Referenzdocs, offene Reste in den Backlog von
 |---|---|
 | [reports/2026-10-29-mcp-audit.md](reports/2026-10-29-mcp-audit.md) | 12 Audit-Behauptungen geprüft: 6 halten, 4 falsch, 2 fehldiagnostiziert |
 | [reports/2026-10-25-quality-report.md](reports/2026-10-25-quality-report.md) | Gold-Hygiene und Duplikate auf dem alten Index (27 617 Chunks), historischer Vorher-Stand |
+| [reports/2026-11-09-source-onboarding-home-assistant.md](reports/2026-11-09-source-onboarding-home-assistant.md) | Umsetzung, Testzahlen, HA-Preflight, Eval-Gate und offene Punkte |
+| [reports/2026-11-10-backlog-hardening.md](reports/2026-11-10-backlog-hardening.md) | Härtung belegt: 1 630 Tests grün, HA-Voll-Ingest, erste HA-Baseline (Recall 0,571/MRR 0,403) |

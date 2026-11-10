@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-06
+updated: 2026-11-10
 supersedes: []
 ---
 
@@ -374,7 +374,7 @@ ist im strict-Pfad IDF-gewichtet (`confidence_basis=idf_coverage`),
 `kb_search` und die UI unterstützen:
 
 - `product`: `db2-luw`, `db2-zos`, `db2` (Alias für beide), `cics`, `cobol`, `zos`,
-  `spring-boot`, `spring-batch`, `internal`, …
+  `spring-boot`, `spring-batch`, `home-assistant`, `internal`, …
 - `lang`: `en`, `de`
 - `license_tag`: z. B. `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`
 - `top_k`: 1–20 (MCP-Default 8)
@@ -392,7 +392,8 @@ mit `product='db2'` gespeichert sind, gelten für beide Plattformen.
 
 Die Web-UI bietet `product`, `lang` und `license_tag` als Dropdowns an. Die Werte kommen
 aus den `ACTIVE`-Dokumenten (`SELECT DISTINCT`), ergänzt um bekannte Produkte
-(`db2-luw`, `db2-zos`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`, `internal`)
+(`db2-luw`, `db2-zos`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`,
+`home-assistant`, `internal`)
 und Sprachen (`en`, `de`), damit die Filter auch bei lückenhafter Metadatenlage
 vollständig sind. `db2` erscheint bewusst nicht im Dropdown; es ist nur ein Alias.
 Das Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zurück.
@@ -401,8 +402,9 @@ Bei bekanntem Produkt immer `product` setzen: Es aktiviert die produktspezifisch
 Anker und den Doc-Cap.
 
 **Auto-Scope (Default an).** Bei leerem `product` setzt der Suchpfad das Produkt, das die
-Frage eindeutig nennt (Db2, CICS, COBOL, z/OS, Spring Boot, Spring Batch), noch vor der
-Glossar-Expansion. Nennt die Frage mehrere Produkte oder keins, bleibt der Filter leer; es
+Frage eindeutig nennt (Db2, CICS, COBOL, z/OS, Spring Boot, Spring Batch, Home Assistant),
+noch vor der Glossar-Expansion. Nennt die Frage mehrere Produkte oder keins, bleibt der
+Filter leer; es
 wird nicht geraten. `KB_SEARCH_AUTO_SCOPE=false` stellt das alte ungefilterte Verhalten
 her; `query_log.product` zeigt das effektive Produkt.
 
@@ -548,6 +550,36 @@ Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,854**, p95 **152 ms*
 Mit Cross-Encoder-Rerank (`kb.rerank.enabled=true`, Top-10): MRR **0,938**, p95 **778 ms**.
 Der Default nutzt den Reranker nur für `spring-batch` und nur auf dem Top-N
 (`top-n=5`, p95 284 ms); die Top-10-Messung ist der Voll-Rerank-Vergleich.
+
+Dazu kommt das Set
+[`questions-home-assistant.yaml`](../src/test/resources/eval/questions-home-assistant.yaml)
+(14 Fragen zu Integrationen, Docs, Dashboards, Templates und Actions). Die Gold-Pfade sind
+bestätigt: Alle 14 `external_id`s wurden am 2026-11-09 gegen
+`git ls-tree -r --name-only HEAD -- source` des echten
+`home-assistant/home-assistant.io`-Checkouts (Branch `current`) geprüft, 14/14 sind
+vorhanden. Die Admin-Whitelist (`AdminEvalService`) führt `questions-home-assistant.yaml`
+als gebündeltes Eval-Set.
+
+**Erste HA-Baseline** (2026-11-10, hybrid, Top-10, Branch `current`, Commit
+`f7e0841f1ce2c7139a29abc4bf681d5a9bddd04e`, Korpus 25 462 Chunks / 3 608 Dokumente):
+Recall@10 **0,571**, strict Recall@10 **0,571**, MRR@10 **0,403**, strict MRR@10
+**0,403**, p50 **70 ms**, p95 **132 ms**; `section_rate` 0,571, `doc_term_rate` 0,357,
+`termMatched` 3/3, `citationResolvable` 8, 14/14 Fragen gültig aufgelöst. Der
+Cross-Encoder ist für `home-assistant` **nicht** aktiv (`kb.rerank.products` führt nur
+`spring-batch`); die Werte sind ohne Rerank gemessen. Wegen des eigenen
+`corpus_fingerprint` (`25462:3608:7216:8333d284edb82d74c8b96412c11c2dc044c3d6a7467f5f9f36208470f958186a`)
+sind sie **nicht** mit den IBM-/Spring-Korpora vergleichbar:
+
+```bash
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/home-assistant-docs.yml \
+  --kb.mode=eval \
+  --kb.eval.file=src/test/resources/eval/questions-home-assistant.yaml \
+  --kb.eval.mode=hybrid
+```
+
+Nach einer Änderung am Markdown-Parser zuerst `--kb.full-rescan=true` laufen lassen
+([SOURCES.md](SOURCES.md#home-assistant)); `rebuild-index` parst nicht neu.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \

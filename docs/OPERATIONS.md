@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-07
+updated: 2026-11-10
 supersedes: []
 ---
 
@@ -456,13 +456,41 @@ leerer Dokumenttabelle wird das Löschen verweigert. `query-log-days=0` deaktivi
 Retention. Nach dem Löschen beschreiben `kb_stats` und die Online-Perzentile nur noch das
 aufbewahrte Fenster. Details und Flags: [USAGE.md](USAGE.md#retention-und-garbage-collection).
 
+## Quellen-Name bereinigen
+
+`source.name` ist der öffentliche Schlüssel für `--kb.source`, Admin-Jobs und MCP; Namen
+müssen deshalb global eindeutig sein. Die DB-Constraint bleibt `(kind,name)`. Ein
+Altbestand mit zwei Zeilen gleichen Namens wird nicht mehr stillschweigend ausgewählt:
+`findByName` meldet den mehrdeutigen Zustand mit einem Verweis hierher.
+
+1. Alle Modi auf dem betroffenen `KB_HOME` stoppen (`serve`, `batch`, `rebuild-index`, …).
+2. Backup erstellen, siehe [Backup](#backup).
+3. Betroffene Zeilen mit Derby-`ij` gegen `$KB_HOME/derby/kb` prüfen und eine Zeile
+   umbenennen:
+
+   ```bash
+   ij
+   ij> connect 'jdbc:derby:/pfad/zu/data/derby/kb';
+   ij> SELECT id, kind, name FROM source WHERE name = 'docs';
+   ij> UPDATE source SET name = 'docs-html' WHERE id = 42;
+   ij> exit;
+   ```
+
+4. `serve` bzw. den nächsten Modus neu starten.
+
+Danach ist der Name wieder eindeutig. Die Umbenennung ändert den öffentlichen Schlüssel:
+Skripte, Zeitpläne und Jobs, die den alten Namen verwenden, müssen angepasst werden. Für
+H2 gilt dasselbe Vorgehen über die H2-Konsole; die Anwendung prüft die Eindeutigkeit
+unabhängig vom Backend.
+
 ## Schema-Upgrade
 
-`schema_version` steht auf **7**. Die Migrationen v1→v7 laufen beim Start automatisch,
-additiv und idempotent: Sie ergänzen `chunk.page_from`/`page_to`, `admin_job`,
+`schema_version` steht auf **8**. Bei jedem Start laufen additive, idempotente
+`ensure*`-Schritte: Sie ergänzen fehlende Tabellen und Spalten (`admin_job`,
 `skipped_item`, die `query_log`-Answerability-Spalten, `chunk.source_line_*`/
 `presentation`, `document_asset` inklusive `description` für Diagrammtexte und
-`metric_snapshot` und füllen Seitenbereiche nach.
+`metric_snapshot`); fehlende Seitenbereiche (`chunk.page_from`/`page_to`) werden
+nachgefüllt. `schema_version` zeichnet danach **8** auf.
 Ein allgemeines Migrationswerkzeug für künftige
 Versionen fehlt weiterhin; `DatabaseBootstrap` bricht **fail-fast** ab, wenn die gespeicherte
 Version neuer als das Binary ist.
@@ -473,7 +501,7 @@ Version neuer als das Binary ist.
    die erwartete/gefundene Version.
 4. Bei Fehlschlag: altes Jar und Backup zurückrollen; keine manuellen Schemaänderungen.
 5. Nach erfolgreichem Start: `rebuild-index`, falls sich Parser, Chunker oder
-   Embedding-Dimension geändert haben. Für die Chunk-Seitenfelder aus v2 genügt
+   Embedding-Dimension geändert haben. Für bereits vorhandene Chunk-Seitenfelder genügt
    `rebuild-index` (kein Re-Ingest, kein Re-Embedding).
 
 ## Einzelinstanz und Diagnose

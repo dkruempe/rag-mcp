@@ -24,6 +24,7 @@ import org.example.kb.ingest.connector.SourceConnector;
 import org.example.kb.ingest.diagram.PdfDiagramExtractor;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
+import org.example.kb.ingest.parse.EmptyDocumentException;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
 import org.example.kb.ingest.present.PdfChunkPresentationRenderer;
@@ -134,7 +135,30 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
 
         SourceConfig config = configCodec.parse(source.configJson());
         DocumentParser parser = parsers.forDocument(raw, candidate);
-        NormDoc normDoc = parser.parse(raw, candidate, config);
+        NormDoc normDoc;
+        try {
+            normDoc = parser.parse(raw, candidate, config);
+        } catch (EmptyDocumentException e) {
+            // Valid stub page (for example front matter plus only Liquid
+            // includes). Store the new hash with zero sections/chunks so the
+            // writer deletes stale chunks from an earlier version and a later
+            // run takes the unchanged fast path instead of re-parsing.
+            log.debug("Document {} has no indexable content; clearing its chunks: {}",
+                    document.id(), e.getMessage());
+            NormDoc emptyDoc = new NormDoc(
+                    document.externalId(),
+                    document.uri(),
+                    document.title(),
+                    document.product(),
+                    document.productVersion(),
+                    document.lang(),
+                    null,
+                    raw.mime(),
+                    List.of());
+            String rawPath = blobs.store(raw.content(), contentHash);
+            return new ChangedDocument(document, contentHash, raw.mime(), rawPath, raw.etag(),
+                    raw.lastModified(), emptyDoc, List.of(), List.of());
+        }
         List<ChunkDraft> chunks = chunker.chunk(normDoc);
         if (chunks.isEmpty()) {
             throw new MalformedDocumentException("Document " + document.id() + " produced no chunks");

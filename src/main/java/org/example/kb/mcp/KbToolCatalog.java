@@ -39,6 +39,7 @@ import org.example.kb.search.ZeroHitDiagnosis;
 import org.example.kb.store.DocumentRepository;
 import org.example.kb.store.QueryLogRepository;
 import org.example.kb.store.SourceRepository;
+import org.example.kb.util.UrlRedaction;
 import org.springframework.stereotype.Component;
 
 import io.modelcontextprotocol.common.McpTransportContext;
@@ -257,7 +258,7 @@ public class KbToolCatalog {
                         best-effort glossary and ranks measurably worse (MRR 0.68 vs 0.86). Translate
                         the question before calling this tool, not after a bad result.
                         Set product when the question names a product (db2, cics, cobol, zos,
-                        spring-boot, spring-batch): scoped search is markedly more precise. mode=auto
+                        spring-boot, spring-batch, home-assistant): scoped search is markedly more precise. mode=auto
                         (the default) uses keyword for exact identifiers, error codes and command
                         names and hybrid for natural-language questions. Lookup-shaped table
                         questions ("What is X?", "Which value ...?") stay hybrid so the structural
@@ -1784,7 +1785,7 @@ public class KbToolCatalog {
         map.put("id", source.id());
         map.put("name", source.name());
         map.put("kind", source.kind().name());
-        putIfPresent(map, "base_uri", source.baseUri());
+        putIfPresent(map, "base_uri", UrlRedaction.safe(source.baseUri()));
         map.put("license_tag", source.licenseTag());
         map.put("enabled", source.enabled());
         map.put("documents", source.documentCount());

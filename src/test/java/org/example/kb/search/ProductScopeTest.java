@@ -50,4 +50,24 @@ class ProductScopeTest {
     void doesNotMatchProductNamesInsideOtherWords() {
         assertThat(ProductScope.detectProducts("mydb2thing")).isEmpty();
     }
+
+    @Test
+    void recognizesHomeAssistantSpellings() {
+        assertThat(ProductScope.detectProducts("Home Assistant MQTT discovery"))
+                .containsExactly("home-assistant");
+        assertThat(ProductScope.detectProducts("home-assistant automation setup"))
+                .containsExactly("home-assistant");
+        assertThat(ProductScope.detectProducts("Hass.io add-on repository"))
+                .containsExactly("home-assistant");
+        assertThat(ProductScope.detectProducts("Hassio dashboard card"))
+                .containsExactly("home-assistant");
+    }
+
+    @Test
+    void doesNotScopeUnrelatedWordsToHomeAssistant() {
+        // German "Hass" and the English "hash" are not the product, and the
+        // bare "hass" alias would wrongly auto-scope such queries.
+        assertThat(ProductScope.detectProducts("Hass auf Fehler")).isEmpty();
+        assertThat(ProductScope.detectProducts("hash the password")).isEmpty();
+    }
 }

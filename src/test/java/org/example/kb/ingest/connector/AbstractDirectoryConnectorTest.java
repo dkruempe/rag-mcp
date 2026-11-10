@@ -76,6 +76,65 @@ class AbstractDirectoryConnectorTest {
     }
 
     @Test
+    void appliesIncludeAndExcludeGlobListsToFileNames() throws Exception {
+        Path docs = Files.createDirectories(tempDir.resolve("glob-dir"));
+        Files.createDirectories(docs.resolve("nested"));
+        Files.writeString(docs.resolve("page.html"), "<html><body>Page</body></html>");
+        Files.writeString(docs.resolve("guide.htm"), "<html><body>Guide</body></html>");
+        Files.writeString(docs.resolve("draft.html"), "<html><body>Draft</body></html>");
+        Files.writeString(docs.resolve("nested/deep.html"), "<html><body>Deep</body></html>");
+
+        SourceRecord source = source(SourceKind.HTML_DIR, docs,
+                "{\"includeGlobs\":[\"page.*\",\"*.htm\"],\"excludeGlobs\":[\"draft.*\"]}");
+
+        List<IngestCandidate> candidates = new HtmlDirectoryConnector(configCodec)
+                .discover(source).candidates();
+
+        // Directory globs stay filename-only: no glob can reach into "nested/".
+        assertThat(candidates).extracting(IngestCandidate::externalId)
+                .containsExactly("guide.htm", "page.html");
+    }
+
+    @Test
+    void explicitFilterThatSelectsNothingReturnsPartialWithoutIdSweep() throws Exception {
+        Path docs = Files.createDirectories(tempDir.resolve("empty-filter"));
+        Files.writeString(docs.resolve("page.html"), "<html><body>Page</body></html>");
+
+        SourceRecord source = source(SourceKind.HTML_DIR, docs, "{\"excludeGlobs\":[\"*.html\"]}");
+
+        Discovery discovery = new HtmlDirectoryConnector(configCodec).discover(source);
+
+        assertThat(discovery.candidates()).isEmpty();
+        assertThat(discovery.complete()).isFalse();
+        assertThat(discovery.allExternalIds()).isNull();
+    }
+
+    @Test
+    void emptyDirectoryWithDefaultFiltersIsACompleteEmptyDiscovery() throws Exception {
+        Path docs = Files.createDirectories(tempDir.resolve("empty-default"));
+
+        SourceRecord source = source(SourceKind.HTML_DIR, docs, "{}");
+
+        Discovery discovery = new HtmlDirectoryConnector(configCodec).discover(source);
+
+        assertThat(discovery.candidates()).isEmpty();
+        assertThat(discovery.complete()).isTrue();
+        assertThat(discovery.allExternalIds()).isEmpty();
+    }
+
+    @Test
+    void invalidGlobIsAConnectorError() throws Exception {
+        Path docs = Files.createDirectories(tempDir.resolve("bad-glob"));
+        Files.writeString(docs.resolve("page.html"), "<html><body>Page</body></html>");
+
+        SourceRecord source = source(SourceKind.HTML_DIR, docs, "{\"includeGlobs\":[\"[\"]}");
+
+        assertThatThrownBy(() -> new HtmlDirectoryConnector(configCodec).discover(source))
+                .isInstanceOf(ConnectorException.class)
+                .hasMessageContaining("invalid glob '['");
+    }
+
+    @Test
     void fetchRejectsCandidatesOutsideTheSourceRoot() throws Exception {
         Path docs = Files.createDirectories(tempDir.resolve("safe"));
         Files.writeString(docs.resolve("page.html"), "<html><body>Safe</body></html>");

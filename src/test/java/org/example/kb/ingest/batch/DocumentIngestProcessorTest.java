@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -47,6 +48,7 @@ import org.example.kb.ingest.diagram.DiagramPdfFixture;
 import org.example.kb.ingest.diagram.PdfDiagramExtractor;
 import org.example.kb.ingest.fetch.BlobStore;
 import org.example.kb.ingest.parse.DocumentParser;
+import org.example.kb.ingest.parse.MarkdownParser;
 import org.example.kb.ingest.parse.ParserRegistry;
 import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
 import org.example.kb.ingest.present.PdfImageExtractor;
@@ -91,6 +93,73 @@ class DocumentIngestProcessorTest {
 
         assertThat(outcome).isInstanceOf(UnchangedDocument.class);
         verifyNoInteractions(parsers);
+    }
+
+    @Test
+    void stubMarkdownWithoutContentIsChangedWithZeroChunks() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        String stub = """
+                ---
+                description: Stub integration
+                ---
+
+                {% include integrations/config_flow.md %}
+                """;
+        connector.result = new RawDocument(stub.getBytes(), "text/markdown", "file:///a.md",
+                null, null, null);
+        when(blobs.store(any(), any())).thenReturn("raw/stub");
+        DocumentIngestProcessor processor = markdownProcessor(connector);
+
+        IngestOutcome outcome = processor.process(document("oldhash"));
+
+        assertThat(outcome).isInstanceOf(ChangedDocument.class);
+        ChangedDocument changed = (ChangedDocument) outcome;
+        assertThat(changed.chunks()).isEmpty();
+        assertThat(changed.normDoc().sections()).isEmpty();
+        assertThat(changed.contentHash())
+                .isEqualTo(Hashes.sha256Hex(stub.getBytes()));
+        verify(blobs).store(any(), any());
+    }
+
+    @Test
+    void firstTimeBlankMarkdownDocumentStoresTheHashWithZeroChunks() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        connector.result = new RawDocument("".getBytes(), "text/markdown", "file:///a.md",
+                null, null, null);
+        when(blobs.store(any(), any())).thenReturn("raw/empty");
+        DocumentIngestProcessor processor = markdownProcessor(connector);
+
+        IngestOutcome outcome = processor.process(document(null));
+
+        assertThat(outcome).isInstanceOf(ChangedDocument.class);
+        ChangedDocument changed = (ChangedDocument) outcome;
+        assertThat(changed.chunks()).isEmpty();
+        assertThat(changed.contentHash()).isEqualTo(Hashes.sha256Hex("".getBytes()));
+    }
+
+    @Test
+    void stubMarkdownWithFrontMatterTitleIsIngestedAsTitleOnlyChunk() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        String stub = """
+                ---
+                title: Demo Integration
+                ---
+
+                {% include integrations/config_flow.md %}
+                """;
+        connector.result = new RawDocument(stub.getBytes(), "text/markdown", "file:///a.md",
+                null, null, null);
+        DocumentIngestProcessor processor = markdownProcessor(connector);
+
+        IngestOutcome outcome = processor.process(document("oldhash"));
+
+        assertThat(outcome).isInstanceOf(ChangedDocument.class);
+        ChangedDocument changed = (ChangedDocument) outcome;
+        assertThat(changed.chunks()).singleElement().satisfies(chunk -> {
+            assertThat(chunk.text()).isEqualTo("Demo Integration");
+            assertThat(chunk.sectionOrdinal()).isZero();
+        });
+        verify(blobs).store(any(), any());
     }
 
     @Test
@@ -329,6 +398,15 @@ class DocumentIngestProcessorTest {
         ConnectorRegistry connectors = new ConnectorRegistry(List.of(connector));
         return new DocumentIngestProcessor(sources, documents, connectors, parsers,
                 new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()));
+    }
+
+    private DocumentIngestProcessor markdownProcessor(SourceConnector connector) {
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        ConnectorRegistry connectors = new ConnectorRegistry(List.of(connector));
+        return new DocumentIngestProcessor(sources, documents, connectors,
+                new ParserRegistry(List.of(new MarkdownParser())), new StructureAwareChunker(null),
+                blobs, new SourceConfigCodec(new ObjectMapper()));
     }
 
     private static NormDoc normDoc() {

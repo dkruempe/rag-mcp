@@ -4,11 +4,14 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.domain.SourceSummary;
 import org.example.kb.store.SourceRepository;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -73,7 +76,32 @@ public class JdbcSourceRepository implements SourceRepository {
 
     @Override
     public Optional<SourceRecord> findByName(String name) {
-        return jdbc.sql("SELECT * FROM source WHERE name = :name")
+        try {
+            return jdbc.sql("SELECT * FROM source WHERE name = :name")
+                    .param("name", name)
+                    .query(SOURCE_MAPPER)
+                    .optional();
+        } catch (DataAccessException e) {
+            IncorrectResultSizeDataAccessException ambiguous = findIncorrectResultSize(e);
+            if (ambiguous == null) {
+                throw e;
+            }
+            throw new IllegalStateException(duplicateNameMessage(name), ambiguous);
+        }
+    }
+
+    @Override
+    public List<SourceRecord> findAllByName(String name) {
+        return jdbc.sql("SELECT * FROM source WHERE name = :name ORDER BY id")
+                .param("name", name)
+                .query(SOURCE_MAPPER)
+                .list();
+    }
+
+    @Override
+    public Optional<SourceRecord> findByKindAndName(SourceKind kind, String name) {
+        return jdbc.sql("SELECT * FROM source WHERE kind = :kind AND name = :name")
+                .param("kind", kind.name())
                 .param("name", name)
                 .query(SOURCE_MAPPER)
                 .optional();
@@ -81,11 +109,7 @@ public class JdbcSourceRepository implements SourceRepository {
 
     @Override
     public long upsert(SourceRecord source) {
-        Optional<SourceRecord> existing = jdbc.sql("SELECT * FROM source WHERE kind = :kind AND name = :name")
-                .param("kind", source.kind().name())
-                .param("name", source.name())
-                .query(SOURCE_MAPPER)
-                .optional();
+        Optional<SourceRecord> existing = findByKindAndName(source.kind(), source.name());
         if (existing.isPresent()) {
             jdbc.sql("""
                     UPDATE source
@@ -100,6 +124,16 @@ public class JdbcSourceRepository implements SourceRepository {
                     .param("id", existing.get().id())
                     .update();
             return existing.get().id();
+        }
+        List<SourceRecord> sameName = findAllByName(source.name());
+        if (!sameName.isEmpty()) {
+            String kinds = sameName.stream()
+                    .map(row -> row.kind().name())
+                    .distinct()
+                    .sorted()
+                    .collect(Collectors.joining(", "));
+            throw new IllegalArgumentException(
+                    "Source name '" + source.name() + "' is already used by kind " + kinds);
         }
         jdbc.sql("""
                 INSERT INTO source (kind, name, base_uri, license_tag, config_json, enabled, last_sync_at)
@@ -132,5 +166,26 @@ public class JdbcSourceRepository implements SourceRepository {
     public long count() {
         Long count = jdbc.sql("SELECT COUNT(*) FROM source").query(Long.class).single();
         return count == null ? 0 : count;
+    }
+
+    private String duplicateNameMessage(String name) {
+        List<Long> ids = jdbc.sql("SELECT id FROM source WHERE name = :name ORDER BY id")
+                .param("name", name)
+                .query(Long.class)
+                .list();
+        String idList = ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
+        return "Source name '" + name + "' is not unique (ids " + idList
+                + "); see docs/OPERATIONS.md#quellen-name-bereinigen";
+    }
+
+    private static IncorrectResultSizeDataAccessException findIncorrectResultSize(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof IncorrectResultSizeDataAccessException incorrect) {
+                return incorrect;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 }

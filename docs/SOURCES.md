@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-01
+updated: 2026-11-10
 supersedes: []
 ---
 
@@ -17,10 +17,22 @@ supersedes: []
 | PDF-Verzeichnis | `PDF_DIR` | lokales Dateisystem | Content-Hash | IBM-PDFs, interne Handbücher |
 | Confluence | `CONFLUENCE` | REST v1 | CQL/Conditional GET + ID-Sweep | interne Spaces, PAT/Basic |
 | IBM Docs | `IBM_DOCS` | Sitemap + HTML | `lastmod`/HTTP-Validatoren | öffentliche IBM-Doku, Bot-Regeln beachten |
+| Öffentliche Web-Doku | `PUBLIC_WEB` | Sitemap + HTML/PDF | `lastmod`/HTTP-Validatoren | öffentliche Doku-Sites, Bot-/Lizenzregeln beachten |
 
-Quellen werden unter `kb.sources[]` registriert. Eine Quelle ist eindeutig über
-`(kind, name)`. Derby ist zur Laufzeit die Wahrheit; YAML dient dem Bootstrap. Laufzeit-
-Änderungen an einer bestehenden Quelle werden beim nächsten Start **nicht** überschrieben.
+Quellen werden unter `kb.sources[]` registriert. **`name` ist global unique** und der
+Schlüssel für `--kb.source`, Admin-Jobs, MCP (`kb_list_sources`, `kb_stats`) und Eval; die
+Speicheridentität bleibt `(kind, name)`. Derby ist zur Laufzeit die Wahrheit; YAML dient dem
+Bootstrap. Laufzeit-Änderungen an einer bestehenden Quelle werden beim nächsten Start
+**nicht** überschrieben.
+
+- Ein YAML-Eintrag, dessen `name` schon mit einem **anderen** `kind` existiert, wird mit
+  WARN übersprungen („cannot be registered as … skipping application.yml entry“). Der
+  vorhandene Datensatz bleibt unverändert.
+- Die Admin-UI lehnt beim **Anlegen** jeden bereits vergebenen Namen ab, unabhängig vom
+  `kind`; `kind` und `name` einer bestehenden Quelle sind unveränderlich.
+- Altdaten mit doppeltem Namen lassen `findByName` mit „Source name '…' is not unique
+  (ids …)“ scheitern. Bereinigung:
+  [OPERATIONS.md § Quellen-Name bereinigen](OPERATIONS.md#quellen-name-bereinigen).
 
 ## Gemeinsame Felder
 
@@ -38,14 +50,24 @@ kb:
 
 | Feld | Pflicht | Bedeutung |
 |---|---|---|
-| `kind` | ja | `GIT_REPO`, `HTML_DIR`, `PDF_DIR`, `CONFLUENCE`, `IBM_DOCS` |
-| `name` | ja | stabiler Name, z. B. `ibm-db2`; wird von `--kb.source` verwendet |
+| `kind` | ja | `GIT_REPO`, `HTML_DIR`, `PDF_DIR`, `CONFLUENCE`, `IBM_DOCS`, `PUBLIC_WEB` |
+| `name` | ja | global unique, z. B. `ibm-db2`; Schlüssel für `--kb.source`, Admin-Jobs, MCP und Eval |
 | `baseUri` | ja | Verzeichnis, Repo-URL oder Confluence-Basis |
 | `licenseTag` | ja | `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`, … |
 | `enabled` | nein | Default `true`; deaktivierte Quellen werden nicht ingestiert |
 | `configJson` | nein | quellenspezifische Optionen (Produkt, Sprache, Auth-Referenz) |
 
 `configJson` enthält **keine Secrets**. Tokens kommen aus Environment/Systemproperties.
+
+### Anzeige von `baseUri`
+
+`baseUri` kann Userinfo, Tokens in der Query oder ein Fragment tragen (etwa bei
+Git-Remotes). Öffentliche Ansichten zeigen deshalb nur Schema, Host, Port und Pfad:
+
+- Dashboard (öffentlich) und die MCP-Tools `kb_list_sources`/`kb_stats` rendern
+  `base_uri` über `UrlRedaction.safe` — **ohne** Userinfo, Query und Fragment.
+- Die Admin-UI zeigt und speichert den vollständigen Wert; das Bearbeitungsformular darf
+  ihn nicht redigiert zurückschreiben.
 
 ## Git-Repository
 
@@ -63,8 +85,10 @@ kb:
 |---|---|---|
 | `ref` | `main` | Branch oder Tag |
 | `subdir` | `""` | Unterverzeichnis im Repo |
-| `includeGlob` | `*` | Glob gegen Dateiname; mit `/` gegen Repo-Pfad |
-| `excludeGlob` | `""` | Ausschluss-Glob |
+| `includeGlob` | `*` | Einzel-Glob (Fallback, solange `includeGlobs` leer ist) |
+| `excludeGlob` | `""` | Einzel-Ausschluss (Fallback) |
+| `includeGlobs` | `[]` | JSON-Array mehrerer Include-Globs; gewinnt über `includeGlob` |
+| `excludeGlobs` | `[]` | JSON-Array mehrerer Exclude-Globs; gewinnt über `excludeGlob` |
 | `shallow` | `true` | Shallow Clone/Fetch |
 | `update` | `true` | `false` = vorhandenen Checkout offline nutzen |
 
@@ -72,6 +96,18 @@ Der Checkout liegt unter `data/repos/<kind>-<name>`. Bei `update=true` werden ne
 übernommen; im Repo gelöschte Dateien werden als `DELETED` erkannt. Standardmäßig
 übersprungen: `partials`, `examples`, `attachments`, `assets`, `.git`, `node_modules`,
 `build`, `target`.
+
+**Glob-Semantik (Git):** Ein Glob mit `/` matcht den checkout-relativen Pfad **inklusive**
+`subdir`; ein Glob ohne `/` matcht nur den Dateinamen. `*` bedeutet daher „jede Datei“, auch
+verschachtelt. `includeGlobs`/`excludeGlobs` sind JSON-Arrays; die Singular-Felder bleiben
+rückwärtskompatibel und gelten nur, solange die Liste leer ist. `excludeGlobs` verkleinert
+den **Index**, nicht den Checkout.
+
+**Markdown:** Der Parser liest YAML-Front-Matter; `title` wird als H1 ergänzt, wenn der Body
+keine H1 enthält. Liquid-/Jekyll-Tags werden vorverarbeitet: Callouts, `details` und
+`configuration` werden zu Markdown bzw. einem fenced `yaml`-Block, `include` und unbekannte
+Tags entfernt. **Änderungen am Markdown-Parser ändern Chunk-Text und -Hashes:** bestehende
+Markdown-Quellen brauchen danach `--kb.full-rescan=true`; `rebuild-index` parst nicht neu.
 
 **Grenze:** Antora-Includes (`include-code::`, `partial$...`) werden nicht aufgelöst. Die
 Seitentexte werden vollständig indexiert, eingebundene Code-Snippets fehlen. Für präzise
@@ -93,8 +129,8 @@ Beispiel (Spring, geprüfte Tags in `examples/`):
 
 `ref` darf Branch **oder** Tag sein. Der Connector klont shallow direkt auf den Tag
 (leichtgewichtige und annotierte Tags) und aktualisiert vorhandene Checkouts per
-Fetch/Reset; ein verschobener Tag wird dabei überschrieben. `subdir`, `includeGlob` und
-`excludeGlob` bleiben unverändert.
+Fetch/Reset; ein verschobener Tag wird dabei überschrieben. `subdir`, `includeGlob(s)` und
+`excludeGlob(s)` bleiben unverändert.
 
 ### Neue Quelle / frische Installation
 
@@ -218,6 +254,8 @@ Regel nach der Sichtung:
 ```
 
 - `recursive` liest Unterverzeichnisse.
+- `includeGlobs`/`excludeGlobs` (JSON-Arrays) filtern mehrere Muster; gematcht wird nur der
+  **Dateiname**. Die Singular-Felder `includeGlob`/`excludeGlob` bleiben als Fallback.
 - PDF: PDFBox 3, `setSortByPosition(true)`; Outline/Bookmarks werden zum Heading-Pfad,
   sonst `Page N`. Scans mit < 100 Nicht-Whitespace-Zeichen/Seite werden ohne
   OCR übersprungen.
@@ -282,6 +320,7 @@ Der Host-Pfad `./documents/ibm/db2` erscheint im Container als
 | `incremental` | `true` | CQL `lastmodified` statt Vollscan |
 | `cql` | – | zusätzlicher Filter, wird mit `AND (...)` angehängt |
 | `pageSize` | `100` | API-Seitengröße (max. 1000) |
+| `userAgent` | `kb-ingest/1.0 (local knowledge base; contact: ops@example.org)` | `User-Agent` für alle Requests |
 
 Verhalten:
 
@@ -293,6 +332,13 @@ Verhalten:
 - **Auth:** Tokens nur aus Env/Systemproperty, nie in Derby oder Logs.
 - **Retry:** 429/5xx mit `Retry-After`/Backoff, maximal drei Versuche.
 - **Format:** Code-Makros → `<pre>`, Info-/Panel-Makros → Prosa, Seitenlinks → Text.
+- **HTTP-Grenzen:** Redirects werden manuell aufgelöst und nur **same-origin** verfolgt
+  (maximal fünf Hops). `http`↔`https` zählt als Cross-Origin und wird abgewiesen, mit dem
+  Hinweis, `baseUri` auf die HTTPS-URL zu setzen. Antwortkörper sind auf 64 MiB begrenzt,
+  `Retry-After` wird auf höchstens 10 s (mindestens 100 ms) gekappt, und jeder Request
+  trägt den konfigurierten `User-Agent`.
+- **Keine Secrets in Meldungen:** Skip-Gründe und Exceptions enthalten nur die redigierte
+  URL (ohne Userinfo, Query-String und Fragment) und nie den Antwortkörper.
 
 Öffentliche Testinstanz: Apache-CWiki, Space `HTTPD` (~206 Seiten), Beispiel
 `examples/confluence-public.yml`, `auth: none`. Kein Crawl; der Connector liest über die
@@ -329,16 +375,130 @@ KB_HOME=./data java -jar target/kb.jar \
 - Ohne `configJson.sitemap` wird bei passender `baseUri` eine Sitemap abgeleitet und geloggt.
 - IBM Documentation Offline/EULA-Import und Redbooks-Import sind nicht automatisiert; ein
   extrahiertes `HTML_DIR` funktioniert.
+- **Globs:** `includeGlob`/`includeGlobs` und `excludeGlob(s)` gelten jetzt auch für
+  `IBM_DOCS`-URL-Pfade (vorher ignoriert); gematcht wird der Pfad **ohne** führenden `/`,
+  etwa `docs/en/db2/11.5.x`. Ein bestehender IBM-Eintrag mit Pfad-Glob kann die Auswahl
+  dadurch verengen. Einträge, die nur wegen Origin/Scheme/Host verworfen werden, bleiben in
+  `allExternalIds` und werden beim ID-Sweep **nicht** gelöscht.
 
 Lizenz: IBM-Texte sind urheberrechtlich geschützt (`IBM_COPYRIGHT`), nur intern, keine
 Weitergabe, Takedown über `status=DELETED` + Reindex.
+
+## Öffentliche Web-Doku (`PUBLIC_WEB`)
+
+Sitemap-basierte HTML-/PDF-Doku ohne Git-Repository. `configJson.sitemap` ist **Pflicht**;
+ein Sitemap-Index oder ein Urlset wird akzeptiert, höchstens zwei Ebenen tief.
+
+```yaml
+- kind: PUBLIC_WEB
+  name: public-docs
+  baseUri: https://docs.example.com
+  licenseTag: COMPANY_INTERNAL
+  configJson: >-
+    {"sitemap":"https://docs.example.com/sitemap.xml",
+     "product":"public-docs","version":"current","lang":"en",
+     "includeGlobs":["docs/**","guides/**"],"excludeGlobs":["docs/archive/**"],
+     "requestDelayMs":1000,
+     "userAgent":"kb-ingest/1.0 (contact: docs-ops@example.com)"}
+```
+
+| Feld | Default | Bedeutung |
+|---|---|---|
+| `sitemap` | – | Sitemap-URL(s), Pflicht |
+| `includeGlobs`/`excludeGlobs` | `[]` | Glob-Listen gegen den URL-Pfad |
+| `incremental` | `true` | nutzt `lastmod` aus dem Sitemap (ab dem zweiten Lauf) |
+| `maxPages` | `0` | begrenzt nur den Fetch, nicht den ID-Sweep |
+| `requestDelayMs` | `1000` | Pause zwischen Requests |
+| `userAgent` | `kb-ingest/1.0 (local knowledge base; contact: ops@example.org)` | muss einen Kontakt nennen |
+| `mainSelector` | `main, article, [role=main], body` | HTML-Extraktion |
+| `product`/`version`/`lang` | – | Metadaten der Dokumente |
+
+- **Glob-Semantik:** gematcht wird der URL-Pfad **ohne** führenden `/` und ohne
+  abschließende `/`; `integrations/**` matcht also `integrations/mqtt/`. Ein Glob ohne `/`
+  matcht das letzte Pfadsegment. Query-Strings werden für den Glob-Vergleich ignoriert.
+- **Verzeichnis-URLs:** Ein Glob, der auf `/**` endet, matcht auch sein eigenes
+  Verzeichnis: `docs/**` matcht den Pfad `docs` (also `.../docs/`). Es gibt **keine**
+  synthetische `<pfad>/index`-Variante. Ein blankes `index` bleibt segmentgebunden und
+  matcht keine Verzeichnis-URL. `docs/**` deckt damit `.../docs/` und `.../docs/mqtt/` ab.
+- **MIME:** `.pdf` → PDF, `.html`/`.htm`/endungslos (auch URLs, die auf `/` enden) → HTML;
+  andere Endungen werden übersprungen, damit JSON/XML nie im HTML-Parser landet.
+- **Löschungen:** Die Globs filtern Kandidaten **und** `allExternalIds`. Wird die Auswahl
+  später verengt, fallen zuvor ingestierte URLs aus der ID-Menge und werden beim nächsten
+  Lauf mit ID-Sweep (vollständig oder partiell) `DELETED`.
+- **Fetch-Sicherheitsgrenzen:** Nur URLs auf dem Origin der konfigurierten Sitemap bzw.
+  `baseUri` werden geladen; Scheme, Host (case-insensitiv, `www.`-unabhängig) und
+  effektiver Port werden vor dem Vergleich normalisiert. Cross-Origin-`<loc>`-Einträge
+  werden mit WARN übersprungen, ihre External ID bleibt aber in der Löschmenge, damit ein
+  bereits ingestiertes Dokument erhalten bleibt. Eine Cross-Origin-Kind-Sitemap wird
+  ebenfalls mit WARN übersprungen, ist aber ein **unvollständiger Walk**: das Ergebnis ist
+  partiell ohne ID-Sweep, weil eine nie gelesene Sitemap verschwundene Seiten enthalten
+  könnte. Redirects werden manuell aufgelöst und nur **same-origin** verfolgt (maximal
+  fünf Hops), ein cross-origin-Ziel bricht den Request ab. Andere Schemes als `http`/`https`
+  werden abgelehnt; literale private/loopback/link-local/site-local, Multicast- und
+  IPv6-Unique-Local-Hosts werden verweigert, außer der Operator hat genau diesen Origin
+  konfiguriert (lokale Spiegel, Tests).
+- **Abgebrochene Sitemap-Walks:** Mehr als 100 Sitemaps, mehr als zwei Ebenen oder eine
+  verworfene Cross-Origin-Kind-Sitemap brechen den Walk mit WARN ab. Das Ergebnis ist eine
+  **partielle** Discovery ohne ID-Sweep, es wird also nichts gelöscht; das gilt für
+  `PUBLIC_WEB` und `IBM_DOCS`.
+- **Antwortgrößen:** Der Body wird beim Lesen begrenzt — 16 MiB pro Sitemap, 64 MiB pro
+  Dokument; eine Überschreitung bricht mit `ConnectorException` ab, statt den Body
+  vollständig zu puffern. `Retry-After` aus 429/5xx wird auf höchstens 10 s gekappt.
+- **Leere Auswahl:** Liefert die Sitemap nach `includeGlobs`/`excludeGlobs` keine einzige
+  ingestierbare URL, schlägt der Lauf mit `ConnectorException` fehl. Ein leeres
+  ID-Set erreicht den ID-Sweep nie, damit keine Massenlöschung entsteht.
+- Bot-Regeln und Lizenz beachten: `requestDelayMs` nicht auf 0 setzen, echten Kontakt im
+  `userAgent` nennen und `licenseTag` passend zur Site setzen.
+- Vorlage: [`examples/public-web.yml`](../examples/public-web.yml). Sie trägt
+  `licenseTag: UNKNOWN` nur als **Platzhalter**; vor dem Ingest echter Inhalte durch die
+  tatsächliche Lizenz der Site ersetzen.
+
+## Home Assistant
+
+`home-assistant/home-assistant.io` liegt als Markdown-Quelle vor. Der Branch `current` hat
+keine Release-Tags; `version: current` dokumentiert die bewusste Drift.
+
+```yaml
+- kind: GIT_REPO
+  name: home-assistant-docs
+  baseUri: https://github.com/home-assistant/home-assistant.io.git
+  licenseTag: CC-BY-NC-SA-4.0
+  configJson: >-
+    {"ref":"current","subdir":"source","product":"home-assistant","version":"current",
+     "lang":"en","shallow":true,
+     "includeGlobs":["source/*.markdown","source/**/*.markdown","source/*.md","source/**/*.md"],
+     "excludeGlobs":["source/_posts/**","source/changelogs/**","source/_includes/**",
+     "source/_data/**","source/_layouts/**","source/_templates/**",
+     "source/_integrations/_integration_docs_template.markdown"]}
+```
+
+```bash
+# serve vorher stoppen: der Lock gilt pro KB_HOME
+KB_HOME=./data java -jar target/kb.jar \
+  --spring.config.additional-location=file:examples/home-assistant-docs.yml \
+  --kb.mode=batch --kb.source=home-assistant-docs --kb.full-rescan=true
+```
+
+- **Lizenz:** CC BY-NC-SA 4.0 (Attribution, nicht kommerziell). Attribution und
+  Lizenzhinweis erhalten; die Quelle nur non-commercial betreiben.
+- **Größe:** flacher Checkout ~620 MB, davon ~482 MB `source/images`. `excludeGlobs`
+  verkleinert den Index, **nicht** den Checkout: JGit 7.8 hat keinen Sparse-Checkout.
+- **Include-Grenze:** Jekyll-`{% include %}`-Fragmente werden entfernt. Setup-Schritte, die
+  nur in `source/_includes/…` stehen, können im indexierten Text fehlen.
+- **Parser-Änderungen brauchen einen Full-Rescan:** CRLF-Front-Matter,
+  Listen-Fortsetzungen und Inline-Tags (`{% … %}`) verändern Chunk-Text und -Hashes;
+  bestehende Markdown-Quellen brauchen danach `--kb.full-rescan=true`. `rebuild-index`
+  parst nicht neu.
+- **Scope:** Produktfilter `home-assistant`, Label „Home Assistant“ und Auto-Scope sind
+  verfügbar; der Query-Pfad bleibt der Default-/Nicht-IBM-Pfad.
+- Vorlage: [`examples/home-assistant-docs.yml`](../examples/home-assistant-docs.yml).
 
 ## Änderungserkennung und Idempotenz
 
 Reihenfolge: `ETag` → `Last-Modified` → `content_hash`.
 
-- IBM Docs und Confluence senden `If-None-Match`/`If-Modified-Since`; HTTP 304 ⇒ kein
-  Parsen, Dokument bleibt `ACTIVE`.
+- IBM Docs, öffentliche Web-Doku und Confluence senden `If-None-Match`/`If-Modified-Since`;
+  HTTP 304 ⇒ kein Parsen, Dokument bleibt `ACTIVE`.
 - Datei- und Git-Quellen vergleichen den SHA-256 des Inhalts.
 - Unverändert ⇒ kein `rev`-Bump, kein Neu-Indexieren.
 - Geändert ⇒ Abschnitte/Chunks werden in einer Transaktion ersetzt.
@@ -366,7 +526,7 @@ Report und brechen die übrigen Dokumente nicht ab.
 | `0 candidates` | `baseUri`/Glob/`recursive` prüfen; `preflight` zeigt die Discovery. |
 | Confluence `401/403` | `auth`, `tokenEnv`, `username` prüfen; Token nur als Env. |
 | PDF ohne Text | Scan ohne OCR; wird übersprungen. |
-| Viele DELETED | `includeGlob`/`subdir`/`ref` prüfen; ID-Sweep hat Kandidaten verloren. |
+| Viele DELETED | `includeGlob(s)`/`subdir`/`ref` prüfen; ID-Sweep hat Kandidaten verloren. |
 | Ingest zu langsam | `preflight`/`preview` zum Testen; `max-parallel-fetches`, Commit-Intervall prüfen. |
 
 ## Spring Boot: Anhang „Common Application Properties" und How-to-Guides

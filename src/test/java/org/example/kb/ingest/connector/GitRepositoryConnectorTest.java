@@ -1,7 +1,9 @@
 package org.example.kb.ingest.connector;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -17,6 +19,7 @@ import org.example.kb.ingest.RawDocument;
 import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.SourceConfigCodec;
 import org.example.kb.ingest.parse.AsciiDocParser;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -102,6 +105,71 @@ class GitRepositoryConnectorTest {
         List<IngestCandidate> candidates = connector.discover(source).candidates();
         assertThat(candidates).extracting(IngestCandidate::externalId)
                 .containsExactly("docs/nested/other.md");
+    }
+
+    @Test
+    void explicitFilterThatSelectsNothingReturnsPartialWithoutIdSweep() throws Exception {
+        Path remote = tempDir.resolve("remote-empty-filter");
+        Files.createDirectories(remote.resolve("docs"));
+        Files.writeString(remote.resolve("docs/index.adoc"), "= Index\n\nText.\n");
+        commitAll(remote);
+
+        SourceRecord source = new SourceRecord(10L, SourceKind.GIT_REPO, "empty-filter-docs",
+                remote.toString(), "TEST",
+                "{\"ref\":\"main\",\"subdir\":\"docs\",\"includeGlob\":\"**/*.md\"}",
+                true, null);
+
+        Discovery discovery = connectorFor("home-empty-filter").discover(source);
+
+        assertThat(discovery.candidates()).isEmpty();
+        assertThat(discovery.complete()).isFalse();
+        assertThat(discovery.allExternalIds()).isNull();
+    }
+
+    @Test
+    void repositoryWithoutDocumentsAndDefaultFiltersIsCompleteEmpty() throws Exception {
+        Path remote = tempDir.resolve("remote-no-docs");
+        Files.createDirectories(remote.resolve("docs"));
+        Files.writeString(remote.resolve("docs/notes.txt"), "not documentation");
+        commitAll(remote);
+
+        SourceRecord source = new SourceRecord(11L, SourceKind.GIT_REPO, "no-docs",
+                remote.toString(), "TEST", "{\"ref\":\"main\",\"subdir\":\"docs\"}", true, null);
+
+        Discovery discovery = connectorFor("home-no-docs").discover(source);
+
+        assertThat(discovery.candidates()).isEmpty();
+        assertThat(discovery.complete()).isTrue();
+        assertThat(discovery.allExternalIds()).isEmpty();
+    }
+
+    @Test
+    void appliesIncludeAndExcludeGlobListsWithSubdirPrefix() throws Exception {
+        Path remote = tempDir.resolve("remote-globs");
+        Files.createDirectories(remote.resolve("source/_integrations"));
+        Files.createDirectories(remote.resolve("source/_posts"));
+        Files.createDirectories(remote.resolve("source/_includes"));
+        Files.writeString(remote.resolve("source/_integrations/x.markdown"),
+                "# Integration\n\nText.\n");
+        Files.writeString(remote.resolve("source/index.markdown"), "# Index\n\nText.\n");
+        Files.writeString(remote.resolve("source/_posts/y.markdown"), "# Post\n\nText.\n");
+        Files.writeString(remote.resolve("source/_includes/z.html"),
+                "<html><body>Include</body></html>");
+        commitAll(remote);
+
+        SourceRecord source = new SourceRecord(7L, SourceKind.GIT_REPO, "ha-docs",
+                remote.toString(), "CC-BY-NC-SA-4.0",
+                "{\"ref\":\"main\",\"subdir\":\"source\","
+                        + "\"includeGlobs\":[\"source/*.markdown\",\"source/**/*.markdown\"],"
+                        + "\"excludeGlobs\":[\"source/_posts/**\",\"source/_includes/**\"]}",
+                true, null);
+
+        List<IngestCandidate> candidates = connectorFor("home-globs").discover(source).candidates();
+
+        // Glob paths are checkout-relative and therefore keep the "source/" prefix.
+        assertThat(candidates).extracting(IngestCandidate::externalId)
+                .containsExactly("source/_integrations/x.markdown", "source/index.markdown")
+                .doesNotContain("source/_posts/y.markdown", "source/_includes/z.html");
     }
 
     @Test
@@ -240,6 +308,125 @@ class GitRepositoryConnectorTest {
         assertThat(doc.title()).isEqualTo("Properties and Configuration");
         assertThat(doc.sections()).extracting(NormSection::heading)
                 .contains("Automatically Expand Properties at Build Time");
+    }
+
+    @Test
+    void excludesSymlinksAndRejectsFetchOutsideCheckout() throws Exception {
+        Path remote = tempDir.resolve("remote-symlink");
+        Files.createDirectories(remote.resolve("docs"));
+        Files.writeString(remote.resolve("docs/index.adoc"), "= Index\n\nText.\n");
+        try {
+            Files.createSymbolicLink(remote.resolve("docs/leak.md"), Path.of("/etc/passwd"));
+        } catch (UnsupportedOperationException | IOException e) {
+            Assumptions.assumeTrue(false, "symlinks are not supported on this filesystem");
+            return;
+        }
+        commitAll(remote);
+
+        KbProperties properties = new KbProperties();
+        properties.setHome(tempDir.resolve("home-symlink").toString());
+        GitRepositoryConnector connector = new GitRepositoryConnector(properties,
+                new SourceConfigCodec(new ObjectMapper()));
+        SourceRecord source = new SourceRecord(9L, SourceKind.GIT_REPO, "symlink-docs",
+                remote.toString(), "TEST", "{\"ref\":\"main\",\"subdir\":\"docs\"}", true, null);
+
+        List<IngestCandidate> candidates = connector.discover(source).candidates();
+
+        // The symlink is not a document, even though its target is a file.
+        assertThat(candidates).extracting(IngestCandidate::externalId)
+                .containsExactly("docs/index.adoc");
+
+        Path clonedLink = tempDir.resolve(
+                "home-symlink/repos/git_repo-symlink-docs/docs/leak.md");
+        Assumptions.assumeTrue(Files.isSymbolicLink(clonedLink),
+                "clone did not preserve the symlink");
+
+        // A crafted candidate (as if discovery had listed it) must not read
+        // outside the checkout.
+        IngestCandidate crafted = new IngestCandidate("docs/leak.md",
+                "file:" + clonedLink, "leak", "symlink-docs", null, "en", "text/markdown");
+        assertThatThrownBy(() -> connector.fetch(source, crafted))
+                .isInstanceOf(ConnectorException.class)
+                .hasMessageContaining("outside repository checkout");
+    }
+
+    @Test
+    void remoteUrlsInMessagesHideUserInfoAndQuery() {
+        assertThat(GitRepositoryConnector.displayRemote(
+                "https://user:secret@example.com/org/repo.git?token=abc#main"))
+                .isEqualTo("https://example.com/org/repo.git");
+        assertThat(GitRepositoryConnector.displayRemote("https://example.com/org/repo.git"))
+                .isEqualTo("https://example.com/org/repo.git");
+        assertThat(GitRepositoryConnector.displayRemote("ssh://user:token@host/repo?token=x"))
+                .isEqualTo("ssh://host/repo");
+        assertThat(GitRepositoryConnector.displayRemote("git@github.com:org/repo.git"))
+                .isEqualTo("github.com:org/repo.git");
+        assertThat(GitRepositoryConnector.displayRemote("user:secret@host.example:path/to/repo"))
+                .isEqualTo("host.example:path/to/repo");
+        assertThat(GitRepositoryConnector.displayRemote("/local/repo"))
+                .isEqualTo("/local/repo");
+        assertThat(GitRepositoryConnector.displayRemote("https://[broken"))
+                .isEqualTo("<invalid-remote>");
+    }
+
+    @Test
+    void candidateUriUsesACredentialFreeBaseForHttpAndFileRemotes() {
+        SourceConfig config = new SourceConfigCodec(new ObjectMapper())
+                .parse("{\"ref\":\"main\",\"subdir\":\"docs\"}");
+        Path checkout = Path.of("/repos/repo");
+        Path file = checkout.resolve("docs/index.adoc");
+
+        SourceRecord https = new SourceRecord(12L, SourceKind.GIT_REPO, "github-docs",
+                "https://user:token@github.com/org/repo.git?token=x", "TEST",
+                "{\"ref\":\"main\",\"subdir\":\"docs\"}", true, null);
+        String httpsUri = GitRepositoryConnector.uriFor(https, config, checkout, file);
+
+        assertThat(httpsUri)
+                .isEqualTo("https://github.com/org/repo/blob/main/docs/index.adoc")
+                .doesNotContain("token", "user@");
+
+        SourceRecord fileRemote = new SourceRecord(13L, SourceKind.GIT_REPO, "file-docs",
+                "file:///tmp/repo", "TEST", "{\"ref\":\"main\",\"subdir\":\"docs\"}", true, null);
+        String fileUri = GitRepositoryConnector.uriFor(fileRemote, config, checkout, file);
+
+        assertThat(fileUri).startsWith("file:").doesNotContain("token", "user@");
+    }
+
+    @Test
+    void jgitMessagesScrubUserInfoOfAnyScheme() {
+        String remote = "https://example.com/org/repo.git";
+
+        // The message repeats a normalized/percent-encoded variant, not the
+        // exact configured remote, so only a generic scrub removes the secret.
+        assertThat(GitRepositoryConnector.redactedMessage(
+                "https://user%40corp:pa%20ss@example.com/org/repo.git: not authorized",
+                remote))
+                .isEqualTo("https://example.com/org/repo.git: not authorized");
+        assertThat(GitRepositoryConnector.redactedMessage(
+                "ssh://git:token@example.com/org/repo.git: connection refused", remote))
+                .isEqualTo("ssh://example.com/org/repo.git: connection refused");
+        assertThat(GitRepositoryConnector.redactedMessage(
+                "git@github.com:org/repo.git: not found", "git@github.com:org/repo.git"))
+                .isEqualTo("github.com:org/repo.git: not found");
+        assertThat(GitRepositoryConnector.redactedMessage(
+                "user:secret@host.example:path/to/repo: denied",
+                "user:secret@host.example:path/to/repo"))
+                .isEqualTo("host.example:path/to/repo: denied");
+    }
+
+    @Test
+    void jgitMessagesScrubQueryTokensOfEverySchemeUrl() {
+        String remote = "https://user%40corp:pa%20ss@example.com/org/repo.git";
+
+        String redacted = GitRepositoryConnector.redactedMessage(
+                "https://user%40corp:pa%20ss@example.com/org/repo.git?token=SECRET:"
+                        + " not authorized; retry https://cdn.example.com/redirect?token=OTHER",
+                remote);
+
+        assertThat(redacted).doesNotContain("token=", "SECRET", "OTHER", "pa%20ss");
+        assertThat(redacted)
+                .contains("https://example.com/org/repo.git")
+                .contains("https://cdn.example.com/redirect");
     }
 
     private GitRepositoryConnector connectorFor(String home) throws Exception {

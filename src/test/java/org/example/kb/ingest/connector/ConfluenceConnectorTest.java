@@ -185,6 +185,124 @@ class ConfluenceConnectorTest {
                 .hasMessageContaining(TOKEN_ENV);
     }
 
+    @Test
+    void sameOriginRedirectIsFollowed() {
+        server.createContext("/rest/api/content/redirect", exchange -> {
+            exchange.getResponseHeaders().add("Location",
+                    base + "/rest/api/content/101?expand=body.storage");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\","
+                + "\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\",\"incremental\":false}");
+
+        RawDocument raw = connector.fetch(source, candidate("redirect"));
+
+        assertThat(new String(raw.content(), StandardCharsets.UTF_8)).contains("LOCK TABLE");
+    }
+
+    @Test
+    void crossOriginRedirectIsRejectedWithoutRequest() throws IOException {
+        HttpServer other = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger hits = new AtomicInteger();
+        other.createContext("/", exchange -> {
+            hits.incrementAndGet();
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        other.start();
+        try {
+            String otherBase = "http://127.0.0.1:" + other.getAddress().getPort();
+            server.createContext("/rest/api/content/cross", exchange -> {
+                exchange.getResponseHeaders().add("Location", otherBase + "/secret");
+                exchange.sendResponseHeaders(302, -1);
+                exchange.close();
+            });
+            ConfluenceConnector connector = connector();
+            SourceRecord source = source("{\"spaceKey\":\"ENG\","
+                    + "\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\",\"incremental\":false}");
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                    () -> connector.fetch(source, candidate("cross")))
+                    .isInstanceOf(ConnectorException.class)
+                    .hasMessageContaining("cross-origin");
+            assertThat(hits).hasValue(0);
+        } finally {
+            other.stop(0);
+        }
+    }
+
+    @Test
+    void sameHostHttpToHttpsRedirectIsRejectedAndNamesBaseUri() {
+        server.createContext("/rest/api/content/scheme", exchange -> {
+            exchange.getResponseHeaders().add("Location",
+                    "https://127.0.0.1:" + server.getAddress().getPort()
+                            + "/rest/api/content/101");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\","
+                + "\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\",\"incremental\":false}");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> connector.fetch(source, candidate("scheme")))
+                .isInstanceOf(ConnectorException.class)
+                .hasMessageContaining(base)
+                .hasMessageContaining("HTTPS");
+    }
+
+    @Test
+    void errorMessagesNeverContainResponseBodiesOrQueryTokens() {
+        server.createContext("/rest/api/content/leakredirect", exchange -> {
+            exchange.getResponseHeaders().add("Location",
+                    base + "/rest/api/content/leak?token=SECRET-QUERY");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.createContext("/rest/api/content/leak", exchange -> {
+            byte[] body = "SECRET-BODY".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(403, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\","
+                + "\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\",\"incremental\":false}");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> connector.fetch(source, candidate("leakredirect")))
+                .isInstanceOf(ConnectorException.class)
+                .hasMessageContaining("403")
+                .hasMessageNotContaining("SECRET-BODY")
+                .hasMessageNotContaining("SECRET-QUERY")
+                .hasMessageNotContaining("token=");
+    }
+
+    @Test
+    void cleartextWarningOnlyAppliesToOffLoopbackHttpWithAuth() {
+        assertThat(ConfluenceConnector.isCleartextNonLoopbackAuth(
+                "http://confluence.example.com", "bearer"))
+                .isTrue();
+        assertThat(ConfluenceConnector.isCleartextNonLoopbackAuth(
+                "http://confluence.example.com", "basic"))
+                .isTrue();
+        assertThat(ConfluenceConnector.isCleartextNonLoopbackAuth(
+                "http://127.0.0.1:8090", "bearer"))
+                .isFalse();
+        assertThat(ConfluenceConnector.isCleartextNonLoopbackAuth(
+                "http://localhost:8090", "bearer"))
+                .isFalse();
+        assertThat(ConfluenceConnector.isCleartextNonLoopbackAuth(
+                "https://confluence.example.com", "bearer"))
+                .isFalse();
+        assertThat(ConfluenceConnector.isCleartextNonLoopbackAuth(
+                "http://confluence.example.com", "none"))
+                .isFalse();
+    }
+
     private ConfluenceConnector connector() {
         return new ConfluenceConnector(new SourceConfigCodec(new ObjectMapper()), new ObjectMapper());
     }
@@ -192,6 +310,11 @@ class ConfluenceConnectorTest {
     private SourceRecord source(String configJson) {
         return new SourceRecord(1L, SourceKind.CONFLUENCE, "confluence", base, "COMPANY_INTERNAL",
                 configJson, true, Instant.parse("2026-10-23T00:00:00Z"));
+    }
+
+    private IngestCandidate candidate(String id) {
+        return new IngestCandidate(id, base + "/spaces/ENG/pages/" + id, "Page " + id, "internal",
+                null, "de", ConfluenceStorageParser.STORAGE_MIME);
     }
 
     private String metadataJson() {

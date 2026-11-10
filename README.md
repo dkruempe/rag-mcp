@@ -38,21 +38,22 @@ Vollständige Landkarte: **[docs/README.md](docs/README.md)**.
 
 Der vertikale Pfad steht und ist gemessen:
 
-- **Persistenz:** Derby-Schema v7 (`chunk.presentation`, `source_line_*`,
+- **Persistenz:** Derby-Schema 8 (`chunk.presentation`, `source_line_*`,
   `document_asset`, `metric_snapshot`) bleibt Default; **H2 2.3.232 optional** über
   `KB_DB_URL` / `--kb.db.url` (`jdbc:h2:file:…;AUTO_SERVER=TRUE`).
   `DatabaseBootstrap` erkennt das Produkt und nutzt für Spring Batch `schema-h2.sql`;
   das Anwendungsschema ist geteilt. Keine automatische Derby→H2-Datenmigration.
 - **Ingestion:** Git-Repos, HTML-/PDF-Verzeichnisse, Confluence Data Center/Server,
-  IBM-Docs-Sitemaps, IBM-PDF-Handbücher; Hash-/ETag-Idempotenz, Löschungserkennung,
-  `ingest-digest`.
+  IBM-Docs-Sitemaps, IBM-PDF-Handbücher, `PUBLIC_WEB` (Sitemap) und Home Assistant;
+  Hash-/ETag-Idempotenz, Löschungserkennung, `ingest-digest`.
 - **Suche:** BM25 + HNSW (`multilingual-e5-base`, 768 dim), RRF, Heading-Vektor-Rerank,
   MMR, Produktanker; Cross-Encoder standardmäßig **nur für `spring-batch`** aktiv
   (`kb.rerank.products`); für IBM gemessen negativ.
 - **MCP:** `kb_search`, `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`;
   `kb_ingest` für Laufzeit-Ingestion im `serve`-JVM, standardmäßig deaktiviert.
 - **Belege:** Zeilenbereich plus bei PDFs `pages` (`from`/`to`), in der UI `S. 1764-1764`;
-  Schema v7 migriert bestehende v1–v6-Datenbanken automatisch.
+  das Schema wird beim Start idempotent auf Version 8 gebracht, bestehende Datenbanken
+  werden additiv migriert.
 - **UI:** Website mit Dashboard als Landeseite (`/`, `/dashboard`), Status, Suche
   und Dokumentleser; gemeinsame responsive Shell mit lokalem CSS/JS,
   Light/Dark-Theme und mobiler Navigation. Bei `KB_ADMIN_ENABLED=true` zusätzlich
@@ -158,6 +159,8 @@ pro Volume, weil Lucene nur einen Schreiber hat. Backup und Gitea-Registry:
 | Confluence Data Center/Server | `CONFLUENCE` | REST v1, PAT/Basic, inkrementell |
 | IBM Docs | `IBM_DOCS` | Sitemap, HTML, Bot-Regeln beachten |
 | IBM-PDF-Handbücher | `PDF_DIR` | empfohlener stabiler IBM-Weg |
+| Öffentliche Web-Doku | `PUBLIC_WEB` | Sitemap-basiert, HTML/PDF, Bot-/Lizenzregeln beachten ([`examples/public-web.yml`](examples/public-web.yml)) |
+| Home Assistant | `GIT_REPO` | [`examples/home-assistant-docs.yml`](examples/home-assistant-docs.yml); Branch `current`, CC BY-NC-SA 4.0, ~620 MB |
 
 ```yaml
 kb:

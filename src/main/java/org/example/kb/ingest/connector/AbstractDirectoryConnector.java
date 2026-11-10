@@ -2,10 +2,8 @@ package org.example.kb.ingest.connector;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.PathMatcher;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -48,8 +46,10 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
     public Discovery discover(SourceRecord source) {
         Path base = basePath(source);
         SourceConfig config = configCodec.parse(source.configJson());
-        PathMatcher include = glob(config.includeGlob());
-        PathMatcher exclude = config.excludeGlob().isBlank() ? path -> false : glob(config.excludeGlob());
+        List<String> includeGlobs = config.includeGlobsOrDefault();
+        List<String> excludeGlobs = config.excludeGlobsOrDefault();
+        SourceGlobs.Compiled includes = SourceGlobs.compile(includeGlobs);
+        SourceGlobs.Compiled excludes = SourceGlobs.compile(excludeGlobs);
 
         List<IngestCandidate> candidates = new ArrayList<>();
         int depth = config.recursiveEnabled() ? Integer.MAX_VALUE : 1;
@@ -57,12 +57,19 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
             stream.filter(Files::isRegularFile)
                     .filter(path -> !isHidden(base, path))
                     .filter(path -> hasExtension(path))
-                    .filter(path -> include.matches(path.getFileName()))
-                    .filter(path -> !exclude.matches(path.getFileName()))
+                    .filter(path -> includes.matches(path.getFileName().toString()))
+                    .filter(path -> !excludes.matches(path.getFileName().toString()))
                     .sorted(Comparator.comparing(path -> base.relativize(path).toString()))
                     .forEach(path -> candidates.add(toCandidate(base, path, source, config)));
         } catch (IOException e) {
             throw new ConnectorException("Cannot discover documents below " + base + ": " + e.getMessage(), e);
+        }
+        if (candidates.isEmpty() && SourceGlobs.hasExplicitFilter(config)) {
+            // A filter that matches nothing must not feed an empty id set into
+            // the deletion sweep; report a partial discovery instead.
+            log.warn("Source '{}': include/exclude filters selected no documents below {}; "
+                    + "returning partial discovery without an id sweep", source.name(), base);
+            return Discovery.partial(List.of(), null);
         }
         return Discovery.complete(candidates);
     }
@@ -199,9 +206,5 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
             }
         }
         return false;
-    }
-
-    private static PathMatcher glob(String glob) {
-        return FileSystems.getDefault().getPathMatcher("glob:" + glob);
     }
 }

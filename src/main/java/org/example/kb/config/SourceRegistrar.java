@@ -1,7 +1,7 @@
 package org.example.kb.config;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.store.SourceRepository;
@@ -42,11 +42,29 @@ public class SourceRegistrar implements ApplicationRunner {
                 log.warn("Skipping invalid kb.sources entry: kind and name are required");
                 continue;
             }
-            Optional<SourceRecord> existing = sources.findByName(definition.getName());
-            if (existing.isPresent()) {
-                log.info("Source '{}' already exists with id {}; keeping the Derby row as authoritative "
-                                + "and ignoring application.yml changes",
-                        definition.getName(), existing.get().id());
+            List<SourceRecord> existing = sources.findAllByName(definition.getName());
+            if (!existing.isEmpty()) {
+                boolean sameKind = existing.stream()
+                        .anyMatch(source -> source.kind() == definition.getKind());
+                if (sameKind) {
+                    SourceRecord match = existing.stream()
+                            .filter(source -> source.kind() == definition.getKind())
+                            .findFirst()
+                            .orElseThrow();
+                    log.info("Source '{}' already exists with kind {} and id {}; keeping the Derby row "
+                                    + "as authoritative and ignoring application.yml changes",
+                            definition.getName(), definition.getKind(), match.id());
+                } else {
+                    String existingKinds = existing.stream()
+                            .map(source -> source.kind().name())
+                            .distinct()
+                            .sorted()
+                            .collect(Collectors.joining(", "));
+                    log.warn("Source '{}' is already used by kind {} and cannot be registered as {}; "
+                                    + "skipping application.yml entry. See "
+                                    + "docs/OPERATIONS.md#quellen-name-bereinigen",
+                            definition.getName(), existingKinds, definition.getKind());
+                }
                 continue;
             }
             long id = sources.upsert(new SourceRecord(

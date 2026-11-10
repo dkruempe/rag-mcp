@@ -17,11 +17,15 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Validated source CRUD for the admin UI. YAML remains bootstrap-only. */
 @Service
 @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
 public class AdminSourceService {
+
+    /** Matches {@code AdminIngestService.MAX_SOURCE_LENGTH} so name and job source agree. */
+    private static final int MAX_NAME_LENGTH = 200;
 
     private final SourceRepository sources;
     private final AdminJobService jobs;
@@ -73,9 +77,12 @@ public class AdminSourceService {
     public SourceRecord save(Long id, Form form) {
         SourceRecord existing = id == null ? null : sources.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown source: " + id));
-        String safeName = existing != null ? existing.name() : required(form.name(), "name");
+        String safeName = existing != null ? existing.name() : validatedName(form.name());
         String safeLicense = required(form.licenseTag(), "licenseTag");
         SourceKind sourceKind = existing != null ? existing.kind() : parseKind(form.kind());
+        if (existing == null) {
+            rejectDuplicateName(safeName);
+        }
         String baseUri = localBaseUri(sourceKind, blankToNull(form.baseUri()));
         String configJson = mergeConfig(form);
         SourceRecord record = new SourceRecord(
@@ -98,9 +105,12 @@ public class AdminSourceService {
             String licenseTag, String configJson, boolean enabled) {
         SourceRecord existing = id == null ? null : sources.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown source: " + id));
-        String safeName = existing != null ? existing.name() : required(name, "name");
+        String safeName = existing != null ? existing.name() : validatedName(name);
         String safeLicense = required(licenseTag, "licenseTag");
         SourceKind sourceKind = existing != null ? existing.kind() : parseKind(kind);
+        if (existing == null) {
+            rejectDuplicateName(safeName);
+        }
         String safeBase = localBaseUri(sourceKind, blankToNull(baseUri));
         SourceRecord record = new SourceRecord(
                 existing == null ? 0L : existing.id(),
@@ -220,6 +230,33 @@ public class AdminSourceService {
             throw new IllegalArgumentException(field + " is required");
         }
         return value.strip();
+    }
+
+    /** Same rule as the ingest job's source parameter: bounded and control-free. */
+    private static String validatedName(String value) {
+        String name = required(value, "name");
+        if (name.length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException(
+                    "name must be at most " + MAX_NAME_LENGTH + " characters");
+        }
+        if (name.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("name must not contain control characters");
+        }
+        return name;
+    }
+
+    private void rejectDuplicateName(String name) {
+        List<SourceRecord> existing = sources.findAllByName(name);
+        if (existing.isEmpty()) {
+            return;
+        }
+        String kinds = existing.stream()
+                .map(source -> source.kind().name())
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining(", "));
+        throw new IllegalArgumentException(
+                "Source name '" + name + "' is already used by kind " + kinds);
     }
 
     private static String blankToNull(String value) {

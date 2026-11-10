@@ -8,6 +8,7 @@ import org.example.kb.domain.SourceSummary;
 import org.example.kb.progress.IngestProgressTracker;
 import org.example.kb.progress.IngestProgressTracker.Snapshot;
 import org.example.kb.search.StatsService.KbStats;
+import org.example.kb.util.UrlRedaction;
 
 /**
  * Read-only HTML for the dashboard. The page uses the shared layout from
@@ -359,7 +360,8 @@ public final class DashboardPageRenderer {
                         .append(PageChrome.escape(source.name())).append("</span>");
                 if (source.baseUri() != null && !source.baseUri().isBlank()) {
                     html.append("<span class=\"cell-sub\">")
-                            .append(PageChrome.escape(source.baseUri())).append("</span>");
+                            .append(PageChrome.escape(UrlRedaction.safe(source.baseUri())))
+                            .append("</span>");
                 }
                 html.append("</td><td>");
                 if (source.kind() == null) {

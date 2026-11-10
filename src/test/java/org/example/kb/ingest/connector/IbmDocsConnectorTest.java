@@ -126,6 +126,29 @@ class IbmDocsConnectorTest {
     }
 
     @Test
+    void fullDiscoveryIsCompleteWithExactIdsAndSortedCandidates() {
+        IbmDocsConnector connector = connector();
+        SourceRecord source = source("{\"sitemap\":\"" + base + "/root.xml\","
+                + "\"maxPages\":0,\"incremental\":false,\"requestDelayMs\":0}");
+
+        Discovery discovery = connector.discover(source);
+
+        assertThat(discovery.complete()).isTrue();
+        assertThat(discovery.candidates()).extracting(IngestCandidate::uri).containsExactly(
+                base + "/docs/en/db2/11.5.x?topic=lock-table",
+                base + "/docs/en/db2/11.5.x?topic=merge",
+                base + "/docs/en/db2/11.5.x?topic=select");
+        assertThat(discovery.candidates()).extracting(IngestCandidate::externalId).containsExactly(
+                "/docs/en/db2/11.5.x?topic=lock-table",
+                "/docs/en/db2/11.5.x?topic=merge",
+                "/docs/en/db2/11.5.x?topic=select");
+        assertThat(discovery.allExternalIds()).containsExactlyInAnyOrder(
+                "/docs/en/db2/11.5.x?topic=lock-table",
+                "/docs/en/db2/11.5.x?topic=merge",
+                "/docs/en/db2/11.5.x?topic=select");
+    }
+
+    @Test
     void fetchesPageContent() {
         IbmDocsConnector connector = connector();
         SourceRecord source = source("{\"sitemap\":\"" + base + "/root.xml\","
@@ -232,9 +255,9 @@ class IbmDocsConnectorTest {
         return new IbmDocsConnector(new SourceConfigCodec(new ObjectMapper()));
     }
 
-    private static SourceRecord source(String config) {
+    private SourceRecord source(String config) {
         return new SourceRecord(1L, SourceKind.IBM_DOCS, "ibm-db2",
-                "https://www.ibm.com/docs/en/db2/11.5.x", "IBM_COPYRIGHT", config, true,
+                base, "IBM_COPYRIGHT", config, true,
                 Instant.parse("2026-10-21T00:00:00Z"));
     }
 

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-01
+updated: 2026-11-10
 supersedes: []
 ---
 
@@ -99,7 +99,7 @@ src/main/java/org/example/kb/
 ├── web/                    PageChrome, read-only Dashboard/Status/Suche/Dokument,
 │                           DocumentSourceController/-Renderer, DocumentAssetController
 ├── ops/                    Backup, Metriken, Ingest-Listener
-└── util/                   Hashes
+└── util/                   Hashes, UrlRedaction
 ```
 
 Die Website liegt unter `src/main/resources/static/assets/` (`app.css`, `app.js`); beides ist
@@ -111,7 +111,9 @@ Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch o
 | Aufgabe | Ort |
 |---|---|
 | Neuer Connector | `ingest/connector/`, `SourceKind`, `ConnectorRegistry` |
-| Neuer Parser | `ingest/parse/`, `ParserRegistry` |
+| HTTP-Helfer (Body-Limit, `Retry-After`, Origin-Vergleich) | `ingest/connector/HttpSupport` |
+| Anzeige/Redaktion von URLs und Remotes | `util/UrlRedaction` (`safe`) |
+| Neuer Parser | `ingest/parse/` (automatische Registrierung als `DocumentParser`-Bean) |
 | Chunking/Heading-Logik | `ingest/chunk/StructureAwareChunker`, `HeadingPaths`; IBM-Boilerplate über `kb.ingest.drop-boilerplate` |
 | PDF-Layout | `ingest/parse/PdfLayoutExtractor`, `PdfBlock`, `PdfBlockKind`; Default `kb.ingest.pdf-layout=true` |
 | Neues Suchsignal | `index/LuceneQueryFactory`, `LuceneSearchIndex`, `KbProperties.Search` |
@@ -130,43 +132,70 @@ Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch o
 
 ## Schema-Migration
 
-`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **5**. Die Migrationen sind additiv
-und laufen beim Start:
-
-- v1→v2: `chunk.page_from`/`page_to` werden nur ergänzt, wenn die Spalten fehlen.
-- Backfill aus `section.page_from/page_to` für Chunks mit `section_id`.
-- v3 ergänzt `admin_job`, v4 die Answerability-Spalten in `query_log`.
-- v5 ergänzt `chunk.source_line_start`, `chunk.source_line_end`, `chunk.presentation`
-  (CLOB) und die Tabelle `document_asset`.
-- `schema_version` wird auf 5 gesetzt; die Migration ist idempotent, ein zweiter Start
-  ändert nichts.
-- Fail-fast nur, wenn die gespeicherte Version **neuer** als das Binary ist.
+`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **8**. Die Migration ist additiv: Bei
+jedem Start laufen idempotente `ensure*`-Schritte, die fehlende Tabellen und Spalten
+ergänzen — `skipped_item`, `admin_job`, die `query_log`-Answerability-Spalten,
+`chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` inklusive
+`description` für Diagrammtexte und `metric_snapshot`. Danach zeichnet `schema_version`
+**8** auf. Datenbanken ohne Versionstabelle und ältere Versionen erhalten zusätzlich den
+Legacy-Backfill für `chunk.page_from`/`page_to` aus `section.page_from/page_to`. Ein zweiter
+Start ändert nichts; Fail-fast nur, wenn die gespeicherte Version **neuer** als das Binary
+ist.
 
 Kein Chunk-Hash-Change, kein Re-Embedding. Nach der Migration `--kb.mode=rebuild-index`,
 damit die Lucene-StoredFields die Seiten enthalten. Die neuen Quellzeilen, Präsentationen
 und Assets entstehen jedoch erst beim Parsen: Für bestehende Dokumente ist zusätzlich
 `--kb.full-rescan=true` nötig; `rebuild-index` allein re-parst nicht. Tests:
 `DatabaseBootstrapTest`
-(frische DB, v1→v2 mit Backfill, doppelte Migration), `JdbcChunkRepositoryTest`,
+(frische DB, Backfill, doppelte Migration), `JdbcChunkRepositoryTest`,
 `LuceneSearchIndexTest`, `KbToolCatalogContractTest`.
 
-## Connector hinzufügen
+## Neue Quelle anbinden
 
-1. `SourceKind` um den neuen Wert erweitern.
-2. `SourceConnector` implementieren (`kind`, `discover`, `fetch`); optional den
-   bedingten `fetch(source, candidate, previous)` für HTTP-Validatoren überschreiben.
-3. Als Spring-Bean registrieren; `ConnectorRegistry` findet ihn automatisch.
-4. `Discovery` mit `candidates`, `complete` und optionalem `nextCursor` zurückgeben.
-5. Tests mit einem Fixture-Verzeichnis/HTTP-Stub; `preflight` als manueller Smoke-Test.
-6. Doku in [SOURCES.md](SOURCES.md) ergänzen.
+1. **Kind und Connector.** `SourceKind` erweitern, `SourceConnector` implementieren
+   (`kind`, `discover`, `fetch`); optional den bedingten
+   `fetch(source, candidate, previous)` für HTTP-Validatoren überschreiben. Als
+   Spring-Bean registrieren; `ConnectorRegistry` findet ihn automatisch.
+2. **Konfiguration.** Neue Felder in `SourceConfig` (JSON in `configJson`) ergänzen und im
+   kompakten Konstruktor defaulten. Mehrfach-Globs als `includeGlobs`/`excludeGlobs`
+   (Listen) vorsehen, die Singular-Felder als Fallback.
+3. **MIME und Parser.** Im Connector die Endung auf einen MIME-Typ abbilden und nicht
+   unterstützte Endungen überspringen; den passenden `DocumentParser` implementieren oder
+   erweitern. Parser werden automatisch als `DocumentParser`-Beans registriert;
+   `ParserRegistry` nicht bearbeiten.
+4. **Discovery-Semantik.** `Discovery.complete(candidates)` nur bei vollständiger
+   Discovery; sonst `Discovery.partial(candidates, allExternalIds)`. Der ID-Sweep läuft,
+   sobald `allExternalIds` vorhanden ist — genau so propagieren partielle und
+   inkrementelle Läufe Löschungen. Übersprungen wird er nur, wenn die Discovery
+   unvollständig ist **und** keine ID-Menge vorliegt (Log: „partial discovery without id
+   sweep"). `allExternalIds` muss dieselben Filter (z. B. Globs) durchlaufen wie die
+   Kandidaten. Ein `nextCursor` existiert nicht.
+5. **Tests.** Fixture-Verzeichnis oder lokalen HTTP-Server
+   (`com.sun.net.httpserver.HttpServer`) verwenden; kein Netz in Unit-Tests.
+6. **Trockenlauf.** `--kb.mode=preflight --kb.source=<name>` prüft Discovery, Fetch, Parse
+   und Chunk ohne DB-/Blob-/Lucene-Schreibzugriff; `--kb.mode=preview` zeigt Heading und
+   Textanfang.
+7. **Beispiel und Doku.** Beispiel-YAML unter `examples/` anlegen, wenn möglich von
+   `ExampleSourcesTest` binden lassen, und [SOURCES.md](SOURCES.md) ergänzen.
+8. **Scope und Eval (optional).** Produktfilter/`ProductScope`-Muster ergänzen,
+   `questions-<quelle>.yaml` in `src/main/resources/eval/` **und**
+   `src/test/resources/eval/` ablegen; `AdminEvalService` erst nach validierten
+   `external_id`s erweitern.
+9. **Full-Rescan.** Parser-/Chunker-Änderungen ändern Chunk-Text und -Hashes: bestehende
+   Quellen brauchen `--kb.full-rescan=true`; `rebuild-index` parst nicht neu.
+
+Geteilte HTTP-Helfer (Body-Limit, `Retry-After`, Origin-Vergleich, URL-Redaktion) gehören
+in `ingest/connector/HttpSupport` statt in den einzelnen Connector. Öffentliche Ausgaben
+zeigen URLs nur über `UrlRedaction.safe` (Dashboard, `kb_list_sources`/`kb_stats`); im
+Admin-Formular bleibt der vollständige Wert erhalten.
 
 ## Parser hinzufügen
 
-1. `DocumentParser` implementieren (`supports`, `parse`).
-2. In `ParserRegistry` registrieren.
-3. `NormDoc`/`NormSection`/`NormBlock` liefern; Code-Blöcke nicht zerschneiden.
-4. Tests mit einer kleinen Fixture; bei PDFs `PdfOutlineParserTest` als Vorbild.
-5. Layout-Blöcke laufen über `PdfLayoutExtractor` und `kb.ingest.pdf-layout` (Default
+1. `DocumentParser` implementieren (`supports`, `parse`) und als `@Component` registrieren;
+   die automatische Bean-Erkennung wählt den ersten passenden Parser.
+2. `NormDoc`/`NormSection`/`NormBlock` liefern; Code-Blöcke nicht zerschneiden.
+3. Tests mit einer kleinen Fixture; bei PDFs `PdfOutlineParserTest` als Vorbild.
+4. Layout-Blöcke laufen über `PdfLayoutExtractor` und `kb.ingest.pdf-layout` (Default
    `true`); der Multi-Heading-Split (`NormBlock.Heading`) ist die erfolgreiche Phase-2-
    Variante. Der frühere Single-Heading-Split war flach. Analyse:
    [PDF-QUALITY.md](PDF-QUALITY.md).
@@ -314,7 +343,7 @@ WP3 nicht. Danach mit `pdf-layout=true` und `chunk-tokens=350` neu ingestieren u
 | Ebene | Beispiele |
 |---|---|
 | Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory, `AsciiDocPresentationRenderer`, `SourceAssetService` |
-| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration v1→v7 inkl. Backfill (`DatabaseBootstrapTest`), `document_asset`/`description`, `metric_snapshot` |
+| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration inkl. Backfill (`DatabaseBootstrapTest`), `document_asset`/`description`, `metric_snapshot` |
 | H2 | Produkterkennung, geteiltes `schema.sql`, `schema-h2.sql` für Spring Batch, H2-Store-/Batch-Smoke, H2-`BACKUP TO` |
 | PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Multi-Heading-Split (mehrere Starts pro Seite), Text vor dem ersten Heading und Fallback. |
 | Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks, Seitenfelder im Hit |

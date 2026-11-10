@@ -3,10 +3,8 @@ package org.example.kb.ingest.connector;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.PathMatcher;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -34,6 +32,7 @@ import org.example.kb.ingest.IngestCandidate;
 import org.example.kb.ingest.RawDocument;
 import org.example.kb.ingest.SourceConfig;
 import org.example.kb.ingest.SourceConfigCodec;
+import org.example.kb.util.UrlRedaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -70,6 +69,18 @@ public class GitRepositoryConnector implements SourceConnector {
     private static final Pattern NAV_TARGET =
             Pattern.compile("(?:xref|link):([^\\[\\]\\s]+)\\[");
 
+    /** A scheme-bearing URL token inside a third-party message. */
+    private static final Pattern SCHEME_URL =
+            Pattern.compile("[A-Za-z][A-Za-z0-9+.-]*://\\S+");
+
+    /** scp-like {@code user@host:path}, which has no scheme to key on. */
+    private static final Pattern SCP_USERINFO =
+            Pattern.compile("(?<![\\w./-])([\\w.%+-]+@)(?=[\\w.-]+:)");
+
+    /** A remote with a URI scheme; only those strings go through {@link UrlRedaction}. */
+    private static final Pattern SCHEME_REMOTE =
+            Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*://.*$");
+
     private final Path repositoriesRoot;
     private final SourceConfigCodec configCodec;
 
@@ -95,17 +106,19 @@ public class GitRepositoryConnector implements SourceConnector {
             throw new ConnectorException("Repository subdirectory does not exist: " + root);
         }
 
-        PathMatcher include = glob(config.includeGlob());
-        PathMatcher exclude = config.excludeGlob().isBlank() ? null : glob(config.excludeGlob());
+        List<String> includeGlobs = config.includeGlobsOrDefault();
+        List<String> excludeGlobs = config.excludeGlobsOrDefault();
+        SourceGlobs.Compiled includes = SourceGlobs.compile(includeGlobs);
+        SourceGlobs.Compiled excludes = SourceGlobs.compile(excludeGlobs);
         NavOrder nav = NavOrder.load(root);
         List<Path> files = new ArrayList<>();
         try (Stream<Path> walk = Files.walk(root)) {
-            walk.filter(Files::isRegularFile)
+            walk.filter(path -> !Files.isSymbolicLink(path))
+                    .filter(Files::isRegularFile)
                     .filter(path -> !isHiddenOrSkipped(checkout, path))
                     .filter(path -> MIME_BY_EXTENSION.containsKey(extension(path)))
-                    .filter(path -> matches(include, config.includeGlob(), checkout.relativize(path)))
-                    .filter(path -> exclude == null
-                            || !matches(exclude, config.excludeGlob(), checkout.relativize(path)))
+                    .filter(path -> includes.matches(relativeKey(checkout, path)))
+                    .filter(path -> !excludes.matches(relativeKey(checkout, path)))
                     .filter(path -> nav == null || !nav.file().equals(path))
                     .forEach(files::add);
         } catch (IOException e) {
@@ -123,17 +136,45 @@ public class GitRepositoryConnector implements SourceConnector {
             log.info("Repository '{}' at ref '{}': {} documentation files ordered by nav file {}",
                     source.name(), config.ref(), candidates.size(), checkout.relativize(nav.file()));
         }
+        if (candidates.isEmpty() && SourceGlobs.hasExplicitFilter(config)) {
+            // An explicit filter that matches nothing may mean the glob is
+            // wrong or the repository layout moved. Do not hand an empty id
+            // set to the deletion sweep; report a partial discovery instead.
+            log.warn("Repository '{}' at ref '{}': include/exclude filters selected no "
+                    + "documentation files; returning partial discovery without an id sweep",
+                    source.name(), config.ref());
+            return Discovery.partial(List.of(), null);
+        }
         return Discovery.complete(candidates);
     }
 
     @Override
     public RawDocument fetch(SourceRecord source, IngestCandidate candidate) {
-        Path file = checkoutPath(source).resolve(candidate.externalId()).normalize();
+        String externalId = candidate.externalId();
+        if (externalId == null || externalId.isBlank()) {
+            throw new ConnectorException("Candidate without an external id in '"
+                    + source.name() + "'");
+        }
+        Path checkout = checkoutPath(source);
+        Path file = checkout.resolve(externalId).normalize();
+        if (!file.startsWith(checkout)) {
+            throw new ConnectorException("Candidate '" + externalId
+                    + "' resolves outside repository checkout " + checkout);
+        }
         try {
-            return new RawDocument(Files.readAllBytes(file), candidate.mime(), candidate.uri(),
-                    null, null, file, checkoutPath(source));
+            // Re-check after resolving symlinks: a link committed in the
+            // repository must not become an arbitrary file read outside it.
+            Path realCheckout = checkout.toRealPath();
+            Path realFile = file.toRealPath();
+            if (!realFile.startsWith(realCheckout)) {
+                throw new ConnectorException("Candidate '" + externalId
+                        + "' resolves outside repository checkout " + checkout);
+            }
+            return new RawDocument(Files.readAllBytes(realFile), candidate.mime(), candidate.uri(),
+                    null, null, realFile, realCheckout);
         } catch (IOException e) {
-            throw new ConnectorException("Cannot read repository file " + file + ": " + e.getMessage(), e);
+            throw new ConnectorException("Cannot read repository file " + file + ": "
+                    + e.getMessage(), e);
         }
     }
 
@@ -153,8 +194,8 @@ public class GitRepositoryConnector implements SourceConnector {
                 }
                 return cloneCheckout(directory, url, config);
             } catch (GitAPIException | IOException e) {
-                throw new ConnectorException("Git repository '" + url + "' cannot be prepared: "
-                        + e.getMessage(), e);
+                throw new ConnectorException("Git repository '" + displayRemote(url)
+                        + "' cannot be prepared: " + redactedMessage(e.getMessage(), url), e);
             }
         }
     }
@@ -170,7 +211,7 @@ public class GitRepositoryConnector implements SourceConnector {
             throws GitAPIException, IOException {
         deleteRecursively(directory);
         Files.createDirectories(directory.getParent());
-        log.info("Cloning {} (ref={}) into {}", url, config.ref(), directory);
+        log.info("Cloning {} (ref={}) into {}", displayRemote(url), config.ref(), directory);
         CloneCommand clone = Git.cloneRepository()
                 .setURI(url)
                 .setDirectory(directory.toFile())
@@ -180,7 +221,7 @@ public class GitRepositoryConnector implements SourceConnector {
             clone.setDepth(1);
         }
         try (Git git = clone.call()) {
-            log.info("Cloned {} at {}", url, git.getRepository().getBranch());
+            log.info("Cloned {} at {}", displayRemote(url), git.getRepository().getBranch());
         }
         return directory;
     }
@@ -192,7 +233,8 @@ public class GitRepositoryConnector implements SourceConnector {
             remoteUrl = git.getRepository().getConfig().getString("remote", "origin", "url");
         }
         if (remoteUrl != null && !sameRemote(remoteUrl, url)) {
-            log.info("Repository URL changed from {} to {}, re-cloning", remoteUrl, url);
+            log.info("Repository URL changed from {} to {}, re-cloning",
+                    displayRemote(remoteUrl), displayRemote(url));
             return cloneCheckout(directory, url, config);
         }
 
@@ -214,16 +256,18 @@ public class GitRepositoryConnector implements SourceConnector {
             fetch.call();
             ObjectId target = resolve(repository, config.ref());
             if (target == null) {
-                throw new ConnectorException("Ref '" + config.ref() + "' not found in " + url);
+                throw new ConnectorException("Ref '" + config.ref() + "' not found in "
+                        + displayRemote(url));
             }
             git.reset().setMode(ResetType.HARD).setRef(target.name()).call();
             git.clean().setCleanDirectories(true).setIgnore(false).call();
-            log.info("Updated {} to {}/{}", url, config.ref(), target.name());
+            log.info("Updated {} to {}/{}", displayRemote(url), config.ref(), target.name());
         } catch (ConnectorException e) {
             throw e;
         } catch (GitAPIException | IOException e) {
             if (Files.isDirectory(directory.resolve(".git"))) {
-                log.warn("Cannot update repository {}: {}. Using cached checkout.", url, e.getMessage());
+                log.warn("Cannot update repository {}: {}. Using cached checkout.",
+                        displayRemote(url), redactedMessage(e.getMessage(), url));
                 return directory;
             }
             throw e;
@@ -294,18 +338,26 @@ public class GitRepositoryConnector implements SourceConnector {
                 MIME_BY_EXTENSION.get(extension(path)));
     }
 
-    private static String uriFor(SourceRecord source, SourceConfig config, Path checkout, Path file) {
+    /**
+     * Candidate URI for a checkout file. A scheme-bearing remote is reduced to
+     * its credential-free, query-free form first, so a token in the configured
+     * {@code baseUri} never reaches {@code document.uri}.
+     */
+    static String uriFor(SourceRecord source, SourceConfig config, Path checkout, Path file) {
         String base = source.baseUri();
         String relative = checkout.relativize(file).toString().replace('\\', '/');
-        if (base.startsWith("http://") || base.startsWith("https://")) {
-            String clean = base.endsWith(".git") ? base.substring(0, base.length() - 4) : base;
+        if (isHttp(base)) {
+            String clean = UrlRedaction.safe(base);
+            if (clean.endsWith(".git")) {
+                clean = clean.substring(0, clean.length() - 4);
+            }
             if (clean.contains("github.com")) {
                 return clean + "/blob/" + config.ref() + "/" + encodePath(relative);
             }
             if (clean.contains("gitlab")) {
                 return clean + "/-/blob/" + config.ref() + "/" + encodePath(relative);
             }
-            return base + "#" + config.ref() + "/" + relative;
+            return clean + "#" + config.ref() + "/" + relative;
         }
         return file.toUri().toString();
     }
@@ -331,17 +383,92 @@ public class GitRepositoryConnector implements SourceConnector {
         return false;
     }
 
-    private static boolean matches(PathMatcher matcher, String glob, Path relative) {
-        Path candidate = glob.contains("/") ? relative : relative.getFileName();
-        return matcher.matches(candidate);
-    }
-
-    private static PathMatcher glob(String glob) {
-        return FileSystems.getDefault().getPathMatcher("glob:" + glob);
-    }
-
     private static boolean isHttp(String url) {
         return url.startsWith("http://") || url.startsWith("https://");
+    }
+
+    /**
+     * Remote URL without userinfo, query and fragment, for logs and exception
+     * messages. Credentials embedded in a URL ({@code https://token@host/...})
+     * and signed query tokens must never reach the log file or a persisted skip
+     * message. Every scheme-bearing remote, including {@code ssh://} and
+     * {@code git://}, delegates to {@link UrlRedaction}; local paths are
+     * returned unchanged, while scp-like remotes lose their userinfo and any
+     * query/fragment suffix. Unparseable scheme-bearing strings keep the
+     * {@code <invalid-remote>} sentinel that
+     * {@link #redactedMessage(String, String)} relies on.
+     */
+    static String displayRemote(String url) {
+        if (url == null || url.isBlank()) {
+            return "";
+        }
+        String trimmed = url.strip();
+        if (!SCHEME_REMOTE.matcher(trimmed).matches()) {
+            // Local paths are kept as-is by UrlRedaction; scp-like
+            // user:secret@host:path remotes are not.
+            return UrlRedaction.safe(url);
+        }
+        try {
+            URI.create(trimmed);
+        } catch (RuntimeException e) {
+            return "<invalid-remote>";
+        }
+        return UrlRedaction.safe(url);
+    }
+
+    /**
+     * Replaces every scheme-bearing URL in a third-party message with its
+     * credential-, query- and fragment-free form, not only the exact configured
+     * remote string. JGit can echo a normalized or percent-encoded variant, so
+     * a generic scrub is required: {@code scheme://user:secret@host?token=x}
+     * becomes {@code scheme://host}. scp-like {@code user@host:path} loses its
+     * user; local paths are left alone because they carry no credentials.
+     */
+    static String redactedMessage(String message, String remote) {
+        if (message == null) {
+            return null;
+        }
+        String redacted = message;
+        if (remote != null && !remote.isBlank()) {
+            String safeRemote = displayRemote(remote);
+            // displayRemote keeps local paths as-is and reports unparseable
+            // scheme URLs as the sentinel; everything else is already redacted.
+            if (!"<invalid-remote>".equals(safeRemote)) {
+                redacted = redacted.replace(remote, safeRemote);
+            }
+        }
+        redacted = redactSchemeUrls(redacted);
+        return SCP_USERINFO.matcher(redacted).replaceAll("");
+    }
+
+    /**
+     * Runs every scheme URL token through {@link UrlRedaction}. Trailing
+     * message punctuation is peeled off first so it is not treated as part of
+     * the URL path.
+     */
+    private static String redactSchemeUrls(String message) {
+        Matcher matcher = SCHEME_URL.matcher(message);
+        StringBuilder out = new StringBuilder(message.length());
+        int last = 0;
+        while (matcher.find()) {
+            String token = matcher.group();
+            int end = token.length();
+            while (end > 0 && isTrailingPunctuation(token.charAt(end - 1))) {
+                end--;
+            }
+            out.append(message, last, matcher.start());
+            out.append(end == 0 ? token : UrlRedaction.safe(token.substring(0, end)));
+            out.append(token, end, token.length());
+            last = matcher.end();
+        }
+        out.append(message, last, message.length());
+        return out.toString();
+    }
+
+    private static boolean isTrailingPunctuation(char value) {
+        return value == '.' || value == ',' || value == ';' || value == ':'
+                || value == '!' || value == '?' || value == ')' || value == ']'
+                || value == '}' || value == '"' || value == '\'';
     }
 
     private static boolean sameRemote(String left, String right) {

@@ -9,11 +9,14 @@ import org.example.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,6 +43,35 @@ class AdminSourceServiceTest {
     }
 
     @Test
+    void rejectsCreatingASourceWhoseNameIsAlreadyUsedByTheSameKind() {
+        when(sources.findAllByName("docs")).thenReturn(List.of(new SourceRecord(
+                7L, SourceKind.HTML_DIR, "docs", "/docs", "COMPANY_INTERNAL", "{}",
+                true, null)));
+
+        assertThatThrownBy(() -> service.save(null, "html_dir", "docs", "/docs",
+                "COMPANY_INTERNAL", "{}", true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Source name 'docs' is already used by kind")
+                .hasMessageContaining("HTML_DIR");
+        verify(sources, never()).upsert(any());
+    }
+
+    @Test
+    void rejectsCreatingASourceWhoseNameIsAlreadyUsedByAnotherKind() {
+        when(sources.findAllByName("docs")).thenReturn(List.of(new SourceRecord(
+                7L, SourceKind.PDF_DIR, "docs", "/docs", "COMPANY_INTERNAL", "{}",
+                true, null)));
+
+        assertThatThrownBy(() -> service.save(null, new AdminSourceService.Form(
+                "HTML_DIR", "docs", "/docs", "COMPANY_INTERNAL", null, null, null,
+                false, "{}", true)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Source name 'docs' is already used by kind")
+                .hasMessageContaining("PDF_DIR");
+        verify(sources, never()).upsert(any());
+    }
+
+    @Test
     void editKeepsKindAndNameWhenTheyAreNotSubmitted() {
         SourceRecord existing = new SourceRecord(7L, SourceKind.PDF_DIR, "docs", "/old",
                 "COMPANY_INTERNAL", "{}", true, null);
@@ -57,6 +89,7 @@ class AdminSourceServiceTest {
         assertThat(saved.name()).isEqualTo("docs");
         assertThat(saved.baseUri()).isEqualTo("/new");
         assertThat(saved.enabled()).isFalse();
+        verify(sources, never()).findAllByName(anyString());
     }
 
     @Test
@@ -69,6 +102,19 @@ class AdminSourceServiceTest {
                 null, "COMPANY_INTERNAL", "{}", true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("name is required");
+    }
+
+    @Test
+    void rejectsNamesThatAreTooLongOrContainControlCharacters() {
+        assertThatThrownBy(() -> service.save(null, "HTML_DIR", "a".repeat(201),
+                "/docs", "COMPANY_INTERNAL", "{}", true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at most 200 characters");
+        assertThatThrownBy(() -> service.save(null, "HTML_DIR", "bad\nname",
+                "/docs", "COMPANY_INTERNAL", "{}", true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("control characters");
+        verify(sources, never()).upsert(any());
     }
 
     @Test

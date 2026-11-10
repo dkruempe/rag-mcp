@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-11-09
 supersedes: []
 ---
 
@@ -36,7 +36,7 @@ Ordners aus erreichbar.
 |---|---|---|
 | [USAGE.md](USAGE.md) | Wofür, Voraussetzungen, Schnellstart, Quellen anbinden, Modi, UI, MCP, Konfiguration, Troubleshooting | Anwender, Betrieb |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene-Konsistenz, Datenmodell, Suchpipeline, ADRs | Entwickler, Architektur |
-| [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
+| [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs, PUBLIC_WEB/Sitemap, Home Assistant, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
 | [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning, aktuelle Messwerte | Anwender, Entwicklung |
 | [PDF-QUALITY.md](PDF-QUALITY.md) | PDF-Extraktion, Layout-Split, Chunking, verworfene Varianten, Messwerte | Entwicklung |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, neue Connectoren/Parser, Debugging | Entwicklung |
@@ -87,9 +87,9 @@ Ordners aus erreichbar.
 
 ## Aktueller Stand
 
-- Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs und
-  IBM-PDF-Handbücher.
-- Persistenz: Derby ist Default (Schema v7); H2 2.3.232 ist optional über `KB_DB_URL`,
+- Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs,
+  IBM-PDF-Handbücher, PUBLIC_WEB (Sitemap) und Home Assistant.
+- Persistenz: Derby ist Default (Schema 8); H2 2.3.232 ist optional über `KB_DB_URL`,
   ohne automatische Derby→H2-Migration.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
   Produktanker; Cross-Encoder standardmäßig nur für `spring-batch` aktiv; für IBM aus.

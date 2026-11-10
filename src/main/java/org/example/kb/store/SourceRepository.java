@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.example.kb.domain.SourceKind;
 import org.example.kb.domain.SourceRecord;
 import org.example.kb.domain.SourceSummary;
 
@@ -18,6 +19,10 @@ public interface SourceRepository {
     Optional<SourceRecord> findById(long id);
 
     Optional<SourceRecord> findByName(String name);
+
+    List<SourceRecord> findAllByName(String name);
+
+    Optional<SourceRecord> findByKindAndName(SourceKind kind, String name);
 
     long upsert(SourceRecord source);
 

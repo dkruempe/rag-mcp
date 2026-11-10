@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-06
+updated: 2026-11-09
 supersedes: []
 ---
 
@@ -68,11 +68,12 @@ Danach:
 `raw/`, `logs/`, `backup/`, `models/`, drei Demo-HTML-Seiten und eine kommentierte
 `application.yml` an.
 
-Eine bestehende Datenbank mit Schema v1–v6 wird beim Start automatisch und idempotent auf
-**Schema v7** migriert: `chunk.page_from`/`page_to`, `admin_job`, `skipped_item`, die
-Answerability-Spalten in `query_log`, `chunk.source_line_start`/`source_line_end`/
-`presentation`, `document_asset` inklusive `description` für Diagrammtexte und
-`metric_snapshot` kommen additiv dazu. Chunk-Hashes
+Eine bestehende Datenbank wird beim Start automatisch und idempotent auf **Schema 8**
+gebracht: Additive, idempotente Schritte ergänzen fehlende Tabellen und Spalten —
+`admin_job`, `skipped_item`, die Answerability-Spalten in `query_log`,
+`chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` inklusive
+`description` für Diagrammtexte und `metric_snapshot`; fehlende Seitenbereiche werden aus
+`section` nachgefüllt. `schema_version` zeichnet danach 8 auf. Chunk-Hashes
 und Embeddings bleiben unverändert; für die Anzeige im Lucene-Index danach
 `--kb.mode=rebuild-index` ausführen. Quellzeilen, Präsentation, Assets und Diagrammtexte
 entstehen beim Parsen und benötigen für bestehende Dokumente einmalig
@@ -147,6 +148,12 @@ Unterstützte Quellen:
 | Confluence Data Center/Server | `CONFLUENCE` | REST v1, PAT/Basic, inkrementell |
 | IBM Docs | `IBM_DOCS` | Sitemap-basiert, HTML |
 | IBM-PDF-Handbücher | `PDF_DIR` | empfohlener stabiler IBM-Weg |
+| Öffentliche Web-Doku | `PUBLIC_WEB` | Sitemap-basiert, HTML/PDF, Bot-/Lizenzregeln beachten ([`examples/public-web.yml`](../examples/public-web.yml)) |
+| Home Assistant | `GIT_REPO` | [`examples/home-assistant-docs.yml`](../examples/home-assistant-docs.yml); Branch `current`, CC BY-NC-SA 4.0, ~620 MB |
+
+Mehrere Include-/Exclude-Muster pro Quelle: `includeGlobs`/`excludeGlobs` sind JSON-Arrays;
+die Singular-Felder `includeGlob`/`excludeGlob` bleiben als Fallback. Details und Beispiele
+stehen in [SOURCES.md](SOURCES.md).
 
 Vor dem Schreiben testen:
 
@@ -645,8 +652,8 @@ wird markiert. `?lines=` bleibt als Fallback kompatibel. Bei PDFs liefert `kb_se
 zusätzlich `pages` (`from`/`to`); `/document/{docId}/pdf/view?page=N` öffnet die
 physische Originalseite im seitenweisen Viewer mit erhaltener Struktur und Grafik;
 das vollständige PDF bleibt unter `/document/{docId}/pdf`. Eine bestehende Datenbank wird
-beim Start automatisch auf die aktuelle Schema-Version migriert; v1/v2 erhalten dabei den
-Seitenbereich aus `section` zurückgefüllt.
+beim Start automatisch auf die aktuelle Schema-Version migriert; fehlende Seitenbereiche
+werden dabei aus `section` zurückgefüllt.
 
 **Kann ich die Suche ohne Server testen?**
 Ja: `--kb.mode=eval` gegen ein Golden-Set, `--kb.mode=preflight`/`preview` für Quellen.
