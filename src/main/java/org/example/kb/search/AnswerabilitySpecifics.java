@@ -77,7 +77,7 @@ public final class AnswerabilitySpecifics {
      */
     private static final Set<String> COMMAND_ENVIRONMENTS = Set.of("tso", "jcl");
     private static final Set<String> PRODUCT_NAMES = Set.of("cobol", "jcl", "cics", "db2", "sql",
-            "spring", "boot", "java", "zos", "vsam", "ims", "tso", "racf", "le");
+            "spring", "boot", "java", "zos", "vsam", "ims", "tso", "racf", "le", "hlasm");
 
     private AnswerabilitySpecifics() {
     }

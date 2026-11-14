@@ -343,6 +343,31 @@ class StructureAwareChunkerTest {
     }
 
     @Test
+    void keepsTablesStandaloneForHlasmDocs() {
+        List<ChunkDraft> chunks = chunker(80).chunk(doc("hlasm", "HLASM Language Reference",
+                section(1, "Table", prose("Intro"), table("| A | B |\n| --- | --- |\n| 1 | 2 |"),
+                        prose("Outro"))));
+
+        assertThat(chunks).hasSize(3);
+        assertThat(chunks.get(1).kind()).isEqualTo(ChunkKind.TABLE);
+        assertThat(chunks.get(1).text()).contains("| A | B |");
+    }
+
+    @Test
+    void dropsHlasmNavigationAndLegalSections() {
+        NormDoc doc = doc("hlasm", "HLASM Language Reference",
+                section(1, "Contents", prose("USING ........ 42")),
+                section(1, "Notices", prose("Legal notice text that is not an answer.")),
+                section(1, "USING", prose("The USING instruction establishes addressability.")));
+
+        assertThat(chunker(350).chunk(doc))
+                .extracting(ChunkDraft::headingPath)
+                .noneMatch(path -> path.contains("Contents"))
+                .noneMatch(path -> path.contains("Notices"))
+                .anyMatch(path -> path.contains("USING"));
+    }
+
+    @Test
     void clampsConfiguredBudget() {
         assertThat(chunker(10).maxTokens()).isEqualTo(80);
         assertThat(chunker(350).maxTokens()).isEqualTo(350);

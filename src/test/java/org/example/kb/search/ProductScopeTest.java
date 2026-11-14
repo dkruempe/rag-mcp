@@ -47,6 +47,19 @@ class ProductScopeTest {
     }
 
     @Test
+    void recognizesTheHlasmProductWithoutScopingGenericAssemblerTalk() {
+        assertThat(ProductScope.detectProducts("HLASM USING instruction")).containsExactly("hlasm");
+        assertThat(ProductScope.detectProducts("High Level Assembler macro"))
+                .containsExactly("hlasm");
+        assertThat(ProductScope.detectProducts("high-level assembler DSECT"))
+                .containsExactly("hlasm");
+        // The generic word "assembler" is not the product: assembler services
+        // questions stay under product=zos and must not trigger a mismatch.
+        assertThat(ProductScope.detectProducts("assembler services OPEN macro")).isEmpty();
+        assertThat(ProductScope.detectProducts("How does the assembler work?")).isEmpty();
+    }
+
+    @Test
     void doesNotMatchProductNamesInsideOtherWords() {
         assertThat(ProductScope.detectProducts("mydb2thing")).isEmpty();
     }

@@ -69,7 +69,7 @@ public final class Answerability {
      * function word is ordinary English again.
      */
     private static final Set<String> TECHNICAL_KEYWORD_PRODUCTS = Set.of(
-            "cobol", "cics", "jcl", "db2", "db2-luw", "db2-zos", "zos");
+            "cobol", "cics", "jcl", "db2", "db2-luw", "db2-zos", "zos", "hlasm");
 
     public static final String REASON_NO_MATCH = "no_match";
     public static final String REASON_IDENTIFIER_MATCH = "identifier_match";
@@ -108,6 +108,15 @@ public final class Answerability {
     private static final int MIN_TOKEN_LENGTH = 3;
     private static final String IDENTIFIER_PUNCTUATION = "._#-";
 
+    /**
+     * Products whose manuals use one- and two-character technical tokens
+     * ({@code DC X}, {@code L R1}, {@code DS H}). The shorter minimum is scoped
+     * to these products: lowering it for prose would turn every "a", "of" or
+     * "im" into a technical requirement.
+     */
+    private static final Set<String> SHORT_KEYWORD_PRODUCTS = Set.of("hlasm");
+    private static final int MIN_SHORT_TOKEN_LENGTH = 1;
+
     /** Query/hit split: keeps dotted, hyphenated and hashed identifiers whole. */
     private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}._#-]+");
     private static final Pattern TOKEN_PARTS = Pattern.compile("[._#-]+");
@@ -132,7 +141,7 @@ public final class Answerability {
      * with an actual command verb.
      */
     private static final Set<String> PRODUCT_NAMES = Set.of("cobol", "jcl", "cics", "db2", "sql",
-            "spring", "boot", "java", "zos", "vsam", "ims", "tso", "racf", "le");
+            "spring", "boot", "java", "zos", "vsam", "ims", "tso", "racf", "le", "hlasm");
 
     private static final Set<String> STOPWORDS = Set.of(
             // English
@@ -781,27 +790,33 @@ public final class Answerability {
      * form is kept so evidence matching can stay case-sensitive.
      */
     static Set<String> technicalTokens(String query, String product) {
-        if (!isTechnicalKeywordProduct(product) || query == null || query.isBlank()) {
+        String normalized = ProductScope.normalize(product);
+        if (normalized == null || !TECHNICAL_KEYWORD_PRODUCTS.contains(normalized)
+                || query == null || query.isBlank()) {
             return Set.of();
         }
+        boolean shortAllowed = SHORT_KEYWORD_PRODUCTS.contains(normalized);
+        int minLength = shortAllowed ? MIN_SHORT_TOKEN_LENGTH : MIN_TOKEN_LENGTH;
         Set<String> content = contentTokens(query);
         Set<String> technical = new LinkedHashSet<>();
         for (String raw : WORD_SEPARATORS.split(query)) {
-            if (raw.length() < MIN_TOKEN_LENGTH) {
+            if (raw.length() < minLength) {
                 continue;
             }
             boolean allCaps = raw.equals(raw.toUpperCase(Locale.ROOT))
                     && raw.chars().anyMatch(Character::isLetter);
+            // Short all-caps function words ("IS", "A", "OF") stay prose even
+            // for an HLASM product; opcodes and operand types ("DC", "X") do not.
+            // Longer uppercase function words keep their existing behaviour
+            // (COBOL "WHEN" etc.).
+            if (allCaps && raw.length() < MIN_TOKEN_LENGTH && isStopword(raw)) {
+                continue;
+            }
             if (allCaps && !content.contains(raw.toLowerCase(Locale.ROOT))) {
                 technical.add(raw);
             }
         }
         return technical;
-    }
-
-    private static boolean isTechnicalKeywordProduct(String product) {
-        String normalized = ProductScope.normalize(product);
-        return normalized != null && TECHNICAL_KEYWORD_PRODUCTS.contains(normalized);
     }
 
     /**

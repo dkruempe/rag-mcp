@@ -57,6 +57,18 @@ class AnswerabilityFeaturesTest {
     }
 
     @Test
+    void hlasmUppercaseKeywordsMatchLowercaseEvidence() {
+        SearchHit top = hit(1L, 1, 1, "the using instruction establishes addressability");
+        TermStats stats = new TermStats(100, Map.of("using", 1, "instruction", 10));
+
+        AnswerabilityFeatures features = AnswerabilityFeatures.extract(
+                "USING instruction", List.of(top), null, null, stats, Map.of(), false);
+
+        assertThat(features.idfCoverageTop1()).isEqualTo(1.0);
+        assertThat(features.rareTokenHit()).isEqualTo(1.0);
+    }
+
+    @Test
     void kendallTauMeasuresRankAgreement() {
         assertThat(AnswerabilityFeatures.kendallTau(List.of(
                 hit(1L, 1, 1, "a"), hit(2L, 2, 2, "b"), hit(3L, 3, 3, "c"))))

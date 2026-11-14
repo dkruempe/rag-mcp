@@ -20,23 +20,24 @@ public record SearchFilterOptions(
 
     /** Products that are always offered, in canonical order before sorting. */
     static final List<String> DEFAULT_PRODUCTS = List.of(
-            "db2-luw", "db2-zos", "cics", "cobol", "zos", "spring-boot", "spring-batch",
+            "db2-luw", "db2-zos", "cics", "cobol", "hlasm", "zos", "spring-boot", "spring-batch",
             "home-assistant", "internal");
 
     /** Languages that are always offered. */
     static final List<String> DEFAULT_LANGUAGES = List.of("en", "de");
 
-    static final Map<String, String> PRODUCT_LABELS = Map.of(
-            "db2", "Db2",
-            "db2-luw", "Db2 LUW",
-            "db2-zos", "Db2 for z/OS",
-            "cics", "CICS",
-            "cobol", "COBOL",
-            "zos", "z/OS",
-            "spring-boot", "Spring Boot",
-            "spring-batch", "Spring Batch",
-            "home-assistant", "Home Assistant",
-            "internal", "Internal");
+    static final Map<String, String> PRODUCT_LABELS = Map.ofEntries(
+            Map.entry("db2", "Db2"),
+            Map.entry("db2-luw", "Db2 LUW"),
+            Map.entry("db2-zos", "Db2 for z/OS"),
+            Map.entry("cics", "CICS"),
+            Map.entry("cobol", "COBOL"),
+            Map.entry("hlasm", "HLASM"),
+            Map.entry("zos", "z/OS"),
+            Map.entry("spring-boot", "Spring Boot"),
+            Map.entry("spring-batch", "Spring Batch"),
+            Map.entry("home-assistant", "Home Assistant"),
+            Map.entry("internal", "Internal"));
 
     static final Map<String, String> LANGUAGE_LABELS = Map.of(
             "en", "English",

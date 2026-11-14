@@ -317,7 +317,7 @@ final class LuceneQueryFactory {
             return false;
         }
         return switch (product.strip().toLowerCase(Locale.ROOT)) {
-            case "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos" -> true;
+            case "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "hlasm" -> true;
             default -> false;
         };
     }

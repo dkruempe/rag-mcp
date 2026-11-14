@@ -85,7 +85,7 @@ public class StructureAwareChunker {
             Pattern.compile("^[\\u2212-]\\d{3,5}\\s+\\S");
 
     private static final Set<String> IBM_PRODUCTS = Set.of(
-            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos");
+            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "hlasm");
 
     /**
      * Headings that close a catalogue entry. Everything else inside the entry

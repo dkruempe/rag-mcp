@@ -53,7 +53,7 @@ public class RerankFormatEvaluator {
     private static final int PRODUCTION_TOP_N = 5;
 
     private static final List<String> STRATUM_ORDER = List.of(
-            "db2-luw", "db2-zos", "cics", "cobol", "zos");
+            "db2-luw", "db2-zos", "cics", "cobol", "hlasm", "zos");
 
     private final EvalSetLoader loader;
     private final EvalRunner evalRunner;

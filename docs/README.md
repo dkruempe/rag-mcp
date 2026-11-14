@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-09
+updated: 2026-11-13
 supersedes: []
 ---
 
@@ -17,7 +17,7 @@ Ordners aus erreichbar.
 
 | Frage | Kurzantwort | Ausführlich |
 |---|---|---|
-| **Wofür brauche ich das?** | Damit ein LLM Fragen zu Spring, Db2, CICS, COBOL, z/OS oder internen Handbüchern mit prüfbaren Zitaten beantwortet, statt zu raten. | [USAGE.md](USAGE.md#wofür) |
+| **Wofür brauche ich das?** | Damit ein LLM Fragen zu Spring, Db2, CICS, COBOL, HLASM, z/OS oder internen Handbüchern mit prüfbaren Zitaten beantwortet, statt zu raten. | [USAGE.md](USAGE.md#wofür) |
 | **Wie verwende ich es?** | `init` → `batch` → `serve` → `connect`; danach `kb_search` im Client oder die read-only Oberfläche unter `http://127.0.0.1:8080/`. | [USAGE.md](USAGE.md) |
 | **Wie funktioniert es?** | Spring Batch holt und chunked Dokumente, Derby (oder optional H2) ist das System of Record, Lucene der abgeleitete Suchindex, ein MCP-Server liefert Belege. | [ARCHITECTURE.md](ARCHITECTURE.md) |
 
@@ -36,7 +36,7 @@ Ordners aus erreichbar.
 |---|---|---|
 | [USAGE.md](USAGE.md) | Wofür, Voraussetzungen, Schnellstart, Quellen anbinden, Modi, UI, MCP, Konfiguration, Troubleshooting | Anwender, Betrieb |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene-Konsistenz, Datenmodell, Suchpipeline, ADRs | Entwickler, Architektur |
-| [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs, PUBLIC_WEB/Sitemap, Home Assistant, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
+| [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs inkl. `ibm-hlasm`, PUBLIC_WEB/Sitemap, Home Assistant, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
 | [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning, aktuelle Messwerte | Anwender, Entwicklung |
 | [PDF-QUALITY.md](PDF-QUALITY.md) | PDF-Extraktion, Layout-Split, Chunking, verworfene Varianten, Messwerte | Entwicklung |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, neue Connectoren/Parser, Debugging | Entwicklung |
@@ -88,7 +88,8 @@ Ordners aus erreichbar.
 ## Aktueller Stand
 
 - Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs,
-  IBM-PDF-Handbücher, PUBLIC_WEB (Sitemap) und Home Assistant.
+  IBM-PDF-Handbücher (`ibm-hlasm` mit `product: hlasm`, MVS-Assembler-Services als
+  `product: zos`/3.2), PUBLIC_WEB (Sitemap) und Home Assistant.
 - Persistenz: Derby ist Default (Schema 8); H2 2.3.232 ist optional über `KB_DB_URL`,
   ohne automatische Derby→H2-Migration.
 - Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-10
+updated: 2026-11-13
 supersedes: []
 ---
 
@@ -355,6 +355,30 @@ KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch
 ```
+
+### PDF-Sets und Hash-Pinning
+
+`scripts/download-ibm-manuals.sh <set>` lädt nach `$KB_HOME/ibm/<set>/` und akzeptiert
+`all|hlasm|db2|cobol|cics|zos`. Für HLASM und die MVS-Assembler-Services:
+
+| Set | Quelle | `product`/`version` | Dokumente |
+|---|---|---|---|
+| `hlasm` | `ibm-hlasm` | `hlasm`/`1.6` | HLASM Language Reference (SC26-4940), Programmer's Guide (SC26-4941), General Information (GC26-4943), Toolkit Feature User's Guide (GC26-8710) |
+| `zos` | `ibm-zos` | `zos`/`3.1` | zusätzlich MVS Assembler Services Guide (SA23-1368, z/OS 3.2) |
+
+- Die HLASM-PDFs tragen Sidecars mit `product: hlasm`, `version: 1.6`. Der Band
+  `ieaa600_v3r2.pdf` bleibt in der Quelle `ibm-zos`; sein Sidecar
+  `ieaa600_v3r2.pdf.meta.json` setzt `{"product":"zos","version":"3.2"}` und überschreibt
+  damit die Versionsangabe der Quelle. Die Suche nach dem Assembler-Services-Band läuft
+  daher mit `product: zos` plus Titel-/Versionsprüfung, nicht mit `product: hlasm`.
+- IBM veröffentlicht für diese PDFs keine Prüfsummen. `scripts/ibm-pdf-sha256.txt` pinnt
+  deshalb jede verwaltete Datei (TOFU: Titel und Seitenzahl nach dem ersten Download
+  geprüft, dann SHA-256 festgehalten, eingecheckt). Das Skript prüft **auch vorhandene
+  Dateien** gegen den Pin und bricht bei einer Abweichung ab; eine Datei ohne Pin wird als
+  `unpinned` gemeldet und muss nach Prüfung eingetragen werden.
+- Seitenzahlen der HLASM-Bände: Language Reference 426, Programmer's Guide 630,
+  General Information 104, Toolkit Feature User's Guide 364; MVS Assembler Services
+  Guide 542. Titel und Seitenzahlen werden beim Download mit PDFBox geprüft.
 
 **Alternativ: IBM Docs Sitemap.**
 

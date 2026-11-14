@@ -458,6 +458,18 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void hlasmProductUsesTheIbmFilterAndPhrasePath() throws IOException {
+        SearchRequest request = request("How do I use the USING instruction?", "hlasm");
+
+        Query query = factory.build(request, QueryParser.Operator.OR);
+
+        assertThat(filterProductTerms(query)).containsExactly("hlasm");
+        assertThat(LuceneQueryFactory.isIbmProduct("hlasm")).isTrue();
+        assertThat(filterProductTerms(factory.vectorFilter(request, Set.of())))
+                .containsExactly("hlasm");
+    }
+
+    @Test
     void homeAssistantProductAddsAFilterAndSkipsTheIbmPhrasePath() throws IOException {
         SearchRequest request = request("How do I lock a table explicitly?", "home-assistant");
 

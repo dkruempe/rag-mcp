@@ -1,0 +1,46 @@
+# Pinned SHA-256 for the PDFs fetched by scripts/download-ibm-manuals.sh.
+#
+# IBM publishes no checksums for these files. The pins are TOFU: the first
+# download was checked against the expected title and page count, then the hash
+# was recorded. scripts/download-ibm-manuals.sh verifies every existing file
+# against its pin and aborts on a mismatch.
+#
+# Format: <sha256>  <set>/<file>
+#
+# To add a file: download it, verify title and page count, then append the
+# output of `sha256sum data/ibm/<set>/<file>` with the relative key.
+#
+# hlasm/  (High Level Assembler 1.6; title and page count checked)
+82d76f46cd6ae98837ea19ef5dc01606bae8cd5e26887dba62dc8ee3fca8be0e  hlasm/asmr1024_pdf.pdf
+1d5ab9fef7722cd45df218bedf58347aed7a007dd517b68804a5266e6e0b5df9  hlasm/asmp1024_pdf.pdf
+40292f892c6c44ebf84101fccda9ed9965ed402b21cd601b336a5afa01f73391  hlasm/asmg1025_pdf.pdf
+0bebf1ea9ca7e8eba87cfd0f592d1bb91bcc83a5dbbd1aff82d124ef3d894d3f  hlasm/asmtug25_pdf.pdf
+# db2/
+c80081aded9b897c1395c0ee4dcaabf91b42da663231c93f955164592c182c56  db2/db2_api_guide_115.pdf
+f14afbcb9c6b31d7a311ef7b6df2c45a71855167458d9dfaa0198a5b0673f60e  db2/db2_built-in_routines_and_views_115.pdf
+751f829c30ecd1482119afd74a83375dc7d27cfcc8e0bd1f7ababd004a8b3aac  db2/db2_commands_115.pdf
+d9e3f25d03df2d08abdbfc9b4dec09241f4402c3eb665b20b53864f8b4f6db3e  db2/db2_config_param_115.pdf
+868341c1d05018d58dfb5f103caa625d6f8acb25cdfce1773c1d77caf7b4f0bf  db2/db2_data_recov_ha_115.pdf
+7f066b9c99001e491f3bf5cb4f485f095f36802777a453a60fb01dfd0144f132  db2/db2_perf_tune_115.pdf
+ee0d5e904c4c01da75f73f24304c79d13ee22b8404030d0997b73ee416ca1386  db2/db2_sec_guide_115.pdf
+9511e5734d1f337299e52bc7a039502f50e7add7c6653dd5885abeb530843f1a  db2/db2_sql_procedural_lang_115.pdf
+6d86edc7a6158e8eafe52f57d0df6befb62e51ca8788f6b4ce3500427fb47079  db2/db2_sql_reference_115.pdf
+# cobol/
+6cca773dcc400d2e399e6f3506c3edefdebff654e09c1cf5923eb69e5852fe26  cobol/cobol_programming_guide.pdf
+eef69c81ab8bcd569eaa2a47f430ff70c5518d4929cff26e7ab1ed6170f5c0bc  cobol/cobol_language_reference.pdf
+# cics/
+091be84cdab8c3ab5b9d01150e8840cb037a425f279ef67a74e9799e3c9bedc1  cics/application-programming_pdf.pdf
+b315ce22d108be25f2af145706b08b5fda4860470b47bbfacdabbd4b6cdf826c  cics/cics_architecture.pdf
+869d461d9f0765a3af8a512beffa7f70981bd2e46658e5fef62b70b7fb3c0e99  cics/cics_start_to_finish.pdf
+8f38bed0e7e16298b5e6cdb1416cabf9b3e1b7fbc396b7dd09bf13faf7444b78  cics/configuring_pdf.pdf
+600a51f9d095c7c0bc99f092107074083b285003f641ad28baf82a335de65d4e  cics/intercommunication_pdf.pdf
+9ca825ba38dc5124805bfd7fb2ab9c7a2e649203e5b0c5ed87d8b880e900f4d7  cics/performance_pdf.pdf
+a362d4ecf1a4933fc4b61c15fe6b67e187a974d89a3d76a9f4150a075b493a9d  cics/resource-reference_pdf.pdf
+e69fac337137bfbb3f95ead2bfe9f5fc4d9c49086c4415ade089f9322becd7a2  cics/security-guide_pdf.pdf
+# zos/  (MVS Assembler Services Guide 3.2; title and page count checked)
+c51c5d2ab17d8fdf511ba8838a7140dc69f76d1124190f58a6cb4834a78493d8  zos/ieaa600_v3r2.pdf
+cfab590b2fbbc914d0641977184d2195e7352be80aba16784903b9a5777c49da  zos/db2z_12_codesbook.pdf
+d80bf0ac4acb9bcded5bf16e683f73b95c88ec4168a5da5d54a95f19a3295edc  zos/zos_abcs_vol1.pdf
+0a983179272ef26957993f64398438959b32554b10f0d07dac6801482b81be3d  zos/zos_abcs_vol9.pdf
+150e4d6ace8bb1dba604d741944ef1a1ef4719fba00a8486a9bdec48398c4f58  zos/zos_basics.pdf
+1373a7d39e3e6a4c4d8c7e25cd9aa2b5329cdf7677889201c2198129a3de6d2a  zos/zos_program_management_advanced.pdf

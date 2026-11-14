@@ -24,3 +24,8 @@ kb:
       baseUri: ${KB_HOME:./data}/ibm/zos
       licenseTag: IBM_COPYRIGHT
       configJson: '{"product":"zos","version":"3.1","lang":"en","recursive":true}'
+    - kind: PDF_DIR
+      name: ibm-hlasm
+      baseUri: ${KB_HOME:./data}/ibm/hlasm
+      licenseTag: IBM_COPYRIGHT
+      configJson: '{"product":"hlasm","version":"1.6","lang":"en","recursive":true}'

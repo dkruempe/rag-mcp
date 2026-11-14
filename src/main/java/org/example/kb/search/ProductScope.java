@@ -41,6 +41,7 @@ public final class ProductScope {
                     "(?<![\\p{L}\\p{N}])(?:(?:cics|commarea)(?![\\p{L}\\p{N}])|dfh)",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)),
             new ProductPattern("cobol", word("cobol")),
+            new ProductPattern("hlasm", word("hlasm|high[\\s-]+level[\\s-]+assembler")),
             new ProductPattern("db2", word("db2")),
             new ProductPattern("zos", word("z/?os|jcl|racf")),
             new ProductPattern("home-assistant",

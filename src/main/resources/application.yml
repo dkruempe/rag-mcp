@@ -97,6 +97,7 @@ kb:
       db2-zos: 5.0
       cics: 5.0
       cobol: 5.0
+      hlasm: 5.0
       zos: 5.0
       spring-batch: 5.0
     mmr-lambda: ${KB_SEARCH_MMR_LAMBDA:0.9}
@@ -110,6 +111,7 @@ kb:
       db2-zos: 4
       cics: 4
       cobol: 4
+      hlasm: 4
       zos: 4
     # Hybrid only: drop vector-only candidates whose body shares fewer than N
     # content tokens with the query. Default 0: a purely semantic question can

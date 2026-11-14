@@ -747,4 +747,43 @@ class AnswerabilityTest {
         assertThat(verdict.identifierAnchored()).isFalse();
         assertThat(verdict.reason()).isEqualTo(Answerability.REASON_OFFSET_EXHAUSTED);
     }
+
+    @Test
+    void hlasmOwnsTheUppercaseKeywordException() {
+        assertThat(Answerability.technicalTokens("HLASM USING WITH", "hlasm"))
+                .contains("WITH");
+
+        // The same uppercase function word is ordinary English without an
+        // HLASM product scope.
+        assertThat(Answerability.technicalTokens("HLASM USING WITH", null)).isEmpty();
+        assertThat(Answerability.technicalTokens("HLASM USING WITH", "spring-boot")).isEmpty();
+    }
+
+    @Test
+    void hlasmUsingIsNotMisclassifiedAsACommandEntity() {
+        List<AnswerabilitySpecifics.Entity> entities =
+                AnswerabilitySpecifics.extract("HLASM USING register base", false);
+
+        assertThat(entities).noneMatch(entity ->
+                entity.kind() == AnswerabilitySpecifics.Kind.COMMAND);
+        // A real command phrase still becomes an entity: the product allowance
+        // must not disable command detection wholesale.
+        assertThat(AnswerabilitySpecifics.extract("EXEC CICS DELETE FILE", false))
+                .anyMatch(entity -> entity.kind() == AnswerabilitySpecifics.Kind.COMMAND);
+    }
+
+    @Test
+    void typicalHlasmQuestionStaysAnswerable() {
+        List<SearchHit> hits = List.of(hit(41L, "HLASM Language Reference",
+                "HLASM > Instruction set > USING",
+                "The USING instruction establishes addressability for a base register. "
+                        + "A DSECT describes a storage area that is not part of the program."));
+
+        Answerability.Verdict verdict = GATE.evaluate(
+                "How do I define a DSECT with the USING instruction?", hits,
+                null, null, "hlasm");
+
+        assertThat(verdict.answerable()).isTrue();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_CONFIDENT);
+    }
 }

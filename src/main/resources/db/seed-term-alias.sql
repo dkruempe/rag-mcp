@@ -217,3 +217,13 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'katalogisieren', 'cat
 -- 2026-10-31: German inflection variants (lemma alone is not enough).
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'restauriere', 'restore', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='restauriere' AND term_en='restore' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'wiederherstellung', 'restore', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='wiederherstellung' AND term_en='restore' AND product IS NULL);
+
+-- 2026-11-13: HLASM product onboarding (product-scoped, never overwrites the
+-- unscoped rows). HLASM manuals use assembler vocabulary that a generic German
+-- question does not share; the aliases only fire when the request names hlasm.
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'assembler', 'hlasm', 'hlasm' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='assembler' AND term_en='hlasm' AND product='hlasm');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'makro', 'macro', 'hlasm' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='makro' AND term_en='macro' AND product='hlasm');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'befehl', 'instruction', 'hlasm' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='befehl' AND term_en='instruction' AND product='hlasm');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'register', 'register', 'hlasm' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='register' AND term_en='register' AND product='hlasm');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'speicher', 'storage', 'hlasm' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='speicher' AND term_en='storage' AND product='hlasm');
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'unterprogramm', 'subroutine', 'hlasm' FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='unterprogramm' AND term_en='subroutine' AND product='hlasm');

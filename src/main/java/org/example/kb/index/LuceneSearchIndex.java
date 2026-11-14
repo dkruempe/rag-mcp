@@ -82,7 +82,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     private static final Logger log = LoggerFactory.getLogger(LuceneSearchIndex.class);
     private static final Set<String> IBM_PRODUCTS = Set.of(
-            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos");
+            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "hlasm");
 
     /**
      * Number of ranked chunks whose full text feeds the answerability gate.
@@ -267,7 +267,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         String product = request.product() == null
                 ? ""
                 : request.product().strip().toLowerCase(Locale.ROOT);
-        return Set.of("db2", "db2-luw", "db2-zos", "cics", "cobol", "zos").contains(product)
+        return Set.of("db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "hlasm").contains(product)
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
     }
