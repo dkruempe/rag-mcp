@@ -7,3 +7,6 @@ data/
 .DS_Store
 documents/*
 !documents/README.md
+.env
+.env.*
+!.env.example

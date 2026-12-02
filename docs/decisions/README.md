@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-02
+updated: 2026-12-01
 supersedes: []
 ---
 
@@ -12,6 +12,8 @@ Rücknahmen erfolgen als neue Datei mit `supersedes:` auf die alte. Der Code und
 
 Naming: `ADR-NNNN-slug.md` für Architekturentscheidungen, `YYYY-MM-DD-slug.md` für
 datierte Produkt-/Qualitätsentscheidungen.
+
+Dated artifacts are kept in German as the original engineering log; they are not translated.
 
 ## Index
 

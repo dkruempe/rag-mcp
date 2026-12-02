@@ -3,7 +3,7 @@
 #
 # Usage:
 #   scripts/clean-dev-artifacts.sh
-#   KB_HOME=/srv/kb/data scripts/clean-dev-artifacts.sh
+#   KB_HOME=/path/to/data scripts/clean-dev-artifacts.sh
 #
 # Deletes hs_err_pid*.log and a root-level derby.log. Never touches target/,
 # data/, raw/, logs/ or the Derby database itself. The script refuses to run

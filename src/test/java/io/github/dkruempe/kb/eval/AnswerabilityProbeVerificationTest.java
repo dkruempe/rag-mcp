@@ -36,7 +36,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class AnswerabilityProbeVerificationTest {
 
-    private static final String DEFAULT_HOME = "/home/dominik/rag-mcp/data";
+    private static final String DEFAULT_HOME = System.getProperty("user.dir") + "/data";
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {

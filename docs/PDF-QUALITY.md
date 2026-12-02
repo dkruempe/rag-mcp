@@ -1,37 +1,37 @@
 ---
 status: active
-updated: 2026-11-06
+updated: 2026-12-01
 supersedes: []
 ---
 
-# PDF-Qualität: IBM-Handbücher und der Layout-Split
+# PDF quality: IBM manuals and the layout split
 
-**Stand:** 2026-10-25
-**Bezug:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
-**Status:** Multi-Heading-Split aktiv; Parser-Folgefixes, Re-Ingest, CICS-Alias und Gruppen-Fixes am 2026-10-25/26 abgeschlossen (IBM 0,994/0,870; Chunking 0,966/0,888)
+**As of:** 2026-10-25
+**References:** [SEARCH.md](SEARCH.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md) · [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25) · [Appendix I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25)
+**Status:** Multi-heading split active; parser follow-up fixes, re-ingest, CICS alias and group fixes completed on 2026-10-25/26 (IBM 0,994/0,870; chunking 0,966/0,888)
 
-> **Aktuelle Baseline: §10.4** – nach Parser-Fix, Re-Ingest, CICS-Alias und den
-> Gruppen-Fixes (27 497 Chunks):
-> IBM 160 **0,994/0,870** (strict 0,975/0,856), Chunking 29 **0,966/0,888**
-> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 438 Tests, 0 Fehler
-> (lokal verifiziert). Die Abschnitte §2–§8 und §10.1–§10.3 sind historische
-> Zwischenstände (vor Gold-Hygiene bzw. vor Parser-Fix) und bleiben als Vorher-Stand
-> erhalten; sie sind kein aktueller Vergleichsmaßstab. Der Gold-Hygiene-Bericht
-> beschreibt den noch älteren Index: [QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md)
-> (historisch, 27 617 Chunks).
+> **Current baseline: §10.4** – after the parser fix, re-ingest, CICS alias and the
+> group fixes (27 497 chunks):
+> IBM 160 **0,994/0,870** (strict 0,975/0,856), chunking 29 **0,966/0,888**
+> (strict 0,966/0,848), Spring 30 **1,000/0,903**; `mvn test` 438 tests, 0 failures
+> (verified locally). Sections §2–§8 and §10.1–§10.3 are historical
+> intermediate states (before gold hygiene resp. before the parser fix) and are kept as
+> the before state; they are not a current yardstick. The gold hygiene report
+> describes the even older index: [QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md)
+> (historical, 27 617 chunks).
 
-## 1. Frage
+## 1. Question
 
-Warum lagen 28 von 160 IBM-Fragen außerhalb der Top-10, obwohl das richtige Handbuch
-meist gefunden wurde – und warum traf dieselbe Pipeline bei Spring fast alles?
+Why did 28 of 160 IBM questions fall outside the top 10, even though the right manual
+was mostly found – and why did the same pipeline hit almost everything for Spring?
 
-## 2. Analyse vor dem Fix
+## 2. Analysis before the fix
 
-Basis: IBM 160, Hybrid, Top-10, Stand vor `5a0169a` (`data/eval/analysis-current`).
+Base: IBM 160, hybrid, top 10, state before `5a0169a` (`data/eval/analysis-current`).
 
-### Rangverteilung IBM 160
+### Rank distribution IBM 160
 
-| Rang | Fragen |
+| Rank | Questions |
 |---|---|
 | 1 | 104 |
 | 2 | 9 |
@@ -43,65 +43,66 @@ Basis: IBM 160, Hybrid, Top-10, Stand vor `5a0169a` (`data/eval/analysis-current
 | 10 | 1 |
 | Miss | 28 |
 
-Das sind **104/160 Top-1**, aber **28 Misses**. Die Ränge 7 und 9 kamen nicht vor.
-Der Fehler lag nicht beim Dokument-Recall:
+That is **104/160 top 1**, but **28 misses**. Ranks 7 and 9 did not occur.
+The failure was not in document recall:
 
-- **27 von 28 Misses** hatten das **Gold-Dokument in den Top-10**.
-- **0 von 28 Misses** hatten den **Gold-Abschnitt in den Top-10**.
+- **27 of 28 misses** had the **gold document in the top 10**.
+- **0 of 28 misses** had the **gold section in the top 10**.
 
-### Die leeren Abschnitte
+### The empty sections
 
-- **13 von 28 Misses** hatten den Gold-Abschnitt im Index, aber mit **null Chunks**.
-- Ursache: Die seitenweise Outline-Zuordnung gab die **ganze Seite** an den **tiefsten
-  bzw. letzten** Outline-Abschnitt. Geschwister-Abschnitte, die auf derselben Seite
-  begannen, blieben leer.
-- Ohne Chunk gibt es keinen Kandidaten; kein Ranking-Signal kann den Abschnitt dann in
-  die Top-10 holen.
+- **13 of 28 misses** had the gold section in the index, but with **zero chunks**.
+- Cause: the page-wise outline assignment gave the **whole page** to the **deepest
+  resp. last** outline section. Sibling sections that began on the same page
+  stayed empty.
+- Without a chunk there is no candidate; no ranking signal can then pull the section into
+  the top 10.
 
-### Warum Spring leichter ist
+### Why Spring is easier
 
 | | Spring | IBM |
 |---|---|---|
-| Korpus | 89 kurze AsciiDoc-Seiten | 23 PDFs, hunderte Abschnitte pro Handbuch |
-| Struktur | saubere Ein-Heading-Abschnitte | seitenweise Outline-Zuordnung, viele Geschwister pro Seite |
-| Text | lexikalische Überlappung mit der Frage | lange Fließtexte, Tabellen, Code |
-| Gold | eindeutig | überlappende Handbücher (Language Reference vs. Programming Guide) |
-| Fragen | überwiegend lexikalisch | semantische Fragen ohne technischen Begriff |
+| Corpus | 89 short AsciiDoc pages | 23 PDFs, hundreds of sections per manual |
+| Structure | clean single-heading sections | page-wise outline assignment, many siblings per page |
+| Text | lexical overlap with the question | long running text, tables, code |
+| Gold | unambiguous | overlapping manuals (Language Reference vs. Programming Guide) |
+| Questions | mostly lexical | semantic questions without a technical term |
 
-Die 28 IBM-Misses waren damit überwiegend **Abschnitts- und Chunking-Fehler**, keine
-Dokument-Recall-Fehler.
+The 28 IBM misses were therefore mostly **section and chunking failures**, not
+document recall failures.
 
-## 3. Ursache
+## 3. Cause
 
-1. Der **Layout-Parser war standardmäßig aus** (`kb.ingest.pdf-layout=false`). Ohne
-   Font-/Positionsdaten blieb nur die grobe Seitenzuordnung.
-2. Der erste Split-Versuch teilte eine Seite nur am **tiefsten** passenden Heading. Das
-   änderte die Zuordnung kaum: Die Seite ging weiterhin an einen Abschnitt, die
-   Geschwister blieben leer. Der Db2-Keyword-A/B blieb dadurch flach
+1. The **layout parser was off by default** (`kb.ingest.pdf-layout=false`). Without
+   font/position data only the coarse page assignment remained.
+2. The first split attempt divided a page only at the **deepest** matching heading. That
+   barely changed the assignment: the page still went to one section, the
+   siblings stayed empty. The Db2 keyword A/B stayed flat
    (**0,911 → 0,910**).
-3. Leere Abschnitte sind im Retrieval unsichtbar. Das erklärt, warum das Gold-Dokument
-   in den Top-10 lag, der Gold-Abschnitt aber nie.
+3. Empty sections are invisible to retrieval. That explains why the gold document
+   was in the top 10, but the gold section never.
 
-## 4. Fix (aktiv, Commit `5a0169a`)
+## 4. Fix (active, commit `5a0169a`)
 
-- **Layout-Parser standardmäßig an:** `kb.ingest.pdf-layout=true`.
-- **Multi-Heading-Split:** Eine Seite wird an **jedem** Outline-Heading geteilt, das auf
-  ihr beginnt – nicht nur am tiefsten. Der Text vor dem ersten Heading geht an den
-  **vorherigen** Abschnitt. Damit füllen sich die bisher leeren Leaf-Abschnitte.
-- **Seitenbereiche:** Die Section-Seiten fließen in `chunk.page_from/page_to`
-  (Schema v2, bereits mit `d39c3bc` eingeführt). Bestand: **27 617 Chunks**, davon
-  **26 785 mit Seitenmetadaten**.
-- **Kein neues Modell, keine Gewichtsänderung.** Der Gewinn kommt aus vollständigeren
-  Abschnitten, nicht aus einem anderen Ranking.
+- **Layout parser on by default:** `kb.ingest.pdf-layout=true`.
+- **Multi-heading split:** a page is split at **every** outline heading that begins on
+  it – not only at the deepest one. The text before the first heading goes to the
+  **previous** section. That fills the previously empty leaf sections.
+- **Page ranges:** the section pages flow into `chunk.page_from/page_to`
+  (schema v2, already introduced with `d39c3bc`). State: **27 617 chunks**, of which
+  **26 785 with page metadata**.
+- **No new model, no weight change.** The gain comes from more complete
+  sections, not from a different ranking.
 
-## 5. Ergebnis (2026-10-25, Hybrid, Top-10)
+<a id="5-ergebnis-2026-10-25-hybrid-top-10" name="5-ergebnis-2026-10-25-hybrid-top-10"></a>
+## 5. Result (2026-10-25, hybrid, top 10)
 
-**Historischer Zwischenstand:** nach Multi-Heading-Split, **vor Gold-Hygiene und
-Parser-Fix**. Aktuelle Baseline: [§10.4](#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
+**Historical intermediate state:** after the multi-heading split, **before gold hygiene and
+the parser fix**. Current baseline: [§10.4](#104-result-after-re-ingest-2026-10-25-current-baseline).
 
 ### IBM 160
 
-| Metrik | Wert |
+| Metric | Value |
 |---|---|
 | Recall@10 | **0,881** |
 | MRR@10 | **0,745** |
@@ -109,30 +110,30 @@ Parser-Fix**. Aktuelle Baseline: [§10.4](#104-ergebnis-nach-re-ingest-2026-10-2
 | MRR@10 (strict Substring) | 0,728 |
 | p50 | 63 ms |
 | p95 warm | 132 ms |
-| Warmup (separat) | 5,75 s |
+| Warmup (separate) | 5,75 s |
 | Citation resolvable | 100 % (141/141) |
 
-| Kategorie | Fragen | Recall@10 | MRR@10 |
+| Category | Questions | Recall@10 | MRR@10 |
 |---|---|---|---|
 | identifier | 48 | 0,958 | 0,850 |
 | en-natural | 82 | 0,854 | 0,688 |
 | de-paraphrase | 30 | 0,833 | 0,735 |
 
-| Produkt | Fragen | Recall@10 | MRR@10 |
+| Product | Questions | Recall@10 | MRR@10 |
 |---|---|---|---|
 | db2 | 53 | 0,887 | 0,804 |
 | cics | 43 | 0,953 | 0,764 |
 | cobol | 32 | 0,781 | 0,557 |
 | zos | 32 | 0,875 | 0,812 |
 
-### Chunking-Set (29 Fragen)
+### Chunking set (29 questions)
 
-| Metrik | Wert |
+| Metric | Value |
 |---|---|
 | Recall@10 | **0,966** |
 | MRR@10 | **0,925** |
 
-| Kategorie | Fragen | Recall@10 | MRR@10 |
+| Category | Questions | Recall@10 | MRR@10 |
 |---|---|---|---|
 | table | 7 | 1,000 | 1,000 |
 | code | 6 | 1,000 | 1,000 |
@@ -143,67 +144,67 @@ Parser-Fix**. Aktuelle Baseline: [§10.4](#104-ergebnis-nach-re-ingest-2026-10-2
 
 ### Spring 30
 
-| Metrik | Wert |
+| Metric | Value |
 |---|---|
 | Recall@10 | 1,000 |
 | MRR@10 | 0,903 |
 | p95 warm | 132 ms |
 
-Spring bleibt unverändert. Der Korpus ist strukturell sauber; der Fix wirkt dort nicht.
+Spring stays unchanged. The corpus is structurally clean; the fix has no effect there.
 
-### Vergleich
+### Comparison
 
-| Korpus | vorher | nachher |
+| Corpus | before | after |
 |---|---|---|
 | IBM 160 | 0,825 / 0,704 | **0,881 / 0,745** |
 | Chunking 29 | 0,966 / 0,834 | 0,966 / **0,925** |
 | Spring 30 | 1,000 / 0,903 | 1,000 / 0,903 |
 
-Damaliger Teststand: `mvn test` **329 Tests, 0 Fehler**. Die Rohberichte liegen unter
-`data/eval/layout-all-ibm`, `data/eval/layout-all-chunking` und `data/eval/layout-all-spring`.
+Test state at the time: `mvn test` **329 tests, 0 failures**. The raw reports are in
+`data/eval/layout-all-ibm`, `data/eval/layout-all-chunking` and `data/eval/layout-all-spring`.
 
-## 6. Verworfene Varianten
+## 6. Rejected variants
 
-Diese Varianten bleiben dokumentiert, werden aber **nicht** als Gewinn behauptet:
+These variants stay documented but are **not** claimed as a gain:
 
-| Variante | Messung | Entscheidung |
+| Variant | Measurement | Decision |
 |---|---|---|
-| Nur am tiefsten Heading splitten | Db2-Keyword 0,911 → 0,910; flach | verworfen, durch Multi-Heading-Split ersetzt |
-| Doc-scoped Vektor-Rerank | IBM-MRR fiel auf ca. **0,556** bei aggressiver Promotion | zurückgenommen/deaktiviert |
-| Heading-Kontext-Embeddings (`kb.embedding.heading-context`) | Db2 10 Fragen 0,835 → 0,844; 53 Fragen 0,783 → **0,775** | Gate verfehlt, Default `false` |
-| 500-Token-Chunks | Db2-Keyword 0,911 → 0,911 | kein Gewinn, Default bleibt 350 |
-| Reine Linien-Heuristiken für Tabellen/Code/Abschnitte | Db2-Hybrid 0,835 → 0,810 | verworfen |
+| Split only at the deepest heading | Db2 keyword 0,911 → 0,910; flat | rejected, replaced by the multi-heading split |
+| Doc-scoped vector rerank | IBM MRR fell to approx. **0,556** with aggressive promotion | reverted/disabled |
+| Heading-context embeddings (`kb.embedding.heading-context`) | Db2 10 questions 0,835 → 0,844; 53 questions 0,783 → **0,775** | target not met, default `false` |
+| 500-token chunks | Db2 keyword 0,911 → 0,911 | no gain, default stays 350 |
+| Pure line heuristics for tables/code/sections | Db2 hybrid 0,835 → 0,810 | rejected |
 
-Wichtig: Der alte Satz „Layout-Split ist flach“ gilt nur für den **Single-Heading-Split**.
-Der **Multi-Heading-Split** ist die erfolgreiche Variante.
+Important: the old statement "the layout split is flat" only applies to the **single-heading split**.
+The **multi-heading split** is the successful variant.
 
-## 7. Nächste Hebel
+## 7. Next levers
 
-- **COBOL bleibt schwach** (0,781/0,557): Gold und Top-1 liegen oft in verschiedenen
-  Handbüchern (Language Reference vs. Programming Guide). Der Heading-Rerank wirkt nur
-  innerhalb eines Dokuments.
-- **Semantische Fragen ohne Fachbegriff** (z. B. „jede Zeile löschen“ → `TRUNCATE`)
-  bleiben schwer; Glossar und Produktanker helfen nur bei bekannten Begriffen.
-- **`multi-page`** (0,800/0,800) und die einzelne `heading`-Frage (MRR 0,500) sind die
-  nächsten Struktur-Baustellen, aber klein.
-- **Kein weiterer Layout-Split an diesem Parser.** Der nächste sinnvolle Hebel ist ein
-  anderes Embedding/Chunking oder eine bessere Gold-Bereinigung, nicht noch mehr
-  Seitensplitting.
+- **COBOL stays weak** (0,781/0,557): gold and top 1 often sit in different
+  manuals (Language Reference vs. Programming Guide). The heading rerank only acts
+  within one document.
+- **Semantic questions without a technical term** (e.g. "jede Zeile löschen" → `TRUNCATE`)
+  stay hard; glossary and product anchors only help with known terms.
+- **`multi-page`** (0,800/0,800) and the single `heading` question (MRR 0,500) are the
+  next structural construction sites, but small.
+- **No further layout split on this parser.** The next sensible lever is a
+  different embedding/chunking or better gold cleanup, not more
+  page splitting.
 
-## 8. Reproduktion
+## 8. Reproduction
 
-**Historischer Layout-Lauf (vor Parser-Fix).** Die Befehle unten erzeugen die
-`layout-all-*`-Berichte. Die aktuelle Baseline (§10.4) nutzt dieselben Schritte mit
-korrigiertem Parser und den Ausgabeverzeichnissen `data/eval/parser-fix-ibm`,
-`parser-fix-chunking` und `parser-fix-spring`.
+**Historical layout run (before the parser fix).** The commands below produce the
+`layout-all-*` reports. The current baseline (§10.4) uses the same steps with a
+corrected parser and the output directories `data/eval/parser-fix-ibm`,
+`parser-fix-chunking` and `parser-fix-spring`.
 
 ```bash
-# 1) Alle IBM-Quellen mit Layout-Parser neu ingestieren (Default ist bereits true)
+# 1) re-ingest all IBM sources with the layout parser (default is already true)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch --kb.full-rescan=true --kb.ingest.pdf-layout=true
 
-# 2) Lucene aus Derby neu bauen (Seitenbereiche sichtbar machen)
+# 2) rebuild Lucene from Derby (makes the page ranges visible)
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 
 # 3) IBM 160
@@ -213,7 +214,7 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid --kb.eval.top-k=10 \
   --kb.eval.output-dir=data/eval/layout-all-ibm
 
-# 4) Chunking-Set (29)
+# 4) chunking set (29)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml \
@@ -228,295 +229,294 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.output-dir=data/eval/layout-all-spring
 ```
 
-Vor dem Re-Ingest ein Derby-Backup ziehen (`scripts/kb-backup.sh`); der Daemon muss
-gestoppt sein. Rollback: `--kb.ingest.pdf-layout=false`, Neu-Ingest mit
+Pull a Derby backup before the re-ingest (`scripts/kb-backup.sh`); the daemon must be
+stopped. Rollback: `--kb.ingest.pdf-layout=false`, re-ingest with
 `--kb.full-rescan=true`, `--kb.mode=rebuild-index`.
 
 ## 9. Commits
 
-| Commit | Inhalt |
+| Commit | Content |
 |---|---|
-| `5a0169a` | Multi-Heading-Split, Layout-Parser als Default |
-| `d39c3bc` | Schema v2 mit `chunk.page_from/page_to` |
-| `e3c3688` | Chunking-Set und Boilerplate-Filter |
-| `1e00af3` | Doku zum Heading-Kontext-Embedding (negativ) |
+| `5a0169a` | Multi-heading split, layout parser as default |
+| `d39c3bc` | Schema v2 with `chunk.page_from/page_to` |
+| `e3c3688` | Chunking set and boilerplate filter |
+| `1e00af3` | Documentation on the heading-context embedding (negative) |
 
-## 10. Folgeanalyse 2026-10-25 (Parser-Fix und Re-Ingest)
+## 10. Follow-up analysis 2026-10-25 (parser fix and re-ingest)
 
-**§10.1–§10.3** beschreiben den Befund **vor** dem Re-Ingest und bleiben als
-Vorher-Stand erhalten. **§10.4 ist die aktuelle Baseline.**
+**§10.1–§10.3** describe the finding **before** the re-ingest and are kept as
+the before state. **§10.4 is the current baseline.**
 
-### 10.1 Kopf- und Fußzeilen im aktiven Layout-Pfad
+### 10.1 Headers and footers in the active layout path
 
-`PdfDocumentParser` hat die Erkennung bisher nur auf den Textpfad angewendet.
-Der Layout-Pfad rief `PdfLayoutExtractor.extractBlocks` erneut auf. Dadurch
-landeten laufende Kopf- und Fußzeilen im Index. Beispiel
-`db2_commands_115.pdf`: 571 von 1.888 Chunks enthielten die Zeichenfolge
-`IBM Db2 V11.5: Command Reference`, oft als laufende Zeile wie
-`488  IBM Db2 V11.5: Command Reference` oder
+`PdfDocumentParser` had applied the detection only to the text path so far.
+The layout path called `PdfLayoutExtractor.extractBlocks` again. As a result,
+running headers and footers ended up in the index. Example
+`db2_commands_115.pdf`: 571 of 1.888 chunks contained the string
+`IBM Db2 V11.5: Command Reference`, often as a running line such as
+`488  IBM Db2 V11.5: Command Reference` or
 `Chapter 5. CLP commands  483`.
 
-Behoben:
+Fixed:
 
-- Die Erkennung läuft vor `classify` auch im Layout-Pfad.
-- Seitenzahlen am Zeilenrand werden beim Vergleich ignoriert.
-- Varianten auf derselben Grundlinie (Dokumenttitel/Kapiteltitel) werden über
-  die y-Position erkannt. Zusätzlich wird die gesamte untere Randzone
-  ausgewertet, damit auch Querformat-Seiten mit Footer über der letzten
-  Tabellenzeile erfasst werden.
-- Echte Überschriften wie `Section 1` bleiben erhalten: nur die erste und
-  letzte Zeile sind Kandidaten, und Zahlen werden nur an der jeweiligen
-  Randposition entfernt.
+- Detection also runs before `classify` in the layout path.
+- Page numbers at the line edge are ignored in the comparison.
+- Variants on the same baseline (document title/chapter title) are detected via
+  the y position. In addition the whole lower margin zone is evaluated,
+  so that landscape pages with a footer above the last table row are captured
+  as well.
+- Real headings such as `Section 1` are kept: only the first and last line are
+  candidates, and numbers are only removed at the respective edge position.
 
-Regressionstests: statische Kopf-/Fußzeilen im Layout-Pfad, nummerierte und
-abwechselnde Fußzeilen mit unterschiedlichen Kapiteltiteln, Erhalt echter
-Überschriften und Absätze.
+Regression tests: static headers/footers in the layout path, numbered and
+alternating footers with different chapter titles, preservation of real
+headings and paragraphs.
 
-End-to-End-Prüfung mit dem neu geparsten `db2_commands_115.pdf`: 0 von 2.008
-Chunks enthalten noch die Footer-Zeichenfolge (der alte Index hatte sie in
-571 von 1.888 Chunks).
+End-to-end check with the newly parsed `db2_commands_115.pdf`: 0 of 2.008
+chunks still contain the footer string (the old index had it in
+571 of 1.888 chunks).
 
-### 10.2 Seitennummerierung bei leeren Seiten
+### 10.2 Page numbering with empty pages
 
-`PdfLayoutExtractor` nummerierte Seiten über `pages.size()`. PDFBox ruft für
-leere Seiten ohne Text keine `startPage`/`endPage`-Callbacks auf; dadurch waren
-alle folgenden Seiten um eins verschoben. In `db2_config_param_115.pdf` lagen
-`applheapsz`, `archretrydelay` und `authn_cache_*` auf PDF-Seite 120, wurden
-aber als Seite 119 klassifiziert. Die Outline-Abschnitte blieben leer, der
-Text landete im vorherigen Abschnitt.
+`PdfLayoutExtractor` numbered pages via `pages.size()`. PDFBox calls no
+`startPage`/`endPage` callbacks for empty pages without text; as a result all
+following pages were shifted by one. In `db2_config_param_115.pdf`, `applheapsz`,
+`archretrydelay` and `authn_cache_*` were on PDF page 120, but were
+classified as page 119. The outline sections stayed empty, the
+text landed in the previous section.
 
-Behoben: Der Collector verwendet `getCurrentPageNo()` statt `pages.size()`.
-Regressionstest: ein PDF mit leerer Seite zwischen zwei Textseiten behält die
-absoluten Seitennummern. Neu geparst hat
-`applheapsz - Application heap size` in `db2_config_param_115.pdf` wieder 22
-Blöcke und 2 Chunks (vorher 0 Blöcke/0 Chunks, Inhalt im Vorgängerabschnitt).
+Fixed: the collector uses `getCurrentPageNo()` instead of `pages.size()`.
+Regression test: a PDF with an empty page between two text pages keeps the
+absolute page numbers. After re-parsing, `applheapsz - Application heap size` in
+`db2_config_param_115.pdf` has 22 blocks and 2 chunks again (before 0 blocks/0 chunks,
+content in the predecessor section).
 
-### 10.3 Evaluationsbild vor dem Re-Ingest
+### 10.3 Evaluation picture before the re-ingest
 
-Basis: `data/eval/gold-clean-final` (IBM 160) und
-`data/eval/gold-clean-chunking` (29), noch mit dem alten Index.
+Base: `data/eval/gold-clean-final` (IBM 160) and
+`data/eval/gold-clean-chunking` (29), still with the old index.
 
-- IBM: 146/160 Treffer, 14 Misses. Nur `db2-cfg-applheapsz` hatte eine leere
-  Gold-Sektion als direkte Ursache. Die übrigen 13 Misses hatten Chunks in der
-  erwarteten Sektion und waren Retrieval-/Ranking-Fälle.
-- Chunking: 28/29. Der einzige Miss (`chunk-db2-rollforward-syntax`) hatte 24
-  Chunks in `... > ROLLFORWARD DATABASE` (Seiten 501–511), also keinen
-  fehlenden oder falsch zugeordneten Chunk. Die erwartete Command Reference lag
-  nicht in den Top-10.
-- Kopf-/Fußzeilen waren im alten Index noch enthalten.
+- IBM: 146/160 hits, 14 misses. Only `db2-cfg-applheapsz` had an empty
+  gold section as the direct cause. The other 13 misses had chunks in the
+  expected section and were retrieval/ranking cases.
+- Chunking: 28/29. The only miss (`chunk-db2-rollforward-syntax`) had 24
+  chunks in `... > ROLLFORWARD DATABASE` (pages 501–511), so no
+  missing or wrongly assigned chunk. The expected Command Reference was not
+  in the top 10.
+- Headers/footers were still present in the old index.
 
-### 10.4 Ergebnis nach Re-Ingest (2026-10-25): aktuelle Baseline
+<a id="104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline" name="104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline"></a>
+### 10.4 Result after re-ingest (2026-10-25): current baseline
 
-**Dies ist der aktuelle Vergleichsmaßstab.** Alle früheren Zahlen (u. a.
-[QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md) mit 27 617 Chunks) sind historische
-Vorher-Stände. Der Lauf wurde lokal mit `mvn test` (438 Tests, 0 Fehler)
-verifiziert; eine unabhängige CI-Verifikation wird nicht behauptet.
+**This is the current yardstick.** All earlier numbers (among others
+[QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md) with 27 617 chunks) are historical
+before states. The run was verified locally with `mvn test` (438 tests, 0 failures);
+no independent CI verification is claimed.
 
-Re-Ingest aller 112 Dokumente mit dem korrigierten Parser:
+Re-ingest of all 112 documents with the corrected parser:
 
-- **27.497 Chunks** (vorher 27.617, alter Index).
-- `db2_commands_115.pdf`: **0 Chunks** mit der alten Footer-Zeile
-  `IBM Db2 V11.5: Command Reference` (vorher 571 von 1.888).
-- `applheapsz - Application heap size`: **2 Chunks** (vorher 0).
-- `db2_config_param_115.pdf`: **544 Chunks** (vorher 506), weil die
-  Seitenzuordnung wieder stimmt.
+- **27.497 chunks** (previously 27.617, old index).
+- `db2_commands_115.pdf`: **0 chunks** with the old footer line
+  `IBM Db2 V11.5: Command Reference` (previously 571 of 1.888).
+- `applheapsz - Application heap size`: **2 chunks** (previously 0).
+- `db2_config_param_115.pdf`: **544 chunks** (previously 506), because the
+  page assignment is correct again.
 
-| Stand | IBM 160 | IBM strict | Chunking 29 | Spring 30 |
+| State | IBM 160 | IBM strict | Chunking 29 | Spring 30 |
 |---|---|---|---|---|
-| vor Parser-Fix | 0,913 / 0,802 | 0,888 / 0,786 | 0,966 / 0,925 | 1,000 / 0,903 |
-| nach Parser-Fix + CICS-Alias | 0,925 / 0,817 | 0,900 / 0,801 | 0,966 / 0,888 | 1,000 / 0,903 |
-| nach Gruppen-Fixes | **0,994 / 0,870** | **0,975 / 0,856** | 0,966 / **0,888** | 1,000 / 0,903 |
+| before parser fix | 0,913 / 0,802 | 0,888 / 0,786 | 0,966 / 0,925 | 1,000 / 0,903 |
+| after parser fix + CICS alias | 0,925 / 0,817 | 0,900 / 0,801 | 0,966 / 0,888 | 1,000 / 0,903 |
+| after group fixes | **0,994 / 0,870** | **0,975 / 0,856** | 0,966 / **0,888** | 1,000 / 0,903 |
 
-Rohberichte: `data/eval/final-2026-10-26-ibm/`,
+Raw reports: `data/eval/final-2026-10-26-ibm/`,
 `final-2026-10-26-chunking/`, `final-2026-10-26-spring/`. Spring 30
-bleibt unverändert bei 1,000/0,903 (p95 148 ms im warmen Lauf; der letzte Lauf
-unter Host-Last lag bei 476 ms). IBM p95 145 ms. Chunking p95 216 ms im letzten
-Lauf unter Last; ein früherer Lauf lag bei 169 ms. Das 150-ms-Ziel ist damit
-nicht stabil belegt.
+stays unchanged at 1,000/0,903 (p95 148 ms in the warm run; the last run
+under host load was 476 ms). IBM p95 145 ms. Chunking p95 216 ms in the last
+run under load; an earlier run was 169 ms. The 150-ms goal is therefore
+not stably proven.
 
-**Footer-Validierung an echten IBM-PDFs:** Audit über alle 23 IBM-Handbücher:
-**3.227 Tabellenzeilen** in der unteren Randzone, **0 davon entfernt**;
-15.471 Footer-Zeilen wurden entfernt. Der synthetische Tabellen-Regressionstest
-bleibt zusätzlich bestehen. Reproduzierbar über
-`scripts/pdf-footer-audit.sh`; das Ergebnis landet in
+**Footer validation on real IBM PDFs:** audit over all 23 IBM manuals:
+**3.227 table rows** in the lower margin zone, **0 of them removed**;
+15.471 footer lines were removed. The synthetic table regression test
+additionally keeps passing. Reproducible via
+`scripts/pdf-footer-audit.sh`; the result lands in
 `target/pdf-footer-audit.txt`.
 
-IBM: **159/160** Treffer. Gegenüber dem Stand nach Parser-Fix und CICS-Alias
-(148/160) wurden elf Fragen neu getroffen, keine verloren; eine davon durch die
-Gold-Korrektur `cobol-nat-nested-if`. Die Gruppen-Fixes im Einzelnen:
+IBM: **159/160** hits. Compared with the state after the parser fix and CICS alias
+(148/160) eleven questions were newly hit, none lost; one of them through the
+gold correction `cobol-nat-nested-if`. The group fixes in detail:
 
-- **Gruppe A (CICS-Identifier):** `EXEC CICS <CMD> <OPTION>` wird nur noch als
-  SHOULD-Boost behandelt; ein bloßes `EXEC CICS <CMD>` bleibt eine harte
-  MUST-Restriktion. Damit werden `cics-getmain-shared` und
-  `cics-return-immediate` gefunden, ohne `chunk-cics-return-commarea` zu
-  verschlechtern.
-- **Gruppe B (kanonische Begriffe):** produktbezogene Concept-Regeln für
-  `TRUNCATE`, `SAVEPOINT`, `LISTAGG`, `EXTERNAL clause` und `nested COBOL
-  programs`. Fünf zuvor verfehlte Fragen werden getroffen.
-- **Gruppe C (Heading-Flexion):** gezielte Begriffe `comment lines`,
-  `hard links` und `mounting zfs file systems` statt globaler Heading-Flexion.
-  Die globale Variante wurde verworfen, weil sie vier IBM-Fragen verschlechterte.
-- **Gruppe D (Gold/Heading):** `cobol-nat-nested-if` ist auf
-  `EVALUATE statement` korrigiert; das Handbuch nennt EVALUATE ausdrücklich als
-  bessere Wahl für mehrere Bedingungen. `db2-ha-hadr` bleibt unverändert.
-- **Struktureller Fix:** Der Layout-Parser übersah die Heading-Zeile
-  `RETURN IMMEDIATE` und ordnete sie als Prosa ein. Ein Outline-Fallback teilt
-  nun auch an einem Prosa-Block, der mit dem Outline-Titel beginnt. Der
-  CICS-Bestand wurde neu ingestiert; der Abschnitt `RETURN IMMEDIATE` hat jetzt
-  einen eigenen Chunk.
+- **Group A (CICS identifiers):** `EXEC CICS <CMD> <OPTION>` is now only treated as a
+  SHOULD boost; a bare `EXEC CICS <CMD>` remains a hard
+  MUST restriction. That finds `cics-getmain-shared` and
+  `cics-return-immediate` without degrading `chunk-cics-return-commarea`.
+- **Group B (canonical terms):** product-scoped concept rules for
+  `TRUNCATE`, `SAVEPOINT`, `LISTAGG`, `EXTERNAL clause` and `nested COBOL
+  programs`. Five previously missed questions are hit.
+- **Group C (heading inflection):** targeted terms `comment lines`,
+  `hard links` and `mounting zfs file systems` instead of global heading inflection.
+  The global variant was rejected because it degraded four IBM questions.
+- **Group D (gold/heading):** `cobol-nat-nested-if` is corrected to
+  `EVALUATE statement`; the manual explicitly names EVALUATE as the
+  better choice for several conditions. `db2-ha-hadr` stays unchanged.
+- **Structural fix:** the layout parser overlooked the heading line
+  `RETURN IMMEDIATE` and classified it as prose. An outline fallback now also splits
+  at a prose block that begins with the outline title. The
+  CICS state was re-ingested; the section `RETURN IMMEDIATE` now has
+  its own chunk.
 
-Verbleibender Miss: **`db2-ha-hadr`**. Das Gold ist inhaltlich korrekt: Der
-Überblicks-Chunk sagt „HADR uses database logs to replicate data changes“ und
-„standby databases are synchronized … through log data“. Die Frage verwendet
-aber `synchronized`, während der Gold-Chunk lexikalisch bei `replicate`/`log
-data` bleibt. Top-1 ist die Untersektion `Determining the HADR standby database
-state`; Top-2 ist der passendere Elternabschnitt `Synchronizing the primary and
-standby databases`. Eine HADR-spezifische Query-Expansion (`synchronized` →
-`log data replicate`) wäre denkbar, würde aber nur diesen einen Fall adressieren
-und wurde deshalb nicht eingebaut. Kein Gold-Wechsel, da Top-1 ein Kind des
-passenden Elternabschnitts ist und sonst fälschlich matchen würde.
+Remaining miss: **`db2-ha-hadr`**. The gold is correct in content: the
+overview chunk says "HADR uses database logs to replicate data changes" and
+"standby databases are synchronized … through log data". The question uses
+`synchronized` though, while the gold chunk lexically stays at `replicate`/`log
+data`. Top 1 is the subsection `Determining the HADR standby database
+state`; top 2 is the more suitable parent section `Synchronizing the primary and
+standby databases`. An HADR-specific query expansion (`synchronized` →
+`log data replicate`) would be conceivable, but would only address this single case
+and was therefore not built in. No gold change, because top 1 is a child of the
+suitable parent section and would otherwise match wrongly.
 
-Chunking: Recall unverändert, MRR 0,888. Die drei Rangwechsel bleiben:
+Chunking: recall unchanged, MRR 0,888. The three rank changes remain:
 `chunk-db2-lock-modes` 1 → 2, `chunk-db2-explain-tables` 1 → 2,
-`chunk-cobol-file-status` 3 → 4. Bei den ersten beiden ist der neue Top-1
-fachlich schwächer, der richtige Abschnitt bleibt aber in den Top-10;
-`chunk-cobol-file-status` ist ein harmloser Sibling-Shift ohne Score-Änderung
-der Gold-Chunks. Kein Inhalt ging verloren; Chunk-Größe und Ranking-Gewichte
-bleiben unverändert. `chunk-cics-return-commarea` steht durch den verfeinerten
-CICS-Identifier-Fix wieder auf Rang 1.
+`chunk-cobol-file-status` 3 → 4. For the first two the new top 1 is
+technically weaker, but the right section stays in the top 10;
+`chunk-cobol-file-status` is a harmless sibling shift without score change
+of the gold chunks. No content was lost; chunk size and ranking weights
+stay unchanged. `chunk-cics-return-commarea` is back at rank 1 thanks to the refined
+CICS identifier fix.
 
-Nächster Hebel: nur noch `db2-ha-hadr` sowie die drei Chunking-Rangwechsel.
-Keine weiteren pauschalen Ranking- oder Chunking-Änderungen.
+Next lever: only `db2-ha-hadr` and the three chunking rank changes.
+No further blanket ranking or chunking changes.
 
-## Mehrseitige PDF-Tabellen (2026-10-26)
+## Multi-page PDF tables (2026-10-26)
 
-**Problem:** Der Layout-Extraktor klassifiziert pro Seite. Eine Tabelle, die über
-einen Seitenumbruch, eine wiederholte Kopfzeile oder eine
-`Table N ... (continued)`-Caption läuft, kam als mehrere TABLE-Blöcke an. Der
-Reader zeigte daraus mehrere Tabellen; Zitate deckten nur den jeweiligen
-Seitenausschnitt.
+**Problem:** the layout extractor classifies per page. A table that runs over
+a page break, a repeated header or a
+`Table N ... (continued)` caption arrived as several TABLE blocks. The
+reader showed several tables from it; citations covered only the respective
+page excerpt.
 
-**Geprüfte Varianten:**
+**Tested variants:**
 
-| Variante | Ergebnis |
+| Variant | Result |
 |---|---|
-| Merge im Renderer | Verworfen. Der Reader hat nur Chunk-Text, keine Caption-/Geometrieinformation; Kopfzeilen und Seitenumbrüche lassen sich nicht sicher erkennen. |
-| Merge im Chunker | Verworfen. Der Chunker sieht nur normalisierten Text und kann Notizen/Captions nicht von echten Zeilen unterscheiden. |
-| Merge nach dem Sectioning | Möglich, verliert aber `PdfBlock`-Seitenbereiche und Caption-Kontext; Cross-Section-Fortsetzungen werden schwer. |
-| Merge direkt nach der PDF-Klassifikation | **Gewählt.** `PdfTableMerger` sieht TABLE-Blöcke, Seitenspannen, Captions und Zwischenblöcke. |
+| Merge in the renderer | Rejected. The reader only has chunk text, no caption/geometry information; headers and page breaks cannot be detected reliably. |
+| Merge in the chunker | Rejected. The chunker only sees normalized text and cannot distinguish notes/captions from real lines. |
+| Merge after sectioning | Possible, but loses `PdfBlock` page ranges and caption context; cross-section continuations become hard. |
+| Merge directly after PDF classification | **Chosen.** `PdfTableMerger` sees TABLE blocks, page spans, captions and intermediate blocks. |
 
-**Umsetzung:** `PdfTableMerger` läuft als letzter Pass in
-`PdfLayoutExtractor.classify`. Er verbindet TABLE-Fragmente auf derselben oder der
-direkt folgenden Seite, entfernt wiederholte Kopfzeilen, akzeptiert
-`(continued)`-Captions derselben Tabelle und überspringt nur Seitenzahlen/
-Running Footer oder kurze Zellfortsetzungen. Überschriften, Notizen (`Note`,
-`Important`, `Warning`, …), andere Captions und längere Prosa stoppen den Merge.
-`PdfDocumentParser` legt die Tabelle auf die Startseite und erweitert bei
-`Page N`-Fallback-Sections die Seitenspanne bis zur letzten Tabellenseite.
+**Implementation:** `PdfTableMerger` runs as the last pass in
+`PdfLayoutExtractor.classify`. It joins TABLE fragments on the same or the
+directly following page, removes repeated headers, accepts
+`(continued)` captions of the same table and only skips page numbers/
+running footers or short cell continuations. Headings, notes (`Note`,
+`Important`, `Warning`, …), other captions and longer prose stop the merge.
+`PdfDocumentParser` puts the table on the start page and, with
+`Page N` fallback sections, extends the page span to the last table page.
 
-**Darstellung:** Der Reader rendert die vereinigte Tabelle als HTML-Tabelle, wenn
-Kopfzeile und dominante Spaltenzahl klar sind; sonst bleibt `<pre
-class="table-block">` mit erhaltenen Spalten. Ein TABLE-Block wird als ein Chunk
-mit durchgehendem Zeilenbereich zitiert.
+**Rendering:** the reader renders the merged table as an HTML table when
+header and dominant column count are clear; otherwise `<pre
+class="table-block">` remains with preserved columns. A TABLE block is cited as one chunk
+with a continuous line range.
 
-**Grenzen:** Stark umbrochene oder ausgefranste IBM-Tabellenzeilen werden teils
-weiterhin als PROSE klassifiziert; der Merger hilft nur bei bereits erkannten
-TABLE-Blöcken. Exakte Tabellenseiten stehen noch nicht am `NormBlock.Table`;
-Zitate nutzen den Zeilenbereich und die Section-/Chunk-Seitenspanne.
+**Limits:** heavily wrapped or ragged IBM table lines are partly
+still classified as PROSE; the merger only helps with already recognized
+TABLE blocks. Exact table pages are not yet on `NormBlock.Table`;
+citations use the line range and the section/chunk page span.
 
-## Spaltenfusion Seite 477 (`db2z_12_codesbook.pdf`, 2026-10-29)
+## Column fusion page 477 (`db2z_12_codesbook.pdf`, 2026-10-29)
 
-**Befund:** Chunk 378854 (normalisierte Zeilen 23548–23578) enthielt
+**Finding:** chunk 378854 (normalized lines 23548–23578) contained
 `... The requested operation is not performed. An The en SQLCODE -911, -913, or -923 is issued ...`.
-`An The en` ist kein Satz, sondern interleavter Text aus zwei Spalten.
+`An The en` is not a sentence but interleaved text from two columns.
 
-### Ursache
+### Cause
 
-Seite 477 ist eine echte Zweispalterseite. Die rechte Spalte beginnt an zwei
-x-Positionen: Aufzählungspunkte und ein Absatz starten bei **x ≈ 312**, die
-meisten Absätze sind auf **x ≈ 342** eingerückt. Die alte
-`detectColumnGutter`-Heuristik nahm den **häufigsten** mittigen Zeilenstart und
-wählte damit 342 – also eine Einrückung *innerhalb* der rechten Spalte, nicht den
-Gutter zwischen den Spalten (x ≈ 297–312).
+Page 477 is a real two-column page. The right column begins at two
+x positions: bullet points and one paragraph start at **x ≈ 312**, most
+paragraphs are indented at **x ≈ 342**. The old
+`detectColumnGutter` heuristic took the **most frequent** centered line start and
+therefore chose 342 – that is an indent *inside* the right column, not the
+gutter between the columns (x ≈ 297–312).
 
-Der Absatz `The environmental descriptor manager (EDM) function ...` beginnt bei
-x = 312. Seine Glyphen grenzen bei x ≈ 342 zwischen `en` und `vironmental`
-(ohne dass eine Glyphe den Schnitt kreuzt). Mit Gutter 342 zerlegte
-`columnLines` die Zeile in `The en` (linke Spalte) und
-`vironmental descriptor manager ...` (rechte Spalte). `The en` wurde zwischen
-den linken Zeilen `... is not performed. An` und `SQLCODE -911, ...` ausgegeben
-und beim Zusammenfügen zum Satz `An The en SQLCODE ...`.
+The paragraph `The environmental descriptor manager (EDM) function ...` begins at
+x = 312. Its glyphs end at x ≈ 342 between `en` and `vironmental`
+(without a glyph crossing the cut). With gutter 342,
+`columnLines` split the line into `The en` (left column) and
+`vironmental descriptor manager ...` (right column). `The en` was emitted between
+the left lines `... is not performed. An` and `SQLCODE -911, ...`
+and became the sentence `An The en SQLCODE ...` when joining.
 
-Kein Fall für `PdfTableMerger`: Auf der Seite gibt es keinen TABLE-Block; der
-Merger läuft nur auf bereits erkannten Tabellen. Es lag auch keine Tabelle in
-einer Spalte vor. Die Ursache ist ausschließlich die Gutter-Position.
+No case for `PdfTableMerger`: there is no TABLE block on the page; the
+merger only runs on already recognized tables. There was no table in
+one column either. The cause is solely the gutter position.
 
 ### Fix
 
-`PdfLayoutExtractor.detectColumnGutter` bewertet jetzt **Kandidatenstarts nach
-dem Korridor links von ihnen**, nicht nach ihrer Häufigkeit:
+`PdfLayoutExtractor.detectColumnGutter` now scores **candidate starts by the
+corridor to their left**, not by their frequency:
 
-- Die Glyphenabdeckung der Seite wird mit 0,5 pt Auflösung horizontal
-  aufgetragen (`COLUMN_COVERAGE_STEP`). Whitespace-Glyphen zählen nicht als Tinte.
-- Ein Kandidat ist nur gültig, wenn links von ihm ein mindestens
-  `MIN_COLUMN_GUTTER_WIDTH` (6 pt) breiter glyphfreier Korridor liegt. Ein
-  normales Wortzwischenraum (≈ 2,5–4 pt) und eine Einrückung innerhalb der
-  Spalte (dort steht die eigene Spaltentinte) fallen damit heraus.
-- Die bisherigen Schutzgates bleiben: mindestens `MIN_COLUMN_STARTS` Zeilen
-  links, mindestens zwei zeilenbreite Bänder, die den Gutter kreuzen. Dadurch
-  werden Tabellenspalten weiterhin nicht als Seitenkolonnen gelesen.
-- Bei gleichem Korridor gewinnt der häufigere, dann der linkere Start.
+- The glyph coverage of the page is plotted horizontally with 0,5 pt resolution
+  (`COLUMN_COVERAGE_STEP`). Whitespace glyphs do not count as ink.
+- A candidate is only valid if a glyph-free corridor of at least
+  `MIN_COLUMN_GUTTER_WIDTH` (6 pt) lies to its left. A
+  normal word space (≈ 2,5–4 pt) and an indent inside the
+  column (the own column ink sits there) therefore drop out.
+- The previous guard gates remain: at least `MIN_COLUMN_STARTS` lines
+  on the left, at least two line-wide bands that cross the gutter. That keeps
+  table columns from being read as page columns.
+- With the same corridor, the more frequent start wins, then the left one.
 
-Das ist eine allgemeine Regel, kein Seiten-Sonderfall: Jede Spalte, deren
-Absätze eingerückt sind, wird jetzt an ihrem ersten (linkesten) Start getrennt.
+This is a general rule, not a page special case: every column whose
+paragraphs are indented is now split at its first (leftmost) start.
 
 ### Tests
 
-- Synthetischer Fixture-Test
-  `keepsIndentedRightColumnParagraphOutOfTheLeftColumn`: rechte Spalte mit
-  Aufzählungsstarts bei 312, eingerückten Absätzen bei 343,2 und einem
-  Glyphenschnitt `The en|vironmental` genau auf der Einrückung. Der alte Code
-  erzeugt `The en` + `vironmental ...`; der neue Code eine intakte Zeile.
-- Echter PDF-Test
-  `keepsIndentedRightColumnParagraphOnRealCodesbookPage` (übersprungen, wenn
-  `data/ibm/zos/db2z_12_codesbook.pdf` fehlt): extrahiert nur Seite 477 und
-  prüft, dass `An The en` fehlt und der EDM-Absatz intakt ist.
-- `PdfLayoutExtractorTest`/`PdfTableMergerTest`/`PdfDocumentParserTest` bleiben
-  unverändert grün (auch mit vorhandenem `data/`).
+- Synthetic fixture test
+  `keepsIndentedRightColumnParagraphOutOfTheLeftColumn`: right column with
+  bullet starts at 312, indented paragraphs at 343,2 and a
+  glyph cut `The en|vironmental` exactly on the indent. The old code
+  produces `The en` + `vironmental ...`; the new code produces one intact line.
+- Real PDF test
+  `keepsIndentedRightColumnParagraphOnRealCodesbookPage` (skipped when
+  `data/ibm/zos/db2z_12_codesbook.pdf` is missing): extracts only page 477 and
+  checks that `An The en` is missing and the EDM paragraph is intact.
+- `PdfLayoutExtractorTest`/`PdfTableMergerTest`/`PdfDocumentParserTest` stay
+  unchanged green (also with `data/` present).
 
-### Korpus-Lint in `--kb.mode=doctor`
+### Corpus lint in `--kb.mode=doctor`
 
-`SuspiciousTextLint` scannt die aktiven Chunks über die bestehende
-`ChunkRepository`-Paginierung (keine Schemaänderung, kein Schreiben) und meldet:
+`SuspiciousTextLint` scans the active chunks via the existing
+`ChunkRepository` pagination (no schema change, no writes) and reports:
 
 ```
 Text lint (read-only):
   suspicious_text: fused=0 labels=0 duplicated=145 total=145 of 35804 scanned (… ms)
 ```
 
-Bei Treffern folgen bis zu drei Beispiele mit Doc-ID, Chunk-ID, Seite,
-Zeilenbereich, Muster und Textausschnitt. Muster:
+On hits, up to three examples follow with doc ID, chunk ID, page,
+line range, pattern and text excerpt. Patterns:
 
-| Muster | Beispiel |
+| Pattern | Example |
 |---|---|
 | `fused_function_word` | `\b(An|The|A)\s+[A-Za-z]{1,5}\s+en\b` → `An The en` |
-| `fused_column_label` | Kleingeschriebenes Wort + `System action`/`Programmer response` mitten in der Zeile; `Explanation` nur mit folgendem Großbuchstaben → `ensure System action that` |
+| `fused_column_label` | Lowercase word + `System action`/`Programmer response` in the middle of the line; `Explanation` only with a following capital letter → `ensure System action that` |
 | `duplicated_function_word` | `the the`, `in in`, `of of` |
 
-Der Scan ist auf `kb.doctor.text-lint-max-chunks` (Default 50 000) begrenzt,
-behält höchstens `kb.doctor.text-lint-examples` (Default 3) Beispiele und lässt
-sich mit `kb.doctor.text-lint-enabled=false` (oder
-`--kb.doctor.text-lint-enabled=false`) abschalten. Er läuft nur im CLI-Doctor,
-nicht in `kb_health`, Actuator oder einem MCP-Tool. Treffer ändern den Exit-Code
-nicht; sie sind ein Hinweis zum Nachlesen, kein Beweis.
+The scan is limited to `kb.doctor.text-lint-max-chunks` (default 50 000),
+keeps at most `kb.doctor.text-lint-examples` (default 3) examples and can be
+switched off with `kb.doctor.text-lint-enabled=false` (or
+`--kb.doctor.text-lint-enabled=false`). It runs only in the CLI doctor,
+not in `kb_health`, Actuator or an MCP tool. Hits do not change the exit code;
+they are a hint for further reading, not a proof.
 
-### Re-Ingest und Verifikation
+### Re-ingest and verification
 
-Der Fix ändert den Parser. **`--kb.mode=rebuild-index` reicht nicht**, weil es
-gespeicherte Chunks wiederverwendet. Pflicht:
+The fix changes the parser. **`--kb.mode=rebuild-index` is not enough**, because it
+reuses stored chunks. Mandatory:
 
 ```bash
-# serve vorher stoppen (ein Prozess pro KB_HOME)
+# stop serve first (one process per KB_HOME)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch --kb.full-rescan=true \
@@ -526,97 +526,97 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
 ```
 
-Der Doctor-Lauf muss `fused=0 labels=0` (oder dokumentierte Restfälle) melden. Seite 477
-ohne Datenbank prüfen – im Main-Checkout mit vorhandenem `data/`:
+The doctor run must report `fused=0 labels=0` (or documented residual cases). Page 477
+checked without a database – in the main checkout with `data/` present:
 
 ```bash
 mvn -B -ntp -Dtest='PdfLayoutExtractorTest#keepsIndentedRightColumnParagraphOnRealCodesbookPage' test
 ```
 
-Erwartung: 1 Test, 0 Fehler; der Test schlägt mit dem alten Extraktor fehl
-(`The en`/`vironmental` statt einer Zeile, `An The en` im Block).
+Expectation: 1 test, 0 failures; the test fails with the old extractor
+(`The en`/`vironmental` instead of one line, `An The en` in the block).
 
-Danach die Chunking- und IBM-Eval wie in §10.4 fahren; die Akzeptanz aus
-[MCP-TRUST-PLAN.md](plans/2026-10-29-mcp-trust.md) Paket A2 verlangt Chunking ≥ 1,000/0,909.
+Then run the chunking and IBM eval as in §10.4; the acceptance from
+[MCP-TRUST-PLAN.md](plans/2026-10-29-mcp-trust.md) package A2 requires chunking ≥ 1,000/0,909.
 
-## Spaltenfusion in Fehlercode-Einträgen (`db2z_12_codesbook.pdf`, Seite 142, 2026-10-29)
+## Column fusion in error code entries (`db2z_12_codesbook.pdf`, page 142, 2026-10-29)
 
-**Befund:** Chunk 413844 (normalisierte Zeilen 6272–6301) enthielt
+**Finding:** chunk 413844 (normalized lines 6272–6301) contained
 `Correct the logic of the application program to ensure System action that it does not
 attempt to execute an OPEN statement ... 24502 ... -503 A COLUMN CANNOT BE UPDATED ...`.
-Die Labels `Explanation`, `System action` und `Programmer response` standen mitten im
-Satz, und zwei Fehlercodes waren zeilenweise verschränkt. Der Chunk 6332–6347 derselben
-Sektion war sauber; der Schaden war auf Seite 142 lokalisiert.
+The labels `Explanation`, `System action` and `Programmer response` stood in the middle of
+the sentence, and two error codes were interleaved line by line. Chunk 6332–6347 of the same
+section was clean; the damage was localized to page 142.
 
-### Zweite Ursache (kein Tabellenfall)
+### Second cause (not a table case)
 
-Seite 142 ist eine **Zweispalterseite**. `Explanation`, `System action` und
-`Programmer response` sind keine Tabellenspalten, sondern Definitionszeilen *innerhalb*
-jeder Spalte; die rechte Spalte beginnt bei x = 312, die linke ist rechtsbündig bis
-x ≈ 284. Es gibt keinen `TABLE`-Block und keine Zelle im Sinne von
-`PdfTableMerger` – der Merger hätte hier nichts zu tun. Die Verschränkung entstand, weil
-`detectColumnGutter` die Seite als einspaltig einstufte. Zwei Geometrieeffekte blockierten
-den Korridor:
+Page 142 is a **two-column page**. `Explanation`, `System action` and
+`Programmer response` are not table columns but definition lines *inside*
+each column; the right column begins at x = 312, the left is right-aligned up to
+x ≈ 284. There is no `TABLE` block and no cell in the sense of
+`PdfTableMerger` – the merger would have nothing to do here. The interleaving arose because
+`detectColumnGutter` classified the page as single-column. Two geometry effects blocked
+the corridor:
 
-1. **PDFBox-Rundung:** Ein Teil der Glyphen der rechten Spalte startet bei x = 311,99,
-   andere bei 312,0. Das Kandidatenraster (`COLUMN_COVERAGE_STEP` = 0,5 pt) markiert
-   dadurch das Bin *links* vom Gutter als Tinte. `emptyRunLeft` fand dort 0 pt Korridor.
-2. **Laufender Footer:** Die Fußzeile
-   `132  Db2 12 for z/OS: Codes (Last updated: 2026-03-31)` endet bei x ≈ 310 und reicht
-   damit in das 6-pt-Gutterband. Die seitenweite Glyphenabdeckung schloss den Korridor
-   auch dann noch, als die Rundung bereits toleriert wurde. Header/Footer sind keine
-   Spalten und dürfen den Gutter nicht definieren.
+1. **PDFBox rounding:** part of the glyphs of the right column starts at x = 311,99,
+   others at 312,0. The candidate raster (`COLUMN_COVERAGE_STEP` = 0,5 pt) therefore marks
+   the bin *left* of the gutter as ink. `emptyRunLeft` found 0 pt corridor there.
+2. **Running footer:** the footer line
+   `132  Db2 12 for z/OS: Codes (Last updated: 2026-03-31)` ends at x ≈ 310 and reaches
+   into the 6-pt gutter band. The page-wide glyph coverage closed the corridor
+   even when the rounding was already tolerated. Header/footer are no
+   columns and must not define the gutter.
 
-### Fix (in `PdfLayoutExtractor`)
+### Fix (within `PdfLayoutExtractor`)
 
-- `emptyRunLeft` startet den Korridor-Scan um `COLUMN_START_EPSILON` (2 Rasterschritte
-  = 1 pt) links vom Kandidaten. Glyphen, die zur Kandidatenspalte selbst gehören, können
-  den Korridor damit nicht mehr schließen; echte Tinte, die bis an den Gutter reicht,
-  ergibt weiterhin ≈ 0 pt.
-- `corridorWidth` rastert nur den vertikalen Bereich der mittigen Spaltenzone (erste bis
-  letzte Zeile mit Start rechts vom 25-%-Punkt). Die Fußzeile beginnt am linken Rand und
-  liegt außerhalb dieser Zone; sie zählt nicht mehr. Die Zone umfasst die komplette
-  rechte Spalte, daher bleibt die Seiten-477-Regel intakt: Aufzählungspunkte bei x = 312
-  liegen weiterhin im Streifen links von einem Einrückungs-Kandidaten bei x = 342 und
-  verhindern dessen Wahl.
-- Die bisherigen Gates (`MIN_COLUMN_STARTS`, `leftOnly`, `crossing`, Mindestkorridor)
-  bleiben unverändert. Das ist eine Geometrieregel, kein Seiten-Sonderfall.
+- `emptyRunLeft` starts the corridor scan `COLUMN_START_EPSILON` (2 raster steps
+  = 1 pt) left of the candidate. Glyphs that belong to the candidate column itself can
+  therefore no longer close the corridor; real ink that reaches up to the gutter
+  still yields ≈ 0 pt.
+- `corridorWidth` rasters only the vertical area of the centered column zone (first to
+  last line with a start right of the 25 % point). The footer begins at the left edge and
+  lies outside this zone; it no longer counts. The zone covers the complete
+  right column, so the page-477 rule stays intact: bullet points at x = 312
+  still lie in the strip left of an indent candidate at x = 342 and
+  prevent its selection.
+- The previous gates (`MIN_COLUMN_STARTS`, `leftOnly`, `crossing`, minimum corridor)
+  stay unchanged. This is a geometry rule, not a page special case.
 
 ### Tests
 
-- Synthetischer Fixture-Test
-  `keepsJustifiedErrorCodeColumnsAndFooterOutOfTheGutter`: zwei Fehlercode-Einträge mit
-  gemeinsamen Grundlinien, rechter Spalte bei 312 (eine Zeile bei 311,99), Fußzeile bis
-  x ≈ 310. Der alte Extraktor verschränkt beide Programmer-response-Texte zu
+- Synthetic fixture test
+  `keepsJustifiedErrorCodeColumnsAndFooterOutOfTheGutter`: two error code entries with
+  shared baselines, right column at 312 (one line at 311,99), footer up to
+  x ≈ 310. The old extractor interleaves both programmer-response texts into
   `... to Correct the application program ... ensure that it does not attempt to
-  execute an is identified ...`; der neue Code trennt beide Spalten und hält
-  `ensure that it does not attempt ...` zusammen.
-- Echter PDF-Test
-  `splitsJustifiedErrorCodeColumnsOnRealCodesbookPage` (übersprungen, wenn
-  `data/ibm/zos/db2z_12_codesbook.pdf` fehlt): extrahiert nur Seite 142 und prüft, dass
-  `System action` nicht mehr mitten im Satz steht, der `-502`-Eintrag eine eigene Zeile
-  beginnt und die Erklärungssätze vollständig sind.
-- `keepsIndentedRightColumnParagraphOnRealCodesbookPage` (Seite 477) bleibt unverändert
-  grün; `PdfTableMergerTest` und `PdfDocumentParserTest` bleiben unverändert.
+  execute an is identified ...`; the new code separates both columns and keeps
+  `ensure that it does not attempt ...` together.
+- Real PDF test
+  `splitsJustifiedErrorCodeColumnsOnRealCodesbookPage` (skipped when
+  `data/ibm/zos/db2z_12_codesbook.pdf` is missing): extracts only page 142 and checks that
+  `System action` no longer stands in the middle of the sentence, the `-502` entry begins
+  its own line and the explanation sentences are complete.
+- `keepsIndentedRightColumnParagraphOnRealCodesbookPage` (page 477) stays unchanged
+  green; `PdfTableMergerTest` and `PdfDocumentParserTest` stay unchanged.
 
 ### Lint
 
-`suspicious_text` im Doctor zählt jetzt zusätzlich `labels=` (Muster
-`fused_column_label`). Es meldet ein kleingeschriebenes Wort direkt vor
-`System action`/`Programmer response` bzw. vor `Explanation` mit folgendem
-Großbuchstaben. Zeilenanfänge und `Label:`-Überschriften bleiben still, ebenso
-`System action System action` (doppelte Spalte) und legitime Prosa wie
-`see the Explanation above` oder `each Explanation column`.
+`suspicious_text` in the doctor now additionally counts `labels=` (pattern
+`fused_column_label`). It reports a lowercase word directly before
+`System action`/`Programmer response` or before `Explanation` with a following
+capital letter. Line starts and `Label:` headings stay silent, as do
+`System action System action` (duplicated column) and legitimate prose such as
+`see the Explanation above` or `each Explanation column`.
 
-Bekannte Restfälle im IBM-Korpus, die der Lint weiterhin meldet: Seite 772
-(`An alert ... System action`), Seiten mit doppelter Spalte (720, 826, 827, 866, 975,
-1076, 1077; dort steht derselbe Text zweimal nebeneinander) sowie einzelne
-Prosa-Treffer. Sie sind älter als dieser Fix und nicht Teil der Seiten-142-Klasse.
+Known residual cases in the IBM corpus that the lint continues to report: page 772
+(`An alert ... System action`), pages with a duplicated column (720, 826, 827, 866, 975,
+1076, 1077; there the same text stands twice next to each other) as well as single
+prose hits. They are older than this fix and not part of the page-142 class.
 
-### Re-Ingest und Verifikation
+### Re-ingest and verification
 
-Der Fix ändert den Parser. **`--kb.mode=rebuild-index` reicht nicht**, weil es
-gespeicherte Chunks wiederverwendet. Pflicht (serve vorher stoppen):
+The fix changes the parser. **`--kb.mode=rebuild-index` is not enough**, because it
+reuses stored chunks. Mandatory (stop serve before):
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -628,61 +628,61 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
 ```
 
-Seite 142 deterministisch ohne Datenbank prüfen (Main-Checkout mit `data/`):
+Check page 142 deterministically without a database (main checkout with `data/`):
 
 ```bash
 mvn -B -ntp -Dtest='PdfLayoutExtractorTest#splitsJustifiedErrorCodeColumnsOnRealCodesbookPage' test
 ```
 
-Erwartung: 1 Test, 0 Fehler; der Test schlägt mit dem alten Extraktor fehl. Danach im
-Live-Index `kb_get_document` für Doc 113 mit `lines=6272-6301` aufrufen und prüfen, dass
-`ensure System action` nicht mehr vorkommt. Die Zeilennummern können sich durch das
-Neu-Chunking verschieben; der Test auf Seite 142 bleibt die stabile Referenz.
+Expectation: 1 test, 0 failures; the test fails with the old extractor. Afterwards, in the
+live index, call `kb_get_document` for doc 113 with `lines=6272-6301` and check that
+`ensure System action` no longer occurs. The line numbers can shift through the
+re-chunking; the test on page 142 remains the stable reference.
 
-## Dichte Zweispalterseiten (`db2z_12_codesbook.pdf`, Seite 223, 2026-10-30)
+## Dense two-column pages (`db2z_12_codesbook.pdf`, page 223, 2026-10-30)
 
-**Befund:** Doc 113 las Seite 223 zeilenweise statt spaltenweise. Der Live-Text
-(L10926–L10938) lautete `18 An ARRAY SQLTYPE was specified in an SQLDA. • The
+**Finding:** doc 113 read page 223 line by line instead of column by column. The live text
+(L10926–L10938) read `18 An ARRAY SQLTYPE was specified in an SQLDA. • The
 collection-id in the package list was not correct when the application 19 plan that is
-identified by plan-name was Invalid program name. bound.` Beide Spalten teilen sich
-viele Grundlinien; die Erklärung war für Leser und Agent unbrauchbar.
+identified by plan-name was Invalid program name. bound.` Both columns share
+many baselines; the explanation was unusable for readers and agents.
 
-### Messung
+### Measurement
 
-- Linke Spalte: Textbeginn x = 71,01, rechtes Ende der Zeilen typisch x ≈ 310, maximal
-  **x = 341,01** (ein zweiglyphiges Code-Label `02` steht bei x = 329,01–341,01).
-- Rechte Spalte: Beginn **x = 346,02** (Aufzählungspunkte hängen bei x = 363,03,
-  Absätze sind auf x = 371,53 eingerückt).
-- Der Gutter ist damit **5,01 pt** breit – kein Tabellenfall, kein Einspruchsfall.
+- Left column: text begins at x = 71,01, right end of the lines typically x ≈ 310, maximum
+  **x = 341,01** (a two-glyph code label `02` sits at x = 329,01–341,01).
+- Right column: begins at **x = 346,02** (bullet points hang at x = 363,03,
+  paragraphs are indented at x = 371,53).
+- The gutter is therefore **5,01 pt** wide – no table case, no special case.
 
-Die alte Messung verlor zwei Effekte:
+The old measurement lost two effects:
 
-1. `emptyRunLeft` rasterte Glyphen in 0,5-pt-Bins und startete den Korridor-Scan
-   `COLUMN_START_EPSILON` (1 pt) links vom Kandidaten. Aus 5,01 pt wurden so **4,50 pt**,
-   und das Gate `MIN_COLUMN_GUTTER_WIDTH = 6 pt` verwarf die Seite.
-2. Dasselbe Gate war für die Seiten 142/477 auf 6 pt geeicht, weil dort der Gutter 28 pt
-   breit ist. Ein 6-pt-Gate ist für Seiten, die die linke Spalte bis auf 5 pt an die
-   rechte heran rechtfertigen, zu grob.
+1. `emptyRunLeft` rastered glyphs in 0,5-pt bins and started the corridor scan
+   `COLUMN_START_EPSILON` (1 pt) left of the candidate. 5,01 pt thus became **4,50 pt**,
+   and the gate `MIN_COLUMN_GUTTER_WIDTH = 6 pt` rejected the page.
+2. The same gate was calibrated to 6 pt for pages 142/477, because there the gutter is 28 pt
+   wide. A 6-pt gate is too coarse for pages whose left column is justified up to 5 pt
+   against the right one.
 
-### Regel
+### Rule
 
-`corridorWidth` misst den Korridor jetzt an **Glyphenkanten** statt an Bins:
+`corridorWidth` now measures the corridor at **glyph edges** instead of bins:
 
-- Der Korridor endet am rechtesten Glyphenende links vom Kandidaten. Damit zählt der
-  echte, leere Abstand (5,01 pt), nicht ein quantisierter Näherungswert.
-- Glyphen, die innerhalb von `COLUMN_EDGE_JITTER` (1 pt) links vom Kandidaten beginnen,
-  gehören zur Kandidatenspalte selbst (PDFBox liefert 311,99 vs. 312,0) und schließen
-  den Korridor nicht. Tinte, die über den Kandidaten hinwegreicht, schließt ihn.
-- `MIN_COLUMN_GUTTER_WIDTH` sinkt auf **4 pt**. Ein Wortzwischenraum ist ≈ 2,4 pt breit
-  und liegt damit weiter unter dem Gate; die übrigen Gates (`MIN_COLUMN_STARTS`,
-  `leftOnly`, `crossing`, Mittelzone) bleiben unverändert.
+- The corridor ends at the rightmost glyph end left of the candidate. That counts the
+  real, empty distance (5,01 pt), not a quantized approximation.
+- Glyphs that begin within `COLUMN_EDGE_JITTER` (1 pt) left of the candidate
+  belong to the candidate column itself (PDFBox returns 311,99 vs. 312,0) and do not close
+  the corridor. Ink that reaches across the candidate closes it.
+- `MIN_COLUMN_GUTTER_WIDTH` drops to **4 pt**. A word space is ≈ 2,4 pt wide
+  and therefore still below the gate; the other gates (`MIN_COLUMN_STARTS`,
+  `leftOnly`, `crossing`, middle zone) stay unchanged.
 
-Die Regel ist geometrisch und seitenunabhängig: Jede Seite, deren linke Spalte bis auf
-4–6 pt an die rechte heranreicht, wird jetzt spaltenweise gelesen.
+The rule is geometric and page-independent: every page whose left column reaches to within
+4–6 pt of the right one is now read column by column.
 
-### Vorher/Nachher (Seite 223, Zeilen um y = 156–194)
+### Before/after (page 223, lines around y = 156–194)
 
-Vorher (zeilenweise, eine Zeile trägt beide Spalten):
+Before (line by line, one line carries both columns):
 
 ```
 18
@@ -694,7 +694,7 @@ Invalid program name.
 bound.
 ```
 
-Nachher (spaltenweise: linke Spalte von oben nach unten, dann rechte):
+After (column by column: left column top to bottom, then right):
 
 ```
 18
@@ -708,49 +708,49 @@ plan that is identified by plan-name was
 bound.
 ```
 
-Der PROSE-Block enthielt vorher `An ARRAY SQLTYPE was specified in an SQLDA. • The
-collection-id in the package list`; jetzt enthält er nur den linken Eintrag, und der
-rechte Eintrag wird ein eigener LIST-Block
+The PROSE block previously contained `An ARRAY SQLTYPE was specified in an SQLDA. • The
+collection-id in the package list`; now it contains only the left entry, and the
+right entry becomes its own LIST block
 `- The collection-id in the package list was not correct when the application plan that
 is identified by plan-name was bound.`
 
-### Wirkung auf den Korpus
+### Effect on the corpus
 
-Vergleich aller Seiten der drei geprüften Handbücher (alter gegen neuen Extraktor,
-Zeilenfolge pro Seite):
+Comparison of all pages of the three checked manuals (old against new extractor,
+line order per page):
 
-| Dokument | geänderte Seiten | Art |
+| Document | changed pages | Type |
 |---|---|---|
-| `db2z_12_codesbook.pdf` | 6 (185, 223, 259, 261, 351, 382) | dichte Zweispalterseiten, jetzt spaltenweise |
-| `db2_commands_115.pdf` | 1 (692) | falscher Gutter schnitt ein Wort (`record`/`s from`) auf; entfällt |
-| `zos_basics.pdf` | 1 (642) | Seite mit zwei freigestellten Abbildungen; alt und neu trennen dort, die neue Trennstelle hält die Prosa-Paare zusammen, ein Satz wird von den Abbildungs-Labels unterbrochen (bekannter Grenzfall) |
+| `db2z_12_codesbook.pdf` | 6 (185, 223, 259, 261, 351, 382) | dense two-column pages, now column by column |
+| `db2_commands_115.pdf` | 1 (692) | wrong gutter cut a word (`record`/`s from`) apart; no longer occurs |
+| `zos_basics.pdf` | 1 (642) | page with two placed figures; old and new separate there, the new cut keeps the prose pairs together, one sentence is interrupted by the figure labels (known edge case) |
 
-Seiten mit breitem Gutter (142, 477) und die Tabellen-/Syntaxdiagrammseiten bleiben
-unverändert; die Gates `leftOnly`, `crossing` und die Mittelzone verhindern weiterhin,
-dass Tabellenzellen oder Diagrammtoken als Spalten gelesen werden.
+Pages with a wide gutter (142, 477) and the table/syntax diagram pages stay
+unchanged; the gates `leftOnly`, `crossing` and the middle zone still prevent
+table cells or diagram tokens from being read as columns.
 
 ### Tests
 
-- Synthetisch: `readsDenseTwoColumnPageWithNarrowGutterColumnWise` in
-  `PdfLayoutExtractorTest` – linke Spalte endet 5 pt vor der rechten, ein `02`-Label
-  liegt im Gutter; erwartet wird linke Spalte von oben nach unten, dann rechte Spalte.
-  Der Test schlägt mit dem alten 6-pt-Gate fehl.
-- Echter PDF-Audit (opt-in, übersprungen ohne `data/ibm`):
-  `PdfColumnOrderAuditTest` prüft Seite 223 auf die Ankerphrasen
-  `An ARRAY SQLTYPE was specified in an SQLDA.`, `Invalid program name.` und
-  `• The collection-id in the package list`, auf genau einen Spaltenwechsel und darauf,
-  dass keine mitten im Satz endende Zeile in die andere Spalte springt:
+- Synthetic: `readsDenseTwoColumnPageWithNarrowGutterColumnWise` in
+  `PdfLayoutExtractorTest` – left column ends 5 pt before the right one, a `02` label
+  lies in the gutter; expected is left column top to bottom, then right column.
+  The test fails with the old 6-pt gate.
+- Real PDF audit (opt-in, skipped without `data/ibm`):
+  `PdfColumnOrderAuditTest` checks page 223 for the anchor phrases
+  `An ARRAY SQLTYPE was specified in an SQLDA.`, `Invalid program name.` and
+  `• The collection-id in the package list`, for exactly one column switch and for
+  the fact that no line ending in the middle of a sentence jumps into the other column:
 
   ```bash
   mvn -B -ntp -Dtest='PdfColumnOrderAuditTest' -Dkb.audit.pdf=true test
   ```
 
-- `PdfLayoutExtractorTest`, `PdfTableMergerTest` und `PdfDocumentParserTest` bleiben
-  unverändert grün (891 Tests, 0 Fehler, 2 übersprungene Opt-in-Audits).
+- `PdfLayoutExtractorTest`, `PdfTableMergerTest` and `PdfDocumentParserTest` stay
+  unchanged green (891 tests, 0 failures, 2 skipped opt-in audits).
 
 ### Re-Ingest
 
-Der Fix ändert den Parser; `--kb.mode=rebuild-index` genügt nicht:
+The fix changes the parser; `--kb.mode=rebuild-index` is not sufficient:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -762,44 +762,43 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 KB_HOME=./data java -jar target/kb.jar --kb.mode=doctor
 ```
 
-## JPX/JPEG2000-Rasterbilder (2026-11-03)
+## JPX/JPEG2000 raster images (2026-11-03)
 
-`zos_basics.pdf` (Doc 111) enthält **162 JPX-Bilder** auf 66 Seiten. Ohne
-ImageIO-Plugin wirft `PDImageXObject.getImage()` eine
-`MissingImageReaderException`; `PdfImageExtractor` überspringt das Bild, und
-`PDFRenderer` lässt es in Seiten- und Diagramm-Rastern weg. PDFBox loggt dann
-`Cannot read JPEG2000 image` (beim Full-Rescan 470 Wiederholungen).
+`zos_basics.pdf` (doc 111) contains **162 JPX images** on 66 pages. Without the
+ImageIO plugin, `PDImageXObject.getImage()` throws a
+`MissingImageReaderException`; `PdfImageExtractor` skips the image and
+`PDFRenderer` omits it in page and diagram rasters. PDFBox then logs
+`Cannot read JPEG2000 image` (470 repetitions during the full rescan).
 
-Fix: `com.github.jai-imageio:jai-imageio-jpeg2000:1.4.0` (JJ2000/BSD) als
-Runtime-Dependency. PDFBox nutzt den Plugin automatisch; keine Änderung an
-`PdfImageExtractor` oder `RasterDiagramRenderer` nötig.
+Fix: `com.github.jai-imageio:jai-imageio-jpeg2000:1.4.0` (JJ2000/BSD) as a
+runtime dependency. PDFBox uses the plugin automatically; no change to
+`PdfImageExtractor` or `RasterDiagramRenderer` needed.
 
-Verifikation:
+Verification:
 
-- `JpxImageSupportTest` erzeugt ein JPX-Bild, bettet es als `JPXDecode`-XObject
-  in ein PDF ein und prüft sowohl `PdfImageExtractor` als auch `PDFRenderer`
-  auf rote und blaue Bildpixel.
-- Nach Full-Rescan: Doc 111 hat zusätzliche `pdf/page-*`-Assets, das
-  Rescan-Log enthält keine JPX-Decode-Errors, `doctor` bleibt exit 0.
+- `JpxImageSupportTest` creates a JPX image, embeds it as a `JPXDecode` XObject
+  in a PDF and checks both `PdfImageExtractor` and `PDFRenderer`
+  for red and blue image pixels.
+- After the full rescan: doc 111 has additional `pdf/page-*` assets, the
+  rescan log contains no JPX decode errors, `doctor` stays exit 0.
 
-## Layout-Unterüberschriften im Chunk (2026-11-04)
+## Layout subheadings in the chunk (2026-11-04)
 
-**Befund:** Im COMPUTE-Abschnitt von
-`cobol_language_reference.pdf` (Doc 98, PDF-Seite 359) fehlten im Chunk-Text die
-fett gesetzten Unterüberschriften `ROUNDED phrase`, `SIZE ERROR phrases` und
-`END-COMPUTE phrase`. `PdfLayoutExtractor` hatte sie korrekt als
-`PdfBlockKind.HEADING` erkannt, aber `StructureAwareChunker` verwarf **jedes**
-`NormBlock.Heading`: Es sollte nur die Dublette des Outline-Sektions-Headings
-vermeiden.
+**Finding:** in the COMPUTE section of
+`cobol_language_reference.pdf` (doc 98, PDF page 359) the chunk text was missing
+the bold subheadings `ROUNDED phrase`, `SIZE ERROR phrases` and
+`END-COMPUTE phrase`. `PdfLayoutExtractor` had detected them correctly as
+`PdfBlockKind.HEADING`, but `StructureAwareChunker` discarded **every**
+`NormBlock.Heading`: it was only meant to avoid the duplicate of the outline section heading.
 
-**Fix:** Der Chunker verwirft nur noch ein Heading, das dem Titel seiner Sektion
-entspricht (normalisiert, inklusive Präfix-Varianten). Alle anderen Layout-Headings
-bleiben als eigener Absatz im Chunk-Text, mit ihren Bold-Spans und einer Leerzeile
-zum folgenden Body. Ein Heading am Budgetrand wird in den nächsten Chunk
-verschoben, damit es nicht allein am Ende steht. Retrieval-Text, `chunk_hash` und
-Embeddings ändern sich dadurch für betroffene PDF-Chunks.
+**Fix:** the chunker now only discards a heading that matches the title of its section
+(normalized, including prefix variants). All other layout headings
+stay as their own paragraph in the chunk text, with their bold spans and one blank line
+to the following body. A heading at the budget edge is moved into the next chunk
+so that it does not stand alone at the end. Retrieval text, `chunk_hash` and
+embeddings therefore change for affected PDF chunks.
 
-**Beispiel nach dem Fix:**
+**Example after the fix:**
 
 ```text
 ROUNDED phrase
@@ -811,59 +810,59 @@ SIZE ERROR phrases
 For a discussion of the SIZE ERROR phrases, see “SIZE ERROR phrases” on page 296.
 ```
 
-**Tests:** `keepsLayoutSubheadingsThatTheOutlineDoesNotName` und
+**Tests:** `keepsLayoutSubheadingsThatTheOutlineDoesNotName` and
 `keepsALayoutHeadingWithItsBodyWhenTheBudgetIsExceeded` in
-`StructureAwareChunkerTest`; die bestehenden
-`PdfLayoutExtractorTest`/`PdfDocumentParserTest` bleiben unverändert grün.
+`StructureAwareChunkerTest`; the existing
+`PdfLayoutExtractorTest`/`PdfDocumentParserTest` stay unchanged green.
 
-**Re-Ingest:** Chunker-Änderung, also `--kb.full-rescan=true` (nicht
-`rebuild-index`), danach `--kb.mode=rebuild-index` und `--kb.mode=doctor`.
+**Re-ingest:** chunker change, so `--kb.full-rescan=true` (not
+`rebuild-index`), then `--kb.mode=rebuild-index` and `--kb.mode=doctor`.
 
-## Tabellenqualität und Markdown-Zellen (2026-11-06)
+## Table quality and Markdown cells (2026-11-06)
 
-**Problem:** Der Layout-Extraktor erkannte nur Tabellen mit mindestens drei
-Zellen pro Zeile. Zweispaltige Parameter-, Typ- und Codetabellen blieben Prosa;
-leere Zellen gingen im `\s{2,}`-Split verloren; der Reader fiel bei kurzen oder
-headerlosen Tabellen auf `<pre class="table-block">` zurück.
+**Problem:** the layout extractor only detected tables with at least three
+cells per row. Two-column parameter, type and code tables stayed prose;
+empty cells were lost in the `\s{2,}` split; the reader fell back to `<pre
+class="table-block">` for short or headerless tables.
 
-**Umsetzung:**
+**Implementation:**
 
-- `PdfLine` trägt exakte Zellkanten (`PdfCell.startX/endX`) aus den
-  Glyph-Gaps; `cells()` nutzt sie statt des Zeichenoffsets.
-- **Seitenspalten-Lesereihenfolge:** `detectSideColumnGutter` läuft nur, wenn
-  der Primär-Gutter `null` ist, und trennt schmale linke Randspalten vom
-  Haupttext (Doc 111/Seite 271, DISP). Der Corpus-Audit
-  `PdfSideColumnAuditTest` vergleicht vor/nach: 55 von 16 960 Seiten ändern
-  sich, die negativen Seiten 236/268 bleiben identisch. Der Detektor ist
-  kein Tabellenfix; die 82 verpassten Zweispalten-*Tabellen*läufe bleiben
-  ein separates Tabellenerkennungs-Thema.
+- `PdfLine` carries exact cell edges (`PdfCell.startX/endX`) from the
+  glyph gaps; `cells()` uses them instead of the character offset.
+- **Page column reading order:** `detectSideColumnGutter` only runs when the
+  primary gutter is `null`, and separates narrow left margin columns from the
+  main text (doc 111/page 271, DISP). The corpus audit
+  `PdfSideColumnAuditTest` compares before/after: 55 of 16 960 pages change,
+  the negative pages 236/268 stay identical. The detector is
+  not a table fix; the 82 missed two-column *table* runs remain
+  a separate table detection topic.
 
-- `PdfLayoutExtractor.twoColumnTableEnd` erkennt Zweispalten-Tabellen aus
-  stabilen Spaltenkanten, losem Zeilenabstand, kurzen Labelspalten und einem
-  echten Gutter. Index/TOC, zweispaltige Prosa, Bullet-Listen und Running
-  Footer werden abgewiesen; Symboltabellen mit verschiedenen Markern bleiben.
-- `TABLE`-Blöcke werden als kanonisches Markdown serialisiert. Leere Zellen
-  bleiben leer, die Spaltenzahl ist stabil; headerlose Tabellen bekommen eine
-  leere Kopfzeile, die der Renderer als `<tbody>` ohne `<thead>` darstellt.
-- `PdfTableMerger` parst Markdown-Zeilen, normalisiert Spaltenzahlen über
-  Fragmentgrenzen und klebt keine mehrzeiligen Nicht-Tabellen-Blöcke in die
-  letzte Zelle. Kurze umbrochene Zellfortsetzungen werden zusammengeführt.
-- Der Renderer akzeptiert zwei Zeilen (ab drei Spalten), headerlose Tabellen,
-  `//`-/numerische Kopfzellen, Trennlinien und behält Gitter-/Überlängen-Guards.
+- `PdfLayoutExtractor.twoColumnTableEnd` detects two-column tables from
+  stable column edges, loose line spacing, short label columns and a
+  real gutter. Index/TOC, two-column prose, bullet lists and running
+  footers are rejected; symbol tables with different markers stay.
+- `TABLE` blocks are serialized as canonical Markdown. Empty cells
+  stay empty, the column count is stable; headerless tables get an
+  empty header row that the renderer shows as `<tbody>` without `<thead>`.
+- `PdfTableMerger` parses Markdown lines, normalizes column counts across
+  fragment boundaries and does not glue multi-line non-table blocks into the
+  last cell. Short wrapped cell continuations are merged.
+- The renderer accepts two lines (from three columns), headerless tables,
+  `//`/numeric header cells, separator lines and keeps the grid/overflow guards.
 
-**Messung (IBM-Korpus, 24 PDFs / 16 960 Seiten, Audit 2026-11-06):**
+**Measurement (IBM corpus, 24 PDFs / 16 960 pages, audit 2026-11-06):**
 
-| Metrik | vorher | nachher |
+| Metric | before | after |
 |---|---:|---:|
-| `TABLE`-Blöcke | 2 852 | 3 904 |
-| davon HTML-Tabelle | 1 340 | 3 895 (99,8 %) |
-| `<pre>`-Fallback | 1 512 | 9 (Zeichenraster) |
-| verpasste Zweispalten-Läufe | 507 | 82 |
+| `TABLE` blocks | 2 852 | 3 904 |
+| of which HTML table | 1 340 | 3 895 (99,8 %) |
+| `<pre>` fallback | 1 512 | 9 (character raster) |
+| missed two-column runs | 507 | 82 |
 | `EMPTY_CELL_SHIFT` / `UNEVEN_ROWS` | 21 / 77 | 0 / 0 |
 
-Opt-in-Audit:
+Opt-in audit:
 `mvn -B -ntp -Dtest=PdfTableQualityAuditTest -Dkb.audit.table=true test`
-schreibt `target/table-audit/report.tsv` und `summary.md`.
+writes `target/table-audit/report.tsv` and `summary.md`.
 
-**Re-Ingest:** Parser- und Präsentationsänderung, also
-`--kb.full-rescan=true`; `rebuild-index` reicht nicht.
+**Re-ingest:** parser and presentation change, so
+`--kb.full-rescan=true`; `rebuild-index` is not sufficient.

@@ -1,7 +1,7 @@
 # Documents
 
-Optionaler Host-Ordner für lokale PDFs/HTMLs. Docker Compose bindet ihn
-schreibgeschützt ein:
+Optional host folder for local PDFs/HTMLs. Docker Compose mounts it
+read-only:
 
 ```yaml
 volumes:
@@ -9,8 +9,8 @@ volumes:
   - ./documents:/documents:ro
 ```
 
-Im Container sieht die Anwendung die Dateien unter `/documents`. Quellen
-müssen deshalb mit dem Containerpfad registriert werden:
+Inside the container the application sees the files under `/documents`. Sources
+therefore have to be registered with the container path:
 
 ```yaml
 - kind: PDF_DIR
@@ -20,7 +20,7 @@ müssen deshalb mit dem Containerpfad registriert werden:
   configJson: '{"product":"db2","version":"11.5","lang":"en","recursive":true}'
 ```
 
-Beispiel-Layout:
+Example layout:
 
 ```text
 documents/
@@ -31,5 +31,5 @@ documents/
     └── zos/*.pdf
 ```
 
-Der Ordner ist absichtlich nicht im Git-Index (nur diese README). IBM-Texte
-sind urheberrechtlich geschützt und bleiben lokal.
+The folder is deliberately not in the Git index (only this README). IBM texts are
+copyrighted and stay local.

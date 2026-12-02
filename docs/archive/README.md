@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-10
+updated: 2026-12-01
 supersedes: []
 ---
 
@@ -10,6 +10,8 @@ Abgeschlossene, datierte Artefakte. Sie werden **nicht mehr gepflegt** und nicht
 inhaltlich korrigiert; Fehler darin bleiben stehen. Gültige Aussagen wandern vor dem
 Archivieren in die Referenzdocs, offene Reste in den Backlog von
 [../plans/README.md](../plans/README.md).
+
+Dated artifacts are kept in German as the original engineering log; they are not translated.
 
 ## Pläne
 

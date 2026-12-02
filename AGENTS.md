@@ -14,7 +14,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1165 tests
+mvn -B -ntp test                    # full suite; currently 1645 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -314,9 +314,10 @@ Rules:
 
 Do not blindly trust prose metrics or old roadmap/status sections:
 
-- `README.md` still reports older test counts and IBM metrics; use `target/surefire-reports`
-  and `docs/SEARCH.md`.
-- Docker/Gitea registry variable names in docs can lag the actual workflow.
+- `README.md` still reports older IBM metrics; use `docs/SEARCH.md`.
+- The registry deployment described in `docs/DOCKER.md` is a draft for your own workflow:
+  `.github/workflows/ci.yml` builds no image and pushes nothing, so registry variable
+  names are not exercised by CI.
 - `docs/ARCHITECTURE.md`/`PLAN.md` PENDING-replay descriptions are older than the current
   catch-up code.
 - Everything under `docs/archive/` is historical by definition. Never cite an archived

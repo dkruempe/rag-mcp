@@ -1,23 +1,23 @@
 ---
 status: active
-updated: 2026-11-04
+updated: 2026-12-01
 supersedes: []
 ---
 
-# Architektur
+# Architecture
 
-**Bezug:** [PLAN.md](../PLAN.md) · [README.md](../README.md) · [Dokumentations-Hub](README.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
+**References:** [PLAN.md](../PLAN.md) · [README.md](../README.md) · [Documentation hub](README.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
 
-## 1. Systembild
+## 1. System diagram
 
 ```
-Quellen                    kb-daemon (ein JVM, JDK 21)
-────────                   ──────────────────────────────────────────────
+Sources                    kb-daemon (one JVM, JDK 21)
+───────                    ──────────────────────────────────────────────
 Spring Docs   ─┐           ┌─────────────────┐      ┌──────────────────┐
-IBM Docs      ─┤           │ Spring Batch    │      │ MCP-Server       │
+IBM Docs      ─┤           │ Spring Batch    │      │ MCP server       │
 Confluence    ─┼──────────▶│ discover        │      │ Streamable HTTP  │
-PDF-Verzeichnis┤           │ fetch/parse     │      │ 127.0.0.1:8080   │
-HTML-Verzeichnis┘          │ chunk           │      │ /mcp             │
+PDF directory  ┤           │ fetch/parse     │      │ 127.0.0.1:8080   │
+HTML directory ┘           │ chunk           │      │ /mcp             │
                            │ embed/index     │      └────────┬─────────┘
                            └────────┬────────┘               │
                                     │                        ▼
@@ -27,7 +27,7 @@ HTML-Verzeichnis┘          │ chunk           │      │ /mcp             �
                                     │               └────────┬─────────┘
                                     ▼                        ▼
                            ┌─────────────────┐      ┌──────────────────┐
-                           │ Derby/H2 (SoT)  │      │ Lucene-Index     │
+                           │ Derby/H2 (SoT)  │      │ Lucene index     │
                            │ data/derby|h2   │      │ data/lucene      │
                            └─────────────────┘      └──────────────────┘
                                     │
@@ -35,27 +35,27 @@ HTML-Verzeichnis┘          │ chunk           │      │ /mcp             �
                            data/raw (content-addressed Blobs)
 ```
 
-Ein Prozess, zwei Stores: **Derby ist das Default-System of Record**, **H2 2.3.232 ist
-optional** (`KB_DB_URL`/`--kb.db.url`), **Lucene ist ein jederzeit neu baubarer Suchindex**.
-Es gibt keine externe Vektor-DB, keinen zweiten Dienst und keine Cloud-Abhängigkeit. Der
-DB-Wechsel migriert keine Daten; H2 braucht ein frisches `KB_HOME`.
+One process, two stores: **Derby is the default system of record**, **H2 2.3.232 is
+optional** (`KB_DB_URL`/`--kb.db.url`), **Lucene is a search index that can be rebuilt at any time**.
+There is no external vector DB, no second service and no cloud dependency. The
+DB switch does not migrate any data; H2 needs a fresh `KB_HOME`.
 
-## 2. Komponenten
+## 2. Components
 
-| Paket | Aufgabe |
+| Package | Task |
 |---|---|
-| `config` | Properties, Runtime-Bootstrap, Derby-Systemproperties (nur bei Derby-URL), H2-Erkennung/Schema-Bootstrap, Modus-Dispatch, Health, Instanz-Lock |
-| `domain` | Records/Enums für Dokumente, Chunks, Abschnitte, Treffer und das normalisierte Zwischenformat |
-| `store` | Repository-Ports und JDBC-Adapter (`JdbcClient`) für Derby/H2 |
-| `index` | Lucene-Adapter, Query-Factory, RRF, MMR, Snippets, Heading-Rerank, Index-Catch-up |
-| `embed` | ONNX-Modell, Tokenizer, Embedding-Cache, Vektor-Codec |
-| `rerank` | optionaler Cross-Encoder (Default: nur `spring-batch`, Top-N) |
-| `ingest` | Connectoren, BlobStore, Parser (inkl. Layout-Extraktor), Chunker, Batch-Steps, Preflight/Preview, Digest |
+| `config` | Properties, runtime bootstrap, Derby system properties (only with a Derby URL), H2 detection/schema bootstrap, mode dispatch, health, instance lock |
+| `domain` | Records/enums for documents, chunks, sections, hits and the normalized intermediate format |
+| `store` | Repository ports and JDBC adapters (`JdbcClient`) for Derby/H2 |
+| `index` | Lucene adapter, query factory, RRF, MMR, snippets, heading rerank, index catch-up |
+| `embed` | ONNX model, tokenizer, embedding cache, vector codec |
+| `rerank` | optional cross-encoder (default: only `spring-batch`, top N) |
+| `ingest` | Connectors, blob store, parsers (incl. layout extractor), chunker, batch steps, preflight/preview, digest |
 | `search` | `SearchService`, `QueryExpander`, `DocumentService`, `StatsService` |
-| `eval` | Golden-Set-Loader, Treffer-Matching, Metriken, Report |
-| `mcp` | Tool-Katalog, HTTP-/stdio-Transport, Token-Filter, guarded Admin-Ingest |
-| `web` | read-only Website: gemeinsame Shell (`PageChrome`), Dashboard, Status, Suche, Dokument; lokale Assets |
-| `ops` | Backup (Derby `SYSCS_BACKUP_DATABASE`, H2 `BACKUP TO`), Metriken, Log-Rotation |
+| `eval` | Gold set loader, hit matching, metrics, report |
+| `mcp` | Tool catalog, HTTP/stdio transport, token filter, guarded admin ingest |
+| `web` | read-only website: shared shell (`PageChrome`), dashboard, status, search, document; local assets |
+| `ops` | Backup (Derby `SYSCS_BACKUP_DATABASE`, H2 `BACKUP TO`), metrics, log rotation |
 
 ## 3. Ingestion
 
@@ -63,121 +63,121 @@ DB-Wechsel migriert keine Daten; H2 braucht ein frisches `KB_HOME`.
 discoverStep → ingestStep (fetch → hash → parse → chunk → persist) → indexStep
 ```
 
-- **discover** enumeriert Kandidaten der Quelle, legt/aktualisiert `document`-Zeilen und
-  markiert aktive Dokumente als `PENDING`. Ein vollständiger ID-Sweep erkennt Löschungen
-  und setzt sie auf `DELETED`.
-- **ingest** holt das Dokument (HTTP mit `If-None-Match`/`If-Modified-Since`, Dateien über
-  den Content-Hash), parst, chunkt und schreibt Dokument, Abschnitte und Chunks in einer
-  Transaktion. Jeder Chunk trägt `page_from`/`page_to` aus den Seiten seiner Blöcke;
-  fehlen die Blockseiten, fällt er auf den Abschnittsbereich zurück. Unverändert
-  ⇒ kein `rev`-Bump.
-- **Chunking:** `StructureAwareChunker` schneidet in 350-Token-Chunks, ohne Code-Blöcke zu
-  zerteilen. Jeder `NormBlock.CatalogEntry` (SQLCODE-Katalogtitel wie `-917 BIND PACKAGE
-  FAILED`) beginnt einen neuen Chunk; der folgende Body bleibt beim Titel, und ein
-  Überlauf-Chunk wiederholt den Titel als Breadcrumb (sektionslokal). Steht der Titel noch
-  allein, bleibt der erste Body-Teil auch bei leichtem Budget-Überlauf bei ihm, damit kein
-  titel-only Chunk entsteht; Entry-Chunks werden außerdem nie in benachbarte Prosa
-  gemerged. Nur ein Caps-Heading **unmittelbar** nach dem Titel gilt als umbrochene
-  Titelzeile; `SQLSTATE`/`SQLCODE` und andere Body-Labels bleiben im Body. Ein
-  Layout-`NormBlock.Heading`, das **nicht** dem Outline-Titel seiner Sektion entspricht
-  (z. B. `ROUNDED phrase`), bleibt als eigener, fett gerenderter Absatz im Chunk-Text;
-  nur die Dublette des Sektions-Headings wird verworfen. Ein Heading wird nie vom
-  folgenden Body getrennt. Eine sehr
-  kurze, headerlose Tabelle (≤ 12 Tokens, ≤ 3 Zeilen) innerhalb eines Eintrags ist ein
-  Keyword-Listen-Fragment und bleibt in der Entry-Prosa; echte IBM-Tabellen bleiben
-  atomar. End-Headings wie `Related reference`/`Related links` flushen den
-  Entry-Chunk; die Link-Prosa bekommt einen eigenen Chunk ohne Titel-Breadcrumb.
-  Für IBM-Produkte verwirft `kb.ingest.drop-boilerplate` (Default an) vorher
-  Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography und TOC-artige
-  Abschnitte; in Phase 1 sanken die Chunks dadurch von 30 382 auf 28 613, ohne die
-  IBM-160-Messung zu verändern. Nach dem Parser-Fix-Re-Ingest sind es **27 497
-  Chunks, davon 26 665 mit Seitenbereich**; der Rest bleibt `NULL` (u. a. HTML ohne
-  Seitenmetadaten).
-- **PDF-Layout (Default an):** `PdfLayoutExtractor` rekonstruiert aus PDFBox-Fontgröße,
-  Fettdruck und X-/Y-Position Blöcke (`HEADING`, `CATALOG_ENTRY`, `PROSE`, `CODE`, `TABLE`,
-  `LIST`, `CAPTION`). Ein `CATALOG_ENTRY` ist ein SQLCODE-Katalogtitel (ein- oder
-  mehrzeilig), erkannt als fett, höchstens Body-Größe (+ 0,75 pt), nicht monospaced,
-  `^[−-]\d{3,5}\b`; Folgezeilen nur bei gleicher Schriftgröße (± 0,3 pt) und
-  Zeilenabstand ≤ 1,6 × Median. Der Titel ist auf
-  12 Zeilen/400 Zeichen begrenzt; mehrzeilig darf er Sentence Case sein, einzeilig braucht
-  er ≥ 25 % Großbuchstaben. Über Seiten-/Spaltenumbrüche laufende Caps-Titelzeilen werden
-  zusammengeführt. Echte Tabellenblöcke werden zuerst erkannt; bei zweizelligen fetten
-  Codetabellen verhindert ein eigener Guard die Entry-Erkennung. Danach greift die
-  Entry-Erkennung vor der Bold-Body-Heuristik. Laufende IBM-Footer der Form
-  `<page> <title> (Last updated: YYYY-MM-DD)` entfernt der `PdfDocumentParser`
-  als Seitenfurniture. Nach der Sektionszuordnung splittet er Kapitel an
-  `NormBlock.CatalogEntry`-Grenzen in Entry-Sektionen; `section_ordinal` und
-  `heading_path` werden dadurch eintragsgenau. Der Titel bleibt ein Block, damit
-  Titel und Erklärung nicht getrennt werden. Zweispaltige Seiten erkennt er an einer wiederkehrenden mittigen
-  Zeilenkante und liest sie spaltenweise (links vollständig, dann rechts), damit
-  SQLCODE-Kataloge nicht zeilenweise verschränkt werden. `kb.ingest.pdf-layout=true`
-  ist seit `5a0169a` Default. `NormBlock.Heading`
-  und `PdfOutlineParser` teilen eine Seite an **jedem** Outline-Heading, das auf ihr
-  beginnt; Text vor dem ersten Heading bleibt beim vorherigen Abschnitt. Der frühere
-  Single-Heading-Split (nur tiefster Treffer) war flach (**0,911 → 0,910**); die
-  Multi-Heading-Variante füllt die zuvor leeren Geschwister-Abschnitte und hebt IBM 160
-  auf **0,881/0,745**. Ursache der leeren Abschnitte: Die alte seitenweise Zuordnung gab
-  die ganze Seite an den tiefsten bzw. letzten Outline-Abschnitt. Der Parser-Folgefix
-  entfernt laufende Kopf-/Fußzeilen auch im Layout-Pfad und nutzt absolute
-  PDFBox-Seitennummern; der produktbezogene CICS-Alias `concurrent tasks → MXT`
-  schließt die letzte Vokabularlücke. Nach Re-Ingest steht IBM 160 bei **0,994/0,870**.
+- **discover** enumerates candidates of the source, creates/updates `document` rows and
+  marks active documents as `PENDING`. A complete ID sweep detects deletions
+  and sets them to `DELETED`.
+- **ingest** fetches the document (HTTP with `If-None-Match`/`If-Modified-Since`, files via
+  the content hash), parses, chunks and writes document, sections and chunks in one
+  transaction. Every chunk carries `page_from`/`page_to` from the pages of its blocks;
+  if the block pages are missing, it falls back to the section range. Unchanged
+  ⇒ no `rev` bump.
+- **Chunking:** `StructureAwareChunker` cuts into 350-token chunks, without splitting
+  code blocks. Every `NormBlock.CatalogEntry` (SQLCODE catalog titles such as `-917 BIND PACKAGE
+  FAILED`) starts a new chunk; the following body stays with the title, and an
+  overflow chunk repeats the title as a breadcrumb (section-local). If the title still
+  stands alone, the first body part stays with it even with a slight budget overflow,
+  so that no title-only chunk arises; entry chunks are also never merged into neighbouring prose.
+  Only a caps heading **immediately** after the title counts as a wrapped
+  title line; `SQLSTATE`/`SQLCODE` and other body labels stay in the body. A
+  layout `NormBlock.Heading` that does **not** match the outline title of its section
+  (e.g. `ROUNDED phrase`) stays as its own, bold-rendered paragraph in the chunk text;
+  only the duplicate of the section heading is discarded. A heading is never separated from the
+  following body. A very
+  short, headerless table (≤ 12 tokens, ≤ 3 rows) inside an entry is a
+  keyword list fragment and stays in the entry prose; real IBM tables stay
+  atomic. End headings such as `Related reference`/`Related links` flush the
+  entry chunk; the link prose gets its own chunk without a title breadcrumb.
+  For IBM products, `kb.ingest.drop-boilerplate` (default on) discards
+  contents, notices, trademarks, index, preface, about this book, bibliography and TOC-like
+  sections beforehand; in phase 1 the chunks thereby fell from 30 382 to 28 613, without changing the
+  IBM 160 measurement. After the parser-fix re-ingest it is **27 497
+  chunks, of which 26 665 with a page range**; the rest stays `NULL` (among others HTML without
+  page metadata).
+- **PDF layout (on by default):** `PdfLayoutExtractor` reconstructs blocks from PDFBox font size,
+  bold and X/Y position (`HEADING`, `CATALOG_ENTRY`, `PROSE`, `CODE`, `TABLE`,
+  `LIST`, `CAPTION`). A `CATALOG_ENTRY` is an SQLCODE catalog title (single or
+  multi-line), detected as bold, at most body size (+ 0,75 pt), not monospaced,
+  `^[−-]\d{3,5}\b`; continuation lines only with the same font size (± 0,3 pt) and
+  line spacing ≤ 1,6 × median. The title is limited to
+  12 lines/400 characters; multi-line it may be sentence case, single-line it needs
+  ≥ 25 % capitals. Caps title lines running across page/column breaks are
+  merged. Real table blocks are detected first; for two-cell bold
+  code tables a separate guard prevents the entry detection. After that the
+  entry detection runs before the bold-body heuristic. Running IBM footers of the form
+  `<page> <title> (Last updated: YYYY-MM-DD)` are removed by the `PdfDocumentParser`
+  as page furniture. After section assignment it splits chapters at
+  `NormBlock.CatalogEntry` boundaries into entry sections; `section_ordinal` and
+  `heading_path` thereby become entry-accurate. The title stays one block, so that
+  title and explanation are not separated. Two-column pages it detects by a recurring centered
+  line edge and reads them column by column (left completely, then right), so that
+  SQLCODE catalogs are not interleaved line by line. `kb.ingest.pdf-layout=true`
+  is the default since `5a0169a`. `NormBlock.Heading`
+  and `PdfOutlineParser` split a page at **every** outline heading that begins on it;
+  text before the first heading stays with the previous section. The earlier
+  single-heading split (deepest match only) was flat (**0,911 → 0,910**); the
+  multi-heading variant fills the previously empty sibling sections and raises IBM 160
+  to **0,881/0,745**. Cause of the empty sections: the old page-wise assignment gave
+  the whole page to the deepest resp. last outline section. The parser follow-up fix
+  removes running headers/footers also in the layout path and uses absolute
+  PDFBox page numbers; the product-scoped CICS alias `concurrent tasks → MXT`
+  closes the last vocabulary gap. After re-ingest IBM 160 stands at **0,994/0,870**.
   Details:
   [PDF-QUALITY.md](PDF-QUALITY.md).
-- **Textquellen (AsciiDoc):** `AsciiDocParser` merkt sich pro Block die 1-basierte
-  Originalzeile; der `StructureAwareChunker` übernimmt Minimum/Maximum als
-  `source_line_start`/`source_line_end`. `AsciiDocPresentationRenderer` erzeugt daraus beim
-  Ingest ein sicheres HTML-Fragment (`presentation`); `SourceAssetService` kopiert lokale
-  `image::…[]`-Bilder in den BlobStore und verzeichnet sie in `document_asset`. Chunk-Text,
-  Hash, Embeddings und Lucene-Analyse bleiben unverändert.
-- **index** zieht Lucene nach: Upserts, Löschungen, fehlende Embeddings, Commit und
-  Watermark.
+- **Text sources (AsciiDoc):** `AsciiDocParser` remembers the 1-based
+  source line per block; the `StructureAwareChunker` takes minimum/maximum as
+  `source_line_start`/`source_line_end`. `AsciiDocPresentationRenderer` creates from it at
+  ingest a safe HTML fragment (`presentation`); `SourceAssetService` copies local
+  `image::…[]` images into the blob store and records them in `document_asset`. Chunk text,
+  hash, embeddings and Lucene analysis stay unchanged.
+- **index** catches Lucene up: upserts, deletions, missing embeddings, commit and
+  watermark.
 
-Fehler werden skip-tolerant behandelt: `FAILED` + `skipped_item`, `retry-failed` setzt sie
-zurück. Am Ende druckt `--kb.mode=batch` eine `ingest-digest`-Zeile mit Kandidaten,
-geänderten/unveränderten/gelöschten Dokumenten, Skips und Statuszahlen.
+Failures are handled skip-tolerant: `FAILED` + `skipped_item`, `retry-failed` resets them.
+At the end `--kb.mode=batch` prints an `ingest-digest` line with candidates,
+changed/unchanged/deleted documents, skips and status counts.
 
 Details: [SOURCES.md](SOURCES.md), [PLAN.md §6](../PLAN.md#6-ingestion-spring-batch).
 
 ## 4. Derby ↔ Lucene
 
-Die Kopplung gilt für beide DB-Backends. Es gibt **kein XA** zwischen Datenbank und
-Suchindex. Die Regel ist bewusst einfach:
+The coupling applies to both DB backends. There is **no XA** between database and
+search index. The rule is deliberately simple:
 
-1. Die DB committet zuerst (inklusive `document.rev` aus `document_rev_seq`).
-2. Lucene wird danach per Upsert/Delete nachgezogen; Commit im Batch-Intervall.
-3. Beim Start replayt `IndexCatchUpRunner` alle `PENDING`-Dokumente.
-4. `index_state` hält `derby_rev`, `lucene_gen` und `chunk_count`.
-5. Ein Voll-Rebuild (`--kb.mode=rebuild-index`) schreibt in ein neues Verzeichnis und
-   tauscht es per Rename aus.
+1. The DB commits first (including `document.rev` from `document_rev_seq`).
+2. Lucene is caught up afterwards per upsert/delete; commit in the batch interval.
+3. At startup `IndexCatchUpRunner` replays all `PENDING` documents.
+4. `index_state` holds `derby_rev`, `lucene_gen` and `chunk_count`.
+5. A full rebuild (`--kb.mode=rebuild-index`) writes into a new directory and
+   swaps it in via rename.
 
-`DatabaseBootstrap` erkennt das Produkt: Das Anwendungsschema ist geteilt, für Spring Batch
-wählt es `schema-derby.sql` oder `schema-h2.sql`. `KbRuntime` setzt Derby-Systemproperties
-nur bei Derby-URLs. `BackupService` nutzt `SYSCS_BACKUP_DATABASE` bzw. H2 `BACKUP TO`.
+`DatabaseBootstrap` detects the product: the application schema is shared, for Spring Batch
+it chooses `schema-derby.sql` or `schema-h2.sql`. `KbRuntime` sets Derby system properties
+only for Derby URLs. `BackupService` uses `SYSCS_BACKUP_DATABASE` resp. H2 `BACKUP TO`.
 
-Der Watermark ist **nicht lückenlos**; die Wahrheit für den Replay ist `status='PENDING'`,
-nicht `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby--lucene).
+The watermark is **not gap-free**; the truth for replay is `status='PENDING'`,
+not `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby--lucene).
 
-## 5. Datenmodell
+## 5. Data model
 
-| Tabelle | Zweck |
+| Table | Purpose |
 |---|---|
-| `source` | Quelle (Git, Confluence, PDF/HTML-Verzeichnis, IBM Docs), Lizenz, Konfiguration |
-| `document` | Eine logische Seite/ein Handbuch, Content-Hash, `rev`, Status |
-| `section` | Heading-Hierarchie, `heading_path`, Seitenbereich |
-| `chunk` | Sucheinheit mit Text, normalisiertem Zeilenbereich, Seitenbereich (`page_from`/`page_to`), optionalem Originalzeilenbereich (`source_line_start`/`source_line_end`), vorgerendertem Anzeige-HTML (`presentation`), Typ und Hash |
-| `document_asset` | Lokal erfasste Bilder textbasierter Quellen, extrahierte PDF-Rastergrafiken und erkannte Vektordiagramme (`doc_id`, `logical_path` im `raw/`-BlobStore, `mime`, `size`); der logische Pfad ist nur ein Lookup-Schlüssel. Diagramme liegen unter `pdf/diagram/page-<n>/<ordinal>.png` |
-| `embedding` | Deduplizierter Vektor-Cache `(chunk_hash, model)`; Heading-Vektoren mit Suffix `#heading` |
-| `index_state` | Kopplung Derby ↔ Lucene |
-| `query_log` | Suchanfragen, Modus, Top-Dokument, Latenz, Answerability-Entscheidung (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) sowie seit v8 Stage-Timings (`resolve_ms`, `embedding_ms`, `lucene_ms`, `passage_rerank_ms`, `cross_encoder_ms`, `answerability_ms`, `cache_hit`, `coalesced`, `attempts`); alte Zeilen bleiben `NULL` |
-| `term_alias` | Glossar Deutsch → Englisch |
-| `skipped_item` | Fehlgeschlagene Dokumente mit Grund und Retry-Zähler |
-| `admin_job` | Web-getriggerte Admin-Jobs, Status, Fortschritt und Historie |
-| `metric_snapshot` | Persistierte Status-/Metrikwerte (`source`, `scope`, `metric`, `value`, `text_value`, `attributes`); Dashboard/Status lesen den letzten Lauf, künftige Quellen (JUnit, HomeAssistant) schreiben dasselbe Modell |
-| `schema_version` | Schema-Version (aktuell 8), idempotente v1→v8-Migration mit Backfill, additiven `query_log`-Spalten (inkl. Stage-Timings), v5-Quellzeilen/`presentation`/`document_asset`, v6-`metric_snapshot` und v7-Diagrammtexten (`document_asset.description`), Fail-fast nur bei neuerer Version |
+| `source` | Source (Git, Confluence, PDF/HTML directory, IBM Docs), license, configuration |
+| `document` | One logical page/one manual, content hash, `rev`, status |
+| `section` | Heading hierarchy, `heading_path`, page range |
+| `chunk` | Search unit with text, normalized line range, page range (`page_from`/`page_to`), optional source line range (`source_line_start`/`source_line_end`), pre-rendered display HTML (`presentation`), kind and hash |
+| `document_asset` | Locally captured images of text-based sources, extracted PDF raster graphics and detected vector diagrams (`doc_id`, `logical_path` in the `raw/` blob store, `mime`, `size`); the logical path is only a lookup key. Diagrams live under `pdf/diagram/page-<n>/<ordinal>.png` |
+| `embedding` | Deduplicated vector cache `(chunk_hash, model)`; heading vectors with suffix `#heading` |
+| `index_state` | Coupling Derby ↔ Lucene |
+| `query_log` | Search queries, mode, top document, latency, answerability decision (`answerable`, `confidence`, `answerability_method`, `product`, `top_chunk_id`, `expanded_query`, `top_score`, `result_mode`) as well as since v8 stage timings (`resolve_ms`, `embedding_ms`, `lucene_ms`, `passage_rerank_ms`, `cross_encoder_ms`, `answerability_ms`, `cache_hit`, `coalesced`, `attempts`); old rows stay `NULL` |
+| `term_alias` | Glossary German → English |
+| `skipped_item` | Failed documents with reason and retry counter |
+| `admin_job` | Web-triggered admin jobs, status, progress and history |
+| `metric_snapshot` | Persisted status/metric values (`source`, `scope`, `metric`, `value`, `text_value`, `attributes`); dashboard/status read the last run, future sources (JUnit, HomeAssistant) write the same model |
+| `schema_version` | Schema version (currently 8), idempotent v1→v8 migration with backfill, additive `query_log` columns (incl. stage timings), v5 source lines/`presentation`/`document_asset`, v6 `metric_snapshot` and v7 diagram texts (`document_asset.description`), fail-fast only on a newer version |
 
-Vollständiges Schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
+Full schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 
-## 6. Suche
+## 6. Search
 
 ```
 Query
@@ -187,127 +187,127 @@ Query
   → Table-BM25 (Top 10) ┘        → MMR → Snippets → Zitation
 ```
 
-- **BM25** ist die immer verfügbare Baseline, mit Identifier-Boost und produktspezifischen
-  Phrase-Ankern.
-- **HNSW/Body-KNN** ist additiv; ohne Modell fällt `hybrid` auf `keyword` zurück.
-- **RRF** fusioniert Ranglisten, ohne Scores vergleichbar zu machen.
-- **Tabellen-Zweig:** Für Lookup-förmige Queries (`TableIntent`) läuft eine
-  zusätzliche BM25-Suche mit `chunk_kind=table` als dritte RRF-Liste. Der
-  Heading-Vektor-Rerank wird für diese Query deaktiviert; der Top-1 des
-  Tabellen-Zweigs ist cap-exempt. `table_rank` markiert den Treffer in der
-  MCP-Antwort. Details: [SEARCH.md](SEARCH.md).
-- **Heading-Vektor-Rerank** vergleicht die Query mit dem gespeicherten Heading-Vektor,
-  normalisiert pro Dokument und wirkt nur für IBM-Produkte.
-- **MMR** reduziert Near-Duplicates; der Doc-Cap begrenzt Chunks pro Dokument.
+- **BM25** is the always available baseline, with identifier boost and product-specific
+  phrase anchors.
+- **HNSW/Body-KNN** is additive; without a model `hybrid` falls back to `keyword`.
+- **RRF** fuses ranked lists without making scores comparable.
+- **Table branch:** for lookup-shaped queries (`TableIntent`) an
+  additional BM25 search with `chunk_kind=table` runs as a third RRF list. The
+  heading vector rerank is disabled for this query; the top 1 of the
+  table branch is cap-exempt. `table_rank` marks the hit in the
+  MCP response. Details: [SEARCH.md](SEARCH.md).
+- **Heading vector rerank** compares the query with the stored heading vector,
+  normalized per document and only affects IBM products.
+- **MMR** reduces near-duplicates; the doc cap limits chunks per document.
 
-Details, Formeln und Messwerte: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md#7-suche-und-index).
+Details, formulas and measurements: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md#7-suche-und-index).
 
-## 7. MCP und UI
+## 7. MCP and UI
 
-- **MCP** (Streamable HTTP oder stdio) liefert fünf öffentliche Lese-Tools: `kb_search`,
-  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` und
-  `kb_ingest_status` sind optional und nur mit `kb.admin.enabled=true` im
-  `serve`-Modus registriert.
-- Jeder Treffer enthält `doc_id`, Chunk-ID, Zeilenbereich, `heading_path`, `citation` und
-  bei PDFs `pages` (`from`/`to` oder `null`); die UI zeigt den Bereich als `S. 1764-1764`.
-  `pages` wird pro Chunk aus den Blockseiten berechnet, nicht aus der Section-Spanne.
-- `kb_search` paginiert über `offset`/`next_offset` und filtert optional nach
-  Produktversion; `kb_get_document` löst eine Zitation über `chunk_id` oder `lines` exakt
-  auf und weist Trunkierung (`truncated`, `next_section_ordinal`) explizit aus.
-- `kb_health` vergleicht zusätzlich die Embedding-Cache-Größe mit den aktiven Chunks und
-  meldet Drift als Grund; `kb_ingest_status` beantwortet Fortschritt eines Laufs ohne
-  Raten über `kb_stats`.
-- **UI** ist eine read-only Website mit gemeinsamer, responsiver Shell: Dashboard als
-  Landeseite (`GET /`, `/dashboard`), Status (`/status`), Suche (`/search`),
-  Dokumentleser (`/document/{docId}`), seitenweiser PDF-Viewer
-  (`/document/{docId}/pdf/view?page=N`) und Original-PDF (`/document/{docId}/pdf`).
-  Der Viewer bettet genau eine Seite (`/document/{docId}/pdf/page/N`) in einem
-  same-origin iframe ein, damit auch sehr große PDFs scrollbar bleiben; das vollständige
-  PDF bleibt für Druck und Zoom verlinkt.
-  Der Reader springt über `?chunk=<id>#chunk-<id>` exakt zum zitierten Chunk; das
-  Original-PDF erhält Layout, Grafiken und Vektoren bytegenau.
-  Für textbasierte Originale (AsciiDoc, Markdown, `text/plain`) zeigt der Quelltext-Viewer
-  `/document/{docId}/source?line=N` die Rohdatei zeilennummeriert mit `#L<n>`-Ankern;
-  `?highlight=Lx-Ly` hebt einen Bereich hervor, `/document/{docId}/source/raw` liefert die
-  Datei als `text/plain`. Suchtreffer verlinken „Open ASCII source at line N“, der Reader
-  pro Chunk „Source Lx-Ly“ (jeweils nur bei gesetzten Quellzeilen).
-  Beim Ingest erfasste Bilder kommen ausschließlich über
-  `/document/{docId}/asset?path=<logicalPath>`; der Pfad ist nur ein Lookup-Schlüssel in
-  `document_asset` und wird nie direkt im Dateisystem aufgelöst.
-  Suche und Reader rendern `chunk.presentation`, wenn es gesetzt ist. AsciiDoc liefert
-  die Quelltext-Präsentation, PDF-Chunks eine aus `kind`, Text und optionalen
-  Inline-Spans erzeugte Struktur (Code, Tabellen, Listen, Absätze, bold/italic/
-  monospaced, Metadatenkopf). Gemischte Prosa-/Code-Chunks behalten ihre
-  Monospace-Spans; COBOL-Beispiele mit zwei Leerzeichen werden als Code erkannt,
-  und klein gesetzte COBOL-Syntaxdiagramme werden als eigener Syntaxblock mit
-  erhaltenen Zeilen und Token-Abständen gerendert. Rastergrafiken aus PDFs werden als `document_asset`
-  extrahiert und lazy unter dem Chunk angezeigt. Zusätzlich erkennt
-  `ingest.diagram.VectorDiagramDetector` beim Ingest Vektordiagramme aus
-  `PDFGraphicsStreamEngine`-Pfaden und Textzeilen (min. 3 Pfade, min. 2 Textzeilen,
-  BBox min. 80×40 pt, max. 90 % der Seite, ohne Seitenrahmen und Tabellengitter).
-  `PdfDiagramExtractor` rendert sie mit `PDFRenderer` bei 300 DPI, croppt auf die
-  BBox und schreibt PNGs unter `pdf/diagram/page-<n>/<ordinal>.png` in den
-  BlobStore/`document_asset`; Original-Layout, Vektoren und nicht darstellbare
-  Diagramme bleiben im seitenweisen PDF-Viewer.
-  Zeilen ohne Präsentation (ältere Daten/Index) rendert derselbe gemeinsame
-  `ChunkBodyRenderer` als Fallback; der Snippet-Pfad bleibt für nicht darstellbare
-  Treffer. `GET /assets/app.css`
-  und `GET /assets/app.js` liefern die lokalen Assets; es gibt keine externen Fonts,
-  kein CDN und keinen Build.
-  Light/Dark-Theme, Sticky-Header, mobile Navigation, Cards, Badges, Tabellen und
-  Copy-Buttons sind progressive Enhancement; die Seiten funktionieren ohne JavaScript.
-- **Admin-UI** (`/admin`) ist optional und nur bei `kb.admin.enabled=true` aktiv. Sie
-  nutzt Spring Security (Form-Login, CSRF), einen `AdminJobService` mit Ein-Job-Lock
-  und die bestehenden Services für Ingest, Rebuild, Backup, Eval, Preflight,
-  `retry-failed` und Quellenverwaltung. Die Historie liegt in `admin_job`; Spring
-  Batch bleibt die Detailquelle für Ingestion. Ein Admin-Job läuft gleichzeitig
-  im selben JVM; der Docker-Container wird weiterhin von Docker gestartet/gestoppt.
-  Alle dynamischen Inhalte sind HTML-escaped. Die Read-only-Website hat keine
-  POST-Endpunkte; nur die Admin-Formulare mutieren und sind CSRF-geschützt.
-  Suche und Dokumentleser nutzen dieselben Services wie CLI und MCP.
+- **MCP** (Streamable HTTP or stdio) provides five public read tools: `kb_search`,
+  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` and
+  `kb_ingest_status` are optional and only registered with `kb.admin.enabled=true` in
+  `serve` mode.
+- Every hit contains `doc_id`, chunk ID, line range, `heading_path`, `citation` and
+  for PDFs `pages` (`from`/`to` or `null`); the UI shows the range as `S. 1764-1764`.
+  `pages` is computed per chunk from the block pages, not from the section span.
+- `kb_search` paginates via `offset`/`next_offset` and optionally filters by
+  product version; `kb_get_document` resolves a citation via `chunk_id` or `lines` exactly
+  and explicitly reports truncation (`truncated`, `next_section_ordinal`).
+- `kb_health` additionally compares the embedding cache size with the active chunks and
+  reports drift as reason; `kb_ingest_status` answers the progress of a run without
+  guessing via `kb_stats`.
+- **UI** is a read-only website with a shared, responsive shell: dashboard as
+  landing page (`GET /`, `/dashboard`), status (`/status`), search (`/search`),
+  document reader (`/document/{docId}`), page-wise PDF viewer
+  (`/document/{docId}/pdf/view?page=N`) and original PDF (`/document/{docId}/pdf`).
+  The viewer embeds exactly one page (`/document/{docId}/pdf/page/N`) in a
+  same-origin iframe, so that even very large PDFs stay scrollable; the full
+  PDF stays linked for printing and zoom.
+  The reader jumps via `?chunk=<id>#chunk-<id>` exactly to the cited chunk; the
+  original PDF keeps layout, graphics and vectors byte-exact.
+  For text-based originals (AsciiDoc, Markdown, `text/plain`) the source viewer
+  `/document/{docId}/source?line=N` shows the raw file with line numbers and `#L<n>` anchors;
+  `?highlight=Lx-Ly` highlights a range, `/document/{docId}/source/raw` delivers the
+  file as `text/plain`. Search hits link "Open ASCII source at line N", the reader
+  per chunk "Source Lx-Ly" (in each case only with set source lines).
+  Images captured during ingest come exclusively via
+  `/document/{docId}/asset?path=<logicalPath>`; the path is only a lookup key in
+  `document_asset` and is never resolved directly in the file system.
+  Search and reader render `chunk.presentation` when it is set. AsciiDoc delivers
+  the source presentation, PDF chunks a structure derived from `kind`, text and optional
+  inline spans (code, tables, lists, paragraphs, bold/italic/
+  monospaced, metadata header). Mixed prose/code chunks keep their
+  monospace spans; COBOL examples with two spaces are detected as code,
+  and small COBOL syntax diagrams are rendered as their own syntax block with
+  preserved lines and token spacing. Raster graphics from PDFs are
+  extracted as `document_asset` and shown lazily under the chunk. In addition
+  `ingest.diagram.VectorDiagramDetector` detects vector diagrams during ingest from
+  `PDFGraphicsStreamEngine` paths and text lines (min. 3 paths, min. 2 text lines,
+  bbox min. 80×40 pt, max. 90 % of the page, without page frame and table grid).
+  `PdfDiagramExtractor` renders them with `PDFRenderer` at 300 DPI, crops to the
+  bbox and writes PNGs under `pdf/diagram/page-<n>/<ordinal>.png` into the
+  blob store/`document_asset`; original layout, vectors and non-renderable
+  diagrams stay in the page-wise PDF viewer.
+  Lines without presentation (older data/index) are rendered by the same shared
+  `ChunkBodyRenderer` as fallback; the snippet path stays for non-renderable
+  hits. `GET /assets/app.css`
+  and `GET /assets/app.js` deliver the local assets; there are no external fonts,
+  no CDN and no build.
+  Light/dark theme, sticky header, mobile navigation, cards, badges, tables and
+  copy buttons are progressive enhancement; the pages work without JavaScript.
+- **Admin UI** (`/admin`) is optional and only active with `kb.admin.enabled=true`. It
+  uses Spring Security (form login, CSRF), an `AdminJobService` with a single-job lock
+  and the existing services for ingest, rebuild, backup, eval, preflight,
+  `retry-failed` and source management. The history lives in `admin_job`; Spring
+  Batch remains the detail source for ingestion. One admin job runs at a time
+  in the same JVM; the Docker container is still started/stopped by Docker.
+  All dynamic content is HTML-escaped. The read-only website has no
+  POST endpoints; only the admin forms mutate and are CSRF-protected.
+  Search and document reader use the same services as CLI and MCP.
 
-## 8. Betriebstopologie
+## 8. Operating topology
 
-| Modus | Start | Voraussetzung |
+| Mode | Start | Requirement |
 |---|---|---|
-| `serve` | `java -jar kb.jar` | kein anderer Prozess auf DB und Lucene im selben Home |
-| `batch`, `rebuild-index`, `backup`, `eval` | eigener Prozess | Daemon gestoppt |
-| `stdio` | eigener Prozess | `--kb.mcp.transport=stdio` |
-| `status`, `doctor` | eigener Prozess | Daemon gestoppt |
-| `preflight`, `preview` | eigener Prozess | Daemon gestoppt, read-only |
-| `init`, `connect`, `probe` | vor Spring | kein DB/Lock; `probe` geht auch bei laufendem `serve` |
+| `serve` | `java -jar kb.jar` | no other process on DB and Lucene in the same home |
+| `batch`, `rebuild-index`, `backup`, `eval` | own process | daemon stopped |
+| `stdio` | own process | `--kb.mcp.transport=stdio` |
+| `status`, `doctor` | own process | daemon stopped |
+| `preflight`, `preview` | own process | daemon stopped, read-only |
+| `init`, `connect`, `probe` | before Spring | no DB/lock; `probe` works with a running `serve` too |
 
-Embedded Derby verträgt nur einen Prozess (`db.lck`, `XSDB6`). Die Ein-JVM-Regel ist kein
-Bug, sondern die Folge der Derby-Entscheidung. Mit H2 und `AUTO_SERVER=TRUE` sind mehrere
-**DB**-Prozesse möglich; **Lucene hat aber weiterhin genau einen `IndexWriter`**, und der
-Instanz-Lock schützt das Home. Für den laufenden Betrieb bleibt es deshalb bei einem
-`serve`-Prozess pro `KB_HOME`. Details:
+Embedded Derby tolerates only one process (`db.lck`, `XSDB6`). The single-JVM rule is not a
+bug but the consequence of the Derby decision. With H2 and `AUTO_SERVER=TRUE` several
+**DB** processes are possible; **Lucene still has exactly one `IndexWriter`**, and the
+instance lock protects the home. For running operation it therefore stays at one
+`serve` process per `KB_HOME`. Details:
 [PLAN.md ADR-2](../PLAN.md#adr-2-ein-jvm-prozess-embedded-derby-verträgt-nur-einen),
 [H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md).
 
-**Docker:** ein Container (`kb`) mit einem `/data`-Volume für DB, Lucene, Modelle, Logs und
-Backups. Der Host-Port bleibt Loopback; `KB_ADMIN_ENABLED=true` erlaubt Laufzeit-Ingestion
-über `kb_ingest` im selben JVM. Kein separater `batch`-Container und kein `--scale` auf
-demselben Volume. Details: [DOCKER.md](DOCKER.md).
+**Docker:** one container (`kb`) with a `/data` volume for DB, Lucene, models, logs and
+backups. The host port stays loopback; `KB_ADMIN_ENABLED=true` allows runtime ingestion
+via `kb_ingest` in the same JVM. No separate `batch` container and no `--scale` on
+the same volume. Details: [DOCKER.md](DOCKER.md).
 
-## 9. Architekturentscheidungen (Kurzfassung)
+## 9. Architecture decisions (summary)
 
-| ADR | Entscheidung | Konsequenz |
+| ADR | Decision | Consequence |
 |---|---|---|
-| 1 | Derby = Default-System of Record, H2 optional, Lucene = abgeleiteter Index | Lucene jederzeit aus der DB neu baubar; kein Derby→H2-Datenimport |
-| 2 | Ein JVM-Prozess pro Home | Serve und Batch nicht parallel; H2 `AUTO_SERVER` löst nur DB-Zugriff, nicht den Lucene-Writer |
-| 3 | Offizielles MCP Java SDK statt Spring AI | Unabhängig von Spring-AI-/Boot-4-Kopplung |
-| 4 | Hybride Suche mit RRF | BM25-Baseline + additive Vektorsuche |
-| 5 | Mehrsprachige Embeddings, e5-base 768 dim | Cross-linguale Fragen; Rollback auf e5-small möglich |
-| 6 | Lucene ist eine Library, kein Dienst | Kein Port, kein Daemon, keine Zusatzadministration |
-| 7 | BM25 ist Baseline, Vektoren additiv | Betrieb auch ohne Modell möglich |
+| 1 | Derby = default system of record, H2 optional, Lucene = derived index | Lucene can be rebuilt from the DB at any time; no Derby→H2 data import |
+| 2 | One JVM process per home | serve and batch not in parallel; H2 `AUTO_SERVER` solves only DB access, not the Lucene writer |
+| 3 | Official MCP Java SDK instead of Spring AI | independent of Spring AI/Boot 4 coupling |
+| 4 | Hybrid search with RRF | BM25 baseline + additive vector search |
+| 5 | Multilingual embeddings, e5-base 768 dim | cross-lingual questions; rollback to e5-small possible |
+| 6 | Lucene is a library, not a service | no port, no daemon, no extra administration |
+| 7 | BM25 is baseline, vectors additive | operation possible without a model too |
 
-Vollständige ADRs: [PLAN.md §2](../PLAN.md#2-zentrale-architekturentscheidungen).
+Full ADRs: [PLAN.md §2](../PLAN.md#2-zentrale-architekturentscheidungen).
 
-## 10. Nicht-Ziele
+## 10. Non-goals
 
-- Kein Multi-Tenant, keine Benutzerverwaltung, keine Cloud-Abhängigkeit.
-- Keine generative Antwort-Synthese im Server: Der Server liefert Belege, das LLM formuliert.
-- Keine externe Vektor-DB, kein Betrieb als verteiltes System.
-- Kein `jpackage`-Paket und keine Container-Steuerung aus der Admin-UI; Docker/Compose
-  startet und stoppt den Prozess.
+- No multi-tenancy, no user management, no cloud dependency.
+- No generative answer synthesis in the server: the server delivers evidence, the LLM formulates.
+- No external vector DB, no operation as a distributed system.
+- No `jpackage` package and no container control from the admin UI; Docker/Compose
+  starts and stops the process.

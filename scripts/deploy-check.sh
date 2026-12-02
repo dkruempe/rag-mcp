@@ -2,7 +2,7 @@
 # Deployment preflight: compare build and corpus provenance of two KB homes.
 #
 # Both homes must be stopped (the command takes the single-writer lock):
-#   scripts/deploy-check.sh /home/dominik/rag-mcp/data /srv/kb/data
+#   scripts/deploy-check.sh ./data "$KB_PROD_HOME/data"
 #
 # Exit 0 only when both report the same build SHA, neither is dirty, and the
 # corpus fingerprints match. This is intentionally stricter than "rsync ran".

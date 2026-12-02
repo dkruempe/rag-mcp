@@ -1,222 +1,220 @@
 ---
 status: active
-updated: 2026-11-10
+updated: 2026-12-01
 supersedes: []
 ---
 
-# Betrieb
+# Operations
 
-Kurz-Runbook für die lokale Wissensbibliothek. Maßgeblich sind `application.yml` und der
-Code; das Zielbild steht in [PLAN.md](../PLAN.md) §11. Alle Pfade beziehen sich auf
-`KB_HOME` (Default `./data`). Derby ist Default; H2 ist optional über `KB_DB_URL`.
+Short runbook for the local knowledge library. `application.yml` and the code are
+authoritative; the target picture is in [PLAN.md](../PLAN.md) §11. All paths refer to
+`KB_HOME` (default `./data`). Derby is the default; H2 is optional via `KB_DB_URL`.
 
-## Siehe auch
+## See also
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) – Komponenten und DB/Lucene-Konsistenz
-- [USAGE.md](USAGE.md) – Modi und Troubleshooting
-- [DOCKER.md](DOCKER.md) – Container, Volume-Backup, Healthcheck
-- [H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md) – H2-Entscheidung und offene Punkte
-- [SEARCH.md](SEARCH.md) – Evaluation und Tuning
+- [ARCHITECTURE.md](ARCHITECTURE.md) – components and DB/Lucene consistency
+- [USAGE.md](USAGE.md) – modes and troubleshooting
+- [DOCKER.md](DOCKER.md) – container, volume backup, healthcheck
+- [H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md) – H2 decision and open points
+- [SEARCH.md](SEARCH.md) – evaluation and tuning
 
-## Grundregeln
+## Ground rules
 
-- **Ein Prozess pro `KB_HOME`.** Embedded Derby und Lucene vertragen keinen zweiten
-  Schreiber. `KbRuntime` hält dafür `.kb.lock`; ein zweiter Start endet mit einer klaren
-  Meldung (Derby-Code `XSDB6`). H2 mit `AUTO_SERVER=TRUE` erlaubt mehrere DB-Prozesse,
-  aber **nicht** mehrere Lucene-Writer; der Lock bleibt.
-- **Daemon stoppen vor** `batch`, `backup`, `rebuild-index` und `retry-failed`. `serve`
-  ist der einzige langlaufende Modus. Ausnahmen: Laufzeit-Ingestion über `kb_ingest`
-  und Online-Backup über `/admin/backups` laufen im selben `serve`-JVM.
-- **Scheduler opt-in.** `kb.ingest.schedule.cron` aktiviert einen In-JVM-Lauf (Default
-  leer/aus); alternativ laufen Zeitpläne extern (z. B. systemd-Timer), solange
-  `serve` gestoppt ist; alternativ `kb_ingest` im laufenden Dienst.
-- Nach jedem Restore oder Upgrade: `rebuild-index`, dann `status` bzw. `doctor`.
+- **One process per `KB_HOME`.** Embedded Derby and Lucene cannot tolerate a second
+  writer. `KbRuntime` keeps `.kb.lock` for this; a second start ends with a clear
+  message (Derby code `XSDB6`). H2 with `AUTO_SERVER=TRUE` allows several DB processes,
+  but **not** several Lucene writers; the lock stays.
+- **Stop the daemon before** `batch`, `backup`, `rebuild-index` and `retry-failed`. `serve`
+  is the only long-running mode. Exceptions: runtime ingestion through `kb_ingest`
+  and online backup through `/admin/backups` run in the same `serve` JVM.
+- **Scheduler opt-in.** `kb.ingest.schedule.cron` enables an in-JVM run (default
+  empty/off); alternatively schedules run externally (for example systemd timers) while
+  `serve` is stopped; alternatively `kb_ingest` in the running service.
+- After every restore or upgrade: `rebuild-index`, then `status` or `doctor`.
 
-## Verzeichnisse, Logs, Health
+## Directories, logs, health
 
 ```
 $KB_HOME/
-├── derby/kb/       System of Record (Derby, Default)
-├── h2/kb.mv.db     System of Record (H2, optional; bei `KB_DB_URL`)
-├── lucene/         abgeleiteter Index, jederzeit aus der DB neu baubar
-├── raw/            optionale Original-Blobs (Re-Parsing ohne erneuten Download)
-├── logs/kb.log     Anwendungslog, rollierend
-├── logs/derby.log  Derby-Diagnose
-├── logs/hs_err_pid*.log  nativer JVM-Crash (ONNX/libonnxruntime)
-├── logs/java_pid*.hprof  Heapdump bei OutOfMemoryError
-├── backup/         Default für Backup-Ziele
-├── models/         ONNX-Modell und Tokenizer
-└── instance.json   PID/Mode des laufenden Prozesses (nur bei `serve`/`stdio`)
+├── derby/kb/       System of Record (Derby, default)
+├── h2/kb.mv.db     System of Record (H2, optional; with `KB_DB_URL`)
+├── lucene/         derived index, rebuildable from the DB at any time
+├── raw/            optional original blobs (re-parsing without a new download)
+├── logs/kb.log     application log, rotating
+├── logs/derby.log  Derby diagnostics
+├── logs/hs_err_pid*.log  native JVM crash (ONNX/libonnxruntime)
+├── logs/java_pid*.hprof  heap dump on OutOfMemoryError
+├── backup/         default for backup targets
+├── models/         ONNX model and tokenizer
+└── instance.json   PID/mode of the running process (only with `serve`/`stdio`)
 ```
 
-- `logs/kb.log` rotiert täglich bzw. bei 100 MB pro Datei, **7 Tage** Aufbewahrung,
-  Gesamtdeckel 700 MB, alte Dateien als `.gz`. `stdout` bleibt im stdio-Modus
-  JSON-RPC-rein; Logs gehen immer nach `stderr` und in die Datei.
-- Unter systemd landen `stderr`/`stdout` zusätzlich im Journal
+- `logs/kb.log` rotates daily or at 100 MB per file, **7 days** retention,
+  total cap 700 MB, old files as `.gz`. `stdout` stays pure JSON-RPC in stdio mode;
+  logs always go to `stderr` and to the file.
+- Under systemd, `stderr`/`stdout` additionally end up in the journal
   (`journalctl -u kb -f`).
-- Für host-native Läufe empfiehlt sich derselbe Crash-Schutz wie im Container:
+- For host-native runs the same crash protection as in the container is recommended:
   `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log -XX:+HeapDumpOnOutOfMemoryError
-  -XX:HeapDumpPath=$KB_HOME/logs`. Ein nativer `SIGSEGV` ist aus Java nicht
-  abfangbar; die Datei ist die einzige Diagnose.
-- ONNX ist hart begrenzt: `threads` ≤ 2, `batch-size` ≤ 8. Höhere Konfigurationen
-  werden geklemmt und als WARN geloggt. Der Startup-Selbsttest embedded einen festen
-  Satz; bei Fehler bleibt der Dienst oben, Suche fällt auf Keyword zurück und
-  `kb_health` meldet `embedding: fallback` mit `DEGRADED`. Ein fehlendes Modell
-  bleibt dagegen der bewusste Keyword-only-Betrieb (`embedding: unavailable`, `READY`).
-- Health: `curl -fsS http://127.0.0.1:8080/actuator/health` (nur `serve`).
-  `DEGRADED` bedeutet Index-Drift; `DOWN` bedeutet Datenbank (Derby/H2) oder Lucene nicht
-  erreichbar. Die Details enthalten `index_lag`, `reasons`, `derby`, `documents`, `chunks`,
-  `indexed_chunks`, `derby_rev`, `max_document_rev` und `next_step`.
+  -XX:HeapDumpPath=$KB_HOME/logs`. A native `SIGSEGV` cannot be caught from Java;
+  the file is the only diagnostic.
+- ONNX is hard-limited: `threads` ≤ 2, `batch-size` ≤ 8. Higher configurations
+  are clamped and logged as WARN. The startup self-test embeds a fixed
+  sentence; on failure the service stays up, search falls back to keyword and
+  `kb_health` reports `embedding: fallback` with `DEGRADED`. A missing model,
+  by contrast, remains the deliberate keyword-only operation (`embedding: unavailable`, `READY`).
+- Health: `curl -fsS http://127.0.0.1:8080/actuator/health` (`serve` only).
+  `DEGRADED` means index drift; `DOWN` means the database (Derby/H2) or Lucene is not
+  reachable. The details contain `index_lag`, `reasons`, `derby`, `documents`, `chunks`,
+  `indexed_chunks`, `derby_rev`, `max_document_rev` and `next_step`.
 
-### Embedding-Kennzahlen (seit 2026-10)
+### Embedding metrics (since 2026-10)
 
-`kb_health` (und `/actuator/health`) unterscheidet **Vektoren** von **abgedeckten
-Chunks**. Das ist kein Widerspruch: identischer Chunk-Text teilt sich einen Cache-Eintrag
-(SHA-256), deshalb ist `embedded_vectors` normalerweise kleiner als `chunks`.
+`kb_health` (and `/actuator/health`) distinguishes **vectors** from **covered
+chunks**. That is no contradiction: identical chunk text shares one cache entry
+(SHA-256), so `embedded_vectors` is normally smaller than `chunks`.
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `embedded_vectors` | distinkte Zeilen im Embedding-Cache (Body-Modell) |
-| `covered_chunks` | aktive Chunks, für die ein Vektor im Cache liegt |
-| `embedding_coverage_ratio` | `covered_chunks / chunks`, 0…1, auf 4 Stellen gerundet |
-| `orphaned_embeddings` | Cache-Zeilen ohne zugehörigen Chunk; nur Information, kein Fehler |
-| `embedding_lag` | wird nur gesetzt, wenn `covered_chunks < chunks` |
+| `embedded_vectors` | distinct rows in the embedding cache (body model) |
+| `covered_chunks` | active chunks for which a vector exists in the cache |
+| `embedding_coverage_ratio` | `covered_chunks / chunks`, 0…1, rounded to 4 digits |
+| `orphaned_embeddings` | cache rows without a matching chunk; informational only, not an error |
+| `embedding_lag` | set only when `covered_chunks < chunks` |
 
-- **Bewertung:** `DEGRADED` mit Grund `Embedding coverage is incomplete: …` nur bei
-  fehlender Abdeckung. Waisen allein (`orphaned_embeddings > 0`) lassen den Status
-  `READY`; sie kosten nur Platz und werden von `doctor`/`rebuild-index`/`batch`
-  aufgeräumt.
-- **Abgekündigt (eine Release):** `embedded_chunks` = Alias für `embedded_vectors`,
-  `embedded_coverage` = Alias für `covered_chunks`. Nicht mehr für neue Auswertungen
-  verwenden.
-- `kb_stats` ist die eine Aggregat-Sicht: `documents`, `chunks`, `indexed_chunks`,
+- **Assessment:** `DEGRADED` with reason `Embedding coverage is incomplete: …` only
+  when coverage is missing. Orphans alone (`orphaned_embeddings > 0`) leave the status
+  `READY`; they only cost space and are cleaned up by `doctor`/`rebuild-index`/`batch`.
+- **Deprecated (one release):** `embedded_chunks` = alias for `embedded_vectors`,
+  `embedded_coverage` = alias for `covered_chunks`. Do not use them for new evaluations.
+- `kb_stats` is the one aggregate view: `documents`, `chunks`, `indexed_chunks`,
   `embedded_vectors`, `embedding_coverage_ratio`, `covered_chunks`, `failed_documents`,
-  `unresolved_skipped_items`, `query_count` und pro Quelle `documents`/`chunks`/`versions`.
-  `kb_list_sources` bleibt die paging-fähige Quellenliste, `kb_health` die
-  Zustandsampel. Die Online-Perzentile (`latency_p50_ms`/`latency_p95_ms`) nutzen die
-  letzten 20 000 `query_log`-Zeilen mit Latenz, damit die Übersicht bei wachsendem
-  Verlauf nicht immer teurer wird. `search_p50/p95_ms` benennt denselben Search-Core
-  explizit; Stage-Perzentile kommen aus den Schema-v8-Spalten, MCP-/HTTP-/Provenance-
-  Perzentile aus dem In-Memory-Ring und sind nach einem Neustart leer. `n` steht
-  jeweils in `*_sample_count`/`latency_sample_count`.
-  `kb_stats`/`kb_health` sind read-through gecacht (`KbReadCache`): der erste
-  Aufruf berechnet, Folgetreffer lesen den Cache. Index-/Korpus-Änderungen
-  (`derbyRev`, `luceneGen`, `chunkCount`) oder TTL starten einen
-  Hintergrund-Refresh; der Aufrufer sieht den alten Wert mit `cache_stale=true`.
+  `unresolved_skipped_items`, `query_count` and per source `documents`/`chunks`/`versions`.
+  `kb_list_sources` remains the pageable source list, `kb_health` the status light.
+  The online percentiles (`latency_p50_ms`/`latency_p95_ms`) use the
+  last 20 000 `query_log` rows with latency, so the overview does not get more
+  expensive as the history grows. `search_p50/p95_ms` names the same search core
+  explicitly; stage percentiles come from the schema v8 columns, MCP/HTTP/provenance
+  percentiles come from the in-memory ring and are empty after a restart. `n` is
+  in `*_sample_count`/`latency_sample_count` respectively.
+  `kb_stats`/`kb_health` are read-through cached (`KbReadCache`): the first
+  call computes, subsequent hits read the cache. Index/corpus changes
+  (`derbyRev`, `luceneGen`, `chunkCount`) or TTL start a
+  background refresh; the caller sees the old value with `cache_stale=true`.
   TTLs: `kb.cache.stats-ttl-seconds` (30), `kb.cache.health-ttl-seconds` (60).
-  Der strukturelle Tabellen-Zweig (`kb.search.table-branch-*`) läuft nur für
-  Lookup-Queries und nur im Hybrid-Pfad mit Query-Vektor. `table_rank` fehlt
-  außerhalb des Zweigs; ein gesetztes `KB_SEARCH_TABLE_BOOST>0` deaktiviert
-  den Zweig beim Start (`TableBranchConfigGuard`, WARN im Log).
-- `kb_ingest_status` liefert zusätzlich zu Status/Timings die Spring-Batch-Zähler
+  The structural table branch (`kb.search.table-branch-*`) runs only for
+  lookup queries and only in the hybrid path with a query vector. `table_rank` is missing
+  outside the branch; a set `KB_SEARCH_TABLE_BOOST>0` disables
+  the branch at startup (`TableBranchConfigGuard`, WARN in the log).
+- `kb_ingest_status` additionally delivers, besides status/timings, the Spring Batch counters
   `read_count`, `write_count`, `commit_count`, `read_skip_count`, `write_skip_count`,
-  `filter_count`, `failed_count`, `exit_code`, `start_time` und `end_time`.
-- Dieselbe Sicht ohne HTTP:
+  `filter_count`, `failed_count`, `exit_code`, `start_time` and `end_time`.
+- The same view without HTTP:
 
   ```bash
   java -jar target/kb.jar --kb.home=./data --kb.mode=status
   java -jar target/kb.jar --kb.home=./data --kb.mode=doctor
   ```
 
-  Exit-Codes: `0` = READY, `1` = DEGRADED, `2` = DOWN/Fehler.
+  Exit codes: `0` = READY, `1` = DEGRADED, `2` = DOWN/error.
 
-`/status` und `/dashboard` teilen sich einen **10-Sekunden-Snapshot** derselben
-Status-/Statistikwerte. Nach Ablauf liest die GUI zuerst den letzten persistierten
-`metric_snapshot`-Lauf (`source=kb`, `scope=instance`, max. 120 s alt) und berechnet
-nur dann live neu; der neue Lauf wird geschrieben. Ein Lauf älter als 30 s wird als
-`STALE` markiert. Ein Klick wiederholt die teuren Derby-Abfragen daher nicht; die
-Seite zeigt weiterhin `checked_at` aus dem Snapshot. Der GUI-Snapshot überspringt
-den ANN-Probe (`ann_recall: not_checked`); `/actuator/health`, `doctor`, `status` und
-`kb_health` messen ihn unverändert. Die Tabelle `metric_snapshot` ist bewusst
-quellenagnostisch: JUnit- oder HomeAssistant-Adapter schreiben `source`/`scope`/
-`metric` und brauchen kein Schema-Upgrade.
+`/status` and `/dashboard` share a **10-second snapshot** of the same
+status/statistics values. After expiry the GUI first reads the last persisted
+`metric_snapshot` run (`source=kb`, `scope=instance`, max. 120 s old) and only then
+recomputes live; the new run is written. A run older than 30 s is marked
+`STALE`. A click therefore does not repeat the expensive Derby queries; the
+page keeps showing `checked_at` from the snapshot. The GUI snapshot skips
+the ANN probe (`ann_recall: not_checked`); `/actuator/health`, `doctor`, `status` and
+`kb_health` still measure it. The `metric_snapshot` table is deliberately
+source-agnostic: JUnit or HomeAssistant adapters write `source`/`scope`/
+`metric` and need no schema upgrade.
 
-### Erwartete PDFBox-Warnungen
+### Expected PDFBox warnings
 
-Einige IBM-PDFs enthalten LZW-komprimierte Bilder ohne sauberes EOD-Ende. PDFBox meldet
-dafür `Premature EOF in LZW stream` mit Stacktrace, liefert danach aber ein teilweise
-dekodiertes Bild; der Extraktor speichert es, solange die Dekodierung nicht hart
-fehlschlägt. Der Batch läuft weiter. Der Logger
-`org.apache.pdfbox.filter.LZWFilter` steht deshalb auf `ERROR`, damit dieser erwartete
-Fall die Betriebslogs nicht flutet. Echte PDFBox-Fehler bleiben sichtbar.
+Some IBM PDFs contain LZW-compressed images without a clean EOD ending. PDFBox reports
+`Premature EOF in LZW stream` with a stack trace but then delivers a partially
+decoded image; the extractor keeps it as long as decoding does not fail
+hard. The batch continues. The logger
+`org.apache.pdfbox.filter.LZWFilter` is therefore set to `ERROR` so this expected
+case does not flood the operational logs. Real PDFBox errors remain visible.
 
 ### Web-Security
 
-Alle HTML-Antworten tragen `Content-Security-Policy` ohne `unsafe-inline` für Styles
-oder Scripts, `frame-ancestors 'self'` (der PDF-Seiten-Iframe bleibt same-origin),
-`Referrer-Policy: same-origin` und `X-Content-Type-Options: nosniff`. Der Admin-Login
-drosselt Fehlversuche pro Remote-Adresse und Benutzername (5/Minute, 15 Minuten
-Lockout, HTTP 429 mit `Retry-After`). Bei Nicht-Loopback-Bind und leerem
-`KB_MCP_TOKEN` protokolliert der Start eine Warnung.
+All HTML responses carry `Content-Security-Policy` without `unsafe-inline` for styles
+or scripts, `frame-ancestors 'self'` (the PDF page iframe stays same-origin),
+`Referrer-Policy: same-origin` and `X-Content-Type-Options: nosniff`. The admin login
+throttles failed attempts per remote address and user name (5/minute, 15 minutes
+lockout, HTTP 429 with `Retry-After`). On a non-loopback bind with an empty
+`KB_MCP_TOKEN` the start logs a warning.
 
-### ANN-Self-Recall (seit 2026-10)
+### ANN self-recall (since 2026-10)
 
-Abdeckung zählt nur, **dass** ein Vektor existiert. Der ANN-Probe prüft, ob der
-approximative HNSW-Graph ihn auch wiederfindet: `n` gesampelte Chunk-Vektoren werden
-jeweils als eigene KNN-Query benutzt (k=3, ungefiltert). Ein Treffer ist gezählt, wenn
-der gesampelte Chunk in seinen eigenen Top-3 liegt. Vektoren kommen aus den
-Lucene-Vektordaten (nicht aus dem Embedding-Cache), also genau die Werte, mit denen
-der Graph gebaut wurde; der Probe ist rein lesend.
+Coverage only counts **that** a vector exists. The ANN probe checks whether the
+approximate HNSW graph also finds it again: `n` sampled chunk vectors are
+each used as their own KNN query (k=3, unfiltered). A hit counts when
+the sampled chunk is in its own top-3. Vectors come from the
+Lucene vector data (not from the embedding cache), i.e. exactly the values with which
+the graph was built; the probe is purely read-only.
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `ann_recall` | `hits / samples` (0…1) bzw. `disabled`/`unavailable`/`not_checked` (GUI) |
-| `ann_recall_hits` | Treffer unter den abgeschlossenen Samples |
-| `ann_recall_samples` | tatsächlich gemessene Samples (kann unter der Konfiguration liegen) |
-| `ann_recall_ci_low` / `ann_recall_ci_high` | Wilson-95-%-Intervall |
-| `ann_recall_duration_ms` | Laufzeit des Probes |
+| `ann_recall` | `hits / samples` (0…1) or `disabled`/`unavailable`/`not_checked` (GUI) |
+| `ann_recall_hits` | hits among the completed samples |
+| `ann_recall_samples` | samples actually measured (may be below the configuration) |
+| `ann_recall_ci_low` / `ann_recall_ci_high` | Wilson 95 % interval |
+| `ann_recall_duration_ms` | runtime of the probe |
 
-- Property `kb.health.ann-recall-samples` (Env `KB_HEALTH_ANN_RECALL_SAMPLES`, Default
-  `200`, `0` = aus). Bei `0` meldet `kb_health`/`doctor` `ann_recall: disabled` und
-  degradiert **nicht**.
-- Zeitdeckel: 1,5 s pro Probe. Wird er erreicht, bricht der Probe ab und
-  `ann_recall_samples` nennt das erreichte `n` (Default-200 auf 35k Chunks liegt
-  deutlich darunter).
-- `k=3` ist bewusst streng: Lucene sucht den HNSW-Graphen mit Beam-Breite `k`, die
-  produktive Vektorsuche läuft dagegen mit `kb.search.vector-top-k` (Default 50).
-  Ein niedriger Wert hier heißt also „der Graph findet den Vektor bei kleinem k nicht",
-  nicht „der Vektor fehlt".
-- Schwelle: `ann_recall < 0.98` ⇒ `DEGRADED` mit Grund `ann_recall_below_target: …`.
-  Die Exit-Codes von `doctor` bleiben unverändert (`0`/`1`/`2`); der Probe fügt nur
-  einen weiteren DEGRADED-Grund hinzu. `rebuild-index` ist der nächste Schritt.
-- Ein Fehler des Probes (z. B. geschlossener Index) ist informativ:
-  `ann_recall: unavailable`, kein Statuswechsel.
-- Referenzmessung 2026-10-30 (35 371 Chunks, `multilingual-e5-base`, 1 Segment):
-  `ann_recall=0.835` (167/200, Wilson 95 % CI 0.7773–0.88), 118–243 ms. Bei `k=50`
-  (produktive Breite) liegt die Selbst-Recall bei 0.99. Der Default-`doctor` meldet
-  für diesen Index daher `DEGRADED`; das ist die Messung, kein Defekt der Vektoren.
+- Property `kb.health.ann-recall-samples` (env `KB_HEALTH_ANN_RECALL_SAMPLES`, default
+  `200`, `0` = off). At `0` `kb_health`/`doctor` reports `ann_recall: disabled` and
+  does **not** degrade.
+- Time cap: 1,5 s per probe. If it is reached, the probe stops and
+  `ann_recall_samples` reports the `n` reached (the default 200 on 35k chunks is
+  clearly below that).
+- `k=3` is deliberately strict: Lucene searches the HNSW graph with beam width `k`, while
+  productive vector search runs with `kb.search.vector-top-k` (default 50).
+  A low value here therefore means "the graph does not find the vector at small k",
+  not "the vector is missing".
+- Threshold: `ann_recall < 0.98` ⇒ `DEGRADED` with reason `ann_recall_below_target: …`.
+  The exit codes of `doctor` stay unchanged (`0`/`1`/`2`); the probe only adds
+  another DEGRADED reason. `rebuild-index` is the next step.
+- A probe failure (for example a closed index) is informational:
+  `ann_recall: unavailable`, no status change.
+- Reference measurement 2026-10-30 (35 371 chunks, `multilingual-e5-base`, 1 segment):
+  `ann_recall=0.835` (167/200, Wilson 95 % CI 0.7773–0.88), 118–243 ms. At `k=50`
+  (productive width) self-recall is 0.99. The default `doctor` therefore reports
+  `DEGRADED` for this index; that is the measurement, not a defect of the vectors.
 
 ## MCP-Sessions
 
-Streamable-HTTP-Sessions liegen **nur im Speicher** des `serve`-Prozesses
-(`HttpServletStreamableServerTransportProvider`). Nach einem Neustart – Deployment,
-Upgrade, Crash – ist jede vom Client gehaltene `Mcp-Session-Id` ungültig. Der Server
-antwortet dann mit HTTP **404**; die Meldung lautet (JSON-RPC-Code `-32603`):
+Streamable HTTP sessions live **only in memory** of the `serve` process
+(`HttpServletStreamableServerTransportProvider`). After a restart – deployment,
+upgrade, crash – every `Mcp-Session-Id` held by a client is invalid. The server
+then answers with HTTP **404**; the message is (JSON-RPC code `-32603`):
 
 ```
 Session not found: <alte-session-id>
 ```
 
-Das ist kein Routing- und kein Auth-Fehler. Der Body ist das serialisierte `McpError`
-(Feld `jsonRpcError` mit Code `-32603`, dazu Stacktrace); der Client erkennt den Fall an
-HTTP 404 **und** der Meldung `Session not found: <alte-session-id>`. Ein Retry mit
-derselben ID kann nicht gelingen; der Client muss **neu `initialize`** senden und den
-ursprünglichen Aufruf **einmal** wiederholen. Bei gesetztem `KB_MCP_TOKEN` gilt der
-Bearer-Token auch für das neue `initialize`. Alte IDs müssen nicht aufgeräumt werden.
+This is neither a routing nor an auth error. The body is the serialized `McpError`
+(field `jsonRpcError` with code `-32603`, plus stack trace); the client recognises the case by
+HTTP 404 **and** the message `Session not found: <alte-session-id>`. A retry with
+the same ID cannot succeed; the client must send a **new `initialize`** and
+repeat the original call **once**. With `KB_MCP_TOKEN` set, the
+bearer token also applies to the new `initialize`. Old IDs need no cleanup.
 
-| Property | Env | Default | Bedeutung |
+| Property | Env | Default | Meaning |
 |---|---|---|---|
-| `kb.mcp.keep-alive-seconds` | `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Ping-Intervall pro Session; hält gesunde, aber idle Clients im Sweep-Fenster. `0` = aus |
-| `kb.mcp.session-sweep-seconds` | `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Sessions ohne Request und ohne offenen Stream werden nach diesem Fenster verworfen. `0` = aus |
+| `kb.mcp.keep-alive-seconds` | `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Ping interval per session; keeps healthy but idle clients inside the sweep window. `0` = off |
+| `kb.mcp.session-sweep-seconds` | `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Sessions without a request and without an open stream are discarded after this window. `0` = off |
 
-Der Sweep ist reine Speicherhygiene; er ersetzt keinen Client-Reconnect. Bei einem 404 mit
-gesendeter `Mcp-Session-Id` setzt ein Filter zusätzlich `Mcp-Session-Invalid: true` und
-`Retry-After: 0` – Status, Content-Type und Body bleiben unverändert.
+The sweep is pure memory hygiene; it does not replace a client reconnect. On a 404 with
+a sent `Mcp-Session-Id`, a filter additionally sets `Mcp-Session-Invalid: true` and
+`Retry-After: 0` – status, content type and body stay unchanged.
 
-Retry-Muster für einen einfachen HTTP-Client:
+Retry pattern for a simple HTTP client:
 
 ```js
-// Pseudocode: initialize liefert die neue ID im Response-Header.
+// pseudocode: initialize returns the new ID in the response header.
 async function call(url, token, sessionId, payload) {
   const res = await fetch(url, {
     method: "POST",
@@ -229,23 +227,23 @@ async function call(url, token, sessionId, payload) {
     body: JSON.stringify(payload),
   });
   if (res.status === 404 && res.headers.get("Mcp-Session-Invalid") === "true") {
-    return reconnectAndRetry(url, token, payload); // genau einmal
+    return reconnectAndRetry(url, token, payload); // exactly once
   }
   return res;
 }
-// reconnect: POST initialize ohne Mcp-Session-Id, neue ID aus dem Header lesen,
-// dann notifications/initialized und den fehlgeschlagenen Aufruf mit der neuen ID senden.
+// reconnect: POST initialize without Mcp-Session-Id, read the new ID from the header,
+// then send notifications/initialized and the failed call with the new ID.
 ```
 
 ```bash
-# Neue Session (ohne Mcp-Session-Id); ID aus dem Response-Header übernehmen.
+# new session (without Mcp-Session-Id); take the ID from the response header.
 SID=$(curl -si -X POST http://127.0.0.1:8080/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}' \
   | tr -d '\r' | awk -F': ' 'tolower($1)=="mcp-session-id"{print $2}')
 
-# Der zuvor fehlgeschlagene Aufruf, jetzt mit der neuen ID.
+# the previously failed call, now with the new ID.
 curl -sS -X POST http://127.0.0.1:8080/mcp \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
@@ -253,343 +251,342 @@ curl -sS -X POST http://127.0.0.1:8080/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 ```
 
-## Metriken
+## Metrics
 
-Micrometer ist über Actuator vorhanden; keine zusätzliche Abhängigkeit. Abrufbar unter
+Micrometer is available through Actuator; no additional dependency. Reachable under
 `/actuator/metrics/<name>`:
 
-| Metrik | Typ | Tags | Bedeutung |
+| Metric | Type | Tags | Meaning |
 |---|---|---|---|
-| `kb.search.latency` | Timer | `mode`, `outcome` | Suche inkl. Embedding und Lucene |
-| `kb.search.hits` | Counter | `mode` | ausgelieferte Treffer |
-| `kb.ingest.duration` | Timer | `outcome` | Laufzeit des Batch-Jobs |
-| `kb.index.catchup.duration` | Timer | `outcome` | Derby→Lucene-Abgleich |
-| `kb.index.catchup.chunks` | Counter | – | dabei geschriebene Chunks |
+| `kb.search.latency` | Timer | `mode`, `outcome` | search including embedding and Lucene |
+| `kb.search.hits` | Counter | `mode` | delivered hits |
+| `kb.ingest.duration` | Timer | `outcome` | runtime of the batch job |
+| `kb.index.catchup.duration` | Timer | `outcome` | Derby→Lucene catch-up |
+| `kb.index.catchup.chunks` | Counter | – | chunks written during it |
 
-Alarmierung: `index_lag=true` länger als 10 Minuten, `status=DOWN` oder wiederholte
-`outcome=failed`-Timings.
+Alerting: `index_lag=true` for longer than 10 minutes, `status=DOWN` or repeated
+`outcome=failed` timings.
 
 ## Deployment-Preflight
 
-Vor einem rsync/Deployment beider Homes (Quelle und Ziel) den `serve` stoppen und
-die Provenienz vergleichen:
+Before an rsync/deployment of both homes (source and target), stop `serve` and
+compare the provenance:
 
 ```bash
-scripts/deploy-check.sh /home/dominik/rag-mcp/data /srv/kb/data
+scripts/deploy-check.sh "$KB_HOME" "$KB_PROD_HOME"
 ```
 
-Das Skript ruft für beide Homes `doctor` auf und bricht mit Exit 1 ab, wenn
-`build_dirty=true`, eine Build-SHA fehlt/abweicht oder der
+The script runs `doctor` for both homes and aborts with exit 1 if
+`build_dirty=true`, if a build SHA is missing or differs, or if the
 `corpus_fingerprint` (`chunk_count:document_count:max_document_rev:sha256`)
-nicht identisch ist. Ein Build aus einem dirty Worktree wird damit nie als
-sauberes Deployment durchgelassen.
+is not identical. A build from a dirty worktree is therefore never let through as a
+clean deployment.
 
 ## Backup
 
-Voraussetzung: `serve` ist gestoppt, `target/kb.jar` ist gebaut (`mvn package`).
+Prerequisite: `serve` is stopped, `target/kb.jar` is built (`mvn package`).
 
 ```bash
 scripts/kb-backup.sh /backup/kb-2026-10-24
-# oder ohne Ziel: $KB_HOME/backup/kb-<UTC-Zeitstempel>
+# or without a target: $KB_HOME/backup/kb-<UTC-timestamp>
 ```
 
-Das Skript prüft Jar, DB-Verzeichnis und eine laufende Instanz, ruft
-`--kb.mode=backup --kb.backup-dir=…` auf. Bei Derby prüft es `service.properties` und
-`seg0` im Ziel; bei H2 entsteht ein ZIP-Archiv. Bei Fehlern bleibt das Teilziel zur
-Diagnose stehen.
+The script checks the jar, the DB directory and a running instance, and calls
+`--kb.mode=backup --kb.backup-dir=…`. For Derby it checks `service.properties` and
+`seg0` in the target; for H2 a ZIP archive is created. On errors the partial target
+remains for diagnosis.
 
-Manuell (ohne Skript):
+Manually (without the script):
 
 ```bash
 java -jar target/kb.jar --kb.home=./data \
   --kb.mode=backup --kb.backup-dir=/backup/kb-2026-10-24
 ```
 
-**Derby:** `SYSCS_UTIL.SYSCS_BACKUP_DATABASE` schreibt das Verzeichnis-Backup.
-**H2:** `BackupService` nutzt `BACKUP TO` und legt im Ziel `kb.zip` ab. Ein H2-Restore-Drill
-ist **noch nicht getestet**; der bestehende `kb-verify-restore.sh` deckt Derby ab. Für H2
-bis dahin zusätzlich einen Volume-Snapshot des gesamten `KB_HOME` bei gestopptem Dienst
-behalten.
+**Derby:** `SYSCS_UTIL.SYSCS_BACKUP_DATABASE` writes the directory backup.
+**H2:** `BackupService` uses `BACKUP TO` and places `kb.zip` in the target. An H2 restore
+drill is **not tested yet**; the existing `kb-verify-restore.sh` covers Derby. Until then
+additionally keep a volume snapshot of the whole `KB_HOME` with the service stopped for H2.
 
-**Online-Backup über die Admin-UI:** Bei aktiviertem Admin startet
-`/admin/backups` denselben `BackupService.backup` im laufenden `serve`-JVM und legt
-das Backup unter `KB_HOME/backup/kb-<UTC>` ab. Das ist ein konsistenter DB-Snapshot
-ohne Lucene; danach ist kein Neustart nötig. Ein H2-In-Memory-Backend schlägt mit
-einem sichtbaren `FAILED`-Job fehl. Verify prüft nur Vorhandensein/Form, keinen
-Restore.
+**Online backup through the admin UI:** with admin enabled,
+`/admin/backups` starts the same `BackupService.backup` in the running `serve` JVM and places
+the backup under `KB_HOME/backup/kb-<UTC>`. That is a consistent DB snapshot
+without Lucene; no restart is needed afterwards. An H2 in-memory backend fails with
+a visible `FAILED` job. Verify only checks presence/shape, not a
+restore.
 
-Regeln:
+Rules:
 
-- **Lucene nicht mitsichern.** Nach einem Restore wird der Index aus der DB neu gebaut.
-- `raw/` ist optional. Ohne `raw/` ist nach einem Restore nur der normalisierte Text in
-  der DB vorhanden.
-- Aufbewahrung: 7 tägliche, 4 wöchentliche Stände. Backups außerhalb von `KB_HOME` oder
-  auf ein anderes Medium kopieren.
-- Ein Backup ist erst nach einem erfolgreichen Restore-Drill brauchbar.
+- **Do not back up Lucene.** After a restore the index is rebuilt from the DB.
+- `raw/` is optional. Without `raw/` only the normalized text is present in
+  the DB after a restore.
+- Retention: 7 daily, 4 weekly copies. Copy backups outside `KB_HOME` or
+  to another medium.
+- A backup is only usable after a successful restore drill.
 
-**Docker:** Volume `kb-data` nur bei gestopptem Container sichern. Entweder der
-App-Backup-Modus (`docker compose run --rm kb --kb.mode=backup …`) oder ein
-`tar`-Snapshot des Volumes; für ein Online-DB-Backup bei laufendem Container
-`/admin/backups` verwenden. Befehle und Restore in ein leeres Volume stehen in
-[DOCKER.md](DOCKER.md#persistenz-und-backup).
+**Docker:** back up the `kb-data` volume only with the container stopped. Either the
+app backup mode (`docker compose run --rm kb --kb.mode=backup …`) or a
+`tar` snapshot of the volume; for an online DB backup with a running container
+use `/admin/backups`. Commands and restore into an empty volume are in
+[DOCKER.md](DOCKER.md#persistence-and-backup).
 
 ## Dev→Prod-Sync
 
-Für den regelmäßigen Weg von Entwicklungsdaten nach `kb.intern` gibt es ein
-portables Backup-Bundle (`--kb.mode=export`) und den Admin-Upload unter
-`/admin/import`. Der eigentliche Swap läuft offline im Container-Entrypoint;
-die vorherige DB bleibt unter `backup/pre-import-<UTC>`. Ablauf, Rollback und
-Grenzen: [SYNC.md](SYNC.md).
+For the regular path from development data to `kb.example.org` there is a
+portable backup bundle (`--kb.mode=export`) and the admin upload under
+`/admin/import`. The actual swap runs offline in the container entrypoint;
+the previous DB stays under `backup/pre-import-<UTC>`. Procedure, rollback and
+limits: [SYNC.md](SYNC.md).
 
-## Restore-Drill (monatlich)
+## Restore drill (monthly)
 
-Der Drill kopiert das Backup in ein temporäres Home, prüft Derby mit `status`, baut
-Lucene neu und verlangt abschließend `READY`. Echte Daten werden nur gelesen; das
-temporäre Home wird per `trap` entfernt. **H2 ist derzeit nicht Teil des Drills.**
+The drill copies the backup into a temporary home, checks Derby with `status`, rebuilds
+Lucene and finally requires `READY`. Real data is only read; the
+temporary home is removed by `trap`. **H2 is currently not part of the drill.**
 
 ```bash
 scripts/kb-verify-restore.sh /backup/kb-2026-10-24
-# nur Derby-Lesbarkeit, ohne Rebuild:
+# Derby readability only, without a rebuild:
 KB_DRILL_REBUILD=false scripts/kb-verify-restore.sh /backup/kb-2026-10-24
 ```
 
-Erwartung: `derby: up`, plausible `documents`/`chunks`, danach
-`restore drill OK`. Ein leeres Backup wird als Warnung gemeldet, nicht als Erfolg eines
-nicht-leeren Restores. Bei Fehlern nennt das Skript den Schritt; das temporäre Verzeichnis
-wird beim Beenden entfernt (für eine tiefere Diagnose mit `bash -x` starten).
+Expectation: `derby: up`, plausible `documents`/`chunks`, then
+`restore drill OK`. An empty backup is reported as a warning, not as the success of a
+non-empty restore. On errors the script names the step; the temporary directory
+is removed on exit (start with `bash -x` for a deeper diagnosis).
 
-## Restore im Ernstfall
+## Restore in an emergency
 
-1. `serve` stoppen und prüfen, dass kein `kb`-Prozess mehr läuft.
-2. Aktuelles Derby-Verzeichnis beiseitelegen:
+1. Stop `serve` and check that no `kb` process is still running.
+2. Move the current Derby directory aside:
    `mv "$KB_HOME/derby/kb" "$KB_HOME/derby/kb.broken-$(date -u +%Y%m%dT%H%M%SZ)"`.
-3. `cp -a /backup/kb-2026-10-24/kb "$KB_HOME/derby/kb"` (bzw. den Unterordner, der
-   `service.properties` enthält) und eine eventuell vorhandene `db.lck` entfernen.
-4. Optional `raw/` aus dem Backup zurückkopieren.
+3. `cp -a /backup/kb-2026-10-24/kb "$KB_HOME/derby/kb"` (or the subfolder that
+   contains `service.properties`) and remove any existing `db.lck`.
+4. Optionally copy `raw/` back from the backup.
 5. `java -jar target/kb.jar --kb.home=./data --kb.mode=rebuild-index`
 6. `java -jar target/kb.jar --kb.home=./data --kb.mode=doctor` → `READY`.
-7. `serve` starten und `/actuator/health` prüfen.
+7. Start `serve` and check `/actuator/health`.
 
-## Laufzeit-Ingestion
+## Runtime ingestion
 
-Neue Inhalte im laufenden `serve`-Prozess kommen über das MCP-Tool `kb_ingest` hinzu.
-Zwei Schalter steuern das; **beide** müssen `true` sein, sonst fehlen `kb_ingest` und
-`kb_ingest_status` in `tools/list` und sind nicht aufrufbar:
+New content in the running `serve` process arrives through the MCP tool `kb_ingest`.
+Two switches control this; **both** must be `true`, otherwise `kb_ingest` and
+`kb_ingest_status` are missing from `tools/list` and cannot be called:
 
-| Property | Env-Variable | Default | Wirkung |
+| Property | Env variable | Default | Effect |
 |---|---|---|---|
-| `kb.admin.enabled` | `KB_ADMIN_ENABLED` | `false` | Admin-Subsystem: `/admin`, Admin-Jobs, Ingest-Dienst im `serve`-JVM |
-| `kb.admin.ingest-enabled` | `KB_ADMIN_INGEST_ENABLED` | `false` | gibt `kb_ingest`/`kb_ingest_status` zusätzlich über MCP frei |
+| `kb.admin.enabled` | `KB_ADMIN_ENABLED` | `false` | admin subsystem: `/admin`, admin jobs, ingest service in the `serve` JVM |
+| `kb.admin.ingest-enabled` | `KB_ADMIN_INGEST_ENABLED` | `false` | additionally exposes `kb_ingest`/`kb_ingest_status` through MCP |
 
-- **Geteilte Deployments** (z. B. `kb.intern`) setzen `KB_ADMIN_INGEST_ENABLED=false`.
-  Der MCP-Server bietet dann nur die fünf Read-only-Tools (`kb_search`,
-  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`).
-- **Ingestion nur auf dem dedizierten Admin-Host:** dort `KB_ADMIN_ENABLED=true` und
-  `KB_ADMIN_INGEST_ENABLED=true` (sieben Tools). Ein Full-Rescan blockiert den Index
-  mehrere Minuten und darf von beliebigen MCP-Clients nicht auslösbar sein.
-- Die Admin-UI (`/admin`) hängt weiterhin nur an `kb.admin.enabled`; das neue Flag
-  betrifft ausschließlich die MCP-Tools.
-- Voraussetzungen für einen Lauf: ein MCP-Client gegen `http://127.0.0.1:8080/mcp` und
-  bei gesetztem `KB_MCP_TOKEN` der Bearer-Token.
-- Der Job läuft im selben JVM, asynchron und serialisiert; Start/Ende/Fehler stehen im
-  Audit-Log unter `$KB_HOME/logs/`.
-- Ein paralleler Aufruf und unbekannte Quellen werden abgelehnt.
-- Ein abgebrochener Lauf (Container-Restart, OOM, nativer Crash) hinterlässt eine
-  Spring-Batch-Execution im Status `STARTED`. `serve` markiert solche Executions beim
-  Start und vor jedem `kb_ingest` als `FAILED`; sonst würde „An ingest job is already
-  running“ jeden weiteren Lauf dauerhaft blockieren. Der Grund steht in `logs/kb.log`.
-- Kein separater `batch`-Prozess gegen denselben Lucene-Index, auch nicht mit H2.
-- `source` weglassen, um alle aktivierten Quellen zu verarbeiten; `full_rescan` erzwingt
-  einen vollständigen Lauf.
+- **Shared deployments** (for example `kb.example.org`) set `KB_ADMIN_INGEST_ENABLED=false`.
+  The MCP server then offers only the six read-only tools (`kb_search`,
+  `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`).
+- **Ingestion only on the dedicated admin host:** there `KB_ADMIN_ENABLED=true` and
+  `KB_ADMIN_INGEST_ENABLED=true` (eight tools). A full rescan blocks the index for
+  several minutes and must not be triggerable by arbitrary MCP clients.
+- The admin UI (`/admin`) still depends only on `kb.admin.enabled`; the new flag
+  affects only the MCP tools.
+- Prerequisites for a run: an MCP client against `http://127.0.0.1:8080/mcp` and,
+  with `KB_MCP_TOKEN` set, the bearer token.
+- The job runs in the same JVM, asynchronously and serialized; start/end/errors are in the
+  audit log under `$KB_HOME/logs/`.
+- A parallel call and unknown sources are rejected.
+- An aborted run (container restart, OOM, native crash) leaves a
+  Spring Batch execution in status `STARTED`. `serve` marks such executions as `FAILED` at
+  startup and before every `kb_ingest`; otherwise "An ingest job is already
+  running" would block every further run forever. The reason is in `logs/kb.log`.
+- No separate `batch` process against the same Lucene index, not even with H2.
+- Omit `source` to process all enabled sources; `full_rescan` forces
+  a complete run.
 
-## Index neu bauen
+## Rebuilding the index
 
-Nötig nach Restore, Dimensionswechsel des Embedding-Modells, Lucene-Fehler oder
-Drift (`index_lag`). Vorher Daemon stoppen.
+Needed after a restore, a dimension change of the embedding model, a Lucene error or
+drift (`index_lag`). Stop the daemon first.
 
 ```bash
 java -jar target/kb.jar --kb.home=./data --kb.mode=rebuild-index
 ```
 
-Der Rebuild liest Chunks und gecachte Embeddings aus der Datenbank (Derby oder H2) und
-tauscht das Lucene-Verzeichnis atomar. Ohne verfügbares Modell wird ohne Vektoren
-indiziert; Keyword-Suche bleibt vollständig, Hybrid fällt auf Keyword zurück.
+The rebuild reads chunks and cached embeddings from the database (Derby or H2) and
+swaps the Lucene directory atomically. Without an available model it indexes without
+vectors; keyword search stays complete, hybrid falls back to keyword.
 
 ## Ingest-Scheduler (opt-in)
 
-Ohne `kb.ingest.schedule.cron` gibt es keinen Scheduler. Ist ein Cron gesetzt, startet
-`serve` denselben guarded Ingest-Job wie `kb_ingest`: ein Job gleichzeitig, kein
-`full-rescan`, Abbruch nach `kb.ingest.schedule.max-runtime-minutes` (Default 120).
-Freshness und Fehler stehen als `last_ingest_*`/`next_run` in `status`, `kb_health`,
-`/actuator/health` und `/status`. Voraussetzung ist `kb.admin.enabled=true`; fehlt es,
-wird der Lauf als `SKIPPED` verbucht. Alternative: externer Timer plus
-`--kb.mode=batch` (dann muss `serve` für den Lauf gestoppt werden).
+Without `kb.ingest.schedule.cron` there is no scheduler. If a cron is set, `serve`
+starts the same guarded ingest job as `kb_ingest`: one job at a time, no
+`full-rescan`, abort after `kb.ingest.schedule.max-runtime-minutes` (default 120).
+Freshness and errors appear as `last_ingest_*`/`next_run` in `status`, `kb_health`,
+`/actuator/health` and `/status`. Prerequisite is `kb.admin.enabled=true`; without it
+the run is recorded as `SKIPPED`. Alternative: an external timer plus
+`--kb.mode=batch` (then `serve` must be stopped for the run).
 
-## Retention und Garbage Collection
+## Retention and garbage collection
 
-> **Stand 2026-11-08:** Die `--kb.retention.*`-Flags sind in diesem Build
-> **nicht implementiert**. `doctor` meldet derzeit keine Raw-GC/Query-Log-
-> Retention, und die folgenden Befehle sind Zielbild, nicht aktuelles
-> Verhalten. Nur `metric_snapshot` hat eine Retention. Siehe
-> [SEARCH.md](SEARCH.md#online-metriken).
+> **State 2026-11-08:** The `--kb.retention.*` flags are in this build
+> **not implemented**. `doctor` currently reports no raw GC/query-log
+> retention, and the following commands are the target picture, not current
+> behavior. Only `metric_snapshot` has a retention. See
+> [SEARCH.md](SEARCH.md#online-metrics).
 
-Raw-Blobs sind content-addressed und werden beim Re-Ingest nicht überschrieben; ohne GC
-wächst `$KB_HOME/raw` monoton. `doctor` berechnet deshalb den Referenzabgleich gegen
-`document.raw_path` (alle Status) und `document_asset.blob_path` und meldet zusätzlich
-`query_log`-Alter und -Umfang. Standard ist Dry-Run:
+Raw blobs are content-addressed and are not overwritten on re-ingest; without GC
+`$KB_HOME/raw` grows monotonically. `doctor` therefore computes the reference reconciliation against
+`document.raw_path` (all statuses) and `document_asset.blob_path` and additionally reports
+`query_log` age and size. The default is dry-run:
 
 ```bash
-# Bericht (read-only)
+# report (read-only)
 java -jar target/kb.jar --kb.home=./data --kb.mode=doctor
 
-# Raw-GC anwenden
+# apply the raw GC
 java -jar target/kb.jar --kb.home=./data --kb.mode=doctor --kb.retention.raw-dry-run=false
 
-# Query-Log-Retention anwenden (Default-Fenster 180 Tage)
+# apply query-log retention (default window 180 days)
 java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
   --kb.retention.query-log-dry-run=false --kb.retention.query-log-days=180
 ```
 
-Sicherheitsregeln: Blobs innerhalb der Schonfrist (`raw-grace-hours`, Default 24) werden
-nie gelöscht; `DELETED`/`DISABLED`-Dokumente halten ihre Blobs für einen Restore; bei
-leerer Dokumenttabelle wird das Löschen verweigert. `query-log-days=0` deaktiviert die
-Retention. Nach dem Löschen beschreiben `kb_stats` und die Online-Perzentile nur noch das
-aufbewahrte Fenster. Details und Flags: [USAGE.md](USAGE.md#retention-und-garbage-collection).
+Safety rules: blobs within the grace period (`raw-grace-hours`, default 24) are
+never deleted; `DELETED`/`DISABLED` documents keep their blobs for a restore; with an
+empty document table deletion is refused. `query-log-days=0` disables
+retention. After deletion `kb_stats` and the online percentiles describe only the
+retained window. Details and flags: [USAGE.md](USAGE.md#retention-and-garbage-collection).
 
-## Quellen-Name bereinigen
+<a id="quellen-name-bereinigen" name="quellen-name-bereinigen"></a>
+## Cleaning up a duplicate source name
 
-`source.name` ist der öffentliche Schlüssel für `--kb.source`, Admin-Jobs und MCP; Namen
-müssen deshalb global eindeutig sein. Die DB-Constraint bleibt `(kind,name)`. Ein
-Altbestand mit zwei Zeilen gleichen Namens wird nicht mehr stillschweigend ausgewählt:
-`findByName` meldet den mehrdeutigen Zustand mit einem Verweis hierher.
+`source.name` is the public key for `--kb.source`, admin jobs and MCP; names
+must therefore be globally unique. The DB constraint stays `(kind,name)`. Legacy
+data with two rows of the same name is no longer silently selected:
+`findByName` reports the ambiguous state with a pointer here.
 
-1. Alle Modi auf dem betroffenen `KB_HOME` stoppen (`serve`, `batch`, `rebuild-index`, …).
-2. Backup erstellen, siehe [Backup](#backup).
-3. Betroffene Zeilen mit Derby-`ij` gegen `$KB_HOME/derby/kb` prüfen und eine Zeile
-   umbenennen:
+1. Stop all modes on the affected `KB_HOME` (`serve`, `batch`, `rebuild-index`, …).
+2. Create a backup, see [Backup](#backup).
+3. Check the affected rows with Derby `ij` against `$KB_HOME/derby/kb` and rename one row:
 
    ```bash
    ij
-   ij> connect 'jdbc:derby:/pfad/zu/data/derby/kb';
+   ij> connect 'jdbc:derby:/path/to/data/derby/kb';
    ij> SELECT id, kind, name FROM source WHERE name = 'docs';
    ij> UPDATE source SET name = 'docs-html' WHERE id = 42;
    ij> exit;
    ```
 
-4. `serve` bzw. den nächsten Modus neu starten.
+4. Restart `serve` or the next mode.
 
-Danach ist der Name wieder eindeutig. Die Umbenennung ändert den öffentlichen Schlüssel:
-Skripte, Zeitpläne und Jobs, die den alten Namen verwenden, müssen angepasst werden. Für
-H2 gilt dasselbe Vorgehen über die H2-Konsole; die Anwendung prüft die Eindeutigkeit
-unabhängig vom Backend.
+Afterwards the name is unique again. The rename changes the public key:
+scripts, schedules and jobs that use the old name must be adjusted. For
+H2 the same procedure applies through the H2 console; the application checks uniqueness
+independently of the backend.
 
 ## Schema-Upgrade
 
-`schema_version` steht auf **8**. Bei jedem Start laufen additive, idempotente
-`ensure*`-Schritte: Sie ergänzen fehlende Tabellen und Spalten (`admin_job`,
-`skipped_item`, die `query_log`-Answerability-Spalten, `chunk.source_line_*`/
-`presentation`, `document_asset` inklusive `description` für Diagrammtexte und
-`metric_snapshot`); fehlende Seitenbereiche (`chunk.page_from`/`page_to`) werden
-nachgefüllt. `schema_version` zeichnet danach **8** auf.
-Ein allgemeines Migrationswerkzeug für künftige
-Versionen fehlt weiterhin; `DatabaseBootstrap` bricht **fail-fast** ab, wenn die gespeicherte
-Version neuer als das Binary ist.
+`schema_version` is at **8**. On every start additive, idempotent
+`ensure*` steps run: they add missing tables and columns (`admin_job`,
+`skipped_item`, the `query_log` answerability columns, `chunk.source_line_*`/
+`presentation`, `document_asset` including `description` for diagram text and
+`metric_snapshot`); missing page ranges (`chunk.page_from`/`page_to`) are
+filled in. `schema_version` then records **8**.
+A general migration tool for future
+versions is still missing; `DatabaseBootstrap` aborts **fail-fast** when the stored
+version is newer than the binary.
 
-1. Daemon stoppen und Backup erstellen (siehe oben).
-2. Neues Jar einspielen.
-3. `status`/`doctor` starten. Bei einer neueren Version startet die Anwendung nicht und nennt
-   die erwartete/gefundene Version.
-4. Bei Fehlschlag: altes Jar und Backup zurückrollen; keine manuellen Schemaänderungen.
-5. Nach erfolgreichem Start: `rebuild-index`, falls sich Parser, Chunker oder
-   Embedding-Dimension geändert haben. Für bereits vorhandene Chunk-Seitenfelder genügt
-   `rebuild-index` (kein Re-Ingest, kein Re-Embedding).
+1. Stop the daemon and create a backup (see above).
+2. Deploy the new jar.
+3. Run `status`/`doctor`. With a newer version the application does not start and names
+   the expected/found version.
+4. On failure: roll back the old jar and the backup; no manual schema changes.
+5. After a successful start: `rebuild-index` if parser, chunker or
+   embedding dimension have changed. For already present chunk page fields
+   `rebuild-index` is enough (no re-ingest, no re-embedding).
 
-## Einzelinstanz und Diagnose
+## Single instance and diagnostics
 
-| Symptom | Ursache | Maßnahme |
+| Symptom | Cause | Action |
 |---|---|---|
-| `XSDB6` / Boot-Fehler „another instance is running“ | zweiter Prozess auf demselben `KB_HOME` | anderen Prozess beenden; `instance.json` und `.kb.lock` nicht manuell löschen, solange der Prozess lebt |
-| `DEGRADED`, `index_lag=true` | DB und Lucene divergieren | `rebuild-index`; bei `PENDING`-Dokumenten vorher `batch` |
-| `DOWN`, `derby: unreachable` | falscher Pfad, kaputte DB, Lock | `kb.db.url`/`KB_HOME` prüfen, `logs/derby.log`, Einzelinstanz |
-| H2-Datei gesperrt / `Database may be already in use` | zweiter Prozess auf demselben Home | anderen `serve`/`batch` stoppen; `AUTO_SERVER` ersetzt keinen Lucene-Writer |
-| H2 leer nach Umstellung | `KB_DB_URL` zeigt auf neues Home | H2 frisch ingestieren; es gibt keine Derby→H2-Migration |
-| `DOWN`, `lucene: unreachable` | Indexpfad/Platte | `logs/kb.log`, `rebuild-index` |
-| Suche liefert weniger als erwartet | Hybrid ohne Modell | `kb_stats`/Log auf `embedding_available`, ggf. Modell installieren und `rebuild-index` |
-| Backup verweigert | Daemon läuft noch | Prozess stoppen, Backup erneut starten |
+| `XSDB6` / boot error "another instance is running" | second process on the same `KB_HOME` | stop the other process; do not delete `instance.json` and `.kb.lock` manually while the process is alive |
+| `DEGRADED`, `index_lag=true` | DB and Lucene diverge | `rebuild-index`; for `PENDING` documents run `batch` first |
+| `DOWN`, `derby: unreachable` | wrong path, broken DB, lock | check `kb.db.url`/`KB_HOME`, `logs/derby.log`, single instance |
+| H2 file locked / `Database may be already in use` | second process on the same home | stop the other `serve`/`batch`; `AUTO_SERVER` does not replace a Lucene writer |
+| H2 empty after the switch | `KB_DB_URL` points to a new home | ingest H2 from scratch; there is no Derby→H2 migration |
+| `DOWN`, `lucene: unreachable` | index path/disk | `logs/kb.log`, `rebuild-index` |
+| Search returns less than expected | hybrid without a model | `kb_stats`/log for `embedding_available`, install the model if needed and `rebuild-index` |
+| Backup refused | the daemon is still running | stop the process, start the backup again |
 
-## Zeitplan (extern)
+## Schedule (external)
 
-Solange `serve` gestoppt ist, per systemd-Timer oder Cron:
+While `serve` is stopped, via systemd timer or cron:
 
 ```
-täglich 02:00       Confluence inkrementell (batch)
-wöchentlich So 03:00 öffentliche Docs (Hash-basiert, meist No-Op)
-monatlich           Restore-Drill + IBM-Offline-Import manuell
+daily 02:00         Confluence incremental (batch)
+weekly Sun 03:00    public docs (hash-based, mostly a no-op)
+monthly             restore drill + manual IBM offline import
 ```
 
-Ein laufender Daemon und ein Batch-Lauf schließen sich aus. Für Ingestion bei laufendem
-Daemon `kb_ingest` im selben JVM verwenden; der Daemon muss dafür nicht gestoppt werden.
-Ein separater `batch`-Prozess bleibt ausgeschlossen.
+A running daemon and a batch run exclude each other. For ingestion with a running
+daemon use `kb_ingest` in the same JVM; the daemon does not need to be stopped for that.
+A separate `batch` process remains excluded.
 
-### ANN-Self-Recall und gelöschte Vektoren
+### ANN self-recall and deleted vectors
 
-Ein Full-Rescan löscht und ersetzt Chunks; die alten Vektoren bleiben bis zum
-Segment-Merge im Vektorfeld. Der Probe sampelt deshalb **nur Live-Dokumente**
-(`LiveDocs`-Prüfung pro Leaf). Ohne diesen Filter meldet ein frisch rescanter
-Index fälschlich ~0,81 statt 0,99, weil gelöschte Chunks sich selbst nie
-zurückliefern können. Gemessen nach dem `ibm-zos`-Rescan: 0,81 → 1,00.
+A full rescan deletes and replaces chunks; the old vectors remain in the vector field
+until the segment merge. The probe therefore samples **only live documents**
+(`LiveDocs` check per leaf). Without this filter a freshly rescanned
+index falsely reports ~0,81 instead of 0,99, because deleted chunks can never
+return themselves. Measured after the `ibm-zos` rescan: 0,81 → 1,00.
 
-## Kapazität
+## Capacity
 
-Read-only-Messung des Suchkerns mit `--kb.mode=load-test`: mehrere Threads rufen den
-echten `SearchService` in-process auf (Top-8, Snippet-Budget 300, Default `hybrid`),
-Warmup 5 Queries, danach `kb.load.queries` Suchen verteilt auf `kb.load.clients`
-Threads. Der Modus nimmt den normalen Instanz-Lock, schreibt
-`$KB_HOME/eval/load-test.md` und ändert keine Defaults, Thread-Zahlen oder
-Cache-Größen. Achtung: jeder Messaufruf läuft durch den echten `SearchService` und
-schreibt eine `query_log`-Zeile (plus 5 Warmup-Zeilen). Ein Lasttest verfälscht
-damit `query_count`, die Verdict-Füllrate und jede spätere `pi`-Stichprobe; für
-saubere Messungen ein separates `KB_HOME` verwenden.
+Read-only measurement of the search core with `--kb.mode=load-test`: several threads call the
+real `SearchService` in-process (top-8, snippet budget 300, default `hybrid`),
+warmup 5 queries, then `kb.load.queries` searches distributed over `kb.load.clients`
+threads. The mode takes the normal instance lock, writes
+`$KB_HOME/eval/load-test.md` and changes no defaults, thread counts or
+cache sizes. Attention: every measurement call goes through the real `SearchService` and
+writes a `query_log` row (plus 5 warmup rows). A load test therefore distorts
+`query_count`, the verdict fill rate and every later `pi` sample; for
+clean measurements use a separate `KB_HOME`.
 
 ```bash
-KB_HOME=/home/dominik/rag-mcp/data java -jar target/kb.jar \
+KB_HOME=/path/to/data java -jar target/kb.jar \
   --kb.mode=load-test --kb.load.clients=8 --kb.load.queries=40
 ```
 
-Messung 2026-10-31, IBM-Korpus im Dev-Datenverzeichnis (`multilingual-e5-base`,
-ONNX-Threads 2, Query-Cache 256, 4-Kern-Host). Drei Läufe je Variante; angegeben ist
-der Median, in Klammern die Spanne.
+Measurement 2026-10-31, IBM corpus in the dev data directory (`multilingual-e5-base`,
+ONNX threads 2, query cache 256, 4-core host). Three runs per variant; the median is
+given, the range in parentheses.
 
-| Lauf | verschiedene Fragen | qps | p50 | p95 | p99 | Fehler | Embedding-Anteil |
+| Run | distinct questions | qps | p50 | p95 | p99 | Errors | Embedding share |
 |---|---|---|---|---|---|---|---|
-| Default-Liste (8 Fragen, zyklisch) | 8 | **51,8** (48,7–53,8) | 79 ms (79–90) | 337 ms (320–344) | 400 ms (371–415) | 0 | 20–24 % |
-| 40 IBM-Goldfragen (`--kb.load.query-file`) | 40 | **25,7** (23,8–32,6) | 268 ms (215–302) | 503 ms (382–520) | 528 ms (423–569) | 0 | 48–51 % |
+| Default list (8 questions, cyclic) | 8 | **51,8** (48,7–53,8) | 79 ms (79–90) | 337 ms (320–344) | 400 ms (371–415) | 0 | 20–24 % |
+| 40 IBM gold questions (`--kb.load.query-file`) | 40 | **25,7** (23,8–32,6) | 268 ms (215–302) | 503 ms (382–520) | 528 ms (423–569) | 0 | 48–51 % |
 
-Der Einzellauf des Befehls oben (letzter Lauf) ergab 50,57 qps, p50 86 ms, p95 342 ms,
-p99 365 ms, 0 Fehler, Embedding-Anteil 21 %. Rohbericht:
-`$KB_HOME/eval/load-test.md` (jeder Lauf überschreibt ihn).
+The single run of the command above (last run) yielded 50,57 qps, p50 86 ms, p95 342 ms,
+p99 365 ms, 0 errors, embedding share 21 %. Raw report:
+`$KB_HOME/eval/load-test.md` (each run overwrites it).
 
 ### Interpretation
 
-- **Der Audit-Wert ist in-process nicht reproduzierbar.** Die Beobachtung von außen
-  (8 parallele MCP-Aufrufe, Wand 2,9 s, p95 2,5–2,9 s, ~2,7 qps) steht 24–33 qps
-  (kalt) bzw. 49–54 qps (warm) und p95 ≤ 0,52 s im Suchkern gegenüber.
-- **Kein einzelner Engpass.** Bei 40 verschiedenen Fragen teilt sich die Zeit etwa
-  hälftig: Query-Embedding (ONNX) 48–51 %, Rest (Lucene, Answerability, Query-Log)
-  49–52 %. Weder ONNX noch Lucene dominiert allein.
-- **Wiederholte Fragen sind billiger.** Der 256er-Query-Vektor-Cache senkt den
-  Embedding-Anteil auf 20–24 % und verdoppelt den Durchsatz (25,7 → 51,8 qps).
-  Kalte Inferenz kostet, ist aber nicht die einzige Ursache.
-- **Die Lücke liegt außerhalb von `SearchService`.** Der Load-Test misst weder
-  MCP-JSON-Rendering noch Highlight-/Snippet-Aufbau noch HTTP. Der nächste Schritt
-  wäre die Messung dieser Schicht, nicht eine Optimierung des Suchkerns.
+- **The audit value is not reproducible in-process.** The observation from outside
+  (8 parallel MCP calls, wall 2,9 s, p95 2,5–2,9 s, ~2,7 qps) contrasts with 24–33 qps
+  (cold) and 49–54 qps (warm) and p95 ≤ 0,52 s in the search core.
+- **No single bottleneck.** With 40 distinct questions the time splits roughly in
+  half: query embedding (ONNX) 48–51 %, rest (Lucene, answerability, query log)
+  49–52 %. Neither ONNX nor Lucene dominates alone.
+- **Repeated questions are cheaper.** The 256-entry query vector cache lowers the
+  embedding share to 20–24 % and doubles throughput (25,7 → 51,8 qps).
+  Cold inference costs, but is not the only cause.
+- **The gap lies outside `SearchService`.** The load test measures neither
+  MCP JSON rendering nor highlight/snippet building nor HTTP. The next step
+  would be measuring that layer, not optimizing the search core.
 
-### Grenze
+### Limit
 
-- Belastbare Aussage: **8 gleichzeitige Clients, ~26 qps kalt / ~52 qps warm,
-  p95 ≤ 0,52 s, 0 Fehler** auf diesem Host. Das ist die gemessene Kapazität des
-  Suchkerns, keine Zusage für den MCP-Pfad.
-- Oberhalb von 8 Clients und für den MCP-/HTTP-Pfad gibt es keine Messung; eine
-  Warteschlange mit 503 ist nicht implementiert.
-- Für kalte Messungen eine Query-Datei mit mindestens so vielen verschiedenen Fragen
-  wie Suchen verwenden (`--kb.load.query-file`); sonst greift der Query-Cache.
+- Defensible statement: **8 concurrent clients, ~26 qps cold / ~52 qps warm,
+  p95 ≤ 0,52 s, 0 errors** on this host. That is the measured capacity of the
+  search core, not a promise for the MCP path.
+- Above 8 clients and for the MCP/HTTP path there is no measurement; a
+  queue with 503 is not implemented.
+- For cold measurements use a query file with at least as many distinct questions
+  as searches (`--kb.load.query-file`); otherwise the query cache kicks in.

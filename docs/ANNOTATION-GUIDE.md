@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-01
+updated: 2026-12-01
 supersedes: []
 ---
 
@@ -62,10 +62,10 @@ after reading the evidence; empty rows are excluded from kappa, not counted as 0
 1. Open `data/eval/pi-label-sheet.csv` (99 rows, shuffled).
 2. Fill `supported` with `1` or `0`. Do not look at `answerable_mixed` - it is
    not in the sheet on purpose.
-   - Für einen festen Query-Satz erzeugt `--kb.eval.pi-queries=...` zusätzlich
-     `pi-evidence.md`: pro Query die fünf gerankten Passagen mit Titel, Heading
-     und Snippet. Das ist die eigentliche Label-Grundlage; das CSV enthält nur
-     den Top-1-Snippet.
+   - For a fixed query set, `--kb.eval.pi-queries=...` additionally produces
+     `pi-evidence.md`: per query the five ranked passages with title, heading
+     and snippet. That is the actual basis for labelling; the CSV contains only
+     the top-1 snippet.
 3. Re-run the same query ids against a changed index before annotating again:
 
 ```bash

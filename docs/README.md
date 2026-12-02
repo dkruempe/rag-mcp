@@ -1,114 +1,117 @@
 ---
 status: active
-updated: 2026-11-13
+updated: 2026-12-01
 supersedes: []
 ---
 
-# kb — Dokumentation
+# kb — Documentation
 
-`kb` ist eine lokale Wissensbibliothek für technische Dokumentation. Ingestion und Suche
-laufen auf einem Rechner, ohne Cloud und ohne externe Dienste. Ein MCP-Server stellt die
-Suche LLM-Clients wie OpenCode, Claude Desktop oder IDE-Assistenten bereit.
+`kb` is a local knowledge base for technical documentation. Ingestion and search
+run on one machine, without cloud and without external services. An MCP server provides
+the search to LLM clients such as OpenCode, Claude Desktop or IDE assistants.
 
-Dies ist der **einzige** Doku-Hub. Jedes Dokument ist von hier oder vom README seines
-Ordners aus erreichbar.
+This is the **only** documentation hub. Every document is reachable from here or from the
+README of its folder.
 
-## Die drei Fragen
+## The three questions
 
-| Frage | Kurzantwort | Ausführlich |
+| Question | Short answer | In detail |
 |---|---|---|
-| **Wofür brauche ich das?** | Damit ein LLM Fragen zu Spring, Db2, CICS, COBOL, HLASM, z/OS oder internen Handbüchern mit prüfbaren Zitaten beantwortet, statt zu raten. | [USAGE.md](USAGE.md#wofür) |
-| **Wie verwende ich es?** | `init` → `batch` → `serve` → `connect`; danach `kb_search` im Client oder die read-only Oberfläche unter `http://127.0.0.1:8080/`. | [USAGE.md](USAGE.md) |
-| **Wie funktioniert es?** | Spring Batch holt und chunked Dokumente, Derby (oder optional H2) ist das System of Record, Lucene der abgeleitete Suchindex, ein MCP-Server liefert Belege. | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| **What do I need it for?** | So that an LLM answers questions about Spring, Db2, CICS, COBOL, HLASM, z/OS or internal manuals with verifiable citations instead of guessing. | [USAGE.md](USAGE.md#what-is-it-for) |
+| **How do I use it?** | `init` → `batch` → `serve` → `connect`; afterwards `kb_search` in the client or the read-only interface at `http://127.0.0.1:8080/`. | [USAGE.md](USAGE.md) |
+| **How does it work?** | Spring Batch fetches and chunks documents, Derby (or optionally H2) is the system of record, Lucene the derived search index, an MCP server delivers evidence. | [ARCHITECTURE.md](ARCHITECTURE.md) |
 
-## Ordner
+## Folders
 
-| Ordner | Inhalt | Regel |
+| Folder | Content | Rule |
 |---|---|---|
-| `docs/` (flach) | Lebende Referenz: Verhalten, das heute gilt | wird gepflegt, nie archiviert |
-| [decisions/](decisions/README.md) | Architektur- und Produktentscheidungen | nach Annahme unveränderlich |
-| [plans/](plans/README.md) | Laufende Arbeit mit Exit-Kriterium | nur offene Arbeit |
-| [archive/](archive/README.md) | Abgeschlossene Pläne, Reviews, Berichte | unveränderlich, datiert |
+| `docs/` (flat) | Living reference: behavior that holds today | maintained, never archived |
+| [decisions/](decisions/README.md) | Architecture and product decisions | immutable once accepted |
+| [plans/](plans/README.md) | Open work with an exit criterion | open work only |
+| [archive/](archive/README.md) | Completed plans, reviews, reports | immutable, dated |
 
-## Referenz
+## Reference
 
-| Dokument | Inhalt | Zielgruppe |
+| Document | Content | Audience |
 |---|---|---|
-| [USAGE.md](USAGE.md) | Wofür, Voraussetzungen, Schnellstart, Quellen anbinden, Modi, UI, MCP, Konfiguration, Troubleshooting | Anwender, Betrieb |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Systembild, Komponenten, Datenfluss, Derby/Lucene-Konsistenz, Datenmodell, Suchpipeline, ADRs | Entwickler, Architektur |
-| [SOURCES.md](SOURCES.md) | Git, HTML/PDF-Verzeichnisse, Confluence, IBM Docs/PDFs inkl. `ibm-hlasm`, PUBLIC_WEB/Sitemap, Home Assistant, Änderungserkennung, Lizenzhinweise | Anwender, Betrieb |
-| [SEARCH.md](SEARCH.md) | Suchmodi, Ranking, Filter, Zitate, Evaluation, Tuning, aktuelle Messwerte | Anwender, Entwicklung |
-| [PDF-QUALITY.md](PDF-QUALITY.md) | PDF-Extraktion, Layout-Split, Chunking, verworfene Varianten, Messwerte | Entwicklung |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, Tests, Projektstruktur, Schema-Migration, H2-Tests, neue Connectoren/Parser, Debugging | Entwicklung |
-| [OPERATIONS.md](OPERATIONS.md) | Backup/Restore (Derby/H2), Rebuild, Logs, Health, Laufzeit-Ingestion | Betrieb |
-| [DOCKER.md](DOCKER.md) | Image bauen, Compose, H2-Volume, Healthcheck, Gitea-Registry, Grenzen | Betrieb, Entwicklung |
-| [SYNC.md](SYNC.md) | Dev→Prod-Sync per Backup-Bundle, Admin-Upload, Offline-Swap, Rollback | Betrieb |
-| [LATENCY.md](LATENCY.md) | Latenzmessungen je Korpus und Modus | Entwicklung |
-| [ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md) | Label-Regeln für Answerability-Gold | Qualität |
+| [USAGE.md](USAGE.md) | What it is for, prerequisites, quick start, connecting sources, modes, UI, MCP, configuration, troubleshooting | Users, operations |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System diagram, components, data flow, Derby/Lucene consistency, data model, search pipeline, ADRs | Developers, architecture |
+| [SOURCES.md](SOURCES.md) | Git, HTML/PDF directories, Confluence, IBM Docs/PDFs incl. `ibm-hlasm`, PUBLIC_WEB/sitemap, Home Assistant, change detection, license notices | Users, operations |
+| [SEARCH.md](SEARCH.md) | Search modes, ranking, filters, citations, evaluation, tuning, current measurements | Users, development |
+| [PDF-QUALITY.md](PDF-QUALITY.md) | PDF extraction, layout split, chunking, discarded variants, measurements | Development |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Build, tests, project structure, schema migration, H2 tests, new connectors/parsers, debugging | Development |
+| [OPERATIONS.md](OPERATIONS.md) | Backup/restore (Derby/H2), rebuild, logs, health, runtime ingestion | Operations |
+| [DOCKER.md](DOCKER.md) | Build the image, Compose, H2 volume, healthcheck, registry deployment with GitHub Actions, limits | Operations, development |
+| [SYNC.md](SYNC.md) | Dev→prod sync via backup bundle, admin upload, offline swap, rollback | Operations |
+| [LATENCY.md](LATENCY.md) | Latency measurements per corpus and mode | Development |
+| [ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md) | Label rules for answerability gold | Quality |
 
-## Entscheidungen, Pläne, Archiv
+## Decisions, plans, archive
 
-- [decisions/README.md](decisions/README.md) — was entschieden wurde und warum
-- [plans/README.md](plans/README.md) — was gerade läuft, mit Exit-Kriterium und Backlog
-- [archive/README.md](archive/README.md) — was abgeschlossen ist, mit Ergebnis in einer Zeile
-- [../PLAN.md](../PLAN.md) — Zielbild und Historie (Anhänge A–J); bei Widerspruch gelten
-  Code, `application.yml` und die Referenzdocs oben
+- [decisions/README.md](decisions/README.md) — what was decided and why
+- [plans/README.md](plans/README.md) — what is running right now, with exit criterion and backlog
+- [archive/README.md](archive/README.md) — what is completed, with the result in one line
+- [../PLAN.md](../PLAN.md) — target picture and history (appendices A–J); on conflict, the
+  code, `application.yml` and the reference docs above win
 
-## Empfohlene Lesepfade
+Dated artifacts are kept in German as the original engineering log; they are not
+translated. That covers `decisions/`, `plans/` and `archive/`.
 
-**Ich will es nur benutzen**
-1. [USAGE.md → Schnellstart](USAGE.md#schnellstart-in-fünf-minuten)
-2. [USAGE.md → Quellen anbinden](USAGE.md#quellen-anbinden) bzw. [SOURCES.md](SOURCES.md)
-3. [SEARCH.md → Suchmodi und Zitate](SEARCH.md#suchmodi)
+## Recommended reading paths
 
-**Ich will es betreiben**
-1. [USAGE.md → Modi](USAGE.md#modi)
-2. [OPERATIONS.md](OPERATIONS.md) (Backup, Restore, Logs, Health)
-3. [DOCKER.md](DOCKER.md) (Container, Volume, Registry) bzw.
+**I just want to use it**
+1. [USAGE.md → Quick start](USAGE.md#quick-start-in-five-minutes)
+2. [USAGE.md → Connecting sources](USAGE.md#connecting-sources) or [SOURCES.md](SOURCES.md)
+3. [SEARCH.md → Search modes and citations](SEARCH.md#search-modes)
+
+**I want to operate it**
+1. [USAGE.md → Modes](USAGE.md#modes)
+2. [OPERATIONS.md](OPERATIONS.md) (backup, restore, logs, health)
+3. [DOCKER.md](DOCKER.md) (container, volume, registry) or
    [USAGE.md → Troubleshooting](USAGE.md#troubleshooting)
 
-**Ich will es verstehen oder erweitern**
+**I want to understand or extend it**
 1. [ARCHITECTURE.md](ARCHITECTURE.md)
 2. [SEARCH.md](SEARCH.md)
 3. [DEVELOPMENT.md](DEVELOPMENT.md)
 4. [decisions/README.md](decisions/README.md)
 
-## Begriffe
+## Terms
 
-| Begriff | Bedeutung |
+| Term | Meaning |
 |---|---|
-| **Dokument** | Eine logische Seite oder ein Handbuch (`document`). |
-| **Abschnitt** | Ein Heading-Knoten (`section`), z. B. „SQL Reference > LOCK TABLE“. |
-| **Chunk** | Sucheinheit (`chunk`), 1..n pro Abschnitt. |
-| **Zeile** | Normalisierte Zeile im Chunk-Text (`line_start`/`line_end`), die Zitationen und MCP verwenden. Bei textbasierten Quellen zusätzlich die 1-basierte Originalzeile der Datei (`source_line_start`/`source_line_end`); bei PDFs ist der Seitenbereich (`page_from`/`page_to`) prüfbar. |
-| **Serve** | Langlebiger Web-/MCP-Prozess (`--kb.mode=serve`). |
-| **Batch** | Einmaliger Nicht-Web-Prozess für Ingestion, Rebuild, Backup oder Evaluation. |
-| **Zitation** | `[doc_id:Lx-Ly]`, auflösbar über `kb_get_document` und `/document/{docId}#Lx-Ly`. |
+| **Document** | A logical page or a manual (`document`). |
+| **Section** | A heading node (`section`), e.g. "SQL Reference > LOCK TABLE". |
+| **Chunk** | Search unit (`chunk`), 1..n per section. |
+| **Line** | Normalized line in the chunk text (`line_start`/`line_end`) that citations and MCP use. For text-based sources additionally the 1-based original line of the file (`source_line_start`/`source_line_end`); for PDFs the page range (`page_from`/`page_to`) is verifiable. |
+| **Serve** | Long-running web/MCP process (`--kb.mode=serve`). |
+| **Batch** | One-off non-web process for ingestion, rebuild, backup or evaluation. |
+| **Citation** | `[doc_id:Lx-Ly]`, resolvable via `kb_get_document` and `/document/{docId}#Lx-Ly`. |
 
-## Aktueller Stand
+## Current state
 
-- Ingestion: Git, HTML/PDF-Verzeichnisse, Confluence Data Center/Server, IBM Docs,
-  IBM-PDF-Handbücher (`ibm-hlasm` mit `product: hlasm`, MVS-Assembler-Services als
-  `product: zos`/3.2), PUBLIC_WEB (Sitemap) und Home Assistant.
-- Persistenz: Derby ist Default (Schema 8); H2 2.3.232 ist optional über `KB_DB_URL`,
-  ohne automatische Derby→H2-Migration.
-- Suche: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, Heading-Vektor-Rerank,
-  Produktanker; Cross-Encoder standardmäßig nur für `spring-batch` aktiv; für IBM aus.
-- MCP: fünf Lese-Tools plus guarded `kb_ingest`; Laufzeit-Ingestion im `serve`-JVM,
-  standardmäßig deaktiviert.
-- UI: Website mit Dashboard als Landeseite, Status, Suche und Dokumentleser;
-  gemeinsame responsive Shell mit lokalem CSS/JS, Light/Dark-Theme und mobiler Navigation.
-  Bei textbasierten Originalen zusätzlich der Quelltext-Viewer
-  (`/document/{id}/source?line=N`, `#L<n>`, `/source/raw`) und beim Ingest erfasste Bilder
-  über `/document/{id}/asset?path=…`.
-  Bei `kb.admin.enabled=true` zusätzlich `/admin` mit Login für Ingestion, Rebuild,
-  Backup, Eval, Quellen und Preflight.
-- Betrieb: Docker-Image (non-root, `/data`, Healthcheck), Compose mit Derby-Default, H2 optional,
-  Gitea-Actions für Test/Build/Registry-Push.
-- Qualität: Baseline und Messwerte stehen in [SEARCH.md](SEARCH.md).
-- Tests: aktueller Stand in `target/surefire-reports`; die Zahl im README ist maßgeblich.
+- Ingestion: Git, HTML/PDF directories, Confluence Data Center/Server, IBM Docs,
+  IBM PDF manuals (`ibm-hlasm` with `product: hlasm`, MVS assembler services as
+  `product: zos`/3.2), PUBLIC_WEB (sitemap) and Home Assistant.
+- Persistence: Derby is the default (schema 8); H2 2.3.232 is optional via `KB_DB_URL`,
+  without automatic Derby→H2 migration.
+- Search: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, heading-vector rerank,
+  product anchors; cross-encoder active by default only for `spring-batch`; off for IBM.
+- MCP: six read-only tools plus guarded `kb_ingest`/`kb_ingest_status`; runtime ingestion
+  in the `serve` JVM, disabled by default.
+- UI: website with dashboard as landing page, status, search and document reader;
+  shared responsive shell with local CSS/JS, light/dark theme and mobile navigation.
+  For text-based originals additionally the source viewer
+  (`/document/{id}/source?line=N`, `#L<n>`, `/source/raw`) and images captured at ingest
+  via `/document/{id}/asset?path=…`.
+  With `kb.admin.enabled=true` additionally `/admin` with login for ingestion, rebuild,
+  backup, eval, sources and preflight.
+- Operations: Docker image (non-root, `/data`, healthcheck), Compose with Derby default, H2 optional,
+  GitHub Actions for test and build.
+- Quality: baseline and measurements are in [SEARCH.md](SEARCH.md).
+- Tests: current count in `target/surefire-reports`; the number in the README is authoritative.
 
-## Dokumentation pflegen
+## Maintaining the documentation
 
-Regeln, Front-Matter, Naming und Lifecycle stehen in [AGENTS.md](../AGENTS.md#dokumentation).
-Prüfen mit `scripts/check-docs.sh`.
+Rules, front matter, naming and lifecycle are explained in [AGENTS.md](../AGENTS.md#documentation).
+Verify with `scripts/check-docs.sh`.

@@ -16,6 +16,29 @@
     <version>0.1.0-SNAPSHOT</version>
     <name>kb</name>
     <description>Local knowledge base: Spring Batch ingestion, Derby, Lucene and MCP</description>
+    <url>https://github.com/dkruempe/rag-mcp</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>dkruempe</id>
+            <name>Dominik Krümpelmann</name>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/dkruempe/rag-mcp.git</connection>
+        <developerConnection>scm:git:git@github.com:dkruempe/rag-mcp.git</developerConnection>
+        <url>https://github.com/dkruempe/rag-mcp</url>
+        <tag>HEAD</tag>
+    </scm>
 
     <properties>
         <java.version>21</java.version>

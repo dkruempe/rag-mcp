@@ -1,36 +1,36 @@
 ---
 status: active
-updated: 2026-11-10
+updated: 2026-12-01
 supersedes: []
 ---
 
-# Entwicklung
+# Development
 
-**Bezug:** [Dokumentations-Hub](README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md](../PLAN.md)
+**See also:** [Documentation hub](README.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md](../PLAN.md)
 
-## Build und Tests
+## Build and tests
 
 ```bash
-mvn package                 # kompiliert und baut target/kb.jar
-mvn test                    # kompletter Testlauf (1 opt-in PDF-Audit wird normal übersprungen)
-scripts/pdf-footer-audit.sh # opt-in Audit über echte IBM-PDFs (data/ibm)
+mvn package                 # compiles and builds target/kb.jar
+mvn test                    # full test run (1 opt-in PDF audit is normally skipped)
+scripts/pdf-footer-audit.sh # opt-in audit over real IBM PDFs (data/ibm)
 mvn -Dtest=LuceneSearchIndexTest test
-mvn -Dtest='Admin*Test,AdminIngestToolTest' test  # fokussierte Admin-UI/Job-Tests
+mvn -Dtest='Admin*Test,AdminIngestToolTest' test  # focused admin UI/job tests
 ```
 
-Voraussetzungen: JDK 21, Maven 3.9+. Die Tests laufen mit In-Memory-Derby sowie
-H2-Schema-/Bootstrap-/Store-Tests und benötigen keinen laufenden Server. Modell-Smoke-Tests
-werden übersprungen, wenn die ONNX-Dateien fehlen.
+Requirements: JDK 21, Maven 3.9+. The tests run with in-memory Derby plus H2
+schema/bootstrap/store tests and need no running server. Model smoke tests
+are skipped when the ONNX files are missing.
 
 ```bash
-# Einzelnen Modus lokal starten
+# start a single mode locally
 java -jar target/kb.jar --kb.mode=init --kb.home=/tmp/kb-dev
 java -jar target/kb.jar --kb.home=/tmp/kb-dev --spring.config.additional-location=file:/tmp/kb-dev/application.yml
 ```
 
-## H2 lokal testen
+## Testing H2 locally
 
-Derby bleibt Default. H2 läuft über dieselbe Anwendung, braucht aber ein frisches Home:
+Derby stays the default. H2 runs through the same application but needs a fresh home:
 
 ```bash
 java -jar target/kb.jar --kb.mode=init --kb.home=/tmp/kb-h2
@@ -41,169 +41,166 @@ KB_DB_URL='jdbc:h2:file:/tmp/kb-h2/h2/kb;AUTO_SERVER=TRUE' \
   java -jar target/kb.jar --kb.home=/tmp/kb-h2 --kb.mode=status
 ```
 
-`DatabaseBootstrap` erkennt das Produkt und wählt `schema-h2.sql` für Spring Batch; das
-Anwendungsschema `schema.sql` ist geteilt. `KbRuntime` setzt Derby-Properties nur bei
-Derby-URLs, `BackupService` nutzt H2 `BACKUP TO`. Keine Datenmigration Derby→H2, keine
-H2-Zugangsdaten (Benutzer/Passwort leer), kein H2-Restore-Drill. Tests:
-`DatabaseBootstrapTest`, Store-/Batch-Smoke-Tests auf H2. Details:
+`DatabaseBootstrap` detects the product and picks `schema-h2.sql` for Spring Batch; the
+application schema `schema.sql` is shared. `KbRuntime` sets Derby properties only for
+Derby URLs, `BackupService` uses H2 `BACKUP TO`. No Derby→H2 data migration, no
+H2 credentials (empty user/password), no H2 restore drill. Tests:
+`DatabaseBootstrapTest`, store/batch smoke tests on H2. Details:
 [H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md).
 
-## Docker und Gitea
+## Docker and GitHub Actions
 
 ```bash
 docker build -t kb:local .
-KB_ADMIN_PASSWORD=test docker compose config   # Syntax/Environment prüfen
+KB_ADMIN_PASSWORD=test docker compose config   # check syntax/environment
 docker compose up -d --build
 docker compose ps
 docker compose logs -f kb
-docker compose down            # Volume kb-data bleibt
+docker compose down            # the kb-data volume stays
 ```
 
-`docker compose up` braucht zusätzlich `KB_ADMIN_PASSWORD` (Compose-`:?`).
+`docker compose up` additionally needs `KB_ADMIN_PASSWORD` (compose `:?`).
 
-Der Build ist zweistufig (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`),
-läuft als UID/GID `10001`, nutzt `/data` und Port 8080 mit Healthcheck. Compose setzt Derby
-als Default, `KB_ADMIN_ENABLED=true` und bindet den Host-Port auf Loopback. H2 ist optional. Ein Container
-pro Volume, weil Lucene genau einen Schreiber hat. Der lokale Build konnte in dieser
-Umgebung mangels `docker.sock`-Berechtigung nicht ausgeführt werden; Compose-Konfiguration
-und Entrypoint-Syntax wurden validiert. Gitea-Workflow:
-`.gitea/workflows/build-and-push.yml` (`mvn test` → Package → Docker-Build; Login/Push nur
-mit dem Workflow-`REGISTRY` und den Repository-Variablen `REG_USER`/`REG_PASS`). Details:
-[DOCKER.md](DOCKER.md).
+The build is two-stage (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`),
+runs as UID/GID `10001`, uses `/data` and port 8080 with a healthcheck. Compose sets Derby
+as default, `KB_ADMIN_ENABLED=true` and binds the host port to loopback. H2 is optional. One
+container per volume, because Lucene has exactly one writer. The local build could not run
+in this environment because of missing `docker.sock` permissions; the compose configuration
+and the entrypoint syntax were validated. The GitHub Actions workflow in
+`.github/workflows/ci.yml` runs the docs check, `mvn test` and `mvn package -DskipTests`, and
+uploads `target/kb.jar` as an artifact. It builds no image and performs no registry login or
+push. Details: [DOCKER.md](DOCKER.md).
 
-## Projektstruktur
+## Project structure
 
 ```
-src/main/java/org/example/kb/
-├── KbApplication.java      Web-Start und Pre-Spring-Modi
-├── config/                 Properties, Runtime (Derby-Properties nur bei Derby), Schema, ModeRunner, Health
+src/main/java/io/github/dkruempe/kb/
+├── KbApplication.java      Web start and pre-Spring modes
+├── config/                 Properties, Runtime (Derby properties only with Derby), Schema, ModeRunner, Health
 ├── domain/                 Records/Enums, domain/norm
-├── store/                  Repository-Ports + JDBC-Adapter (Derby/H2)
+├── store/                  Repository ports + JDBC adapters (Derby/H2)
 ├── index/                  Lucene, QueryFactory, RRF, MMR, Rerank, Catch-up
-├── embed/                  ONNX-e5, Tokenizer, Embedding-Cache
-├── rerank/                 optionaler Cross-Encoder (Default: nur spring-batch)
+├── embed/                  ONNX-e5, Tokenizer, embedding cache
+├── rerank/                 optional cross-encoder (default: spring-batch only)
 ├── ingest/
 │   ├── connector/          Git, IBM Docs, Confluence, PDF/HTML
 │   ├── fetch/              BlobStore
 │   ├── parse/              PDF, PdfLayoutExtractor (HEADING/PROSE/CODE/TABLE/LIST/CAPTION),
 │   │                       HTML, AsciiDoc, Markdown, Confluence
-│   ├── chunk/              StructureAwareChunker (inkl. IBM-Boilerplate-Filter), HeadingPaths
-│   ├── present/            AsciiDoc-/PDF-Chunk-Präsentation, SourceAssetService
-│   ├── preflight/          read-only Preflight/Preview
+│   ├── chunk/              StructureAwareChunker (incl. IBM boilerplate filter), HeadingPaths
+│   ├── present/            AsciiDoc/PDF chunk presentation, SourceAssetService
+│   ├── preflight/          read-only preflight/preview
 │   └── batch/              Steps, Reader/Processor/Writer, Digest
 ├── search/                 SearchService, QueryExpander, DocumentService, Stats
-├── eval/                   Golden-Set, Matcher, Metriken, Report
-├── mcp/                    Tool-Katalog, HTTP/stdio, Token, Admin-Ingest
-├── admin/                  Admin-UI, AdminJobService, Security, Quellen/Backup/Eval-Seiten
-├── progress/               IngestProgressTracker, optionaler Batch-Progress-Server
-├── web/                    PageChrome, read-only Dashboard/Status/Suche/Dokument,
+├── eval/                   Gold set, matcher, metrics, report
+├── mcp/                    Tool catalog, HTTP/stdio, token, admin ingest
+├── admin/                  Admin UI, AdminJobService, Security, source/backup/eval pages
+├── progress/               IngestProgressTracker, optional batch progress server
+├── web/                    PageChrome, read-only dashboard/status/search/document,
 │                           DocumentSourceController/-Renderer, DocumentAssetController
-├── ops/                    Backup, Metriken, Ingest-Listener
+├── ops/                    Backup, metrics, ingest listeners
 └── util/                   Hashes, UrlRedaction
 ```
 
-Die Website liegt unter `src/main/resources/static/assets/` (`app.css`, `app.js`); beides ist
-lokal, ohne CDN und ohne npm-Build. `app.js` ist progressive Enhancement (Theme, mobile
-Navigation, Copy-Buttons, Fortschritts-Polling), die Seiten funktionieren auch ohne JavaScript.
+The website lives under `src/main/resources/static/assets/` (`app.css`, `app.js`); both are
+local, without CDN and without an npm build. `app.js` is progressive enhancement (theme,
+mobile navigation, copy buttons, progress polling), the pages also work without JavaScript.
 
-## Wo ändere ich was?
+## Where do I change what?
 
-| Aufgabe | Ort |
+| Task | Where |
 |---|---|
-| Neuer Connector | `ingest/connector/`, `SourceKind`, `ConnectorRegistry` |
-| HTTP-Helfer (Body-Limit, `Retry-After`, Origin-Vergleich) | `ingest/connector/HttpSupport` |
-| Anzeige/Redaktion von URLs und Remotes | `util/UrlRedaction` (`safe`) |
-| Neuer Parser | `ingest/parse/` (automatische Registrierung als `DocumentParser`-Bean) |
-| Chunking/Heading-Logik | `ingest/chunk/StructureAwareChunker`, `HeadingPaths`; IBM-Boilerplate über `kb.ingest.drop-boilerplate` |
-| PDF-Layout | `ingest/parse/PdfLayoutExtractor`, `PdfBlock`, `PdfBlockKind`; Default `kb.ingest.pdf-layout=true` |
-| Neues Suchsignal | `index/LuceneQueryFactory`, `LuceneSearchIndex`, `KbProperties.Search` |
-| Embedding/Modell | `embed/OnnxEmbeddingModel`, `EmbeddingService` |
+| New connector | `ingest/connector/`, `SourceKind`, `ConnectorRegistry` |
+| HTTP helper (body limit, `Retry-After`, origin comparison) | `ingest/connector/HttpSupport` |
+| Display/redaction of URLs and remotes | `util/UrlRedaction` (`safe`) |
+| New parser | `ingest/parse/` (automatic registration as a `DocumentParser` bean) |
+| Chunking/heading logic | `ingest/chunk/StructureAwareChunker`, `HeadingPaths`; IBM boilerplate via `kb.ingest.drop-boilerplate` |
+| PDF layout | `ingest/parse/PdfLayoutExtractor`, `PdfBlock`, `PdfBlockKind`; default `kb.ingest.pdf-layout=true` |
+| New search signal | `index/LuceneQueryFactory`, `LuceneSearchIndex`, `KbProperties.Search` |
+| Embedding/model | `embed/OnnxEmbeddingModel`, `EmbeddingService` |
 | Rerank | `rerank/`, `KbProperties.Rerank`, `SearchService` |
-| MCP-Tool | `mcp/KbToolCatalog`, ggf. `McpHttpConfiguration` |
-| UI-Seite | `web/`, `PageChrome`, `src/main/resources/static/assets/app.css`, `app.js` |
-| Admin-UI/Jobs | `admin/AdminJobService`, `AdminPageController`, `AdminSecurityConfiguration`, `admin_job` |
-| Ingest-Fortschritt/ETA | `progress/IngestProgressTracker`, `progress/BatchProgressServer`, `ops/IngestProgressListener`, `DashboardPageRenderer` |
-| Modus/CLI | `config/ModeRunner`, `config/KbRuntime`, `KbApplication` |
+| MCP tool | `mcp/KbToolCatalog`, if needed `McpHttpConfiguration` |
+| UI page | `web/`, `PageChrome`, `src/main/resources/static/assets/app.css`, `app.js` |
+| Admin UI/jobs | `admin/AdminJobService`, `AdminPageController`, `AdminSecurityConfiguration`, `admin_job` |
+| Ingest progress/ETA | `progress/IngestProgressTracker`, `progress/BatchProgressServer`, `ops/IngestProgressListener`, `DashboardPageRenderer` |
+| Mode/CLI | `config/ModeRunner`, `config/KbRuntime`, `KbApplication` |
 | Schema | `resources/db/schema.sql`, `DatabaseBootstrap` |
-| DB-Backend | `config/DatabaseBootstrap` (Produkt/Schema), `KbRuntime` (nur Derby-Properties), `ops/BackupService` (Derby/H2) |
-| Chunk-Seitenbereiche | `ChunkDraft`, `ChunkRecord`, `StructureAwareChunker`, `DocumentIngestWriter`, `JdbcChunkRepository`, `LuceneFields`, `SearchHit` |
-| Quellzeilen/Präsentation/Assets | `AsciiDocParser`, `StructureAwareChunker`, `DocumentIngestProcessor`, `ingest/present/AsciiDocPresentationRenderer`, `PdfChunkPresentationRenderer`, `present/ChunkBodyRenderer`, `SourceAssetService`, `document_asset`, `DocumentSourceController` (`/document/{id}/source`, `/document/{id}/source/raw`), `DocumentAssetController` (`/document/{id}/asset`) |
-| Glossar | `resources/db/seed-term-alias.sql`, `QueryExpander` |
+| DB backend | `config/DatabaseBootstrap` (product/schema), `KbRuntime` (Derby properties only), `ops/BackupService` (Derby/H2) |
+| Chunk page ranges | `ChunkDraft`, `ChunkRecord`, `StructureAwareChunker`, `DocumentIngestWriter`, `JdbcChunkRepository`, `LuceneFields`, `SearchHit` |
+| Source lines/presentation/assets | `AsciiDocParser`, `StructureAwareChunker`, `DocumentIngestProcessor`, `ingest/present/AsciiDocPresentationRenderer`, `PdfChunkPresentationRenderer`, `present/ChunkBodyRenderer`, `SourceAssetService`, `document_asset`, `DocumentSourceController` (`/document/{id}/source`, `/document/{id}/source/raw`), `DocumentAssetController` (`/document/{id}/asset`) |
+| Glossary | `resources/db/seed-term-alias.sql`, `QueryExpander` |
 
 ## Schema-Migration
 
-`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` steht auf **8**. Die Migration ist additiv: Bei
-jedem Start laufen idempotente `ensure*`-Schritte, die fehlende Tabellen und Spalten
-ergänzen — `skipped_item`, `admin_job`, die `query_log`-Answerability-Spalten,
-`chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` inklusive
-`description` für Diagrammtexte und `metric_snapshot`. Danach zeichnet `schema_version`
-**8** auf. Datenbanken ohne Versionstabelle und ältere Versionen erhalten zusätzlich den
-Legacy-Backfill für `chunk.page_from`/`page_to` aus `section.page_from/page_to`. Ein zweiter
-Start ändert nichts; Fail-fast nur, wenn die gespeicherte Version **neuer** als das Binary
-ist.
+`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` is set to **8**. The migration is additive: on
+every start idempotent `ensure*` steps run that add missing tables and columns —
+`skipped_item`, `admin_job`, the `query_log` answerability columns,
+`chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` including
+`description` for diagram texts and `metric_snapshot`. Afterwards `schema_version` records
+**8**. Databases without a version table and older versions additionally get the
+legacy backfill for `chunk.page_from`/`page_to` from `section.page_from/page_to`. A second
+start changes nothing; fail-fast only when the stored version is **newer** than the binary.
 
-Kein Chunk-Hash-Change, kein Re-Embedding. Nach der Migration `--kb.mode=rebuild-index`,
-damit die Lucene-StoredFields die Seiten enthalten. Die neuen Quellzeilen, Präsentationen
-und Assets entstehen jedoch erst beim Parsen: Für bestehende Dokumente ist zusätzlich
-`--kb.full-rescan=true` nötig; `rebuild-index` allein re-parst nicht. Tests:
-`DatabaseBootstrapTest`
-(frische DB, Backfill, doppelte Migration), `JdbcChunkRepositoryTest`,
+No chunk hash change, no re-embedding. After the migration run `--kb.mode=rebuild-index`
+so that the Lucene stored fields contain the pages. The new source lines, presentations
+and assets, however, are only created during parsing: for existing documents
+`--kb.full-rescan=true` is additionally required; `rebuild-index` alone does not re-parse.
+Tests: `DatabaseBootstrapTest`
+(fresh DB, backfill, repeated migration), `JdbcChunkRepositoryTest`,
 `LuceneSearchIndexTest`, `KbToolCatalogContractTest`.
 
-## Neue Quelle anbinden
+## Connecting a new source
 
-1. **Kind und Connector.** `SourceKind` erweitern, `SourceConnector` implementieren
-   (`kind`, `discover`, `fetch`); optional den bedingten
-   `fetch(source, candidate, previous)` für HTTP-Validatoren überschreiben. Als
-   Spring-Bean registrieren; `ConnectorRegistry` findet ihn automatisch.
-2. **Konfiguration.** Neue Felder in `SourceConfig` (JSON in `configJson`) ergänzen und im
-   kompakten Konstruktor defaulten. Mehrfach-Globs als `includeGlobs`/`excludeGlobs`
-   (Listen) vorsehen, die Singular-Felder als Fallback.
-3. **MIME und Parser.** Im Connector die Endung auf einen MIME-Typ abbilden und nicht
-   unterstützte Endungen überspringen; den passenden `DocumentParser` implementieren oder
-   erweitern. Parser werden automatisch als `DocumentParser`-Beans registriert;
-   `ParserRegistry` nicht bearbeiten.
-4. **Discovery-Semantik.** `Discovery.complete(candidates)` nur bei vollständiger
-   Discovery; sonst `Discovery.partial(candidates, allExternalIds)`. Der ID-Sweep läuft,
-   sobald `allExternalIds` vorhanden ist — genau so propagieren partielle und
-   inkrementelle Läufe Löschungen. Übersprungen wird er nur, wenn die Discovery
-   unvollständig ist **und** keine ID-Menge vorliegt (Log: „partial discovery without id
-   sweep"). `allExternalIds` muss dieselben Filter (z. B. Globs) durchlaufen wie die
-   Kandidaten. Ein `nextCursor` existiert nicht.
-5. **Tests.** Fixture-Verzeichnis oder lokalen HTTP-Server
-   (`com.sun.net.httpserver.HttpServer`) verwenden; kein Netz in Unit-Tests.
-6. **Trockenlauf.** `--kb.mode=preflight --kb.source=<name>` prüft Discovery, Fetch, Parse
-   und Chunk ohne DB-/Blob-/Lucene-Schreibzugriff; `--kb.mode=preview` zeigt Heading und
-   Textanfang.
-7. **Beispiel und Doku.** Beispiel-YAML unter `examples/` anlegen, wenn möglich von
-   `ExampleSourcesTest` binden lassen, und [SOURCES.md](SOURCES.md) ergänzen.
-8. **Scope und Eval (optional).** Produktfilter/`ProductScope`-Muster ergänzen,
-   `questions-<quelle>.yaml` in `src/main/resources/eval/` **und**
-   `src/test/resources/eval/` ablegen; `AdminEvalService` erst nach validierten
-   `external_id`s erweitern.
-9. **Full-Rescan.** Parser-/Chunker-Änderungen ändern Chunk-Text und -Hashes: bestehende
-   Quellen brauchen `--kb.full-rescan=true`; `rebuild-index` parst nicht neu.
+1. **Kind and connector.** Extend `SourceKind`, implement `SourceConnector`
+   (`kind`, `discover`, `fetch`); optionally override the conditional
+   `fetch(source, candidate, previous)` for HTTP validators. Register it as a
+   Spring bean; `ConnectorRegistry` finds it automatically.
+2. **Configuration.** Add new fields to `SourceConfig` (JSON in `configJson`) and default
+   them in the compact constructor. Provide multiple globs as
+   `includeGlobs`/`excludeGlobs` (lists), the singular fields as fallback.
+3. **MIME and parser.** In the connector map the extension to a MIME type and skip
+   unsupported extensions; implement or extend the matching `DocumentParser`. Parsers are
+   registered automatically as `DocumentParser` beans; do not edit `ParserRegistry`.
+4. **Discovery semantics.** Call `Discovery.complete(candidates)` only on complete
+   discovery; otherwise `Discovery.partial(candidates, allExternalIds)`. The ID sweep runs
+   as soon as `allExternalIds` is present — exactly how partial and incremental runs
+   propagate deletions. It is skipped only when discovery is incomplete **and** no ID set
+   exists (log: "partial discovery without id sweep"). `allExternalIds` must pass the same
+   filters (e.g. globs) as the candidates. There is no `nextCursor`.
+5. **Tests.** Use a fixture directory or a local HTTP server
+   (`com.sun.net.httpserver.HttpServer`); no network in unit tests.
+6. **Dry run.** `--kb.mode=preflight --kb.source=<name>` checks discovery, fetch, parse
+   and chunk without DB/blob/Lucene write access; `--kb.mode=preview` shows heading and
+   text start.
+7. **Example and docs.** Add an example YAML under `examples/`, let
+   `ExampleSourcesTest` bind it where possible, and extend [SOURCES.md](SOURCES.md).
+8. **Scope and eval (optional).** Add product filter/`ProductScope` patterns, store
+   `questions-<source>.yaml` in `src/main/resources/eval/` **and**
+   `src/test/resources/eval/`; extend `AdminEvalService` only after validated
+   `external_id`s.
+9. **Full rescan.** Parser/chunker changes change chunk text and hashes: existing
+   sources need `--kb.full-rescan=true`; `rebuild-index` does not re-parse.
 
-Geteilte HTTP-Helfer (Body-Limit, `Retry-After`, Origin-Vergleich, URL-Redaktion) gehören
-in `ingest/connector/HttpSupport` statt in den einzelnen Connector. Öffentliche Ausgaben
-zeigen URLs nur über `UrlRedaction.safe` (Dashboard, `kb_list_sources`/`kb_stats`); im
-Admin-Formular bleibt der vollständige Wert erhalten.
+Shared HTTP helpers (body limit, `Retry-After`, origin comparison, URL redaction) belong
+in `ingest/connector/HttpSupport` rather than in the individual connector. Public output
+shows URLs only through `UrlRedaction.safe` (dashboard, `kb_list_sources`/`kb_stats`); in
+the admin form the full value is preserved.
 
-## Parser hinzufügen
+## Adding a parser
 
-1. `DocumentParser` implementieren (`supports`, `parse`) und als `@Component` registrieren;
-   die automatische Bean-Erkennung wählt den ersten passenden Parser.
-2. `NormDoc`/`NormSection`/`NormBlock` liefern; Code-Blöcke nicht zerschneiden.
-3. Tests mit einer kleinen Fixture; bei PDFs `PdfOutlineParserTest` als Vorbild.
-4. Layout-Blöcke laufen über `PdfLayoutExtractor` und `kb.ingest.pdf-layout` (Default
-   `true`); der Multi-Heading-Split (`NormBlock.Heading`) ist die erfolgreiche Phase-2-
-   Variante. Der frühere Single-Heading-Split war flach. Analyse:
+1. Implement `DocumentParser` (`supports`, `parse`) and register it as a `@Component`;
+   automatic bean detection picks the first matching parser.
+2. Return `NormDoc`/`NormSection`/`NormBlock`; do not cut code blocks.
+3. Tests with a small fixture; for PDFs, use `PdfOutlineParserTest` as a model.
+4. Layout blocks run through `PdfLayoutExtractor` and `kb.ingest.pdf-layout` (default
+   `true`); the multi-heading split (`NormBlock.Heading`) is the successful phase-2
+   variant. The earlier single-heading split was flat. Analysis:
    [PDF-QUALITY.md](PDF-QUALITY.md).
 
 ## Chunking-Eval
 
-Das 29-Fragen-Regressionsset prüft Tabellen, Code, Fehler, mehrseitige Abschnitte, Syntax
-und Headings. Es läuft gegen den Live-Index:
+The 29-question regression set covers tables, code, errors, multi-page sections, syntax
+and headings. It runs against the live index:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -214,9 +211,9 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.diagnostics=true
 ```
 
-### Kompletter Reload + Eval
+### Full reload + eval
 
-Nach Parser-, Chunker- oder Korpus-Änderungen:
+After parser, chunker or corpus changes:
 
 ```bash
 mvn package
@@ -224,202 +221,206 @@ scripts/reload-and-eval.sh
 scripts/eval-summary.sh
 ```
 
-Das Skript lädt die IBM-PDFs, startet einen Full Rescan mit reduzierter
-Embedding-Parallelität, prüft `doctor`, und legt IBM-, Spring-, Spring-Batch-,
-Chunking- und de-freeform-Reports unter `data/eval/reload-<UTC>/` ab. Es verweigert
-den Lauf, wenn noch ein `kb`-Prozess auf dem Home läuft. Die Auswertung bleibt lokal
-(`data/` ist gitignored); stabile Kennzahlen werden in
-[SEARCH.md](SEARCH.md) nachgetragen.
+The script loads the IBM PDFs, starts a full rescan with reduced
+embedding parallelism, checks `doctor`, and stores IBM, Spring, Spring Batch,
+chunking and de-freeform reports under `data/eval/reload-<UTC>/`. It refuses
+the run while a `kb` process is still running on the home. The evaluation stays local
+(`data/` is gitignored); stable metrics are recorded in
+[SEARCH.md](SEARCH.md).
 
 ### Release-Gate
 
-Ranking-Regressionen sollen vor dem Release auffallen, nicht nach dem nächsten
-Korpus-Update. Das Gate läuft auf dem Host gegen den echten Index; im CI gibt es
-weder Index noch `data/`, deshalb bleibt der Gitea-Workflow bei `mvn test`.
+Ranking regressions should show up before the release, not after the next
+corpus update. The gate runs on the host against the real index; CI has
+neither an index nor `data/`, so the GitHub Actions workflow stays at `mvn test`.
 
 ```bash
-# einmalig: eine geprüfte Messung als Baseline ablegen
+# once: store a reviewed measurement as the baseline
 cp -a data/eval/reload-<UTC> data/eval/baseline
 
-# vor dem Release
+# before a release
 scripts/reload-and-eval.sh
 scripts/eval-gate.sh data/eval/reload-<UTC> data/eval/baseline
 
-# oder beides zusammen, inklusive Unit-Tests:
+# or both together, including unit tests:
 KB_RELEASE_EVAL=1 scripts/release-check.sh
 
-# Tabellen-Retrieval (blind/natural/fresh12), Pin + 80-%-Schwelle:
+# table retrieval (blind/natural/fresh12), pin + 80 % threshold:
 scripts/table-gate.sh --set=blind --accept --report=<run>/eval-report.json
 scripts/table-gate.sh --set=natural --accept --report=<run>/eval-report.json
 scripts/table-gate-selftest.sh
 ```
 
-`release-check.sh` führt immer `mvn test` aus. Mit `KB_RELEASE_EVAL=1` prüft es
-zusätzlich, dass kein `serve`-Prozess den Index hält, startet
-`reload-and-eval.sh`, nimmt den neuesten `reload-*`-Report und vergleicht ihn mit
-`KB_EVAL_BASELINE` (Default `data/eval/baseline`).
+`release-check.sh` always runs `mvn test`. With `KB_RELEASE_EVAL=1` it additionally
+checks that no `serve` process holds the index, starts
+`reload-and-eval.sh`, takes the newest `reload-*` report and compares it with
+`KB_EVAL_BASELINE` (default `data/eval/baseline`).
 
-`eval-gate.sh` ordnet die Reports über den Basename von `evalFile` zu und vergleicht
-je Set `recallAtK` und `mrrAtK`. Jeder neue Report trägt zusätzlich einen
-`corpus`-Fingerprint (Dokumente, Chunks, Sections, Index-Generation, Watermark, Schema,
-Modelle, optional Commit/Version); weicht er ab, verweigert das Gate den Vergleich mit
-Exit 2. `--allow-corpus-drift` erzwingt ihn bewusst. Eine Regression ist Baseline minus
-neu größer als die Schwelle; Default sind 0,02 für beide, überschreibbar über
-`KB_EVAL_MAX_MRR_DROP` und `KB_EVAL_MAX_RECALL_DROP`. Ausgabe ist eine Tabelle mit
-Set, Recall alt/neu/Delta, MRR alt/neu/Delta und Status. Exit 0 = grün, 1 =
-Regression, 2 = fehlender/kaputter Report oder Corpus-Drift. Das Skript liest nur; es
-schreibt weder in den Lauf noch in die Baseline. Ohne zweites Argument gilt
-`$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` prüft die Exit-Fälle
-(inkl. Drift und `--allow-corpus-drift`) mit synthetischen Reports unter `/tmp/opencode`.
+`eval-gate.sh` maps the reports via the basename of `evalFile` and compares
+`recallAtK` and `mrrAtK` per set. Every new report additionally carries a
+`corpus` fingerprint (documents, chunks, sections, index generation, watermark, schema,
+models, optionally commit/version); if it differs, the gate refuses the comparison with
+exit 2. `--allow-corpus-drift` forces it deliberately. A regression is baseline minus
+new greater than the threshold; the default is 0,02 for both, overridable via
+`KB_EVAL_MAX_MRR_DROP` and `KB_EVAL_MAX_RECALL_DROP`. Output is a table with
+set, recall old/new/delta, MRR old/new/delta and status. Exit 0 = green, 1 =
+regression, 2 = missing/broken report or corpus drift. The script only reads; it
+writes neither into the run nor into the baseline. Without a second argument it uses
+`$KB_HOME/eval/baseline`. `scripts/eval-gate-selftest.sh` checks the exit cases
+(including drift and `--allow-corpus-drift`) with synthetic reports in a temporary directory.
 
-Ein Lauf mit `--kb.eval.negatives=...` schreibt neben `answerability-audit.md` eine
-maschinenlesbare `answerability.json` (FPR/TPR der konfigurierten Regel plus die
-gepaarten Zeilen `v1`, `v2`, `mixed`, `strict`, `calibrated`).
+A run with `--kb.eval.negatives=...` writes, next to `answerability-audit.md`, a
+machine-readable `answerability.json` (FPR/TPR of the configured rule plus the
+paired rows `v1`, `v2`, `mixed`, `strict`, `calibrated`).
 
 ```bash
 scripts/answerability-gate.sh data/eval/reload-<UTC> data/eval/baseline
 ```
 
-`answerability-gate.sh` prüft absolut **FPR ≤ 10 %** und **TPR ≥ 90 %**
-(`KB_ANSWERABILITY_MAX_FPR`, `KB_ANSWERABILITY_MIN_TPR`) auf der Zeile
-`--rule=<name>` (Default `strict`). Mit Baseline wird zusätzlich der
-Corpus-Fingerprint aus `eval-report.json` verglichen; Drift und fehlende/kaputte
-Artefakte enden mit Exit 2, `--allow-corpus-drift` erzwingt den Vergleich.
-`scripts/answerability-gate-selftest.sh` deckt die Exit-Fälle ab.
+`answerability-gate.sh` checks absolute **FPR ≤ 10 %** and **TPR ≥ 90 %**
+(`KB_ANSWERABILITY_MAX_FPR`, `KB_ANSWERABILITY_MIN_TPR`) on the row
+`--rule=<name>` (default `strict`). With a baseline it additionally compares the
+corpus fingerprint from `eval-report.json`; drift and missing/broken
+artefacts end with exit 2, `--allow-corpus-drift` forces the comparison.
+`scripts/answerability-gate-selftest.sh` covers the exit cases.
 
-Phase-1-Baseline (Default-Index, 350-Token-Chunks, Boilerplate-Filter, e5-base):
-0,966 Recall / 0,834 MRR, p95 216 ms. Aktuell nach Multi-Page-Tables
-(2026-10-27): **1,000/0,881**, p95 186 ms. Nach Chunker-/Parser-Änderungen mit `--kb.full-rescan=true`
-ingestieren und den Index neu bauen, sonst misst der Lauf alte Chunks. Kategorien,
-Boilerplate-Filter, Layout-Extraktor und die PDF-Analyse:
-[SEARCH.md](SEARCH.md#chunking-und-parser-phase-12),
+Phase-1 baseline (default index, 350-token chunks, boilerplate filter, e5-base):
+0,966 recall / 0,834 MRR, p95 216 ms. Current after multi-page tables
+(2026-10-27): **1,000/0,881**, p95 186 ms. After chunker/parser changes, ingest with
+`--kb.full-rescan=true` and rebuild the index, otherwise the run measures old chunks.
+Categories, boilerplate filter, layout extractor and the PDF analysis:
+[SEARCH.md](SEARCH.md#chunking-and-parser-phase-12),
 [PLAN.md §7.6](../PLAN.md#76-chunking-und-parser-phase-1-2026-10-25),
 [PDF-QUALITY.md](PDF-QUALITY.md).
 
-### Phase-2-A/B (Db2-Subset und voller IBM-Lauf)
+### Phase 2 A/B (Db2 subset and full IBM run)
 
-Das Db2-Subset besteht aus den 10 `product: db2`-Fragen des Chunking-Sets
-(`/tmp/opencode/q-db2-chunking.yaml`) und wurde zuerst keyword gemessen. Nach jeder
-Ingest-Änderung: neu ingestieren, `rebuild-index`, dann eval.
+The Db2 subset consists of the 10 `product: db2-luw` questions of the chunking set
+(`src/test/resources/eval/questions-ibm-chunking.yaml`, selected by the per-question
+`product: db2-luw` field; `db2` is a query alias covering `db2-luw` and `db2-zos`;
+the extracted subset file is not in the repo) and was first measured as keyword.
+After every ingest change: re-ingest, `rebuild-index`, then eval.
 
 ```bash
-# Aktueller Pfad: Multi-Heading-Split (Default true)
+# current path: multi-heading split (default true)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch --kb.full-rescan=true --kb.ingest.pdf-layout=true
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 
-> **Rescan-Hinweis:** Große Läufe mit `--kb.embedding.threads=2
-> --kb.embedding.batch-size=8` fahren. `threads=4`/`batch-size=16` hat am
-> 2026-10-27 beim Db2-Rescan einen nativen `SIGSEGV` in `libonnxruntime.so`
-> ausgelöst; nach dem Crash hilft `--kb.mode=rebuild-index` (Doctor prüft
-> `derby_rev`/`max_document_rev`).
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm-chunking.yaml \
   --kb.eval.mode=hybrid --kb.eval.top-k=10 \
   --kb.eval.output-dir=data/eval/layout-all-chunking
 
-# Rollback: Single-Heading-Split war 0,911 → 0,910 (Db2, keyword)
+# rollback: single-heading split was 0,911 → 0,910 (Db2, keyword)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch --kb.full-rescan=true --kb.ingest.pdf-layout=false
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 
-# WP3: Budget 500 (verworfen)
+# WP3: budget 500 (rejected)
 KB_HOME=./data java -jar target/kb.jar \
   --spring.config.additional-location=file:examples/ibm-manuals.yml \
   --kb.mode=batch --kb.source=ibm-db2 --kb.full-rescan=true --kb.ingest.chunk-tokens=500
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rebuild-index
 ```
 
-Ergebnis: Single-Heading-Split 0,910 (Db2 keyword); **Multi-Heading-Split 0,966/0,925**
-(Chunking 29, hybrid); Budget 500 0,911 (Db2 keyword). Der Multi-Heading-Split ist Default,
-WP3 nicht. Danach mit `pdf-layout=true` und `chunk-tokens=350` neu ingestieren und
-`rebuild-index`.
+> **Rescan note:** run large jobs with `--kb.embedding.threads=2
+> --kb.embedding.batch-size=8`. `threads=4`/`batch-size=16` triggered a native
+> `SIGSEGV` in `libonnxruntime.so` during the Db2 rescan on 2026-10-27; after the
+> crash, `--kb.mode=rebuild-index` helps (the doctor checks
+> `derby_rev`/`max_document_rev`).
+
+Result: single-heading split 0,910 (Db2 keyword); **multi-heading split 0,966/0,925**
+(chunking 29, hybrid); budget 500 0,911 (Db2 keyword). The multi-heading split is the
+default, WP3 is not. Afterwards re-ingest with `pdf-layout=true` and `chunk-tokens=350` and
+run `rebuild-index`.
 
 ## Tests
 
-| Ebene | Beispiele |
+| Level | Examples |
 |---|---|
-| Unit | Chunker, Parser, Normalisierung, RRF, MMR, VectorCodec, QueryFactory, `AsciiDocPresentationRenderer`, `SourceAssetService` |
-| Store | In-Memory-Derby, CRUD, Upsert, `rev`-Monotonie; Schema-Migration inkl. Backfill (`DatabaseBootstrapTest`), `document_asset`/`description`, `metric_snapshot` |
-| H2 | Produkterkennung, geteiltes `schema.sql`, `schema-h2.sql` für Spring Batch, H2-Store-/Batch-Smoke, H2-`BACKUP TO` |
-| PDF-Layout | `PdfLayoutExtractorTest`: Kopfzeilen/Tabellen/Code/Listen aus Font- und Positionsdaten, Fixtures zur Laufzeit; `PdfOutlineParserTest` prüft Multi-Heading-Split (mehrere Starts pro Seite), Text vor dem ersten Heading und Fallback. |
-| Index | `LuceneSearchIndexTest`, Heading-Rerank, Fallbacks, Seitenfelder im Hit |
-| Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, Digest |
-| MCP | Tool-Handler, Contract-Tests (`pages` vorhanden/`null`), Citation-Auflösung |
-| Eval | Loader, Metriken, HitMatcher, Live-Eval; `questions-ibm-chunking.yaml` deckt die Kategorien table/code/error/multi-page/syntax/heading ab |
-| UI | MockMvc für Dashboard/Status/Suche/Dokument, Quelltext-Viewer (`DocumentSourceControllerTest`), Assets (`DocumentAssetControllerTest`), gemeinsame Shell (`PageChrome`), statische Assets, Routen, Escaping |
+| Unit | chunker, parser, normalisation, RRF, MMR, VectorCodec, QueryFactory, `AsciiDocPresentationRenderer`, `SourceAssetService` |
+| Store | in-memory Derby, CRUD, upsert, `rev` monotonicity; schema migration including backfill (`DatabaseBootstrapTest`), `document_asset`/`description`, `metric_snapshot` |
+| H2 | product detection, shared `schema.sql`, `schema-h2.sql` for Spring Batch, H2 store/batch smoke, H2 `BACKUP TO` |
+| PDF layout | `PdfLayoutExtractorTest`: headers/tables/code/lists from font and position data, fixtures at runtime; `PdfOutlineParserTest` checks the multi-heading split (several starts per page), text before the first heading and the fallback. |
+| Index | `LuceneSearchIndexTest`, heading rerank, fallbacks, page fields in the hit |
+| Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, digest |
+| MCP | tool handler, contract tests (`pages` present/`null`), citation resolution |
+| Eval | loader, metrics, hit matcher, live eval; `questions-ibm-chunking.yaml` covers the categories table/code/error/multi-page/syntax/heading |
+| UI | MockMvc for dashboard/status/search/document, source viewer (`DocumentSourceControllerTest`), assets (`DocumentAssetControllerTest`), shared shell (`PageChrome`), static assets, routes, escaping |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest` |
 
-Regeln:
+Rules:
 
-- Neue Ranking-Änderung nur mit Messung gegen das Golden-Set; Zahlen im Commit/Plan
-  festhalten.
-- Keine echten Netzwerkzugriffe in Unit-Tests.
-- Modell-Smoke-Tests mit `assumeTrue` überspringen, wenn die Dateien fehlen.
-- UI-Ausgaben immer HTML-escapen; keine schreibenden Endpunkte.
+- A new ranking change only with a measurement against the gold set; record the numbers in
+  the commit/plan.
+- No real network access in unit tests.
+- Skip model smoke tests with `assumeTrue` when the files are missing.
+- Always HTML-escape UI output; no writing endpoints.
 
-## Qualitätsrunden
+## Quality rounds
 
-Die Qualitätshistorie steht in [PLAN.md Anhang D–F](../PLAN.md#anhang-d-qualitätsrunden-2026-10-24):
+The quality history is in [PLAN.md appendix D–F](../PLAN.md#anhang-d-qualitätsrunden-2026-10-24):
 
-- Runde 1: 10-Fragen-Smoke → 160-Fragen-Gold, Identifier/Heading.
-- Runde 2: Glossar, Stemming, Doc-Cap, Eval-Matcher.
-- Runde 3: Heading-Vektor-Rerank (0,668).
-- Runde 4: e5-base + Produktanker (0,705), Cross-Encoder negativ.
-- Phase 1 Chunking/Parser: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter, Layout-Extraktor
-  (später Default); Details in [PLAN.md Anhang H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
-- Phase 2 Chunking/Parser: WP1 Chunk-Seitenbereiche aktiv (Schema v2, damals 26 785/27 617
-  Chunks; aktuell nach Parser-Fix 26 665/27 497); WP2 **Multi-Heading-Split aktiv**
-  (IBM 0,881/0,745, Chunking MRR 0,925); der frühere Single-Heading-Split war flach
-  (0,911 → 0,910), WP3 Budget 500 ohne Gewinn. Details in
-  [PLAN.md Anhang I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25) und
+- Round 1: 10-question smoke → 160-question gold, identifier/heading.
+- Round 2: glossary, stemming, doc cap, eval matcher.
+- Round 3: heading vector rerank (0,668).
+- Round 4: e5-base + product anchor (0,705), cross-encoder negative.
+- Phase 1 chunking/parser: 29-question regression set, IBM boilerplate filter, layout
+  extractor (later default); details in [PLAN.md appendix H](../PLAN.md#anhang-h-chunking-und-website-2026-10-25).
+- Phase 2 chunking/parser: WP1 chunk page ranges active (schema v2, then 26 785/27 617
+  chunks; currently 26 665/27 497 after the parser fix); WP2 **multi-heading split active**
+  (IBM 0,881/0,745, chunking MRR 0,925); the earlier single-heading split was flat
+  (0,911 → 0,910), WP3 budget 500 without gain. Details in
+  [PLAN.md appendix I](../PLAN.md#anhang-i-chunkingparser-phase-2-2026-10-25) and
   [PDF-QUALITY.md](PDF-QUALITY.md).
-- Parser-Fix- und Alias-Runde: Kopf-/Fußzeilen im Layout-Pfad und absolute Seitennummern;
-  Re-Ingest 27 497 Chunks, CICS-Alias `concurrent tasks → MXT`, IBM 160
-  **0,994/0,870**, Chunking 0,966/0,888. Details in
-  [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline).
-- Gruppen-Fixes: option-qualifizierte CICS-Identifier als SHOULD, kanonische
-  Begriffe (TRUNCATE/SAVEPOINT/LISTAGG/EXTERNAL/nested), gezielte Heading-Begriffe,
-  Gold-Label `cobol-nat-nested-if` auf EVALUATE und Outline-Prosa-Fallback für
-  `RETURN IMMEDIATE`. Ergebnis: IBM 160 **0,994/0,870**, Chunking 0,966/0,888.
-- Plattform-/Qualitätsrunde: Gold-Hygiene (19 Labels, IBM 0,881/0,745 → **0,913/0,802**,
-  0 Fragen entfernt), Duplikat-Report (0 exakte Korpus-Duplikate), optionale H2-Implementierung,
-  Docker/Gitea. Details in [PLAN.md Anhang J](../PLAN.md#anhang-j-plattform--und-qualitätsrunde-2026-10-25),
+- Parser fix and alias round: headers/footers in the layout path and absolute page numbers;
+  re-ingest 27 497 chunks, CICS alias `concurrent tasks → MXT`, IBM 160
+  **0,994/0,870**, chunking 0,966/0,888. Details in
+  [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-result-after-re-ingest-2026-10-25-current-baseline).
+- Group fixes: option-qualified CICS identifiers as SHOULD, canonical
+  terms (TRUNCATE/SAVEPOINT/LISTAGG/EXTERNAL/nested), targeted heading terms,
+  gold label `cobol-nat-nested-if` on EVALUATE and outline prose fallback for
+  `RETURN IMMEDIATE`. Result: IBM 160 **0,994/0,870**, chunking 0,966/0,888.
+- Platform/quality round: gold hygiene (19 labels, IBM 0,881/0,745 → **0,913/0,802**,
+  0 questions removed), duplicate report (0 exact corpus duplicates), optional H2
+  implementation, Docker/GitHub Actions. Details in
+  [PLAN.md appendix J](../PLAN.md#anhang-j-plattform--und-qualitätsrunde-2026-10-25),
   [QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md), [PLATFORM-PLAN.md](archive/plans/2026-10-25-platform.md).
-- Multi-Page-Tables + Voll-Re-Ingest (2026-10-27): IBM 160 **0,994/0,858**
-  (strict 0,975/0,844), Spring 30 **1,000/0,897**, Chunking **1,000/0,881**;
-  35.143 aktive Chunks, 113 Dokumente inkl. Db2 z/OS Codes (Sidecar `product=db2-zos`).
+- Multi-page tables + full re-ingest (2026-10-27): IBM 160 **0,994/0,858**
+  (strict 0,975/0,844), Spring 30 **1,000/0,897**, chunking **1,000/0,881**;
+  35.143 active chunks, 113 documents including Db2 z/OS Codes (sidecar `product=db2-zos`).
   Reports: `data/eval/final-2026-10-27-v3/`.
 
-Jede Runde dokumentiert: Ausgangslage, Maßnahme, Messung, Entscheidung, Rollback.
+Every round documents: starting point, action, measurement, decision, rollback.
 
 ## Debugging
 
 ```bash
-# Status und konkrete Hinweise
+# status and concrete hints
 java -jar target/kb.jar --kb.mode=status
 java -jar target/kb.jar --kb.mode=doctor
 
-# Quelle ohne Schreiben testen
+# test a source without writing
 java -jar target/kb.jar --kb.mode=preflight --kb.source=<name> --kb.limit=5
 java -jar target/kb.jar --kb.mode=preview --kb.source=<name> --kb.limit=2
 
-# Eval mit Top-K-Diagnose
+# eval with top-k diagnostics
 java -jar target/kb.jar --kb.mode=eval --kb.eval.mode=hybrid \
   --kb.eval.diagnostics=true
 ```
 
-Logs: `data/logs/kb.log`, Rollover 7 Tage/100 MB. Health:
-`http://127.0.0.1:8080/actuator/health`. Metriken:
-`/actuator/metrics/kb.search.latency` usw.
+Logs: `data/logs/kb.log`, rollover 7 days/100 MB. Health:
+`http://127.0.0.1:8080/actuator/health`. Metrics:
+`/actuator/metrics/kb.search.latency` etc.
 
-## Konventionen
+## Conventions
 
 - Conventional Commits (`feat`, `fix`, `docs`, `test`, `refactor`).
-- Docs und Code im selben Commit, wenn eine Änderung beides betrifft.
-- Öffentliche APIs/Records dokumentieren; keine stillen Fallbacks ohne Log/Warnung.
-- Derby bleibt Default-System of Record, H2 ist optional; Lucene nie als Wahrheit behandeln.
-- `application.yml` ist für den Betrieb maßgeblich; Plan bei Abweichungen nachziehen.
+- Docs and code in the same commit when a change touches both.
+- Document public APIs/records; no silent fallbacks without log/warning.
+- Derby stays the default system of record, H2 is optional; never treat Lucene as the truth.
+- `application.yml` is authoritative for operation; update the plan on deviations.

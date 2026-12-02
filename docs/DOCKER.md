@@ -1,51 +1,52 @@
 ---
 status: active
-updated: 2026-11-07
+updated: 2026-12-01
 supersedes: []
 ---
 
-# Docker-Betrieb
+# Running with Docker
 
-Container-Image für `kb` inklusive Compose-Setup und Gitea-Registry-Deployment.
-Maßgeblich bleiben [application.yml](../src/main/resources/application.yml) und der Code;
-dieses Dokument beschreibt nur die Verpackung.
+Container image for `kb` including the Compose setup and a registry deployment sketch that
+is not configured in this repository. [application.yml](../src/main/resources/application.yml)
+and the code remain authoritative; this document only describes the packaging.
 
-## Voraussetzungen
+## Prerequisites
 
-- Docker 24+ mit Compose-Plugin. Compose-Konfiguration und Entrypoint-Syntax wurden
-  validiert; der lokale Build konnte in dieser Umgebung mangels `docker.sock`-Berechtigung
-  nicht ausgeführt werden.
-- Mindestens 4 GB freier Speicher für Image, Lucene und Modelle.
-- `JAVA_OPTS`-Default im Image: `-Xms512m -Xmx3g -XX:+UseG1GC`. Der Entrypoint
-  ergänzt Crash-Diagnose: `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log`,
-  `-XX:+HeapDumpOnOutOfMemoryError` und `-XX:HeapDumpPath=$KB_HOME/logs`.
-- Das Image enthält **kein** ONNX-Modell. Ohne Modell startet `serve` weiterhin,
-  Keyword-Suche funktioniert, Hybrid/Vector fällt auf Keyword zurück.
+- Docker 24+ with the Compose plugin. The Compose configuration and the entrypoint
+  syntax were validated; the local build could not run in this environment because of
+  missing `docker.sock` permission.
+- At least 4 GB of free space for the image, Lucene and models.
+- `JAVA_OPTS` default in the image: `-Xms512m -Xmx3g -XX:+UseG1GC`. The entrypoint adds
+  crash diagnostics: `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log`,
+  `-XX:+HeapDumpOnOutOfMemoryError` and `-XX:HeapDumpPath=$KB_HOME/logs`.
+- The image contains **no** ONNX model. Without a model `serve` still starts, keyword
+  search works, hybrid/vector falls back to keyword.
 
-## Image bauen
+## Building the image
 
 ```bash
 scripts/docker-build.sh kb:local
 docker image inspect kb:local --format '{{.Size}}'
 ```
 
-Das Skript liest SHA, Branch und Dirty-Status aus dem Worktree und übergibt sie
-als Build-Args. Der Docker-Build-Kontext enthält kein `.git`; ein nacktes
-`docker build .` meldet deshalb bewusst `build_sha=unknown` und
-`build_dirty=true`, damit `scripts/deploy-check.sh` den Build nicht als sauber
-durchlässt. Der CI-Workflow `.gitea/workflows/build-and-push.yml` übergibt
-`github.sha`, `github.ref_name` und die Build-Zeit ebenfalls als Build-Args.
-`docker compose build` liest die Werte aus `KB_BUILD_SHA`, `KB_BUILD_DIRTY`,
-`KB_BUILD_BRANCH` und `KB_BUILD_TIME`; ohne sie bleibt der Build fail-closed.
+The script reads SHA, branch and dirty state from the worktree and passes them as build
+args. The Docker build context contains no `.git`; a bare `docker build .` therefore
+deliberately reports `build_sha=unknown` and `build_dirty=true`, so that
+`scripts/deploy-check.sh` does not accept the build as clean. A dedicated image workflow
+would pass `github.sha`, `github.ref_name` and the build time as build args in the same
+way; the repo workflow `.github/workflows/ci.yml` builds no image and only packages the
+jar.
+`docker compose build` reads the values from `KB_BUILD_SHA`, `KB_BUILD_DIRTY`,
+`KB_BUILD_BRANCH` and `KB_BUILD_TIME`; without them the build stays fail-closed.
 
-Der Build läuft zweistufig: `maven:3.9-eclipse-temurin-21` baut `target/kb.jar`,
-`eclipse-temurin:21-jre` liefert die Laufzeit. Tests laufen im Docker-Build **nicht**
-mit (`-DskipTests`); `mvn test` gehört in CI oder vor den Build. Die Runtime läuft als
-Benutzer `kb` (UID/GID `10001`), nicht als root.
+The build is two-stage: `maven:3.9-eclipse-temurin-21` builds `target/kb.jar`,
+`eclipse-temurin:21-jre` provides the runtime. Tests do **not** run in the Docker build
+(`-DskipTests`); `mvn test` belongs in CI or before the build. The runtime runs as user
+`kb` (UID/GID `10001`), not as root.
 
-## Einzelnen Container starten
+## Starting a single container
 
-Named Volume (empfohlen, keine Rechteprobleme auf dem Host):
+Named volume (recommended, no permission problems on the host):
 
 ```bash
 docker volume create kb-data
@@ -62,12 +63,12 @@ docker run -d --name kb \
   kb:local
 ```
 
-Ohne `KB_ADMIN_PASSWORD` (oder `KB_ADMIN_PASSWORD_HASH`) bricht der Start bei
-aktiviertem Admin bewusst ab. Der Port bleibt auf Loopback. Für einen Zugriff aus
-dem LAN bewusst `-p 8080:8080` verwenden, mindestens `KB_MCP_TOKEN` setzen und
-einen TLS-Reverse-Proxy davorsetzen.
+Without `KB_ADMIN_PASSWORD` (or `KB_ADMIN_PASSWORD_HASH`) the start deliberately aborts
+when admin is enabled. The port stays on loopback. For access from the LAN, use
+`-p 8080:8080` on purpose, set at least `KB_MCP_TOKEN` and put a TLS reverse proxy in
+front.
 
-Bind-Mount stattdessen:
+Bind mount instead:
 
 ```bash
 mkdir -p ./kb-data
@@ -79,16 +80,15 @@ docker run -d --name kb -p 127.0.0.1:8080:8080 \
   kb:local
 ```
 
-Hier bleibt Admin aus (Default). Für `/admin` zusätzlich
-`-e KB_ADMIN_ENABLED=true -e KB_ADMIN_PASSWORD='…'` setzen. Bei Bind-Mounts muss
-das Host-Verzeichnis dem Container-UID `10001` gehören; sonst scheitert der
-Entrypoint beim Anlegen von `logs/`, `lucene/` usw.
+Here admin stays off (default). For `/admin` additionally set
+`-e KB_ADMIN_ENABLED=true -e KB_ADMIN_PASSWORD='…'`. With bind mounts the host directory
+must belong to container UID `10001`; otherwise the entrypoint fails while creating
+`logs/`, `lucene/` and so on.
 
-### Lokale Dokumente
+### Local documents
 
-Das Datenvolume enthält DB, Index, Modelle und Backups — **nicht** automatisch
-deine PDFs. Für lokale Handbücher einen separaten, schreibgeschützten Ordner
-einbinden:
+The data volume holds the DB, index, models and backups — **not** your PDFs
+automatically. For local manuals, mount a separate read-only directory:
 
 ```yaml
 volumes:
@@ -96,7 +96,7 @@ volumes:
   - ./documents:/documents:ro
 ```
 
-Host-Layout:
+Host layout:
 
 ```text
 documents/
@@ -107,7 +107,7 @@ documents/
     └── zos/*.pdf
 ```
 
-Die Quelle zeigt dann auf den **Containerpfad**, nicht auf den Host-Pfad:
+The source then points at the **container path**, not the host path:
 
 ```yaml
 - kind: PDF_DIR
@@ -117,50 +117,49 @@ Die Quelle zeigt dann auf den **Containerpfad**, nicht auf den Host-Pfad:
   configJson: '{"product":"db2-luw","version":"11.5","lang":"en","recursive":true}'
 ```
 
-Fertige Vorlage: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-docker.yml).
-Der Container braucht nur Leserechte; `chown 10001:10001` ist für `/documents`
-nicht nötig, solange die Dateien für andere lesbar sind (`0644`).
+Ready-made template: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-docker.yml).
+The container only needs read permission; `chown 10001:10001` is not needed for
+`/documents` as long as the files are readable for others (`0644`).
 
-Der Entrypoint legt außerdem einen Kompatibilitäts-Symlink `/app/data ->
-KB_HOME` an. Damit funktionieren aus einem Dev-Checkout importierte relative
-`baseUri`-Werte wie `./data/ibm/db2` auch im Container, obwohl das Arbeits-
-verzeichnis `/app` ist. Für neue Quellen trotzdem absolute Pfade
-(`/data/ibm/db2` oder `/documents/ibm/db2`) bevorzugen.
+The entrypoint also creates a compatibility symlink `/app/data -> KB_HOME`. That makes
+relative `baseUri` values imported from a dev checkout, such as `./data/ibm/db2`, work in
+the container even though the working directory is `/app`. For new sources prefer
+absolute paths anyway (`/data/ibm/db2` or `/documents/ibm/db2`).
 
-PDFs direkt in den Host-Ordner laden:
+Download PDFs directly into the host directory:
 
 ```bash
 KB_HOME=./documents scripts/download-ibm-manuals.sh all
 ```
 
-Das `zos`-Set enthält den SQLCODE-Katalog **Db2 12 for z/OS Codes**; das
-Sidecar taggt ihn als `product=db2-zos`; `product=db2` bleibt nur Alias für beide Plattformen.
+The `zos` set contains the SQLCODE catalog **Db2 12 for z/OS Codes**; the sidecar tags it
+as `product=db2-zos`; `product=db2` remains only an alias for both platforms.
 
-Der Entrypoint legt `derby/`, `h2/`, `lucene/`, `raw/`, `logs/`, `backup/` und `models/`
-unter `KB_HOME` an, setzt `KB_MODE` auf `serve`, gibt einmal die effektive DB-URL auf
-`stderr` aus und ersetzt sich per `exec` durch Java. `KB_LOG_DB_URL=false` unterdrückt
-die Zeile. Argumente werden durchgereicht, z. B.
+The entrypoint creates `derby/`, `h2/`, `lucene/`, `raw/`, `logs/`, `backup/` and
+`models/` under `KB_HOME`, sets `KB_MODE` to `serve`, prints the effective DB URL once on
+`stderr` and replaces itself with Java via `exec`. `KB_LOG_DB_URL=false` suppresses the
+line. Arguments are passed through, for example
 `docker run --rm -v kb-data:/data kb:local --kb.mode=status`.
 
-### JVM-Crashlogs und ONNX-Grenzen
+### JVM crash logs and ONNX limits
 
-Ein nativer `SIGSEGV` in `libonnxruntime.so` ist aus Java nicht abfangbar. Der
-Entrypoint setzt deshalb `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log`,
-`-XX:+HeapDumpOnOutOfMemoryError` und `-XX:HeapDumpPath=$KB_HOME/logs`; eigene Flags
-dieser Art in `JAVA_OPTS` bleiben unverändert. Nach einem Crash liegen
-`hs_err_pid*.log` (und bei OOM `java_pid*.hprof`) im Volume unter `/data/logs`.
-Heapdumps können mehrere GB groß sein; nach der Analyse löschen.
+A native `SIGSEGV` in `libonnxruntime.so` cannot be caught from Java. The entrypoint
+therefore sets `-XX:ErrorFile=$KB_HOME/logs/hs_err_pid%p.log`,
+`-XX:+HeapDumpOnOutOfMemoryError` and `-XX:HeapDumpPath=$KB_HOME/logs`; own flags of this
+kind in `JAVA_OPTS` stay untouched. After a crash `hs_err_pid*.log` (and `java_pid*.hprof`
+on OOM) lie in the volume under `/data/logs`. Heap dumps can be several GB; delete them
+after the analysis.
 
-Zusätzlich begrenzt der Code die ONNX-Werte hart: `threads` ≤ 2 und `batch-size` ≤ 8.
-Höhere Werte werden mit einer WARN-Zeile geklemmt, nicht still übernommen. Der
-Startup-Selbsttest embedded einen festen kurzen Satz; schlägt Laden oder Inferenz
-fehl, fällt die Suche auf Keyword zurück und `/actuator/health`/`kb_health` melden
-`DEGRADED` mit `embedding: fallback` statt den Start abzubrechen. Host-native Läufe
-können dieselben `-XX`-Flags ergänzen, sind aber nicht davon abhängig.
+In addition the code clamps the ONNX values hard: `threads` ≤ 2 and `batch-size` ≤ 8.
+Higher values are clamped with a WARN line, not silently accepted. The startup self-test
+embeds a fixed short sentence; if loading or inference fails, search falls back to keyword
+and `/actuator/health`/`kb_health` report `DEGRADED` with `embedding: fallback` instead of
+aborting the start. Host-native runs can add the same `-XX` flags but do not depend on
+them.
 
-### Modell nachinstallieren
+### Installing the model afterwards
 
-Das Modell gehört auf das Volume, nicht ins Image:
+The model belongs on the volume, not in the image:
 
 ```bash
 docker compose up -d
@@ -168,7 +167,7 @@ docker compose cp scripts/download-model.sh kb:/tmp/download-model.sh
 docker compose exec -e KB_HOME=/data kb bash /tmp/download-model.sh
 ```
 
-Danach den Index neu bauen, damit die Vektoren entstehen:
+Then rebuild the index so the vectors appear:
 
 ```bash
 docker compose stop kb
@@ -176,7 +175,7 @@ docker compose run --rm kb --kb.mode=rebuild-index
 docker compose start kb
 ```
 
-Alternativ auf dem Host mit Bind-Mount:
+Alternatively on the host with a bind mount:
 
 ```bash
 KB_HOME=./kb-data scripts/download-model.sh
@@ -186,39 +185,39 @@ sudo chown -R 10001:10001 ./kb-data/models
 ## Compose
 
 ```bash
-KB_ADMIN_PASSWORD='<long-unique-password>' docker compose config  # Syntax/Environment
+KB_ADMIN_PASSWORD='<long-unique-password>' docker compose config  # check syntax/environment
 KB_ADMIN_PASSWORD='<long-unique-password>' docker compose up -d --build
 docker compose ps
 docker compose logs -f kb
-docker compose down          # Volume kb-data bleibt erhalten
-docker compose down -v       # löscht auch alle Daten inkl. Backup, bewusst!
+docker compose down          # the kb-data volume is kept
+docker compose down -v       # also deletes all data incl. backup, on purpose!
 ```
 
-`docker compose config` ohne `KB_ADMIN_PASSWORD` bricht wegen der
-`:?`-Interpolation ab; das ist beabsichtigt.
+`docker compose config` without `KB_ADMIN_PASSWORD` aborts because of the `:?`
+interpolation; that is intentional.
 
-`docker-compose.yml` verwendet standardmäßig:
+`docker-compose.yml` uses by default:
 
-| Einstellung | Wert |
+| Setting | Value |
 |---|---|
 | Image | `${KB_IMAGE:-kb:local}` |
 | Port | `127.0.0.1:8080:8080` |
-| Volume | `kb-data:/data` (enthält DB, Index, Modelle, Logs und Backups) |
-| Documents | `./documents:/documents:ro` (lokale PDFs/HTMLs, optional) |
+| Volume | `kb-data:/data` (holds DB, index, models, logs and backups) |
+| Documents | `./documents:/documents:ro` (local PDFs/HTMLs, optional) |
 | `KB_HOME` | `/data` |
 | `KB_MODE` | `serve` |
-| `KB_MCP_HOST` | `0.0.0.0` (nur im Container; Host-Port bleibt Loopback) |
-| `KB_ADMIN_ENABLED` | `true` (nötig für `kb_ingest` und `/admin`) |
+| `KB_MCP_HOST` | `0.0.0.0` (container only; the host port stays on loopback) |
+| `KB_ADMIN_ENABLED` | `true` (needed for `kb_ingest` and `/admin`) |
 | `KB_ADMIN_USER` | `admin` |
-| `KB_ADMIN_PASSWORD` | Pflicht, wenn Admin aktiv ist (`:?`-Interpolation) |
-| `KB_ADMIN_PASSWORD_HASH` | optional BCrypt; bei gesetztem Hash gewinnt dieser |
+| `KB_ADMIN_PASSWORD` | required when admin is enabled (`:?` interpolation) |
+| `KB_ADMIN_PASSWORD_HASH` | optional BCrypt; when set, it wins |
 | `KB_SESSION_TIMEOUT` | `${KB_SESSION_TIMEOUT:-60m}` |
-| `KB_DB_URL` | Derby unter `/data/derby/kb` (Default); H2 optional |
-| `KB_MCP_TOKEN` | leer = keine Token-Prüfung |
+| `KB_DB_URL` | Derby under `/data/derby/kb` (default); H2 optional |
+| `KB_MCP_TOKEN` | empty = no token check |
 | `restart` | `unless-stopped` |
-| Healthcheck | `curl -fsS /actuator/health`, Intervall 30 s, Startphase 120 s |
+| Healthcheck | `curl -fsS /actuator/health`, interval 30 s, start period 120 s |
 
-Überschreiben ohne Dateiänderung:
+Override without changing the file:
 
 ```bash
 export KB_ADMIN_PASSWORD="$(openssl rand -base64 32)"
@@ -226,84 +225,83 @@ KB_IMAGE=registry.example.org/team/kb:1.2.3 docker compose up -d
 KB_MCP_TOKEN="$(openssl rand -hex 32)" docker compose up -d
 ```
 
-`KB_ADMIN_PASSWORD` muss beim ersten Start gesetzt sein und sollte lang und
-einmalig sein:
+`KB_ADMIN_PASSWORD` must be set on the first start and should be long and unique:
 
 ```bash
 export KB_ADMIN_PASSWORD="$(openssl rand -base64 32)"
-echo "Admin password: $KB_ADMIN_PASSWORD"   # sicher verwahren
+echo "Admin password: $KB_ADMIN_PASSWORD"   # keep it safe
 docker compose up -d
 ```
 
-Danach ist die Admin-Oberfläche unter `http://127.0.0.1:8080/admin` erreichbar.
-Die Read-only-Website bleibt offen; nur `/admin` und `/api/admin/**` verlangen
-Login und CSRF-Schutz. `KB_ADMIN_PASSWORD_HASH` (BCrypt) wird durchgereicht und
-hat Vorrang; Compose verlangt trotzdem `KB_ADMIN_PASSWORD`, weil die
-`:?`-Interpolation nicht „eines von zwei“ prüfen kann. Für Hash-only-Betrieb
-`docker run` verwenden oder ein Dummy-Passwort setzen. BCrypt-Hashes enthalten
-`$`; in Shell und `.env` daher single-quoten (`KB_ADMIN_PASSWORD_HASH='$2a$…'`).
+After that the admin UI is reachable at `http://127.0.0.1:8080/admin`. The read-only site
+stays open; only `/admin` and `/api/admin/**` require login and CSRF protection.
+`KB_ADMIN_PASSWORD_HASH` (BCrypt) is passed through and takes precedence; Compose still
+requires `KB_ADMIN_PASSWORD`, because the `:?` interpolation cannot check one of two
+values. For hash-only operation use `docker run` or set a dummy password. BCrypt hashes
+contain `$`; therefore single-quote them in the shell and in `.env`
+(`KB_ADMIN_PASSWORD_HASH='$2a$…'`).
 
-## H2 oder Derby
+## H2 or Derby
 
-`KB_DB_URL` wählt das Backend. Die Anwendung mappt die Umgebungsvariable auf
-`kb.db.url`; ohne gesetzte Variable gilt der Default aus `application.yml` (Derby).
+`KB_DB_URL` selects the backend. The application maps the environment variable to
+`kb.db.url`; without the variable the default from `application.yml` (Derby) applies.
 
-**Derby (Compose-Default, Import-kompatibel):**
+**Derby (Compose default, import compatible):**
 
 ```bash
 KB_DB_URL='jdbc:derby:/data/derby/kb;create=true'
 ```
 
-- Das ist der Default in `docker-compose.yml`.
-- Nur Derby-Bundles werden vom Dev→Prod-Import unterstützt
-  ([SYNC.md](SYNC.md)).
-- Ein leeres `KB_DB_URL=` wird vom Entrypoint als unset behandelt; dann greift
-  derselbe Derby-Default.
+- That is the default in `docker-compose.yml`.
+- Only Derby bundles are supported by the dev→prod import ([SYNC.md](SYNC.md)).
+- An empty `KB_DB_URL=` is treated as unset by the entrypoint; then the same Derby default
+  applies.
 
-**H2 (optional, nicht import-kompatibel):**
+**H2 (optional, not import compatible):**
 
 ```bash
 KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
 ```
 
-- Eine Datei unter dem Volume, `AUTO_SERVER=TRUE` erlaubt externen DB-Zugriff.
-- Die H2-Unterstützung ist im Build enthalten (H2 2.3.232, Treiber, geteiltes Schema,
-  `DatabaseBootstrap`-Erkennung, `BACKUP TO`).
-- H2 braucht ein leeres/frisches `/data`; es gibt keine Derby→H2-Datenmigration, und
-  Benutzer/Passwort sind derzeit leer.
-- **Import-GUI:** Bei H2 zeigt `/admin/import` eine Warnung und lehnt Derby-Bundles
-  ab. Der H2-Import ist noch nicht implementiert.
+- One file under the volume, `AUTO_SERVER=TRUE` allows external DB access.
+- H2 support is part of the build (H2 2.3.232, driver, shared schema, `DatabaseBootstrap`
+  detection, `BACKUP TO`).
+- H2 needs an empty/fresh `/data`; there is no Derby→H2 data migration, and user/password
+  are currently empty.
+- **Import GUI:** with H2, `/admin/import` shows a warning and rejects Derby bundles. The
+  H2 import is not implemented yet.
 
-Ein Wechsel Derby ↔ H2 ist keine automatische Migration. Bestehende Daten müssen
-neu ingestiert oder separat migriert werden.
+A switch Derby ↔ H2 is not an automatic migration. Existing data must be re-ingested or
+migrated separately.
 
-## Persistenz und Backup
+<a id="persistenz-und-backup" name="persistenz-und-backup"></a>
+## Persistence and backup
 
-Alles Relevante liegt unter `/data`:
+Everything relevant lives under `/data`:
 
 ```
 /data/
-├── derby/ oder h2/   System of Record
-├── lucene/           ableitbarer Index (per rebuild-index neu erzeugbar)
-├── raw/              optionale Originaldateien
-├── models/           ONNX-Modell und Tokenizer
+├── derby/ or h2/     System of Record
+├── lucene/           derivable index (rebuildable via rebuild-index)
+├── raw/              optional original files
+├── models/           ONNX model and tokenizer
 ├── logs/             kb.log, derby.log
-├── import/           Uploads, pending.json, last-result.json
+├── import/           uploads, pending.json, last-result.json
 └── backup/
 ```
 
-**Konsistentes App-Backup (Derby/H2):** Zwei Wege:
+**Consistent app backup (Derby/H2):** two ways:
 
-- **Offline über die CLI:** Container stoppen, dann der Backup-Modus. Ein laufender
-  `serve` und ein CLI-Backup auf demselben Home schließen sich aus (Instanz-Lock).
-- **Online über die Admin-UI:** `/admin/backups` startet denselben
-  `BackupService.backup` im laufenden `serve`-JVM. Derby/H2 liefern dabei einen
-  konsistenten DB-Snapshot; Lucene wird nicht mitgesichert und nach einem Restore
-  per `rebuild-index` neu erzeugt. Das Backup landet unter `/data/backup/kb-<UTC>`.
+- **Offline via the CLI:** stop the container, then the backup mode. A running `serve` and
+  a CLI backup on the same home exclude each other (instance lock).
+- **Online via the admin UI:** `/admin/backups` starts the same `BackupService.backup` in
+  the running `serve` JVM. Derby/H2 provide a consistent DB snapshot; Lucene is not part
+  of the backup and is recreated with `rebuild-index` after a restore. The backup lands
+  under `/data/backup/kb-<UTC>`.
 
-Derby schreibt ein Verzeichnis-Backup, H2 ein `kb.zip` (`BACKUP TO`); ein
-H2-Restore-Drill ist noch offen. Ein H2-In-Memory-Backend kann nicht per
-`BACKUP TO` gesichert werden und zeigt in der UI einen `FAILED`-Job.
+Derby writes a directory backup, H2 a `kb.zip` (`BACKUP TO`); an H2 restore drill is still
+open. An H2 in-memory backend cannot be backed up via `BACKUP TO` and shows a `FAILED` job
+in the UI.
 
 ```bash
 docker compose stop kb
@@ -312,7 +310,7 @@ docker compose run --rm kb \
 docker compose start kb
 ```
 
-**Volume-Snapshot (backend-unabhängig):** nur bei gestopptem Container.
+**Volume snapshot (backend independent):** only with a stopped container.
 
 ```bash
 docker compose stop kb
@@ -325,7 +323,7 @@ docker run --rm --user 0:0 \
 docker compose start kb
 ```
 
-Restore in ein **leeres** Volume:
+Restore into an **empty** volume:
 
 ```bash
 docker compose down
@@ -336,70 +334,66 @@ docker run --rm --user 0:0 \
 docker compose up -d
 ```
 
-Nach einem Restore oder Image-Upgrade `rebuild-index` laufen lassen und
-`/actuator/health` auf `UP`/`READY` prüfen. Lucene muss nicht gesichert werden, ist
-aber im Volume-Snapshot enthalten.
+After a restore or image upgrade run `rebuild-index` and check `/actuator/health` for
+`UP`/`READY`. Lucene does not need to be backed up but is part of the volume snapshot.
 
-**Dev→Prod-Sync:** Auf der Entwicklung `--kb.mode=export` ausführen, das ZIP unter
-`/admin/import` hochladen, „Apply on next restart“ wählen und den Container neu
-starten. Der Entrypoint tauscht die DB vor dem JVM-Start, sichert die alte DB unter
-`backup/pre-import-<UTC>` und baut Lucene neu. Details, Rollback und Grenzen:
-[SYNC.md](SYNC.md).
+**Dev→prod sync:** run `--kb.mode=export` in development, upload the ZIP under
+`/admin/import`, choose "Apply on next restart" and restart the container. The entrypoint
+swaps the DB before the JVM starts, saves the old DB under `backup/pre-import-<UTC>` and
+rebuilds Lucene. Details, rollback and limits: [SYNC.md](SYNC.md).
 
 ```bash
-# Entwicklung, serve gestoppt
+# development, serve stopped
 docker compose run --rm kb --kb.mode=export \
   --kb.export-file=/data/backup/kb-backup-$(date -u +%Y%m%dT%H%M%SZ).zip
 
-# Prod
+# prod
 docker compose restart kb
 curl -fsS http://127.0.0.1:8080/actuator/health
 ```
 
-## Admin-Weboberfläche
+## Admin web UI
 
-Bei `KB_ADMIN_ENABLED=true` startet `serve` zusätzlich die Admin-UI. Der Login
-verwendet `KB_ADMIN_USER` und `KB_ADMIN_PASSWORD` (oder
-`KB_ADMIN_PASSWORD_HASH` mit BCrypt). Fehlversuche werden pro Remote-Adresse und
-Benutzername gedrosselt (5 pro Minute, 15 Minuten Lockout); alle HTML-Antworten
-tragen eine strikte CSP ohne Inline-Styles/-Scripts. Über `/admin` lassen sich Ingestion,
-Full Rescan, Index-Rebuild, Backup, Retry failed, Preflight/Preview, Eval,
-Quellenverwaltung, Dokument-Aktivierung (`/admin/documents`) und den Import von
-Backup-Bundles starten. Der aktive Job, Fortschritt, ETA, Meldung und Cancel
-stehen unter `/admin/jobs`; die JSON-Sicht unter `/api/admin/**`.
+With `KB_ADMIN_ENABLED=true` `serve` also starts the admin UI. The login uses
+`KB_ADMIN_USER` and `KB_ADMIN_PASSWORD` (or `KB_ADMIN_PASSWORD_HASH` with BCrypt). Failed
+attempts are throttled per remote address and user name (5 per minute, 15 minute lockout);
+all HTML responses carry a strict CSP without inline styles/scripts. `/admin` starts
+ingestion, full rescan, index rebuild, backup, retry failed, preflight/preview, eval,
+source management, document activation (`/admin/documents`) and the import of backup
+bundles. The active job, progress, ETA, message and cancel are under `/admin/jobs`; the
+JSON view under `/api/admin/**`.
 
-Dokumente lassen sich im Admin gezielt deaktivieren: Sie bleiben in Derby, werden
-aber aus Lucene entfernt und sind damit nicht mehr durchsuchbar. Aktivieren baut
-den Index aus den vorhandenen Chunks neu auf. Quellen lassen sich getrennt davon
-deaktivieren; bereits ingestierte Dokumente bleiben dann zunächst sichtbar.
+Documents can be deactivated on purpose in the admin UI: they stay in Derby but are
+removed from Lucene and are therefore no longer searchable. Activating rebuilds the index
+from the existing chunks. Sources can be deactivated separately; documents already
+ingested then stay visible at first.
 
-Grenzen der UI:
+Limits of the UI:
 
-- Ein Admin-Job gleichzeitig, auch Preflight/Preview/Eval; ein zweiter Start
-  liefert HTTP 409.
-- Cancel ist für Ingest/Rebuild kooperativ. Bei Backup/Eval kann der laufende
-  Schritt noch zu Ende laufen.
-- Backup/Eval zeigen Status und Meldung, keinen Fortschritt pro Datei oder Frage.
-- Die Job-Seite zeigt Meldung und Detail, keinen Log-Ringpuffer.
-- Restore und Restore-Drill bleiben CLI-only.
-- Container-Start/-Stop/-Neustart macht Docker/Compose, nicht die UI.
+- One admin job at a time, including preflight/preview/eval; a second start returns
+  HTTP 409.
+- Cancel is cooperative for ingest/rebuild. Backup/eval may still finish the running step.
+- Backup/eval show status and message, no per-file or per-question progress.
+- The job page shows message and detail, no log ring buffer.
+- Restore and restore drill stay CLI-only.
+- Docker/Compose starts and stops the container, not the UI.
 
-Eval-Sets müssen unter `/data/eval/*.yaml` liegen oder im Jar enthalten sein
-(`src/main/resources/eval`); die UI akzeptiert keine freien Pfade.
+Eval sets must live under `/data/eval/*.yaml` or be contained in the jar
+(`src/main/resources/eval`); the UI accepts no arbitrary paths.
 
-## Laufzeit-Ingestion über MCP
+## Runtime ingestion through MCP
 
-Neue Inhalte kommen im laufenden `serve`-Prozess über das MCP-Tool `kb_ingest` hinzu.
-Das ist der einzige sichere Weg: der Job läuft im selben JVM, asynchron und
-serialisiert; ein zweiter `batch`-Container auf demselben Lucene-Index ist verboten.
+New content arrives in the running `serve` process through the MCP tool `kb_ingest`. That
+is the only safe way: the job runs in the same JVM, asynchronously and serialized; a
+second `batch` container on the same Lucene index is forbidden.
 
-Voraussetzungen:
+Prerequisites:
 
-- `KB_ADMIN_ENABLED=true` (Compose setzt das).
-- MCP-Client gegen `http://127.0.0.1:8080/mcp`.
-- Bei gesetztem `KB_MCP_TOKEN`: `Authorization: Bearer <token>`.
+- `KB_ADMIN_ENABLED=true` (Compose sets this).
+- MCP client against `http://127.0.0.1:8080/mcp`.
+- With `KB_MCP_TOKEN` set: `Authorization: Bearer <token>`.
 
-Aufruf aus einem MCP-Client:
+Call from an MCP client:
 
 ```json
 {
@@ -411,75 +405,76 @@ Aufruf aus einem MCP-Client:
 }
 ```
 
-`source` weglassen, um alle aktivierten Quellen zu ingestieren. Die Antwort enthält
-eine Spring-Batch-Execution-ID; Fehler und Start/Ende stehen im Audit-Log unter
-`/data/logs/`. Ein paralleler Aufruf wird abgelehnt. Das Tool ist nur im
-`serve`-Modus und nur bei aktiviertem Admin vorhanden.
+Omit `source` to ingest all activated sources. The response contains a Spring Batch
+execution ID; errors and start/end are in the audit log under `/data/logs/`. A parallel
+call is rejected. The tool exists only in `serve` mode and only with admin enabled.
 
-Die Quellen selbst (`kb.sources`) müssen im Image bzw. per zusätzlicher
-Spring-Konfiguration vorhanden sein. `examples/` ist bewusst nicht im Image; für
-eigene Quellen eine YAML-Datei ins Volume legen und mit
-`--spring.config.additional-location=file:/data/config/sources.yml` starten
-(Compose: `command:` ergänzen).
+The sources themselves (`kb.sources`) must exist in the image or via an additional Spring
+configuration. `examples/` is deliberately not in the image; for your own sources put a
+YAML file on the volume and start with
+`--spring.config.additional-location=file:/data/config/sources.yml` (Compose: add to
+`command:`).
 
-## Ein Container pro Lucene-Index
+## One container per Lucene index
 
-Lucene hat genau einen Schreiber. Deshalb gilt:
+Lucene has exactly one writer. Therefore:
 
-- **Ein** `kb`-Container pro `kb-data`-Volume und damit pro Index.
-- Kein separater `batch`-/`rebuild-index`-Container, während `serve` läuft.
-- Für Offline-Arbeit den Dienst stoppen und `docker compose run --rm kb …` verwenden.
-- Kein horizontales Skalieren mit `--scale kb=2` auf demselben Volume.
-- `restart: unless-stopped` ist unkritisch, weil immer nur eine Instanz läuft.
+- **One** `kb` container per `kb-data` volume and therefore per index.
+- No separate `batch`/`rebuild-index` container while `serve` runs.
+- For offline work stop the service and use `docker compose run --rm kb …`.
+- No horizontal scaling with `--scale kb=2` on the same volume.
+- `restart: unless-stopped` is harmless because only one instance ever runs.
 
-Der `.kb.lock` im Home verhindert einen zweiten Prozess; Derby meldet zusätzlich
-`XSDB6`.
+The `.kb.lock` in the home prevents a second process; Derby additionally reports `XSDB6`.
 
-## Registry-Deployment mit Gitea Actions
+<a id="registry-deployment-mit-gitea-actions" name="registry-deployment-mit-gitea-actions"></a>
+## Registry deployment with GitHub Actions
 
-Workflow: [`.gitea/workflows/build-and-push.yml`](../.gitea/workflows/build-and-push.yml).
+Repo workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It builds and
+tests only — docs check, `mvn -B -ntp test`, `mvn -B -ntp package -DskipTests` and the jar
+artifact. It builds **no** container image and pushes **nothing**. A registry push needs a
+separate workflow with its own configuration and its own credentials; nothing of that kind
+is configured here.
 
-Registry-Host und Image-Name stehen als `env` im Workflow:
+Registry host and image name belong as `env` in such a deployment workflow:
 
-| Workflow-Env | Wert im Repo | Bedeutung |
+| Workflow env | Example value | Meaning |
 |---|---|---|
-| `REGISTRY` | `10.0.0.2:5000` | Registry-Host ohne `https://` und ohne Slash |
-| `IMAGE_NAME` | `kb` | Image-Name |
+| `REGISTRY` | `registry.example.org:5000` | Registry host without `https://` and without a slash |
+| `IMAGE_NAME` | `kb` | Image name |
 
-Für Login/Push liest der Workflow zwei Repository-Variablen:
+For login and push that workflow reads two repository variables:
 
-| Variable | Bedeutung |
+| Variable | Meaning |
 |---|---|
-| `REG_USER` | Registry-Benutzer (`vars.REG_USER`) |
-| `REG_PASS` | Token/Passwort (`vars.REG_PASS`) |
+| `REG_USER` | Registry user (`vars.REG_USER`) |
+| `REG_PASS` | Token/password (`vars.REG_PASS`) |
 
-Ablauf:
+Flow:
 
-1. Push auf `main` oder ein Tag: `mvn test` → `mvn package -DskipTests` →
-   Docker-Build → Login → Push.
-2. Pull Request: nur Test, Package und Docker-Build, **kein** Login/Push.
-3. Tags im Registry: `latest`, `sha-<7 Zeichen>` und – bei einem Git-Tag – der
-   Tag-Name selbst.
-4. Zugangsdaten liegen nicht im Repo, sondern in den Gitea-Variablen `REG_USER` und
-   `REG_PASS`. Eine Änderung des Registry-Hosts erfordert eine Änderung des
-   Workflow-`env`, nicht einer Repository-Variable.
+1. Push to `main` or a tag: `mvn test` → `mvn package -DskipTests` → Docker build →
+   login → push.
+2. Pull request: test, package and Docker build only, **no** login/push.
+3. Tags in the registry: `latest`, `sha-<7 characters>` and — for a git tag — the tag name
+   itself.
+4. Credentials do not live in the repo but in the repository variables `REG_USER` and
+   `REG_PASS`. Changing the registry host requires changing the workflow `env`, not a
+   repository variable.
 
-Beispiel-Pull:
+Example pull:
 
 ```bash
 docker pull registry.example.org/team/kb:latest
 docker tag registry.example.org/team/kb:latest kb:local
 ```
 
-Der Runner braucht Docker, Buildx und Netzwerkzugriff auf Maven Central sowie die
-Registry. Der Workflow nutzt die GitHub-kompatible Syntax
-(`actions/checkout@v4`, `actions/setup-java@v4`, `docker/login-action@v3`,
-`docker/build-push-action@v6`); Maven-Cache kommt über `setup-java`. Auf Runnern ohne
-Buildx muss der letzte Schritt durch `docker build`/`docker push` ersetzt werden.
-Gitea-Runner bringen Maven nicht immer mit; der Workflow installiert es deshalb
-vor `setup-java` über `apt-get`, sofern `mvn` noch nicht im `PATH` liegt.
+Such a runner needs Docker, Buildx and network access to Maven Central as well as the
+registry. The usual actions are `actions/checkout@v4`, `actions/setup-java@v4`,
+`docker/login-action@v3` and `docker/build-push-action@v6`; the Maven cache comes from
+`setup-java`. On runners without Buildx the last step is replaced by `docker build` /
+`docker push`.
 
-## Healthcheck und Diagnose
+## Healthcheck and diagnostics
 
 ```bash
 curl -fsS http://127.0.0.1:8080/actuator/health
@@ -488,24 +483,23 @@ docker compose logs --tail=100 kb
 docker compose exec kb sh -c 'ls -la /data /data/logs'
 ```
 
-Der Healthcheck ruft im Container `curl -fsS http://127.0.0.1:8080/actuator/health`
-auf (Intervall 30 s, Startphase 90 s im Image bzw. 120 s via Compose, 5
-Fehlversuche). `DEGRADED` heißt Index-Drift, `DOWN` heißt Derby/H2 oder Lucene
-nicht erreichbar.
+The healthcheck calls `curl -fsS http://127.0.0.1:8080/actuator/health` inside the
+container (interval 30 s, start period 90 s in the image or 120 s via Compose, 5 retries).
+`DEGRADED` means index drift, `DOWN` means Derby/H2 or Lucene unreachable.
 
-| Symptom | Ursache | Maßnahme |
+| Symptom | Cause | Action |
 |---|---|---|
-| `unable to open database` / H2-Fehler | `KB_DB_URL` falsch, Volume alt/gesperrt oder Derby-Daten unter H2-URL | H2-frisches `/data` verwenden, Derby-URL setzen oder Volume prüfen |
-| `XSDB6` / „another instance“ | zweiter Prozess auf demselben Volume | zweiten Container stoppen; nur ein `serve` |
-| Ingest scheitert mit „An ingest job is already running“ | alte Spring-Batch-Execution nach Crash/Restart noch `STARTED` | Container mit aktuellem Image neu starten; `serve` markiert die verwaiste Execution als `FAILED` |
-| Healthcheck `unhealthy` nach dem Start | Modell-Warmup, langsame Platte, Port belegt | `logs/kb.log`, Startphase abwarten, Port prüfen |
-| `DOWN`, `derby: unreachable` | falsches Home, Lock, Rechte | `/data`-Owner `10001:10001`, `logs/derby.log` |
-| `401 unauthorized` am MCP-Endpunkt | `KB_MCP_TOKEN` gesetzt | Bearer-Token im Client setzen |
-| `DEGRADED` / `index_lag=true` | Derby/H2 und Lucene divergieren | Container stoppen, `--kb.mode=rebuild-index`, neu starten |
-| kein Hybrid-Treffer | Modell fehlt | Modell ins Volume laden, `rebuild-index` |
-| Permission denied unter `/data` | Bind-Mount gehört root | `chown -R 10001:10001 <host-dir>` |
+| `unable to open database` / H2 error | `KB_DB_URL` wrong, volume old/locked or Derby data under an H2 URL | use a fresh H2 `/data`, set the Derby URL or check the volume |
+| `XSDB6` / "another instance" | second process on the same volume | stop the second container; only one `serve` |
+| ingest fails with "An ingest job is already running" | old Spring Batch execution still `STARTED` after a crash/restart | restart the container with the current image; `serve` marks the orphaned execution as `FAILED` |
+| healthcheck `unhealthy` after start | model warmup, slow disk, port taken | `logs/kb.log`, wait for the start period, check the port |
+| `DOWN`, `derby: unreachable` | wrong home, lock, permissions | `/data` owner `10001:10001`, `logs/derby.log` |
+| `401 unauthorized` on the MCP endpoint | `KB_MCP_TOKEN` set | set the bearer token in the client |
+| `DEGRADED` / `index_lag=true` | Derby/H2 and Lucene diverge | stop the container, `--kb.mode=rebuild-index`, start again |
+| no hybrid hit | model missing | load the model into the volume, `rebuild-index` |
+| Permission denied under `/data` | bind mount owned by root | `chown -R 10001:10001 <host-dir>` |
 
-Offline-Status (Container vorher stoppen):
+Offline status (stop the container first):
 
 ```bash
 docker compose stop kb
@@ -514,26 +508,26 @@ docker compose run --rm kb --kb.mode=doctor
 docker compose start kb
 ```
 
-Exit-Codes: `0` READY, `1` DEGRADED, `2` DOWN/Fehler.
+Exit codes: `0` READY, `1` DEGRADED, `2` DOWN/error.
 
-## Grenzen
+## Limits
 
-- Kein Modell-Download im Image (Lizenzgröße, Build-Zeit, Offline-Reproduzierbarkeit).
-- H2 ist optional implementiert. Ohne `KB_DB_URL` bleibt Derby der funktionierende Default;
-  beide Backends brauchen ein jeweils frisches Volume, keine Migration.
-- Der lokale Docker-Build konnte mangels `docker.sock`-Berechtigung nicht ausgeführt
-  werden; `docker compose config` und Entrypoint-Syntax sind validiert.
-- `KB_ADMIN_ENABLED=true` ist bequem, aber mächtig. Die Admin-UI ist durch Login,
-  CSRF und das Login-Rate-Limit geschützt; ohne `KB_MCP_TOKEN` darf jeder lokale
-  Prozess dennoch `kb_ingest` auslösen. Bindet der Server auf eine Nicht-Loopback-
-  Adresse und ist `KB_MCP_TOKEN` leer, warnt der Start. Port nicht öffentlich
-  exponieren.
-- Keine automatische Migration Derby ↔ H2; H2-Backup ist `kb.zip`, der Restore-Drill fehlt.
-- Backups liegen unter `/data/backup` im Volume `kb-data`; `docker compose down -v`
-  löscht sie. Für Aufbewahrung außerhalb des Hosts kopieren.
-- Die Admin-UI kann den Container nicht starten oder stoppen; dafür bleiben
-  Docker/Compose bzw. die Plattform zuständig.
-- Der Ingest-Scheduler ist opt-in (`KB_INGEST_SCHEDULE_CRON`, Default leer). Ohne ihn
-  läuft Ingestion über `kb_ingest` oder mit
-  gestopptem Dienst über einen einmaligen `run`.
-- Kein Multi-Node-Betrieb: ein Volume, ein Schreiber, ein Index.
+- No model download in the image (license footprint, build time, offline reproducibility).
+- H2 is optionally implemented. Without `KB_DB_URL` Derby stays the working default; both
+  backends need a fresh volume each, no migration.
+- The local Docker build could not run because of missing `docker.sock` permission;
+  `docker compose config` and the entrypoint syntax are validated.
+- `KB_ADMIN_ENABLED=true` is convenient but powerful. The admin UI is protected by login,
+  CSRF and the login rate limit; without `KB_MCP_TOKEN` any local process can still
+  trigger `kb_ingest`. If the server binds to a non-loopback address and `KB_MCP_TOKEN` is
+  empty, startup warns. Do not expose the port publicly.
+- No automatic Derby ↔ H2 migration; an H2 backup is `kb.zip`, the restore drill is
+  missing.
+- Backups live under `/data/backup` in the `kb-data` volume; `docker compose down -v`
+  deletes them. Copy them elsewhere for retention.
+- The admin UI cannot start or stop the container; Docker/Compose or the platform stays
+  responsible.
+- The ingest scheduler is opt-in (`KB_INGEST_SCHEDULE_CRON`, default empty). Without it
+  ingestion runs through `kb_ingest` or, with the service stopped, through a one-off
+  `run`.
+- No multi-node operation: one volume, one writer, one index.

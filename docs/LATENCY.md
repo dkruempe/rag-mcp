@@ -1,77 +1,77 @@
 ---
 status: active
-updated: 2026-11-08
+updated: 2026-12-01
 supersedes: []
 ---
 
-# Latenzmessung
+# Latency measurement
 
 ## MCP-Attribution 2026-11-08
 
-Lokaler `serve` auf Port 18080, `KB_SEARCH_RESULT_CACHE_SIZE=0`, 20 Warmup +
-200 gemessene `tools/call kb_search` auf einer wiederverwendeten MCP-Session,
-200 verschiedene Queries, Hybrid/Top-8. Rohdaten:
-`/tmp/opencode/mcp-latency.csv` (nicht im Repo).
+Local `serve` on port 18080, `KB_SEARCH_RESULT_CACHE_SIZE=0`, 20 warmup +
+200 measured `tools/call kb_search` on a reused MCP session,
+200 different queries, hybrid/top 8. Raw data:
+`data/eval/mcp-latency.csv` (not in the repo).
 
-| Stufe | p50 | p95 | n |
+| Stage | p50 | p95 | n |
 |---|---:|---:|---:|
-| MCP `tools/call` (Client-Wall, TTFB) | 43,5 ms | 67,1 ms | 200 |
-| MCP-Search-Tool (Server-Ring) | 42 ms | 84 ms | 317 |
-| POST `/mcp` (Server-Ring) | 44 ms | 89 ms | 325 |
-| Search-Core (`kb_stats`) | 44 ms | 101 ms | 20 000 (Recency-Fenster) |
-| Embedding-Stage | 23 ms | 37 ms | – |
-| Lucene/Fusion-Stage | 17 ms | 42 ms | – |
-| Answerability-Stage | 2 ms | 4 ms | – |
-| Provenance/Stats-Refresh | 0 ms | 0 ms | 317 |
+| MCP `tools/call` (client wall, TTFB) | 43,5 ms | 67,1 ms | 200 |
+| MCP search tool (server ring) | 42 ms | 84 ms | 317 |
+| POST `/mcp` (server ring) | 44 ms | 89 ms | 325 |
+| Search core (`kb_stats`) | 44 ms | 101 ms | 20 000 (recency window) |
+| Embedding stage | 23 ms | 37 ms | – |
+| Lucene/fusion stage | 17 ms | 42 ms | – |
+| Answerability stage | 2 ms | 4 ms | – |
+| Provenance/stats refresh | 0 ms | 0 ms | 317 |
 
-Der Client-Wert 678–1097 ms aus dem externen MCP-Client ist damit **nicht** die
-Search-Core-Zeit. Die teuren Status-Tools sind inzwischen gecacht: `kb_stats`
-59 ms beim ersten und 8–9 ms bei Folgetreffern, `kb_health` 5–7 ms
-(vorher 1 576–1 785 ms). Auf einer warmen lokalen Session liegt der komplette
-Tool-Roundtrip bei p95 67 ms. Der Rest ist Client-/Session-Setup, Tool-Discovery,
-Netzwerk/Transport, Client-Parsing oder Agent-Zeit. `kb_stats` weist diese
-Stufen jetzt getrennt aus; `latency_p50_ms` allein ist keine End-to-End-Zahl.
+The client value 678–1097 ms from the external MCP client is therefore **not** the
+search-core time. The expensive status tools are now cached: `kb_stats`
+59 ms on the first and 8–9 ms on subsequent hits, `kb_health` 5–7 ms
+(previously 1 576–1 785 ms). On a warm local session the complete
+tool round trip is at p95 67 ms. The rest is client/session setup, tool discovery,
+network/transport, client parsing or agent time. `kb_stats` now reports these
+stages separately; `latency_p50_ms` alone is not an end-to-end figure.
 
-Vor Schema v8 und dem leichten Provenance-Pfad rief jeder `kb_search` und
-`kb_get_document` `StatsService.stats()` mit einem 20 000-Zeilen-`query_log`-Scan
-auf. Dieses Work hat `stats_refresh` auf 0 ms im Ring reduziert; die
-Search-Core-Qualität blieb unverändert.
+Before schema v8 and the lightweight provenance path, every `kb_search` and
+`kb_get_document` called `StatsService.stats()` with a 20 000-row `query_log` scan.
+This work reduced `stats_refresh` to 0 ms in the ring; the
+search-core quality stayed unchanged.
 
-## Aktueller Stand 2026-10-28
+## Current state 2026-10-28
 
-Hybrid, Top-10, gleiche Indexkopie, interleaved A/B gegen `cdf5bc2` (vor MMR-/Heading-/
-Thread-/Query-Cache-Optimierung). 3 Läufe IBM/Chunking, 2 Läufe Spring/Spring Batch,
-4-Kern-Host. Werte sind Mediane.
+Hybrid, top 10, same index copy, interleaved A/B against `cdf5bc2` (before the MMR/heading/
+thread/query-cache optimisation). 3 runs IBM/chunking, 2 runs Spring/Spring Batch,
+4-core host. Values are medians.
 
-| Korpus | p50 vorher | p50 nachher | p95 vorher | p95 nachher | Recall/MRR |
+| Corpus | p50 before | p50 after | p95 before | p95 after | Recall/MRR |
 |---|---|---|---|---|---|
 | IBM 160 | 67 ms | **54 ms** | 149 ms | **77 ms** | 0,988/0,871 |
 | Chunking 29 | 131 ms | **81 ms** | 201 ms | **118 ms** | 1,000/0,909 |
 | Spring 30 | 103 ms | **60 ms** | 164 ms | **79 ms** | 1,000/0,897 |
 | Spring Batch 22 | 92 ms | **62 ms** | 148 ms | **95 ms** | 1,000/0,854 |
 
-Keine Rang-/Metrikdifferenz in den vier Eval-Sets; die Qualitätsänderung kommt
-ausschließlich vom `heading-vector-boost=14` (IBM MRR 0,863 → 0,871).
-Änderungen: MMR mit inkrementeller Similarity, Heading-Query-Kontext + Stem-LRU,
-ONNX-Threads 4 → 2 und ein 256er-Query-Vektor-LRU. Details in
-[SEARCH.md](SEARCH.md#aktuelle-messwerte-2026-10-28-e5-base--two-column-layout--per-chunk-seiten).
+No rank/metric difference in the four eval sets; the quality change comes
+exclusively from `heading-vector-boost=14` (IBM MRR 0,863 → 0,871).
+Changes: MMR with incremental similarity, heading query context + stem LRU,
+ONNX threads 4 → 2 and a 256-entry query-vector LRU. Details in
+[SEARCH.md](SEARCH.md#evaluation).
 
-## Latenzmessung 2026-10-26
+## Latency measurement 2026-10-26
 
-**Ziel:** Vergleichbare Warm-Läufe unter geringer Host-Last, getrennt nach
-IBM 160, Chunking 29 und Spring 30. Keine Code- oder Indexänderung zwischen den
-Läufen.
+**Goal:** comparable warm runs under low host load, separated into
+IBM 160, chunking 29 and Spring 30. No code or index change between the
+runs.
 
-## Methode
+## Method
 
-- Jar: `target/kb.jar` (Commit-Basis nach den Gruppen-Fixes)
-- Modus: `hybrid`, Top-10
-- Fünf Läufe pro Korpus, sequenziell
-- Jeder Lauf lädt das Embedding-Modell und führt den Eval-Warmup aus; der Warmup
-  ist in den Latenzen nicht enthalten
-- Auswertung: p50/p95 pro Lauf sowie gepoolt über alle Einzelfragen der fünf
-  Läufe
-- Host-Last: ca. **0,77** zu Beginn, **2,19** am Ende (Load Average)
+- Jar: `target/kb.jar` (commit base after the group fixes)
+- Mode: `hybrid`, top 10
+- Five runs per corpus, sequential
+- Each run loads the embedding model and runs the eval warmup; the warmup
+  is not included in the latencies
+- Evaluation: p50/p95 per run and pooled over all individual questions of the five
+  runs
+- Host load: approx. **0,77** at the start, **2,19** at the end (load average)
 
 ```bash
 for i in 1 2 3 4 5; do
@@ -80,32 +80,32 @@ for i in 1 2 3 4 5; do
     --kb.mode=eval --kb.eval.file=src/test/resources/eval/questions-ibm.yaml \
     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
     --kb.eval.output-dir=data/eval/latency-2026-10-26/ibm-run$i
-  # analog chunking und spring
+  # likewise for chunking and spring
 done
 ```
 
-Rohberichte: `data/eval/latency-2026-10-26/`.
+Raw reports: `data/eval/latency-2026-10-26/`.
 
-## Ergebnisse
+## Results
 
-| Korpus | p50 je Lauf | Median p50 | p95 je Lauf | Median p95 | Gepoolt p50 | Gepoolt p95 |
+| Corpus | p50 per run | median p50 | p95 per run | median p95 | pooled p50 | pooled p95 |
 |---|---|---|---|---|---|---|
 | IBM 160 | 66, 63, 65, 64, 65 ms | **65 ms** | 139, 150, 154, 139, 145 ms | **145 ms** | **65 ms** | **143 ms** |
 | Chunking 29 | 124, 132, 131, 118, 136 ms | **131 ms** | 203, 192, 169, 199, 175 ms | **192 ms** | **126 ms** | **191 ms** |
 | Spring 30 | 109, 107, 97, 97, 92 ms | **97 ms** | 146, 165, 141, 123, 176 ms | **146 ms** | **99 ms** | **151 ms** |
 
-Maximalwerte der gepoolten Einzelfragen: IBM 205 ms, Chunking 219 ms,
+Maximum values of the pooled individual questions: IBM 205 ms, chunking 219 ms,
 Spring 177 ms.
 
-## Bewertung
+## Assessment
 
-- **IBM 160:** unter dem 150-ms-Ziel, stabil.
-- **Spring 30:** Median p95 146 ms; gepoolter p95 151 ms. Grenzwertig, aber im
-  Rahmen der Lastschwankung.
-- **Chunking 29:** p95 191 ms, Median p95 192 ms. Das **150-ms-Ziel wird
-  reproduzierbar überschritten**. Die Streuung zwischen den Läufen ist mit
-  169–203 ms ebenfalls sichtbar.
+- **IBM 160:** under the 150 ms target, stable.
+- **Spring 30:** median p95 146 ms; pooled p95 151 ms. Borderline, but within
+  the range of load variation.
+- **Chunking 29:** p95 191 ms, median p95 192 ms. The **150 ms target is
+  reproducibly exceeded**. The spread between the runs is visible as well at
+  169–203 ms.
 
-Keine pauschale Optimierung ohne Profiling. Nächste sinnvolle Schritte wären
-eine getrennte Messung von BM25-, Vektor- und Rerank-Anteil sowie die Prüfung,
-ob einzelne Chunking-Fragen mit langen Tabellen-/Code-Chunks die p95 treiben.
+No blanket optimisation without profiling. Next sensible steps would be
+a separate measurement of the BM25, vector and rerank shares as well as checking
+whether individual chunking questions with long table/code chunks drive the p95.

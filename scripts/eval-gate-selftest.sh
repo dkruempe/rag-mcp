@@ -24,7 +24,7 @@ write_report() {
     mkdir -p "$(dirname "$file")"
     cat > "$file" <<EOF
 {
-  "evalFile" : "/srv/kb/src/main/resources/eval/questions-ibm.yaml",
+  "evalFile" : "/opt/kb/src/main/resources/eval/questions-ibm.yaml",
   "recallAtK" : $recall,
   "mrrAtK" : $mrr,
   "corpus" : {
@@ -51,7 +51,7 @@ write_legacy_report() {
     mkdir -p "$(dirname "$file")"
     cat > "$file" <<EOF
 {
-  "evalFile" : "/srv/kb/src/main/resources/eval/questions-ibm.yaml",
+  "evalFile" : "/opt/kb/src/main/resources/eval/questions-ibm.yaml",
   "recallAtK" : $recall,
   "mrrAtK" : $mrr
 }

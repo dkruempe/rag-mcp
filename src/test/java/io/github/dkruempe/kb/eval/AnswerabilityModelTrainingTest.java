@@ -30,7 +30,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class AnswerabilityModelTrainingTest {
 
-    private static final String DEFAULT_HOME = "/home/dominik/rag-mcp/data";
+    private static final String DEFAULT_HOME = System.getProperty("user.dir") + "/data";
     private static final Path GOLD =
             Path.of("src/main/resources/eval/questions-ibm.yaml");
     private static final Path PROBES =

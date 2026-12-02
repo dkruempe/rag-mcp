@@ -28,12 +28,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <pre>{@code
  * # 1. Dump every extracted line BEFORE changing the parser:
  * mvn -B -ntp -Dtest=PdfSideColumnAuditTest -Dkb.audit.pdf=true \
- *   -Dkb.audit.data-dir=/home/dominik/rag-mcp/data/ibm \
+ *   -Dkb.audit.data-dir=./data/ibm \
  *   -Dkb.audit.side.dump=target/table-audit/side-column-before.tsv test
  *
  * # 2. After the parser change, compare against that dump:
  * mvn -B -ntp -Dtest=PdfSideColumnAuditTest -Dkb.audit.pdf=true \
- *   -Dkb.audit.data-dir=/home/dominik/rag-mcp/data/ibm \
+ *   -Dkb.audit.data-dir=./data/ibm \
  *   -Dkb.audit.side.baseline=target/table-audit/side-column-before.tsv test
  * }</pre>
  *

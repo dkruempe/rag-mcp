@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-11-10
+updated: 2026-12-01
 supersedes: []
 ---
 
@@ -12,6 +12,8 @@ in den Backlog unten übernommen und die Datei nach
 
 Naming: `YYYY-MM-DD-slug.md`. Ausnahme: `OPTIMIZATION-LOOP.md` ist ein Dauerläufer
 ohne Enddatum.
+
+Dated artifacts are kept in German as the original engineering log; they are not translated.
 
 ## Aktiv
 
@@ -37,6 +39,7 @@ ohne Enddatum.
 | [2026-11-07-open-points-retrieval-layout-answerability.md](2026-11-07-open-points-retrieval-layout-answerability.md) | Tabellen-Retrieval, DISP-Lesereihenfolge und Answerability getrennt schließen | umgesetzt, Merge `55b2d58`, Live-Deployment blockiert (sudo) | blind DocTerm@10 31/36 (Holdout 12/12, **nicht tabellengebunden**, abgelöst durch 2026-11-08), DISP-Seite 271 getrennt, Paraphrase-TPR 91,7 %/FPR 1 %, Doku belegt |
 | [2026-11-08-kb-health-stats-cache.md](2026-11-08-kb-health-stats-cache.md) | `kb_stats`/`kb_health` einmal berechnen und gecacht ausliefern | umgesetzt | erster Zugriff berechnet, Folgetreffer Cache; Index-Invalidierung + TTL; kein MCP-Refresh |
 | [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md) | Tabellen-Retrieval über eine korrekte Metrik und einen eigenen Retriever statt Boost reparieren | umgesetzt, W1/W2 | blind 34/36, natural 30/36, fresh12 12/12, headed 35/36; Regression-Gates grün; Boost bleibt 0.0 |
+| [2026-12-01-github-publication.waves.md](2026-12-01-github-publication.waves.md) | Öffentliche GitHub-Bereitstellung: Apache-2.0, GitHub-CI, Sanitizing, englische lebende Doku | offen | alle elf Wellen grün, `docs check OK`, Anker-Resolver ohne neue tote Anker, Sprach-Check `0 findings`, `mvn test` grün |
 
 ## Backlog aus archivierten Plänen
 

@@ -1,44 +1,44 @@
 ---
 status: active
-updated: 2026-10-26
+updated: 2026-12-01
 supersedes: []
 ---
 
 # Dev → Prod Sync
 
-Ziel: den in der Entwicklung aktualisierten Korpus kontrolliert nach `kb.intern`
-bringen, ohne die laufende Produktions-DB zu überschreiben oder Lucene zu kopieren.
+Goal: move the corpus updated in development to `kb.example.org` in a controlled way,
+without overwriting the running production DB or copying Lucene.
 
-## Warum kein Live-Copy
+## Why no live copy
 
-- **Derby hat einen Schreiber.** Ein laufender `serve`-Prozess hält DB und Lucene.
-- **Lucene ist abgeleitet.** Nach einem DB-Restore wird der Index aus Derby neu gebaut.
-- **Schema und Foreign Keys.** Ein roher Dateitausch ohne Versionsprüfung kann eine
-  inkompatible DB hinterlassen.
-- **Rollback.** Die alte DB bleibt als vollständiges Verzeichnis erhalten.
+- **Derby has one writer.** A running `serve` process holds the DB and Lucene.
+- **Lucene is derived.** After a DB restore the index is rebuilt from Derby.
+- **Schema and foreign keys.** A raw file swap without a version check can leave an
+  incompatible DB behind.
+- **Rollback.** The old DB stays as a complete directory.
 
-Deshalb: **portables ZIP-Bundle + Offline-Swap beim Container-Start**. Kein
-Live-Import im `serve`-JVM.
+Therefore: **portable ZIP bundle + offline swap at container start**. No live import
+inside the `serve` JVM.
 
 ## Bundle
 
-`--kb.mode=export` erzeugt ein ZIP:
+`--kb.mode=export` produces a ZIP:
 
 ```text
 manifest.json
-derby/kb/...          # vollständiges Derby-Backup inkl. Embeddings
+derby/kb/...          # complete Derby backup incl. embeddings
 ```
 
-`manifest.json` enthält Format, Erstellzeit, App-Version, Schema-Version,
-DB-Produkt, DB-Pfad, Zähler (Sources/Documents/Sections/Chunks/Embeddings)
-und die Source-Namen. Lucene und `raw/` sind **nicht** enthalten.
+`manifest.json` holds the format, creation time, app version, schema version, DB product,
+DB path, counters (Sources/Documents/Sections/Chunks/Embeddings) and the source names.
+Lucene and `raw/` are **not** included.
 
-## Export in der Entwicklung
+## Export in development
 
-`serve` muss gestoppt sein (Derby/Lucene-Schreiber):
+`serve` must be stopped (Derby/Lucene writer):
 
 ```bash
-# lokal
+# local
 java -jar target/kb.jar --kb.home=./data --kb.mode=export \
   --kb.export-file=/backup/kb-backup-$(date -u +%Y%m%dT%H%M%SZ).zip
 
@@ -49,45 +49,43 @@ docker compose run --rm kb --kb.mode=export \
 docker compose up -d kb
 ```
 
-Neben dem ZIP entsteht `<datei>.sha256`. Das ZIP ist ~400 MB für den aktuellen
-IBM/Spring-Korpus (Embeddings inklusive).
+Next to the ZIP a `<file>.sha256` appears. The ZIP is ~400 MB for the current IBM/Spring
+corpus (embeddings included).
 
-## Import auf Prod
+## Import into production
 
-1. `https://kb.intern/admin/import` öffnen und anmelden.
-2. ZIP hochladen. Der Upload prüft nur Manifest, Format, Schema-Version,
-   DB-Produkt und Größe; er tauscht **nichts**.
-3. Manifest prüfen (Documents/Chunks/Embeddings, Schema, Quelle).
-4. **Apply on next restart** klicken. Der Status wird `PENDING`.
-5. Container neu starten:
+1. Open `https://kb.example.org/admin/import` and log in.
+2. Upload the ZIP. The upload only checks manifest, format, schema version, DB product and
+   size; it swaps **nothing**.
+3. Check the manifest (Documents/Chunks/Embeddings, schema, source).
+4. Click **Apply on next restart**. The status becomes `PENDING`.
+5. Restart the container:
 
 ```bash
-cd /srv/kb
+cd "$KB_PROD_HOME"
 docker compose restart kb
 ```
 
-Der Entrypoint sieht `import/pending.json`, ruft
-`--kb.mode=apply-import` auf, verschiebt die alte DB nach
-`backup/pre-import-<UTC>/kb`, kopiert die neue DB nach `derby/kb`, entfernt
-`db.lck` und startet danach `--kb.mode=rebuild-index`. Erst dann startet
-`serve`.
+The entrypoint sees `import/pending.json`, calls `--kb.mode=apply-import`, moves the old
+DB to `backup/pre-import-<UTC>/kb`, copies the new DB to `derby/kb`, removes `db.lck` and
+then runs `--kb.mode=rebuild-index`. Only after that does `serve` start.
 
-6. Prüfen:
+6. Verify:
 
 ```bash
 curl -fsS http://127.0.0.1:8080/actuator/health
-# oder im Admin: /admin/import → Last apply result
+# or in the admin UI: /admin/import → Last apply result
 ```
 
 ## Rollback
 
-Die vorherige DB bleibt vollständig erhalten:
+The previous DB stays complete:
 
 ```bash
-cd /srv/kb
+cd "$KB_PROD_HOME"
 docker compose stop kb
 
-# neue DB beiseite, alte zurück
+# new DB aside, old one back
 mv data/derby/kb data/derby/kb.imported-$(date -u +%Y%m%dT%H%M%SZ)
 cp -a data/backup/pre-import-<UTC>/kb data/derby/kb
 rm -f data/derby/kb/db.lck
@@ -96,49 +94,43 @@ docker compose run --rm kb --kb.mode=rebuild-index
 docker compose up -d kb
 ```
 
-## Was ersetzt wird
+## What gets replaced
 
-Das Bundle ist ein **Full Snapshot**, kein Merge. Ersetzt werden alle
-DB-Inhalte, inklusive `query_log`, `admin_job` und Spring-Batch-Metadaten.
-Prod-Logs und Prod-Job-Historie gehen dabei verloren. Wenn das nicht gewünscht
-ist, braucht es später einen logischen JSONL-Import mit Merge (nicht Teil
-dieser Variante).
+The bundle is a **full snapshot**, not a merge. It replaces all DB content, including
+`query_log`, `admin_job` and the Spring Batch metadata. Production logs and production job
+history are lost in the process. If that is not acceptable, a logical JSONL import with
+merge is needed later (not part of this variant).
 
-## Voraussetzungen und Grenzen
+## Prerequisites and limits
 
-- **Derby only.** H2-Bundles werden abgelehnt. Der Export kann H2 zwar
-  erzeugen, `apply-import` prüft aber `dbProduct=derby`. Die mitgelieferte
-  `docker-compose.yml` nutzt deshalb **Derby als Default**. Läuft das Ziel
-  dennoch auf H2, zeigt `/admin/import` eine Warnung und deaktiviert den
-  Upload; `KB_DB_URL` auf Derby stellen und neu starten.
-- **Schema-Version:** Bundle-Schema <= Schema des Prod-Jars. Bei einem
-  Schema-Upgrade zuerst das neue Jar deployen, dann importieren.
-- **Modell:** Die Embeddings sind in der DB. Für Hybrid-Suche muss das
-  Embedding-Modell auf Prod unter `$KB_HOME/models` liegen; sonst fällt die
-  Suche auf Keyword zurück.
-- **Raw-Pfade:** Die DB enthält absolute URIs aus der Entwicklung
-  (`/home/dominik/rag-mcp/data/...`). Der Prod-Compose mountet dieselben Pfade
-  read-only. Für neue Quellen im Container besser `/documents/...` verwenden und
-  `./documents:/documents:ro` einbinden; dann funktionieren Re-Ingestion und
-  Import mit demselben Pfad.
-- **Downtime:** Der Swap läuft beim Neustart; die Rebuild-Zeit für 27k Chunks
-  liegt bei etwa 25 s (ohne Modell) bis zu einigen Minuten mit Embeddings.
-- **Upload-Limit:** `KB_IMPORT_MAX_BYTES` (Service) und
-  `KB_IMPORT_MAX_FILE_SIZE` / `KB_IMPORT_MAX_REQUEST_SIZE` (Multipart, Default
-  4 GB) müssen zusammenpassen. Traefik/Proxy-Limits separat prüfen.
-- **Keine Secrets im Bundle.** Das ZIP enthält Dokumente, Chunks, Embeddings
-  und Logs, aber keine Admin-Passwörter oder MCP-Tokens. IBM-Texte sind
-  urheberrechtlich geschützt: ZIP nur intern ablegen und nach erfolgreichem
-  Import löschen.
+- **Derby only.** H2 bundles are rejected. The export can create H2, but `apply-import`
+  checks `dbProduct=derby`. The shipped `docker-compose.yml` therefore uses **Derby as the
+  default**. If the target still runs on H2, `/admin/import` shows a warning and disables
+  the upload; set `KB_DB_URL` to Derby and restart.
+- **Schema version:** bundle schema <= production jar schema. On a schema upgrade deploy
+  the new jar first, then import.
+- **Model:** the embeddings are in the DB. Hybrid search needs the embedding model on
+  production under `$KB_HOME/models`; otherwise search falls back to keyword.
+- **Raw paths:** the DB contains absolute URIs from development (`$KB_HOME/data/...`). The
+  production Compose mounts the same paths read-only. For new sources in the container
+  prefer `/documents/...` and mount `./documents:/documents:ro`; re-ingestion and import
+  then work with the same path.
+- **Downtime:** the swap runs at restart; the rebuild for 27k chunks takes about 25 s
+  (without a model) up to a few minutes with embeddings.
+- **Upload limit:** `KB_IMPORT_MAX_BYTES` (service) and `KB_IMPORT_MAX_FILE_SIZE` /
+  `KB_IMPORT_MAX_REQUEST_SIZE` (multipart, default 4 GB) must match. Check Traefik/proxy
+  limits separately.
+- **No secrets in the bundle.** The ZIP contains documents, chunks, embeddings and logs,
+  but no admin passwords or MCP tokens. IBM texts are copyrighted: store the ZIP
+  internally only and delete it after a successful import.
 
-## Admin-UI und Rechte
+## Admin UI and permissions
 
-- `/admin/import` liegt hinter dem bestehenden Admin-Login (`ROLE_ADMIN`) und
-  CSRF. Der Multipart-Filter parst `_csrf` vor dem Security-Filter.
-- Der Import braucht **kein** Passwort aus `~/server-config`; die Session des
-  angemeldeten Admins genügt. Das Tool liest keine Secret-Dateien.
-- Die GUI startet **nicht** ihren eigenen Container und bekommt keinen
-  Docker-Socket. Der Neustart bleibt eine bewusste Docker-Desktop-/Compose-
-  Aktion; damit bleibt die Anwendung unprivilegiert.
-- Nach erfolgreichem Apply kann das Bundle über die UI gelöscht werden
-  (`APPLIED` → Delete). Ein `PENDING`-Bundle ist absichtlich nicht löschbar.
+- `/admin/import` sits behind the existing admin login (`ROLE_ADMIN`) and CSRF. The
+  multipart filter parses `_csrf` before the security filter.
+- The import needs **no** password from a separate server config file; the session of the
+  logged-in admin is enough. The tool reads no secret files.
+- The GUI does **not** start its own container and gets no Docker socket. The restart
+  stays a deliberate Docker/Compose action; that keeps the application unprivileged.
+- After a successful apply the bundle can be deleted via the UI (`APPLIED` → Delete). A
+  `PENDING` bundle is deliberately not deletable.

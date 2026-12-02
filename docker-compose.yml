@@ -43,8 +43,8 @@ services:
       # Empty means no bearer-token check. Set a long random value if the port
       # is reachable by anything other than localhost.
       KB_MCP_TOKEN: "${KB_MCP_TOKEN:-}"
-      # Opt-in table boost. Defaults are a no-op; the measured deployment
-      # configuration is set in /srv/kb/.env (compose env_file).
+      # Opt-in table boost. Defaults are a no-op; the measured production values
+      # are set in the production deployment, see docs/SYNC.md.
       KB_SEARCH_TABLE_BOOST: "${KB_SEARCH_TABLE_BOOST:-0.0}"
       KB_SEARCH_TABLE_BOOST_PRODUCTS: "${KB_SEARCH_TABLE_BOOST_PRODUCTS:-}"
       KB_SEARCH_TABLE_BOOST_QUERY_TERMS: "${KB_SEARCH_TABLE_BOOST_QUERY_TERMS:-}"

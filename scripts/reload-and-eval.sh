@@ -4,7 +4,7 @@
 #
 # Usage:
 #   scripts/reload-and-eval.sh
-#   KB_HOME=/srv/kb/data scripts/reload-and-eval.sh
+#   KB_HOME=/path/to/data scripts/reload-and-eval.sh
 #
 # The script refuses to run if another kb process holds the home lock (Derby and
 # Lucene have one writer). It does not start/stop Docker; do that outside.

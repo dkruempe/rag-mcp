@@ -270,21 +270,21 @@ class AdminIngestToolTest {
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
         when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new JobExecutionAlreadyRunningException(
-                        "token=secret-value /home/dominik/private"));
+                        "token=secret-value /home/user/private"));
 
         McpSchema.CallToolResult result = call(catalog, "kb_ingest", Map.of("source", "db2"));
 
         assertThat(result.isError()).isTrue();
         String text = text(result);
         assertThat(text).contains("could not be started");
-        assertThat(text).doesNotContain("secret-value").doesNotContain("/home/dominik/private");
+        assertThat(text).doesNotContain("secret-value").doesNotContain("/home/user/private");
         // Structured errors carry only a code and a generic message; the
         // exception text must never leak into either channel.
         assertThat(result.structuredContent()).isNotNull();
         assertThat(String.valueOf(result.structuredContent()))
                 .contains("invalid_argument")
                 .doesNotContain("secret-value")
-                .doesNotContain("/home/dominik/private");
+                .doesNotContain("/home/user/private");
     }
 
     @Test

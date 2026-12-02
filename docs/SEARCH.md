@@ -1,166 +1,167 @@
 ---
 status: active
-updated: 2026-11-10
+updated: 2026-12-01
 supersedes: []
 ---
 
-# Suche und Evaluation
+# Search and evaluation
 
-**Bezug:** [Dokumentations-Hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
+**Reference:** [Documentation hub](README.md) · [PLAN.md §7](../PLAN.md#7-suche-und-index) · [ARCHITECTURE.md](ARCHITECTURE.md) · [CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md) · [PDF-QUALITY.md](PDF-QUALITY.md)
 
-## Suchmodi
+## Search modes
 
-| Modus | Verhalten | Wann |
+| Mode | Behaviour | When |
 |---|---|---|
-| `keyword` | BM25 mit Identifier-Boost, keine Vektoren | ohne Modell; exakte Identifier; Debugging |
-| `hybrid` | BM25 + Body-KNN, RRF, Heading-Rerank, MMR | Default für `kb_search` und die UI |
-| `vector` | nur Cosine-KNN | semantische Fragen, Modell vorhanden |
-| `deep` | `hybrid` + Passage-Rerank-Kaskade (Cross-Encoder) | opt-in für schwierige Fragen; +~0,35 s p95 |
+| `keyword` | BM25 with identifier boost, no vectors | no model; exact identifiers; debugging |
+| `hybrid` | BM25 + body KNN, RRF, heading rerank, MMR | default for `kb_search` and the UI |
+| `vector` | cosine KNN only | semantic questions, model available |
+| `deep` | `hybrid` + passage-rerank cascade (cross-encoder) | opt-in for hard questions; +~0,35 s p95 |
 
-Ohne Query-Vektor (Modell fehlt/deaktiviert) fallen `hybrid` und `vector` sichtbar auf
-`keyword` zurück. `structuredContent.mode` bzw. die UI zeigen den tatsächlich verwendeten
-Modus. `deep` ist ein rein clientseitiges Opt-in: Es löst zu `hybrid` auf und läuft
-unabhängig von `kb.search.passage-rerank.enabled`, Produkt-Scope und Trigger. Fehlt das
-Rerank-Modell oder scheitert die Kaskade, bleibt es bei `hybrid`; die Antwort zeigt dann
-`requested_mode=deep`, `mode=hybrid`, `passage_reranked=false`. `score_kind` ist bei
-erfolgreichem Rerank `passage_rerank` (Sigmoid 0–1), sonst die Skala des aufgelösten
-Modus. `score_raw`/`score_boost` entfallen bei `passage_rerank`.
+Without a query vector (model missing/disabled), `hybrid` and `vector` visibly fall back to
+`keyword`. `structuredContent.mode` and the UI show the mode that was actually used. `deep`
+is a purely client-side opt-in: it resolves to `hybrid` and runs independently of
+`kb.search.passage-rerank.enabled`, product scope and trigger. If the rerank model is
+missing or the cascade fails, it stays at `hybrid`; the response then shows
+`requested_mode=deep`, `mode=hybrid`, `passage_reranked=false`. After a successful rerank
+`score_kind` is `passage_rerank` (sigmoid 0–1), otherwise the scale of the resolved mode.
+`score_raw`/`score_boost` are omitted for `passage_rerank`.
 
-## Query-Pipeline
+## Query pipeline
 
 ```
 Query
-  ├─ Normalisieren (NFKC, strip, ≤ 512 Zeichen)
-  ├─ Identifier erkennen (SQLCODE, SQLSTATE, EXEC CICS, DFH*, CODE-803-Muster)
-  ├─ User-Text für Lucene escapen (AND/OR/NOT, Klammern, Quotes, Wildcards)
-  ├─ Glossar expandieren (Deutsch → Englisch, term_alias)
-  ├─ Funktionswörter entfernen (DE+EN; Identifier, Quotes und Lucene-Syntax bleiben)
-  ├─ BM25: title, heading_path, body, body_stemmed + Identifier/Phrasen/Produktanker
-  ├─ Body-KNN: multilingual-e5-base, Top 50
+  ├─ Normalize (NFKC, strip, ≤ 512 characters)
+  ├─ Detect identifiers (SQLCODE, SQLSTATE, EXEC CICS, DFH*, CODE-803 patterns)
+  ├─ Escape user text for Lucene (AND/OR/NOT, parentheses, quotes, wildcards)
+  ├─ Expand glossary (German → English, term_alias)
+  ├─ Remove stop words (DE+EN; identifiers, quotes and Lucene syntax stay)
+  ├─ BM25: title, heading_path, body, body_stemmed + identifier/phrase/product anchors
+  ├─ Body KNN: multilingual-e5-base, top 50
   ├─ RRF: score = Σ w_i / (60 + rank_i)
-  ├─ Heading-Token-Rerank (IBM, Query-/Heading-Overlap)
-  ├─ Heading-Vektor-Rerank (IBM, pro Dokument normalisiert)
-  ├─ MMR (Hybrid; λ = 0,9) + Doc-Cap
-  └─ Snippet + Zitation
+  ├─ Heading token rerank (IBM, query/heading overlap)
+  ├─ Heading vector rerank (IBM, normalised per document)
+  ├─ MMR (hybrid; λ = 0,9) + doc cap
+  └─ Snippet + citation
 ```
 
 ### BM25
 
-- Felder und Defaults: `title^3.0`, `heading_path^2.0`, `body^1.0`, `body_stemmed^1.5`.
-- IBM-Produkte (`db2-luw`, `db2-zos`, `db2` als Alias für beide, `cics`, `cobol`, `zos`)
-  nutzen OR plus technische Phrase-Boosts; Spring/andere nutzen AND.
-- Identifier werden als exakte Terme erkannt und als MUST verwendet; bei 0 BM25-Treffern
-  gibt es einen einmaligen Retry ohne Identifier.
-- Nackte SQL-Codes (`-917`) werden ebenfalls erkannt: Katalogzeilen
-  (`-917 BIND PACKAGE FAILED …`) erzeugen index-seitig `sqlcode -917`/`sqlcode 917`,
-  query-seitig zählt auch ein alleinstehender Code. Wenn der Highlighter den Code nicht
-  zeigt, zentriert der Snippet-Extraktor das Fenster auf die Katalogzeile. Nach Änderungen
-  an den Identifier-Feldern genügt `--kb.mode=rebuild-index` (kein Re-Parse/Re-Chunking).
-- Produktanker (reine Query-Boosts):
-  - COBOL-Statement-Namen → `<verb> statement`-Heading + `title:"language reference"`.
-  - Db2-SQL-Statements → SQL Reference; Db2-CLP-Kommandos → Command Reference.
-  - z/OS-Facility-Begriffe → passende Heading-Phrasen.
-  - CICS-Kommandos (`RETURN`, `LINK`, `XCTL`, …) → Heading/Body.
-  - Db2 `SQLCODE`/`SQLSTATE` ohne konkreten Code → SQL Reference; konkrete Codes
-    (`SQLCODE -803`, `SQLSTATE 42703`) → Title-Anker auf den Code-Katalog
-    „Db2 12 for z/OS: Codes“. Der Anker läuft für beide Db2-Plattformen; bei
-    `product=db2-luw` filtert die Produktklausel das z/OS-Codes-Book vorher aus.
+- Fields and defaults: `title^3.0`, `heading_path^2.0`, `body^1.0`, `body_stemmed^1.5`.
+- IBM products (`db2-luw`, `db2-zos`, `db2` as an alias for both, `cics`, `cobol`, `zos`)
+  use OR plus technical phrase boosts; Spring/others use AND.
+- Identifiers are recognised as exact terms and used as MUST; with 0 BM25 hits there is a
+  one-off retry without identifiers.
+- Bare SQL codes (`-917`) are recognised as well: catalogue lines
+  (`-917 BIND PACKAGE FAILED …`) produce `sqlcode -917`/`sqlcode 917` on the index side,
+  and on the query side a standalone code counts too. If the highlighter does not show the
+  code, the snippet extractor centres the window on the catalogue line. After changes to
+  the identifier fields, `--kb.mode=rebuild-index` is enough (no re-parse/re-chunking).
+- Product anchors (pure query boosts):
+  - COBOL statement names → `<verb> statement` heading + `title:"language reference"`.
+  - Db2 SQL statements → SQL Reference; Db2 CLP commands → Command Reference.
+  - z/OS facility terms → matching heading phrases.
+  - CICS commands (`RETURN`, `LINK`, `XCTL`, …) → heading/body.
+  - Db2 `SQLCODE`/`SQLSTATE` without a concrete code → SQL Reference; concrete codes
+    (`SQLCODE -803`, `SQLSTATE 42703`) → title anchor on the code catalogue
+    "Db2 12 for z/OS: Codes". The anchor runs for both Db2 platforms; for
+    `product=db2-luw` the product clause filters the z/OS codes book out beforehand.
 
-### Vektoren
+### Vectors
 
-- Modell: `multilingual-e5-base`, 768 dim, int8 ONNX, ~266 MB.
-- Query-Präfix `query: `, Passagen `passage: `; Vektoren mean-gepoolt und L2-normalisiert.
-- Cache in Derby, Schlüssel `(chunk_hash, model)`. Heading-Vektoren: `model` mit Suffix
+- Model: `multilingual-e5-base`, 768 dim, int8 ONNX, ~266 MB.
+- Query prefix `query: `, passages `passage: `; vectors mean-pooled and L2-normalised.
+- Cache in Derby, key `(chunk_hash, model)`. Heading vectors: `model` with suffix
   `#heading`.
-- **Scores:** Lucene meldet COSINE als `(1 + cos) / 2`; ein Wert von 0,92 ist also
-  cos ≈ 0,84. `kb_search` weist deshalb `score_kind` (`bm25`, `rrf`, `lucene_cosine`) und
-  für Vektortreffer zusätzlich `similarity = 2·score − 1` aus. Die Kosinus-Bänder des
-  Korpus liegen bei 0,82–0,86, ein absoluter Schwellwert ist darauf nicht möglich.
-- **Ungefilterte KNN:** Ohne Produktfilter dominieren lange, generische PDF-Chunks die
-  Nachbarschaft (mean-pooled, nahe am Korpus-Zentroid). Der Vektor-Zweig wird dort auf
-  `w=0.4` gedämpft; `mode=vector` bleibt ein Diagnosewerkzeug, kein Default.
-- Ohne Modell bleibt `keyword` die stabile Baseline.
+- **Scores:** Lucene reports COSINE as `(1 + cos) / 2`; a value of 0,92 is therefore
+  cos ≈ 0,84. `kb_search` reports `score_kind` (`bm25`, `rrf`, `lucene_cosine`) and, for
+  vector hits, additionally `similarity = 2·score − 1`. The cosine bands of the
+  corpus are 0,82–0,86, an absolute threshold is not possible on that basis.
+- **Unfiltered KNN:** Without a product filter, long generic PDF chunks dominate the
+  neighbourhood (mean-pooled, close to the corpus centroid). The vector branch is damped
+  to `w=0.4` there; `mode=vector` remains a diagnostic tool, not a default.
+- Without a model, `keyword` stays the stable baseline.
 
-### Fusion und Reranking
+### Fusion and reranking
 
-- **RRF:** `score = Σ w_i / (60 + rank_i)`. Produktgebunden gilt `w_bm25=1.0`
-  (IBM und `spring-batch` 5.0), ungefiltert `w_bm25=3.0` und `w_vector=0.4`. Der Grund:
-  ein Treffer in beiden Listen sammelt zwei Terme und schlägt sonst jeden reinen
-  BM25-Treffer; der lexikalisch beste Chunk verschwände hinter Vektorrauschen. Bei
-  Gleichstand bleibt die BM25-Reihenfolge vor der Vektor-Reihenfolge; Chunk-IDs sind kein
-  Relevanzsignal.
-- **Lexikalischer Anker:** Der BM25-Top-1-Chunk bleibt vom Doc-Cap ausgenommen, aber nur
-  wenn die Anfrage **ungefiltert** ist und der Vektor-Zweig ihn **nicht** bestätigt. Genau
-  dieser Fall (BM25-only, in beiden Listen nicht vorhanden) wurde vorher vom Cap
-  verdrängt. Ein Anker pro Dokument hat die Chunking-Recall von 1,000 auf 0,966 gedrückt
-  und wurde deshalb verworfen.
-- **Heading-Token-Rerank:** `score *= 1 + |Query ∩ Heading| / |Query|`, IBM-only,
-  englisch gestemmt, Identifier-Queries unverändert.
-- **Heading-Vektor-Rerank:** Kosinus Query ↔ gespeicherter Heading-Vektor, **pro Dokument**
-  min-max-normalisiert, `score *= 1 + 14.0 · norm`, IBM-only. Der Vektor liegt als binäres
-  `StoredField` in Lucene, damit jeder Kandidat exakt bewertet wird. Der Boost ist ein
-  reiner Skalar (kein zusätzlicher I/O); `KB_SEARCH_HEADING_VECTOR_BOOST` überschreibt ihn.
-- **Score-Transparenz:** Jeder Treffer trägt `score_raw` (Fusionswert **vor** den
-  Heading-Reranks) und `score_boost` (`score / score_raw`, `1.0` ohne Boost). Der
-  Heading-Vektor-Boost ist ein reiner Multiplikator (×1…15), deshalb erreichen IBM-Treffer
-  mit Heading-Match typisch 1–2, während ungebuffte Spring-Treffer bei ~0.03 bleiben. Beide
-  Werte sind RRF; verglichen wird `score_raw` **innerhalb einer Query**, nicht `score` über
-  Produkte hinweg. `keyword`/`vector` setzen `score_raw = score` und `score_boost = 1.0`.
-- **Gemischte Queries:** Beide IBM-Heading-Signale laufen nur, wenn `product` selbst ein
-  IBM-Produkt ist. Ohne Produktfilter würde z. B. `Spring Batch` ein z/OS-Batch-Kapitel
-  gegen Spring-Seiten pushen, die den Boost nie erhalten.
-- **Strukturseiten:** `navigation-penalty` (Default 0,5) halbiert Antora-Indexseiten
-  (`.../index.adoc`, `.../index.html`); `appendix-penalty` (0,5) dämpft den generierten
-  App-Properties-Appendix. Beide wirken nur im Hybrid und nur auf diese URIs. Gemessen:
-  Spring MRR 0,795 → 0,835; IBM, Spring Batch und Chunking unverändert. `0` schaltet
-  die jeweilige Penalty ab.
-- **Vektor-Degeneration:** Chunks mit weniger als zwei Buchstaben (`©`, `5.6`, Datumszeilen)
-  bleiben per BM25 auffindbar, erhalten aber keinen Body-/Heading-Vektor. Ihr Mini-Embedding
-  ist sonst zu fast jeder Query ähnlich und verdrängt per RRF den korrekten BM25-Treffer.
-- **MMR:** `λ=0.9`, Relevanz aus dem Fusions-Score, Ähnlichkeit als Jaccard der Body-Token,
-  Doc-Cap 2 (IBM produktbezogen 4). `λ=1.0` schaltet die Diversität ab. Die Auswahl läuft
-  bis `MAX_RESULTS` (200), damit `total_matches` fensterunabhängig ist; Snippets werden nur
-  für das angeforderte Fenster erzeugt.
-- **Trefferzahlen:** `total_matches` zählt die nach dem Doc-Cap **erreichbaren** Treffer
-  (fensterunabhängig), `candidate_matches` die Rohtreffer vor dem Cap. Nur so bedeutet
-  `offset + returned < total_matches` zuverlässig "es gibt eine weitere Seite".
-- **Herkunft pro Treffer:** `keyword_rank` und `vector_rank` (1-basiert, `null` wenn der
-  Treffer im jeweiligen Zweig fehlt) machen die RRF-Reihenfolge nachvollziehbar.
-- **Score-Skala:** `score_kind` sagt, was `score` bedeutet. `rrf` ist ein Fusionswert,
-  kein Ähnlichkeitsmaß: ein Zweig bei Rang *r* trägt `w/(60+r)` bei, also ~0.016 bei
-  Rang 1 und ~0.014 bei Rang 10 (produktgebunden, `w=1.0`); mit beiden Zweigen und
-  höheren Gewichten liegen typische Werte bei **0.02–0.1**. Ein RRF-Score von 0.03 ist
-  daher normal und kein Qualitätsmangel. BM25-, RRF- und Kosinus-Werte sind
-  untereinander nicht vergleichbar.
-- **Lexik-Guard:** `kb.search.min-lexical-overlap` (Default 0 = aus) entfernt im Hybrid
-  **vektor-only** Kandidaten, deren Body weniger als N Query-Inhaltstoken enthält.
-  BM25-Treffer bleiben immer. Auf allen Eval-Sets (232 Fragen) ist `1` rangneutral, aber
-  eine rein semantische Frage kann null lexikalische Überlappung mit allen Passagen haben —
-  dann würde der Vektor-Zweig leer und Hybrid fiele auf Keyword zurück. Deshalb bleibt der
-  Guard opt-in; die Herkunft jedes Treffers zeigen stattdessen `keyword_rank`/`vector_rank`.
+- **RRF:** `score = Σ w_i / (60 + rank_i)`. Product-bound `w_bm25=1.0` applies
+  (IBM and `spring-batch` 5.0), unfiltered `w_bm25=3.0` and `w_vector=0.4`. The reason: a
+  hit in both lists collects two terms and would otherwise beat every pure
+  BM25 hit; the lexically best chunk would vanish behind vector noise. On a
+  tie the BM25 order stays ahead of the vector order; chunk IDs are not a
+  relevance signal.
+- **Lexical anchor:** The BM25 top-1 chunk is exempt from the doc cap, but only
+  when the request is **unfiltered** and the vector branch does **not** confirm it. Exactly
+  this case (BM25-only, absent from both lists) used to be displaced by the cap. One anchor
+  per document pushed chunking recall from 1,000 to 0,966 and was therefore
+  discarded.
+- **Heading token rerank:** `score *= 1 + |Query ∩ Heading| / |Query|`, IBM-only,
+  English-stemmed, identifier queries unchanged.
+- **Heading vector rerank:** cosine query ↔ stored heading vector, **per document**
+  min-max normalised, `score *= 1 + 14.0 · norm`, IBM-only. The vector is stored as a binary
+  `StoredField` in Lucene so that every candidate is scored exactly. The boost is a pure
+  scalar (no extra I/O); `KB_SEARCH_HEADING_VECTOR_BOOST` overrides it.
+- **Score transparency:** Every hit carries `score_raw` (fusion value **before** the
+  heading reranks) and `score_boost` (`score / score_raw`, `1.0` without boost). The
+  heading vector boost is a pure multiplier (×1…15), which is why IBM hits
+  with a heading match typically reach 1–2 while unboosted Spring hits stay at ~0.03. Both
+  values are RRF; compare `score_raw` **within one query**, not `score` across
+  products. `keyword`/`vector` set `score_raw = score` and `score_boost = 1.0`.
+- **Mixed queries:** Both IBM heading signals only run when `product` itself is an
+  IBM product. Without a product filter, e.g. `Spring Batch` would push a z/OS batch chapter
+  against Spring pages that never receive the boost.
+- **Structural pages:** `navigation-penalty` (default 0,5) halves Antora index pages
+  (`.../index.adoc`, `.../index.html`); `appendix-penalty` (0,5) damps the generated
+  app properties appendix. Both only take effect in hybrid and only on those URIs. Measured:
+  Spring MRR 0,795 → 0,835; IBM, Spring Batch and chunking unchanged. `0` disables
+  the respective penalty.
+- **Vector degeneration:** Chunks with fewer than two letters (`©`, `5.6`, date lines)
+  stay findable via BM25 but receive no body/heading vector. Their mini-embedding
+  is otherwise similar to almost every query and displaces the correct BM25 hit via RRF.
+- **MMR:** `λ=0.9`, relevance from the fusion score, similarity as Jaccard of the body
+  tokens, doc cap 2 (4 per IBM product). `λ=1.0` disables diversity. The selection runs
+  up to `MAX_RESULTS` (200) so that `total_matches` is window-independent; snippets are only
+  generated for the requested window.
+- **Hit counts:** `total_matches` counts the hits **reachable** after the doc cap
+  (window-independent), `candidate_matches` the raw hits before the cap. Only then does
+  `offset + returned < total_matches` reliably mean "there is another page".
+- **Origin per hit:** `keyword_rank` and `vector_rank` (1-based, `null` if the hit is
+  missing in that branch) make the RRF order traceable.
+- **Score scale:** `score_kind` says what `score` means. `rrf` is a fusion value,
+  not a similarity measure: a branch at rank *r* contributes `w/(60+r)`, i.e. ~0.016 at
+  rank 1 and ~0.014 at rank 10 (product-bound, `w=1.0`); with both branches and
+  higher weights, typical values are **0.02–0.1**. An RRF score of 0.03 is
+  therefore normal and not a quality defect. BM25, RRF and cosine values are
+  not comparable with each other.
+- **Lexical guard:** `kb.search.min-lexical-overlap` (default 0 = off) removes
+  **vector-only** candidates in hybrid whose body contains fewer than N query content tokens.
+  BM25 hits always stay. On all eval sets (232 questions) `1` is rank-neutral, but
+  a purely semantic question can have zero lexical overlap with all passages — the
+  vector branch would then be empty and hybrid would fall back to keyword. The guard
+  stays opt-in for that reason; the origin of every hit is shown by `keyword_rank`/`vector_rank`
+  instead.
 
-### Treffer-Provenienz
+### Hit provenance
 
-Jeder Treffer beschreibt sich selbst; die Felder liegen im Lucene-Index und im MCP-Hit:
+Every hit describes itself; the fields live in the Lucene index and in the MCP hit:
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `chunk_kind` | `prose`, `code`, `table` oder `list` (aus `chunk.kind`). |
-| `section_ordinal` | 0-basierter Ordinal der Sektion; `null`, wenn der Chunk zu keiner Sektion gehört. Zwei Treffer mit gleichem `doc_id` und gleicher `section_ordinal` sind Geschwister einer Sektion (z. B. Katalogzeile + Prosa-Erklärung), keine Duplikate. |
-| `snippets_are_excerpts` | Root-Feld `true`: `snippet` ist ein Ausschnitt des Chunk-Bodys, nie der Volltext. |
-| `index_generation`, `indexed_at` | `lucene_gen`/`updated_at` aus `kb_stats`; machen veraltete Chunk-IDs sichtbar. Rein informativ, kein Ersatz für `kb_health`. `lucene_gen` ist ein Wartungszähler, kein Korpus-Fingerprint. |
-| `build_sha`, `build_dirty`, `build_time`, `build_branch` | Build-Herkunft aus `git.properties`/Worktree-Marker (überschreibbar per `KB_BUILD_*`); im `kb_search`-Root, in `kb_get_document` und als `build`-Detail unter `/actuator/info`. |
-| `corpus_fingerprint` | `chunk_count:document_count:max_document_rev:` plus SHA-256 über sortierte `document.id:content_hash`; in `kb_stats`, `kb_health` und `doctor`. Ändert sich nur bei geändertem Dokument-/Chunk-Inhalt, nicht bei `lucene_gen`. |
+| `chunk_kind` | `prose`, `code`, `table` or `list` (from `chunk.kind`). |
+| `section_ordinal` | 0-based ordinal of the section; `null` if the chunk belongs to no section. Two hits with the same `doc_id` and the same `section_ordinal` are siblings of one section (e.g. catalogue line + prose explanation), not duplicates. |
+| `snippets_are_excerpts` | Root field `true`: `snippet` is an excerpt of the chunk body, never the full text. |
+| `index_generation`, `indexed_at` | `lucene_gen`/`updated_at` from `kb_stats`; they make stale chunk IDs visible. Informational only, not a substitute for `kb_health`. `lucene_gen` is a maintenance counter, not a corpus fingerprint. |
+| `build_sha`, `build_dirty`, `build_time`, `build_branch` | Build origin from `git.properties`/worktree marker (overridable via `KB_BUILD_*`); in the `kb_search` root, in `kb_get_document` and as a `build` detail under `/actuator/info`. |
+| `corpus_fingerprint` | `chunk_count:document_count:max_document_rev:` plus SHA-256 over sorted `document.id:content_hash`; in `kb_stats`, `kb_health` and `doctor`. Changes only when document/chunk content changes, not when `lucene_gen` changes. |
 
-`chunk_kind` und `section_ordinal` werden beim Indexieren geschrieben: `IndexedChunk`
-trägt beide, `section_ordinal` stammt aus `section.ordinal` (Join in
-`JdbcChunkRepository`, **keine** Schemaänderung). Ein Index ohne diese Felder liefert
-`null`; `--kb.mode=rebuild-index` reicht, um sie nachzuziehen (kein Re-Parse). Parser-,
-Chunker- oder Seitenänderungen brauchen weiterhin `--kb.full-rescan=true`.
+`chunk_kind` and `section_ordinal` are written at indexing time: `IndexedChunk`
+carries both, `section_ordinal` comes from `section.ordinal` (join in
+`JdbcChunkRepository`, **no** schema change). An index without these fields returns
+`null`; `--kb.mode=rebuild-index` is enough to backfill them (no re-parse). Parser,
+chunker or page changes still require `--kb.full-rescan=true`.
 
-### Zitate
+### Citations
 
-Jeder Treffer enthält:
+Every hit contains:
 
 ```json
 {
@@ -172,172 +173,172 @@ Jeder Treffer enthält:
 }
 ```
 
-`kb_get_document` löst den Zeilenbereich auf und akzeptiert dafür `chunk_id` (Feld `id`
-eines Treffers) oder `lines` (`L3583-L3583`); der Chunk wird auch dann gefunden, wenn er
-hinter dem Standard-Token-Budget liegt. Ein Zeilenbereich ist **best effort**: Passt er
-nicht exakt auf einen Chunk, löst der Service per größter Überlappung auf und markiert
-das Ergebnis mit `line_range_alignment: "overlap"`, `unaligned_range: true`,
-`resolved_citation` und `line_range_warning`. Für stabile Zitate über Re-Ingests hinweg
-ist `chunk_id` der exakte Weg; `lines` kann nach einem Re-Ingest auf einen anderen
-Chunk zeigen. `kb_get_document` liefert zusätzlich
-`doc_rev`, `content_hash`, `chunk_hash`, `index_generation` und `indexed_at`. Ohne
-Budget-Abbruch liefert es den
-**vollständigen Chunk-Text** und ist damit die Grundlage für Urteile über Parserqualität,
-Duplikate und Chunk-Inhalt; das `snippet` aus `kb_search` ist dafür zu kurz. Die Antwort
-weist `truncated` und `next_section_ordinal` aus, damit ein Teil-Dokument nicht als
-Volltext gilt.
-Bei einem fokussierten Read (`chunk_id`/`lines`) sind benachbarte Chunks des Dokuments
-standardmäßig enthalten (`include_neighbors` Default `true`; `include_neighbors=false`
-liefert den nackten Chunk). Der Fokus-Chunk kommt immer, Nachbarn nur solange das
-Token-Budget reicht; statt `next_section_ordinal` liefert die Antwort dann `next_chunk_id`;
-`kb_get_document(chunk_id=<next_chunk_id>)` setzt exakt an der Abbruchstelle fort. Ein
-`section_ordinal`-Read bleibt unverändert: dort ist `include_neighbors` Default `false`,
-weil die Sektion bereits den Kontext liefert. Ein `section_ordinal` außerhalb
-`0..total_sections-1` ist ein strukturierter `unknown_section`-Fehler mit gültigem
-Bereich; Sektionen ohne Chunks werden
-mit `empty: true` markiert und beim Lesen ohne Ordinal übersprungen. Die UI nutzt
-für exakte Treffer `/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` und
-markiert den zitierten Chunk. `?lines=Lx-Ly` bleibt als Fallback kompatibel. Bei PDFs öffnet
-`/document/{docId}/pdf/view?page=N` die Originalseite mit allen Grafiken und Vektoren
-im seitenweisen Viewer; das vollständige PDF bleibt unter `/document/{docId}/pdf`
-erreichbar. `pages` im Suchtreffer ist die physische PDF-Seite.
+`kb_get_document` resolves the line range and accepts `chunk_id` (the `id` field
+of a hit) or `lines` (`L3583-L3583`) for it; the chunk is found even when it
+sits behind the default token budget. A line range is **best effort**: if it does
+not match a chunk exactly, the service resolves it by largest overlap and marks
+the result with `line_range_alignment: "overlap"`, `unaligned_range: true`,
+`resolved_citation` and `line_range_warning`. For stable citations across re-ingests,
+`chunk_id` is the exact path; `lines` can point at a different
+chunk after a re-ingest. `kb_get_document` additionally returns
+`doc_rev`, `content_hash`, `chunk_hash`, `index_generation` and `indexed_at`. Without a
+budget cut-off it returns the
+**complete chunk text** and is therefore the basis for judgements about parser quality,
+duplicates and chunk content; the `snippet` from `kb_search` is too short for that. The answer
+reports `truncated` and `next_section_ordinal` so that a partial document does not count as
+full text.
+For a focused read (`chunk_id`/`lines`), neighbouring chunks of the document are
+included by default (`include_neighbors` default `true`; `include_neighbors=false`
+returns the bare chunk). The focus chunk always comes, neighbours only as long as the
+token budget lasts; instead of `next_section_ordinal` the answer then returns `next_chunk_id`;
+`kb_get_document(chunk_id=<next_chunk_id>)` continues exactly at the cut-off point. A
+`section_ordinal` read is unchanged: there `include_neighbors` defaults to `false`,
+because the section already provides the context. A `section_ordinal` outside
+`0..total_sections-1` is a structured `unknown_section` error with a valid
+range; sections without chunks are
+marked with `empty: true` and skipped when reading without an ordinal. The UI uses
+`/document/108?chunk=<chunkId>&lines=L3583-L3583#chunk-<chunkId>` for exact hits and
+highlights the cited chunk. `?lines=Lx-Ly` stays compatible as a fallback. For PDFs,
+`/document/{docId}/pdf/view?page=N` opens the original page with all graphics and vectors
+in the page-wise viewer; the complete PDF stays reachable under `/document/{docId}/pdf`.
+`pages` in the search hit is the physical PDF page.
 
-## Antwortbarkeit
+## Answerability
 
-`kb_search` liefert `answerable`, `confidence` und `answerability_reason`
+`kb_search` returns `answerable`, `confidence` and `answerability_reason`
 (`no_match`, `identifier_match`, `confident`, `low_coverage`, `offset_exhausted`).
-Das Urteil ist eine Eigenschaft der **Query plus der Evidenz der ersten fünf
-erreichbaren Treffer**, unabhängig von `top_k` und `offset`. Nur eine Seite, die
-allein wegen `offset` leer ist, liefert `answerable=false`, `confidence=0` und den
-Hinweis „Offset is past the last hit; start at offset 0 or lower the offset." —
-nicht die Filter-Beratung. Das Signal nutzt bewusst
-keine Scores (BM25, RRF und Kosinus sind nicht vergleichbar), sondern die Abdeckung der
-Query-Inhaltstoken im vollen Text der ersten fünf erreichbaren Treffer (nicht im
-Anzeige-Snippet):
+The verdict is a property of the **query plus the evidence of the first five
+reachable hits**, independent of `top_k` and `offset`. Only a page that is
+empty solely because of `offset` returns `answerable=false`, `confidence=0` and the
+message "Offset is past the last hit; start at offset 0 or lower the offset." —
+not the filter advice. The signal deliberately uses
+no scores (BM25, RRF and cosine are not comparable) but the coverage of the
+query content tokens in the full text of the first five reachable hits (not in the
+display snippet):
 
 ```
-coverage_v1 = 0.6 · Abdeckung(Top-1) + 0.4 · Abdeckung(Top-5)
+coverage_v1 = 0.6 · coverage(Top-1) + 0.4 · coverage(Top-5)
 answerable  = identifier_anchored || coverage_v1 >= 0.55
 ```
 
-`confidence` ist der gemeldete Evidenz-Wert (`evidence_confidence` ist derselbe Wert).
-Unter der Regel `strict` mit verfügbaren Termstatistiken ist er IDF-gewichtet
+`confidence` is the reported evidence value (`evidence_confidence` is the same value).
+Under the `strict` rule with available term statistics it is IDF-weighted
 (`confidence_basis: "idf_coverage"`, `0.6 · idfCoverageTop1 + 0.4 · idfCoverageTop5`);
-sonst bleibt er der alte Skalar (`confidence_basis: "term_coverage_v1"`).
-`coverage_v1` wird immer zusätzlich ausgeliefert, damit der alte Wert sichtbar bleibt.
-Die Entscheidung `answerable` hängt weiterhin nur am bestehenden Gate — ein
-`answerable=true` mit niedriger `confidence` ist deshalb erlaubt und kein Fehler.
-Fällt die Statistik im strict-Pfad aus, ist `confidence = coverage_v1` und die Basis
-`term_coverage_v1` (dokumentierter Fallback, keine stille Alternative).
+otherwise it stays the old scalar (`confidence_basis: "term_coverage_v1"`).
+`coverage_v1` is always returned in addition, so that the old value stays visible.
+The `answerable` decision still depends only on the existing gate — an
+`answerable=true` with low `confidence` is therefore allowed and not an error.
+If the statistics fail in the strict path, `confidence = coverage_v1` and the basis is
+`term_coverage_v1` (documented fallback, not a silent alternative).
 
-Technische Großschreibung: Für `cobol`, `cics`, `jcl` und `db2`/`db2-luw`/`db2-zos`
-zählt ein großgeschriebenes Query-Token wie `WHEN`, das sonst ein Stopwort oder kein
-Content-Token ist, als technisches Token — aber nur, wenn die Evidenz es
-**case-sensitiv** (Code, Syntaxdiagramm) enthält. Prosa-`when` und Queries ohne
-Produkt-Scope lösen die Ausnahme nicht aus; die globale Stopwortliste bleibt
-unverändert.
+Technical capitalisation: For `cobol`, `cics`, `jcl` and `db2`/`db2-luw`/`db2-zos`
+an upper-case query token such as `WHEN`, which is otherwise a stop word or not a
+content token, counts as a technical token — but only when the evidence contains it
+**case-sensitively** (code, syntax diagram). Prose `when` and queries without a
+product scope do not trigger the exception; the global stop word list stays
+unchanged.
 
-Ein exakter Identifier im Top-Treffer (`SQLCODE -803`, `DFHAC2206`, `EXEC CICS LINK`)
-überstimmt die Abdeckung; Code-Kataloge, die nur `-803` drucken, zählen ebenfalls als
-Anker. Bei `answerable=false` beginnt der MCP-Text mit einem Warnsatz und nennt
-Korrekturvorschläge. Off-Corpus-Fragen (Kubernetes, Kafka, React, …) werden damit als
-nicht beantwortbar markiert, obwohl BM25 weiterhin Treffer liefert.
+An exact identifier in the top hit (`SQLCODE -803`, `DFHAC2206`, `EXEC CICS LINK`)
+overrides the coverage; code catalogues that only print `-803` count as
+anchors as well. With `answerable=false` the MCP text starts with a warning sentence and names
+correction suggestions. Off-corpus questions (Kubernetes, Kafka, React, …) are therefore marked
+as not answerable, although BM25 still returns hits.
 
-Die Abdeckung wird aus **Titel, Heading-Pfad und vollem Chunk-Text** berechnet, nicht aus
-dem Anzeige-Snippet: `max_snippet_tokens` ändert das Urteil nicht (40 und 300 Token
-liefern denselben Wert).
-Deutsche Fragen haben eine eigene Schwelle (0,40 statt 0,55), weil die Belege englisch
-sind und die Wortabdeckung dadurch systematisch niedriger liegt; die Off-Domain-Sonden
-bleiben auch damit unter der Schwelle.
+The coverage is computed from **title, heading path and full chunk text**, not from
+the display snippet: `max_snippet_tokens` does not change the verdict (40 and 300 tokens
+yield the same value).
+German questions have their own threshold (0,40 instead of 0,55), because the evidence
+is English and word coverage is therefore systematically lower; the off-domain probes
+stay below the threshold regardless.
 
-### Wie eine deutsche Frage erkannt wird
+### How a German question is detected
 
-`ZeroHitDiagnosis.looksGerman` entscheidet, ob die deutsche Schwelle (0,40) gilt, ob
-`SearchService` zusätzlich die expandierte Form bewertet und ob der Funktionswort-Filter
-läuft. Eine Query gilt als deutsch, wenn **eines** der drei Merkmale zutrifft:
+`ZeroHitDiagnosis.looksGerman` decides whether the German threshold (0,40) applies, whether
+`SearchService` additionally scores the expanded form and whether the function word filter
+runs. A query counts as German when **one** of the three markers matches:
 
-- **Funktionswort** (ganzes Wort): `der`, `die`, `das`, `und`, `oder`, `mit`, `für`,
+- **Function word** (whole word): `der`, `die`, `das`, `und`, `oder`, `mit`, `für`,
   `ich`, `wie`, `was`, `warum`, `zwischen`, `einen`, `eine`, `einer`, `nicht`, `wird`,
   `sind`.
-- **Deutscher Buchstabe** irgendwo in der Query: `ä`, `ö`, `ü`, `ß`
-  (case-insensitiv, also auch `Ä`, `Ö`, `Ü`, `ẞ`).
-- **Eindeutiges deutsches Fachnomen** als ganzes Wort: `datenbank`, `sperre`, `sperren`,
+- **German letter** anywhere in the query: `ä`, `ö`, `ü`, `ß`
+  (case-insensitive, so `Ä`, `Ö`, `Ü`, `ẞ` too).
+- **Unambiguous German technical noun** as a whole word: `datenbank`, `sperre`, `sperren`,
   `tabelle`, `speicher`, `zeitüberschreitung`, `verriegelung`, `fehler`, `spalte`,
   `zeile`, `datensatz`, `berechtigung`, `konfiguration`, `verarbeitung`,
   `protokollierung`, `wiederaufnahme`, `neustart`.
 
-Die Nomenliste ist bewusst klein und enthält keine Doppelbedeutungen: `index`, `host`,
-`job` oder `batch` sind auch Englisch und würden englische Fragen fälschlich als deutsch
-markieren. Eine nomen-only Frage wie `Datenbank Sperre Zeitüberschreitung` hat kein
-Funktionswort; ohne die Nomenliste bliebe sie englisch, es gälte 0,55 statt 0,40 und der
-korrekte Db2-Treffer wäre `answerable=false`. `database lock timeout` bleibt englisch.
+The noun list is deliberately small and contains no double meanings: `index`, `host`,
+`job` or `batch` are English too and would wrongly mark English questions as German. A
+noun-only question such as `Datenbank Sperre Zeitüberschreitung` has no
+function word; without the noun list it would stay English, 0,55 instead of 0,40 would apply and the
+correct Db2 hit would be `answerable=false`. `database lock timeout` stays English.
 
-Der Funktionswort-Filter läuft damit auch für nomen-only deutsche Fragen, hat dort aber
-nichts zu entfernen; Identifier (`SQLCODE -911`, `server.port`) und Phrasen in
-Anführungszeichen bleiben unverändert.
+The function word filter therefore runs for noun-only German questions as well, but has
+nothing to remove there; identifiers (`SQLCODE -911`, `server.port`) and quoted phrases
+stay unchanged.
 
-Gemessene Wirkung (20 gemischte Fragen, Top-5): **10/10** englische und **5/5** deutsche
-Off-Domain-Sonden `answerable=false` (höchste Confidence 0,36 bzw. 0,34). In-Domain
-**gefiltert 18/20** (englisch 15/15, deutsch 3/5), ungefiltert 16/20. Die zwei restlichen
-deutschen Fragen scheitern an Wortpaaren, die das Glossar nicht übersetzt
-(`übergebe … Daten`, `Platzhalter`); der Treffer bleibt sichtbar, der Text warnt und nennt
-den englischen Fachbegriff plus Produktfilter.
+Measured effect (20 mixed questions, top 5): **10/10** English and **5/5** German
+off-domain probes `answerable=false` (highest confidence 0,36 and 0,34). In-domain
+**filtered 18/20** (English 15/15, German 3/5), unfiltered 16/20. The two remaining
+German questions fail on word pairs the glossary does not translate
+(`übergebe … Daten`, `Platzhalter`); the hit stays visible, the text warns and names
+the English technical term plus a product filter.
 
-### Was `confidence` nicht ist
+### What `confidence` is not
 
-`confidence` ist **Evidenzabdeckung** der Query-Inhaltstoken in `title + heading_path +
-body`, keine Korrektheits- oder Relevanzwahrscheinlichkeit. Die Basis steht als
-`confidence_basis` im strukturierten Ergebnis: `term_coverage_v1` für den alten
-ungewichteten Skalar (`coverage_v1`), `idf_coverage` für die IDF-gewichtete
-Abdeckung im strict-Pfad. Konkret:
+`confidence` is **evidence coverage** of the query content tokens in `title + heading_path +
+body`, not a probability of correctness or relevance. The basis is reported as
+`confidence_basis` in the structured result: `term_coverage_v1` for the old
+unweighted scalar (`coverage_v1`), `idf_coverage` for the IDF-weighted
+coverage in the strict path. Concretely:
 
-- Ein hoher Wert heißt nur, dass die Fragewörter im Treffer vorkommen — nicht, dass die
-  Passage die Frage beantwortet. Ein falsches Top-1 kann 0,7–0,88 erreichen.
-- Niedrige Werte bei korrekten deutschen Treffern sind erwartbar: der Korpus ist
-  englisch, die Abdeckung sinkt systematisch.
-- Werte sind **nicht query-übergreifend** und nicht zwischen Modi vergleichbar.
-- `confidence` ersetzt keinen Volltext-Blick: Parserqualität und Duplikate beurteilt nur
-  `kb_get_document`, nicht der Score.
+- A high value only means that the question words occur in the hit — not that the
+  passage answers the question. A wrong top-1 can reach 0,7–0,88.
+- Low values for correct German hits are expected: the corpus is
+  English and coverage drops systematically.
+- Values are **not comparable across queries** and not between modes.
+- `confidence` is no substitute for a full-text look: parser quality and duplicates are
+  judged only by `kb_get_document`, not by the score.
 
-## Tabellen-Retrieval: struktureller Tabellen-Zweig
+## Table retrieval: structural table branch
 
-Tabellen werden über einen eigenen BM25-Zweig gefunden, nicht über einen
-Score-Multiplikator. Der Zweig läuft nur für Lookup-förmige Queries
-(`What is …?`, `Which …?`, `Where is …?`) mit einem Lookup-Wort, einem
-Identifier oder einem zellförmigen Token und nur, wenn der Tabellen-Zweig
-einen Treffer mit ausreichender Coverage liefert. Für diese Queries wird der
-Heading-Vektor-Rerank der ganzen Query deaktiviert, weil er die Section, nicht
-die Tabellenzeile beschreibt; der beste Tabellen-Zweig-Treffer ist
-cap-exempt. Alle anderen Queries bleiben byte-identisch.
+Tables are found through a dedicated BM25 branch, not through a
+score multiplier. The branch only runs for lookup-shaped queries
+(`What is …?`, `Which …?`, `Where is …?`) with a lookup word, an
+identifier or a cell-shaped token, and only when the table branch
+returns a hit with sufficient coverage. For these queries the
+heading vector rerank of the whole query is disabled, because it describes the section, not
+the table row; the best table branch hit is
+cap-exempt. All other queries stay byte-identical.
 
-Metriken (tabellengebunden, nicht `DocTerm@10`):
+Metrics (table-bound, not `DocTerm@10`):
 
-- `TableSectionTerm@k`: Gold-Dokument + Gold-Heading (inkl. numerischer
-  Kind-Sections) + `chunk_kind=table` + Term.
-- `TableSection@k`: wie oben ohne Term.
-- `TableDocTerm@k`: Gold-Dokument + `chunk_kind=table` + Term.
-- `TableSectionTermStrict@k`: reiner Heading-Substring, nur Diagnose.
-- `table_target_total`: Fragen mit mindestens einem Gold-Tabellen-Chunk;
-  `table_target_anchors` sind content-stabil (`external_id`,
+- `TableSectionTerm@k`: gold document + gold heading (including numeric
+  child sections) + `chunk_kind=table` + term.
+- `TableSection@k`: as above without the term.
+- `TableDocTerm@k`: gold document + `chunk_kind=table` + term.
+- `TableSectionTermStrict@k`: pure heading substring, diagnosis only.
+- `table_target_total`: questions with at least one gold table chunk;
+  `table_target_anchors` are content-stable (`external_id`,
   `heading_contains`, `must_contain_terms`).
 
-Konfiguration (Defaults):
+Configuration (defaults):
 
 ```text
 KB_SEARCH_TABLE_BRANCH_ENABLED=true
 KB_SEARCH_TABLE_BRANCH_TOP_K=10
-KB_SEARCH_TABLE_BRANCH_WEIGHT=-1        # -1 = Produkt-BM25-Gewicht, 0 = aus
+KB_SEARCH_TABLE_BRANCH_WEIGHT=-1        # -1 = product BM25 weight, 0 = off
 KB_SEARCH_TABLE_BRANCH_WEIGHT_UNSCOPED=1.0
 KB_SEARCH_TABLE_INTENT_MAX_DOC_FREQ_RATIO=0.002
 ```
 
-`table-boost` bleibt als Legacy-Multiplikator opt-in (`0.0`). Ein gesetztes
-`KB_SEARCH_TABLE_BOOST>0` deaktiviert den strukturellen Zweig beim Start
-(`TableBranchConfigGuard`), damit sich beide Signale nicht stapeln.
+`table-boost` stays available as a legacy multiplier, opt-in (`0.0`). A set
+`KB_SEARCH_TABLE_BOOST>0` disables the structural branch at startup
+(`TableBranchConfigGuard`), so the two signals do not stack.
 
-Messung auf dem 38 095-Chunk-Korpus (`38095:207:10339:d6e7…`), `table-boost=0`:
+Measurement on the 38 095-chunk corpus (`38095:207:10339:d6e7…`), `table-boost=0`:
 
-| Satz | TableSectionTerm@10 ohne Zweig | mit Zweig |
+| Set | TableSectionTerm@10 without branch | with branch |
 |---|---:|---:|
 | blind 36 | 9/36 | **34/36** |
 | natural 36 | 13/36 | **30/36** |
@@ -346,229 +347,230 @@ Messung auf dem 38 095-Chunk-Korpus (`38095:207:10339:d6e7…`), `table-boost=0`
 | holdout 12 | – | 11/12 |
 | headed 36 | – | 35/36 |
 
-Regressionen: IBM `0.981/0.855`, Chunking `1.000/0.898`, Spring
-`1.000/0.866`, Spring Batch `1.000/0.964`; Answerability strict TPR 91,7 %,
-FPR 1,0 %. Unscoped natural erreicht mit Weight 1,0 29/36.
+Regressions: IBM `0.981/0.855`, chunking `1.000/0.898`, Spring
+`1.000/0.866`, Spring Batch `1.000/0.964`; answerability strict TPR 91,7 %,
+FPR 1,0 %. Unscoped natural reaches 29/36 with weight 1,0.
 
-`kb_search`-Treffer tragen `table_rank` nur, wenn der Tabellen-Zweig den Chunk
-gefunden hat; der Key fehlt sonst vollständig. `candidate_matches` ist im
-Tabellenmodus die Union inkl. Tabellen-Zweig.
+`kb_search` hits carry `table_rank` only when the table branch found the chunk;
+otherwise the key is missing entirely. `candidate_matches` is the union including the
+table branch in table mode.
 
-## Tabellen-Boost (Legacy, opt-in)
+## Table boost (legacy, opt-in)
 
-`kb.search.table-boost` (Default `0.0`) multipliziert nach der Fusion das
-`chunk_kind=table`-Signal mit `1 + boost`. Die Gates
-`table-boost-products`/`table-boost-query-terms` bleiben für Rollbacks
-verfügbar. Die früher empfohlenen `8.0`-Werte sind **überholt**; die
-`DocTerm@10`-Zahlen 18/36 → 31/36 sind nicht tabellengebunden und werden
-nicht mehr als Tabellenmetrik berichtet.
+`kb.search.table-boost` (default `0.0`) multiplies the
+`chunk_kind=table` signal by `1 + boost` after fusion. The gates
+`table-boost-products`/`table-boost-query-terms` stay available for rollbacks.
+The previously recommended `8.0` values are **outdated**; the
+`DocTerm@10` numbers 18/36 → 31/36 are not table-bound and are no
+longer reported as a table metric.
 
-Die finale Answerability-Messung auf demselben Korpus: 11/12 Paraphrasen
-answerable (TPR 91,7 %), FPR 1,0 % auf 300 Sonden. `boot2` und `cobol2` sind
-behoben; `cobol1` bleibt als echte lexikalische Paraphrase offen. `confidence`
-ist im strict-Pfad IDF-gewichtet (`confidence_basis=idf_coverage`),
-`coverage_v1` bleibt der alte Skalar.
+The final answerability measurement on the same corpus: 11/12 paraphrases
+answerable (TPR 91,7 %), FPR 1,0 % on 300 probes. `boot2` and `cobol2` are
+fixed; `cobol1` remains open as a genuine lexical paraphrase. `confidence`
+is IDF-weighted in the strict path (`confidence_basis=idf_coverage`),
+`coverage_v1` remains the old scalar.
 
-## Filter
+## Filters
 
-`kb_search` und die UI unterstützen:
+`kb_search` and the UI support:
 
-- `product`: `db2-luw`, `db2-zos`, `db2` (Alias für beide), `cics`, `cobol`, `zos`,
+- `product`: `db2-luw`, `db2-zos`, `db2` (alias for both), `cics`, `cobol`, `zos`,
   `spring-boot`, `spring-batch`, `home-assistant`, `internal`, …
 - `lang`: `en`, `de`
-- `license_tag`: z. B. `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`
-- `top_k`: 1–20 (MCP-Default 8)
-- `mode`: `auto` (MCP-Default: `keyword` bei Identifier-Queries, sonst `hybrid`),
+- `license_tag`: e.g. `APACHE2`, `IBM_COPYRIGHT`, `COMPANY_INTERNAL`
+- `top_k`: 1–20 (MCP default 8)
+- `mode`: `auto` (MCP default: `keyword` for identifier queries, otherwise `hybrid`),
   `hybrid`, `keyword`, `vector`, `deep`
-- `max_snippet_tokens`: 40–1000 (Default 300)
+- `max_snippet_tokens`: 40–1000 (default 300)
 
-**Db2-Plattform-Alias.** `db2-luw` (Db2 V11.5 LUW) und `db2-zos` (Db2 12 for z/OS)
-sind getrennte Produkte; ein exakter Filter liefert nur die jeweilige Plattform.
-`product=db2` bleibt als Kompatibilitätsalias gültig und filtert auf
-`product in (db2-luw, db2-zos)`. Liefert eine so gefilterte Seite Treffer aus **beiden**
-Plattformen, setzt `kb_search` `platform_ambiguous=true` und schlägt
-`product=db2-luw` bzw. `product=db2-zos` vor. Glossar-Aliase und kanonische Regeln, die
-mit `product='db2'` gespeichert sind, gelten für beide Plattformen.
+**Db2 platform alias.** `db2-luw` (Db2 V11.5 LUW) and `db2-zos` (Db2 12 for z/OS)
+are separate products; an exact filter returns only the respective platform.
+`product=db2` stays valid as a compatibility alias and filters on
+`product in (db2-luw, db2-zos)`. If a page filtered this way returns hits from **both**
+platforms, `kb_search` sets `platform_ambiguous=true` and suggests
+`product=db2-luw` or `product=db2-zos`. Glossary aliases and canonical rules stored
+with `product='db2'` apply to both platforms.
 
-Die Web-UI bietet `product`, `lang` und `license_tag` als Dropdowns an. Die Werte kommen
-aus den `ACTIVE`-Dokumenten (`SELECT DISTINCT`), ergänzt um bekannte Produkte
+The web UI offers `product`, `lang` and `license_tag` as dropdowns. The values come
+from the `ACTIVE` documents (`SELECT DISTINCT`), extended by known products
 (`db2-luw`, `db2-zos`, `cics`, `cobol`, `zos`, `spring-boot`, `spring-batch`,
 `home-assistant`, `internal`)
-und Sprachen (`en`, `de`), damit die Filter auch bei lückenhafter Metadatenlage
-vollständig sind. `db2` erscheint bewusst nicht im Dropdown; es ist nur ein Alias.
-Das Snapshot wird 60 Sekunden gecacht; ein DB-Fehler fällt auf die Defaults zurück.
+and languages (`en`, `de`), so that the filters are complete even with patchy metadata.
+`db2` deliberately does not appear in the dropdown; it is only an alias.
+The snapshot is cached for 60 seconds; a DB error falls back to the defaults.
 
-Bei bekanntem Produkt immer `product` setzen: Es aktiviert die produktspezifischen Gewichte,
-Anker und den Doc-Cap.
+With a known product, always set `product`: it activates the product-specific weights,
+anchors and the doc cap.
 
-**Auto-Scope (Default an).** Bei leerem `product` setzt der Suchpfad das Produkt, das die
-Frage eindeutig nennt (Db2, CICS, COBOL, z/OS, Spring Boot, Spring Batch, Home Assistant),
-noch vor der Glossar-Expansion. Nennt die Frage mehrere Produkte oder keins, bleibt der
-Filter leer; es
-wird nicht geraten. `KB_SEARCH_AUTO_SCOPE=false` stellt das alte ungefilterte Verhalten
-her; `query_log.product` zeigt das effektive Produkt.
+**Auto-scope (default on).** With an empty `product`, the search path sets the product
+that the question names unambiguously (Db2, CICS, COBOL, z/OS, Spring Boot, Spring Batch,
+Home Assistant), before the glossary expansion. If the question names several products or
+none, the filter stays empty; nothing
+is guessed. `KB_SEARCH_AUTO_SCOPE=false` restores the old unfiltered behaviour;
+`query_log.product` shows the effective product.
 
-**Auto-Correct (opt-in).** Mit `kb.search.auto-correct=true` prüft der Suchpfad vor der
-Suche, ob ein Inhaltstoken im Indexvokabular fehlt (Titel, Heading oder Body). Fehlt eines
-und enthält die Query keinen technischen Identifier, wird genau eine eindeutige Korrektur
-versucht und einmal neu gesucht. Die korrigierte Query steht in `expanded_query`. Der
-Default ist `false`. Übernommen wird die Korrektur nur, wenn jeder Korrekturterm im Top-1
-des korrigierten Laufs (Titel, Heading oder Snippet) auftaucht, im Top-1 des Originallaufs
-fehlt und die Zahl erreichbarer Treffer nicht sinkt. Sonst bleibt es beim Original: Query,
-Ranking und `expanded_query` ändern sich nicht.
+**Auto-correct (opt-in).** With `kb.search.auto-correct=true`, the search path checks before
+the search whether a content token is missing from the index vocabulary (title, heading or
+body). If one is missing and the query contains no technical identifier, exactly one
+unambiguous correction is attempted and the search is repeated once. The corrected query
+appears in `expanded_query`. The default is `false`. The correction is adopted only if
+every correction term appears in the top-1 of the corrected run (title, heading or
+snippet), is missing from the top-1 of the original run and the number of reachable hits
+does not drop. Otherwise the original stays: query, ranking and `expanded_query` do not
+change.
 
-## MCP-Vertrag
+## MCP contract
 
-- **Query-Echo:** `query` und `expanded_query` sind auf 512 Zeichen normalisiert;
-  `query_truncated=true` zeigt an, dass die Eingabe länger war. Die Roh-Eingabe wird nicht
-  zurückgespiegelt.
-- **`expand`** (Default `true`): schaltet die Glossar-Expansion pro Aufruf ab, ohne den
-  Server neu zu starten.
-- **Fehler** kommen strukturiert als `{code, message}` statt als Rohtext:
-  `invalid_query` (Lucene-Parsefehler), `invalid_argument`, `unknown_section`,
+- **Query echo:** `query` and `expanded_query` are normalised to 512 characters;
+  `query_truncated=true` indicates that the input was longer. The raw input is not
+  mirrored back.
+- **`expand`** (default `true`): disables the glossary expansion per call without
+  restarting the server.
+- **Errors** come structured as `{code, message}` instead of raw text:
+  `invalid_query` (Lucene parse error), `invalid_argument`, `unknown_section`,
   `unknown_document`, `unknown_chunk`, `lines_out_of_range`, `ambiguous_selector`.
-- **Unbekanntes Produkt:** `zero_hit_reason=unknown_product` plus Liste der bekannten
-  Produkte; ein Tippfehler führt nicht mehr still zu null Treffern.
-- **Unbekannte Version:** `zero_hit_reason=unknown_version` plus die Versionen, die für das
-  angefragte Produkt tatsächlich indiziert sind (`db2` schließt beide Plattformen ein),
-  z. B. `Version "9.9" is not indexed for db2; available versions: 11.5, 12. Try without
-  version.` Ein gültiger Versionsfilter behält `filter_mismatch`. Es wird nie still ohne
-  Version erneut gesucht.
-- **Modus:** `mode=auto` (MCP-Default) löst zu `keyword` auf, wenn
-  `IdentifierExtractor.extractQuery(query)` einen Identifier findet, sonst zu `hybrid`.
-  `mode=deep` löst immer zu `hybrid` auf und schaltet die Passage-Rerank-Kaskade für
-  diese eine Anfrage ein. `requested_mode` echo't den angefragten Modus (`auto`, `deep`),
-  `mode` zeigt den aufgelösten Modus; `passage_reranked` sagt, ob die Kaskade die
-  Kandidaten tatsächlich neu geordnet hat.
-- **Sprachfilter:** `lang` filtert die **Dokument**sprache. Ein leerer Treffer mit
-  `lang=de` nennt das ausdrücklich, weil der Korpus englisch ist.
-- **Selbstbeschreibung:** Jeder Hit trägt `chunk_kind` und `section_ordinal`; auf
-  Root-Ebene stehen `snippets_are_excerpts: true`, `answerability_method` sowie
-  `index_generation`/`indexed_at` (aus `kb_stats`). `snippet` ist immer ein Ausschnitt,
-  nie der Chunk: Parser-, Duplikat- und Inhaltsurteile erst nach `kb_get_document`.
-- **Score:** `score` ist nur innerhalb desselben `score_kind` vergleichbar. RRF-Werte
-  liegen konstruktionsbedingt bei ~0.02–0.1 (`1/(60+rank)`), BM25- und Kosinus-Werte auf
-  anderen Skalen; siehe „Fusion und Reranking". Zusätzlich nennt jeder Treffer `score_raw`
-  (4 Nachkommastellen, Fusionswert vor dem produktbezogenen Heading-Boost) und
-  `score_boost` (2 Nachkommastellen, `score / score_raw`). Bei
-  `score_kind=passage_rerank` entfallen `score_raw`/`score_boost`: `score` ist dort der
-  Cross-Encoder-Sigmoid, kein Fusionswert. Root-`score_note` weist darauf hin. Beispiel
-  aus einer Messung: `deadlock…` (db2) 1.832 und `actuator…`
-  (spring-boot) 0.033 sind dieselbe RRF-Skala — der erste Wert ist geboostet
-  (`score_boost` > 1), der zweite nicht (`score_boost` = 1.0).
-  Vergleiche daher `score_raw` innerhalb einer Query, nicht `score` über Produkte hinweg.
-- **Health:** `embedded_vectors` (distinct Cache-Zeilen), `covered_chunks`,
-  `embedding_coverage_ratio`. `embedded_chunks`/`embedded_coverage` bleiben als
-  veraltete Aliase. READY wird nur bei `covered_chunks == chunks` gemeldet; Waisen sind
-  informativ.
+- **Unknown product:** `zero_hit_reason=unknown_product` plus a list of the known
+  products; a typo no longer leads silently to zero hits.
+- **Unknown version:** `zero_hit_reason=unknown_version` plus the versions that are
+  actually indexed for the requested product (`db2` includes both platforms),
+  e.g. `Version "9.9" is not indexed for db2; available versions: 11.5, 12. Try without
+  version.` A valid version filter keeps `filter_mismatch`. The search is never silently
+  repeated without a version.
+- **Mode:** `mode=auto` (MCP default) resolves to `keyword` when
+  `IdentifierExtractor.extractQuery(query)` finds an identifier, otherwise to `hybrid`.
+  `mode=deep` always resolves to `hybrid` and enables the passage-rerank cascade for
+  this one request. `requested_mode` echoes the requested mode (`auto`, `deep`),
+  `mode` shows the resolved mode; `passage_reranked` says whether the cascade actually
+  reordered the candidates.
+- **Language filter:** `lang` filters the **document** language. An empty hit with
+  `lang=de` states that explicitly, because the corpus is English.
+- **Self-description:** Every hit carries `chunk_kind` and `section_ordinal`; at
+  root level there are `snippets_are_excerpts: true`, `answerability_method` and
+  `index_generation`/`indexed_at` (from `kb_stats`). `snippet` is always an excerpt,
+  never the chunk: parser, duplicate and content judgements only after `kb_get_document`.
+- **Score:** `score` is only comparable within the same `score_kind`. RRF values
+  are by construction at ~0.02–0.1 (`1/(60+rank)`), BM25 and cosine values on
+  other scales; see "Fusion and reranking". In addition, every hit reports `score_raw`
+  (4 decimal places, fusion value before the product-specific heading boost) and
+  `score_boost` (2 decimal places, `score / score_raw`). For
+  `score_kind=passage_rerank` the `score_raw`/`score_boost` are omitted: `score` is then the
+  cross-encoder sigmoid, not a fusion value. The root `score_note` points this out. Example
+  from a measurement: `deadlock…` (db2) 1.832 and `actuator…`
+  (spring-boot) 0.033 are the same RRF scale — the first value is boosted
+  (`score_boost` > 1), the second is not (`score_boost` = 1.0).
+  Compare `score_raw` within one query, then, not `score` across products.
+- **Health:** `embedded_vectors` (distinct cache rows), `covered_chunks`,
+  `embedding_coverage_ratio`. `embedded_chunks`/`embedded_coverage` remain as
+  deprecated aliases. READY is only reported when `covered_chunks == chunks`; orphans are
+  informational.
 
-## Glossar-Expansion
+## Glossary expansion
 
-Deutsche Fragen über englischen Handbüchern werden vor BM25 **und** Embedding um englische
-Fachbegriffe erweitert. Quelle ist `term_alias`; die Seed-Datei
-`src/main/resources/db/seed-term-alias.sql` wird bei jedem Start idempotent nachgezogen
-(aktuell rund 170 Begriffe). Eigene Synonyme als zusätzliche Zeilen anlegen, nicht Seed-Zeilen
-löschen – sie werden beim nächsten Start wieder ergänzt.
+German questions about English manuals are expanded with English technical terms before
+BM25 **and** embedding. The source is `term_alias`; the seed file
+`src/main/resources/db/seed-term-alias.sql` is applied idempotently on every start
+(currently around 170 terms). Add your own synonyms as extra rows, do not delete seed rows —
+they are added again on the next start.
 
 ```sql
--- product ist optional; NULL = alle Produkte
+-- product is optional; NULL = all products
 INSERT INTO term_alias (term_de, term_en, product)
 VALUES ('sperre', 'lock', 'db2');
 ```
 
-Regeln: Whole-Word-Matching (kein Treffer in `Tabellenspalte` für `tabelle`),
-case-insensitiv, maximal `kb.search.glossary-max-terms` Ergänzungen, keine Duplikate.
-Die Erweiterung landet nur im Suchpfad; `query_log` speichert Originalfrage
-(`query_text`) und expandierte Fassung (`expanded_query`), die MCP-Antwort zeigt die
-Originalfrage. Der Seed wird beim Start idempotent nachgezogen; direkte Änderungen an
-`term_alias` greifen nach dem nächsten Cache-Reload (siehe unten).
+Rules: whole-word matching (no hit in `Tabellenspalte` for `tabelle`),
+case-insensitive, at most `kb.search.glossary-max-terms` additions, no duplicates.
+The expansion only affects the search path; `query_log` stores the original question
+(`query_text`) and the expanded form (`expanded_query`), the MCP response shows the
+original question. The seed is applied idempotently at startup; direct changes to
+`term_alias` take effect after the next cache reload (see below).
 
-`QueryExpander` hält die Muster in einem Cache und lädt ihn nach
-`kb.search.glossary-refresh-seconds` (Default `300`) unter Lock neu; direkte Änderungen an
-`term_alias` wirken damit ohne Neustart. Mit `0` bleibt der Cache für die Lebensdauer des
-Prozesses stehen (altes Verhalten: Änderung erst nach Neustart). Änderungen an
-`seed-term-alias.sql` brauchen weiterhin einen Neustart, weil der Seed nur beim Start
-eingespielt wird. Produktgebundene Aliase greifen nur, wenn `product` gesetzt ist;
-für fremde Produkte werden sie ignoriert. Ein mit `product='db2'` gespeicherter Alias gilt
-für `db2`, `db2-luw` und `db2-zos`; plattformspezifische Aliase bleiben auf ihre Plattform
-beschränkt (ein `db2`-Request deckt beide ab).
+`QueryExpander` keeps the patterns in a cache and reloads it after
+`kb.search.glossary-refresh-seconds` (default `300`) under a lock; direct changes to
+`term_alias` therefore take effect without a restart. With `0` the cache stays for the lifetime
+of the process (old behaviour: change only after a restart). Changes to
+`seed-term-alias.sql` still need a restart, because the seed is only applied at startup.
+Product-bound aliases only apply when `product` is set; they are ignored
+for other products. An alias stored with `product='db2'` applies to
+`db2`, `db2-luw` and `db2-zos`; platform-specific aliases stay limited to their platform
+(a `db2` request covers both).
 
-| Feld | Default | Bedeutung |
+| Field | Default | Meaning |
 |---|---|---|
-| `kb.search.glossary-enabled` | `true` | Expansion **und** Funktionswort-Filter an/aus |
-| `kb.search.glossary-max-terms` | `12` | Obergrenze der Ergänzungen |
-| `kb.search.glossary-refresh-seconds` | `300` | Cache-TTL in Sekunden; `0` = nie neu laden |
+| `kb.search.glossary-enabled` | `true` | expansion **and** function word filter on/off |
+| `kb.search.glossary-max-terms` | `12` | upper bound of the additions |
+| `kb.search.glossary-refresh-seconds` | `300` | cache TTL in seconds; `0` = never reload |
 
-### Funktionswörter (Query-Filter)
+### Function words (query filter)
 
-Nach der Expansion entfernt `QueryExpander` deutsche und englische Funktionswörter aus
-der Query. BM25 und Embedding sehen dieselbe gefilterte Form; `query_log` speichert die
-Originalfrage und die gefilterte Fassung (`expanded_query`), die MCP-Antwort zeigt
-weiterhin die Originalfrage, nur `expandedQuery` ist gefiltert.
+After the expansion, `QueryExpander` removes German and English function words from
+the query. BM25 and embedding see the same filtered form; `query_log` stores the
+original question and the filtered form (`expanded_query`), the MCP response still shows
+the original question, only `expandedQuery` is filtered.
 
-Regeln (bewusst konservativ, damit der Filter nichts zerstört):
+Rules (deliberately conservative so that the filter destroys nothing):
 
-- Nie entfernt werden Tokens mit Ziffer (`SQLCODE -803`, `DFHAC2206`, `v12`), Tokens mit
-  internem Identifier-Trennzeichen (`server.port`, `LOGIN#1`, `exactly-once`) und Tokens
-  mit Lucene-Syntax (`(`, `)`, `*`, `:`, `+`, `[1 TO 5]`, `AND`/`OR`/`NOT`). Kleingeschriebene
-  `and`/`or` sind normale Wörter und werden gefiltert, Großbuchstaben sind Syntax.
-- Text in doppelten Anführungszeichen (Phrasen) bleibt unverändert, inklusive der
-  Leerzeichen innerhalb der Phrase.
-- Besteht die Query nur aus Funktionswörtern, bleibt sie unverändert; es entsteht nie eine
-  leere Query.
-- Die Wortliste liegt einmal in `Answerability` (`isStopword`) und wird von Coverage-Gate
-  und Filter gemeinsam genutzt, damit Retrieval und Antwortbarkeit nicht auseinanderlaufen.
+- Tokens with a digit (`SQLCODE -803`, `DFHAC2206`, `v12`), tokens with
+  an internal identifier separator (`server.port`, `LOGIN#1`, `exactly-once`) and tokens
+  with Lucene syntax (`(`, `)`, `*`, `:`, `+`, `[1 TO 5]`, `AND`/`OR`/`NOT`) are never removed.
+  Lower-case
+  `and`/`or` are normal words and are filtered, upper case is syntax.
+- Text in double quotes (phrases) stays unchanged, including the
+  spaces inside the phrase.
+- If the query consists only of function words, it stays unchanged; an
+  empty query never results.
+- The word list lives once in `Answerability` (`isStopword`) and is shared by the coverage
+  gate and the filter, so that retrieval and answerability do not drift apart.
 
-Beispiel: `Tabelle ist gesperrt, was tun?` wird nach Expansion und Filter zu
-`Tabelle gesperrt, locked table`; `ist`, `was` und `tun` erzeugen keine BM25-Treffer und
-keine Highlight-Spans mehr.
+Example: `Tabelle ist gesperrt, was tun?` becomes
+`Tabelle gesperrt, locked table` after expansion and filtering; `ist`, `was` and `tun` no
+longer produce BM25 hits or highlight spans.
 
-Neue Alias-Zeilen (2026-10-29, global außer den bereits vorhandenen): `speicher`→`memory`,
+New alias rows (2026-10-29, global apart from the existing ones): `speicher`→`memory`,
 `bufferpool`→`buffer pool`, `verriegelung`→`lock`, `zeitüberschreitung`→`timeout`,
 `berechtigung`→`authorization`, `zeile`→`row`, `datensatz`→`record`. `tabelle`, `spalte`,
-`sperre`/`sperren`, `gesperrt` und `fehler` existierten bereits; `index` wird bewusst nicht
-ergänzt, weil das Wort in beiden Sprachen identisch ist. `speicher` hat zusätzlich den
-z/OS-Alias `storage`; bei `product=zos` greifen beide, was wegen OR-BM25 unkritisch ist.
+`sperre`/`sperren`, `gesperrt` and `fehler` already existed; `index` is deliberately not
+added, because the word is identical in both languages. `speicher` additionally has the
+z/OS alias `storage`; with `product=zos` both apply, which is uncritical because of OR BM25.
 
-Der Alias-Cache wird nach `kb.search.glossary-refresh-seconds` neu geladen (Default
-`300`); `0` lädt ihn nur einmal und verlangt für Änderungen einen **Neustart** von
-`serve`.
+The alias cache is reloaded after `kb.search.glossary-refresh-seconds` (default
+`300`); `0` loads it only once and requires a **restart** of `serve` for changes.
 
 ## Evaluation
 
-Das Golden-Set liegt in
+The gold set lives in
 [`src/test/resources/eval/questions.yaml`](../src/test/resources/eval/questions.yaml)
-(30 Spring-Fragen),
-[`questions-ibm.yaml`](../src/test/resources/eval/questions-ibm.yaml) (160 IBM-Fragen) und
+(30 Spring questions),
+[`questions-ibm.yaml`](../src/test/resources/eval/questions-ibm.yaml) (160 IBM questions) and
 [`questions-ibm-chunking.yaml`](../src/test/resources/eval/questions-ibm-chunking.yaml)
-(29 Struktur-Fragen für Tabellen, Code, Fehler, mehrseitige Abschnitte, Syntax und Headings)
-sowie
+(29 structure questions for tables, code, errors, multi-page sections, syntax and headings)
+as well as
 [`questions-spring-batch.yaml`](../src/test/resources/eval/questions-spring-batch.yaml)
-(22 Fragen zur Spring-Batch-6.0-Referenz).
+(22 questions about the Spring Batch 6.0 reference).
 
-Spring Batch 6.0, hybrid, Top-10: Recall **1,000**, MRR **0,854**, p95 **152 ms**.
-Mit Cross-Encoder-Rerank (`kb.rerank.enabled=true`, Top-10): MRR **0,938**, p95 **778 ms**.
-Der Default nutzt den Reranker nur für `spring-batch` und nur auf dem Top-N
-(`top-n=5`, p95 284 ms); die Top-10-Messung ist der Voll-Rerank-Vergleich.
+Spring Batch 6.0, hybrid, top 10: recall **1,000**, MRR **0,854**, p95 **152 ms**.
+With cross-encoder rerank (`kb.rerank.enabled=true`, top 10): MRR **0,938**, p95 **778 ms**.
+The default uses the reranker only for `spring-batch` and only on the top N
+(`top-n=5`, p95 284 ms); the top-10 measurement is the full-rerank comparison.
 
-Dazu kommt das Set
+In addition there is the set
 [`questions-home-assistant.yaml`](../src/test/resources/eval/questions-home-assistant.yaml)
-(14 Fragen zu Integrationen, Docs, Dashboards, Templates und Actions). Die Gold-Pfade sind
-bestätigt: Alle 14 `external_id`s wurden am 2026-11-09 gegen
-`git ls-tree -r --name-only HEAD -- source` des echten
-`home-assistant/home-assistant.io`-Checkouts (Branch `current`) geprüft, 14/14 sind
-vorhanden. Die Admin-Whitelist (`AdminEvalService`) führt `questions-home-assistant.yaml`
-als gebündeltes Eval-Set.
+(14 questions about integrations, docs, dashboards, templates and actions). The gold paths are
+confirmed: all 14 `external_id`s were checked on 2026-11-09 against
+`git ls-tree -r --name-only HEAD -- source` of the real
+`home-assistant/home-assistant.io` checkout (branch `current`), 14/14 are
+present. The admin whitelist (`AdminEvalService`) lists `questions-home-assistant.yaml`
+as a bundled eval set.
 
-**Erste HA-Baseline** (2026-11-10, hybrid, Top-10, Branch `current`, Commit
-`f7e0841f1ce2c7139a29abc4bf681d5a9bddd04e`, Korpus 25 462 Chunks / 3 608 Dokumente):
-Recall@10 **0,571**, strict Recall@10 **0,571**, MRR@10 **0,403**, strict MRR@10
+**First HA baseline** (2026-11-10, hybrid, top 10, branch `current`, commit
+`f7e0841f1ce2c7139a29abc4bf681d5a9bddd04e`, corpus 25 462 chunks / 3 608 documents):
+recall@10 **0,571**, strict recall@10 **0,571**, MRR@10 **0,403**, strict MRR@10
 **0,403**, p50 **70 ms**, p95 **132 ms**; `section_rate` 0,571, `doc_term_rate` 0,357,
-`termMatched` 3/3, `citationResolvable` 8, 14/14 Fragen gültig aufgelöst. Der
-Cross-Encoder ist für `home-assistant` **nicht** aktiv (`kb.rerank.products` führt nur
-`spring-batch`); die Werte sind ohne Rerank gemessen. Wegen des eigenen
+`termMatched` 3/3, `citationResolvable` 8, 14/14 questions resolved validly. The
+cross-encoder is **not** active for `home-assistant` (`kb.rerank.products` lists only
+`spring-batch`); the values are measured without rerank. Because of their own
 `corpus_fingerprint` (`25462:3608:7216:8333d284edb82d74c8b96412c11c2dc044c3d6a7467f5f9f36208470f958186a`)
-sind sie **nicht** mit den IBM-/Spring-Korpora vergleichbar:
+they are **not** comparable with the IBM/Spring corpora:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -578,8 +580,8 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Nach einer Änderung am Markdown-Parser zuerst `--kb.full-rescan=true` laufen lassen
-([SOURCES.md](SOURCES.md#home-assistant)); `rebuild-index` parst nicht neu.
+After a change to the Markdown parser, run `--kb.full-rescan=true` first
+([SOURCES.md](SOURCES.md#home-assistant)); `rebuild-index` does not re-parse.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar \
@@ -588,34 +590,33 @@ KB_HOME=./data java -jar target/kb.jar \
   --kb.eval.mode=hybrid
 ```
 
-Der Lauf misst gegen den **Live-Index**. Fehlende Dokumente werden `invalid` (Exit 2), nicht
-still zu null gezählt. Der Warmup wird separat ausgewiesen und zählt nicht in p50/p95.
-`--kb.eval.diagnostics=true` schreibt `eval-diagnostics.md` mit den Top-K-Treffern je Frage.
+The run measures against the **live index**. Missing documents become `invalid` (exit 2), not
+silently counted as zero. The warmup is reported separately and does not count into p50/p95.
+`--kb.eval.diagnostics=true` writes `eval-diagnostics.md` with the top-k hits per question.
 
-`kb.eval.split` teilt den geladenen Fragensatz deterministisch in `tune` und `validate`;
-`off` (Default) behält alle Fragen. Die Zuordnung pro `id` ist
-`SHA-256(kb.eval.split-seed + ":" + id)`, erstes Byte gerade → `tune`, ungerade →
-`validate`; gleicher Seed und gleiche ID landen immer in derselben Hälfte. Beide Hälften
-sind disjunkt und decken zusammen den vollständigen Satz ab. Ein unbekannter Wert bricht mit
-einer Fehlermeldung ab. Beispiel:
+`kb.eval.split` splits the loaded question set deterministically into `tune` and `validate`;
+`off` (default) keeps all questions. The assignment per `id` is
+`SHA-256(kb.eval.split-seed + ":" + id)`, first byte even → `tune`, odd →
+`validate`; the same seed and the same ID always land in the same half. Both halves
+are disjoint and together cover the complete set. An unknown value aborts with
+an error message. Example:
 `--kb.eval.split=tune --kb.eval.split-seed=42`.
 
-`pi-sample` schreibt eine leere `supported`-Spalte; ein Mensch trägt `1/0/true/false/yes/no`
-ein. `--kb.mode=pi-report` liest dieses CSV (Spalten per Header, Quotes/Kommas/CRLF erlaubt),
-ignoriert leere Labels und schreibt `$KB_HOME/eval/pi-support.md` plus `.json` mit
-`supported_rate` gesamt, je `top_product`, je `answerable_mixed` und der Konfusionsmatrix
-`answerable_mixed × supported`. Unbekannte Label-Werte brechen mit Zeilen-ID ab, statt still
-als 0 zu zählen. Der Modus läuft vor Spring, ohne Datenbank und ohne Suchlauf; er nimmt
-keinen Instanz-Lock und funktioniert deshalb auch bei laufendem `serve`.
+`pi-sample` writes an empty `supported` column; a human enters `1/0/true/false/yes/no`.
+`--kb.mode=pi-report` reads this CSV (columns by header, quotes/commas/CRLF allowed),
+ignores empty labels and writes `$KB_HOME/eval/pi-support.md` plus `.json` with
+`supported_rate` overall, per `top_product`, per `answerable_mixed` and the confusion matrix
+`answerable_mixed × supported`. Unknown label values abort with the row ID instead of silently
+counting as 0. The mode runs before Spring, without a database and without a search run; it takes
+no instance lock and therefore also works while `serve` is running.
 
-Mit `--kb.eval.pi-queries=<csv>` sucht `pi-sample` statt der Log-Stichprobe eine feste
-Query-Liste erneut gegen den aktuellen Index. Das CSV wird per Header gelesen (UTF-8-BOM,
-CRLF, Quotes und Kommas in Feldern sind erlaubt) und braucht mindestens `id,query`; eine
-optionale `mode`-Spalte überschreibt `kb.eval.mode`. Die Ausgabe hat dieselben Spalten wie
-die Stichprobe, inklusive einer leeren `supported`-Spalte, und eignet sich damit direkt für
-`pi-report`. Fehlt die `query`-Spalte, bricht der Lauf mit einer Fehlermeldung ab. So lässt
-sich die Support-Rate nach einem Index- oder Chunking-Umbau auf denselben IDs neu
-annotieren.
+With `--kb.eval.pi-queries=<csv>`, `pi-sample` searches a fixed
+query list again against the current index instead of the log sample. The CSV is read by header
+(UTF-8 BOM, CRLF, quotes and commas in fields are allowed) and needs at least `id,query`; an
+optional `mode` column overrides `kb.eval.mode`. The output has the same columns as
+the sample, including an empty `supported` column, and is therefore directly suitable for
+`pi-report`. If the `query` column is missing, the run aborts with an error message. This way the
+support rate can be re-annotated on the same IDs after an index or chunking rebuild.
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-sample \
@@ -628,217 +629,217 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-report \
   --kb.eval.pi-labels=data/eval/pi-sample.csv
 ```
 
-### Fragenschema
+### Question schema
 
 ```yaml
-- id: config-import                 # optional, sonst q-01 …
+- id: config-import                 # optional, otherwise q-01 …
   question: "How do I load an extra configuration file with spring.config.import?"
   category: identifier              # identifier | en-natural | de-paraphrase |
                                     # table | code | error | multi-page | syntax | heading
   source: spring-boot-docs          # kb.sources[].name
-  external_id: features/external-config.adoc   # ODER title_regex
+  external_id: features/external-config.adoc   # OR title_regex
   heading_contains: "Importing Additional Data"
   must_contain_terms: ["spring.config.import"]
 ```
 
-- `external_id` wird exakt aufgelöst; fehlt die ID, akzeptiert der Runner einen eindeutigen
-  Pfad-Suffix. Mehrdeutige Suffixe sind `invalid`, nicht geraten.
-- `heading_contains` prüft den gespeicherten Heading-Pfad. Richtige Seite, falscher
-  Abschnitt zählt **nicht**.
-- `must_contain_terms` wird gegen den vollständigen Chunk-Text geprüft (nicht nur das
-  Snippet) und ist ein Präzisions-Diagnosewert, kein Bestandteil von Recall/MRR.
-- Unbekannte YAML-Felder sind ein Fehler, damit Tippfehler das Set nicht still schwächen.
+- `external_id` is resolved exactly; if the ID is missing, the runner accepts an unambiguous
+  path suffix. Ambiguous suffixes are `invalid`, not guessed.
+- `heading_contains` checks the stored heading path. Right page, wrong
+  section does **not** count.
+- `must_contain_terms` is checked against the complete chunk text (not only the
+  snippet) and is a precision diagnostic value, not part of recall/MRR.
+- Unknown YAML fields are an error so that typos do not silently weaken the set.
 
-### Aktueller Stand 2026-11-01 (wichtig)
+### Current state 2026-11-01 (important)
 
-> Der Dev-Index hat inzwischen **205 Dokumente / 35 837 Chunks**: 118
-> `spring-boot` (89 Reference, 28 How-to auf `main`, 1 App-Properties-Appendix),
-> 63 `spring-batch`, 24 IBM. Die Tabellen in diesem Abschnitt stammen aus Runde 4
-> (2026-10-29, 178 Dokumente / 35 371 Chunks) und sind **historisch**.
+> The dev index now holds **205 documents / 35 837 chunks**: 118
+> `spring-boot` (89 reference, 28 how-to on `main`, 1 app properties appendix),
+> 63 `spring-batch`, 24 IBM. The tables in this section come from round 4
+> (2026-10-29, 178 documents / 35 371 chunks) and are **historical**.
 >
-> Aktuell gemessen: IBM 162 **0,981/0,865**, Spring 33 **1,000/0,856**,
-> Spring Batch 22 **1,000/0,964**, Chunking 29 **1,000/0,899**, Deutsch 35
-> **0,971/0,710**. Der reine Review-Code war auf allen fünf Sets identisch; die
-> Spring-Verbesserung kommt aus der Navigation-/Appendix-Penalty und der
-> Gold-Hygiene (`profile-specific-files`), nicht aus Ranking-Gewichten. Die
-> Differenz zu den Tabellen unten ist Korpuswachstum, kein Ranking-Regress.
+> Measured today: IBM 162 **0,981/0,865**, Spring 33 **1,000/0,856**,
+> Spring Batch 22 **1,000/0,964**, chunking 29 **1,000/0,899**, German 35
+> **0,971/0,710**. The pure review code was identical on all five sets; the
+> Spring improvement comes from the navigation/appendix penalty and the
+> gold hygiene (`profile-specific-files`), not from ranking weights. The
+> difference to the tables below is corpus growth, not a ranking regression.
 
-### Messwerte Runde 4 (2026-10-29, historisch)
+### Round 4 measurements (2026-10-29, historical)
 
-Hybrid, Top-10, nach `--kb.mode=batch --kb.full-rescan=true` (Gutter- und
-Fehlerkodtabellen-Fix, Db2-Split) und `--kb.mode=rebuild-index`
-(1 Segment, **35 371 Chunks**, Coverage 100 %, Waisen 0):
+Hybrid, top 10, after `--kb.mode=batch --kb.full-rescan=true` (gutter and
+error code table fix, Db2 split) and `--kb.mode=rebuild-index`
+(1 segment, **35 371 chunks**, coverage 100 %, orphans 0):
 
-| Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
+| Corpus | Questions | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM 162 (Split) | 162 | **0,988** | **0,858** | 86 ms |
-| IBM 162, strict Substring | 162 | 0,969 | 0,845 | 86 ms |
-| Chunking-Set | 29 | **1,000** | 0,899 | 121 ms |
+| IBM 162 (split) | 162 | **0,988** | **0,858** | 86 ms |
+| IBM 162, strict substring | 162 | 0,969 | 0,845 | 86 ms |
+| Chunking set | 29 | **1,000** | 0,899 | 121 ms |
 | Spring 33 | 33 | **1,000** | **0,902** | 123 ms |
-| Spring Batch 22 | 22 | **1,000** | **0,941** | 284 ms (Rerank) |
-| Gemischt 20 (ungefiltert) | 20 | 0,850 | 0,662 | 102 ms |
+| Spring Batch 22 | 22 | **1,000** | **0,941** | 284 ms (rerank) |
+| Mixed 20 (unfiltered) | 20 | 0,850 | 0,662 | 102 ms |
 
-**Was Runde 4 geändert hat:**
-- **Parser:** Zweite Ursache behoben — gerechtfertigte Zwei-Spalten-Fehlerkodseiten
-  (Explanation / System action / Programmer response) wurden als eine Spalte gelesen.
-  Lint jetzt `fused=0 labels=1 duplicated=73` (vorher 145 duplicated). Der Korpus
-  schrumpft dadurch auf 35 371 Chunks; Seite 6272 ist fusionfrei.
-- **Deutsch:** Deutsche Stoppwörter werden nur noch bei deutschen Fragen entfernt
-  (englische Fragen behalten sie, weil sie bei AND als Präzisionsklammer wirken — sonst
-  fiel Spring Batch von 1,000 auf 0,864). Sieben neue Glossar-Nomen. Das Gate bewertet
-  deutsche Fragen zusätzlich auf der expandierten englischen Form und behält das besser
-  gestützte Urteil; „Tabelle ist gesperrt" und „Bufferpool" sind jetzt `answerable=true`,
-  deutsche und englische Off-Domain-Fragen bleiben `false`.
-- **UX:** `mode=auto` (Identifier → keyword, sonst hybrid), `unknown_version` mit Liste
-  gültiger Versionen, neues `kb_list_documents` (6 Read-only-Tools).
-- **Bekannte Verschiebung:** `cobol-de-redefines` fällt durch die Filter-/Korpusänderung
-  von Rang 1 auf >10 (IBM-Recall 0,994 → 0,988); `chunk-db2-lock-modes` bleibt bei 5.
-- **Rerank:** Der Cross-Encoder ist jetzt standardmäßig **nur für `spring-batch`** an
-  (`kb.rerank.products`). Gemessen: Spring Batch 0,854 → **0,941** bei p95 284 ms;
-  IBM 0,858 → 0,843 bei p95 370 ms — deshalb bleibt IBM aus.
-- **Score-Transparenz:** Jeder Treffer liefert `score_raw` (RRF vor Boost) und
-  `score_boost`; bei IBM kann der Heading-Boost den Wert um Faktor ~15–25 anheben.
-  Innerhalb einer Query ist `score_raw` die vergleichbare Zahl.
-- **Ungefiltert:** Spring 0,967/0,662 (vorher 0,651), Spring Batch 0,909/0,675,
-  gemischt 0,850/0,662. Vektor ungefiltert bleibt durch die Korpusgröße begrenzt
+**What round 4 changed:**
+- **Parser:** second root cause fixed — justified two-column error code pages
+  (Explanation / System action / Programmer response) were read as one column.
+  Lint now `fused=0 labels=1 duplicated=73` (previously 145 duplicated). The corpus
+  shrinks to 35 371 chunks as a result; page 6272 is fusion-free.
+- **German:** German stop words are only removed for German questions now
+  (English questions keep them, because with AND they act as a precision clamp — otherwise
+  Spring Batch fell from 1,000 to 0,864). Seven new glossary nouns. The gate also scores
+  German questions on the expanded English form and keeps the better-supported
+  verdict; "Tabelle ist gesperrt" and "Bufferpool" are now `answerable=true`,
+  German and English off-domain questions stay `false`.
+- **UX:** `mode=auto` (identifier → keyword, otherwise hybrid), `unknown_version` with a list
+  of valid versions, new `kb_list_documents` (6 read-only tools).
+- **Known shift:** `cobol-de-redefines` drops from rank 1 to >10 through the filter/corpus change
+  (IBM recall 0,994 → 0,988); `chunk-db2-lock-modes` stays at 5.
+- **Rerank:** The cross-encoder is now on by default **only for `spring-batch`**
+  (`kb.rerank.products`). Measured: Spring Batch 0,854 → **0,941** at p95 284 ms;
+  IBM 0,858 → 0,843 at p95 370 ms — therefore IBM stays out.
+- **Score transparency:** Every hit returns `score_raw` (RRF before boost) and
+  `score_boost`; for IBM the heading boost can raise the value by a factor of ~15–25.
+  Within one query `score_raw` is the comparable number.
+- **Unfiltered:** Spring 0,967/0,662 (previously 0,651), Spring Batch 0,909/0,675,
+  mixed 0,850/0,662. Unfiltered vector stays limited by the corpus size
   (Spring 0,500/0,383).
 
-#### Gefiltert vs. ungefiltert (MCP-Default)
+#### Filtered vs. unfiltered (MCP default)
 
-Der MCP-Default ruft `kb_search` **ohne** `product` auf. Diese Matrix trennt beide Pfade
-(`--kb.eval.ignore-product=true` misst denselben Fragenkatalog ohne Produktfilter):
+The MCP default calls `kb_search` **without** `product`. This matrix separates both paths
+(`--kb.eval.ignore-product=true` measures the same question catalogue without a product filter):
 
-| Korpus | Modus | gefiltert | ungefiltert |
+| Corpus | Mode | filtered | unfiltered |
 |---|---|---|---|
 | IBM 162 | hybrid | 0,994/0,867 | 0,994/0,865 (160) |
-| IBM Chunking 29 | hybrid | 1,000/0,899 | 1,000/0,899 |
+| IBM chunking 29 | hybrid | 1,000/0,899 | 1,000/0,899 |
 | Spring 33 | hybrid | 1,000/0,902 | 0,967/0,651 (30) |
 | Spring Batch 22 | hybrid | 1,000/0,854 | 0,909/0,675 |
-| Gemischt 20 (`questions-unscoped`) | hybrid | – | 0,850/0,650 |
-| Gemischt 20 | keyword | – | 0,750/0,571 |
+| Mixed 20 (`questions-unscoped`) | hybrid | – | 0,850/0,650 |
+| Mixed 20 | keyword | – | 0,750/0,571 |
 
-Vor dem Umbau lag ungefiltertes Hybrid bei Spring bei 0,767/0,630 und bei Spring Batch bei
-0,864/0,617; ungefiltertes `vector` bei Spring bei 0,300/0,222 (nach dem Full-Rescan
-0,733/0,603). Keyword bleibt für
-Identifier die präziseste Einzelabfrage (IBM 0,906/0,751, Spring 0,967/0,814 gefiltert),
-Hybrid ist aber jetzt auch ungefiltert die bessere Default-Wahl.
+Before the rebuild, unfiltered hybrid was at 0,767/0,630 for Spring and at 0,864/0,617 for
+Spring Batch; unfiltered `vector` at 0,300/0,222 for Spring (after the full rescan
+0,733/0,603). Keyword remains the most precise single query for
+identifiers (IBM 0,906/0,751, Spring 0,967/0,814 filtered), but
+hybrid is now the better default choice, unfiltered as well.
 
-Die p50/p95-Werte sind Mediane aus 3 Läufen (IBM/Chunking) bzw. 2 Läufen
-(Spring/Spring Batch) auf demselben Host und derselben Indexkopie, interleaved gegen den
-Vorher-Stand `cdf5bc2`. Vorher: IBM 67/149 ms, Chunking 131/201 ms, Spring 103/164 ms,
-Spring Batch 92/148 ms. Die Qualitätsmetriken sind gegenüber `14,0` unverändert; die
-Performance-Arbeit ist rangneutral (0 Diffs in allen vier Eval-Sets).
+The p50/p95 values are medians from 3 runs (IBM/chunking) or 2 runs
+(Spring/Spring Batch) on the same host and the same index copy, interleaved against the
+previous state `cdf5bc2`. Before: IBM 67/149 ms, chunking 131/201 ms, Spring 103/164 ms,
+Spring Batch 92/148 ms. The quality metrics are unchanged against `14,0`; the
+performance work is rank-neutral (0 diffs in all four eval sets).
 
-**Performance-Änderungen (modellfrei):**
-- **MMR:** inkrementelle `bestSimilarity`-Aktualisierung statt vollständigem Rescan;
-  bodies werden einmal tokenisiert. Exakt dieselbe Auswahl (Property-Test), ~12,5 → ~5 ms.
-- **Heading-Rerank:** Query-Stems einmal pro Suche, Heading-Stems im 4096er-LRU;
-  gleiche Formel, ~3,1 → ~0,2–1 ms.
-- **ONNX:** `kb.embedding.threads` Default 4 → 2 (`KB_EMBEDDING_THREADS` überschreibt);
-  auf dem 4-Kern-Host sinkt der Embedding-p95 von ~138 auf ~83 ms, Ranking unverändert.
-  Aktueller Default ist `0` (AUTO, `min(2, max(1, CPUs/2))`): 4 Kerne → 2, ≤3 Kerne → 1,
-  weil 2 Threads auf 1 Kern ~2x langsamer sind; explizite `1`/`2` bleiben maßgeblich.
-- **Query-Vektor-Cache:** LRU, Default 256 Einträge (`KB_SEARCH_QUERY_CACHE_SIZE`, 0 = aus,
-  ~0,8 MB); wiederholte Fragen sparen ~32 ms, eindeutige Eval-Queries sind unverändert.
+**Performance changes (model-free):**
+- **MMR:** incremental `bestSimilarity` update instead of a full rescan;
+  bodies are tokenised once. Exactly the same selection (property test), ~12,5 → ~5 ms.
+- **Heading rerank:** query stems once per search, heading stems in the 4096-entry LRU;
+  same formula, ~3,1 → ~0,2–1 ms.
+- **ONNX:** `kb.embedding.threads` default 4 → 2 (`KB_EMBEDDING_THREADS` overrides);
+  on the 4-core host the embedding p95 drops from ~138 to ~83 ms, ranking unchanged.
+  The current default is `0` (AUTO, `min(2, max(1, CPUs/2))`): 4 cores → 2, ≤3 cores → 1,
+  because 2 threads on 1 core are ~2x slower; explicit `1`/`2` remain authoritative.
+- **Query vector cache:** LRU, default 256 entries (`KB_SEARCH_QUERY_CACHE_SIZE`, 0 = off,
+  ~0,8 MB); repeated questions save ~32 ms, unique eval queries are unchanged.
 
-**`heading-vector-boost` 3,0 → 14,0 (Rank-Fix).** Nach dem Rescan war
-`cics-abend-handling` („How does CICS handle abends in an application program?“) von
-Rang 1 auf Rang 2 gerutscht: Der Gold-Chunk (`Handling abends and program level abend
-exits`, Doc 90) stand im BM25-Kandidatenfeld weit hinten (Rang 50, bisheriger Top-1:
-Rang 13), und die Kandidaten lagen nach der Fusion fast gleichauf. Die Analyse zeigte
-keinen Logikfehler – frische Rebuilds mit alter und neuer Version liefern identische
-Ränge; geändert haben sich die BM25-Statistiken des Korpus. Der Heading-Vektor-Rerank
-trennt die beiden Chunks: Gold hat Cosine 0,8693 (doc-normalisiert 1,0), der neue Top-1
-0,8518 (0,751). Bei `boost=3` gewinnt der falsche Chunk (0,5129 gegen 0,4849 für Gold),
-ab `boost=14` der Gold-Chunk. Der Umschlagpunkt liegt **zwischen 13 und 14**; die Marge
-ist mit ca. 0,2 % (1,818 vs. 1,815) dünn. Das ist ein Tuning-Punkt, keine strukturelle Lösung.
+**`heading-vector-boost` 3,0 → 14,0 (rank fix).** After the rescan,
+`cics-abend-handling` ("How does CICS handle abends in an application program?") had slipped
+from rank 1 to rank 2: the gold chunk (`Handling abends and program level abend
+exits`, doc 90) sat far back in the BM25 candidate field (rank 50, previous top-1:
+rank 13), and the candidates were almost level after fusion. The analysis showed
+no logic error — fresh rebuilds with the old and the new version yield identical
+ranks; what changed were the BM25 statistics of the corpus. The heading vector rerank
+separates the two chunks: gold has cosine 0,8693 (doc-normalised 1,0), the new top-1
+0,8518 (0,751). At `boost=3` the wrong chunk wins (0,5129 against 0,4849 for gold),
+from `boost=14` the gold chunk. The flip point lies **between 13 and 14**; the margin
+is thin at about 0,2 % (1,818 vs. 1,815). That is a tuning point, not a structural solution.
 
-Gemessener Sweep (IBM 160, hybrid, Top-10, dieselben Daten):
+Measured sweep (IBM 160, hybrid, top 10, same data):
 
 | `heading-vector-boost` | Recall@10 | MRR@10 | strict MRR@10 | `cics-abend-handling` |
 |---|---|---|---|---|
-| 3,0 (alt) | 0,9875 | 0,86335 | 0,84876 | Rang 2 |
-| 12,0 | 0,9875 | 0,86793 | 0,85418 | Rang 2 |
-| 13,0 | 0,9875 | 0,86793 | 0,85418 | Rang 2 |
-| **14,0 (neu)** | **0,9875** | **0,87106** | **0,85731** | **Rang 1** |
-| 16,0 | 0,9875 | 0,87106 | 0,85731 | Rang 1 |
+| 3,0 (old) | 0,9875 | 0,86335 | 0,84876 | rank 2 |
+| 12,0 | 0,9875 | 0,86793 | 0,85418 | rank 2 |
+| 13,0 | 0,9875 | 0,86793 | 0,85418 | rank 2 |
+| **14,0 (new)** | **0,9875** | **0,87106** | **0,85731** | **rank 1** |
+| 16,0 | 0,9875 | 0,87106 | 0,85731 | rank 1 |
 
-14 und 16 sind per Frage identisch; 14 ist der kleinste getestete Wert, der die Frage
-dreht, und bleibt Default. Die anderen Sets sind bei 3 vs. 14 ranggleich (Chunking-,
-Spring- und Spring-Batch-MRR unverändert). Auf dem IBM-Set ändern sich neun Fragen:
-`cics-abend-handling`, `cics-de-racf` und `db2-cmd-runstats` je 2 → 1, drei weitere
-Treffer bleiben auf demselben Rang mit präziserem Heading im selben Dokument. Drei
-COBOL-Fragen rutschen innerhalb der Top-5: `cobol-nat-elementary-moves` 3 → 4,
-`cobol-nat-picture-editing` 3 → 5, `cobol-nat-declaratives` 4 → 5 (bleibt HIT).
+14 and 16 are identical per question; 14 is the smallest tested value that turns the
+question and stays the default. The other sets are rank-equal at 3 vs. 14 (chunking,
+Spring and Spring Batch MRR unchanged). On the IBM set, nine questions change:
+`cics-abend-handling`, `cics-de-racf` and `db2-cmd-runstats` each 2 → 1, three more
+hits stay at the same rank with a more precise heading in the same document. Three
+COBOL questions slide within the top 5: `cobol-nat-elementary-moves` 3 → 4,
+`cobol-nat-picture-editing` 3 → 5, `cobol-nat-declaratives` 4 → 5 (stays a HIT).
 
-Der Dev-Index-Stand dieses Abschnitts (2026-10-28) war **178 Dokumente / 34.791
-aktive Chunks**, inklusive **Db2 12 for z/OS Codes** (Sidecar: `product=db2-zos`,
-`version=12`) und der **Spring-Batch-6.0-Referenz** (63 Dokumente / 439 Chunks).
-Aktueller Stand: siehe [Aktueller Stand 2026-11-01](#aktueller-stand-2026-11-01-wichtig)
-(205 Dokumente / 35 837 Chunks). Zwei IBM-Misses bleiben:
-`cics-define-file` und `db2-ha-hadr` (Heading-/Rangproblem, kein Korpusverlust).
-Eval-Reports: `data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
-(lokal, `data/` ist gitignored); der 2026-10-28-Lauf mit 3,0 liegt unter
+The dev index state of this section (2026-10-28) was **178 documents / 34.791
+active chunks**, including **Db2 12 for z/OS Codes** (sidecar: `product=db2-zos`,
+`version=12`) and the **Spring Batch 6.0 reference** (63 documents / 439 chunks).
+Current state: see [Current state 2026-11-01](#current-state-2026-11-01-important)
+(205 documents / 35 837 chunks). Two IBM misses remain:
+`cics-define-file` and `db2-ha-hadr` (heading/rank problem, no corpus loss).
+Eval reports: `data/eval/summary-2026-10-27/{ibm-fixed,spring,spring-batch,chunking}`
+(local, `data/` is gitignored); the 2026-10-28 run with 3,0 is under
 `data/eval/eval-report.md`.
 
-Die frühere 2026-10-25-Baseline (IBM **0,994/0,870**, strict 0,975/0,856,
-Chunking 0,966/0,888, Spring 1,000/0,903, p95 145/216/148 ms) bleibt als
-Vorher-Stand dokumentiert.
+The earlier 2026-10-25 baseline (IBM **0,994/0,870**, strict 0,975/0,856,
+chunking 0,966/0,888, Spring 1,000/0,903, p95 145/216/148 ms) remains documented as the
+previous state.
 
-Kategorien IBM (Recall/MRR): identifier 1,000/0,921, en-natural 0,976/0,827,
-de-paraphrase 1,000/0,912. Die Gold-Hygiene korrigierte **19 Labels**, entfernte
-**keine** Frage, änderte keinen Fragetext, keine Gewichte, keinen Index und keine
-Chunk-Größe. Der Parser-Fix entfernte laufende Kopf-/Fußzeilen und korrigierte die
-Seitennummerierung; der Re-Ingest lief mit `--kb.full-rescan=true` (27.497 Chunks).
-Die Gruppen-Fixes umfassen option-qualifizierte CICS-Identifier (SHOULD statt
-MUST), kanonische Begriffe (TRUNCATE/SAVEPOINT/LISTAGG/EXTERNAL/nested),
-gezielte Heading-Begriffe (comment lines/hard links/mounting zFS) und einen
-Outline-Prosa-Fallback für die übersehene `RETURN IMMEDIATE`-Heading-Zeile.
-Zitationen werden weiterhin über `doc_id` und Zeilenbereich aufgelöst.
+IBM categories (recall/MRR): identifier 1,000/0,921, en-natural 0,976/0,827,
+de-paraphrase 1,000/0,912. The gold hygiene corrected **19 labels**, removed
+**no** question, changed no question text, no weights, no index and no
+chunk size. The parser fix removed running headers/footers and corrected the
+page numbering; the re-ingest ran with `--kb.full-rescan=true` (27.497 chunks).
+The group fixes cover option-qualified CICS identifiers (SHOULD instead of
+MUST), canonical terms (TRUNCATE/SAVEPOINT/LISTAGG/EXTERNAL/nested),
+targeted heading terms (comment lines/hard links/mounting zFS) and an
+outline prose fallback for the overlooked `RETURN IMMEDIATE` heading line.
+Citations are still resolved via `doc_id` and line range.
 
-**Vorher-Stände getrennt ausweisen:**
+**Previous states reported separately:**
 
-| Stand | Korpus | Recall@10 | MRR@10 |
+| State | Corpus | Recall@10 | MRR@10 |
 |---|---|---|---|
-| Layout/Multi-Heading (vor Gold) | IBM 160 | 0,881 | 0,745 |
-| Layout/Multi-Heading, strict | IBM 160 | 0,856 | 0,728 |
-| Gold-bereinigt | IBM 160 | 0,913 | 0,802 |
-| Gold-bereinigt, strict | IBM 160 | 0,888 | 0,786 |
-| Gold + Parser-Fix + CICS-Alias | IBM 160 | 0,925 | 0,817 |
-| Gold + Parser-Fix + CICS-Alias, strict | IBM 160 | 0,900 | 0,801 |
-| Gold + Parser-Fix + Gruppen-Fixes | IBM 160 | **0,994** | **0,870** |
-| Gold + Parser-Fix + Gruppen-Fixes, strict | IBM 160 | 0,975 | 0,856 |
+| Layout/multi-heading (before gold) | IBM 160 | 0,881 | 0,745 |
+| Layout/multi-heading, strict | IBM 160 | 0,856 | 0,728 |
+| gold-cleaned | IBM 160 | 0,913 | 0,802 |
+| gold-cleaned, strict | IBM 160 | 0,888 | 0,786 |
+| gold + parser fix + CICS alias | IBM 160 | 0,925 | 0,817 |
+| gold + parser fix + CICS alias, strict | IBM 160 | 0,900 | 0,801 |
+| gold + parser fix + group fixes | IBM 160 | **0,994** | **0,870** |
+| gold + parser fix + group fixes, strict | IBM 160 | 0,975 | 0,856 |
 
-Die frühere Phase-1-Baseline (IBM 0,825/0,704, Chunking 0,966/0,834) bleibt als
-Vorher-Stand dokumentiert; den Layout-Gewinn brachte der Multi-Heading-Split
-([PDF-QUALITY.md](PDF-QUALITY.md)), den restlichen Sprung die Gold-Hygiene
+The earlier phase 1 baseline (IBM 0,825/0,704, chunking 0,966/0,834) remains documented as the
+previous state; the layout gain came from the multi-heading split
+([PDF-QUALITY.md](PDF-QUALITY.md)), the rest of the jump from the gold hygiene
 ([QUALITY-REPORT.md](archive/reports/2026-10-25-quality-report.md)).
 
-**Korpus-Duplikate:** 0 Dokumente mit identischem `content_hash`, 0
-dokumentübergreifende `chunk_hash`-Gruppen. Drei Intra-Dokument-Paare liegen in Dokument
-101 (`SNAPDB`) und sind wiederholte Tabellenzeilen, keine Korpus-Duplikate.
-Near-Duplicates über Handbücher sind legitim und bleiben erhalten.
+**Corpus duplicates:** 0 documents with an identical `content_hash`, 0
+cross-document `chunk_hash` groups. Three intra-document pairs sit in document
+101 (`SNAPDB`) and are repeated table rows, not corpus duplicates.
+Near-duplicates across manuals are legitimate and are kept.
 
-**Spring-Tradeoff:** Mit e5-small lag der Spring-MRR bei 0,933. Der Rückgang auf 0,903 ist
-ein bewusster Tradeoff des e5-base-Upgrades; Recall bleibt 1,000. Rollback: siehe
-[PLAN.md Anhang F](../PLAN.md).
+**Spring tradeoff:** With e5-small the Spring MRR was 0,933. The drop to 0,903 is
+a deliberate tradeoff of the e5-base upgrade; recall stays 1,000. Rollback: see
+[PLAN.md appendix F](../PLAN.md).
 
-### Chunking und Parser (Phase 1/2)
+### Chunking and parser (phase 1/2)
 
-Das 160er-Set misst vor allem Abschnittstreffer. Für Chunker- und Parser-Änderungen gibt es
-deshalb ein separates **Regressionsset**:
+The 160 set measures mostly section hits. For chunker and parser changes there is
+therefore a separate **regression set**:
 [`questions-ibm-chunking.yaml`](../src/test/resources/eval/questions-ibm-chunking.yaml)
-mit **29 Fragen** – `table` 7, `code` 6, `error` 4, `multi-page` 5, `syntax` 6,
-`heading` 1. Der Eval-Kategorie-Enum kennt diese sechs Werte.
+with **29 questions** — `table` 7, `code` 6, `error` 4, `multi-page` 5, `syntax` 6,
+`heading` 1. The eval category enum knows these six values.
 
-**Phase-1-Baseline (historisch)** auf dem Default-Index (350-Token-Chunks,
-Boilerplate-Filter, e5-base, Hybrid):
+**Phase 1 baseline (historical)** on the default index (350-token chunks,
+boilerplate filter, e5-base, hybrid):
 
-| Korpus | Fragen | Recall@10 | MRR@10 | p95 warm |
+| Corpus | Questions | Recall@10 | MRR@10 | p95 warm |
 |---|---|---|---|---|
-| IBM Chunking | 29 | **0,966** | **0,834** | 169 ms |
+| IBM chunking | 29 | **0,966** | **0,834** | 169 ms |
 
-| Kategorie | Fragen | Recall@10 | MRR@10 |
+| Category | Questions | Recall@10 | MRR@10 |
 |---|---|---|---|
 | `table` | 7 | 1,000 | 0,893 |
 | `code` | 6 | 1,000 | 0,917 |
@@ -847,102 +848,101 @@ Boilerplate-Filter, e5-base, Hybrid):
 | `syntax` | 6 | 1,000 | 1,000 |
 | `heading` | 1 | 1,000 | 0,333 |
 
-Die schwächsten Stellen waren `error` (Recall), mehrseitige Abschnitte (MRR) und die
-einzelne `heading`-Frage. Die aktuellen Werte nach dem Multi-Heading-Split stehen unten.
+The weakest spots were `error` (recall), multi-page sections (MRR) and the
+single `heading` question. The current values after the multi-heading split are below.
 
-**IBM-Boilerplate-Filter.** Der Chunker verwirft für IBM-Produkte (`db2-luw`,
-`db2-zos`, `db2` als Alias, `cics`, `cobol`, `zos`) die Abschnitte Contents, Notices,
-Trademarks, Index, Preface, About this book, Bibliography sowie TOC-artige Abschnitte. Diese Kapitel enthalten viele Suchbegriffe, aber
-keine Antworten.
+**IBM boilerplate filter.** For IBM products (`db2-luw`,
+`db2-zos`, `db2` as an alias, `cics`, `cobol`, `zos`) the chunker discards the sections
+Contents, Notices, Trademarks, Index, Preface, About this book, Bibliography and TOC-like
+sections. These chapters contain many search terms but
+no answers.
 
-- Chunks **30 382 → 28 613** in Phase 1 (Index ca. 6 % kleiner); nach dem vollständigen
-  Layout-Re-Ingest (Stand vor Parser-Fix) **27 617**, davon **26 785 mit Seitenmetadaten**.
-  Der aktuelle Parser-Fix-Re-Ingest hat **27 497 Chunks** (aktuelle Baseline:
-  [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-ergebnis-nach-re-ingest-2026-10-25-aktuelle-baseline)).
-- IBM 160 blieb in Phase 1 bei **0,825/0,704** – neutral, keine Regression.
-- `kb.ingest.drop-boilerplate` (Default `true`) ist produktbezogen; andere Quellen bleiben
-  unverändert. Der Filter ändert den Text der verbleibenden Chunks nicht, der
-  Embedding-Cache bleibt also gültig.
+- Chunks **30 382 → 28 613** in phase 1 (index about 6 % smaller); after the complete
+  layout re-ingest (state before the parser fix) **27 617**, of which **26 785 with page metadata**.
+  The current parser-fix re-ingest has **27 497 chunks** (current baseline:
+  [PDF-QUALITY.md §10.4](PDF-QUALITY.md#104-result-after-re-ingest-2026-10-25-current-baseline)).
+- IBM 160 stayed at **0,825/0,704** in phase 1 — neutral, no regression.
+- `kb.ingest.drop-boilerplate` (default `true`) is product-scoped; other sources stay
+  unchanged. The filter does not change the text of the remaining chunks, so the
+  embedding cache stays valid.
 
-**Tabellen.** AsciiDoc-Tabellen mit einer Zelle pro Zeile (`| Tag`, `| Description`) werden
-zu echten Markdown-Zeilen zusammengesetzt; die Spaltenzahl kommt aus `[cols=...]` oder aus
-der ersten Tabellenzeile. Der Chunker hält `TABLE`-Blöcke für IBM-Produkte als eigene
-Chunks; bei Nicht-IBM-Dokumenten (Spring/HTML) bleibt eine kurze Prosa-Einleitung mit der
-Tabelle im selben `PROSE`-Chunk, damit der AND-Kontext für BM25 erhalten bleibt. Der
-Dokumentleser erkennt Markdown-Tabellen auch in `PROSE`-Chunks und rendert sie als Tabelle.
-PDF-Tabellen werden aus den
-spaltenweisen Leerzeichen heuristisch erkannt und als HTML-Tabelle ausgegeben, wenn eine
-klare Kopfzeile und eine dominante Spaltenzahl vorliegen; sonst bleibt der vorformatierte
-Block mit erhaltenen Spalten.
+**Tables.** AsciiDoc tables with one cell per row (`| Tag`, `| Description`) are
+assembled into real Markdown rows; the column count comes from `[cols=...]` or from
+the first table row. For IBM products the chunker keeps `TABLE` blocks as separate
+chunks; for non-IBM documents (Spring/HTML) a short prose introduction stays with the
+table in the same `PROSE` chunk, so that the AND context for BM25 is preserved. The
+document reader also recognises Markdown tables in `PROSE` chunks and renders them as tables.
+PDF tables are detected heuristically from the
+column-wise spaces and are output as an HTML table when a
+clear header row and a dominant column count are present; otherwise the preformatted
+block with preserved columns stays.
 
-**Mehrseitige PDF-Tabellen:** `PdfTableMerger` läuft vor der Chunk-Bildung und fügt
-TABLE-Fragmente zusammen, die durch Seitenumbruch, wiederholte Kopfzeile oder eine
-`(continued)`-Caption getrennt wurden. Wiederholte Kopfzeilen werden entfernt; Notizen,
-Überschriften und längere Prosa stoppen den Merge. Ergebnis ist ein logischer TABLE-Chunk
-mit durchgehendem Zeilenbereich und Seitenbereich. Bei unsicherer Spaltenstruktur bleibt
-der `<pre>`-Fallback. Nach Parser-/Chunker-Änderungen ist ein Re-Ingest der betroffenen
-Quelle nötig; reines `rebuild-index` ändert den Text nicht.
+**Multi-page PDF tables:** `PdfTableMerger` runs before chunk formation and merges
+TABLE fragments that were separated by a page break, a repeated header row or a
+`(continued)` caption. Repeated header rows are removed; notes,
+headings and longer prose stop the merge. The result is one logical TABLE chunk
+with a continuous line range and page range. With an uncertain column structure the
+`<pre>` fallback stays. After parser/chunker changes, a re-ingest of the affected
+source is required; `rebuild-index` alone does not change the text.
 
-**Kleine Prosa-Chunks und leere Abschnitte (2026-10-29).** `StructureAwareChunker` führt
-einen Prosa-Chunk unter `MIN_CHUNK_TOKENS` (80) in den benachbarten Prosa-Chunk **derselben
-Sektion** zusammen, solange der zusammengeführte Chunk `kb.ingest.chunk-tokens` (Default
-350) nicht überschreitet. `CODE`, `TABLE` und `LIST` bleiben atomar, und ein Merge über
-eine Sektionsgrenze findet nicht statt. Einzelne Identifier-Zeilen aus Code-/Tabellen-
-katalogen (`42703`, `10708 XMLMODIFY scalar function`) bleiben damit als exakte Treffer
-erhalten.
+**Small prose chunks and empty sections (2026-10-29).** `StructureAwareChunker` merges
+a prose chunk below `MIN_CHUNK_TOKENS` (80) into the neighbouring prose chunk **of the same
+section**, as long as the merged chunk does not exceed `kb.ingest.chunk-tokens` (default
+350). `CODE`, `TABLE` and `LIST` stay atomic, and a merge across
+a section boundary does not happen. Isolated identifier lines from code/table
+catalogues (`42703`, `10708 XMLMODIFY scalar function`) are thereby preserved as exact hits.
 
-Sektionen ohne Chunk werden nicht mehr in die `section`-Tabelle geschrieben; das behebt
-leere Einträge wie „Page 1“ (Dokument 113) mit 0 Chunks. Der gespeicherte `ordinal` bleibt
-der Original-Index aus `NormDoc.sections()`, damit Zitate und `section_ordinal`-Links
-stabil bleiben; Kinder einer übersprungenen Sektion hängen am nächsten persistierten
-Vorfahren. Bereits ingestierte Dokumente behalten die alten Zeilen, bis sie neu
-geschrieben werden.
+Sections without a chunk are no longer written to the `section` table; this fixes
+empty entries such as "Page 1" (document 113) with 0 chunks. The stored `ordinal` stays
+the original index from `NormDoc.sections()`, so that citations and `section_ordinal` links
+stay stable; children of a skipped section hang on the next persisted
+ancestor. Already ingested documents keep the old rows until they are rewritten.
 
-Beide Änderungen wirken **erst nach einem Re-Ingest**:
-`--kb.mode=batch --kb.full-rescan=true`. `rebuild-index` nutzt die gespeicherten Chunks
-und wendet weder Parser- noch Chunker-Änderungen an.
+Both changes take effect **only after a re-ingest**:
+`--kb.mode=batch --kb.full-rescan=true`. `rebuild-index` uses the stored chunks
+and applies neither parser nor chunker changes.
 
-**Verworfen: reine Linien-Heuristiken.** Tabellen-, Code-, Listen- und Abschnitts-Splits
-nur anhand von Textzeilen wurden gemessen und zurückgenommen: Auf dem Db2-Subset fiel der
-Hybrid-MRR von **0,835 auf 0,810**. Ohne Font- und X-Positionsdaten lassen sich Tabellen und
-Fließtext nicht zuverlässig trennen.
+**Discarded: pure line heuristics.** Table, code, list and section splits
+based only on text lines were measured and reverted: on the Db2 subset the
+hybrid MRR fell from **0,835 to 0,810**. Without font and X position data, tables and
+running text cannot be separated reliably.
 
-**Layout-Extraktor (aktiv).** `PdfLayoutExtractor` rekonstruiert mit PDFBox aus Fontgröße,
-Fettdruck und X-/Y-Position Blöcke vom Typ `HEADING`, `PROSE`, `CODE`, `TABLE`, `LIST` und
-`CAPTION`. Er ist über `kb.ingest.pdf-layout` verdrahtet und seit `5a0169a` Default
-**`true`**. Der erste Abschnittssplit teilte eine Seite nur am tiefsten Heading; er blieb
-im Db2-Keyword-A/B flach (**0,911 → 0,910**). Der **Multi-Heading-Split** teilt eine Seite
-an jedem Outline-Heading, das auf ihr beginnt; Text davor bleibt beim vorherigen Abschnitt.
-Er ist aktiv und die erfolgreiche Variante. Details:
+**Layout extractor (active).** `PdfLayoutExtractor` reconstructs blocks of type `HEADING`,
+`PROSE`, `CODE`, `TABLE`, `LIST` and `CAPTION` from font size, bold face and X/Y position
+using PDFBox. It is wired via `kb.ingest.pdf-layout` and since `5a0169a` defaults to
+**`true`**. The first section split divided a page only at the deepest heading; it stayed
+flat in the Db2 keyword A/B (**0,911 → 0,910**). The **multi-heading split** divides a page
+at every outline heading that starts on it; text before it stays with the previous section.
+It is active and the successful variant. Details:
 [CHUNKING-PHASE2.md](archive/plans/2026-10-25-chunking-phase2.md#8-ergebnis-2026-10-25),
 [PDF-QUALITY.md](PDF-QUALITY.md).
 
 #### Phase 2 (2026-10-25)
 
-**WP1 aktiv.** Schema v2 ergänzt `chunk.page_from`/`page_to` (nullable INT). Die Migration
-ist idempotent und füllt die Werte aus `section.page_from/page_to` zurück; `schema_version`
-steht auf 2. Chunk-Hash und Embeddings ändern sich nicht, der Lucene-Index muss aber neu
-gebaut werden. `kb_search` liefert `pages: {"from": N, "to": M}` (oder `null`), die UI
-zeigt `S. 1764-1764`; der LOCK-TABLE-Treffer in Dokument 108 ist das Beispiel.
+**WP1 active.** Schema v2 adds `chunk.page_from`/`page_to` (nullable INT). The migration
+is idempotent and backfills the values from `section.page_from/page_to`; `schema_version`
+is at 2. Chunk hash and embeddings do not change, but the Lucene index must be rebuilt.
+`kb_search` returns `pages: {"from": N, "to": M}` (or `null`), the UI
+shows `S. 1764-1764`; the LOCK TABLE hit in document 108 is the example.
 
-**WP2 aktiv.** Der Multi-Heading-Split füllt die zuvor leeren Leaf-Abschnitte. Analyse vor
-dem Fix: 27 von 28 IBM-Misses hatten das Gold-Dokument in den Top-10, aber 0 den
-Gold-Abschnitt; 13 der 28 hatten den Gold-Abschnitt ohne Chunks, weil die Seite komplett dem
-tiefsten Outline-Abschnitt zugeordnet wurde. Ergebnis der Layout-Runde: IBM 160
-**0,825/0,704 → 0,881/0,745**, Chunking-Set MRR **0,834 → 0,925**, Spring unverändert
-1,000/0,903. Nach der Gold-Hygiene steht IBM bei **0,913/0,802** (strict 0,888/0,786).
-Der Parser-Folgefix (Kopf-/Fußzeilen im Layout-Pfad, absolute Seitennummern bei leeren
-Seiten) und der Re-Ingest hoben IBM auf **0,925/0,817** (strict 0,900/0,801); Chunking
-blieb bei 0,966 Recall, MRR 0,888. Die Gruppen-Fixes (CICS-Identifier, kanonische
-Begriffe, gezielte Heading-Begriffe, Gold-Label `cobol-nat-nested-if` sowie ein
-Outline-Prosa-Fallback für `RETURN IMMEDIATE`) hoben IBM auf **0,994/0,870**
-(strict 0,975/0,856); Chunking blieb unverändert. Das Flag ist Default `true`; der
-alte Single-Heading-Split bleibt als verworfen dokumentiert.
+**WP2 active.** The multi-heading split fills the previously empty leaf sections. Analysis before
+the fix: 27 of 28 IBM misses had the gold document in the top 10, but 0 had the
+gold section; 13 of the 28 had the gold section without chunks, because the page was assigned
+entirely to the deepest outline section. Result of the layout round: IBM 160
+**0,825/0,704 → 0,881/0,745**, chunking set MRR **0,834 → 0,925**, Spring unchanged
+1,000/0,903. After the gold hygiene, IBM stands at **0,913/0,802** (strict 0,888/0,786).
+The parser follow-up fix (headers/footers in the layout path, absolute page numbers for empty
+pages) and the re-ingest raised IBM to **0,925/0,817** (strict 0,900/0,801); chunking
+stayed at 0,966 recall, MRR 0,888. The group fixes (CICS identifiers, canonical
+terms, targeted heading terms, gold label `cobol-nat-nested-if` and an
+outline prose fallback for `RETURN IMMEDIATE`) raised IBM to **0,994/0,870**
+(strict 0,975/0,856); chunking stayed unchanged. The flag defaults to `true`; the
+old single-heading split remains documented as discarded.
 
-**WP3 ohne Gewinn.** Budget 500 gegen 350: **0,911 → 0,911** (Db2, keyword). Kein Gewinn,
-Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwerten oben.
+**WP3 without gain.** Budget 500 against 350: **0,911 → 0,911** (Db2, keyword). No gain,
+the default stays **350**. The final corpus values are in the current measurements above.
 
-| Chunking-Kategorie | Fragen | Recall@10 | MRR@10 |
+| Chunking category | Questions | Recall@10 | MRR@10 |
 |---|---|---|---|
 | `table` | 7 | 1,000 | 0,857 |
 | `code` | 6 | 1,000 | 1,000 |
@@ -951,108 +951,108 @@ Default bleibt **350**. Die finalen Korpuswerte stehen in den aktuellen Messwert
 | `syntax` | 6 | 1,000 | 1,000 |
 | `heading` | 1 | 1,000 | 0,500 |
 
-IBM-Kategorien nach Gold-Hygiene, Parser-Fix, CICS-Alias und Gruppen-Fixes
-(Recall/MRR, Stand Phase 2, vor dem Boost-Fix): identifier 1,000/0,910,
-en-natural 0,988/0,829, de-paraphrase 1,000/0,917. `mvn test`: **438 Tests, 0 Fehler**. Nächster Hebel ist nur noch
-`db2-ha-hadr`; der Single-Heading-Split wird nicht erneut verfolgt. bge-m3 bleibt
-zurückgestellt (2,5–4× langsamer, p95-Risiko > 150 ms).
+IBM categories after gold hygiene, parser fix, CICS alias and group fixes
+(recall/MRR, phase 2 state, before the boost fix): identifier 1,000/0,910,
+en-natural 0,988/0,829, de-paraphrase 1,000/0,917. `mvn test`: **438 tests, 0 failures**. The next lever is only
+`db2-ha-hadr`; the single-heading split is not pursued again. bge-m3 stays
+deferred (2,5–4× slower, p95 risk > 150 ms).
 
 ## Tuning
 
-| Ziel | Hebel | Wirkung / Risiko |
+| Goal | Lever | Effect / risk |
 |---|---|---|
-| Mehr Recall | `kb.search.mmr-lambda` ↑ (0,9 → 1,0), Doc-Cap ↑, mehr Kandidaten | weniger Diversität, mehr Near-Duplicates |
-| Mehr Abschnittspräzision (IBM) | `heading-vector-boost` ↑ (Default 14,0) | Overfit-Gefahr, dünne Margen (siehe Rank-Fix oben); COBOL-Dokumentfehler bleiben |
-| exakte Identifier | `identifier-boost=true`, Produktfilter setzen | – |
-| deutsche Fragen | `term_alias` pflegen, `glossary-max-terms` ↑ | keine Modelländerung nötig |
-| anderes Embedding | e5-small (384) / e5-base (768) / bge-m3 (1024) | neuer Index + Neu-Embedding bei Dimensionswechsel |
-| Reranking | `kb.rerank.*` (Cross-Encoder) | für IBM gemessen negativ; Default nur `spring-batch` |
+| More recall | `kb.search.mmr-lambda` ↑ (0,9 → 1,0), doc cap ↑, more candidates | less diversity, more near-duplicates |
+| More section precision (IBM) | `heading-vector-boost` ↑ (default 14,0) | overfitting risk, thin margins (see rank fix above); COBOL document errors remain |
+| exact identifiers | `identifier-boost=true`, set a product filter | – |
+| German questions | maintain `term_alias`, `glossary-max-terms` ↑ | no model change needed |
+| different embedding | e5-small (384) / e5-base (768) / bge-m3 (1024) | new index + re-embedding on a dimension change |
+| Reranking | `kb.rerank.*` (cross-encoder) | measured negative for IBM; default only `spring-batch` |
 
-Jede Änderung gegen das Golden-Set messen, nicht nach Gefühl. Für Tuning/Validierung
-80/80 splitten (`--kb.eval.split=tune|validate --kb.eval.split-seed=42`); das 160er-Set
-nicht gleichzeitig zum Tunen und Validieren verwenden.
+Measure every change against the gold set, not by feel. For tuning/validation split 80/80
+(`--kb.eval.split=tune|validate --kb.eval.split-seed=42`); do not use the 160 set
+for tuning and validation at the same time.
 
-## Cross-Encoder (Option B)
+## Cross-encoder (option B)
 
-Die Infrastruktur liegt bereit (`kb.rerank.*`, `scripts/download-reranker.sh`). Für IBM
-ist sie **deaktiviert** (gemessen negativ); für `spring-batch` ist sie standardmäßig auf
-dem Top-N aktiv. Gemessene IBM-Varianten:
+The infrastructure is in place (`kb.rerank.*`, `scripts/download-reranker.sh`). For IBM
+it is **disabled** (measured negative); for `spring-batch` it is on by default on
+the top N. Measured IBM variants:
 
-| Modell | MRR@10 | p95 warm |
+| Model | MRR@10 | p95 warm |
 |---|---|---|
-| mMARCO MiniLM L12 (Snippet+Heading) | 0,646 | 294–565 ms |
-| mMARCO MiniLM L12 (nur Heading) | 0,664 | 294–565 ms |
+| mMARCO MiniLM L12 (snippet+heading) | 0,646 | 294–565 ms |
+| mMARCO MiniLM L12 (heading only) | 0,664 | 294–565 ms |
 | BGE-reranker-base int8 | 0,664 | 1180 ms |
 | jina-reranker-v1-tiny-en | 0,664 | 294 ms |
 
-Alle blieben unter 0,705 und/oder über dem p95-Budget von 150 ms. Nicht erneut verfolgen,
-solange kein Modell das Budget hält.
+All stayed below 0,705 and/or above the p95 budget of 150 ms. Not pursued again
+as long as no model holds the budget.
 
 ## Passage-Rerank (opt-in)
 
-Die Passage-Kaskade ist produktionsreif, aber **standardmäßig aus**:
-`kb.search.passage-rerank.enabled=false` (`KB_SEARCH_PASSAGE_RERANK_ENABLED`). Nur im
-`hybrid`-Modus und nur für die konfigurierten Produkte (`products`, leer = alle) werden
-die Top-`candidates` (Default 5) Chunks in Passagen geschnitten, lexikalisch auf
-`max-passages-per-chunk` (Default 2) vorselektiert und mit dem Cross-Encoder bewertet.
-Der beste Passage-Score (Sigmoid) sortiert die Kandidaten; `snippet` ist die beste
-Passage. Fehlt das Modell oder schlägt das Scoring fehl, bleibt die Retrieval-Reihenfolge
-unverändert.
+The passage cascade is production-ready but **off by default**:
+`kb.search.passage-rerank.enabled=false` (`KB_SEARCH_PASSAGE_RERANK_ENABLED`). Only in
+`hybrid` mode and only for the configured products (`products`, empty = all) are
+the top `candidates` (default 5) chunks cut into passages, pre-selected lexically by
+`max-passages-per-chunk` (default 2) and scored with the cross-encoder.
+The best passage score (sigmoid) orders the candidates; `snippet` is the best
+passage. If the model is missing or the scoring fails, the retrieval order stays
+unchanged.
 
-Gemessen mit jina-reranker-v1-tiny-en (Top-5 Chunks × 2 Passagen): **Support@1 0,505**
-bei **279 ms p50 / 365 ms p95**. Wegen dieser Latenz und des noch nicht Default-reifen
-Support@1 bleibt der Pfad opt-in; MCP-Schema und Default-Ranking sind unverändert.
+Measured with jina-reranker-v1-tiny-en (top 5 chunks × 2 passages): **Support@1 0,505**
+at **279 ms p50 / 365 ms p95**. Because of this latency and the not yet default-ready
+Support@1, the path stays opt-in; MCP schema and default ranking are unchanged.
 
-### Trigger für unsichere Queries (2026-11-02)
+### Triggers for uncertain queries (2026-11-02)
 
 `kb.search.passage-rerank.trigger-margin` (`KB_SEARCH_PASSAGE_RERANK_TRIGGER_MARGIN`,
-Default `1.0`) begrenzt die Kaskade auf Queries mit kleiner Fusions-Marge:
-`<= 0` rerankt immer, `> 0` nur wenn `(top1 - top2) / top1 <= trigger-margin`.
-`kb.search.passage-rerank.min-hits` (Default 2) erzwingt den Rerank bei weniger
-Treffern, weil die Marge dann nicht berechenbar ist. Der Default 1.0 behält das
-alte Immer-Rerank-Verhalten, weil eine relative Marge bei nicht-negativen Scores
-nicht über 1 liegt. Der Harness schreibt pro Query `triggered`, `margin`,
-`baseline_top1_score` und `baseline_top2_score` und überspringt Split/Score für
-nicht getriggerte Queries.
+default `1.0`) limits the cascade to queries with a small fusion margin:
+`<= 0` always reranks, `> 0` only when `(top1 - top2) / top1 <= trigger-margin`.
+`kb.search.passage-rerank.min-hits` (default 2) forces the rerank with fewer
+hits, because the margin is then not computable. The default 1.0 keeps the
+old always-rerank behaviour, because a relative margin with non-negative scores
+does not exceed 1. The harness writes `triggered`, `margin`,
+`baseline_top1_score` and `baseline_top2_score` per query and skips split/score for
+non-triggered queries.
 
-Sweep auf denselben 99 Queries (jina-tiny, `threads=3`, `max-length=192`); die
-Support-Schätzung nimmt pro Query das Kaskaden-Label, wenn getriggert, sonst das
-Baseline-Label aus der vorhandenen blinden A/B-Annotation:
+Sweep on the same 99 queries (jina-tiny, `threads=3`, `max-length=192`); the support
+estimate takes the cascade label per query when triggered, otherwise the
+baseline label from the existing blind A/B annotation:
 
 | trigger-margin | Trigger | p50 / p95 | Support@1 |
 |---:|---:|---:|---:|
-| 0 (immer) | 99/99 | 241 / 370 ms | 0,505 |
+| 0 (always) | 99/99 | 241 / 370 ms | 0,505 |
 | 0,02 | 51/99 | 146 / 373 ms | 0,343 |
 | 0,05 | 74/99 | 214 / 392 ms | 0,444 |
 | 0,10 | 89/99 | 245 / 371 ms | 0,475 |
 | 0,20 | 94/99 | 232 / 337 ms | 0,485 |
 
-Die Marge ist ein schlechter Qualitäts-Trigger: Bei 0,02 werden 48 Queries
-übersprungen, davon sind nur 9 mit der Baseline unterstützt (Rerank: 25). Sie
-senkt vor allem den p50; der p95 bleibt bei ~370 ms, weil mehr als 5 % der
-Queries weiterhin die Kaskade treffen. `0,05` ist der beste Kompromiss für
-latenzempfindliche Aufrufer (−11 % p50, −6,1 pp Support), verfehlt aber das
-Support-Ziel von 0,50. Default bleibt daher `enabled=false` und
+The margin is a poor quality trigger: at 0,02, 48 queries are
+skipped, of which only 9 are supported by the baseline (rerank: 25). It
+mainly lowers p50; p95 stays at ~370 ms, because more than 5 % of the
+queries still hit the cascade. `0,05` is the best compromise for
+latency-sensitive callers (−11 % p50, −6,1 pp support), but misses the
+support target of 0,50. The default therefore stays `enabled=false` and
 `trigger-margin=1.0`.
 
-### Uneinigkeit der Retrieval-Zweige (2026-11-02, W22)
+### Retrieval branch disagreement (2026-11-02, W22)
 
 `kb.search.passage-rerank.trigger-mode`
-(`KB_SEARCH_PASSAGE_RERANK_TRIGGER_MODE`, Default `margin`) wählt den Trigger:
-`margin` ist das W21-Verhalten, `always` rerankt immer, `disagreement` rerankt,
-wenn BM25- und Vektor-Zweig uneins sind. `disagreement` triggert, wenn der
-Top-1 in einem Zweig fehlt (`keyword_rank`/`vector_rank` null), wenn
-`|keyword_rank - vector_rank| >= disagreement-rank-gap` (Default 5) oder wenn
-weniger als `disagreement-min-overlap` (Default 3) der Top-5 beide Ranks
-tragen. Unbekannte Werte fallen auf `margin` zurück; `min-hits` gilt in allen
-Modi. Der Harness schreibt zusätzlich `top1_keyword_rank`, `top1_vector_rank`
-und `rank_overlap` pro Query in CSV und MD.
+(`KB_SEARCH_PASSAGE_RERANK_TRIGGER_MODE`, default `margin`) selects the trigger:
+`margin` is the W21 behaviour, `always` always reranks, `disagreement` reranks
+when the BM25 and vector branches disagree. `disagreement` triggers when the
+top-1 is missing in one branch (`keyword_rank`/`vector_rank` null), when
+`|keyword_rank - vector_rank| >= disagreement-rank-gap` (default 5) or when
+fewer than `disagreement-min-overlap` (default 3) of the top 5 carry both ranks.
+Unknown values fall back to `margin`; `min-hits` applies in all
+modes. The harness additionally writes `top1_keyword_rank`, `top1_vector_rank`
+and `rank_overlap` per query into CSV and MD.
 
-Sweep auf denselben 99 Queries (jina-tiny, `threads=3`, `max-length=192`,
-Top-5 × 2); Support-Schätzung wie oben (getriggert → Kaskaden-Label, sonst
-Baseline-Label):
+Sweep on the same 99 queries (jina-tiny, `threads=3`, `max-length=192`,
+top 5 × 2); support estimate as above (triggered → cascade label, otherwise
+baseline label):
 
-| trigger-mode | gap / overlap | Trigger | p50 / p95 | Top-1 geändert | Support@1 |
+| trigger-mode | gap / overlap | Trigger | p50 / p95 | Top-1 changed | Support@1 |
 |---|---|---:|---:|---:|---:|
 | always | – | 99/99 | 249 / 371 ms | 53/99 | 0,505 |
 | margin 0,05 | – | 74/99 | 233 / 356 ms | 41/99 | 0,444 |
@@ -1066,81 +1066,85 @@ Baseline-Label):
 | disagreement | 10 / 3 | 58/99 | 167 / 372 ms | 34/99 | 0,354 |
 | disagreement | 10 / 4 | 76/99 | 219 / 374 ms | 41/99 | 0,404 |
 
-Die Uneinigkeit zeigt in die falsche Richtung. Bei `5 / 3` (68/99 getriggert,
-Support 0,374) haben die 31 übersprungenen Queries, bei denen beide Zweige den
-gleichen Top-1 finden, mit Kaskade 22/31 Support gegenüber 9/31 ohne; die 32
-Rank-Gap-Trigger kommen von 5/32 auf 17/32. Die Kaskade hilft also gerade dann,
-wenn die Fusion einig ist; jede Einsparung kostet Support. Über alle 99 Queries
-gibt es nur 2 Rerank-Verluste gegen 32 Gewinne. `3 / 4` hält mit 89/99 noch
-0,485, spart aber nur 10 Queries und bringt keinen p50-Gewinn (242 ms).
-`10 / 2` spart 51 Queries, fällt aber auf 0,323. Kein Punkt erreicht 0,50;
-gegenüber `margin 0,05` ist `disagreement` bei ähnlicher Trigger-Rate schlechter
-(0,404 vs. 0,444 bei 76 bzw. 74 Queries).
+The disagreement points in the wrong direction. At `5 / 3` (68/99 triggered,
+support 0,374) the 31 skipped queries where both branches find the
+same top-1 have 22/31 support with the cascade against 9/31 without; the 32
+rank gap triggers move from 5/32 to 17/32. The cascade therefore helps precisely when
+the fusion agrees; every saving costs support. Across all 99 queries
+there are only 2 rerank losses against 32 gains. `3 / 4` still holds 0,485 with 89/99
+but saves only 10 queries and brings no p50 gain (242 ms).
+`10 / 2` saves 51 queries but falls to 0,323. No point reaches 0,50;
+against `margin 0,05`, `disagreement` is worse at a similar trigger rate
+(0,404 vs. 0,444 at 76 and 74 queries).
 
-Empfehlung: `disagreement` nicht als Gate verwenden. Default bleibt
-`trigger-mode=margin`, `trigger-margin=1.0` und `enabled=false`; für
-latenzempfindliche Aufrufer bleibt `margin 0,05` der beste, einfachere
-Kompromiss.
+Recommendation: do not use `disagreement` as a gate. The default stays
+`trigger-mode=margin`, `trigger-margin=1.0` and `enabled=false`; for
+latency-sensitive callers `margin 0,05` remains the best, simpler
+compromise.
 
-## Grenzen
+## Limits
 
-- Kein AppCDS. Query-Vektoren liegen in einem kleinen LRU (Default 256, nur `queryVector`,
-  keine Passage-Vektoren); der Chunk-Embedding-Cache bleibt Derby-basiert.
-- `kb_search` hat keine Offset-Pagination; neue Query statt Schein-Cursor.
-- Die Heading-Vektor-Rettung wirkt nur innerhalb eines Dokuments; COBOL-Fehler zwischen
-  Language Reference und Programming Guide bleiben. Der `heading-vector-boost=14`
-  repariert `cics-abend-handling` nur über eine dünne Score-Marge (Umschlag zwischen
-  13 und 14); jede Korpus-/Tokenisierungsänderung kann die Frage erneut kippen.
-- Semantische Fragen ohne Fachbegriff („jede Zeile löschen“ → `TRUNCATE`) bleiben schwer.
-- `de-paraphrase` ist mit 0,867/0,795 deutlich besser als vor der Gold-Hygiene
-  (0,833/0,735), aber nicht auf dem Niveau von `identifier`.
-- COBOL bleibt schwach, weil Gold und Top-1 oft in verschiedenen Handbüchern liegen
-  (Language Reference vs. Programming Guide); die Gold-Hygiene akzeptiert beide
-  autoritativen Stellen.
-- Ein Modellwechsel auf 1024 dim erfordert neuen Lucene-Index und Neu-Embedding.
+- No AppCDS. Query vectors sit in a small LRU (default 256, only `queryVector`,
+  no passage vectors); the chunk embedding cache stays Derby-based.
+- `kb_search` pages with `offset`/`next_offset`, but the window is bounded: `offset` is
+  capped at `MAX_OFFSET` (180), `top_k` at `MAX_TOP_K` (20), so at most the `MAX_RESULTS`
+  window of 200 hits described above is addressable. Past that, refine the query (product,
+  version, exact identifier) instead of asking for a deeper page.
+- The heading vector rescue only works within one document; COBOL errors between
+  language reference and programming guide remain. `heading-vector-boost=14`
+  fixes `cics-abend-handling` only through a thin score margin (flip between
+  13 and 14); any corpus/tokenisation change can tip the question again.
+- Semantic questions without a technical term ("delete every row" → `TRUNCATE`) remain hard.
+- `de-paraphrase` is at 0,867/0,795 clearly better than before the gold hygiene
+  (0,833/0,735), but not at the level of `identifier`.
+- COBOL stays weak because gold and top-1 often sit in different manuals
+  (language reference vs. programming guide); the gold hygiene accepts both
+  authoritative places.
+- A model change to 1024 dim requires a new Lucene index and re-embedding.
 
-## Nächste Hebel
+## Next levers
 
-1. **G** Chunking/Parser – Phase 1 umgesetzt: 29-Fragen-Regressionsset, IBM-Boilerplate-Filter,
-   Layout-Extraktor. Phase 2: Chunk-Seitenbereiche aktiv (Schema v2), **Multi-Heading-Split
-   aktiv** (Layout 0,881/0,745, nach Gold 0,913/0,802, nach Parser-Fix 0,925/0,817,
-   nach Gruppen-Fixes 0,994/0,870; Chunking MRR 0,888); Single-Heading-Split und
-   Budget 500 ohne Gewinn. Nächster Hebel ist nur noch `db2-ha-hadr`, nicht ein weiterer
-   Layout-Split an diesem Parser.
-2. **F** Gold-Ambiguitäten bereinigen – **umgesetzt** (19 Labels, 0,881/0,745 →
-   0,913/0,802, keine Frage entfernt). Weitere Gold-Arbeit nur mit belegter Mehrdeutigkeit.
-3. **COBOL-Dokumentfehler** adressieren (Language Reference vs. Programming Guide), z. B.
-   über ein dokumentübergreifendes Signal; der Heading-Rerank wirkt nur innerhalb eines
-   Dokuments.
-4. Stärkeres Embedding (bge-m3) – optional, zurückgestellt (2,5–4× langsamer,
-   p95-Risiko > 150 ms).
-5. Spring-MRR zurück auf 0,933: eigenes Embedding oder Dual-Vektor-Index; derzeit bewusst
-   offen.
+1. **G** chunking/parser — phase 1 implemented: 29-question regression set, IBM boilerplate filter,
+   layout extractor. Phase 2: chunk page ranges active (schema v2), **multi-heading split
+   active** (layout 0,881/0,745, after gold 0,913/0,802, after parser fix 0,925/0,817,
+   after group fixes 0,994/0,870; chunking MRR 0,888); single-heading split and
+   budget 500 without gain. The next lever is only `db2-ha-hadr`, not another
+   layout split on this parser.
+2. **F** clean up gold ambiguities — **implemented** (19 labels, 0,881/0,745 →
+   0,913/0,802, no question removed). Further gold work only with evidenced ambiguity.
+3. Address **COBOL document errors** (language reference vs. programming guide), e.g.
+   via a cross-document signal; the heading rerank only works within one
+   document.
+4. Stronger embedding (bge-m3) — optional, deferred (2,5–4× slower,
+   p95 risk > 150 ms).
+5. Spring MRR back to 0,933: own embedding or dual-vector index; deliberately
+   open for now.
 
-## Messinvarianten (2026-10-29)
+## Measurement invariants (2026-10-29)
 
-Audit und Reproduktionen: `docs/archive/reports/2026-10-29-mcp-audit.md`. Diese Eigenschaften
-sind jetzt Test-verankert und dürfen nicht wieder aufgeweicht werden:
+Audit and reproductions: `docs/archive/reports/2026-10-29-mcp-audit.md`. These properties
+are now anchored in tests and must not be weakened again:
 
-1. `total_matches` ist unabhängig von `top_k` und `offset`: fester BM25-Kandidatenpool
-   (60 = historisches 6×-Fenster bei `top_k=10`, per `bm25-top-k` nur anhebbar) und
-   feste KNN-Breite (`vector-top-k`). Ranking-Parität: IBM-Hybrid 0,988/0,858.
-2. Ein Produktfilter kann `total_matches` erhöhen, weil der Per-Dokument-Cap
-   produktabhängig ist (`max-chunks-per-doc-by-product`) — dokumentiert, kein Bug.
-3. Das Answerability-Fenster ist auf die ersten fünf *reachable* Chunks fixiert;
-   `confidence` und `answerable` dürfen nicht mit `top_k`, `offset` oder `mode` kippen.
-4. `include_neighbors` liefert höchstens zwei Chunks vor und zwei nach dem Fokus und
-   beschriftet jeden Nachbarn mit seiner eigenen Sektion.
-5. Ein abgeschnittener Section-Read setzt `next_chunk_id`.
-6. `embedding_coverage_ratio = covered_chunks / chunks`; `embedded_vectors` sind
-   distinkte Vektoren (Content-Hash-Dedup), `dedup_factor = covered/vectors ≥ 1`.
+1. `total_matches` is independent of `top_k` and `offset`: fixed BM25 candidate pool
+   (60 = historical 6× window at `top_k=10`, raisable only via `bm25-top-k`) and
+   fixed KNN width (`vector-top-k`). Ranking parity: IBM hybrid 0,988/0,858.
+2. A product filter can increase `total_matches`, because the per-document cap is
+   product-dependent (`max-chunks-per-doc-by-product`) — documented, not a bug.
+3. The answerability window is fixed to the first five *reachable* chunks;
+   `confidence` and `answerable` must not flip with `top_k`, `offset` or `mode`.
+4. `include_neighbors` returns at most two chunks before and two after the focus and
+   labels every neighbour with its own section.
+5. A truncated section read sets `next_chunk_id`.
+6. `embedding_coverage_ratio = covered_chunks / chunks`; `embedded_vectors` are
+   distinct vectors (content hash dedup), `dedup_factor = covered/vectors ≥ 1`.
 
-### Answerability-Messung
+<a id="answerability-messung" name="answerability-messung"></a>
+### Answerability measurement
 
-Negativ-Sonden: `src/main/resources/eval/answerability-negatives.yaml` (300:
-130 off-corpus inkl. 40 deutsch, 170 near-miss; jede Sonde ohne Zuhilfenahme des
-Gates gegen den Live-Index geprüft, `-Dkb.verify.probes=true`). Messung aller
-Gates in einem Lauf:
+Negative probes: `src/main/resources/eval/answerability-negatives.yaml` (300:
+130 off-corpus including 40 German, 170 near-miss; every probe checked against the
+live index without the gate, `-Dkb.verify.probes=true`). Measurement of all
+gates in one run:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
@@ -1149,79 +1153,79 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
   --kb.eval.negatives=src/main/resources/eval/answerability-negatives.yaml
 ```
 
-Gate-Auswahl: `kb.search.answerability-rule` = `v1`, `v2`, `mixed`, `strict`
-(Default) oder `calibrated` (`KB_SEARCH_ANSWERABILITY_RULE`); `calibrated`
-nutzt `src/main/resources/eval/answerability-model.properties` und fällt ohne
-Modell oder Index-Statistik auf v1 zurück. `kb_search` meldet das antwortende
-Gate in `answerability_method`.
+Gate selection: `kb.search.answerability-rule` = `v1`, `v2`, `mixed`, `strict`
+(default) or `calibrated` (`KB_SEARCH_ANSWERABILITY_RULE`); `calibrated`
+uses `src/main/resources/eval/answerability-model.properties` and falls back to v1
+without model or index statistic. `kb_search` reports the answering
+gate in `answerability_method`.
 
-Gemessen (IBM 162, hit@10-Teilmenge 160): v1 FPR 27,7 % / TPR 91,3 %;
-v2 FPR 5,0 % / TPR 75,0 %; calibrated (10:1-Kostenschwelle 0,9091)
-FPR 0,7 % / TPR 40,6 %, Brier 0,0768, AUROC 0,9551. Bestpunkt bei FPR ≤ 5 %:
-TPR 80,0 % (Schwelle 0,6375). Details und CV-Tabelle in
+Measured (IBM 162, hit@10 subset 160): v1 FPR 27,7 % / TPR 91,3 %;
+v2 FPR 5,0 % / TPR 75,0 %; calibrated (10:1 cost threshold 0,9091)
+FPR 0,7 % / TPR 40,6 %, Brier 0,0768, AUROC 0,9551. Best point at FPR ≤ 5 %:
+TPR 80,0 % (threshold 0,6375). Details and CV table in
 `docs/archive/reports/2026-10-29-mcp-audit.md`.
 
-### Online-Metriken
+### Online metrics
 
-`kb_stats` aggregiert `query_log` global und pro Produkt (NULL als `unscoped`).
+`kb_stats` aggregates `query_log` globally and per product (NULL as `unscoped`).
 `zero_hit_rate = zero_hit / queries`, `answerable_rate = answerable / rows_with_verdict`;
-alte Zeilen ohne Urteil zählen deshalb nicht in den Answerability-Nenner. `latency_p50_ms`
-und `latency_p95_ms` werden in Java als Nearest-Rank-Perzentile aus den nicht-NULL
-`latency_ms` berechnet, nicht in SQL. Ist ein Nenner leer, liefert `kb_stats` `null`
-statt einer stillen 0; die strukturierten Felder heißen `zero_hit_rate`, `answerable_rate`,
-`latency_p50_ms`, `latency_p95_ms`, `search_p50_ms`, `search_p95_ms` und
+old rows without a verdict therefore do not count into the answerability denominator. `latency_p50_ms`
+and `latency_p95_ms` are computed in Java as nearest-rank percentiles from the non-NULL
+`latency_ms`, not in SQL. If a denominator is empty, `kb_stats` returns `null`
+instead of a silent 0; the structured fields are called `zero_hit_rate`, `answerable_rate`,
+`latency_p50_ms`, `latency_p95_ms`, `search_p50_ms`, `search_p95_ms` and
 `query_metrics_by_product`.
 
-`latency_p50_ms` bleibt der **Search-Core** (Query-Expansion, Cache, Embedding,
-Lucene/Fusion, Rerank, Answerability) und ist eine gemischte Population aus Modi und
-Cache-Zuständen über die letzten 20 000 Zeilen. `search_p50_ms` ist derselbe Wert
-unter explizitem Namen. Zusätzlich liefert `kb_stats`:
+`latency_p50_ms` remains the **search core** (query expansion, cache, embedding,
+Lucene/fusion, rerank, answerability) and is a mixed population of modes and
+cache states over the last 20 000 rows. `search_p50_ms` is the same value
+under an explicit name. In addition, `kb_stats` returns:
 
 - `resolve_p50/p95_ms`, `embedding_p50/p95_ms`, `lucene_p50/p95_ms`,
   `passage_rerank_p50/p95_ms`, `cross_encoder_p50/p95_ms`,
-  `answerability_p50/p95_ms` aus den Stage-Spalten (Schema v8; alte Zeilen `NULL`),
+  `answerability_p50/p95_ms` from the stage columns (schema v8; old rows `NULL`),
 - `mcp_search_tool_p50/p95_ms`, `mcp_http_post_p50/p95_ms`,
-  `stats_refresh_p50/p95_ms` und die jeweiligen `*_sample_count` aus dem
-  In-Memory-Ring.
+  `stats_refresh_p50/p95_ms` and the respective `*_sample_count` from the
+  in-memory ring.
 
-Stage-Perzentile sind **nicht additiv**; jede Stufe hat eine eigene Population
-(nur Zeilen, in denen die Stufe lief). `mcp_http_post` umfasst alle POST `/mcp`
-(initialize, tools/list, tools/call, 401), nicht GET-SSE-Streams. Nach einem Neustart
-sind die Ring-Werte weg; die Stage-Spalten in `query_log` bleiben erhalten.
+Stage percentiles are **not additive**; every stage has its own population
+(only rows in which the stage ran). `mcp_http_post` covers all POST `/mcp`
+(initialize, tools/list, tools/call, 401), not GET SSE streams. After a restart
+the ring values are gone; the stage columns in `query_log` remain.
 
-`query_log` hat in diesem Stand **keine** automatische Retention-Implementierung;
-die 20 000 Zeilen sind ein Recency-Fenster, kein Zufallssample. Die Docs-Flags unter
-`--kb.retention.query-log-*` sind derzeit nicht im Code vorhanden und dürfen nicht als
-funktionierend angenommen werden.
+`query_log` has **no** automatic retention implementation in this state;
+the 20 000 rows are a recency window, not a random sample. The docs flags under
+`--kb.retention.query-log-*` are currently not present in the code and must not be assumed
+to work.
 
-## Cross-Encoder IBM: Eingabeformat-Experiment (2026-10-30)
+## Cross-encoder IBM: input format experiment (2026-10-30)
 
-Frage aus `docs/plans/2026-10-30-answerability.md` (Phase 4): Wird der vorhandene
-Cross-Encoder für IBM nutzbar, wenn er statt des langen Chunks ein kompaktes
-Query/Passage-Paar sieht? Gemessen mit `--kb.mode=rerank-eval`
-(`RerankFormatEvaluator`), Modell `mmarco-mMiniLMv2-L12-H384-v1` (vorhanden unter
+Question from `docs/plans/2026-10-30-answerability.md` (phase 4): does the existing
+cross-encoder become usable for IBM when it sees a compact
+query/passage pair instead of the long chunk? Measured with `--kb.mode=rerank-eval`
+(`RerankFormatEvaluator`), model `mmarco-mMiniLMv2-L12-H384-v1` (present under
 `$KB_HOME/models`).
 
-**Methode.** 162 IBM-Goldfragen, Hybrid-Top-20 vor dem Rerank, Passagen mit der
-expandierten Query bewertet (wie in Produktion). Formate:
+**Method.** 162 IBM gold questions, hybrid top 20 before the rerank, passages scored with the
+expanded query (as in production). Formats:
 
 | Format | Passage |
 |---|---|
-| A | erste 200 Körper-Wörter |
-| B | Heading-Pfad + erste 200 Körper-Wörter |
-| C | bestes 200-Wort-Fenster im Chunk (Query-Überdeckung) |
-| D | kein Rerank (Baseline) |
-| E | Referenz: aktueller Produktionsinput (Titel + Heading-Pfad) |
+| A | first 200 body words |
+| B | heading path + first 200 body words |
+| C | best 200-word window in the chunk (query coverage) |
+| D | no rerank (baseline) |
+| E | reference: current production input (title + heading path) |
 
-„Token“ = whitespace-getrennte Wörter; das Modell trunkiert bei `max-length=256`.
-Metriken @10, gepaarter Bootstrap über Fragen (10 000 Resamples, Seed 42,
-95-%-Perzentilintervall). nDCG@10 ist hier gleich MRR@10, weil jede Frage genau
-eine binäre Gold-Sektion hat (IDCG = 1). Rerank einmal über Top-20 und einmal nur
-über Top-5 (Produktions-`top-n`).
+"Token" = whitespace-separated words; the model truncates at `max-length=256`.
+Metrics @10, paired bootstrap over questions (10 000 resamples, seed 42,
+95 % percentile interval). nDCG@10 equals MRR@10 here, because every question has exactly
+one binary gold section (IDCG = 1). Rerank once over the top 20 and once only
+over the top 5 (production `top-n`).
 
-**Gesamt, Rerank Top-5 (Produktionseinstellung):**
+**Overall, rerank top 5 (production setting):**
 
-| Format | Recall@10 | MRR@10 | nDCG@10 | ΔnDCG@10 vs. D [95 % CI] | p95 Score@5 |
+| Format | Recall@10 | MRR@10 | nDCG@10 | ΔnDCG@10 vs. D [95 % CI] | p95 score@5 |
 |---|---|---|---|---|---|
 | D | 0,988 | 0,858 | 0,890 | +0,000 | – |
 | A | 0,988 | 0,793 | 0,841 | −0,049 [−0,080, −0,018] | 644 ms |
@@ -1229,9 +1233,9 @@ eine binäre Gold-Sektion hat (IDCG = 1). Rerank einmal über Top-20 und einmal 
 | C | 0,988 | 0,802 | 0,848 | −0,042 [−0,073, −0,010] | 667 ms |
 | E | 0,988 | 0,843 | 0,878 | −0,012 [−0,041, +0,018] | 208 ms |
 
-**Gesamt, Rerank Top-20:**
+**Overall, rerank top 20:**
 
-| Format | Recall@10 | MRR@10 | nDCG@10 | ΔnDCG@10 vs. D [95 % CI] | p95 Score@20 |
+| Format | Recall@10 | MRR@10 | nDCG@10 | ΔnDCG@10 vs. D [95 % CI] | p95 score@20 |
 |---|---|---|---|---|---|
 | D | 0,988 | 0,858 | 0,890 | +0,000 | – |
 | A | 0,963 | 0,707 | 0,770 | −0,120 [−0,161, −0,078] | 2049 ms |
@@ -1239,9 +1243,9 @@ eine binäre Gold-Sektion hat (IDCG = 1). Rerank einmal über Top-20 und einmal 
 | C | 0,969 | 0,720 | 0,781 | −0,109 [−0,150, −0,067] | 2324 ms |
 | E | 0,969 | 0,808 | 0,846 | −0,044 [−0,083, −0,006] | 548 ms |
 
-**B vs. D je Produktstratum, Rerank Top-5:**
+**B vs. D per product stratum, rerank top 5:**
 
-| Stratum | n | D nDCG@10 | B nDCG@10 | ΔB vs. D [95 % CI] | B p95 Score@5 |
+| Stratum | n | D nDCG@10 | B nDCG@10 | ΔB vs. D [95 % CI] | B p95 score@5 |
 |---|---|---|---|---|---|
 | db2-luw | 53 | 0,902 | 0,910 | +0,008 [−0,041, +0,059] | 409 ms |
 | db2-zos | 2 | 1,000 | 1,000 | +0,000 | 275 ms |
@@ -1249,64 +1253,64 @@ eine binäre Gold-Sektion hat (IDCG = 1). Rerank einmal über Top-20 und einmal 
 | cobol | 32 | 0,803 | 0,805 | +0,002 [−0,065, +0,069] | 539 ms |
 | zos | 32 | 0,965 | 0,955 | −0,010 [−0,057, +0,028] | 789 ms |
 
-**Entscheidung: negativ.** Kein Format erreicht nDCG@10 +3 pp mit einem
-Intervall ohne 0. B ist das beste Kandidatenformat, liegt aber mit −0,3 pp
-(Top-5) bzw. −2,9 pp (Top-20) unter der Baseline; beide Intervalle enthalten 0.
-Die Latenz ist zusätzlich außerhalb des Budgets: 717 ms p95 für Top-5 gegenüber
-208 ms beim heutigen Kurzinput (und dem dokumentierten Produktionswert von
-284 ms). Der Harness reproduziert die bekannte Produktionsmessung über Format E
-(0,843), was die Messkette validiert. `kb.rerank.products` bleibt unverändert
-(`spring-batch`); IBM bleibt aus. Kein neues Modell, kein neues Flag.
+**Decision: negative.** No format reaches nDCG@10 +3 pp with an
+interval without 0. B is the best candidate format, but sits at −0,3 pp
+(top 5) and −2,9 pp (top 20) below the baseline; both intervals contain 0.
+Latency is additionally outside the budget: 717 ms p95 for the top 5 against
+208 ms for today's short input (and the documented production value of
+284 ms). The harness reproduces the known production measurement via format E
+(0,843), which validates the measurement chain. `kb.rerank.products` stays unchanged
+(`spring-batch`); IBM stays out. No new model, no new flag.
 
-Reproduktion:
+Reproduction:
 
 ```bash
 KB_HOME=./data java -jar target/kb.jar --kb.mode=rerank-eval \
   --kb.eval.file=src/main/resources/eval/questions-ibm.yaml
 ```
 
-Der volle Bericht landet unter `$KB_HOME/eval/rerank-formats.md` (nicht im Repo).
-Grenzen: p95 ist die reine Scoring-Stufe ohne Retrieval; Top-20-Rerank ist keine
-Produktionseinstellung und dient nur der Frage, ob ein besseres Eingabeformat die
-Kandidatenliste insgesamt verbessert.
+The full report lands under `$KB_HOME/eval/rerank-formats.md` (not in the repo).
+Limits: p95 is the pure scoring stage without retrieval; top-20 rerank is not a
+production setting and only serves the question whether a better input format improves the
+candidate list as a whole.
 
-### Mixed-Gate (Default 2026-10-31 bis 2026-11-05)
+### Mixed gate (default 2026-10-31 to 2026-11-05)
 
-`kb.search.answerability-rule=mixed`: v1-Coverage für Prosa, v2-Identifier- und
-Phrasenregeln nur für identifier-förmige Fragen. Paired-Messung (162 IBM + 300
-Sonden): v1 27,7 %/91,3 %, **mixed 10,7 %/90,0 %**, v2 5,0 %/75,0 %,
-calibrated 0,7 %/40,6 % (FPR/TPR). Mixed entfernt 51 der 83 v1-False-Positives
-für 2 zusätzliche False-Negatives und ist damit Default.
+`kb.search.answerability-rule=mixed`: v1 coverage for prose, v2 identifier and
+phrase rules only for identifier-shaped questions. Paired measurement (162 IBM + 300
+probes): v1 27,7 %/91,3 %, **mixed 10,7 %/90,0 %**, v2 5,0 %/75,0 %,
+calibrated 0,7 %/40,6 % (FPR/TPR). Mixed removes 51 of the 83 v1 false positives
+for 2 additional false negatives and is therefore the default.
 
-### Mixed-Gate, Stand 2026-10-31 (nach Spring-Ingest)
+### Mixed gate, state 2026-10-31 (after Spring ingest)
 
 v1 29,3 %/91,3 %, **mixed 15,3 %/91,3 %**, v2 7,0 %/76,9 %, calibrated
-0,7 %/34,4 % (FPR/TPR, 300 Sonden + 162 Gold). Die Sonden wurden vor dem Ingest
-verifiziert und müssen mit `-Dkb.verify.probes=true` neu geprüft werden.
+0,7 %/34,4 % (FPR/TPR, 300 probes + 162 gold). The probes were verified before the ingest
+and must be re-checked with `-Dkb.verify.probes=true`.
 
-### Strict-Gate (Default seit 2026-11-05)
+### Strict gate (default since 2026-11-05)
 
-`kb.search.answerability-rule=strict` baut auf `mixed` auf und prüft zusätzlich
-die **technische Entität**, die die Frage nennt, gegen die Evidenz. Das ist die
-Antwort auf den eigentlichen Near-Miss: Bei `spring.jpa.ddl-auto` matcht eine
-Passage über `spring.jpa.hibernate.ddl-auto` fast jedes Wort; nicht die Prosa
-fehlt, sondern der genannte Key.
+`kb.search.answerability-rule=strict` builds on `mixed` and additionally checks
+the **technical entity** that the question names against the evidence. That is the
+answer to the actual near-miss: for `spring.jpa.ddl-auto`, a passage about
+`spring.jpa.hibernate.ddl-auto` matches almost every word; it is not the prose that is
+missing, but the named key.
 
-Erkannt werden dotted keys/Pfade (`spring.config.import`, `logging.group` auch
-als Präfix von `logging.group.web`), Underscore-Identifier
-(`DB2_PARALLEL_SCAN_LEVEL`), Zuweisungen (`DISP=HOLD`), Kommando-Phrasen
+Detected are dotted keys/paths (`spring.config.import`, `logging.group` also
+as a prefix of `logging.group.web`), underscore identifiers
+(`DB2_PARALLEL_SCAN_LEVEL`), assignments (`DISP=HOLD`), command phrases
 (`EXEC CICS DELETE FILE`, `TSO RECOVER DATASET`), lowerCamelCase
-(`passwordEncoder`), Produkt-/Eigennamen (`Helidon`, nicht bei deutschen
-Fragen), Codes (`COMP-7`) und qualifizierte Nummern (`SMF record type 512`).
-Ein technisch geformtes Query-Token, das im ganzen Korpus nicht vorkommt, ist
-ebenfalls ein hartes Negativ; reine Prosa-Wörter sind ausgenommen, weil die
-Body-Termstatistik Bindestriche nicht splittet. Kommandos dürfen auch über die
-Option ohne `EXEC CICS`-Präfix belegt sein (Überschrift `RETURN IMMEDIATE`,
-Prosa "the immediate option on the RETURN command"), sonst ginge eine echte
-CICS-Antwort verloren.
+(`passwordEncoder`), product/proper names (`Helidon`, not for German
+questions), codes (`COMP-7`) and qualified numbers (`SMF record type 512`).
+A technically shaped query token that does not occur in the whole corpus is
+also a hard negative; pure prose words are exempt, because the
+body term statistics do not split hyphens. Commands may also be evidenced via the
+option without the `EXEC CICS` prefix (heading `RETURN IMMEDIATE`,
+prose "the immediate option on the RETURN command"), otherwise a real
+CICS answer would be lost.
 
-Paired-Messung (300 Sonden + 159 IBM-Gold mit Top-10-Treffer, Hybrid; Korpus
-35 835 Chunks, 207 Dokumente, `derbyRev` 9436, Index-Generation 180,
+Paired measurement (300 probes + 159 IBM gold with a top-10 hit, hybrid; corpus
+35 835 chunks, 207 documents, `derbyRev` 9436, index generation 180,
 2026-11-05T21:07:06Z):
 
 | Gate | TP | FP | FN | TN | FPR | TPR |
@@ -1317,24 +1321,24 @@ Paired-Messung (300 Sonden + 159 IBM-Gold mit Top-10-Treffer, Hybrid; Korpus
 | v2 | 120 | 22 | 39 | 278 | 7,3 % | 75,5 % |
 | calibrated | 60 | 1 | 99 | 299 | 0,3 % | 37,7 % |
 
-Kalibriertes Modell (out-of-fold): Brier 0,0762, AUROC 0,9565, PR-AUC 0,9245,
-Risk-Coverage-AUC 0,3167; bester Punkt bei FPR ≤ 5 % ist Schwelle 0,6439 mit
-TPR 81,1 %, das 10:1-Kostenziel bleibt bei 37,7 %. `strict` hält die TPR von
-`mixed` auf IBM (144/159), Spring Boot (26/33) und Spring Batch (20/22) und
-senkt die FPR von 15,7 % auf 1,0 %. Es braucht keinen
-zusätzlichen Retrieval-Aufruf, kein Modell und keinen Cross-Encoder; die
-Termstatistik wird bereits für `v2`/`calibrated` berechnet. Die drei
-Rest-False-Positives (`off-en-47`, `off-en-90`, `nm-zos-09`) sind
-Near-Miss-Grenzfälle; `nm-sb-15` wurde nach der Revalidierung durch eine
-erfundene Suffix-Variante ersetzt. Die Sondenprüfung
-(`-Dkb.verify.probes=true`) meldet 300/300 `valid`; die drei ersetzten Sonden
-(`nm-sb-09`, `nm-sb-15`, `nm-sb-47`) stehen mit Grund im Plan. Der
-Holdout-/Shadow-Teil aus
+Calibrated model (out-of-fold): Brier 0,0762, AUROC 0,9565, PR-AUC 0,9245,
+risk-coverage AUC 0,3167; best point at FPR ≤ 5 % is threshold 0,6439 with
+TPR 81,1 %, the 10:1 cost target stays at 37,7 %. `strict` keeps the TPR of
+`mixed` on IBM (144/159), Spring Boot (26/33) and Spring Batch (20/22) and
+lowers the FPR from 15,7 % to 1,0 %. It needs no
+additional retrieval call, no model and no cross-encoder; the
+term statistics are already computed for `v2`/`calibrated`. The three
+remaining false positives (`off-en-47`, `off-en-90`, `nm-zos-09`) are
+near-miss edge cases; `nm-sb-15` was replaced by an
+invented suffix variant after the revalidation. The probe check
+(`-Dkb.verify.probes=true`) reports 300/300 `valid`; the three replaced probes
+(`nm-sb-09`, `nm-sb-15`, `nm-sb-47`) are recorded with a reason in the plan. The
+holdout/shadow part from
 [2026-11-05-answerability-strict.md](plans/2026-11-05-answerability-strict.md)
-bleibt offen; die 300 Sonden sind Regressionsschutz, kein unabhängiges
-Testset.
+remains open; the 300 probes are regression protection, not an independent
+test set.
 
-`scripts/answerability-gate.sh <run-dir> [baseline-dir]` prüft FPR ≤ 10 % und
-TPR ≥ 90 % auf der `answerability.json` eines Eval-Laufs (Exit 2 bei Verletzung,
-fehlendem Artefakt oder Corpus-Drift; `--allow-corpus-drift` erzwingt den
-Vergleich). `--rule=<name>` wählt die Gate-Zeile (Default `strict`).
+`scripts/answerability-gate.sh <run-dir> [baseline-dir]` checks FPR ≤ 10 % and
+TPR ≥ 90 % on the `answerability.json` of an eval run (exit 2 on violation,
+missing artefact or corpus drift; `--allow-corpus-drift` forces the
+comparison). `--rule=<name>` selects the gate row (default `strict`).

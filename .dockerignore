@@ -8,7 +8,7 @@ derby.log
 # VCS and editor metadata
 .git/
 .gitignore
-.gitea/
+.github/
 .idea/
 .vscode/
 *.iml
