@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.HealthIndicator;

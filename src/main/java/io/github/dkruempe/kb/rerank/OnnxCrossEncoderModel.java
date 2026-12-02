@@ -1,4 +1,4 @@
-package org.example.kb.rerank;
+package io.github.dkruempe.kb.rerank;
 
 import java.io.IOException;
 import java.nio.FloatBuffer;
@@ -25,8 +25,8 @@ import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 import jakarta.annotation.PreDestroy;
-import org.example.kb.config.KbProperties;
-import org.example.kb.config.OnnxGuardrails;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.OnnxGuardrails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

@@ -1,4 +1,4 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -1,4 +1,4 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,16 +9,16 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.eclipse.jgit.api.Git;
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.ingest.SourceConfigCodec;
-import org.example.kb.ingest.parse.AsciiDocParser;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.SourceConfigCodec;
+import io.github.dkruempe.kb.ingest.parse.AsciiDocParser;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

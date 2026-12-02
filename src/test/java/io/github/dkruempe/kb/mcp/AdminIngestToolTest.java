@@ -1,4 +1,4 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -18,18 +18,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.config.RuntimeStatusService;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ops.KbMetrics;
-import org.example.kb.search.KbReadCache;
-import org.example.kb.search.DocumentService;
-import org.example.kb.search.SearchService;
-import org.example.kb.search.StatsService;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.IndexStateRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.search.KbReadCache;
+import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.SearchService;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -304,7 +304,7 @@ class AdminIngestToolTest {
                 mock(DocumentRepository.class), mock(RuntimeStatusService.class), adminIngest,
                 properties, new KbMetrics(new SimpleMeterRegistry()),
                 new KbReadCache(mock(StatsService.class), mock(RuntimeStatusService.class),
-                        mock(IndexStateRepository.class), mock(org.example.kb.store.DocumentRepository.class),
+                        mock(IndexStateRepository.class), mock(io.github.dkruempe.kb.store.DocumentRepository.class),
                         properties));
     }
 

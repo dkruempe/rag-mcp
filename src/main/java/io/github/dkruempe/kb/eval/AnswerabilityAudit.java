@@ -1,13 +1,13 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import java.util.List;
 import java.util.Locale;
 
-import org.example.kb.eval.AnswerabilityCalibrator.OperatingPoint;
-import org.example.kb.eval.AnswerabilityCalibrator.ReliabilityBin;
-import org.example.kb.eval.AnswerabilityCalibrator.RuleMetrics;
-import org.example.kb.eval.AnswerabilityCalibrator.Training;
-import org.example.kb.search.Answerability;
+import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.OperatingPoint;
+import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.ReliabilityBin;
+import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.RuleMetrics;
+import io.github.dkruempe.kb.eval.AnswerabilityCalibrator.Training;
+import io.github.dkruempe.kb.search.Answerability;
 
 /**
  * Renders the paired answerability audit and the calibrated model's five-fold

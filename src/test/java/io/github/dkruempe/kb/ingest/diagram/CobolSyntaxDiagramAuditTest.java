@@ -1,4 +1,4 @@
-package org.example.kb.ingest.diagram;
+package io.github.dkruempe.kb.ingest.diagram;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assumptions.assumeThat;

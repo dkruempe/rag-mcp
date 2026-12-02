@@ -1,4 +1,4 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 /**
  * Connector failure that is worth retrying (HTTP 408/429/5xx, network I/O).

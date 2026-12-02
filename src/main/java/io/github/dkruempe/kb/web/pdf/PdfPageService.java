@@ -1,4 +1,4 @@
-package org.example.kb.web.pdf;
+package io.github.dkruempe.kb.web.pdf;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -23,10 +23,10 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.ingest.fetch.BlobStore;
-import org.example.kb.ingest.fetch.BlobStore.BlobResource;
-import org.example.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore.BlobResource;
+import io.github.dkruempe.kb.store.DocumentRepository;
 import org.springframework.stereotype.Service;
 
 /**

@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;

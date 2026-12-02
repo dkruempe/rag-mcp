@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;

@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import java.util.List;
 import java.util.Map;

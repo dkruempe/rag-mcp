@@ -1,11 +1,11 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.ingest.SourceConfigCodec;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.SourceConfigCodec;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

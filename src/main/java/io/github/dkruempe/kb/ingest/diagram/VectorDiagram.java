@@ -1,4 +1,4 @@
-package org.example.kb.ingest.diagram;
+package io.github.dkruempe.kb.ingest.diagram;
 
 import java.awt.geom.Rectangle2D;
 import java.util.List;

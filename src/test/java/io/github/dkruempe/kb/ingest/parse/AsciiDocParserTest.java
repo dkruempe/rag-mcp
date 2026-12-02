@@ -1,16 +1,16 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.SourceConfig;
 import org.junit.jupiter.api.Test;
 
 class AsciiDocParserTest {
@@ -30,7 +30,7 @@ class AsciiDocParserTest {
             [source,xml]
             ----
             <dependency>
-              <groupId>org.example</groupId>
+              <groupId>io.github.dkruempe</groupId>
             </dependency>
             ----
 
@@ -86,7 +86,7 @@ class AsciiDocParserTest {
                 .map(NormBlock.Code.class::cast)
                 .findFirst().orElseThrow();
         assertThat(code.language()).isEqualTo("xml");
-        assertThat(code.text()).contains("<dependency>", "  <groupId>org.example</groupId>");
+        assertThat(code.text()).contains("<dependency>", "  <groupId>io.github.dkruempe</groupId>");
 
         NormBlock.Table table = maven.blocks().stream()
                 .filter(NormBlock.Table.class::isInstance)

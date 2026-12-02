@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -24,12 +24,12 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.ingest.fetch.FileBlobStore;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.web.pdf.PdfPageService;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.ingest.fetch.FileBlobStore;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.web.pdf.PdfPageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

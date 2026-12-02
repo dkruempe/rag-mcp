@@ -1,9 +1,9 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
 import java.util.List;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
 
 /**
  * One retrieval unit produced by the chunker.

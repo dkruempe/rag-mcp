@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,9 +12,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.example.kb.domain.SearchHit;
-import org.example.kb.index.IdentifierExtractor;
-import org.example.kb.index.SearchIndex;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.index.IdentifierExtractor;
+import io.github.dkruempe.kb.index.SearchIndex;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;

@@ -1,10 +1,10 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

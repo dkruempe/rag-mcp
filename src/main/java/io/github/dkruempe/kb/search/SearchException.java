@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 /**
  * Search failure with a machine-readable code so MCP clients can react without

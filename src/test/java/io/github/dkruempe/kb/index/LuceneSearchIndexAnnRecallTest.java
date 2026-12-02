@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,8 +6,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.IndexedChunk;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

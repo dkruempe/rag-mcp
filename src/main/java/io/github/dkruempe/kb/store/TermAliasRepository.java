@@ -1,8 +1,8 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
 import java.util.List;
 
-import org.example.kb.domain.TermAlias;
+import io.github.dkruempe.kb.domain.TermAlias;
 
 public interface TermAliasRepository {
 

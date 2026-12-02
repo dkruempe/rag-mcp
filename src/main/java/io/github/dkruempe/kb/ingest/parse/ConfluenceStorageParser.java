@@ -1,13 +1,13 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.SourceConfig;
 import org.springframework.stereotype.Component;
 
 /**

@@ -1,10 +1,10 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.index.SearchOutcome;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.index.SearchOutcome;
 
 /**
  * Bounded LRU of complete retrieval outcomes.

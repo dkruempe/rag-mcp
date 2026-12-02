@@ -1,4 +1,4 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,37 +26,37 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.ChangedDocument;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.IngestOutcome;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.UnchangedDocument;
-import org.example.kb.ingest.chunk.StructureAwareChunker;
-import org.example.kb.ingest.connector.ConnectorRegistry;
-import org.example.kb.ingest.connector.NotModifiedException;
-import org.example.kb.ingest.connector.SourceConnector;
-import org.example.kb.ingest.connector.TransientConnectorException;
-import org.example.kb.ingest.diagram.DiagramPdfFixture;
-import org.example.kb.ingest.diagram.PdfDiagramExtractor;
-import org.example.kb.ingest.fetch.BlobStore;
-import org.example.kb.ingest.parse.DocumentParser;
-import org.example.kb.ingest.parse.MarkdownParser;
-import org.example.kb.ingest.parse.ParserRegistry;
-import org.example.kb.ingest.present.AsciiDocPresentationRenderer;
-import org.example.kb.ingest.present.PdfImageExtractor;
-import org.example.kb.ingest.present.SourceAssetService;
-import org.example.kb.ingest.SourceConfigCodec;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SourceRepository;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.ChangedDocument;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.IngestOutcome;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.UnchangedDocument;
+import io.github.dkruempe.kb.ingest.chunk.StructureAwareChunker;
+import io.github.dkruempe.kb.ingest.connector.ConnectorRegistry;
+import io.github.dkruempe.kb.ingest.connector.NotModifiedException;
+import io.github.dkruempe.kb.ingest.connector.SourceConnector;
+import io.github.dkruempe.kb.ingest.connector.TransientConnectorException;
+import io.github.dkruempe.kb.ingest.diagram.DiagramPdfFixture;
+import io.github.dkruempe.kb.ingest.diagram.PdfDiagramExtractor;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.ingest.parse.DocumentParser;
+import io.github.dkruempe.kb.ingest.parse.MarkdownParser;
+import io.github.dkruempe.kb.ingest.parse.ParserRegistry;
+import io.github.dkruempe.kb.ingest.present.AsciiDocPresentationRenderer;
+import io.github.dkruempe.kb.ingest.present.PdfImageExtractor;
+import io.github.dkruempe.kb.ingest.present.SourceAssetService;
+import io.github.dkruempe.kb.ingest.SourceConfigCodec;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
+import io.github.dkruempe.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -434,8 +434,8 @@ class DocumentIngestProcessorTest {
         }
 
         @Override
-        public org.example.kb.ingest.connector.Discovery discover(SourceRecord source) {
-            return org.example.kb.ingest.connector.Discovery.complete(List.of());
+        public io.github.dkruempe.kb.ingest.connector.Discovery discover(SourceRecord source) {
+            return io.github.dkruempe.kb.ingest.connector.Discovery.complete(List.of());
         }
 
         @Override

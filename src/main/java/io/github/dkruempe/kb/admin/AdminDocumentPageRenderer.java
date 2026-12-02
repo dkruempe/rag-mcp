@@ -1,8 +1,8 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.web.PageChrome;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.web.PageChrome;
 
 import java.time.Instant;
 import java.util.List;

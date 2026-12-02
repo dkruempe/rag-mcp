@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 import java.util.List;
 import java.util.Map;

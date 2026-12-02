@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 /**
  * A chunk in the shape the index needs. {@code chunkHash} is the dedup key for

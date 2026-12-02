@@ -1,24 +1,24 @@
-package org.example.kb.ingest.preflight;
+package io.github.dkruempe.kb.ingest.preflight;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.ingest.ChunkDraft;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.ingest.SourceConfigCodec;
-import org.example.kb.ingest.chunk.StructureAwareChunker;
-import org.example.kb.ingest.connector.ConnectorException;
-import org.example.kb.ingest.connector.ConnectorRegistry;
-import org.example.kb.ingest.connector.Discovery;
-import org.example.kb.ingest.connector.SourceConnector;
-import org.example.kb.ingest.parse.DocumentParser;
-import org.example.kb.ingest.parse.ParserRegistry;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.SourceConfigCodec;
+import io.github.dkruempe.kb.ingest.chunk.StructureAwareChunker;
+import io.github.dkruempe.kb.ingest.connector.ConnectorException;
+import io.github.dkruempe.kb.ingest.connector.ConnectorRegistry;
+import io.github.dkruempe.kb.ingest.connector.Discovery;
+import io.github.dkruempe.kb.ingest.connector.SourceConnector;
+import io.github.dkruempe.kb.ingest.parse.DocumentParser;
+import io.github.dkruempe.kb.ingest.parse.ParserRegistry;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.springframework.stereotype.Service;
 
 /**

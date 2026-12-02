@@ -1,4 +1,4 @@
-package org.example.kb.onboarding;
+package io.github.dkruempe.kb.onboarding;
 
 import java.io.IOException;
 import java.io.PrintStream;

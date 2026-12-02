@@ -1,4 +1,4 @@
-package org.example.kb;
+package io.github.dkruempe.kb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -7,14 +7,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.batch.IngestDigestListener;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SkippedItemRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.batch.IngestDigestListener;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;

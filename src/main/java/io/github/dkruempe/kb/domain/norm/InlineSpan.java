@@ -1,4 +1,4 @@
-package org.example.kb.domain.norm;
+package io.github.dkruempe.kb.domain.norm;
 
 /**
  * One styled run of a text block.

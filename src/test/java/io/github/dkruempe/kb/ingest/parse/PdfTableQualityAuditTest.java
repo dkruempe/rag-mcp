@@ -1,9 +1,9 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.present.ChunkBodyRenderer;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.present.ChunkBodyRenderer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import java.time.Instant;
 import java.util.ArrayList;

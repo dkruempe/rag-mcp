@@ -1,12 +1,12 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.progress.IngestProgressTracker;
-import org.example.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.store.DocumentRepository;
 import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.StepExecution;
 import org.springframework.batch.core.StepExecutionListener;

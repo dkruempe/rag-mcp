@@ -1,4 +1,4 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

@@ -1,4 +1,4 @@
-package org.example.kb;
+package io.github.dkruempe.kb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,11 +6,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.eval.EvalReport;
-import org.example.kb.eval.EvalRunner;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.eval.EvalReport;
+import io.github.dkruempe.kb.eval.EvalRunner;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;

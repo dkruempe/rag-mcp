@@ -1,4 +1,4 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
 public class MalformedDocumentException extends RuntimeException {
 

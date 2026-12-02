@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.util.Locale;
 import java.util.regex.Pattern;

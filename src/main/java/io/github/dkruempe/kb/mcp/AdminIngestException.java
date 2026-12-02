@@ -1,4 +1,4 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
 /**
  * Safe failure of an admin ingest launch. The message is shown to the MCP client,

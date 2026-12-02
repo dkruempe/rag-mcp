@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -24,7 +24,7 @@ import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
 import org.apache.lucene.util.Bits;
 import org.assertj.core.api.SoftAssertions;
-import org.example.kb.ingest.chunk.TokenCounter;
+import io.github.dkruempe.kb.ingest.chunk.TokenCounter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;

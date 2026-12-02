@@ -1,6 +1,6 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
-import org.example.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobExecutionListener;
 

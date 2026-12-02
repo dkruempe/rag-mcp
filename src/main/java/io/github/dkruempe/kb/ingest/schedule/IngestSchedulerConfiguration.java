@@ -1,11 +1,11 @@
-package org.example.kb.ingest.schedule;
+package io.github.dkruempe.kb.ingest.schedule;
 
 import java.time.Clock;
 import java.time.Duration;
 
-import org.example.kb.admin.AdminJobService;
-import org.example.kb.config.KbProperties;
-import org.example.kb.mcp.AdminIngestService;
+import io.github.dkruempe.kb.admin.AdminJobService;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.mcp.AdminIngestService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;

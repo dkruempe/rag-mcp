@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -8,14 +8,14 @@ import java.util.Map;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.metrics.MetricSnapshotService;
-import org.example.kb.search.StatsService;
-import org.example.kb.search.StatsService.KbStats;
-import org.example.kb.search.StatsService.OnlineMetrics;
-import org.example.kb.store.MetricSnapshot;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.metrics.MetricSnapshotService;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.search.StatsService.OnlineMetrics;
+import io.github.dkruempe.kb.store.MetricSnapshot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

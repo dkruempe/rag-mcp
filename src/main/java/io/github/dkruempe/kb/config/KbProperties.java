@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -6,8 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.domain.SourceKind;
-import org.example.kb.search.ProductScope;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.search.ProductScope;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "kb")

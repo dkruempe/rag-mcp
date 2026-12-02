@@ -1,4 +1,4 @@
-package org.example.kb.util;
+package io.github.dkruempe.kb.util;
 
 import java.net.URI;
 import java.util.Locale;

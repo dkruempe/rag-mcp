@@ -1,12 +1,12 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
 
 /**
  * Deterministic explanation for a search that returned no hits. The reason is

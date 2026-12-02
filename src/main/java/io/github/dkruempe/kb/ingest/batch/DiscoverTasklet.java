@@ -1,4 +1,4 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -7,19 +7,19 @@ import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.NoWorkException;
-import org.example.kb.ingest.connector.ConnectorRegistry;
-import org.example.kb.ingest.connector.Discovery;
-import org.example.kb.ingest.connector.SourceConnector;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentAssetRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SectionRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.NoWorkException;
+import io.github.dkruempe.kb.ingest.connector.ConnectorRegistry;
+import io.github.dkruempe.kb.ingest.connector.Discovery;
+import io.github.dkruempe.kb.ingest.connector.SourceConnector;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SectionRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.StepContribution;

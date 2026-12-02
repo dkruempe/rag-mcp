@@ -1,6 +1,6 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.web.PageChrome;
+import io.github.dkruempe.kb.web.PageChrome;
 
 /** Minimal login form for the admin area. */
 final class AdminLoginPageRenderer {

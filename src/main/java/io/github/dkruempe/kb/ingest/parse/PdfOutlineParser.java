@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -12,8 +12,8 @@ import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNa
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormSection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

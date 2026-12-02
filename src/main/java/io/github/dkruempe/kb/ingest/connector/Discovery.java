@@ -1,10 +1,10 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.example.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
 
 /**
  * Result of a discovery pass.

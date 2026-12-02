@@ -1,15 +1,15 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.DocumentSummary;
-import org.example.kb.domain.DuplicateTitleGroup;
-import org.example.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.DocumentSummary;
+import io.github.dkruempe.kb.domain.DuplicateTitleGroup;
+import io.github.dkruempe.kb.domain.SourceSummary;
 
 public interface DocumentRepository {
 

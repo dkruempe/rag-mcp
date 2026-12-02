@@ -1,4 +1,4 @@
-package org.example.kb.ingest.preflight;
+package io.github.dkruempe.kb.ingest.preflight;
 
 import java.util.regex.Pattern;
 

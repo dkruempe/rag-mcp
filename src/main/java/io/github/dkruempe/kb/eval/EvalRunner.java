@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,25 +17,25 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.IndexState;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.search.DocumentService;
-import org.example.kb.search.SearchService;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.IndexStateRepository;
-import org.example.kb.store.SectionRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.IndexState;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.SearchService;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.store.SectionRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -236,7 +236,7 @@ public class EvalRunner {
                 captured.put("tableIntentPrefilter",
                         explanation.stages().tableIntentPrefilter());
                 captured.put("tableBranchActive", explanation.stages().tableBranchActive());
-                captured.put("buildSha", org.example.kb.config.BuildInfo.commit());
+                captured.put("buildSha", io.github.dkruempe.kb.config.BuildInfo.commit());
                 capture.add(captured);
             }
             TableGold tableGold = tableGold(question, resolution);
@@ -533,7 +533,7 @@ public class EvalRunner {
         if (version != null && !version.isBlank()) {
             return version;
         }
-        return classpathProperty("/META-INF/maven/org.example/kb/pom.properties", "version");
+        return classpathProperty("/META-INF/maven/io.github.dkruempe/kb/pom.properties", "version");
     }
 
     /**

@@ -1,4 +1,4 @@
-package org.example.kb.ingest.present;
+package io.github.dkruempe.kb.ingest.present;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.domain.DocumentAsset;
 import org.springframework.stereotype.Component;
 
 /**

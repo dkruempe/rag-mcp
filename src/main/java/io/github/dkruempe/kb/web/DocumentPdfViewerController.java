@@ -1,10 +1,10 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.Optional;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;

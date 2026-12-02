@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 /**
  * One cell of a reconstructed PDF line, derived from a wide glyph gap.

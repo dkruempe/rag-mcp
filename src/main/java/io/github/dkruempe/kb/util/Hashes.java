@@ -1,4 +1,4 @@
-package org.example.kb.util;
+package io.github.dkruempe.kb.util;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

@@ -1,13 +1,13 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.ingest.fetch.BlobStore;
-import org.example.kb.ingest.fetch.BlobStore.BlobResource;
-import org.example.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore.BlobResource;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;

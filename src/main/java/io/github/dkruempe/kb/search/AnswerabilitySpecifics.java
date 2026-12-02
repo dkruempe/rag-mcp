@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * The entity named by the question is absent, so the passage cannot answer it.
  *
  * <p>This extractor is deliberately separate from
- * {@link org.example.kb.index.IdentifierExtractor}: that one feeds the Lucene
+ * {@link io.github.dkruempe.kb.index.IdentifierExtractor}: that one feeds the Lucene
  * identifier field and must stay stable for the index format, while the gate
  * only needs query-side shapes. Nothing here touches the index or a model, so
  * the strict gate costs a handful of regular expressions and substring checks

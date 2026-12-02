@@ -1,10 +1,10 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.time.Instant;
 import java.util.Optional;
 
-import org.example.kb.embed.VectorCodec;
-import org.example.kb.store.EmbeddingRepository;
+import io.github.dkruempe.kb.embed.VectorCodec;
+import io.github.dkruempe.kb.store.EmbeddingRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

@@ -1,10 +1,10 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.function.LongSupplier;
 
-import org.example.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

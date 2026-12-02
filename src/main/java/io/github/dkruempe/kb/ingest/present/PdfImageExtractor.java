@@ -1,4 +1,4 @@
-package org.example.kb.ingest.present;
+package io.github.dkruempe.kb.ingest.present;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -22,9 +22,9 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.ingest.fetch.BlobStore;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.util.Hashes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

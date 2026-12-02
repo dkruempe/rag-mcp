@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,10 +22,10 @@ import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import org.example.kb.KbApplication;
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.config.DatabaseProduct;
-import org.example.kb.config.KbProperties;
+import io.github.dkruempe.kb.KbApplication;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.config.DatabaseProduct;
+import io.github.dkruempe.kb.config.KbProperties;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;

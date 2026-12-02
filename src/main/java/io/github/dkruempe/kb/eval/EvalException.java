@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 /** Invalid or unreadable evaluation input. */
 public class EvalException extends RuntimeException {

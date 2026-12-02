@@ -1,4 +1,4 @@
-package org.example.kb.ingest.chunk;
+package io.github.dkruempe.kb.ingest.chunk;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -7,15 +7,15 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.norm.InlineSpan;
-import org.example.kb.domain.norm.InlineSpans;
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.ingest.parse.TextNormalizer;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.domain.norm.InlineSpans;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.ingest.parse.TextNormalizer;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
 import org.springframework.stereotype.Component;
 
 /**

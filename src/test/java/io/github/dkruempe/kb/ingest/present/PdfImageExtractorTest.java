@@ -1,4 +1,4 @@
-package org.example.kb.ingest.present;
+package io.github.dkruempe.kb.ingest.present;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,8 +18,8 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
 import org.junit.jupiter.api.Test;
 
 class PdfImageExtractorTest {

@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,11 +12,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
-import org.example.kb.progress.IngestProgressTracker;
-import org.example.kb.search.StatsService;
-import org.example.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.explore.JobExplorer;
@@ -54,7 +54,7 @@ class PageRoutingTest {
         StatusSnapshotService snapshots =
                 new StatusSnapshotService(runtimeStatus, statsService, 60_000L);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new DashboardPageController(snapshots, explorer, progress, new org.example.kb.config.KbProperties()),
+                new DashboardPageController(snapshots, explorer, progress, new io.github.dkruempe.kb.config.KbProperties()),
                 new StatusPageController(snapshots)).build();
     }
 

@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import org.example.kb.search.AnswerabilityModel;
+import io.github.dkruempe.kb.search.AnswerabilityModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;

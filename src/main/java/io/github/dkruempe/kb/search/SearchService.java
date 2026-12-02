@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.io.IOException;
 import java.time.Clock;
@@ -13,22 +13,22 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.domain.SearchTimings;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.index.IdentifierExtractor;
-import org.example.kb.index.SearchIndex;
-import org.example.kb.index.SearchIndex.TermStats;
-import org.example.kb.index.SearchOutcome;
-import org.example.kb.index.TermVocabulary;
-import org.example.kb.ops.KbMetrics;
-import org.example.kb.rerank.CrossEncoderReranker;
-import org.example.kb.rerank.PassageReranker;
-import org.example.kb.store.QueryLogEntry;
-import org.example.kb.store.QueryLogRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.domain.SearchTimings;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.index.IdentifierExtractor;
+import io.github.dkruempe.kb.index.SearchIndex;
+import io.github.dkruempe.kb.index.SearchIndex.TermStats;
+import io.github.dkruempe.kb.index.SearchOutcome;
+import io.github.dkruempe.kb.index.TermVocabulary;
+import io.github.dkruempe.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.rerank.CrossEncoderReranker;
+import io.github.dkruempe.kb.rerank.PassageReranker;
+import io.github.dkruempe.kb.store.QueryLogEntry;
+import io.github.dkruempe.kb.store.QueryLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -876,7 +876,7 @@ public class SearchService {
             Answerability.Verdict strict,
             AnswerabilityFeatures features,
             Double calibratedProbability, String method,
-            org.example.kb.domain.SearchStages stages) {
+            io.github.dkruempe.kb.domain.SearchStages stages) {
     }
 
     /**
@@ -889,7 +889,7 @@ public class SearchService {
             Answerability.Verdict strict,
             AnswerabilityFeatures features,
             Double calibratedProbability, String method,
-            org.example.kb.domain.SearchStages stages) {
+            io.github.dkruempe.kb.domain.SearchStages stages) {
 
         /** Compatibility constructor for callers that predate stage diagnostics. */
         public SearchExplanation(SearchResult result, Answerability.Verdict v1,
@@ -897,7 +897,7 @@ public class SearchService {
                 Answerability.Verdict strict, AnswerabilityFeatures features,
                 Double calibratedProbability, String method) {
             this(result, v1, v2, mixed, strict, features, calibratedProbability, method,
-                    org.example.kb.domain.SearchStages.EMPTY);
+                    io.github.dkruempe.kb.domain.SearchStages.EMPTY);
         }
 
         /** Explanations for callers that only have a result (tests, replay). */
@@ -905,7 +905,7 @@ public class SearchService {
             Answerability.Verdict v1 = new Answerability.Verdict(result.answerable(),
                     result.confidence(), 0.0, 0.0, false, result.answerabilityReason());
             return new SearchExplanation(result, v1, null, null, null, null, null,
-                    result.answerabilityMethod(), org.example.kb.domain.SearchStages.EMPTY);
+                    result.answerabilityMethod(), io.github.dkruempe.kb.domain.SearchStages.EMPTY);
         }
     }
 }

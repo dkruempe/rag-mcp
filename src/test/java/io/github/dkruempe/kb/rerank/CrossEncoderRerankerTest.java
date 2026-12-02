@@ -1,12 +1,12 @@
-package org.example.kb.rerank;
+package io.github.dkruempe.kb.rerank;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.config.OnnxSelfTestState;
-import org.example.kb.domain.SearchHit;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.OnnxSelfTestState;
+import io.github.dkruempe.kb.domain.SearchHit;
 import org.junit.jupiter.api.Test;
 
 class CrossEncoderRerankerTest {

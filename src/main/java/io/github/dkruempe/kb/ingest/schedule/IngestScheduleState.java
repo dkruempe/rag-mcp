@@ -1,4 +1,4 @@
-package org.example.kb.ingest.schedule;
+package io.github.dkruempe.kb.ingest.schedule;
 
 import java.time.Duration;
 import java.time.Instant;

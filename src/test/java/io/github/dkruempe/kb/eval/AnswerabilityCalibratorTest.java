@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -7,8 +7,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.example.kb.search.Answerability;
-import org.example.kb.search.AnswerabilityFeatures;
+import io.github.dkruempe.kb.search.Answerability;
+import io.github.dkruempe.kb.search.AnswerabilityFeatures;
 import org.junit.jupiter.api.Test;
 
 class AnswerabilityCalibratorTest {

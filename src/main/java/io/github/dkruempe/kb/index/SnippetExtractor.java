@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.io.IOException;
 import java.util.ArrayList;

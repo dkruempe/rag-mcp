@@ -1,9 +1,9 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.web.PageChrome;
+import io.github.dkruempe.kb.web.PageChrome;
 
 final class AdminImportPageRenderer {
 

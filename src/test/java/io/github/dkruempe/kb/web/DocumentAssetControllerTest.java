@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -11,10 +11,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.ingest.fetch.BlobStore;
-import org.example.kb.ingest.fetch.BlobStore.BlobResource;
-import org.example.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore.BlobResource;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

@@ -1,7 +1,7 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;

@@ -1,4 +1,4 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,16 +8,16 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.DuplicateDocument;
-import org.example.kb.domain.DuplicateTitleGroup;
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.DuplicateDocument;
+import io.github.dkruempe.kb.domain.DuplicateTitleGroup;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -196,8 +196,8 @@ class JdbcDocumentRepositoryTest {
                 Map.of(db2, List.of("11.5", "12"), batch, List.of("6.0")));
 
         assertThat(documents.attachVersions(sources.findAllSummaries()))
-                .extracting(org.example.kb.domain.SourceSummary::name,
-                        org.example.kb.domain.SourceSummary::versions)
+                .extracting(io.github.dkruempe.kb.domain.SourceSummary::name,
+                        io.github.dkruempe.kb.domain.SourceSummary::versions)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple("ibm-db2", List.of("11.5", "12")),
                         org.assertj.core.groups.Tuple.tuple("spring-batch-docs", List.of("6.0")));
@@ -220,10 +220,10 @@ class JdbcDocumentRepositoryTest {
         addChunks(jdbc, alpha, 2);
         addChunks(jdbc, gamma, 1);
 
-        List<org.example.kb.domain.DocumentSummary> first = documents.findSummaries(
+        List<io.github.dkruempe.kb.domain.DocumentSummary> first = documents.findSummaries(
                 null, List.of(), null, DocumentStatus.ACTIVE, 2, 0);
 
-        assertThat(first).extracting(org.example.kb.domain.DocumentSummary::title)
+        assertThat(first).extracting(io.github.dkruempe.kb.domain.DocumentSummary::title)
                 .containsExactly("Alpha", "Beta");
         assertThat(first.get(0).chunks()).isEqualTo(2L);
         assertThat(first.get(0).source()).isEqualTo("ibm-db2");
@@ -235,9 +235,9 @@ class JdbcDocumentRepositoryTest {
         assertThat(documents.countSummaries(null, List.of(), null, DocumentStatus.ACTIVE))
                 .isEqualTo(3);
 
-        List<org.example.kb.domain.DocumentSummary> second = documents.findSummaries(
+        List<io.github.dkruempe.kb.domain.DocumentSummary> second = documents.findSummaries(
                 null, List.of(), null, DocumentStatus.ACTIVE, 2, 2);
-        assertThat(second).extracting(org.example.kb.domain.DocumentSummary::id)
+        assertThat(second).extracting(io.github.dkruempe.kb.domain.DocumentSummary::id)
                 .containsExactly(gamma);
         assertThat(second.get(0).chunks()).isEqualTo(1L);
         assertThat(documents.findSummaries(null, List.of(), null, DocumentStatus.ACTIVE, 2, 99))
@@ -265,17 +265,17 @@ class JdbcDocumentRepositoryTest {
         activeTitled(documents, cics, "cics.pdf", "CICS", "cics", "en", now);
 
         assertThat(documents.findSummaries("IBM-DB2", List.of(), null, DocumentStatus.ACTIVE,
-                10, 0)).extracting(org.example.kb.domain.DocumentSummary::id)
+                10, 0)).extracting(io.github.dkruempe.kb.domain.DocumentSummary::id)
                 .containsExactly(luw, zos);
         assertThat(documents.findSummaries(null, List.of("db2-luw"), null,
                 DocumentStatus.ACTIVE, 10, 0))
-                .extracting(org.example.kb.domain.DocumentSummary::id)
+                .extracting(io.github.dkruempe.kb.domain.DocumentSummary::id)
                 .containsExactly(luw);
         assertThat(documents.findSummaries(null, List.of(), "DE", DocumentStatus.ACTIVE, 10, 0))
-                .extracting(org.example.kb.domain.DocumentSummary::id)
+                .extracting(io.github.dkruempe.kb.domain.DocumentSummary::id)
                 .containsExactly(zos);
         assertThat(documents.findSummaries(null, List.of(), null, DocumentStatus.DISABLED, 10, 0))
-                .extracting(org.example.kb.domain.DocumentSummary::id)
+                .extracting(io.github.dkruempe.kb.domain.DocumentSummary::id)
                 .containsExactly(disabled);
         assertThat(documents.countSummaries("ibm-db2", List.of("db2-luw", "db2-zos"), "en",
                 DocumentStatus.ACTIVE)).isEqualTo(1);

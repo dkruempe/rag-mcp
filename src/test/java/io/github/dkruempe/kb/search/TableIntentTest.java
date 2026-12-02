@@ -1,10 +1,10 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 
-import org.example.kb.index.SearchIndex;
+import io.github.dkruempe.kb.index.SearchIndex;
 import org.junit.jupiter.api.Test;
 
 class TableIntentTest {

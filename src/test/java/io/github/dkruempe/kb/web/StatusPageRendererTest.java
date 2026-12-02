@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,8 +6,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
 import org.junit.jupiter.api.Test;
 
 class StatusPageRendererTest {

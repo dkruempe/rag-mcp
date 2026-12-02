@@ -1,7 +1,7 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 

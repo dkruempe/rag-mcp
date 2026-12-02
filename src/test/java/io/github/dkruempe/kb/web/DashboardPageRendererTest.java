@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,10 +6,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.search.StatsService;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.search.StatsService;
 import org.junit.jupiter.api.Test;
 
 class DashboardPageRendererTest {

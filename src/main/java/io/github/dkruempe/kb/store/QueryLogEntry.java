@@ -1,6 +1,6 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
-import org.example.kb.domain.SearchTimings;
+import io.github.dkruempe.kb.domain.SearchTimings;
 
 /**
  * One search request as it should appear in {@code query_log}.

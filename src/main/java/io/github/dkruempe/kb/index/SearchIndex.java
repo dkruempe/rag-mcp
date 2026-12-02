@@ -1,14 +1,14 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.io.IOException;
 import java.util.List;
 
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.domain.SearchRequest;
 
 /**
  * Search index port. Derby is the system of record; every implementation of this
- * interface must be rebuildable from {@link org.example.kb.store.ChunkRepository}.
+ * interface must be rebuildable from {@link io.github.dkruempe.kb.store.ChunkRepository}.
  */
 public interface SearchIndex extends AutoCloseable {
 
@@ -45,7 +45,7 @@ public interface SearchIndex extends AutoCloseable {
      * the signal says lookup, so mocks that stub the two-arg form keep working.
      */
     default SearchOutcome search(SearchRequest request, float[] queryVector,
-            org.example.kb.search.TableIntent.Decision tableIntent) throws IOException {
+            io.github.dkruempe.kb.search.TableIntent.Decision tableIntent) throws IOException {
         return search(request, queryVector);
     }
 

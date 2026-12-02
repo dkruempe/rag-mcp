@@ -1,12 +1,12 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.domain.SourceSummary;
 
 public interface SourceRepository {
 

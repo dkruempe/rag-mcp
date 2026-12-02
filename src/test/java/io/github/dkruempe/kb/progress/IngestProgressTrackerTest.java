@@ -1,6 +1,6 @@
-package org.example.kb.progress;
+package io.github.dkruempe.kb.progress;
 
-import org.example.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.KbProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

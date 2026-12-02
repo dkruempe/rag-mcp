@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -8,10 +8,10 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.ingest.fetch.BlobStore;
-import org.example.kb.ingest.fetch.BlobStore.BlobResource;
-import org.example.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore.BlobResource;
+import io.github.dkruempe.kb.store.DocumentRepository;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;

@@ -1,8 +1,8 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.store.ChunkRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

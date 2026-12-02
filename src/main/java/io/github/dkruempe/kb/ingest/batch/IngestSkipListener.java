@@ -1,11 +1,11 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 import java.time.Instant;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.ingest.IngestOutcome;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.ingest.IngestOutcome;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.SkipListener;

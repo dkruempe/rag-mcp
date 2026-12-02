@@ -1,13 +1,13 @@
-package org.example.kb.rerank;
+package io.github.dkruempe.kb.rerank;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import java.util.List;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.store.ChunkRepository;
 import org.junit.jupiter.api.Test;
 
 class PassageRerankerTest {

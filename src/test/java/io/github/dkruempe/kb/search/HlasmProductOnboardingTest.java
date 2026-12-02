@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchHit;
 import org.junit.jupiter.api.Test;
 
 /**

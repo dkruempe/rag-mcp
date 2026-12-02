@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,9 +12,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.TermAlias;
-import org.example.kb.store.TermAliasRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.TermAlias;
+import io.github.dkruempe.kb.store.TermAliasRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;

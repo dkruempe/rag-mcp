@@ -1,15 +1,15 @@
-package org.example.kb;
+package io.github.dkruempe.kb;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 
-import org.example.kb.config.KbRuntime;
-import org.example.kb.config.KbInstanceLockException;
-import org.example.kb.config.ModeRunner;
-import org.example.kb.eval.PiSampleReport;
-import org.example.kb.onboarding.OnboardingCli;
-import org.example.kb.ops.ImportCli;
+import io.github.dkruempe.kb.config.KbRuntime;
+import io.github.dkruempe.kb.config.KbInstanceLockException;
+import io.github.dkruempe.kb.config.ModeRunner;
+import io.github.dkruempe.kb.eval.PiSampleReport;
+import io.github.dkruempe.kb.onboarding.OnboardingCli;
+import io.github.dkruempe.kb.ops.ImportCli;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

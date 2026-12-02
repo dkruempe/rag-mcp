@@ -1,7 +1,7 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;

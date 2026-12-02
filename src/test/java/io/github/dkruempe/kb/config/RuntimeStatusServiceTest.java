@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -9,15 +9,15 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 
-import org.example.kb.domain.IndexState;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.index.SearchIndex;
-import org.example.kb.ingest.schedule.IngestScheduleState;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.EmbeddingRepository;
-import org.example.kb.store.IndexStateRepository;
-import org.example.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.domain.IndexState;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.index.SearchIndex;
+import io.github.dkruempe.kb.ingest.schedule.IngestScheduleState;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.EmbeddingRepository;
+import io.github.dkruempe.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;

@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;

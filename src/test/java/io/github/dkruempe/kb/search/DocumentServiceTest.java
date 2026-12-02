@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,17 +12,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.search.DocumentService.ChunkFocus;
-import org.example.kb.search.DocumentService.DocumentDetail;
-import org.example.kb.search.DocumentService.DocumentRead;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SectionRepository;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.search.DocumentService.ChunkFocus;
+import io.github.dkruempe.kb.search.DocumentService.DocumentDetail;
+import io.github.dkruempe.kb.search.DocumentService.DocumentRead;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SectionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

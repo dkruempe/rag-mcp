@@ -1,4 +1,4 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,9 +8,9 @@ import java.util.List;
 
 import javax.sql.DataSource;
 
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.metrics.MetricSnapshotService;
-import org.example.kb.store.MetricSnapshot;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.metrics.MetricSnapshotService;
+import io.github.dkruempe.kb.store.MetricSnapshot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;

@@ -1,4 +1,4 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -7,13 +7,13 @@ import static org.mockito.Mockito.verify;
 
 import java.time.Instant;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.ingest.MalformedDocumentException;
-import org.example.kb.ingest.UnchangedDocument;
-import org.example.kb.ingest.connector.ConnectorException;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.ingest.MalformedDocumentException;
+import io.github.dkruempe.kb.ingest.UnchangedDocument;
+import io.github.dkruempe.kb.ingest.connector.ConnectorException;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.junit.jupiter.api.Test;
 
 class IngestSkipListenerTest {

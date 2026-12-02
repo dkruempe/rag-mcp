@@ -1,10 +1,10 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
 
 public interface SourceConnector {
 

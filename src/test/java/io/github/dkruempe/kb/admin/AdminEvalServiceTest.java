@@ -1,7 +1,7 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.admin.AdminEvalService.EvalFile;
-import org.example.kb.config.KbProperties;
+import io.github.dkruempe.kb.admin.AdminEvalService.EvalFile;
+import io.github.dkruempe.kb.config.KbProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

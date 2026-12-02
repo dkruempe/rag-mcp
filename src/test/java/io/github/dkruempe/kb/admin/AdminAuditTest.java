@@ -1,4 +1,4 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;

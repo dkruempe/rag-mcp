@@ -1,10 +1,10 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
 import java.util.List;
 
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
 
 public record ChangedDocument(
         DocumentRecord document,

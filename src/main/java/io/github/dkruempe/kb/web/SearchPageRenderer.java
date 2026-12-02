@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -6,12 +6,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.present.DefinitionListRenderer;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.search.SearchFilterOptions;
-import org.example.kb.search.SearchFilterOptions.FilterOption;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.present.DefinitionListRenderer;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.search.SearchFilterOptions;
+import io.github.dkruempe.kb.search.SearchFilterOptions.FilterOption;
 
 /**
  * Server-rendered HTML for the read-only search page.

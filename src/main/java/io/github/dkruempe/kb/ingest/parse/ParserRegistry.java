@@ -1,9 +1,9 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import java.util.List;
 
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
 import org.springframework.stereotype.Component;
 
 @Component

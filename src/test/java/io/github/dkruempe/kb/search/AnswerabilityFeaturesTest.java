@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.within;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.domain.SearchHit;
-import org.example.kb.index.SearchIndex.TermStats;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.index.SearchIndex.TermStats;
 import org.junit.jupiter.api.Test;
 
 class AnswerabilityFeaturesTest {

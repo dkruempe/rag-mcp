@@ -1,6 +1,6 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.DocumentStatus;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;

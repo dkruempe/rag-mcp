@@ -1,4 +1,4 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,19 +12,19 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.ChangedDocument;
-import org.example.kb.ingest.ChunkDraft;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SectionRepository;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.ChangedDocument;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SectionRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.batch.item.Chunk;

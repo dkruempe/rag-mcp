@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

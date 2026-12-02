@@ -1,4 +1,4 @@
-package org.example.kb.ingest.schedule;
+package io.github.dkruempe.kb.ingest.schedule;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -8,12 +8,12 @@ import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 
-import org.example.kb.admin.AdminJob;
-import org.example.kb.admin.AdminJobService;
-import org.example.kb.admin.AdminJobType;
-import org.example.kb.admin.AdminJobStatus;
-import org.example.kb.config.KbProperties;
-import org.example.kb.mcp.AdminIngestService;
+import io.github.dkruempe.kb.admin.AdminJob;
+import io.github.dkruempe.kb.admin.AdminJobService;
+import io.github.dkruempe.kb.admin.AdminJobType;
+import io.github.dkruempe.kb.admin.AdminJobStatus;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.mcp.AdminIngestService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;

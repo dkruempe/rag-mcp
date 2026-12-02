@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,21 +16,21 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.search.DocumentService;
-import org.example.kb.search.SearchService;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.IndexStateRepository;
-import org.example.kb.store.SectionRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.SearchService;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.store.SectionRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -70,7 +70,7 @@ class EvalRunnerTest {
         runner = new EvalRunner(new EvalSetLoader(), sources, documents, chunks, search,
                 documentService, properties, new AnswerabilityProbeLoader(), indexState, sections);
 
-        when(indexState.load()).thenReturn(new org.example.kb.domain.IndexState(
+        when(indexState.load()).thenReturn(new io.github.dkruempe.kb.domain.IndexState(
                 42L, 7L, 120L, Instant.parse("2026-11-01T12:00:00Z")));
         when(documents.count()).thenReturn(205L);
         when(chunks.countActive()).thenReturn(35_837L);
@@ -80,9 +80,9 @@ class EvalRunnerTest {
         when(documents.findBySourceAndExternalId(1L, "b.adoc")).thenReturn(Optional.of(otherDoc));
         when(documentService.get(eq(10L), isNull(), anyInt()))
                 .thenReturn(Optional.of(new DocumentService.DocumentDetail(lockDoc, List.of())));
-        when(chunks.findById(100L)).thenReturn(Optional.of(new org.example.kb.domain.ChunkRecord(
+        when(chunks.findById(100L)).thenReturn(Optional.of(new io.github.dkruempe.kb.domain.ChunkRecord(
                 100L, 10L, null, 0, "exclusive lock on a table", 10, "hash",
-                org.example.kb.domain.ChunkKind.PROSE, 1, 2)));
+                io.github.dkruempe.kb.domain.ChunkKind.PROSE, 1, 2)));
 
         when(search.search(any(SearchRequest.class))).thenAnswer(invocation -> {
             SearchRequest request = invocation.getArgument(0);
@@ -205,7 +205,7 @@ class EvalRunnerTest {
         assertThat(corpus.indexGeneration()).isEqualTo(7L);
         assertThat(corpus.indexUpdatedAt()).isEqualTo("2026-11-01T12:00:00Z");
         assertThat(corpus.schemaVersion())
-                .isEqualTo(org.example.kb.config.DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+                .isEqualTo(io.github.dkruempe.kb.config.DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         assertThat(corpus.embeddingModel()).isEqualTo(properties.getEmbedding().getModel());
         assertThat(corpus.rerankModel()).isEqualTo(properties.getRerank().getModel());
         assertThat(corpus.rerankProducts()).containsExactly("spring-batch");
@@ -267,9 +267,9 @@ class EvalRunnerTest {
                         hit(11L, "Other Manual > LOCK TABLE", "exclusive lock on a table"),
                         hit(10L, "Locking Manual > LOCK TABLE", "table statement only"))));
         when(chunks.findById(110L)).thenReturn(Optional.empty());
-        when(chunks.findById(100L)).thenReturn(Optional.of(new org.example.kb.domain.ChunkRecord(
+        when(chunks.findById(100L)).thenReturn(Optional.of(new io.github.dkruempe.kb.domain.ChunkRecord(
                 100L, 10L, null, 0, "table statement only", 10, "hash",
-                org.example.kb.domain.ChunkKind.PROSE, 1, 2)));
+                io.github.dkruempe.kb.domain.ChunkKind.PROSE, 1, 2)));
         Path file = write("""
                 questions:
                   - id: wrong-document

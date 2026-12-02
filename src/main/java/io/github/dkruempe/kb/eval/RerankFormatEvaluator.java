@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -10,17 +10,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.rerank.CrossEncoderModel;
-import org.example.kb.rerank.CrossEncoderReranker;
-import org.example.kb.rerank.RerankInputs;
-import org.example.kb.search.QueryExpander;
-import org.example.kb.search.SearchService;
-import org.example.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.rerank.CrossEncoderModel;
+import io.github.dkruempe.kb.rerank.CrossEncoderReranker;
+import io.github.dkruempe.kb.rerank.RerankInputs;
+import io.github.dkruempe.kb.search.QueryExpander;
+import io.github.dkruempe.kb.search.SearchService;
+import io.github.dkruempe.kb.store.ChunkRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

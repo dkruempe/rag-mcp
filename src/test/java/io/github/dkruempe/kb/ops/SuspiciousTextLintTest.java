@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -6,8 +6,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.store.ChunkRepository;
 import org.junit.jupiter.api.Test;
 
 class SuspiciousTextLintTest {

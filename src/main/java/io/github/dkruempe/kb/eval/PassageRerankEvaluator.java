@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -9,17 +9,17 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.eval.PassageSplitter.Passage;
-import org.example.kb.rerank.CrossEncoderModel;
-import org.example.kb.rerank.PassageLexicalScorer;
-import org.example.kb.rerank.PassageReranker;
-import org.example.kb.search.SearchService;
-import org.example.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.eval.PassageSplitter.Passage;
+import io.github.dkruempe.kb.rerank.CrossEncoderModel;
+import io.github.dkruempe.kb.rerank.PassageLexicalScorer;
+import io.github.dkruempe.kb.rerank.PassageReranker;
+import io.github.dkruempe.kb.search.SearchService;
+import io.github.dkruempe.kb.store.ChunkRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

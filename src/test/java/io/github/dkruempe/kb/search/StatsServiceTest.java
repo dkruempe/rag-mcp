@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,19 +12,19 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.IndexState;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.index.SearchIndex;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.IndexStateRepository;
-import org.example.kb.store.QueryLogRepository;
-import org.example.kb.store.SkippedItemRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.IndexState;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.index.SearchIndex;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.store.QueryLogRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

@@ -1,4 +1,4 @@
-package org.example.kb;
+package io.github.dkruempe.kb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,21 +8,21 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.batch.IngestDigestListener;
-import org.example.kb.ingest.connector.ConnectorRegistry;
-import org.example.kb.mcp.KbToolCatalog;
-import org.example.kb.search.DocumentService;
-import org.example.kb.search.SearchService;
-import org.example.kb.search.StatsService;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.EmbeddingRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.batch.IngestDigestListener;
+import io.github.dkruempe.kb.ingest.connector.ConnectorRegistry;
+import io.github.dkruempe.kb.mcp.KbToolCatalog;
+import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.SearchService;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.EmbeddingRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;

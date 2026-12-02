@@ -1,4 +1,4 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.web.csrf.CsrfToken;

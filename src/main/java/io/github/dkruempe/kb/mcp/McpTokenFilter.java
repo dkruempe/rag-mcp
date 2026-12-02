@@ -1,4 +1,4 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

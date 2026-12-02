@@ -1,14 +1,14 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.progress.IngestProgressTracker;
-import org.example.kb.progress.IngestProgressTracker.Snapshot;
-import org.example.kb.web.DashboardPageRenderer.JobRun;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.progress.IngestProgressTracker.Snapshot;
+import io.github.dkruempe.kb.web.DashboardPageRenderer.JobRun;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobInstance;
 import org.springframework.batch.core.explore.JobExplorer;

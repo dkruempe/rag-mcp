@@ -1,4 +1,4 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 import java.io.IOException;
 import java.net.URI;
@@ -25,14 +25,14 @@ import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.TagOpt;
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.ingest.SourceConfigCodec;
-import org.example.kb.util.UrlRedaction;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.SourceConfigCodec;
+import io.github.dkruempe.kb.util.UrlRedaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

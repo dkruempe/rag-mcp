@@ -1,10 +1,10 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchStages;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchStages;
 
 /**
  * Raw index result.

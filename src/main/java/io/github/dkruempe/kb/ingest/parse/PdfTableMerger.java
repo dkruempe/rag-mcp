@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import java.util.ArrayList;
 import java.util.HashMap;

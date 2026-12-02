@@ -1,4 +1,4 @@
-package org.example.kb.embed;
+package io.github.dkruempe.kb.embed;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -8,11 +8,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.LongAdder;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.config.OnnxSelfTestState;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.store.EmbeddingRepository;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.OnnxSelfTestState;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.store.EmbeddingRepository;
+import io.github.dkruempe.kb.util.Hashes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

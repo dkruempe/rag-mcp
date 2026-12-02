@@ -1,4 +1,4 @@
-package org.example.kb.ingest.diagram;
+package io.github.dkruempe.kb.ingest.diagram;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -11,9 +11,9 @@ import java.util.Map;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.ingest.fetch.BlobStore;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.util.Hashes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

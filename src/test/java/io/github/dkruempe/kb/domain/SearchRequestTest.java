@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

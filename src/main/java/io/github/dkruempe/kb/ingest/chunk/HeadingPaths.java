@@ -1,10 +1,10 @@
-package org.example.kb.ingest.chunk;
+package io.github.dkruempe.kb.ingest.chunk;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
 
 /**
  * Computes one human-readable heading path per section.

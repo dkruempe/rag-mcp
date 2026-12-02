@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-import org.example.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchHit;
 import org.junit.jupiter.api.Test;
 
 class HitMatcherTest {

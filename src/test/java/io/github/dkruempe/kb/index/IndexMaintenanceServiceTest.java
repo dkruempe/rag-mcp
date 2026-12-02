@@ -1,14 +1,14 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.IndexState;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.ops.KbMetrics;
-import org.example.kb.progress.IngestProgressTracker;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.IndexState;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.IndexStateRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

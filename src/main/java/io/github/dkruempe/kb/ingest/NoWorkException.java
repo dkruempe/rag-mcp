@@ -1,4 +1,4 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
 /**
  * Signals that a discovery run has nothing to ingest (no enabled sources or no

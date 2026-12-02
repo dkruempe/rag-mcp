@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.index.IdentifierExtractor;
+import io.github.dkruempe.kb.index.IdentifierExtractor;
 
 /**
  * Cheap, deterministic table-lookup prefilter.
@@ -129,7 +129,7 @@ public final class TableIntent {
      * tokens. A missing statistics result falls back to the cheap rules.
      */
     public static boolean lookup(Signal signal,
-            org.example.kb.index.SearchIndex.TermStats stats, double maxDocFreqRatio) {
+            io.github.dkruempe.kb.index.SearchIndex.TermStats stats, double maxDocFreqRatio) {
         if (signal == null || !signal.lookupShape()) {
             return false;
         }
@@ -164,7 +164,7 @@ public final class TableIntent {
     }
 
     public static Decision decide(String query,
-            org.example.kb.index.SearchIndex.TermStats stats, double maxDocFreqRatio) {
+            io.github.dkruempe.kb.index.SearchIndex.TermStats stats, double maxDocFreqRatio) {
         Signal signal = prefilter(query);
         return new Decision(signal.lookup(),
                 lookup(signal, stats, maxDocFreqRatio),

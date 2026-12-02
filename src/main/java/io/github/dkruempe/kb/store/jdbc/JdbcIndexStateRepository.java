@@ -1,9 +1,9 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.util.Optional;
 
-import org.example.kb.domain.IndexState;
-import org.example.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.domain.IndexState;
+import io.github.dkruempe.kb.store.IndexStateRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 

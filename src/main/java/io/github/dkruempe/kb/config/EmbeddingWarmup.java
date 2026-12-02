@@ -1,10 +1,10 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import jakarta.annotation.PostConstruct;
 
-import org.example.kb.config.OnnxSelfTestState.Result;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.rerank.CrossEncoderReranker;
+import io.github.dkruempe.kb.config.OnnxSelfTestState.Result;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.rerank.CrossEncoderReranker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

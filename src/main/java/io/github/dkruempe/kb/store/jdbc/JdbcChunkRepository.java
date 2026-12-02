@@ -1,13 +1,13 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.store.ChunkRepository;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

@@ -1,9 +1,9 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 
 class TableBranchPolicyTest {

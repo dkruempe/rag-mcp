@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -6,15 +6,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.IndexState;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.index.SearchIndex;
-import org.example.kb.ingest.schedule.IngestScheduleState;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.IndexStateRepository;
-import org.example.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.IndexState;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.index.SearchIndex;
+import io.github.dkruempe.kb.ingest.schedule.IngestScheduleState;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.IndexStateRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -160,7 +160,7 @@ public class RuntimeStatusService {
         details.put("derby", "up");
         details.put("documents", documentCount);
         details.put("chunks", dbChunks);
-        Map<org.example.kb.domain.ChunkKind, Long> chunksByKind = chunks.countByKind();
+        Map<io.github.dkruempe.kb.domain.ChunkKind, Long> chunksByKind = chunks.countByKind();
         if (chunksByKind != null && !chunksByKind.isEmpty()) {
             Map<String, Long> byKind = new LinkedHashMap<>();
             chunksByKind.forEach((kind, count) ->

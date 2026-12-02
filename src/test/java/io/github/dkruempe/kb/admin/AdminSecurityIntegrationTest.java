@@ -1,4 +1,4 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

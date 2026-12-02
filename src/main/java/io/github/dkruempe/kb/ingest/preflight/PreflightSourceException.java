@@ -1,4 +1,4 @@
-package org.example.kb.ingest.preflight;
+package io.github.dkruempe.kb.ingest.preflight;
 
 /**
  * The requested source cannot be preflighted: it is unknown, disabled, or no

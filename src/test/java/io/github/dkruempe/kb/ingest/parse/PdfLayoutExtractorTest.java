@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -7,8 +7,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
-import org.example.kb.domain.norm.InlineSpan;
-import org.example.kb.domain.norm.InlineSpans;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.domain.norm.InlineSpans;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;

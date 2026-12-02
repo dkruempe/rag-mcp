@@ -1,8 +1,8 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
 import java.io.IOException;
 
-import org.example.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.ops.KbMetrics;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import jakarta.servlet.FilterChain;

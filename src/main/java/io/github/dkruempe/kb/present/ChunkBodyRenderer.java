@@ -1,4 +1,4 @@
-package org.example.kb.present;
+package io.github.dkruempe.kb.present;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -7,9 +7,9 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.norm.InlineSpan;
-import org.example.kb.domain.norm.InlineSpans;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.domain.norm.InlineSpans;
 import org.springframework.web.util.HtmlUtils;
 
 /**

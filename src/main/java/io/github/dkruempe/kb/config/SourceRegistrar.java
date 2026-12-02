@@ -1,10 +1,10 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

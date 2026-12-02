@@ -1,4 +1,4 @@
-package org.example.kb.ingest.chunk;
+package io.github.dkruempe.kb.ingest.chunk;
 
 import java.util.ArrayList;
 import java.util.List;

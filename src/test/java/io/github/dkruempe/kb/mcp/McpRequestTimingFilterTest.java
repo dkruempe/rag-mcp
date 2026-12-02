@@ -1,8 +1,8 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.example.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.ops.KbMetrics;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;

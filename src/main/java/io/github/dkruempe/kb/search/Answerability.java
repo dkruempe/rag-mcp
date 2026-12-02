@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -8,9 +8,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.SearchHit;
-import org.example.kb.index.IdentifierExtractor;
-import org.example.kb.index.SearchIndex.TermStats;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.index.IdentifierExtractor;
+import io.github.dkruempe.kb.index.SearchIndex.TermStats;
 
 /**
  * Explainable answerability gate for a ranked result page.

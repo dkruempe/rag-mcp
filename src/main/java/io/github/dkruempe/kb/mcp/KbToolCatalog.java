@@ -1,4 +1,4 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -14,32 +14,32 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.example.kb.config.BuildInfo;
-import org.example.kb.config.KbProperties;
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.domain.SearchTimings;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.DocumentSummary;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.index.IdentifierExtractor;
-import org.example.kb.search.Answerability;
-import org.example.kb.search.DocumentService;
-import org.example.kb.search.ProductScope;
-import org.example.kb.search.SearchException;
-import org.example.kb.search.SearchFilterOptions;
-import org.example.kb.search.SearchService;
-import org.example.kb.search.StatsService;
-import org.example.kb.ops.KbMetrics;
-import org.example.kb.search.KbReadCache;
-import org.example.kb.search.ZeroHitDiagnosis;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.QueryLogRepository;
-import org.example.kb.store.SourceRepository;
-import org.example.kb.util.UrlRedaction;
+import io.github.dkruempe.kb.config.BuildInfo;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.domain.SearchTimings;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.DocumentSummary;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.index.IdentifierExtractor;
+import io.github.dkruempe.kb.search.Answerability;
+import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.ProductScope;
+import io.github.dkruempe.kb.search.SearchException;
+import io.github.dkruempe.kb.search.SearchFilterOptions;
+import io.github.dkruempe.kb.search.SearchService;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.search.KbReadCache;
+import io.github.dkruempe.kb.search.ZeroHitDiagnosis;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.QueryLogRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
+import io.github.dkruempe.kb.util.UrlRedaction;
 import org.springframework.stereotype.Component;
 
 import io.modelcontextprotocol.common.McpTransportContext;
@@ -1004,11 +1004,11 @@ public class KbToolCatalog {
                     structured.put("answerability_p50_ms", stages.answerabilityP50Ms());
                     structured.put("answerability_p95_ms", stages.answerabilityP95Ms());
                     structured.put("latency_sample_count", stages.sampleCount());
-                    org.example.kb.ops.LatencyRing.Snapshot mcpTool =
+                    io.github.dkruempe.kb.ops.LatencyRing.Snapshot mcpTool =
                             metrics.mcpSearchToolLatency();
-                    org.example.kb.ops.LatencyRing.Snapshot mcpHttp =
+                    io.github.dkruempe.kb.ops.LatencyRing.Snapshot mcpHttp =
                             metrics.mcpHttpLatency();
-                    org.example.kb.ops.LatencyRing.Snapshot statsRefresh =
+                    io.github.dkruempe.kb.ops.LatencyRing.Snapshot statsRefresh =
                             metrics.statsRefreshSearchLatency();
                     structured.put("mcp_search_tool_p50_ms", mcpTool.p50Ms());
                     structured.put("mcp_search_tool_p95_ms", mcpTool.p95Ms());
@@ -1537,7 +1537,7 @@ public class KbToolCatalog {
         }
     }
 
-    private static Map<String, Long> kindNames(Map<org.example.kb.domain.ChunkKind, Long> kinds) {
+    private static Map<String, Long> kindNames(Map<io.github.dkruempe.kb.domain.ChunkKind, Long> kinds) {
         if (kinds == null || kinds.isEmpty()) {
             return Map.of();
         }
@@ -1851,7 +1851,7 @@ public class KbToolCatalog {
         return text.toString();
     }
 
-    private static void appendChunks(StringBuilder text, List<org.example.kb.domain.ChunkRecord> chunks) {
+    private static void appendChunks(StringBuilder text, List<io.github.dkruempe.kb.domain.ChunkRecord> chunks) {
         for (var chunk : chunks) {
             text.append("\n[chunk ").append(chunk.id()).append("] [L")
                     .append(chunk.lineStart()).append("-L").append(chunk.lineEnd()).append("]\n");
@@ -1901,7 +1901,7 @@ public class KbToolCatalog {
                     map.put("heading_path", section.section().headingPath());
                     map.put("empty", section.chunks().isEmpty());
                     map.put("chunk_ids", section.chunks().stream()
-                            .map(org.example.kb.domain.ChunkRecord::id).toList());
+                            .map(io.github.dkruempe.kb.domain.ChunkRecord::id).toList());
                     map.put("chunks", section.chunks().stream()
                             .map(KbToolCatalog::chunkMap).toList());
                     return map;
@@ -1919,7 +1919,7 @@ public class KbToolCatalog {
         return root;
     }
 
-    private static Map<String, Object> chunkMap(org.example.kb.domain.ChunkRecord chunk) {
+    private static Map<String, Object> chunkMap(io.github.dkruempe.kb.domain.ChunkRecord chunk) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("chunk_id", chunk.id());
         putIfPresent(map, "chunk_hash", chunk.chunkHash());

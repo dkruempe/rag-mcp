@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -6,8 +6,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import org.example.kb.domain.SearchHit;
-import org.example.kb.index.SearchIndex.TermStats;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.index.SearchIndex.TermStats;
 
 /**
  * Feature vector for the calibrated answerability gate.
@@ -15,7 +15,7 @@ import org.example.kb.index.SearchIndex.TermStats;
  * <p>Every value comes from data the search path already has: the reachable head
  * (first ten hits, independent of the requested page),
  * the five-chunk evidence window, the Lucene term statistics used by v2 and the
- * KNN branch scores carried on {@link org.example.kb.index.SearchOutcome}. No
+ * KNN branch scores carried on {@link io.github.dkruempe.kb.index.SearchOutcome}. No
  * second statistics path and no extra retrieval call are introduced.
  *
  * <p>Order is part of the serialised model contract: append, never reorder.

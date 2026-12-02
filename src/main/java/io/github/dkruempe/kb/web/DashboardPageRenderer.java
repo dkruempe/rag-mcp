@@ -1,14 +1,14 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.progress.IngestProgressTracker;
-import org.example.kb.progress.IngestProgressTracker.Snapshot;
-import org.example.kb.search.StatsService.KbStats;
-import org.example.kb.util.UrlRedaction;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.progress.IngestProgressTracker.Snapshot;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.util.UrlRedaction;
 
 /**
  * Read-only HTML for the dashboard. The page uses the shared layout from

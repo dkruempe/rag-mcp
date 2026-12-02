@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 /**
  * One ACTIVE document inside a duplicate-title group. Carries just enough

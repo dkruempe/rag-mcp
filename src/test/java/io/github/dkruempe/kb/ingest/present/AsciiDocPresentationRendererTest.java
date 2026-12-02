@@ -1,10 +1,10 @@
-package org.example.kb.ingest.present;
+package io.github.dkruempe.kb.ingest.present;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 
-import org.example.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.domain.DocumentAsset;
 import org.junit.jupiter.api.Test;
 
 class AsciiDocPresentationRendererTest {

@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,9 +27,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.config.KbInstanceLock;
-import org.example.kb.config.KbInstanceLockException;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.config.KbInstanceLock;
+import io.github.dkruempe.kb.config.KbInstanceLockException;
 
 /**
  * Offline import step. It runs before Spring/Derby starts (the Docker entrypoint

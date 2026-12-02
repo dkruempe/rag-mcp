@@ -1,10 +1,10 @@
-package org.example.kb.ingest.present;
+package io.github.dkruempe.kb.ingest.present;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.example.kb.ingest.ChunkDraft;
-import org.example.kb.present.ChunkBodyRenderer;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.present.ChunkBodyRenderer;
 import org.springframework.web.util.HtmlUtils;
 
 /**

@@ -1,8 +1,8 @@
-package org.example.kb.ingest.schedule;
+package io.github.dkruempe.kb.ingest.schedule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.example.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.KbProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 

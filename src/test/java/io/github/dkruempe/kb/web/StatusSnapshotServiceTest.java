@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,18 +18,18 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.metrics.MetricSnapshotService;
-import org.example.kb.search.StatsService;
-import org.example.kb.search.StatsService.KbStats;
-import org.example.kb.search.StatsService.OnlineMetrics;
-import org.example.kb.search.StatsService.ProductMetrics;
-import org.example.kb.store.MetricSnapshot;
-import org.example.kb.store.jdbc.JdbcMetricSnapshotRepository;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.metrics.MetricSnapshotService;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.search.StatsService.OnlineMetrics;
+import io.github.dkruempe.kb.search.StatsService.ProductMetrics;
+import io.github.dkruempe.kb.store.MetricSnapshot;
+import io.github.dkruempe.kb.store.jdbc.JdbcMetricSnapshotRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;

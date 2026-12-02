@@ -1,9 +1,9 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 import java.util.Set;
 
-import org.example.kb.domain.SourceKind;
-import org.example.kb.ingest.SourceConfigCodec;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.ingest.SourceConfigCodec;
 import org.springframework.stereotype.Component;
 
 @Component

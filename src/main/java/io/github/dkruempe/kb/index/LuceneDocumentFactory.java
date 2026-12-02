@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.util.Set;
 
@@ -9,8 +9,8 @@ import org.apache.lucene.document.StoredField;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
 import org.apache.lucene.index.VectorSimilarityFunction;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.embed.VectorCodec;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.embed.VectorCodec;
 
 final class LuceneDocumentFactory {
 

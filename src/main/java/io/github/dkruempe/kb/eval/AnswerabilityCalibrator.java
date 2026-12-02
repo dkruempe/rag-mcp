@@ -1,4 +1,4 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
-import org.example.kb.search.AnswerabilityModel;
+import io.github.dkruempe.kb.search.AnswerabilityModel;
 
 /**
  * Fits and validates the calibrated answerability gate.
@@ -861,8 +861,8 @@ public final class AnswerabilityCalibrator {
         properties.setProperty("version", "1");
         properties.setProperty("method", AnswerabilityModel.METHOD);
         properties.setProperty("feature.names",
-                String.join(",", org.example.kb.search.AnswerabilityFeatures.NAMES));
-        for (int i = 0; i < org.example.kb.search.AnswerabilityFeatures.NAMES.size(); i++) {
+                String.join(",", io.github.dkruempe.kb.search.AnswerabilityFeatures.NAMES));
+        for (int i = 0; i < io.github.dkruempe.kb.search.AnswerabilityFeatures.NAMES.size(); i++) {
             properties.setProperty("feature." + i + ".mean", format(model.mean(i)));
             properties.setProperty("feature." + i + ".sd", format(model.deviation(i)));
             properties.setProperty("feature." + i + ".weight", format(model.weight(i)));

@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -12,8 +12,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.present.ChunkBodyRenderer;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.present.ChunkBodyRenderer;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;

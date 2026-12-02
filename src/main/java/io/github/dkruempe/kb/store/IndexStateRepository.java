@@ -1,6 +1,6 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
-import org.example.kb.domain.IndexState;
+import io.github.dkruempe.kb.domain.IndexState;
 
 public interface IndexStateRepository {
 

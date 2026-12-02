@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,22 +21,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.index.LuceneSearchIndex;
-import org.example.kb.index.SearchIndex;
-import org.example.kb.index.SearchOutcome;
-import org.example.kb.index.TermVocabulary;
-import org.example.kb.ops.KbMetrics;
-import org.example.kb.rerank.CrossEncoderReranker;
-import org.example.kb.rerank.PassageReranker;
-import org.example.kb.store.QueryLogEntry;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.index.LuceneSearchIndex;
+import io.github.dkruempe.kb.index.SearchIndex;
+import io.github.dkruempe.kb.index.SearchOutcome;
+import io.github.dkruempe.kb.index.TermVocabulary;
+import io.github.dkruempe.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.rerank.CrossEncoderReranker;
+import io.github.dkruempe.kb.rerank.PassageReranker;
+import io.github.dkruempe.kb.store.QueryLogEntry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.example.kb.store.QueryLogRepository;
+import io.github.dkruempe.kb.store.QueryLogRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
@@ -369,9 +369,9 @@ class SearchServiceTest {
             index.commitAndRefresh();
             SearchService service = service(index);
 
-            org.example.kb.search.AnswerabilityFeatures first = null;
+            io.github.dkruempe.kb.search.AnswerabilityFeatures first = null;
             for (int offset : List.of(0, 5, 10, 20)) {
-                org.example.kb.search.AnswerabilityFeatures features =
+                io.github.dkruempe.kb.search.AnswerabilityFeatures features =
                         service.explain(db2Request("alpha bravo charlie delta", 5, offset))
                                 .features();
                 assertThat(features).isNotNull();

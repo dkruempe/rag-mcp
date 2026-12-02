@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -9,9 +9,9 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.TermAlias;
-import org.example.kb.store.TermAliasRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.TermAlias;
+import io.github.dkruempe.kb.store.TermAliasRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -9,8 +9,8 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.example.kb.search.SearchFilterOptions.FilterOption;
-import org.example.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.search.SearchFilterOptions.FilterOption;
+import io.github.dkruempe.kb.store.DocumentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

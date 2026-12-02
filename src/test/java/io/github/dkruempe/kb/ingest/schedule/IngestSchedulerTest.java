@@ -1,4 +1,4 @@
-package org.example.kb.ingest.schedule;
+package io.github.dkruempe.kb.ingest.schedule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,12 +16,12 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
 
-import org.example.kb.admin.AdminJob;
-import org.example.kb.admin.AdminJobService;
-import org.example.kb.admin.AdminJobStatus;
-import org.example.kb.admin.AdminJobType;
-import org.example.kb.config.KbProperties;
-import org.example.kb.mcp.AdminIngestService;
+import io.github.dkruempe.kb.admin.AdminJob;
+import io.github.dkruempe.kb.admin.AdminJobService;
+import io.github.dkruempe.kb.admin.AdminJobStatus;
+import io.github.dkruempe.kb.admin.AdminJobType;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.mcp.AdminIngestService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

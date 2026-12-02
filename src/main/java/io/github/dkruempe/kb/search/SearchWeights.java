@@ -1,9 +1,9 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.Map;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SearchRequest;
 
 /**
  * Product-scoped fusion weights shared by the ranking pipeline and the table

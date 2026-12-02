@@ -1,19 +1,19 @@
-package org.example.kb.ingest.chunk;
+package io.github.dkruempe.kb.ingest.chunk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Collections;
 import java.util.List;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.norm.InlineSpan;
-import org.example.kb.domain.norm.InlineSpans;
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.ChunkDraft;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.domain.norm.InlineSpans;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
 class StructureAwareChunkerTest {

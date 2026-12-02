@@ -1,10 +1,10 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.sql.Types;
 import java.util.List;
 
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.store.SectionRepository;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.store.SectionRepository;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

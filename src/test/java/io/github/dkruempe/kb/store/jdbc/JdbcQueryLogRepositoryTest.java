@@ -1,4 +1,4 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,10 +8,10 @@ import java.sql.Statement;
 
 import javax.sql.DataSource;
 
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.domain.SearchTimings;
-import org.example.kb.store.QueryLogEntry;
-import org.example.kb.store.QueryLogRepository.AnswerabilityFillRate;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.domain.SearchTimings;
+import io.github.dkruempe.kb.store.QueryLogEntry;
+import io.github.dkruempe.kb.store.QueryLogRepository.AnswerabilityFillRate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,9 +43,9 @@ class JdbcQueryLogRepositoryTest {
         var first = queryLog.sample(5, 7L);
         var second = queryLog.sample(5, 7L);
         assertThat(first).hasSize(5);
-        assertThat(first).extracting(org.example.kb.store.QueryLogRepository.QueryLogRow::id)
+        assertThat(first).extracting(io.github.dkruempe.kb.store.QueryLogRepository.QueryLogRow::id)
                 .containsExactlyElementsOf(second.stream()
-                        .map(org.example.kb.store.QueryLogRepository.QueryLogRow::id).toList());
+                        .map(io.github.dkruempe.kb.store.QueryLogRepository.QueryLogRow::id).toList());
         assertThat(queryLog.sample(50, 7L)).hasSize(20);
         assertThat(queryLog.sample(0, 7L)).isEmpty();
     }
@@ -160,7 +160,7 @@ class JdbcQueryLogRepositoryTest {
     @Test
     void onlineMetricsOfAnEmptyLogAreZero() {
         assertThat(queryLog.onlineQueryCounts())
-                .isEqualTo(new org.example.kb.store.QueryLogRepository.OnlineQueryCounts(
+                .isEqualTo(new io.github.dkruempe.kb.store.QueryLogRepository.OnlineQueryCounts(
                         0, 0, 0, 0));
         assertThat(queryLog.productQueryCounts()).isEmpty();
         assertThat(queryLog.latencySamples()).isEmpty();
@@ -178,10 +178,10 @@ class JdbcQueryLogRepositoryTest {
                     """);
         }
 
-        org.example.kb.store.QueryLogRepository.OnlineQueryCounts counts =
+        io.github.dkruempe.kb.store.QueryLogRepository.OnlineQueryCounts counts =
                 queryLog.onlineQueryCounts();
         assertThat(counts).isEqualTo(
-                new org.example.kb.store.QueryLogRepository.OnlineQueryCounts(2, 1, 1, 1));
+                new io.github.dkruempe.kb.store.QueryLogRepository.OnlineQueryCounts(2, 1, 1, 1));
         assertThat(queryLog.productQueryCounts()).hasSize(2);
         assertThat(queryLog.latencySamples()).hasSize(2);
     }
@@ -196,12 +196,12 @@ class JdbcQueryLogRepositoryTest {
         queryLog.log(new QueryLogEntry("answered", "hybrid", 2L, 1, 5, "db2",
                 true, 0.9, "term_coverage_v1", 8L, "answered", 0.4, "hybrid"));
 
-        org.example.kb.store.QueryLogRepository.OnlineQueryCounts counts =
+        io.github.dkruempe.kb.store.QueryLogRepository.OnlineQueryCounts counts =
                 queryLog.onlineQueryCounts();
         assertThat(counts).isEqualTo(
-                new org.example.kb.store.QueryLogRepository.OnlineQueryCounts(3, 1, 2, 1));
+                new io.github.dkruempe.kb.store.QueryLogRepository.OnlineQueryCounts(3, 1, 2, 1));
         assertThat(queryLog.productQueryCounts()).containsExactly(
-                new org.example.kb.store.QueryLogRepository.ProductQueryCounts(
+                new io.github.dkruempe.kb.store.QueryLogRepository.ProductQueryCounts(
                         "db2", 3, 1, 2, 1));
         assertThat(queryLog.latencySamples()).hasSize(3);
     }
@@ -214,7 +214,7 @@ class JdbcQueryLogRepositoryTest {
                 false, 0.2, "term_coverage_v1", 7L, "cics hit", 0.3, "hybrid"));
 
         assertThat(queryLog.productQueryCounts())
-                .extracting(org.example.kb.store.QueryLogRepository.ProductQueryCounts::product)
+                .extracting(io.github.dkruempe.kb.store.QueryLogRepository.ProductQueryCounts::product)
                 .containsExactlyInAnyOrder("db2", "cics");
         assertThat(queryLog.productQueryCounts())
                 .filteredOn(row -> "db2".equals(row.product()))
@@ -235,13 +235,13 @@ class JdbcQueryLogRepositoryTest {
                 null, null, null, null, "miss", null, "keyword"));
 
         assertThat(repository.onlineQueryCounts())
-                .isEqualTo(new org.example.kb.store.QueryLogRepository.OnlineQueryCounts(
+                .isEqualTo(new io.github.dkruempe.kb.store.QueryLogRepository.OnlineQueryCounts(
                         1, 1, 0, 0));
         assertThat(repository.productQueryCounts()).containsExactly(
-                new org.example.kb.store.QueryLogRepository.ProductQueryCounts(
+                new io.github.dkruempe.kb.store.QueryLogRepository.ProductQueryCounts(
                         null, 1, 1, 0, 0));
         assertThat(repository.latencySamples()).containsExactly(
-                new org.example.kb.store.QueryLogRepository.LatencySample(null, 12));
+                new io.github.dkruempe.kb.store.QueryLogRepository.LatencySample(null, 12));
     }
 
     private static DataSource memoryDatabase() {

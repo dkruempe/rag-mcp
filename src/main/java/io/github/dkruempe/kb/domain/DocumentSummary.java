@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 /**
  * Read-only listing row for corpus browsing: identity and discovery metadata

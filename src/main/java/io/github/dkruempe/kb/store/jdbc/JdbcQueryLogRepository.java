@@ -1,9 +1,9 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.time.Instant;
 
-import org.example.kb.store.QueryLogEntry;
-import org.example.kb.store.QueryLogRepository;
+import io.github.dkruempe.kb.store.QueryLogEntry;
+import io.github.dkruempe.kb.store.QueryLogRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 

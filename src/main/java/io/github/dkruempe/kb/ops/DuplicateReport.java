@@ -1,10 +1,10 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import java.time.Instant;
 import java.util.List;
 
-import org.example.kb.domain.DuplicateDocument;
-import org.example.kb.domain.DuplicateTitleGroup;
+import io.github.dkruempe.kb.domain.DuplicateDocument;
+import io.github.dkruempe.kb.domain.DuplicateTitleGroup;
 
 /**
  * Renders the read-only duplicate-title report used by

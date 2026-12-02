@@ -1,9 +1,9 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.Locale;
 
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.web.pdf.PdfPageService;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.web.pdf.PdfPageService;
 
 /**
  * Server-rendered HTML for the page-wise PDF viewer.

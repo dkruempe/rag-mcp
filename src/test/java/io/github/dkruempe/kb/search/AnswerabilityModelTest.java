@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,7 +32,7 @@ class AnswerabilityModelTest {
                 -1.0, 1.1, -0.2, 0.8, null);
 
         Optional<AnswerabilityModel> parsed = AnswerabilityModel.parse(
-                org.example.kb.eval.AnswerabilityCalibrator.toProperties(model));
+                io.github.dkruempe.kb.eval.AnswerabilityCalibrator.toProperties(model));
 
         assertThat(parsed).isPresent();
         AnswerabilityFeatures features = new AnswerabilityFeatures(

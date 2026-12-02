@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -8,21 +8,21 @@ import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.norm.InlineSpan;
-import org.example.kb.domain.norm.InlineSpans;
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.ChunkDraft;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.MalformedDocumentException;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.ingest.chunk.HeadingPaths;
-import org.example.kb.ingest.chunk.StructureAwareChunker;
-import org.example.kb.config.KbProperties;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.domain.norm.InlineSpans;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.MalformedDocumentException;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.chunk.HeadingPaths;
+import io.github.dkruempe.kb.ingest.chunk.StructureAwareChunker;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -82,7 +82,7 @@ class PdfDocumentParserTest {
     @Test
     void candidateMetadataOverridesSourceConfig() throws IOException {
         byte[] pdf = pdfWithTitle(null, List.of(bodyLines("gamma")));
-        SourceConfig config = new org.example.kb.ingest.SourceConfigCodec(new com.fasterxml.jackson.databind.ObjectMapper())
+        SourceConfig config = new io.github.dkruempe.kb.ingest.SourceConfigCodec(new com.fasterxml.jackson.databind.ObjectMapper())
                 .parse("{\"product\":\"zos\",\"version\":\"3.1\",\"lang\":\"en\"}");
 
         NormDoc doc = parser.parse(

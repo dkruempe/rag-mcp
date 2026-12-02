@@ -1,4 +1,4 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -6,8 +6,8 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 
-import org.example.kb.domain.SkippedItem;
-import org.example.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.domain.SkippedItem;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

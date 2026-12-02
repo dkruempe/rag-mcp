@@ -1,11 +1,11 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.IndexedChunk;
 
 public interface ChunkRepository {
 
@@ -61,7 +61,7 @@ public interface ChunkRepository {
      * ACTIVE chunks grouped by kind. Used by {@code kb_stats}/{@code kb_health}
      * so table evidence can be distinguished from prose without loading text.
      */
-    default java.util.Map<org.example.kb.domain.ChunkKind, Long> countByKind() {
+    default java.util.Map<io.github.dkruempe.kb.domain.ChunkKind, Long> countByKind() {
         return java.util.Map.of();
     }
 }

@@ -1,4 +1,4 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 import java.nio.file.FileSystems;
 import java.nio.file.Path;
@@ -6,7 +6,7 @@ import java.nio.file.PathMatcher;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.example.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.SourceConfig;
 
 /**
  * Shared include/exclude glob matching for source connectors.

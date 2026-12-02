@@ -1,10 +1,10 @@
-package org.example.kb.mcp;
+package io.github.dkruempe.kb.mcp;
 
 import java.time.Duration;
 import java.util.Map;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.ops.KbMetrics;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;

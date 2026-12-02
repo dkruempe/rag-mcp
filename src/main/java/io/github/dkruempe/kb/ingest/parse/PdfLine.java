@@ -1,8 +1,8 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import java.util.List;
 
-import org.example.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
 
 /**
  * One visual line of a PDF page, reconstructed from

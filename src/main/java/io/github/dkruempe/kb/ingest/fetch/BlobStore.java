@@ -1,4 +1,4 @@
-package org.example.kb.ingest.fetch;
+package io.github.dkruempe.kb.ingest.fetch;
 
 import java.io.IOException;
 import java.nio.file.Path;

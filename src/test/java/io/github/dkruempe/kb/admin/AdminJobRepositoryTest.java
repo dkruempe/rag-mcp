@@ -1,6 +1,6 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;

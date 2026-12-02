@@ -1,8 +1,8 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.JobExecution;

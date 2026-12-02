@@ -1,4 +1,4 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 /**
  * One-line summary of an ingest run. The counters are filled from the step

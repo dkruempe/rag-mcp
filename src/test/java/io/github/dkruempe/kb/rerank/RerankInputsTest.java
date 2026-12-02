@@ -1,4 +1,4 @@
-package org.example.kb.rerank;
+package io.github.dkruempe.kb.rerank;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

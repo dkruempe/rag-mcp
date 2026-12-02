@@ -1,15 +1,15 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.search.DocumentService;
-import org.example.kb.search.DocumentService.ChunkFocus;
-import org.example.kb.search.DocumentService.DocumentDetail;
-import org.example.kb.search.DocumentService.SectionDetail;
-import org.example.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.DocumentService.ChunkFocus;
+import io.github.dkruempe.kb.search.DocumentService.DocumentDetail;
+import io.github.dkruempe.kb.search.DocumentService.SectionDetail;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

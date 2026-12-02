@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,13 +15,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.progress.IngestProgressTracker;
-import org.example.kb.search.StatsService;
-import org.example.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
@@ -59,7 +59,7 @@ class DashboardPageControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(
                 new DashboardPageController(
                         new StatusSnapshotService(runtimeStatus, statsService, 60_000L),
-                        jobExplorerProvider, progress, new org.example.kb.config.KbProperties()))
+                        jobExplorerProvider, progress, new io.github.dkruempe.kb.config.KbProperties()))
                 .build();
     }
 

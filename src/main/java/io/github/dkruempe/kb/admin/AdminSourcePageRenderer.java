@@ -1,9 +1,9 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.web.PageChrome;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.web.PageChrome;
 
 import java.util.List;
 

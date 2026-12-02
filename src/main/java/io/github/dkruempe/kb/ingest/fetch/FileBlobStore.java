@@ -1,4 +1,4 @@
-package org.example.kb.ingest.fetch;
+package io.github.dkruempe.kb.ingest.fetch;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 
-import org.example.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.KbProperties;
 import org.springframework.stereotype.Component;
 
 @Component

@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,14 +8,14 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.eclipse.jgit.api.Git;
-import org.example.kb.domain.SourceKind;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.ingest.SourceConfigCodec;
-import org.example.kb.ingest.connector.ConnectorRegistry;
-import org.example.kb.ingest.connector.GitRepositoryConnector;
-import org.example.kb.ingest.connector.PublicWebConnector;
+import io.github.dkruempe.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.SourceConfigCodec;
+import io.github.dkruempe.kb.ingest.connector.ConnectorRegistry;
+import io.github.dkruempe.kb.ingest.connector.GitRepositoryConnector;
+import io.github.dkruempe.kb.ingest.connector.PublicWebConnector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.context.properties.bind.Binder;

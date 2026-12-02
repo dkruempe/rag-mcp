@@ -1,12 +1,12 @@
-package org.example.kb.ingest.present;
+package io.github.dkruempe.kb.ingest.present;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.norm.InlineSpan;
-import org.example.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.norm.InlineSpan;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
 import org.junit.jupiter.api.Test;
 
 class PdfChunkPresentationRendererTest {

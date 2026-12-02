@@ -1,11 +1,11 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 
-import org.example.kb.store.MetricSnapshot;
-import org.example.kb.store.MetricSnapshotRepository;
+import io.github.dkruempe.kb.store.MetricSnapshot;
+import io.github.dkruempe.kb.store.MetricSnapshotRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;

@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,17 +13,17 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.DocumentStatus;
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.search.DocumentService;
-import org.example.kb.search.DocumentService.ChunkFocus;
-import org.example.kb.search.DocumentService.DocumentDetail;
-import org.example.kb.search.DocumentService.SectionDetail;
-import org.example.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentStatus;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.DocumentService.ChunkFocus;
+import io.github.dkruempe.kb.search.DocumentService.DocumentDetail;
+import io.github.dkruempe.kb.search.DocumentService.SectionDetail;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;

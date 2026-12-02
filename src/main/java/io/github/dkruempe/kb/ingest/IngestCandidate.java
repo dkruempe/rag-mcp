@@ -1,4 +1,4 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
 public record IngestCandidate(
         String externalId,

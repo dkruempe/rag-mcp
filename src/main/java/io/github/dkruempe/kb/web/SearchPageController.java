@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -6,15 +6,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentAssetRepository;
-import org.example.kb.search.SearchFilterOptions;
-import org.example.kb.search.SearchFilterService;
-import org.example.kb.search.SearchService;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.search.SearchFilterOptions;
+import io.github.dkruempe.kb.search.SearchFilterService;
+import io.github.dkruempe.kb.search.SearchService;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;

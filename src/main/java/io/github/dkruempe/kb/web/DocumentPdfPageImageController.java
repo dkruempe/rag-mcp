@@ -1,7 +1,7 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
-import org.example.kb.web.pdf.PdfPageService;
-import org.example.kb.web.pdf.PdfPageService.PageImage;
+import io.github.dkruempe.kb.web.pdf.PdfPageService;
+import io.github.dkruempe.kb.web.pdf.PdfPageService.PageImage;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;

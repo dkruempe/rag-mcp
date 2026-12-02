@@ -1,4 +1,4 @@
-package org.example.kb.ingest.chunk;
+package io.github.dkruempe.kb.ingest.chunk;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

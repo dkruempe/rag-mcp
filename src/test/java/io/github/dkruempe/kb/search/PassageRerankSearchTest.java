@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,21 +15,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchResult;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.index.SearchIndex;
-import org.example.kb.index.SearchOutcome;
-import org.example.kb.ops.KbMetrics;
-import org.example.kb.rerank.CrossEncoderModel;
-import org.example.kb.rerank.CrossEncoderReranker;
-import org.example.kb.rerank.PassageReranker;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.QueryLogRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.index.SearchIndex;
+import io.github.dkruempe.kb.index.SearchOutcome;
+import io.github.dkruempe.kb.ops.KbMetrics;
+import io.github.dkruempe.kb.rerank.CrossEncoderModel;
+import io.github.dkruempe.kb.rerank.CrossEncoderReranker;
+import io.github.dkruempe.kb.rerank.PassageReranker;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.QueryLogRepository;
 import org.junit.jupiter.api.Test;
 
 class PassageRerankSearchTest {

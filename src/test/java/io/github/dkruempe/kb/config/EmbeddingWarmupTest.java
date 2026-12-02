@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -7,8 +7,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.rerank.CrossEncoderReranker;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.rerank.CrossEncoderReranker;
 import org.junit.jupiter.api.Test;
 
 class EmbeddingWarmupTest {

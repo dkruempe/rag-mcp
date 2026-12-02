@@ -1,4 +1,4 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 /**
  * Signals that a conditional fetch received HTTP 304. The document is

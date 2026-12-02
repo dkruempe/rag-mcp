@@ -1,10 +1,10 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.Locale;
 import java.util.Map;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
 
 /**
  * Read-only HTML for the runtime status page. The page uses the shared layout

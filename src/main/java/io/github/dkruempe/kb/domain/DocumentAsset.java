@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 /**
  * A locally captured asset referenced by a document, for example an AsciiDoc

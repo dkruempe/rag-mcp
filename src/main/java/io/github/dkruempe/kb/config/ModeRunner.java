@@ -1,4 +1,4 @@
-package org.example.kb.config;
+package io.github.dkruempe.kb.config;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -6,32 +6,32 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
-import org.example.kb.domain.DuplicateTitleGroup;
-import org.example.kb.domain.SourceRecord;
-import org.example.kb.eval.EvalReport;
-import org.example.kb.eval.EvalRunner;
-import org.example.kb.eval.PassageRerankEvaluator;
-import org.example.kb.eval.PiSampleReport;
-import org.example.kb.eval.RerankFormatEvaluator;
-import org.example.kb.eval.RerankFormatEvaluator.FormatMetrics;
-import org.example.kb.eval.RerankFormatEvaluator.RerankFormatReport;
-import org.example.kb.index.IndexMaintenanceService;
-import org.example.kb.ingest.batch.IngestDigestListener;
-import org.example.kb.ingest.preflight.PreflightPrinter;
-import org.example.kb.ingest.preflight.PreflightReport;
-import org.example.kb.ingest.preflight.PreflightService;
-import org.example.kb.ingest.preflight.PreflightSourceException;
-import org.example.kb.onboarding.OnboardingCli;
-import org.example.kb.ops.BackupService;
-import org.example.kb.ops.LoadTestReport;
-import org.example.kb.ops.LoadTestRunner;
-import org.example.kb.ops.DuplicateReport;
-import org.example.kb.ops.SnapshotService;
-import org.example.kb.ops.SuspiciousTextLint;
-import org.example.kb.progress.BatchProgressServer;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SkippedItemRepository;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.domain.DuplicateTitleGroup;
+import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.eval.EvalReport;
+import io.github.dkruempe.kb.eval.EvalRunner;
+import io.github.dkruempe.kb.eval.PassageRerankEvaluator;
+import io.github.dkruempe.kb.eval.PiSampleReport;
+import io.github.dkruempe.kb.eval.RerankFormatEvaluator;
+import io.github.dkruempe.kb.eval.RerankFormatEvaluator.FormatMetrics;
+import io.github.dkruempe.kb.eval.RerankFormatEvaluator.RerankFormatReport;
+import io.github.dkruempe.kb.index.IndexMaintenanceService;
+import io.github.dkruempe.kb.ingest.batch.IngestDigestListener;
+import io.github.dkruempe.kb.ingest.preflight.PreflightPrinter;
+import io.github.dkruempe.kb.ingest.preflight.PreflightReport;
+import io.github.dkruempe.kb.ingest.preflight.PreflightService;
+import io.github.dkruempe.kb.ingest.preflight.PreflightSourceException;
+import io.github.dkruempe.kb.onboarding.OnboardingCli;
+import io.github.dkruempe.kb.ops.BackupService;
+import io.github.dkruempe.kb.ops.LoadTestReport;
+import io.github.dkruempe.kb.ops.LoadTestRunner;
+import io.github.dkruempe.kb.ops.DuplicateReport;
+import io.github.dkruempe.kb.ops.SnapshotService;
+import io.github.dkruempe.kb.ops.SuspiciousTextLint;
+import io.github.dkruempe.kb.progress.BatchProgressServer;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SkippedItemRepository;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.Job;
@@ -61,7 +61,7 @@ public class ModeRunner {
     private final EvalRunner evalRunner;
     private final RerankFormatEvaluator rerankFormatEvaluator;
     private final PassageRerankEvaluator passageRerankEvaluator;
-    private final org.example.kb.eval.PiSampler piSampler;
+    private final io.github.dkruempe.kb.eval.PiSampler piSampler;
     private final RuntimeStatusService runtimeStatus;
     private final SourceRepository sources;
     private final DocumentRepository documents;
@@ -77,7 +77,7 @@ public class ModeRunner {
             SnapshotService snapshots, EvalRunner evalRunner,
             RerankFormatEvaluator rerankFormatEvaluator,
             PassageRerankEvaluator passageRerankEvaluator,
-            org.example.kb.eval.PiSampler piSampler,
+            io.github.dkruempe.kb.eval.PiSampler piSampler,
             RuntimeStatusService runtimeStatus,
             SourceRepository sources,
             DocumentRepository documents, SkippedItemRepository skippedItems,
@@ -213,7 +213,7 @@ public class ModeRunner {
 
     private int runPiSample() throws Exception {
         int samples = properties.getEval().getPiSamples();
-        org.example.kb.eval.PiSampler.Report report =
+        io.github.dkruempe.kb.eval.PiSampler.Report report =
                 piSampler.run(samples, properties.getEval().getPiSeed());
         log.info("pi sample: {} queries, {} with hits, mixed answerable {} (pi lower bound {})",
                 report.sampled(), report.withHits(), report.answerable(),

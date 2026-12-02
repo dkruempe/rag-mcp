@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.io.IOException;
 import java.io.PrintWriter;

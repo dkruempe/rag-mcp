@@ -1,12 +1,12 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
-import org.example.kb.ingest.connector.ConnectorException;
-import org.example.kb.ingest.connector.SourceGlobs;
+import io.github.dkruempe.kb.ingest.connector.ConnectorException;
+import io.github.dkruempe.kb.ingest.connector.SourceGlobs;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

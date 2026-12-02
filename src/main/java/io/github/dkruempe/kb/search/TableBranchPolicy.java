@@ -1,7 +1,7 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SearchRequest;
 
 /**
  * Single source of truth for "may the table branch run?".

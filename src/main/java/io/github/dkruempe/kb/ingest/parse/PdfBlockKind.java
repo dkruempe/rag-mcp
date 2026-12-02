@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 /**
  * Layout block kinds produced by {@link PdfLayoutExtractor}.

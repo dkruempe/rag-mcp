@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -6,10 +6,10 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.ingest.parse.TextNormalizer;
-import org.example.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.ingest.parse.TextNormalizer;
+import io.github.dkruempe.kb.store.ChunkRepository;
 import org.springframework.stereotype.Service;
 
 /**

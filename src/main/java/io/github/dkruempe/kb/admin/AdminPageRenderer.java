@@ -1,9 +1,9 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.search.StatsService.KbStats;
-import org.example.kb.web.PageChrome;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.web.PageChrome;
 
 import java.time.Instant;
 import java.util.List;

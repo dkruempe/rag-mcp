@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -12,13 +12,13 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentAsset;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.present.ChunkBodyRenderer;
-import org.example.kb.present.DefinitionListRenderer;
-import org.example.kb.search.DocumentService.SectionDetail;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.present.ChunkBodyRenderer;
+import io.github.dkruempe.kb.present.DefinitionListRenderer;
+import io.github.dkruempe.kb.search.DocumentService.SectionDetail;
 
 /**
  * Server-rendered HTML for the read-only document reader.

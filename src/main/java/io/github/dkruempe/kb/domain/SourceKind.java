@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 public enum SourceKind {
     PUBLIC_WEB,

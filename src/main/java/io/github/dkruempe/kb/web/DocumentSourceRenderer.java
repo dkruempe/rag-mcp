@@ -1,8 +1,8 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.util.List;
 
-import org.example.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentRecord;
 
 /**
  * Server-rendered view of the original text source. It deliberately escapes

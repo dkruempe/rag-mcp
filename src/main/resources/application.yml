@@ -398,5 +398,5 @@ management:
 logging:
   level:
     root: INFO
-    org.example.kb: INFO
+    io.github.dkruempe.kb: INFO
     org.apache.derby: WARN

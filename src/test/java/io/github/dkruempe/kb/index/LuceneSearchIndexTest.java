@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -7,11 +7,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -38,7 +38,7 @@ class LuceneSearchIndexTest {
 
             SearchOutcome outcome = index.search(
                     new SearchRequest("What is INTERCOM?", 5, "hybrid", "cics", "en", null, 200),
-                    new float[] {1, 0, 0}, new org.example.kb.search.TableIntent.Decision(
+                    new float[] {1, 0, 0}, new io.github.dkruempe.kb.search.TableIntent.Decision(
                             true, true, false, true));
 
             assertThat(outcome.hits()).anySatisfy(hit -> {

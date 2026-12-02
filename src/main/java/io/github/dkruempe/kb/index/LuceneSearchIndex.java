@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -46,17 +46,17 @@ import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
 import org.apache.lucene.util.BytesRef;
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.domain.SearchHit;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.domain.SearchStages;
-import org.example.kb.embed.VectorCodec;
-import org.example.kb.search.Answerability;
-import org.example.kb.search.ProductScope;
-import org.example.kb.search.SearchWeights;
-import org.example.kb.search.TableBranchPolicy;
-import org.example.kb.search.TableIntent;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchStages;
+import io.github.dkruempe.kb.embed.VectorCodec;
+import io.github.dkruempe.kb.search.Answerability;
+import io.github.dkruempe.kb.search.ProductScope;
+import io.github.dkruempe.kb.search.SearchWeights;
+import io.github.dkruempe.kb.search.TableBranchPolicy;
+import io.github.dkruempe.kb.search.TableIntent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -210,7 +210,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     @Override
     public SearchOutcome search(SearchRequest request, float[] queryVector,
-            org.example.kb.search.TableIntent.Decision tableIntent) throws IOException {
+            io.github.dkruempe.kb.search.TableIntent.Decision tableIntent) throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
         try {
             LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties);
@@ -371,7 +371,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     }
 
     private SearchOutcome hybrid(IndexSearcher searcher, SearchRequest request, float[] queryVector,
-            LuceneQueryFactory queries, org.example.kb.search.TableIntent.Decision tableIntent)
+            LuceneQueryFactory queries, io.github.dkruempe.kb.search.TableIntent.Decision tableIntent)
             throws IOException {
         Bm25Hits bm25Hits = bm25Search(searcher, request, queries);
         Query bm25Query = bm25Hits.query();

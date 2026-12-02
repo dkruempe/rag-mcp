@@ -1,4 +1,4 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;

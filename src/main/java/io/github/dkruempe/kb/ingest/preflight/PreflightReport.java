@@ -1,9 +1,9 @@
-package org.example.kb.ingest.preflight;
+package io.github.dkruempe.kb.ingest.preflight;
 
 import java.util.List;
 
-import org.example.kb.domain.ChunkKind;
-import org.example.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.ChunkKind;
+import io.github.dkruempe.kb.domain.SourceKind;
 
 /**
  * Read-only result of a preflight run. Nothing in this report implies a Derby,

@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 /**
  * Wilson score interval for a binomial proportion at 95 % confidence

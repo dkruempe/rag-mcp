@@ -1,4 +1,4 @@
-package org.example.kb.ingest.batch;
+package io.github.dkruempe.kb.ingest.batch;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -9,21 +9,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.example.kb.domain.ChunkRecord;
-import org.example.kb.domain.DocumentRecord;
-import org.example.kb.domain.SectionRecord;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.ChangedDocument;
-import org.example.kb.ingest.ChunkDraft;
-import org.example.kb.ingest.IngestOutcome;
-import org.example.kb.ingest.UnchangedDocument;
-import org.example.kb.progress.IngestProgressTracker;
-import org.example.kb.ingest.chunk.HeadingPaths;
-import org.example.kb.store.ChunkRepository;
-import org.example.kb.store.DocumentAssetRepository;
-import org.example.kb.store.DocumentRepository;
-import org.example.kb.store.SectionRepository;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.domain.ChunkRecord;
+import io.github.dkruempe.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.ChangedDocument;
+import io.github.dkruempe.kb.ingest.ChunkDraft;
+import io.github.dkruempe.kb.ingest.IngestOutcome;
+import io.github.dkruempe.kb.ingest.UnchangedDocument;
+import io.github.dkruempe.kb.progress.IngestProgressTracker;
+import io.github.dkruempe.kb.ingest.chunk.HeadingPaths;
+import io.github.dkruempe.kb.store.ChunkRepository;
+import io.github.dkruempe.kb.store.DocumentAssetRepository;
+import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.store.SectionRepository;
+import io.github.dkruempe.kb.util.Hashes;
 import org.springframework.batch.core.StepExecution;
 import org.springframework.batch.core.StepExecutionListener;
 import org.springframework.batch.item.ItemWriter;
@@ -168,7 +168,7 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
      * <p>A section without chunks cannot be retrieved and renders as an empty
      * heading in the reader (document 113 had a chunkless section 0 "Page 1").
      * The stored {@code ordinal} stays the original index in
-     * {@link org.example.kb.domain.norm.NormDoc#sections()} so existing citations
+     * {@link io.github.dkruempe.kb.domain.norm.NormDoc#sections()} so existing citations
      * and {@code section_ordinal} links remain valid. A skipped section is not
      * pushed onto the parent stack, so its children attach to the nearest
      * persisted ancestor instead of disappearing.

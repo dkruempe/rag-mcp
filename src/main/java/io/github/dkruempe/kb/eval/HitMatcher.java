@@ -1,11 +1,11 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-import org.example.kb.domain.SearchHit;
+import io.github.dkruempe.kb.domain.SearchHit;
 
 /**
  * Section-level gold matching: a hit counts only if it belongs to an expected

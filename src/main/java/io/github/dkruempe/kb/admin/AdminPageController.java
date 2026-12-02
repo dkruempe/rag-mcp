@@ -1,12 +1,12 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.config.RuntimeStatus;
-import org.example.kb.config.RuntimeStatusService;
-import org.example.kb.domain.SourceSummary;
-import org.example.kb.search.StatsService;
-import org.example.kb.search.StatsService.KbStats;
-import org.example.kb.store.SourceRepository;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.RuntimeStatus;
+import io.github.dkruempe.kb.config.RuntimeStatusService;
+import io.github.dkruempe.kb.domain.SourceSummary;
+import io.github.dkruempe.kb.search.StatsService;
+import io.github.dkruempe.kb.search.StatsService.KbStats;
+import io.github.dkruempe.kb.store.SourceRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;

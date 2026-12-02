@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -21,9 +21,9 @@ import org.apache.lucene.search.BoostQuery;
 import org.apache.lucene.search.PhraseQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermQuery;
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.search.ProductScope;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.search.ProductScope;
 
 /**
  * Builds the BM25 query. Technical identifiers get an exact-match boost; short

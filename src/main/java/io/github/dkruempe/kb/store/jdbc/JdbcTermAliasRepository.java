@@ -1,9 +1,9 @@
-package org.example.kb.store.jdbc;
+package io.github.dkruempe.kb.store.jdbc;
 
 import java.util.List;
 
-import org.example.kb.domain.TermAlias;
-import org.example.kb.store.TermAliasRepository;
+import io.github.dkruempe.kb.domain.TermAlias;
+import io.github.dkruempe.kb.store.TermAliasRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 

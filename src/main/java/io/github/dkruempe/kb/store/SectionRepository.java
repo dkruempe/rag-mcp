@@ -1,8 +1,8 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
 import java.util.List;
 
-import org.example.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.domain.SectionRecord;
 
 public interface SectionRepository {
 

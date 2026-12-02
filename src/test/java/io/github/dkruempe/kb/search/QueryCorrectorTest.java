@@ -1,11 +1,11 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.index.TermVocabulary;
+import io.github.dkruempe.kb.index.TermVocabulary;
 import org.junit.jupiter.api.Test;
 
 class QueryCorrectorTest {

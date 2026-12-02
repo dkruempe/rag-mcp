@@ -1,4 +1,4 @@
-package org.example.kb.embed;
+package io.github.dkruempe.kb.embed;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,10 +12,10 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
-import org.example.kb.config.OnnxSelfTestState;
-import org.example.kb.domain.IndexedChunk;
-import org.example.kb.store.EmbeddingRepository;
-import org.example.kb.util.Hashes;
+import io.github.dkruempe.kb.config.OnnxSelfTestState;
+import io.github.dkruempe.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.store.EmbeddingRepository;
+import io.github.dkruempe.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
 class EmbeddingServiceTest {

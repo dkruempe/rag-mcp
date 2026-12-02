@@ -1,4 +1,4 @@
-package org.example.kb.embed;
+package io.github.dkruempe.kb.embed;
 
 import java.util.List;
 

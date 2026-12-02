@@ -1,7 +1,7 @@
-package org.example.kb.eval;
+package io.github.dkruempe.kb.eval;
 
-import org.example.kb.search.Answerability;
-import org.example.kb.search.AnswerabilityFeatures;
+import io.github.dkruempe.kb.search.Answerability;
+import io.github.dkruempe.kb.search.AnswerabilityFeatures;
 
 /**
  * One labelled row for answerability calibration: a gold question whose

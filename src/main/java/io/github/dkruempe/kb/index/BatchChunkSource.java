@@ -1,9 +1,9 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.io.IOException;
 import java.util.List;
 
-import org.example.kb.domain.IndexedChunk;
+import io.github.dkruempe.kb.domain.IndexedChunk;
 
 /**
  * Pull-based source for a full index rebuild. The index never depends on JDBC

@@ -1,4 +1,4 @@
-package org.example.kb.ops;
+package io.github.dkruempe.kb.ops;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,10 +16,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.SearchRequest;
-import org.example.kb.embed.EmbeddingService;
-import org.example.kb.search.SearchService;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.embed.EmbeddingService;
+import io.github.dkruempe.kb.search.SearchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -67,11 +67,11 @@ public class LoadTestRunner {
 
     private final SearchService searchService;
     private final EmbeddingService embeddings;
-    private final org.example.kb.search.QueryExpander expander;
+    private final io.github.dkruempe.kb.search.QueryExpander expander;
     private final KbProperties properties;
 
     public LoadTestRunner(SearchService searchService, EmbeddingService embeddings,
-            org.example.kb.search.QueryExpander expander, KbProperties properties) {
+            io.github.dkruempe.kb.search.QueryExpander expander, KbProperties properties) {
         this.searchService = searchService;
         this.embeddings = embeddings;
         this.expander = expander;

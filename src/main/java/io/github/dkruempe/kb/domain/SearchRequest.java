@@ -1,4 +1,4 @@
-package org.example.kb.domain;
+package io.github.dkruempe.kb.domain;
 
 import java.text.Normalizer;
 import java.util.Locale;

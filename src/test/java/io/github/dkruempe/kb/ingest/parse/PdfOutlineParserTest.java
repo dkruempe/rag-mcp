@@ -1,4 +1,4 @@
-package org.example.kb.ingest.parse;
+package io.github.dkruempe.kb.ingest.parse;
 
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
@@ -16,15 +16,15 @@ import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNa
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
-import org.example.kb.config.KbProperties;
-import org.example.kb.domain.norm.NormBlock;
-import org.example.kb.domain.norm.NormDoc;
-import org.example.kb.domain.norm.NormSection;
-import org.example.kb.ingest.IngestCandidate;
-import org.example.kb.ingest.RawDocument;
-import org.example.kb.ingest.SourceConfig;
-import org.example.kb.ingest.chunk.HeadingPaths;
-import org.example.kb.ingest.chunk.StructureAwareChunker;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.domain.norm.NormBlock;
+import io.github.dkruempe.kb.domain.norm.NormDoc;
+import io.github.dkruempe.kb.domain.norm.NormSection;
+import io.github.dkruempe.kb.ingest.IngestCandidate;
+import io.github.dkruempe.kb.ingest.RawDocument;
+import io.github.dkruempe.kb.ingest.SourceConfig;
+import io.github.dkruempe.kb.ingest.chunk.HeadingPaths;
+import io.github.dkruempe.kb.ingest.chunk.StructureAwareChunker;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -193,13 +193,13 @@ class PdfOutlineParserTest {
         });
 
         NormDoc doc = parse(pdf);
-        List<org.example.kb.ingest.ChunkDraft> chunks =
+        List<io.github.dkruempe.kb.ingest.ChunkDraft> chunks =
                 new StructureAwareChunker(new KbProperties()).chunk(doc);
 
         // The empty level-2 ancestor keeps the stack but never emits a chunk.
-        assertThat(chunks).extracting(org.example.kb.ingest.ChunkDraft::sectionOrdinal)
+        assertThat(chunks).extracting(io.github.dkruempe.kb.ingest.ChunkDraft::sectionOrdinal)
                 .containsExactly(0, 2);
-        assertThat(chunks).extracting(org.example.kb.ingest.ChunkDraft::headingPath)
+        assertThat(chunks).extracting(io.github.dkruempe.kb.ingest.ChunkDraft::headingPath)
                 .containsExactly("Manual > Chapter", "Manual > Chapter > Deep");
     }
 

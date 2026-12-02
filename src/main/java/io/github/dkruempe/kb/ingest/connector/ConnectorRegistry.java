@@ -1,10 +1,10 @@
-package org.example.kb.ingest.connector;
+package io.github.dkruempe.kb.ingest.connector;
 
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-import org.example.kb.domain.SourceKind;
+import io.github.dkruempe.kb.domain.SourceKind;
 import org.springframework.stereotype.Component;
 
 @Component

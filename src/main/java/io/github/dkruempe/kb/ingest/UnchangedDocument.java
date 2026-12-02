@@ -1,6 +1,6 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
-import org.example.kb.domain.DocumentRecord;
+import io.github.dkruempe.kb.domain.DocumentRecord;
 
 public record UnchangedDocument(DocumentRecord document) implements IngestOutcome {
 }

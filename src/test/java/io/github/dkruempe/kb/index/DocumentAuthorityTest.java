@@ -1,8 +1,8 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.example.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.KbProperties;
 import org.junit.jupiter.api.Test;
 
 class DocumentAuthorityTest {

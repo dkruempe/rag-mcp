@@ -1,4 +1,4 @@
-package org.example.kb.ingest.chunk;
+package io.github.dkruempe.kb.ingest.chunk;
 
 /**
  * Cheap, deterministic token estimate for chunk sizing.

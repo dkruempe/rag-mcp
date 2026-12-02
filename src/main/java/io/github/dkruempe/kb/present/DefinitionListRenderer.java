@@ -1,4 +1,4 @@
-package org.example.kb.present;
+package io.github.dkruempe.kb.present;
 
 import java.util.ArrayList;
 import java.util.List;

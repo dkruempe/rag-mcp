@@ -1,4 +1,4 @@
-package org.example.kb.web;
+package io.github.dkruempe.kb.web;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.domain.DocumentAsset;
+import io.github.dkruempe.kb.domain.DocumentAsset;
 
 /** Shared diagram matching and HTML for the reader and search results. */
 final class DiagramPresentation {

@@ -1,4 +1,4 @@
-package org.example.kb.store;
+package io.github.dkruempe.kb.store;
 
 import java.util.Optional;
 

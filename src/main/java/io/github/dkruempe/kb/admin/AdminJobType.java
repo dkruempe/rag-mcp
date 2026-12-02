@@ -1,4 +1,4 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 /** All operations the web admin may start. */
 public enum AdminJobType {

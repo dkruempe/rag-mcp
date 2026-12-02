@@ -1,4 +1,4 @@
-package org.example.kb.search;
+package io.github.dkruempe.kb.search;
 
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.example.kb.index.TermVocabulary;
+import io.github.dkruempe.kb.index.TermVocabulary;
 
 /**
  * One spelling-correction attempt for a query that found nothing. Tokens that

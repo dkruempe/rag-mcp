@@ -1,7 +1,7 @@
-package org.example.kb.progress;
+package io.github.dkruempe.kb.progress;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.example.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.KbProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -1,4 +1,4 @@
-package org.example.kb.onboarding;
+package io.github.dkruempe.kb.onboarding;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

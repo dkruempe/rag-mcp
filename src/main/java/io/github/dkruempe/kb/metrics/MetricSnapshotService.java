@@ -1,11 +1,11 @@
-package org.example.kb.metrics;
+package io.github.dkruempe.kb.metrics;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
-import org.example.kb.store.MetricSnapshot;
-import org.example.kb.store.MetricSnapshotRepository;
+import io.github.dkruempe.kb.store.MetricSnapshot;
+import io.github.dkruempe.kb.store.MetricSnapshotRepository;
 import org.springframework.stereotype.Service;
 
 /**

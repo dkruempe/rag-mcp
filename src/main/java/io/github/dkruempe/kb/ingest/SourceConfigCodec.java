@@ -1,4 +1,4 @@
-package org.example.kb.ingest;
+package io.github.dkruempe.kb.ingest;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

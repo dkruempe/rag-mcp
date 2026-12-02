@@ -1,4 +1,4 @@
-package org.example.kb.admin;
+package io.github.dkruempe.kb.admin;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,10 +24,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import org.example.kb.config.DatabaseBootstrap;
-import org.example.kb.config.KbProperties;
-import org.example.kb.config.KbRuntime;
-import org.example.kb.ops.SnapshotService;
+import io.github.dkruempe.kb.config.DatabaseBootstrap;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.KbRuntime;
+import io.github.dkruempe.kb.ops.SnapshotService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;

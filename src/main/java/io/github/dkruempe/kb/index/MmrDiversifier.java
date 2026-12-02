@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchRequest;
 
 /**
  * Greedy Maximal Marginal Relevance (MMR) over the fused candidate list.

@@ -1,4 +1,4 @@
-package org.example.kb.index;
+package io.github.dkruempe.kb.index;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,7 +12,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.example.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.domain.SearchRequest;
 import org.junit.jupiter.api.Test;
 
 class MmrDiversifierTest {
