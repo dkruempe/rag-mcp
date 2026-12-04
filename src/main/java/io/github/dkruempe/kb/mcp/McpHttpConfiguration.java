@@ -2,7 +2,9 @@ package io.github.dkruempe.kb.mcp;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 
+import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.ops.KbMetrics;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -88,7 +90,7 @@ public class McpHttpConfiguration {
     public McpSyncServer mcpServer(HttpServletStreamableServerTransportProvider provider,
             KbToolCatalog tools, KbProperties properties) {
         return McpServer.sync(provider)
-                .serverInfo("kb", "0.1.0")
+                .serverInfo("kb", Objects.requireNonNullElse(BuildInfo.version(), "dev"))
                 .instructions(KbToolCatalog.instructions())
                 .requestTimeout(Duration.ofSeconds(properties.getMcp().getRequestTimeoutSeconds()))
                 .tools(tools.toolSpecifications())

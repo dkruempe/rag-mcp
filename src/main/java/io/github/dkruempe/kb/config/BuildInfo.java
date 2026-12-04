@@ -64,6 +64,21 @@ public final class BuildInfo {
         return value == null || value.isBlank() ? "unknown" : value;
     }
 
+    /**
+     * Application version: the Jar manifest, then Maven's packaged
+     * {@code pom.properties}. Null in unbundled test/IDE runs, so callers keep
+     * their own fallback.
+     */
+    public static String version() {
+        Package pkg = BuildInfo.class.getPackage();
+        String manifest = pkg == null ? null : pkg.getImplementationVersion();
+        if (manifest != null && !manifest.isBlank()) {
+            return manifest.strip();
+        }
+        return resourceProperty(
+                "/META-INF/maven/io.github.dkruempe/kb/pom.properties", "version");
+    }
+
     public static String branch() {
         String value = first(env("KB_BUILD_BRANCH"), GIT.getProperty("git.branch"));
         if (value == null || value.isBlank()
@@ -113,6 +128,20 @@ public final class BuildInfo {
                 return null;
             }
             return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static String resourceProperty(String resource, String key) {
+        try (InputStream stream = BuildInfo.class.getResourceAsStream(resource)) {
+            if (stream == null) {
+                return null;
+            }
+            Properties properties = new Properties();
+            properties.load(stream);
+            String value = properties.getProperty(key);
+            return value == null || value.isBlank() ? null : value.strip();
         } catch (IOException e) {
             return null;
         }

@@ -15,4 +15,13 @@ class BuildInfoTest {
         assertThat(BuildInfo.asMap())
                 .containsKeys("build_sha", "build_dirty", "build_time", "build_branch");
     }
+
+    @Test
+    void exposesTheVersionOfThePackagedBuildOrNothing() {
+        // Outside a packaged build (plain target/classes) there is no version;
+        // MCP, eval and snapshot code pass their own fallback.
+        assertThat(BuildInfo.version()).satisfiesAnyOf(
+                version -> assertThat(version).isNull(),
+                version -> assertThat(version).isNotBlank().doesNotContain(" "));
+    }
 }

@@ -1,7 +1,9 @@
 package io.github.dkruempe.kb.mcp;
 
 import java.time.Duration;
+import java.util.Objects;
 
+import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.config.KbRuntime;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnNotWebApplication;
@@ -24,7 +26,7 @@ public class McpStdioConfiguration {
         StdioServerTransportProvider transport = new StdioServerTransportProvider(
                 McpJsonDefaults.getMapper(), System.in, KbRuntime.stdioOut());
         return McpServer.sync(transport)
-                .serverInfo("kb", "0.1.0")
+                .serverInfo("kb", Objects.requireNonNullElse(BuildInfo.version(), "dev"))
                 .instructions(KbToolCatalog.instructions())
                 .requestTimeout(Duration.ofSeconds(properties.getMcp().getRequestTimeoutSeconds()))
                 .tools(tools.toolSpecifications())

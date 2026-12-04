@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
+import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.DatabaseBootstrap;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.domain.ChunkKind;
@@ -524,16 +525,11 @@ public class EvalRunner {
     }
 
     /**
-     * Version from the manifest, falling back to Maven's packaged
-     * {@code pom.properties}; null in unbundled IDE/test runs.
+     * Version from the single build source, see {@link BuildInfo#version()};
+     * null when the eval runs outside a packaged build.
      */
     static String appVersion() {
-        Package pkg = EvalRunner.class.getPackage();
-        String version = pkg == null ? null : pkg.getImplementationVersion();
-        if (version != null && !version.isBlank()) {
-            return version;
-        }
-        return classpathProperty("/META-INF/maven/io.github.dkruempe/kb/pom.properties", "version");
+        return BuildInfo.version();
     }
 
     /**

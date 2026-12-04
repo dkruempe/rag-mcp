@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import io.github.dkruempe.kb.KbApplication;
+import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.DatabaseBootstrap;
 import io.github.dkruempe.kb.config.DatabaseProduct;
 import io.github.dkruempe.kb.config.KbProperties;
@@ -133,9 +133,7 @@ public class SnapshotService {
     }
 
     private static String appVersion() {
-        return Optional.ofNullable(KbApplication.class.getPackage())
-                .map(Package::getImplementationVersion)
-                .orElse("dev");
+        return Optional.ofNullable(BuildInfo.version()).orElse("dev");
     }
 
     private static void zip(Path root, Path target) throws IOException {
