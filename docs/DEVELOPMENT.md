@@ -28,6 +28,31 @@ java -jar target/kb.jar --kb.mode=init --kb.home=/tmp/kb-dev
 java -jar target/kb.jar --kb.home=/tmp/kb-dev --spring.config.additional-location=file:/tmp/kb-dev/application.yml
 ```
 
+### Framework versions
+
+Spring Boot 4.2 brings three breaking changes that show up in almost every change:
+
+- **Spring Batch 6** moved its types. `Job`, `JobInstance` and `JobExecution` live in
+  `org.springframework.batch.core.job`, parameters in `...core.job.parameters`, listeners
+  in `...core.listener`, `Step`/`StepExecution` in `...core.step`, `JobExplorer` in
+  `...core.repository.explore`, and item/repeat support in
+  `org.springframework.batch.infrastructure.*`. `JobExecution` is constructed as
+  `(long, JobInstance, JobParameters)` and `getId()` is a primitive `long`.
+- **Jackson 3** is the default: `tools.jackson.databind.*` and
+  `tools.jackson.dataformat.yaml.*`. Mappers are configured through
+  `JsonMapper.builder()` / `YAMLMapper.builder()`; `JacksonException` is unchecked, so a
+  `catch (IOException)` around parsing no longer compiles. The
+  `com.fasterxml.jackson.annotation.*` annotations are unchanged.
+- **Test auto-configuration is split per technology.** The MockMvc annotations live in
+  `org.springframework.boot.webmvc.test.autoconfigure` and require the
+  `spring-boot-starter-webmvc-test` test dependency; `spring-boot-starter-test` no longer
+  brings them.
+
+`spring.batch.jdbc.initialize-schema` no longer exists; `DatabaseBootstrap` creates the
+Batch metadata schema from the classpath DDL. Spring Security 7 redirects with relative
+locations and does not rotate the session id for the admin chain, so
+`AdminLoginSuccessHandler` calls `request.changeSessionId()` explicitly.
+
 ## Testing H2 locally
 
 Derby stays the default. H2 runs through the same application but needs a fresh home:

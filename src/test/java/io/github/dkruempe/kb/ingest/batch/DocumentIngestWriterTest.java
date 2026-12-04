@@ -27,7 +27,7 @@ import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.SectionRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.batch.item.Chunk;
+import org.springframework.batch.infrastructure.item.Chunk;
 
 class DocumentIngestWriterTest {
 

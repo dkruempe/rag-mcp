@@ -3,8 +3,8 @@ package io.github.dkruempe.kb.ops;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.listener.JobExecutionListener;
 
 /**
  * Records the total duration of an ingest job once, independent of whether it was

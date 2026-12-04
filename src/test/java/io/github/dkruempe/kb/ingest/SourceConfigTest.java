@@ -9,7 +9,7 @@ import io.github.dkruempe.kb.ingest.connector.ConnectorException;
 import io.github.dkruempe.kb.ingest.connector.SourceGlobs;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 class SourceConfigTest {
 

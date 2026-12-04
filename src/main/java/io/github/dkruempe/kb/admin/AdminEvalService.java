@@ -1,7 +1,8 @@
 package io.github.dkruempe.kb.admin;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.github.dkruempe.kb.config.KbProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
@@ -86,7 +87,7 @@ public class AdminEvalService {
                             node.path("recallAtK").asDouble(0),
                             node.path("mrrAtK").asDouble(0),
                             node.path("p95LatencyMs").asLong(0)));
-                } catch (IOException ignored) {
+                } catch (JacksonException ignored) {
                     // Ignore a half-written report.
                 }
             }

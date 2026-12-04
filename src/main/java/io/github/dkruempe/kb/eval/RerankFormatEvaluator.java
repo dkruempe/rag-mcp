@@ -25,8 +25,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Offline comparison of cross-encoder input formats on one product family.
@@ -86,7 +87,7 @@ public class RerankFormatEvaluator {
         RerankFormatReport report = run(evalFile);
         Path outputDir = outputDir();
         Files.createDirectories(outputDir);
-        ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+        ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
         mapper.writeValue(outputDir.resolve("rerank-formats.json").toFile(), report);
         Files.writeString(outputDir.resolve("rerank-formats.md"), report.renderMarkdown());
         log.info("Rerank format report written to {}", outputDir.resolve("rerank-formats.md"));

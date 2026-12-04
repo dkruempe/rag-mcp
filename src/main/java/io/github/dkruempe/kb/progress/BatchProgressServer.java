@@ -1,6 +1,6 @@
 package io.github.dkruempe.kb.progress;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.dkruempe.kb.config.KbProperties;
@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tiny read-only HTTP server for CLI batch and rebuild modes.
@@ -30,7 +31,7 @@ public class BatchProgressServer {
 
     private final IngestProgressTracker tracker;
     private final KbProperties properties;
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
 
     private HttpServer server;
     private ExecutorService executor;

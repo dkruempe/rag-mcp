@@ -1,7 +1,7 @@
 package io.github.dkruempe.kb.ingest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,7 +20,7 @@ public class SourceConfigCodec {
         try {
             SourceConfig config = objectMapper.readValue(json, SourceConfig.class);
             return config == null ? SourceConfig.defaults() : config;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Invalid source.config_json: " + e.getOriginalMessage(), e);
         }
     }

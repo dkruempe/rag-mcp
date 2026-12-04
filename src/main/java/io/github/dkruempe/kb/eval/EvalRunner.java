@@ -41,8 +41,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Runs the gold question set against the live index: resolves each expected
@@ -99,7 +100,7 @@ public class EvalRunner {
         Path json = outputDir.resolve("eval-report.json");
         Path markdown = outputDir.resolve("eval-report.md");
 
-        ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+        ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
         mapper.writeValue(json.toFile(), report);
         Files.writeString(markdown, report.renderMarkdown());
 
@@ -654,7 +655,7 @@ public class EvalRunner {
         root.put("rules", report.rules());
         try {
             java.nio.file.Files.createDirectories(outputDir());
-            ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+            ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
             mapper.writeValue(outputDir().resolve("answerability.json").toFile(), root);
         } catch (IOException e) {
             log.warn("Could not write answerability report: {}", e.getMessage());

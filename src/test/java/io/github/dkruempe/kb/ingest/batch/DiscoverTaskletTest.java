@@ -30,11 +30,13 @@ import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.SectionRepository;
 import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.scope.context.StepContext;
-import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 
 class DiscoverTaskletTest {
 
@@ -44,7 +46,7 @@ class DiscoverTaskletTest {
     private final ChunkRepository chunks = mock(ChunkRepository.class);
     private final SectionRepository sections = mock(SectionRepository.class);
     private final SourceConnector connector = mock(SourceConnector.class);
-    private final StepExecution stepExecution = new StepExecution("discoverStep", new JobExecution(1L));
+    private final StepExecution stepExecution = new StepExecution("discoverStep", new JobExecution(1L, new JobInstance(1L, "ingestJob"), new JobParameters()));
     private final ChunkContext chunkContext = chunkContext(stepExecution);
 
     private final SourceRecord source = new SourceRecord(1L, SourceKind.CONFLUENCE, "confluence",

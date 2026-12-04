@@ -1,9 +1,9 @@
 package io.github.dkruempe.kb.admin;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.github.dkruempe.kb.domain.SourceKind;
 import io.github.dkruempe.kb.domain.SourceRecord;
 import io.github.dkruempe.kb.ingest.SourceConfig;
@@ -168,7 +168,7 @@ public class AdminSourceService {
                     throw new IllegalArgumentException("configJson must be a JSON object");
                 }
                 node = (ObjectNode) parsed;
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new IllegalArgumentException(
                         "Invalid config JSON: " + e.getOriginalMessage(), e);
             }
@@ -179,7 +179,7 @@ public class AdminSourceService {
         node.put("recursive", form.recursive());
         try {
             return mapper.writeValueAsString(node);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Cannot write config JSON", e);
         }
     }

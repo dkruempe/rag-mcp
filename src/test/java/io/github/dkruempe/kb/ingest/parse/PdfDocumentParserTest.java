@@ -82,7 +82,7 @@ class PdfDocumentParserTest {
     @Test
     void candidateMetadataOverridesSourceConfig() throws IOException {
         byte[] pdf = pdfWithTitle(null, List.of(bodyLines("gamma")));
-        SourceConfig config = new io.github.dkruempe.kb.ingest.SourceConfigCodec(new com.fasterxml.jackson.databind.ObjectMapper())
+        SourceConfig config = new io.github.dkruempe.kb.ingest.SourceConfigCodec(new tools.jackson.databind.ObjectMapper())
                 .parse("{\"product\":\"zos\",\"version\":\"3.1\",\"lang\":\"en\"}");
 
         NormDoc doc = parser.parse(

@@ -6,8 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.github.dkruempe.kb.config.RuntimeStatus;
 import io.github.dkruempe.kb.config.RuntimeStatusService;
 import io.github.dkruempe.kb.domain.SourceSummary;
@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Snapshot for the two read-only overview pages. A status/dashboard request
@@ -78,7 +79,7 @@ public class StatusSnapshotService {
     private final long ttlMillis;
     private final long maxPersistedAgeMillis;
     private final long staleAfterMillis;
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
 
     private volatile Snapshot cached;
 

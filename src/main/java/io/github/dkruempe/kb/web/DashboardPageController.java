@@ -9,9 +9,9 @@ import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.progress.IngestProgressTracker;
 import io.github.dkruempe.kb.progress.IngestProgressTracker.Snapshot;
 import io.github.dkruempe.kb.web.DashboardPageRenderer.JobRun;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobInstance;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -100,7 +100,7 @@ public class DashboardPageController {
     }
 
     private static long executionId(JobExecution execution) {
-        return execution.getId() == null ? 0L : execution.getId();
+        return execution.getId();
     }
 
     private static JobRun toJobRun(JobExecution execution) {

@@ -6,8 +6,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 class EvalReportTest {
 
@@ -18,7 +20,7 @@ class EvalReportTest {
 
     @Test
     void serializesFingerprintAsAdditiveJson() throws Exception {
-        ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+        ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
         String json = mapper.writeValueAsString(report(CORPUS));
 
@@ -88,7 +90,10 @@ class EvalReportTest {
                 }
                 """;
 
-        EvalReport report = new ObjectMapper().readValue(legacy, EvalReport.class);
+        EvalReport report = JsonMapper.builder()
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .build()
+                .readValue(legacy, EvalReport.class);
 
         assertThat(report.mrrAtK()).isEqualTo(1.0);
         assertThat(report.corpus()).isNull();

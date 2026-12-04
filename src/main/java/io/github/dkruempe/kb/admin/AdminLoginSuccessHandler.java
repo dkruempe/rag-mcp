@@ -21,6 +21,12 @@ public class AdminLoginSuccessHandler implements AuthenticationSuccessHandler {
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
             Authentication authentication) throws IOException, ServletException {
         limiter.recordSuccess(request.getRemoteAddr(), authentication.getName());
+        // Spring Security 7 no longer rotates the session id for this chain,
+        // so do it explicitly before the operator continues. Session attributes
+        // (including the security context) survive changeSessionId().
+        if (request.getSession(false) != null) {
+            request.changeSessionId();
+        }
         response.sendRedirect(request.getContextPath() + "/admin");
     }
 }

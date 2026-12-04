@@ -1,6 +1,6 @@
 package io.github.dkruempe.kb.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.github.dkruempe.kb.domain.SourceKind;
 import io.github.dkruempe.kb.domain.SourceRecord;
 import io.github.dkruempe.kb.ingest.SourceConfig;

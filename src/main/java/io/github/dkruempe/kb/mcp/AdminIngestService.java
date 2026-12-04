@@ -12,13 +12,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobInstance;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.JobParametersBuilder;
-import org.springframework.batch.core.StepExecution;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 
@@ -102,7 +102,7 @@ public class AdminIngestService {
                     .addString("fullRescan", Boolean.toString(fullRescan))
                     .toJobParameters();
             JobExecution execution = jobLauncher.run(ingestJob, parameters);
-            if (execution == null || execution.getId() == null) {
+            if (execution == null) {
                 throw new AdminIngestException("Ingest job could not be started; see server logs.");
             }
             long executionId = execution.getId();
@@ -142,10 +142,8 @@ public class AdminIngestService {
             throw new AdminIngestException("Unknown execution id: " + executionId);
         }
         JobParameters parameters = execution.getJobParameters();
-        var supplied = parameters.getParameters();
-        String source = supplied.containsKey("source") ? parameters.getString("source") : "";
-        boolean fullRescan = supplied.containsKey("fullRescan")
-                && Boolean.parseBoolean(parameters.getString("fullRescan"));
+        String source = parameters.getString("source", "");
+        boolean fullRescan = Boolean.parseBoolean(parameters.getString("fullRescan", "false"));
         long readCount = 0L;
         long writeCount = 0L;
         long commitCount = 0L;
@@ -260,8 +258,7 @@ public class AdminIngestService {
         if (candidateTime != null && currentTime != null && !candidateTime.equals(currentTime)) {
             return candidateTime.isAfter(currentTime);
         }
-        return candidate.getId() != null && current.getId() != null
-                && candidate.getId() > current.getId();
+        return candidate.getId() > current.getId();
     }
 
     private static Instant toInstant(java.time.LocalDateTime dateTime) {

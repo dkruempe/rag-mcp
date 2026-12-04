@@ -26,10 +26,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobInstance;
-import org.springframework.batch.core.JobParametersBuilder;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -268,7 +268,7 @@ class DashboardPageControllerTest {
                 "model", true, List.of()));
 
         JobInstance instance = new JobInstance(5L, "ingestJob");
-        JobExecution execution = new JobExecution(77L,
+        JobExecution execution = new JobExecution(77L, instance,
                 new JobParametersBuilder().addLong("run.id", 1L).toJobParameters());
         execution.setStatus(BatchStatus.COMPLETED);
         execution.setStartTime(LocalDateTime.of(2026, 10, 25, 9, 0));

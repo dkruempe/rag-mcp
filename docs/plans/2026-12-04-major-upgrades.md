@@ -71,6 +71,19 @@ kompilierbarem Zwischenstand:
   als Inventar in diesen Plan übernehmen. Erwartet: Batch-Pakete, ggf. Security-DSL,
   Actuator-Info, Test-Annotationen.
 
+**Ergebnis 2026-12-04 (Branch `feat/spring-boot-4`, Parent 4.2.0):** 200 Compile-Fehler,
+verteilt auf vier Ursachen — alle aufgelöst.
+
+| Ursache | Umfang | Auflösung |
+|---|---|---|
+| Spring Batch 6 Paketumzug | 21 Importe, 29 Dateien | Mapping `core.job.*`, `core.job.parameters.*`, `core.listener.*`, `core.step.*`, `core.repository.explore.JobExplorer`, `infrastructure.item.*`, `infrastructure.repeat.*` |
+| `JobExecution`-API | 11 Teststellen + 2 Produktivstellen | Konstruktor `(long, JobInstance, JobParameters)`, `getId()` primitiv, `JobParameters.getString(name, default)` statt `getParameters()` |
+| Jackson 3 | 32 Dateien | `tools.jackson.databind.*`, `tools.jackson.dataformat.yaml.*`, `JsonMapper.builder()`/`YAMLMapper.builder()`, `JacksonException` statt `IOException` beim Parsen |
+| Boot-4-Testmodule, Security, Properties | 5 Testklassen, 2 Stellen | `spring-boot-starter-webmvc-test` + `org.springframework.boot.webmvc.test.autoconfigure.*`, explizite Session-Rotation, `spring.batch.jdbc.initialize-schema` entfernt |
+
+Offen bis zur Abnahme: Eval-Gate gegen die Baseline, Bestands-Schema-Migration und der
+Release (Version/Tag).
+
 ### W2.2 Spring Batch 6
 
 Betroffene Dateien (Ist-Stand: 15 produktive Dateien, 13 Testklassen):
