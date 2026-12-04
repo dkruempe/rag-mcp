@@ -1,0 +1,60 @@
+# The ONNX path is the only place where a native library can crash the JVM
+# (see AGENTS.md, "ONNX rescan safety"). Pull requests skip it because the
+# models are ~250 MB; this workflow covers it once a day with a warm cache.
+name: Nightly ONNX
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kb-nightly
+  cancel-in-progress: true
+
+jobs:
+  onnx:
+    name: onnx
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # Static models; the key only changes when a script switches the file.
+      - name: Cache models
+        uses: actions/cache@v4
+        with:
+          path: data/models
+          key: kb-onnx-models-e5small-quantized-mmarco-quint8-v1
+
+      - name: Download test models
+        run: |
+          scripts/download-test-models.sh
+          scripts/download-reranker.sh
+
+      - name: ONNX tests
+        run: >-
+          mvn -B -ntp
+          -Dtest=OnnxEmbeddingModelTest,OnnxCrossEncoderModelTest
+          -DfailIfNoTests=false
+          test
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-surefire-reports
+          path: target/surefire-reports
+          retention-days: 7
+          if-no-files-found: ignore

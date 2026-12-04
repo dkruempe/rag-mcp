@@ -1546,7 +1546,7 @@ existieren nur als Konzept oder sind in andere Klassen eingebettet.
 Lebende Referenz liegt flach in `docs/`, datierte Arbeit in `docs/plans/`,
 `docs/decisions/` und `docs/archive/`. Maßgeblich ist der Hub
 [docs/README.md](docs/README.md) zusammen mit den Regeln in
-[AGENTS.md](AGENTS.md#dokumentation). Die frühere Tabelle an dieser Stelle war
+[AGENTS.md](AGENTS.md#documentation). Die frühere Tabelle an dieser Stelle war
 dreifach redundant und ist entfernt.
 
 ### Datenverzeichnis

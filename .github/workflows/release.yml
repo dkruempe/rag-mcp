@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kb-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # A tag must describe exactly the version in pom.xml. SNAPSHOT versions
+      # are never released, so the gate fails before anything is published.
+      - name: Check tag against pom version
+        run: |
+          set -euo pipefail
+          version="$(python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          root = ET.parse("pom.xml").getroot()
+          print(root.find("m:version", ns).text)
+          PY
+          )"
+          tag="${GITHUB_REF_NAME#v}"
+          if [[ "$version" == *-SNAPSHOT ]]; then
+            echo "pom.xml is still $version; set a release version before tagging" >&2
+            exit 1
+          fi
+          if [[ "$version" != "$tag" ]]; then
+            echo "tag $GITHUB_REF_NAME does not match pom version $version" >&2
+            exit 1
+          fi
+          echo "releasing $version"
+
+      - name: Test and package
+        run: mvn -B -ntp verify
+
+      - name: Checksum jar
+        run: |
+          set -euo pipefail
+          cd target
+          sha256sum kb.jar > kb.jar.sha256
+          cat kb.jar.sha256
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag \
+            target/kb.jar \
+            target/kb.jar.sha256
