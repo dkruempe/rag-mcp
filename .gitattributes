@@ -1,0 +1,22 @@
+* text=auto eol=lf
+
+# Shell entrypoints must stay executable with LF endings on every checkout.
+*.sh text eol=lf
+Dockerfile text eol=lf
+
+# Hand-edited frontend assets, no generated bundles.
+*.css text
+*.js text
+
+# Binary artifacts are never line-ending converted.
+*.jar binary
+*.onnx binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.zip binary
+*.xz binary
+*.gz binary

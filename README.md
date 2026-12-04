@@ -5,6 +5,10 @@ z/OS, Confluence and internal PDFs/HTMLs. Ingestion and search run locally on a 
 machine; Apache Derby is the default system of record, H2 is optional, Apache Lucene the
 derived search index, and an MCP server delivers evidence with verifiable citations.
 
+[![CI](https://github.com/dkruempe/rag-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/dkruempe/rag-mcp/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://adoptium.net/)
+
 ## What is it for?
 
 - **Questions with evidence:** "How do I lock a table explicitly in Db2?" → section
@@ -61,7 +65,8 @@ The vertical path is in place and measured:
   document activation and preflight.
 - **Operations:** `status`/`doctor`/`probe`, backup/restore, rebuild, log rotation,
   preflight/preview; **Docker** (non-root, `/data` volume, healthcheck) and
-  **GitHub Actions** for build and test (jar artifact) ([docs/DOCKER.md](docs/DOCKER.md)).
+  **GitHub Actions** for docs guards, tests, image build, tagged releases and a nightly
+  ONNX run ([docs/DOCKER.md](docs/DOCKER.md)).
 - **Quality:** IBM 160 after multi-page tables and a full re-ingest recall@10 **0,994** /
   MRR@10 **0,858** (strict 0,975/0,844); Spring 30 1,000/0,897;
   chunking regression set (29 questions) **1,000**/0,881. The earlier
@@ -332,7 +337,7 @@ mvn test
 mvn package
 ```
 
-1645 tests, in-memory Derby and H2 schema/store tests, model smoke tests skip without
+1646 tests, in-memory Derby and H2 schema/store tests, model smoke tests skip without
 model files. Project structure, new connectors/parsers, schema migration, H2 tests and
 Docker/GitHub Actions commands: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -355,13 +360,19 @@ Docker/GitHub Actions commands: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 - H2 is optional and needs a fresh `KB_HOME`; there is no Derby→H2 data migration,
   no H2 credentials (user/password empty) and no H2 restore drill yet.
   `AUTO_SERVER=TRUE` solves only multi-process DB access, not the single Lucene writer.
-- Docker is implemented; the local Docker build could not run because of missing
-  `docker.sock` permissions. Compose configuration and entrypoint syntax were validated.
-  The repository workflow builds and tests but does not push an image.
+- Docker is implemented; the CI `image` job builds the image on every push and pull
+  request and smoke-tests it (runs as UID `10001`, `--kb.mode=init` succeeds). No image is
+  pushed to a registry; `docs/DOCKER.md` describes how to add one.
 - bge-m3 stays deferred (2,5–4× slower, p95 risk > 150 ms); not implemented.
 - The admin UI is implemented but off by default; `jpackage` stays open. The
   read-only website is usable without login, `/admin` and `/api/admin/**` need login
   and CSRF.
+
+## Contributing
+
+Local loop, CI checks and release steps: [CONTRIBUTING.md](CONTRIBUTING.md).
+Security reports go through the private advisory form, see [SECURITY.md](SECURITY.md).
+Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License and text notices
 

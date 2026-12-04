@@ -64,12 +64,16 @@ docker compose down            # the kb-data volume stays
 The build is two-stage (`maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`),
 runs as UID/GID `10001`, uses `/data` and port 8080 with a healthcheck. Compose sets Derby
 as default, `KB_ADMIN_ENABLED=true` and binds the host port to loopback. H2 is optional. One
-container per volume, because Lucene has exactly one writer. The local build could not run
-in this environment because of missing `docker.sock` permissions; the compose configuration
-and the entrypoint syntax were validated. The GitHub Actions workflow in
-`.github/workflows/ci.yml` runs the docs check, `mvn test` and `mvn package -DskipTests`, and
-uploads `target/kb.jar` as an artifact. It builds no image and performs no registry login or
-push. Details: [DOCKER.md](DOCKER.md).
+container per volume, because Lucene has exactly one writer. A local build needs Docker
+socket access; on hosts without it, the `image` job of the CI workflow performs the same
+build. `.github/workflows/ci.yml` runs `docs` (structure, anchors, eval
+fixtures), `build` (`mvn -B -ntp verify`, documented test count, Jar plus SHA-256 as
+artifact), `scripts` (ShellCheck and Actionlint) and `image` (Compose validation, image
+build, container smoke test) on every push, plus `dependency-review` on pull requests.
+Nothing logs in to a registry or pushes an image.
+`.github/workflows/release.yml` publishes a tagged `v*` build, and
+`.github/workflows/nightly.yml` runs the ONNX tests with cached models. Details:
+[DOCKER.md](DOCKER.md).
 
 ## Project structure
 
@@ -232,7 +236,7 @@ the run while a `kb` process is still running on the home. The evaluation stays 
 
 Ranking regressions should show up before the release, not after the next
 corpus update. The gate runs on the host against the real index; CI has
-neither an index nor `data/`, so the GitHub Actions workflow stays at `mvn test`.
+neither an index nor `data/`, so the GitHub Actions workflow stays at `mvn -B -ntp verify`.
 
 ```bash
 # once: store a reviewed measurement as the baseline

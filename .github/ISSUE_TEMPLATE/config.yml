@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/dkruempe/rag-mcp/blob/main/docs/README.md
+    about: Hub for usage, architecture, search, sources and operations.
+  - name: Troubleshooting
+    url: https://github.com/dkruempe/rag-mcp/blob/main/docs/USAGE.md#troubleshooting
+    about: Common startup, ingestion, model and client problems.
+  - name: Security issue
+    url: https://github.com/dkruempe/rag-mcp/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.

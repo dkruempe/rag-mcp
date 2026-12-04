@@ -107,9 +107,20 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
   With `kb.admin.enabled=true` additionally `/admin` with login for ingestion, rebuild,
   backup, eval, sources and preflight.
 - Operations: Docker image (non-root, `/data`, healthcheck), Compose with Derby default, H2 optional,
-  GitHub Actions for test and build.
+  GitHub Actions for docs guards, tests, image build, release and a nightly ONNX run.
 - Quality: baseline and measurements are in [SEARCH.md](SEARCH.md).
 - Tests: current count in `target/surefire-reports`; the number in the README is authoritative.
+
+## Project
+
+Rules for the repository itself live next to it, not in this hub:
+
+| File | Content |
+|---|---|
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Local loop, CI checks, conventions, release steps |
+| [../SECURITY.md](../SECURITY.md) | Reporting, deployment assumptions, in-scope findings |
+| [../CHANGELOG.md](../CHANGELOG.md) | Released and unreleased changes |
+| [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | Behavior in issues and pull requests |
 
 ## Maintaining the documentation
 

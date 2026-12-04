@@ -1,12 +1,31 @@
+# Build output, local runtime data and crash dumps
 target/
 data/
 *.log
+derby.log
+hs_err_pid*
+*.hprof
+
+# A KB_HOME placed at the repository root (instead of ./data)
+logs/
+models/
+backup/
+lucene/
+raw/
+import/
+derby/
+
+# Editor and OS metadata
 .idea/
 *.iml
 .vscode/
 .DS_Store
+
+# Local documents (only the guide is tracked)
 documents/*
 !documents/README.md
+
+# Local environment; .env.example is the tracked template
 .env
 .env.*
 !.env.example

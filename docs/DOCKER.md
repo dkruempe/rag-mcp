@@ -32,10 +32,11 @@ docker image inspect kb:local --format '{{.Size}}'
 The script reads SHA, branch and dirty state from the worktree and passes them as build
 args. The Docker build context contains no `.git`; a bare `docker build .` therefore
 deliberately reports `build_sha=unknown` and `build_dirty=true`, so that
-`scripts/deploy-check.sh` does not accept the build as clean. A dedicated image workflow
-would pass `github.sha`, `github.ref_name` and the build time as build args in the same
-way; the repo workflow `.github/workflows/ci.yml` builds no image and only packages the
-jar.
+`scripts/deploy-check.sh` does not accept the build as clean. The `image` job in
+`.github/workflows/ci.yml` builds the image on every push and pull request with
+`github.sha`, `github.ref_name` and the build time, then smoke-tests it
+(`id -u` must be `10001`, `--kb.mode=init` must succeed). It never logs in to a registry
+and never pushes.
 `docker compose build` reads the values from `KB_BUILD_SHA`, `KB_BUILD_DIRTY`,
 `KB_BUILD_BRANCH` and `KB_BUILD_TIME`; without them the build stays fail-closed.
 
@@ -428,15 +429,18 @@ Lucene has exactly one writer. Therefore:
 The `.kb.lock` in the home prevents a second process; Derby additionally reports `XSDB6`.
 
 <a id="registry-deployment-mit-gitea-actions" name="registry-deployment-mit-gitea-actions"></a>
-## Registry deployment with GitHub Actions
+<a id="registry-deployment" name="registry-deployment"></a>
+## Registry deployment (optional, not configured)
 
-Repo workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It builds and
-tests only — docs check, `mvn -B -ntp test`, `mvn -B -ntp package -DskipTests` and the jar
-artifact. It builds **no** container image and pushes **nothing**. A registry push needs a
-separate workflow with its own configuration and its own credentials; nothing of that kind
-is configured here.
+This repository builds and tests the image but does **not** publish it:
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `mvn -B -ntp verify`, builds
+`kb:ci`, checks that the container runs as UID `10001` and that `--kb.mode=init` succeeds.
+There is no login, no push and no repository variable for a registry.
 
-Registry host and image name belong as `env` in such a deployment workflow:
+If you want a registry of your own, add a separate workflow. Keep the credentials out of
+the repository and out of the workflow file.
+
+Registry host and image name belong as `env` in that deployment workflow:
 
 | Workflow env | Example value | Meaning |
 |---|---|---|
@@ -452,9 +456,8 @@ For login and push that workflow reads two repository variables:
 
 Flow:
 
-1. Push to `main` or a tag: `mvn test` → `mvn package -DskipTests` → Docker build →
-   login → push.
-2. Pull request: test, package and Docker build only, **no** login/push.
+1. Push to `main` or a tag: `mvn -B -ntp verify` → Docker build → login → push.
+2. Pull request: test and image build only, **no** login/push.
 3. Tags in the registry: `latest`, `sha-<7 characters>` and — for a git tag — the tag name
    itself.
 4. Credentials do not live in the repo but in the repository variables `REG_USER` and

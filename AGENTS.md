@@ -14,7 +14,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1645 tests
+mvn -B -ntp test                    # full suite; currently 1646 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -39,6 +39,30 @@ mvn -B -ntp -DskipTests package     # jar only
   `hs_err_pid*.log`.
 - `scripts/check-docs.sh` validates documentation links, front matter and lifecycle
   rules. Run it after touching `docs/`, `README.md`, or `PLAN.md`; CI runs it too.
+- `scripts/check-anchors.sh` resolves every relative `file.md#heading` link against the
+  headings and explicit `<a id=...>` anchors of the target file.
+- `scripts/check-eval-fixtures.sh` compares the `*.yaml` question sets between
+  `src/main/resources/eval` and `src/test/resources/eval`.
+- `scripts/check-test-count.sh` compares the Surefire total with the number in
+  `README.md` and this file; both are authoritative and must be updated together.
+- The version has one source: `pom.xml` reaches the runtime as the Jar manifest and
+  `META-INF/maven/.../pom.properties`, read by `BuildInfo.version()`. Do not hardcode a
+  version string in MCP, eval or snapshot code.
+- `scripts/download-test-models.sh` fetches the e5-small model and tokenizer the ONNX
+  tests need (`data/models`); the nightly workflow caches them.
+
+## CI and repository settings
+
+- `.github/workflows/ci.yml`: `docs` (structure, anchors, eval fixtures), `build`
+  (`mvn -B -ntp verify`, test-count gate, Jar + SHA-256), `scripts` (ShellCheck, Actionlint)
+  and `image` (Compose check, image build, container smoke). `docs` and `build` are the
+  required checks on `main`.
+- `.github/workflows/release.yml` runs on `v*` tags and refuses a tag that does not equal
+  the non-SNAPSHOT `pom.xml` version; it publishes the Jar and its checksum.
+- `.github/workflows/nightly.yml` runs the ONNX tests with cached models; the PDF and
+  model-dependent suites stay out of pull requests.
+- `.gitea/workflows/deploy.yml` belongs to the internal Gitea instance on the `deploy`
+  branch. Never merge `deploy` into `main` and never push `.gitea/` to GitHub.
 
 ## Runtime model and commands
 
@@ -315,9 +339,9 @@ Rules:
 Do not blindly trust prose metrics or old roadmap/status sections:
 
 - `README.md` still reports older IBM metrics; use `docs/SEARCH.md`.
-- The registry deployment described in `docs/DOCKER.md` is a draft for your own workflow:
-  `.github/workflows/ci.yml` builds no image and pushes nothing, so registry variable
-  names are not exercised by CI.
+- The registry deployment described in `docs/DOCKER.md` is an optional extension, not a
+  shipped feature: `.github/workflows/ci.yml` builds and smoke-tests the image but pushes
+  nothing, so the `REG_USER`/`REG_PASS` variable names are a template only.
 - `docs/ARCHITECTURE.md`/`PLAN.md` PENDING-replay descriptions are older than the current
   catch-up code.
 - Everything under `docs/archive/` is historical by definition. Never cite an archived

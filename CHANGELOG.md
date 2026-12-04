@@ -1,0 +1,57 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Community and security files: `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`,
+  issue forms, pull request template, `CODEOWNERS`, `.editorconfig`, `.gitattributes` and
+  `.env.example`.
+- CI guard rails: documentation anchor check, eval-fixture drift check, documented test
+  count check, ShellCheck and Actionlint jobs, and an image build with a container smoke
+  test.
+- `Release` workflow for `v*` tags (Jar + SHA-256 + generated notes) and a nightly ONNX
+  workflow with cached models.
+- Dependabot for Maven, GitHub Actions and Docker, plus a dependency-review job on pull
+  requests.
+- `scripts/check-anchors.sh`, `scripts/check-eval-fixtures.sh`,
+  `scripts/check-test-count.sh`, `scripts/download-test-models.sh`.
+
+### Changed
+
+- CI runs one `mvn -B -ntp verify` instead of `mvn test` plus a second packaging run, and
+  uploads the tested Jar with a checksum.
+- The MCP server info, eval reports and snapshots read the version from the build instead
+  of a hard-coded string.
+- `docs/DOCKER.md` describes the registry deployment as an optional extension instead of
+  implying an existing push workflow.
+
+### Fixed
+
+- Stale `AGENTS.md#dokumentation` anchor in `PLAN.md` left over from the documentation
+  translation.
+
+## [0.1.0] - pending tag
+
+First public release of `kb`, a local knowledge base with verifiable citations for LLM
+clients.
+
+- Ingestion via Spring Batch from Git, HTML/PDF directories, Confluence, IBM Docs, IBM PDF
+  manuals and sitemaps, with SHA-256/ETag idempotency, deletion detection and an ingest
+  digest.
+- Derby as the default system of record (schema 8), optional H2, Apache Lucene as the
+  derived index.
+- Search modes `keyword`, `vector`, `hybrid` and `deep`, RRF fusion, heading rerank, MMR,
+  product filters and a measured answerability gate.
+- MCP server with `kb_search`, `kb_get_document`, `kb_list_documents`, `kb_list_sources`,
+  `kb_stats`, `kb_health` and the guarded `kb_ingest`.
+- Read-only web UI with dashboard, search, document reader, page-wise PDF viewer, source
+  viewer with line numbers and an optional admin console.
+- PDF layout extraction (two-column, tables, COBOL syntax blocks, vector diagrams) and
+  pre-rendered chunk presentation.
+- Docker image (non-root, `/data` volume, healthcheck) and Compose setup.
+- Apache-2.0 license; IBM texts remain local and are not redistributed.

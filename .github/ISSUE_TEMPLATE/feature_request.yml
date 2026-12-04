@@ -1,0 +1,58 @@
+name: Feature request
+description: Suggest a capability or an improvement
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check `docs/README.md` and `docs/plans/README.md` first — some ideas are already
+        planned, measured or deliberately out of scope (see "Known limits" in the README).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do that does not work today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should change? Configuration keys, MCP tool, UI, ingestion path?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds
+      description: What did you try instead? Existing flags, other modes, scripts?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Ingestion / connectors
+        - Parsing / chunking
+        - Search / ranking
+        - MCP
+        - Web UI
+        - Operations / Docker
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This is not a request to ingest copyrighted material into the repository.
+          required: true

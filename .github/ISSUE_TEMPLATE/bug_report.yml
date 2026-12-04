@@ -1,0 +1,70 @@
+name: Bug report
+description: Something does not behave as documented
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: run `scripts/check-docs.sh` if the problem is documentation, and
+        check the troubleshooting section in `docs/USAGE.md`. Business questions belong in
+        the documentation, not in an issue.
+
+        Do **not** paste credentials, tokens, admin passwords, database files or
+        copyrighted IBM manual pages.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happens
+      description: One or two sentences, then the concrete command or URL.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, flags and query text. Reduce to the smallest case.
+      placeholder: |
+        1. KB_HOME=./data java -jar target/kb.jar --kb.mode=batch --kb.source=...
+        2. kb_search with query "..."
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: |
+        `java -version`, OS, mode (`serve`, `batch`, ...), database (Derby/H2), Jar version
+        and commit from `/actuator/info` or `--kb.mode=status`, and whether models are
+        installed.
+      placeholder: |
+        Java: Temurin 21.0.x
+        OS: Ubuntu 24.04
+        Mode: serve
+        DB: Derby
+        Build: 0.1.0, commit abc1234 (dirty: false)
+        Embedding model: present
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Output of `--kb.mode=doctor` or `kb_health`, plus the relevant lines from
+        `$KB_HOME/logs/kb.log`. Redact host names, paths and tokens if needed.
+      render: text
+    validations:
+      required: false
