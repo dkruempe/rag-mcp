@@ -73,7 +73,7 @@ kompilierbarem Zwischenstand:
 
 ### W2.2 Spring Batch 6
 
-Betroffene Dateien (Ist-Stand, 15 produktive + 10 Testklassen):
+Betroffene Dateien (Ist-Stand: 15 produktive Dateien, 13 Testklassen):
 
 - `ingest/batch/{IngestJobConfiguration,DiscoverTasklet,DocumentIngestProcessor,DocumentIngestWriter,PendingDocumentReader,IngestDigestListener,IngestSkipListener}`
 - `admin/AdminJobService`, `mcp/AdminIngestConfiguration`, `mcp/AdminIngestService`
