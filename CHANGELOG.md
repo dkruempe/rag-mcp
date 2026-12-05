@@ -43,6 +43,10 @@ All notable changes to this project are documented here. The format follows
 
 - Stale `AGENTS.md#dokumentation` anchor in `PLAN.md` left over from the documentation
   translation.
+- The read-only pages no longer echo internal exception text; search, statistics and job
+  history show a stable hint and the details go to `KB_HOME/logs/kb.log`.
+- The camelCase pattern used by the answerability gate uses possessive quantifiers, so a
+  crafted query cannot make it backtrack (CodeQL `java/redos`).
 
 ## [0.1.0] - pending tag
 

@@ -12,6 +12,8 @@ import io.github.dkruempe.kb.web.DashboardPageRenderer.JobRun;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.repository.explore.JobExplorer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -25,6 +27,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
  */
 @Controller
 public class DashboardPageController {
+
+    private static final Logger log = LoggerFactory.getLogger(DashboardPageController.class);
 
     static final String JOB_NAME = "ingestJob";
     static final int RECENT_JOBS = 5;
@@ -58,7 +62,9 @@ public class DashboardPageController {
                 jobs = recentJobs(explorer);
             }
         } catch (RuntimeException e) {
-            jobsError = message(e);
+            // Do not echo internal exception text into the public read-only page.
+            log.warn("Reading job history for the dashboard failed", e);
+            jobsError = "see KB_HOME/logs/kb.log for details";
         }
         Snapshot progressSnapshot;
         try {
@@ -120,7 +126,4 @@ public class DashboardPageController {
         return new JobRun(execution.getId(), status, startedAt, endedAt, duration, exitCode);
     }
 
-    private static String message(Exception e) {
-        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-    }
 }

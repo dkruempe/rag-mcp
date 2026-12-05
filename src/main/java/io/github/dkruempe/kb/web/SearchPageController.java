@@ -15,6 +15,8 @@ import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import io.github.dkruempe.kb.search.SearchFilterOptions;
 import io.github.dkruempe.kb.search.SearchFilterService;
 import io.github.dkruempe.kb.search.SearchService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
  */
 @Controller
 public class SearchPageController {
+
+    private static final Logger log = LoggerFactory.getLogger(SearchPageController.class);
 
     static final int DEFAULT_TOP_K = 8;
     static final int MAX_TOP_K = 20;
@@ -84,7 +88,9 @@ public class SearchPageController {
             result = searchService.search(new SearchRequest(query, requestedTopK, requestedMode,
                     requestedProduct, requestedLang, requestedLicense, DEFAULT_SNIPPET_TOKENS));
         } catch (RuntimeException e) {
-            error = message(e);
+            // Do not echo internal exception text into the public read-only page.
+            log.warn("Search page request failed", e);
+            error = "Search failed. See KB_HOME/logs/kb.log for details.";
         }
         return SearchPageRenderer.render(query, requestedMode, requestedProduct, requestedLang,
                 requestedLicense, requestedTopK, options, result, error, presentations(result),
@@ -182,8 +188,4 @@ public class SearchPageController {
         return stripped.isEmpty() ? null : stripped;
     }
 
-    private static String message(Exception e) {
-        String message = e.getMessage();
-        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
-    }
 }

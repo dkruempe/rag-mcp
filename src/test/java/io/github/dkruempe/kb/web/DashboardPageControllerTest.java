@@ -239,8 +239,8 @@ class DashboardPageControllerTest {
 
         assertThat(html).contains(
                 "Job history unavailable: JobExplorer is not available in this context.");
-        assertThat(html).contains("Stats unavailable: stats offline.");
-        assertThat(html).contains("Source list unavailable: stats offline.");
+        assertThat(html).contains("Stats unavailable: see KB_HOME/logs/kb.log for details.");
+        assertThat(html).contains("Source list unavailable: see KB_HOME/logs/kb.log for details.");
     }
 
     @Test
@@ -257,7 +257,8 @@ class DashboardPageControllerTest {
                 .andReturn();
         String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(html).contains("Job history unavailable: batch tables missing.");
+        assertThat(html)
+                .contains("Job history unavailable: see KB_HOME/logs/kb.log for details.");
     }
 
     @Test
@@ -308,7 +309,7 @@ class DashboardPageControllerTest {
         assertThat(html).contains("<span class=\"badge badge-danger\">DOWN</span>");
         assertThat(html).contains("&lt;script&gt;alert(&#39;reason&#39;)&lt;/script&gt;");
         assertThat(html).contains("&lt;img src=x onerror=alert(&#39;next&#39;)&gt;");
-        assertThat(html).contains("Stats unavailable: &lt;b&gt;stats failed&lt;/b&gt;.");
+        assertThat(html).contains("Stats unavailable: see KB_HOME/logs/kb.log for details.");
         assertThat(html).doesNotContain("<script>alert");
         assertThat(html).doesNotContain("<img src=x");
         assertThat(html).doesNotContain("onclick=");

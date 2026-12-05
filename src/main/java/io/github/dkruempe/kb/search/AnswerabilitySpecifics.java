@@ -64,7 +64,7 @@ public final class AnswerabilitySpecifics {
     private static final Pattern NUMBERED = Pattern.compile(
             "(?i)\\b(?:record\\s+type|type|code)\\s+(\\d{1,6})\\b");
     private static final Pattern CAMEL = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])[a-z][a-z0-9]*(?:[A-Z][A-Za-z0-9]*)+"
+            "(?<![\\p{L}\\p{N}])[a-z][a-z0-9]*+[A-Z][A-Za-z0-9]*+"
                     + "(?![\\p{L}\\p{N}])");
     private static final Pattern PROPER = Pattern.compile(
             "(?<![\\p{L}\\p{N}])[A-Z][A-Za-z0-9]{2,}(?![\\p{L}\\p{N}])");
