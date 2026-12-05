@@ -55,6 +55,8 @@ public class StatusSnapshotService {
 
     static final String METRIC_STATUS = "status";
     static final String METRIC_STATS_ERROR = "stats_error";
+    /** Stable hint; exception text stays in the log, never in a page or a stored row. */
+    static final String STATS_ERROR_HINT = "see KB_HOME/logs/kb.log for details";
     static final String METRIC_DOCUMENTS = "documents";
     static final String METRIC_CHUNKS = "chunks";
     static final String METRIC_INDEXED_CHUNKS = "indexed_chunks";
@@ -156,7 +158,10 @@ public class StatusSnapshotService {
             if (age > maxPersistedAgeMillis) {
                 return null;
             }
-            return new Snapshot(decoded.status(), decoded.stats(), decoded.statsError(),
+            // A persisted row may carry error text from an older build; never
+            // pass it through to the read-only pages.
+            String statsError = decoded.statsError() == null ? null : STATS_ERROR_HINT;
+            return new Snapshot(decoded.status(), decoded.stats(), statsError,
                     System.currentTimeMillis(), decoded.capturedAt(),
                     age > staleAfterMillis, true);
         } catch (RuntimeException e) {
@@ -175,7 +180,7 @@ public class StatusSnapshotService {
         } catch (RuntimeException e) {
             // The status page is public; details belong in the log, not the HTML.
             log.warn("Reading statistics for the status page failed", e);
-            statsError = "see KB_HOME/logs/kb.log for details";
+            statsError = STATS_ERROR_HINT;
         }
         Instant capturedAt = Instant.ofEpochMilli(now);
         Snapshot live = new Snapshot(status, snapshot, statsError, now, capturedAt, false, false);
