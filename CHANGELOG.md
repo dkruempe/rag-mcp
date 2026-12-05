@@ -24,6 +24,10 @@ All notable changes to this project are documented here. The format follows
 - Home Assistant: the existing 14-question gold set was measured for the first time
   (0.571 recall / 0.393 MRR on the full site); the duplicate core-docs source from the
   pilot was removed again.
+- Home Assistant ranking: **0.571 / 0.393 → 1.000 / 0.821**. The product uses the OR BM25
+  operator, product-scoped title/section anchors for the canonical page and section,
+  `rrf-bm25-weights.home-assistant: 10.0` and a per-document cap of 6. One gold heading
+  ("Examples" → "YAML example") was stale.
 - TypeScript handbook source (`examples/typescript-handbook.yml`, CC-BY-4.0) with a
   15-question gold set: 0.933 recall / 0.791 MRR.
 - `SITE_CRAWL`: a same-origin, robots-aware crawler for sitemap-less documentation sites

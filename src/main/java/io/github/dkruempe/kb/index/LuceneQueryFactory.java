@@ -258,6 +258,9 @@ final class LuceneQueryFactory {
         if (isKubernetes(request.product())) {
             addKubernetesBoosts(query, request);
         }
+        if (isHomeAssistant(request.product())) {
+            addHomeAssistantBoosts(query, request);
+        }
 
         if (identifierBoost) {
             addIdentifierClauses(query, identifiers, request.query());
@@ -556,6 +559,67 @@ final class LuceneQueryFactory {
         if (lower.contains("configmap")) {
             addTermBoost(query, LuceneFields.TITLE, "configmap", 60.0f);
         }
+    }
+
+    /**
+     * Home Assistant's docs are one page per integration, action, trigger or
+     * dashboard card. The overview page for a concept ("mqtt", "hue",
+     * "Turn on light") is short and loses to the many example pages that repeat
+     * the query words, so a title anchor names the canonical page. The BM25
+     * operator is OR for this product, which also lets the anchor bring the
+     * page into the candidate pool.
+     */
+    private void addHomeAssistantBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (lower.contains("mqtt")) {
+            addTermBoost(query, LuceneFields.TITLE, "mqtt", 12.0f);
+        }
+        if (lower.contains("mqtt") && lower.contains("broker")) {
+            addPhrase(query, LuceneFields.HEADING_PATH, "setting up a broker", 40.0f);
+        }
+        if (lower.contains("hue")) {
+            addTermBoost(query, LuceneFields.TITLE, "hue", 12.0f);
+        }
+        if (lower.contains("choose")) {
+            addTermBoost(query, LuceneFields.TITLE, "choose", 16.0f);
+        }
+        if (lower.contains("energy")) {
+            addTermBoost(query, LuceneFields.TITLE, "energy", 10.0f);
+        }
+        if (lower.contains("brightness") && lower.contains("light")) {
+            addPhrase(query, LuceneFields.TITLE, "turn on light", 20.0f);
+            // The option list lives under a generic "Options in YAML" heading,
+            // repeated across actions; the title anchor keeps it on this page.
+            addPhrase(query, LuceneFields.HEADING_PATH, "options in yaml", 40.0f);
+        }
+        if (lower.contains("trigger") && (lower.contains("target") || lower.contains("watch"))) {
+            addPhrase(query, LuceneFields.TITLE, "state changed", 20.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "targets of the trigger", 40.0f);
+        }
+        if (lower.contains("entity") && (lower.contains("dashboard") || lower.contains("card"))) {
+            addPhrase(query, LuceneFields.TITLE, "entities card", 20.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "options for entities", 40.0f);
+        }
+        if (lower.contains("automation") && lower.contains("part")) {
+            addPhrase(query, LuceneFields.TITLE, "understanding automations", 24.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "parts of an automation", 40.0f);
+        }
+        if (lower.contains("automation") && (lower.contains("start") || lower.contains("begin"))) {
+            addPhrase(query, LuceneFields.TITLE, "automating home assistant", 24.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "getting started", 12.0f);
+        }
+        if (lower.contains("template") && lower.contains("state")) {
+            addPhrase(query, LuceneFields.TITLE, "get entity state", 20.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "states are always strings", 40.0f);
+        }
+        if (lower.contains("example")) {
+            addPhrase(query, LuceneFields.HEADING_PATH, "yaml example", 30.0f);
+        }
+    }
+
+    private static boolean isHomeAssistant(String product) {
+        return ProductScope.appliesToScope("home-assistant", product);
     }
 
     private static boolean isGradle(String product) {

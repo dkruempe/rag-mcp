@@ -107,7 +107,7 @@ questions:
   source: home-assistant-docs
   product: home-assistant
   external_id: source/_building_blocks/choose.markdown
-  heading_contains: Examples
+  heading_contains: YAML example
 - id: ha-faq-yaml
   question: Do I need to learn YAML to use Home Assistant?
   category: en-natural

@@ -267,7 +267,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         String product = request.product() == null
                 ? ""
                 : request.product().strip().toLowerCase(Locale.ROOT);
-        return Set.of("db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "hlasm").contains(product)
+        return Set.of("db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "hlasm")
+                .contains(product)
+                || "home-assistant".equals(product)
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
     }
