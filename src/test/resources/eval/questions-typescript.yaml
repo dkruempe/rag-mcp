@@ -1,0 +1,144 @@
+# Gold-standard retrieval questions for the TypeScript documentation
+# (handbook, get-started, reference; CC-BY-4.0).
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-typescript.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/typescript
+version: 1
+questions:
+  - id: ts-object-types
+    question: "How do I describe the shape of an object with a type or interface?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/Object Types.md
+    heading_contains: "Object Types"
+    must_contain_terms: ["interface"]
+
+  - id: ts-narrowing
+    question: "How does narrowing work for union types?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/Narrowing.md
+    heading_contains: "Narrowing"
+    must_contain_terms: ["narrowing"]
+
+  - id: ts-narrowing-de
+    question: "Wie funktioniert Type Narrowing bei Union-Typen?"
+    category: de-paraphrase
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/Narrowing.md
+    heading_contains: "Narrowing"
+    must_contain_terms: ["narrowing"]
+
+  - id: ts-generics
+    question: "How do I write a generic function that keeps the argument type?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/More on Functions.md
+    heading_contains: "More on Functions"
+    must_contain_terms: ["generic"]
+
+  - id: ts-classes
+    question: "How do classes and inheritance work in TypeScript?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/Classes.md
+    heading_contains: "Classes"
+    must_contain_terms: ["class"]
+
+  - id: ts-modules
+    question: "How do I export and import values between modules?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/Modules.md
+    heading_contains: "Modules"
+    must_contain_terms: ["export", "import"]
+
+  - id: ts-declarations
+    question: "How do I add type declarations for a JavaScript library?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/Type Declarations.md
+    heading_contains: "Type Declarations"
+    must_contain_terms: ["declaration"]
+
+  - id: ts-errors
+    question: "How do I read a TypeScript compiler error message?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/Understanding Errors.md
+    heading_contains: "Understanding Errors"
+    must_contain_terms: ["error"]
+
+  - id: ts-enums
+    question: "What are enums and when should I use them?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/reference/Enums.md
+    heading_contains: "Enums"
+    must_contain_terms: ["enum"]
+
+  - id: ts-utility-types
+    question: "How do Partial, Pick and Omit transform a type?"
+    category: identifier
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/reference/Utility Types.md
+    heading_contains: "Utility Types"
+    must_contain_terms: ["Partial", "Pick"]
+
+  - id: ts-type-inference
+    question: "How does TypeScript infer the type of a variable?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/reference/Type Inference.md
+    heading_contains: "Type Inference"
+    must_contain_terms: ["inference"]
+
+  - id: ts-decorators
+    question: "How do decorators work on classes and methods?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/reference/Decorators.md
+    heading_contains: "Decorators"
+    must_contain_terms: ["decorator"]
+
+  - id: ts-overloads
+    question: "How do I declare function overloads?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/handbook-v2/More on Functions.md
+    heading_contains: "More on Functions"
+    must_contain_terms: ["overload"]
+
+  - id: ts-jsx
+    question: "How do I use JSX with TypeScript?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/reference/JSX.md
+    heading_contains: "JSX"
+    must_contain_terms: ["JSX"]
+
+  - id: ts-migration
+    question: "How do I migrate a JavaScript project to TypeScript?"
+    category: en-natural
+    source: typescript-handbook
+    product: typescript
+    external_id: packages/documentation/copy/en/get-started/TS for JS Programmers.md
+    heading_contains: "JS Programmers"
+    must_contain_terms: ["JavaScript"]

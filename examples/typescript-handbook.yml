@@ -1,0 +1,19 @@
+# TypeScript documentation (CC-BY-4.0) from the website repository.
+# The handbook, getting-started guides and reference pages are Markdown; the
+# repository also holds the website code, so the globs narrow to the docs copy.
+#
+# Run: --kb.mode=batch --kb.source=typescript-handbook
+# Try: --kb.mode=preflight --kb.source=typescript-handbook --kb.limit=5
+kb:
+  sources:
+    - kind: GIT_REPO
+      name: typescript-handbook
+      baseUri: https://github.com/microsoft/TypeScript-Website.git
+      licenseTag: CC-BY-4.0
+      configJson: >-
+        {"ref":"v2","subdir":"packages/documentation/copy/en",
+         "product":"typescript","version":"current","lang":"en","shallow":true,
+         "includeGlobs":["packages/documentation/copy/en/handbook-v2/*.md",
+                         "packages/documentation/copy/en/handbook-v2/**/*.md",
+                         "packages/documentation/copy/en/get-started/*.md",
+                         "packages/documentation/copy/en/reference/*.md"]}

@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format follows
 - Home Assistant: the existing 14-question gold set was measured for the first time
   (0.571 recall / 0.393 MRR on the full site); the duplicate core-docs source from the
   pilot was removed again.
+- TypeScript handbook source (`examples/typescript-handbook.yml`, CC-BY-4.0) with a
+  15-question gold set: 0.933 recall / 0.791 MRR.
 
 ### Changed
 
