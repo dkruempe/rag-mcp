@@ -38,6 +38,22 @@ class IngestProgressTrackerTest {
     }
 
     @Test
+    void stopsTheClockWhenTheRunFinishes(@TempDir Path home) {
+        MutableClock clock = new MutableClock(Instant.parse("2026-10-25T10:00:00Z"));
+        IngestProgressTracker tracker = new IngestProgressTracker(
+                home.resolve("ingest-progress.json"), clock);
+
+        tracker.begin(7L, "ibm-db2", false, IngestProgressTracker.Phase.INGEST,
+                "documents", 10, "Parsing");
+        clock.advance(Duration.ofSeconds(10));
+        tracker.complete("done");
+        clock.advance(Duration.ofHours(5));
+
+        assertThat(tracker.snapshot().status()).isEqualTo(IngestProgressTracker.Status.COMPLETED);
+        assertThat(tracker.snapshot().elapsedSeconds()).isEqualTo(10);
+    }
+
+    @Test
     void resetsCountersWhenThePhaseChanges(@TempDir Path home) {
         MutableClock clock = new MutableClock(Instant.parse("2026-10-25T10:00:00Z"));
         IngestProgressTracker tracker = new IngestProgressTracker(

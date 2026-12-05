@@ -211,8 +211,9 @@ public class IngestProgressTracker {
             long remaining = Math.max(0, total - processed);
             eta = Math.max(0, Math.round(remaining / rate));
         }
+        Instant end = status == Status.RUNNING || updatedAt == null ? now : updatedAt;
         long elapsed = startedAt == null ? 0
-                : Math.max(0, Duration.between(startedAt, now).toSeconds());
+                : Math.max(0, Duration.between(startedAt, end).toSeconds());
         return new Snapshot(status, phase, unit, processed, total, rate, elapsed, eta,
                 message, startedAt, updatedAt, jobId, source, fullRescan);
     }
