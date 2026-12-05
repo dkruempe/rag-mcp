@@ -26,6 +26,10 @@ All notable changes to this project are documented here. The format follows
   pilot was removed again.
 - TypeScript handbook source (`examples/typescript-handbook.yml`, CC-BY-4.0) with a
   15-question gold set: 0.933 recall / 0.791 MRR.
+- `SITE_CRAWL`: a same-origin, robots-aware crawler for sitemap-less documentation sites
+  (`maxDepth`, `maxPages`, include/exclude globs).
+- JUnit (`examples/junit.yml`, EPL-2.0, 12 questions, 1.000 / 0.757) and Maven
+  (`examples/maven.yml`, Apache-2.0, 12 questions, 0.833 / 0.550) sources.
 
 ### Changed
 

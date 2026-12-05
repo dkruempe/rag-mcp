@@ -1,0 +1,18 @@
+# JUnit documentation (EPL-2.0) through the sitemap-less crawler.
+# The guide lives under docs.junit.org per version; overview.html links every
+# section page. The crawl is pinned to 6.1.3 so the version switcher does not
+# pull in other releases, and the single-page export plus the API docs are out.
+#
+# Run: --kb.mode=batch --kb.source=junit
+# Try: --kb.mode=preflight --kb.source=junit --kb.limit=5
+kb:
+  sources:
+    - kind: SITE_CRAWL
+      name: junit
+      baseUri: https://docs.junit.org/6.1.3/overview.html
+      licenseTag: EPL-2.0
+      configJson: >-
+        {"product":"junit","version":"6.1.3","lang":"en",
+         "requestDelayMs":150,"maxDepth":2,"maxPages":200,
+         "includeGlobs":["6.1.3/**"],
+         "excludeGlobs":["6.1.3/_exports/**","6.1.3/api/**"]}

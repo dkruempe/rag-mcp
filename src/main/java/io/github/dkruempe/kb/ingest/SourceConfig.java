@@ -33,7 +33,8 @@ public record SourceConfig(
         Integer requestDelayMs,
         String userAgent,
         List<String> includeGlobs,
-        List<String> excludeGlobs) {
+        List<String> excludeGlobs,
+        Integer maxDepth) {
 
     public SourceConfig {
         if (lang == null || lang.isBlank()) {
@@ -81,6 +82,9 @@ public record SourceConfig(
         if (requestDelayMs == null || requestDelayMs < 0) {
             requestDelayMs = 1000;
         }
+        if (maxDepth == null || maxDepth < 0) {
+            maxDepth = 3;
+        }
         includeGlobs = normalizeGlobs(includeGlobs);
         excludeGlobs = normalizeGlobs(excludeGlobs);
     }
@@ -106,7 +110,7 @@ public record SourceConfig(
             String includeGlob, String excludeGlob, Boolean recursive) {
         this(product, version, lang, mainSelector, includeGlob, excludeGlob, recursive,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null);
+                null, null, null, null);
     }
 
     /**
@@ -157,6 +161,10 @@ public record SourceConfig(
         return userAgent == null || userAgent.isBlank()
                 ? "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
                 : userAgent;
+    }
+
+    public int maxDepthOrDefault() {
+        return maxDepth == null ? 3 : maxDepth;
     }
 
     public static SourceConfig defaults() {

@@ -73,7 +73,7 @@ public abstract class AbstractSitemapConnector implements SourceConnector {
     private static final long SITEMAP_LIMIT_BYTES = 16L * 1024 * 1024;
     private static final long DOCUMENT_LIMIT_BYTES = 64L * 1024 * 1024;
 
-    private final SourceConfigCodec configCodec;
+    protected final SourceConfigCodec configCodec;
     private final String label;
     private final HttpClient http;
 
@@ -373,6 +373,14 @@ public abstract class AbstractSitemapConnector implements SourceConnector {
         private final Set<String> retainedIds = new LinkedHashSet<>();
         private final Set<String> visited = new HashSet<>();
         private boolean truncated;
+    }
+
+    /**
+     * Fetch one HTML page for link discovery in crawler connectors. Uses the
+     * same redirect policy, retry and size limit as the ingest fetch.
+     */
+    protected byte[] fetchPageBytes(String url, SourceConfig config) {
+        return send(url, "text/html", config, null, null, DOCUMENT_LIMIT_BYTES).content();
     }
 
     private byte[] getBytes(String url, String accept, SourceConfig config) {
