@@ -787,7 +787,7 @@ public final class AnswerabilityCalibrator {
                 }
             }
             if (Math.abs(a[pivot][col]) < 1e-12) {
-                return null;
+                return null; // NOPMD - a singular matrix is not an empty result
             }
             double[] swap = a[col];
             a[col] = a[pivot];

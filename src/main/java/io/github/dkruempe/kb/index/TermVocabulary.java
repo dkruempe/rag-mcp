@@ -8,6 +8,7 @@ import java.util.List;
  * {@link SearchIndex}; callers must check {@code instanceof} so existing fakes
  * and alternative indexes keep working unchanged.
  */
+@FunctionalInterface
 public interface TermVocabulary {
 
     /**

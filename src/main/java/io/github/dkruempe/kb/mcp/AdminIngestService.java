@@ -34,6 +34,8 @@ import org.springframework.batch.core.repository.JobRepository;
  * check against {@link JobExplorer} plus the {@code synchronized} entry point keep
  * callers from stacking runs.</p>
  */
+// Two loggers on purpose: the audit trail must stay separate from the application log.
+@SuppressWarnings("PMD.MoreThanOneLogger")
 public class AdminIngestService {
 
     /** Transport-context key populated by the HTTP transport. */

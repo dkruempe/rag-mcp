@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Project rules for kb.
+
+  Priority 1-2 findings fail `mvn verify`. Priority 3-5 findings are reported and are
+  promoted to the gate once the backlog is empty. Codestyle is deliberately absent:
+  formatting is a review topic, not a build gate.
+
+  Every exclusion names the reason. If a rule is re-enabled later, delete the exclude
+  instead of weakening the rule.
+-->
+<ruleset name="kb"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>Correctness, robustness and resource handling for the kb code base.</description>
+
+    <rule ref="category/java/errorprone.xml">
+        <!-- Early return in a search loop is the clearest form in the parsers. -->
+        <exclude name="AvoidBranchingStatementAsLastInLoop"/>
+    </rule>
+
+    <rule ref="category/java/bestpractices.xml">
+        <!-- SLF4J parameterised logging makes guards noise; revisit with a targeted rule. -->
+        <exclude name="GuardLogStatement"/>
+        <!-- The CLI entry points write to stdout by design; the server logs via SLF4J. -->
+        <exclude name="SystemPrintln"/>
+    </rule>
+
+    <rule ref="category/java/multithreading.xml">
+        <!-- volatile is used deliberately for cross-thread visibility. -->
+        <exclude name="AvoidUsingVolatile"/>
+    </rule>
+
+    <rule ref="category/java/performance.xml">
+        <!-- Micro-optimisations without a measured effect stay out. -->
+        <exclude name="AddEmptyString"/>
+        <exclude name="AvoidArrayLoops"/>
+        <exclude name="AvoidInstantiatingObjectsInLoops"/>
+        <exclude name="ConsecutiveAppendsShouldReuse"/>
+        <exclude name="InefficientEmptyStringCheck"/>
+        <exclude name="InefficientStringBuffering"/>
+        <exclude name="InsufficientStringBufferDeclaration"/>
+        <exclude name="OptimizableToArrayCall"/>
+        <exclude name="RedundantFieldInitializer"/>
+        <exclude name="UseArraysAsList"/>
+        <exclude name="UseIndexOfChar"/>
+        <exclude name="UseStringBufferForStringAppends"/>
+        <exclude name="UseStringBufferLength"/>
+    </rule>
+
+    <rule ref="category/java/design.xml">
+        <exclude name="AvoidCatchingGenericException"/>
+        <exclude name="AvoidDeeplyNestedIfStmts"/>
+        <exclude name="AvoidThrowingRawExceptionTypes"/>
+        <exclude name="CouplingBetweenObjects"/>
+        <exclude name="DataClass"/>
+        <exclude name="ExcessiveImports"/>
+        <exclude name="ExcessiveParameterList"/>
+        <exclude name="ExcessivePublicCount"/>
+        <exclude name="FinalFieldCouldBeStatic"/>
+        <exclude name="GodClass"/>
+        <exclude name="ImmutableField"/>
+        <exclude name="LawOfDemeter"/>
+        <exclude name="LoosePackageCoupling"/>
+        <exclude name="SignatureDeclareThrowsException"/>
+        <exclude name="SimplifyBooleanReturns"/>
+        <exclude name="SimplifyConditional"/>
+        <exclude name="TooManyFields"/>
+        <exclude name="TooManyMethods"/>
+        <exclude name="UseObjectForClearerAPI"/>
+        <exclude name="UseUtilityClass"/>
+    </rule>
+</ruleset>

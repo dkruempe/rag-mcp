@@ -35,6 +35,7 @@ tests (`PdfFooterAuditTest`, `CorpusCatalogChunkingAuditTest`,
 | Check | Local command |
 |---|---|
 | Tests + jar | `mvn -B -ntp verify` |
+| Static analysis (PMD 7) | `mvn -B -ntp -DskipTests pmd:check` |
 | Documented test count matches Surefire | `scripts/check-test-count.sh` |
 | Documentation structure, links, front matter | `scripts/check-docs.sh` |
 | Documentation anchors (`file.md#heading`) | `scripts/check-anchors.sh` |

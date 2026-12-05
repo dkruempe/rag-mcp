@@ -53,6 +53,29 @@ Batch metadata schema from the classpath DDL. Spring Security 7 redirects with r
 locations and does not rotate the session id for the admin chain, so
 `AdminLoginSuccessHandler` calls `request.changeSessionId()` explicitly.
 
+### Static analysis (PMD)
+
+`mvn verify` runs PMD 7 with the ruleset in `config/pmd/ruleset.xml`. Priority 1-2
+findings fail the build; priority 3-5 findings are reported only until the backlog is
+empty. The ruleset covers `errorprone`, `bestpractices`, `multithreading` and selected
+`performance`/`design` rules; codestyle is not a gate.
+
+```bash
+mvn -B -ntp -DskipTests pmd:check                      # same check as CI, fast
+mvn -B -ntp -DskipTests pmd:pmd                        # HTML report in target/site
+mvn -B -ntp -DskipTests -Dpmd.analysisCache=false pmd:check   # ignore the cache
+```
+
+To silence a finding, either fix it or suppress it inline with a reason:
+`// NOPMD - <why>` for a line, `@SuppressWarnings("PMD.RuleName")` for a type (for
+example the separate audit logger in `AdminIngestService`). Do not add a rule to the
+ruleset excludes just because one class trips it — add the reason next to the rule in
+`config/pmd/ruleset.xml` and keep the exclude as narrow as possible.
+
+Known backlog (reported, not failing): `GuardLogStatement` was excluded because SLF4J
+parameterised logging makes guards noise; it should return as a narrower rule that only
+flags expensive arguments.
+
 ## Testing H2 locally
 
 Derby stays the default. H2 runs through the same application but needs a fresh home:

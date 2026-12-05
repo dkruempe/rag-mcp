@@ -414,7 +414,7 @@ public class KbToolCatalog {
             }
             return versions.stream().distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
         } catch (RuntimeException e) {
-            return null;
+            return null; // NOPMD - null means "lookup failed" for the caller
         }
     }
 
@@ -1674,7 +1674,7 @@ public class KbToolCatalog {
      */
     private static Map<String, Object> pageRange(SearchHit hit) {
         if (!hit.hasPages()) {
-            return null;
+            return null; // NOPMD - null distinguishes "not paginated" from a page number
         }
         Map<String, Object> pages = new LinkedHashMap<>();
         pages.put("from", hit.pageFrom());
@@ -1935,7 +1935,7 @@ public class KbToolCatalog {
      */
     static Integer[] parseLines(String value) {
         if (value == null || value.isBlank()) {
-            return null;
+            return null; // NOPMD - absent is not the same as malformed (INVALID_LINES)
         }
         var matcher = LINES.matcher(value);
         if (!matcher.matches()) {
