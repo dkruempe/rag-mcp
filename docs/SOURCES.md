@@ -34,6 +34,67 @@ start.
   unique (ids …)". Cleanup:
   [OPERATIONS.md § Cleaning up a duplicate source name](OPERATIONS.md#cleaning-up-a-duplicate-source-name).
 
+## Recommended developer documentation
+
+Selection criteria: the license allows local use, an existing parser handles the format, and
+the corpus stays small enough for CPU embeddings on a laptop. The measured values are
+hybrid, top 10, product filter, on the same index (5,273 documents, ~82k chunks,
+2026-12-05); the reference rows are the long-standing Spring/IBM sets on that index.
+
+| Source | License | Ingest via | Scope | Recall@10 / MRR@10 |
+|---|---|---|---|---|
+| Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 0.710** |
+| Spring Boot reference | Apache-2.0 | `GIT_REPO` (Antora) | 33 questions | 0.970 / 0.843 |
+| IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.975 / 0.853 |
+| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | 0.842 / 0.599 |
+
+Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
+[`examples/postgresql.yml`](../examples/postgresql.yml); gold sets:
+`questions-docker.yaml`, `questions-postgresql.yaml`.
+
+### What the first measurement showed
+
+- **Extraction is not the main problem.** The PostgreSQL `EXPLAIN` page arrives complete
+  (12 chunks, "execution plan" present) and the error-code appendix contains `23505`.
+- **Reference pages lose against tutorial prose.** "How do I see the execution plan?" used
+  to rank *How Parallel Query Works* above the `EXPLAIN` command page, because the question
+  never names the command. Product-scoped canonical rules in `QueryExpander` fixed part of
+  it: PostgreSQL MRR **0.379 → 0.599**, recall **0.737 → 0.842**. The rules map "execution
+  plan" → `EXPLAIN`, "running queries" → `pg_stat_activity`, "back up a database" →
+  `pg_dump`, and similar phrases; other corpora are unaffected.
+- **One huge table chunk is weak for code lookups.** The error-code appendix is a single
+  ~9.8k-character table chunk, so `23505` ranks 4th behind three prose pages that mention it
+  once. Table-aware chunking is the next extraction improvement.
+- **Multi-page topics need curated gold.** "Install Docker Engine" also matches the Rocky
+  Linux page, and "How does MVCC work?" matches the chapter introduction rather than the
+  chapter page; the strict single-target match scores those as misses although the answer is
+  right. The Spring/IBM sets were curated for this — the new sets need the same pass.
+- **Adding corpora perturbs the old ones slightly.** On the larger index IBM moved
+  0.981 → 0.975 and Spring MRR 0.859 → 0.843. Per-product filters keep most of the quality;
+  watch the release gate when adding large sources.
+
+### Candidates and their blockers
+
+| Source | Status | Blocker |
+|---|---|---|
+| JUnit 5 user guide | not ingested | no sitemap; the guide is paginated HTML, and the repository AsciiDoc uses includes (unresolved) — needs a small crawler |
+| Maven site | not ingested | no sitemap; site sources are APT, not Markdown |
+| Kubernetes docs | candidate | sitemap works, but thousands of pages; filter one section |
+| Gradle docs | candidate | the sitemap lists every version (11k URLs); filter `current/**` |
+| TypeScript handbook | candidate | Markdown in Git (CC-BY-4.0); check frontmatter noise before adding |
+| MDN | out of scope for a laptop | very large, CC-BY-SA; filter one area if needed |
+| "Clean Code" (book) | **not possible** | copyrighted, no free full text; use Google Java Style (CC BY 3.0) or internal style guides |
+| PMD rule docs | not a corpus | generated documentation, not a usable Markdown source |
+
+### Next steps, by expected impact
+
+1. **Title/heading BM25 boost** for all products (today only IBM has a heading-vector
+   boost); the reference-page gap is the largest single lever.
+2. **Table-aware chunking** so individual codes and parameter rows are retrievable.
+3. **Curate the new gold sets** (accept the install hub *and* the distro pages, chapter vs.
+   intro) before drawing conclusions from small deltas.
+4. **A small crawler** for sitemap-less sites (JUnit, Maven).
+
 ## Shared fields
 
 ```yaml
