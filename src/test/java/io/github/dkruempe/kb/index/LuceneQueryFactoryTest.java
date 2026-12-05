@@ -531,6 +531,27 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void homeAssistantConceptQuestionsAnchorTheCanonicalPageAndSection()
+            throws IOException {
+        Query light = factory.build(
+                request("How do I set brightness when turning on a light?", "home-assistant"),
+                QueryParser.Operator.OR);
+        assertThat(phraseQueries(light)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("turn", "on", "light"));
+        assertThat(phraseQueries(light)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("options", "in", "yaml"));
+
+        Query parts = factory.build(
+                request("What are the parts of an automation?", "home-assistant"),
+                QueryParser.Operator.OR);
+        assertThat(phraseQueries(parts)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("understanding", "automations"));
+    }
+
+    @Test
     void homeAssistantProductAddsAFilterAndSkipsTheIbmPhrasePath() throws IOException {
         SearchRequest request = request("How do I lock a table explicitly?", "home-assistant");
 

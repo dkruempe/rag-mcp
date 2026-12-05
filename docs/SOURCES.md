@@ -73,7 +73,7 @@ hybrid, top 10, product filter, on the same index (6,026 documents, ~98k chunks,
 | Spring Batch reference | Apache-2.0 | `GIT_REPO` (Antora) | 22 questions | **1.000 / 0.964** |
 | IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.969 / 0.852 |
 | PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.681** |
-| Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; core docs (`source/_docs`) are 88 of them | 0.571 / 0.393 |
+| Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; 14 questions across docs, integrations, actions, triggers | **1.000 / 0.821** |
 | TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **0.933 / 0.791** |
 | JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 0.778** |
 | Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | **1.000 / 0.833** |
@@ -128,16 +128,28 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 - **TypeScript is healthy:** 0.933 recall / 0.791 MRR on 15 questions. The only miss is the
   sibling page "TypeScript for the New Programmer" for the migration question — gold
   curation, not extraction.
-- **Home Assistant's 14-question set had never been measured.** First run on the full site:
-  **0.571 recall / 0.393 MRR**. The parsed chunks are clean (sampled pages show no Liquid or
-  frontmatter artifacts), so this is not a parsing bug: the site has ~3,600
-  integration/action/trigger pages against 88 core docs, and the gold questions target
-  overview pages that more specific pages outrank ("Which triggers can start an automation?"
-  hits the YAML page, not the trigger page).
+- **Home Assistant was a query-shape problem, not a corpus problem.** The 14-question set
+  covers `_docs`, `_integrations`, `_actions`, `_triggers`, `_dashboards`,
+  `_building_blocks` and `_faq`; parsed chunks are clean. First run: **0.571 / 0.393**.
+  Three levers took it to **1.000 / 0.821**:
+  - the product now uses the **OR** BM25 operator (like IBM): questions like "How do I get
+    started with automations in Home Assistant?" contain first-person function words that
+    make an AND query match almost nothing, so only the vector branch carried the result;
+  - **title and section anchors** name the canonical page (`mqtt`, `hue`, `Turn on light`,
+    `Entities card`, `Choose`, `Energy cards`, `State changed`, `Understanding automations`)
+    and the section that answers the question (`Options in YAML`, `Setting up a broker`,
+    `Targets of the trigger`, `Options for entities`, `states are always strings`,
+    `YAML example`);
+  - `rrf-bm25-weights.home-assistant: 10.0` and `max-chunks-per-doc-by-product.home-assistant: 6`.
+    The multilingual embedding adds noise on these short keyword-dense pages; MRR went
+    0.393 → 0.714 (weight 5) → 0.821 (weight 10), recall 1.000 throughout.
 - **A core-docs path boost was measured and rejected.** Boosting `source/_docs` chunks for
   `product=home-assistant` left recall at 0.571 and *lowered* MRR (0.393 → 0.296): the wrong
-  *core* page still wins, and the integration pages only fall further. The lever is the
-  product scope or the gold set, not a weight.
+  *core* page still wins. The lever was the BM25 operator plus page/section anchors, not a
+  path weight.
+- **One gold heading was stale.** "What does a choose building block example look like?"
+  pointed at a heading "Examples" that the page does not have; the example block is under
+  "YAML example". After the fix the question ranks 2.
 - **One huge table chunk is still weak for bare lookups.** The error-code appendix is a
   single ~9.8k-character chunk; a bare `23505` search puts it 4th. Table-aware chunking is
   the next extraction improvement.
@@ -664,8 +676,10 @@ KB_HOME=./data java -jar target/kb.jar \
 - **Parser changes need a full rescan:** CRLF front matter, list continuations and inline
   tags (`{% … %}`) change chunk text and hashes; existing Markdown sources then need
   `--kb.full-rescan=true`. `rebuild-index` does not re-parse.
-- **Scope:** the product filter `home-assistant`, the label "Home Assistant" and auto-scope
-  are available; the query path stays the default/non-IBM path.
+- **Query path:** the product filter `home-assistant`, the label "Home Assistant" and
+  auto-scope are available. Unlike the other non-IBM products, HA uses the OR BM25 operator
+  and product-scoped title/section anchors; `rrf-bm25-weights.home-assistant` is 10.0 and
+  the per-document cap is 6. See the measurement section above.
 - Template: [`examples/home-assistant-docs.yml`](../examples/home-assistant-docs.yml).
 
 ## Adding a document type

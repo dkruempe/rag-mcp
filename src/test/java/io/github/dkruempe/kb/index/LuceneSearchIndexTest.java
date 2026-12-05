@@ -215,6 +215,15 @@ class LuceneSearchIndexTest {
                 .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
         assertThat(LuceneSearchIndex.bm25Operator(request("spring-boot", "How do profiles work?")))
                 .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.AND);
+        // Home Assistant pages are short keyword-dense files, and its gold
+        // questions contain first-person function words ("How do I ...") that
+        // make an AND query degenerate; the product uses OR like IBM.
+        assertThat(LuceneSearchIndex.bm25Operator(
+                request("home-assistant", "How do I set up an MQTT broker?")))
+                .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
+        assertThat(LuceneSearchIndex.bm25Operator(
+                request("gradle", "How do I run unit tests?")))
+                .isEqualTo(org.apache.lucene.queryparser.classic.QueryParser.Operator.AND);
     }
 
     private static SearchRequest request(String product, String query) {
