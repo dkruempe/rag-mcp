@@ -96,10 +96,11 @@ public class RuntimeStatusService {
         try {
             one = jdbc.queryForObject("VALUES 1", Integer.class);
         } catch (RuntimeException e) {
+            log.warn("Derby probe failed", e);
             details.put("derby", "unreachable");
-            details.put("error", message(e));
+            details.put("error", "see KB_HOME/logs/kb.log for details");
             return new RuntimeStatus(RuntimeStatus.Status.DOWN,
-                    List.of("Derby is unreachable: " + message(e)),
+                    List.of("Derby is unreachable"),
                     "Check kb.db.url and that no other process holds the Derby directory.", details);
         }
         if (one == null || one != 1) {
@@ -123,10 +124,11 @@ public class RuntimeStatusService {
             failedDocuments = documents.countByStatus(DocumentStatus.FAILED);
             unresolvedSkipped = skippedItems.countUnresolved();
         } catch (RuntimeException e) {
+            log.warn("Derby read for the status page failed", e);
             details.put("derby", "unreachable");
-            details.put("error", message(e));
+            details.put("error", "see KB_HOME/logs/kb.log for details");
             return new RuntimeStatus(RuntimeStatus.Status.DOWN,
-                    List.of("Derby read failed: " + message(e)),
+                    List.of("Derby read failed"),
                     "Check kb.db.url and the Derby log for a broken database.", details);
         }
 
@@ -149,11 +151,12 @@ public class RuntimeStatusService {
             luceneChunks = stats.chunkCount();
             segments = stats.segments();
         } catch (Exception e) {
+            log.warn("Lucene probe failed", e);
             details.put("derby", "up");
             details.put("lucene", "unreachable");
-            details.put("error", message(e));
+            details.put("error", "see KB_HOME/logs/kb.log for details");
             return new RuntimeStatus(RuntimeStatus.Status.DOWN,
-                    List.of("Lucene is unreachable: " + message(e)),
+                    List.of("Lucene is unreachable"),
                     "Check kb.index.path and the log file, then run --kb.mode=rebuild-index.", details);
         }
 
