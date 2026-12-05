@@ -412,106 +412,106 @@ public final class OnboardingCli {
     private static final List<DemoPage> DEMO_PAGES = List.of(
             new DemoPage("getting-started.html", """
                     <!doctype html>
-                    <html lang="de">
-                    <head><meta charset="utf-8"><title>Erste Schritte mit kb</title></head>
+                    <html lang="en">
+                    <head><meta charset="utf-8"><title>Getting started with kb</title></head>
                     <body>
                     <main>
-                    <h1>Erste Schritte mit kb</h1>
-                    <p>kb ist eine lokale Wissensbibliothek. Derby speichert Dokumente, Lucene
-                    liefert die Suche, und ein MCP-Server stellt die Werkzeuge fuer OpenCode und
-                    Claude Desktop bereit. Alle Daten bleiben auf diesem Rechner.</p>
+                    <h1>Getting started with kb</h1>
+                    <p>kb is a local knowledge base. Derby stores the documents, Lucene serves
+                    the search, and an MCP server exposes the tools to OpenCode and Claude
+                    Desktop. All data stays on this machine.</p>
 
-                    <h2>Demo-Korpus einlesen</h2>
-                    <p>Der Modus <code>batch</code> liest die drei HTML-Seiten aus diesem
-                    Verzeichnis ein. Der Job endet danach; der Daemon muss dafuer gestoppt sein.</p>
+                    <h2>Ingest the demo corpus</h2>
+                    <p>The <code>batch</code> mode reads the three HTML pages in this directory.
+                    The job exits afterwards; the daemon has to be stopped while it runs.</p>
                     <pre><code>java -jar kb.jar --kb.mode=batch</code></pre>
 
-                    <h2>Server starten</h2>
-                    <p>Der Modus <code>serve</code> ist der Standard. Der MCP-Endpunkt liegt unter
-                    <code>http://127.0.0.1:8080/mcp</code>. Die Statusseite unter <code>/</code>
-                    ist schreibgeschuetzt und zeigt denselben Zustand wie
-                    <code>--kb.mode=status</code>.</p>
+                    <h2>Start the server</h2>
+                    <p><code>serve</code> is the default mode. The MCP endpoint lives at
+                    <code>http://127.0.0.1:8080/mcp</code>. The page at <code>/</code> is
+                    read-only and shows the same state as <code>--kb.mode=status</code>.</p>
 
-                    <h2>Erste Suche</h2>
-                    <p>Stelle im Client eine Frage wie "Wie starte ich den Server?". Das Werkzeug
-                    <code>kb_search</code> liefert Treffer mit einer pruefbaren Zitation in der
-                    Form <code>[doc_id:Lx-Ly]</code>. Pruefe den Zeilenbereich mit
-                    <code>kb_get_document</code>, bevor du antwortest.</p>
+                    <h2>First search</h2>
+                    <p>Ask your client a question such as "How do I start the server?". The
+                    <code>kb_search</code> tool returns hits with a verifiable citation of the
+                    form <code>[doc_id:Lx-Ly]</code>. Resolve the line range with
+                    <code>kb_get_document</code> before you answer.</p>
                     </main>
                     </body>
                     </html>
                     """),
             new DemoPage("search-basics.html", """
                     <!doctype html>
-                    <html lang="de">
-                    <head><meta charset="utf-8"><title>Suche, Filter und Zitate</title></head>
+                    <html lang="en">
+                    <head><meta charset="utf-8"><title>Search, filters and citations</title></head>
                     <body>
                     <main>
-                    <h1>Suche, Filter und Zitate</h1>
-                    <p>Die Suche kombiniert BM25 mit optionalen Vektoren. Jede Antwort zeigt,
-                    welche Query tatsaechlich gelaufen ist und warum ein Treffer gefunden wurde.</p>
+                    <h1>Search, filters and citations</h1>
+                    <p>Search combines BM25 with optional vectors. Every response shows which
+                    query actually ran and why a hit was found.</p>
 
-                    <h2>Suchmodi</h2>
+                    <h2>Search modes</h2>
                     <table>
-                    <thead><tr><th>Modus</th><th>Verhalten</th></tr></thead>
+                    <thead><tr><th>Mode</th><th>Behaviour</th></tr></thead>
                     <tbody>
-                    <tr><td><code>keyword</code></td><td>Nur BM25, schnell und ohne Modell.</td></tr>
-                    <tr><td><code>hybrid</code></td><td>BM25 plus Vektoren, per RRF fusioniert.</td></tr>
-                    <tr><td><code>vector</code></td><td>Nur semantische Naehe, benoetigt das Modell.</td></tr>
+                    <tr><td><code>keyword</code></td><td>BM25 only, fast, no model required.</td></tr>
+                    <tr><td><code>hybrid</code></td><td>BM25 plus vectors, fused with RRF.</td></tr>
+                    <tr><td><code>vector</code></td><td>Semantic similarity only, needs the model.</td></tr>
                     </tbody>
                     </table>
 
-                    <h2>Filter</h2>
+                    <h2>Filters</h2>
                     <ul>
-                    <li><code>product</code> grenzt auf ein Produkt ein, etwa <code>db2</code>.</li>
-                    <li><code>lang</code> filtert die Dokumentsprache, meist <code>de</code> oder <code>en</code>.</li>
-                    <li><code>license_tag</code> trennt interne von oeffentlichen Quellen.</li>
+                    <li><code>product</code> narrows to one product, for example <code>db2</code>.</li>
+                    <li><code>lang</code> filters the document language, usually <code>en</code> or <code>de</code>.</li>
+                    <li><code>license_tag</code> separates internal from public sources.</li>
                     </ul>
 
-                    <h2>Keine Treffer</h2>
-                    <p>Bei einer leeren Trefferliste nennt <code>kb_search</code> einen
+                    <h2>No hits</h2>
+                    <p>For an empty result list, <code>kb_search</code> reports a
                     <code>zero_hit_reason</code>: <code>empty_index</code>,
-                    <code>filter_mismatch</code> oder <code>query_too_specific</code>. Dazu kommen
-                    Vorschlaege, die den naechsten Versuch lenken, statt blind umzuformulieren.</p>
+                    <code>filter_mismatch</code> or <code>query_too_specific</code>. It also
+                    suggests the next attempt instead of leaving you to rephrase blindly.</p>
                     </main>
                     </body>
                     </html>
                     """),
             new DemoPage("operations.html", """
                     <!doctype html>
-                    <html lang="de">
-                    <head><meta charset="utf-8"><title>Betrieb und Status</title></head>
+                    <html lang="en">
+                    <head><meta charset="utf-8"><title>Operations and status</title></head>
                     <body>
                     <main>
-                    <h1>Betrieb und Status</h1>
-                    <p>Der Status ist ehrlich: Er unterscheidet zwischen bereit, degradiert und
-                    nicht erreichbar, statt immer "UP" zu melden.</p>
+                    <h1>Operations and status</h1>
+                    <p>Status is honest: it distinguishes ready, degraded and unreachable
+                    instead of always reporting "UP".</p>
 
-                    <h2>Statusmodell</h2>
+                    <h2>Status model</h2>
                     <ul>
-                    <li><code>READY</code>: Derby und Lucene sind konsistent, der Index ist aktuell.</li>
-                    <li><code>DEGRADED</code>: Der Index hinkt hinterher oder die Chunk-Zahlen weichen ab.</li>
-                    <li><code>DOWN</code>: Derby oder Lucene ist nicht erreichbar.</li>
+                    <li><code>READY</code>: Derby and Lucene are consistent and the index is current.</li>
+                    <li><code>DEGRADED</code>: the index lags behind or the chunk counts differ.</li>
+                    <li><code>DOWN</code>: Derby or Lucene is unreachable.</li>
                     </ul>
 
-                    <h2>Status pruefen</h2>
-                    <p>Die CLI kennt <code>--kb.mode=status</code>, <code>--kb.mode=doctor</code>
-                    und <code>--kb.mode=probe</code>. Der Probe-Check ruft nur
-                    <code>/actuator/health</code> ab und braucht keinen MCP-Handshake. Im Browser
-                    zeigen <code>/</code> und <code>/status</code> dieselbe Sicht ohne Schreibzugriff.</p>
+                    <h2>Check the status</h2>
+                    <p>The CLI knows <code>--kb.mode=status</code>, <code>--kb.mode=doctor</code>
+                    and <code>--kb.mode=probe</code>. The probe only calls
+                    <code>/actuator/health</code> and needs no MCP handshake. In the browser,
+                    <code>/</code> and <code>/status</code> show the same view without write
+                    access.</p>
 
-                    <h2>Wartung</h2>
-                    <p><code>--kb.mode=rebuild-index</code> baut Lucene aus Derby neu auf,
-                    <code>--kb.mode=backup</code> sichert Derby, und
-                    <code>--kb.mode=retry-failed</code> setzt fehlgeschlagene Dokumente zurueck auf
-                    <code>PENDING</code>. Logs liegen unter <code>KB_HOME/logs</code>.</p>
+                    <h2>Maintenance</h2>
+                    <p><code>--kb.mode=rebuild-index</code> rebuilds Lucene from Derby,
+                    <code>--kb.mode=backup</code> backs up Derby, and
+                    <code>--kb.mode=retry-failed</code> resets failed documents to
+                    <code>PENDING</code>. Logs live under <code>KB_HOME/logs</code>.</p>
 
-                    <h2>Ein Prozess pro KB_HOME</h2>
-                    <p>Embedded Derby erlaubt nur einen Prozess pro Datenbank. Ein zweiter Start
-                    scheitert mit <code>XSDB6</code>; stoppe den Daemon, bevor du Batch-, Backup-
-                    oder Rebuild-Modi startest.</p>
+                    <h2>One process per KB_HOME</h2>
+                    <p>Embedded Derby allows only one process per database. A second start
+                    fails with <code>XSDB6</code>; stop the daemon before you run batch, backup
+                    or rebuild modes.</p>
                     </main>
                     </body>
                     </html>
-                    """));
+                    """));;
 }
