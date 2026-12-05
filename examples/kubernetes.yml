@@ -1,0 +1,18 @@
+# Kubernetes documentation (CC-BY-4.0) through the site sitemap.
+# The English sitemap is a per-language child; the concepts section is the
+# developer-facing core (tasks/tutorials are the next scope if needed).
+#
+# Run: --kb.mode=batch --kb.source=kubernetes
+# Try: --kb.mode=preflight --kb.source=kubernetes --kb.limit=5
+kb:
+  sources:
+    - kind: PUBLIC_WEB
+      name: kubernetes
+      baseUri: https://kubernetes.io
+      licenseTag: CC-BY-4.0
+      configJson: >-
+        {"sitemap":"https://kubernetes.io/en/sitemap.xml",
+         "product":"kubernetes","version":"current","lang":"en",
+         "includeGlobs":["docs/concepts/**"],
+         "requestDelayMs":200,
+         "userAgent":"kb-ingest/1.0 (local knowledge base; https://github.com/dkruempe/rag-mcp)"}

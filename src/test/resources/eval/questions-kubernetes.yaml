@@ -1,0 +1,126 @@
+# Gold-standard retrieval questions for the Kubernetes concepts documentation
+# (https://kubernetes.io/docs/concepts/, CC-BY-4.0).
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-kubernetes.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/kubernetes
+version: 1
+questions:
+  - id: k8s-pods
+    question: "What is a Pod in Kubernetes?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/workloads/pods/
+    heading_contains: "Pods"
+    must_contain_terms: ["Pod"]
+
+  - id: k8s-pods-de
+    question: "Was ist ein Pod in Kubernetes?"
+    category: de-paraphrase
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/workloads/pods/
+    heading_contains: "Pods"
+    must_contain_terms: ["Pod"]
+
+  - id: k8s-deployment
+    question: "How do I roll out a new version with a Deployment?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/workloads/controllers/deployment/
+    heading_contains: "Deployments"
+    must_contain_terms: ["Deployment"]
+
+  - id: k8s-service
+    question: "How does a Service expose a set of Pods?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/services-networking/service/
+    heading_contains: "Service"
+    must_contain_terms: ["Service"]
+
+  - id: k8s-configmap
+    question: "How do I pass configuration to a container with a ConfigMap?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/configuration/configmap/
+    heading_contains: "ConfigMap"
+    must_contain_terms: ["ConfigMap"]
+
+  - id: k8s-secret
+    question: "How do I store passwords and tokens in a Secret?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/configuration/secret/
+    heading_contains: "Secret"
+    must_contain_terms: ["Secret"]
+
+  - id: k8s-resources
+    question: "How do I set CPU requests and memory limits for a container?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/configuration/manage-resources-containers/
+    heading_contains: "Resource"
+    must_contain_terms: ["requests", "limits"]
+
+  - id: k8s-namespaces
+    question: "How do namespaces separate resources in a cluster?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/overview/working-with-objects/namespaces/
+    heading_contains: "Namespaces"
+    must_contain_terms: ["namespace"]
+
+  - id: k8s-labels
+    question: "How do labels and selectors group objects?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/overview/working-with-objects/labels/
+    heading_contains: "Labels"
+    must_contain_terms: ["label"]
+
+  - id: k8s-probes
+    question: "How do liveness and readiness probes check a container?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/workloads/pods/probes/
+    heading_contains: "Probes"
+    must_contain_terms: ["liveness", "readiness"]
+
+  - id: k8s-pv
+    question: "What is a PersistentVolume and how is it claimed?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/storage/persistent-volumes/
+    heading_contains: "Persistent Volume"
+    must_contain_terms: ["PersistentVolume"]
+
+  - id: k8s-hpa
+    question: "How does the Horizontal Pod Autoscaler scale a Deployment?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+    heading_contains: "Horizontal Pod Autoscal"
+    must_contain_terms: ["HorizontalPodAutoscaler"]
+
+  - id: k8s-scheduling
+    question: "How do I pin a Pod to a specific node with nodeSelector?"
+    category: en-natural
+    source: kubernetes
+    product: kubernetes
+    external_id: docs/concepts/scheduling-eviction/assign-pod-node/
+    heading_contains: "Assigning Pods to Nodes"
+    must_contain_terms: ["nodeSelector"]

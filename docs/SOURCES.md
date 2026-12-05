@@ -63,23 +63,29 @@ and cross-origin redirects are refused like for `PUBLIC_WEB`.
 
 Selection criteria: the license allows local use, an existing parser handles the format, and
 the corpus stays small enough for CPU embeddings on a laptop. The measured values are
-hybrid, top 10, product filter, on the same index (5,273 documents, ~82k chunks,
+hybrid, top 10, product filter, on the same index (6,026 documents, ~98k chunks,
 2026-12-05); the reference rows are the long-standing Spring/IBM sets on that index.
 
 | Source | License | Ingest via | Scope | Recall@10 / MRR@10 |
 |---|---|---|---|---|
-| Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 0.710** |
+| Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 0.744** |
 | Spring Boot reference | Apache-2.0 | `GIT_REPO` (Antora) | 33 questions | 0.970 / 0.843 |
-| IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.975 / 0.853 |
-| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.707** |
+| Spring Batch reference | Apache-2.0 | `GIT_REPO` (Antora) | 22 questions | **1.000 / 0.964** |
+| IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.969 / 0.852 |
+| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.681** |
 | Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; core docs (`source/_docs`) are 88 of them | 0.571 / 0.393 |
 | TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **0.933 / 0.791** |
-| JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 0.757** |
-| Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | 0.833 / 0.592 |
+| JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 0.778** |
+| Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | **1.000 / 0.833** |
+| Kubernetes concepts | CC-BY-4.0 | `PUBLIC_WEB` + sitemap | `docs/concepts/**`, 189 pages | **1.000 / 0.846** |
+| Gradle user guide | Apache-2.0 | `PUBLIC_WEB` + sitemap | `current/userguide/**`, 339 pages | **1.000 / 0.817** |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
-[`examples/postgresql.yml`](../examples/postgresql.yml); gold sets:
-`questions-docker.yaml`, `questions-postgresql.yaml`.
+[`examples/postgresql.yml`](../examples/postgresql.yml),
+[`examples/kubernetes.yml`](../examples/kubernetes.yml),
+[`examples/gradle.yml`](../examples/gradle.yml); gold sets:
+`questions-docker.yaml`, `questions-postgresql.yaml`, `questions-kubernetes.yaml`,
+`questions-gradle.yaml`.
 
 ### What the first measurement showed
 
@@ -101,10 +107,24 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   answer is on 13.1 Introduction; correcting the target removed a false miss.
 - **Result:** PostgreSQL **0.737/0.379 → 1.000/0.707** (recall/MRR) with no change to IBM
   (0.975/0.853), Spring (0.970/0.843) or Docker (1.000/0.710) — measured on the same index.
-- **Sitemap-less sites work with the crawler.** JUnit reaches **1.000 / 0.757** on 65 pages.
-  Maven is at **0.833 / 0.592**: `install.html`, the plugin concept page and "Maven in
-  5 Minutes" lose against sibling pages (the question says "five minutes", the title says
-  "5 Minutes"), so it needs canonical rules and gold curation next.
+- **Sitemap-less sites work with the crawler.** JUnit reaches **1.000 / 0.778** on 65 pages.
+  Maven reached **1.000 / 0.833** after three levers: product-scoped title/heading anchors
+  for the "Introduction to ..." guides ("Installation" is the real `install.html` title,
+  not "Installing Apache Maven"), gold headings aligned with the real page sections, and
+  `rrf-bm25-weights.maven: 1.5` (BM25 0.750 → 0.833; 2.0 was worse at 0.819).
+- **Gradle's guide pages are landing pages plus detail pages.** Four gold questions
+  pointed at a landing page (or a 240-character "Untitled" stub); the actual answer sits on
+  `writing_tasks_intermediate`, `declaring_dependencies`, `multi_project_builds_intermediate`
+  or `plugins_intermediate`. After curating the targets and adding title anchors for the
+  detail pages, Gradle reaches **1.000 / 0.817**. The lifecycle and dependency questions
+  stay at rank 2 (the user manual cover page and "Declaring Dependencies" win) — small,
+  documented residue.
+- **Kubernetes concepts work out of the box.** `docs/concepts/**` is 189 pages;
+  **1.000 / 0.846**. The definition question needed one anchor: the glossary filter reduces
+  "Was ist ein Pod in Kubernetes?" to "Pod Kubernetes?", which no English question-word
+  anchor matches, so the rule also recognises that short content-only form. The English
+  "What is a Pod?" variant still ranks 6th: the AND query requires the literal "what" in a
+  chunk, which the overview page carries in its heading but not in every body chunk.
 - **TypeScript is healthy:** 0.933 recall / 0.791 MRR on 15 questions. The only miss is the
   sibling page "TypeScript for the New Programmer" for the migration question — gold
   curation, not extraction.
@@ -135,8 +155,8 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 |---|---|---|
 | JUnit 5 user guide | not ingested | no sitemap; the guide is paginated HTML, and the repository AsciiDoc uses includes (unresolved) — needs a small crawler |
 | Maven site | not ingested | no sitemap; site sources are APT, not Markdown |
-| Kubernetes docs | candidate | sitemap works, but thousands of pages; filter one section |
-| Gradle docs | candidate | the sitemap lists every version (11k URLs); filter `current/**` |
+| Kubernetes docs | ingested (`examples/kubernetes.yml`) | concepts-only scope; `tasks/**` and `tutorials/**` are the next scope |
+| Gradle docs | ingested (`examples/gradle.yml`) | landing/detail pages need curated gold; see above |
 | TypeScript handbook | candidate | Markdown in Git (CC-BY-4.0); check frontmatter noise before adding |
 | MDN | out of scope for a laptop | very large, CC-BY-SA; filter one area if needed |
 | "Clean Code" (book) | **not possible** | copyrighted, no free full text; use Google Java Style (CC BY 3.0) or internal style guides |

@@ -126,6 +126,27 @@ class ExampleSourcesTest {
     }
 
     @Test
+    void sitemapExamplesScopeKubernetesAndGradleToTheirEnglishCurrentDocs() throws Exception {
+        KbProperties kubernetes = bind("examples/kubernetes.yml");
+        KbProperties.SourceDefinition k8sSource = kubernetes.getSources().get(0);
+        assertThat(k8sSource.getKind()).isEqualTo(SourceKind.PUBLIC_WEB);
+        assertThat(k8sSource.getName()).isEqualTo("kubernetes");
+        SourceConfig k8s = codec.parse(k8sSource.getConfigJson());
+        assertThat(k8s.sitemap()).isEqualTo("https://kubernetes.io/en/sitemap.xml");
+        assertThat(k8s.includeGlobs()).containsExactly("docs/concepts/**");
+        assertThat(k8s.product()).isEqualTo("kubernetes");
+
+        KbProperties gradle = bind("examples/gradle.yml");
+        KbProperties.SourceDefinition gradleSource = gradle.getSources().get(0);
+        assertThat(gradleSource.getKind()).isEqualTo(SourceKind.PUBLIC_WEB);
+        assertThat(gradleSource.getName()).isEqualTo("gradle");
+        SourceConfig gradleConfig = codec.parse(gradleSource.getConfigJson());
+        assertThat(gradleConfig.sitemap()).isEqualTo("https://docs.gradle.org/sitemap.xml");
+        assertThat(gradleConfig.includeGlobs()).containsExactly("current/userguide/**");
+        assertThat(gradleConfig.product()).isEqualTo("gradle");
+    }
+
+    @Test
     void postgresqlExamplePinsTheCurrentManualAndItsConnector(@TempDir Path tempDir)
             throws Exception {
         KbProperties properties = bind("examples/postgresql.yml");

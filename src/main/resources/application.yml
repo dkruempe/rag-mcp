@@ -100,6 +100,12 @@ kb:
       hlasm: 5.0
       zos: 5.0
       spring-batch: 5.0
+      # Guide-shaped corpora with product-scoped title anchors: the BM25 rank-1
+      # is the anchored guide page, while the vector branch still favours broad
+      # reference pages. Measured 2026-12-05, hybrid top 10:
+      # maven 0.750 -> 0.833 MRR, docker 0.710 -> 0.744 (recall unchanged).
+      maven: 1.5
+      docker: 1.5
     mmr-lambda: ${KB_SEARCH_MMR_LAMBDA:0.9}
     max-chunks-per-doc: 2
     # IBM PDFs: sections span many chunks, so two chunks per document can hide

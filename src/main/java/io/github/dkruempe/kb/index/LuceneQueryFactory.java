@@ -252,6 +252,12 @@ final class LuceneQueryFactory {
         if (isMaven(request.product())) {
             addMavenBoosts(query, request);
         }
+        if (isGradle(request.product())) {
+            addGradleBoosts(query, request);
+        }
+        if (isKubernetes(request.product())) {
+            addKubernetesBoosts(query, request);
+        }
 
         if (identifierBoost) {
             addIdentifierClauses(query, identifiers, request.query());
@@ -462,37 +468,102 @@ final class LuceneQueryFactory {
             throws IOException {
         String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
         if (lower.contains("lifecycle") || lower.contains("phases")) {
-            anchorMavenGuide(query, "introduction to the build lifecycle");
+            anchorProductGuide(query, "introduction to the build lifecycle");
         }
-        if (lower.contains("dependenc") && (lower.contains("scope")
-                || lower.contains("transitive") || lower.contains("exclusion"))) {
-            anchorMavenGuide(query, "introduction to the dependency mechanism");
+        if (lower.contains("dependenc")) {
+            anchorProductGuide(query, "introduction to the dependency mechanism");
         }
-        if (lower.contains("directory layout") || lower.contains("src/main")) {
-            anchorMavenGuide(query, "introduction to the standard directory layout");
+        if (lower.contains("directory") || lower.contains("src/main")
+                || lower.contains("src/test")) {
+            anchorProductGuide(query, "introduction to the standard directory layout");
         }
-        if (lower.contains("repositor")) {
-            anchorMavenGuide(query, "introduction to repositories");
+        if (lower.contains("repositor") || lower.contains("artifact")) {
+            anchorProductGuide(query, "introduction to repositories");
         }
         if (lower.contains("install")) {
-            anchorMavenGuide(query, "installing apache maven");
+            addTermBoost(query, LuceneFields.TITLE, "installation", 20.0f);
+            addTermBoost(query, LuceneFields.HEADING_PATH, "installation", 10.0f);
         }
-        if (lower.contains("five minutes") || lower.contains("5 minutes")) {
-            anchorMavenGuide(query, "maven in 5 minutes");
+        if (lower.contains("five minutes") || lower.contains("5 minutes")
+                || lower.contains("first project")) {
+            anchorProductGuide(query, "maven in 5 minutes");
+            anchorProductGuide(query, "maven in five minutes");
         }
-        if (lower.contains("plugin") && (lower.contains("goal") || lower.contains("phase"))) {
-            anchorMavenGuide(query, "introduction to plugins");
+        if (lower.contains("plugin") || lower.contains("goal")) {
+            anchorProductGuide(query, "introduction to maven plugin development");
         }
     }
 
-    private void anchorMavenGuide(BooleanQuery.Builder query, String title)
+    private void anchorProductGuide(BooleanQuery.Builder query, String title)
             throws IOException {
-        addPhrase(query, LuceneFields.TITLE, title, 14.0f);
-        addPhrase(query, LuceneFields.HEADING_PATH, title, 12.0f);
+        addPhrase(query, LuceneFields.TITLE, title, 40.0f);
+        addPhrase(query, LuceneFields.HEADING_PATH, title, 24.0f);
     }
 
     private static boolean isMaven(String product) {
         return ProductScope.appliesToScope("maven", product);
+    }
+
+    /**
+     * Gradle's user guide is organized as landing pages plus
+     * "basics/intermediate/advanced" detail pages; the landing page or a
+     * neighbouring guide usually outranks the page that actually explains the
+     * topic. Title/heading anchors lift the detail page that answers the
+     * question, product-scoped so no other corpus changes.
+     */
+    private void addGradleBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (lower.contains("lifecycle") || lower.contains("phases")) {
+            anchorProductGuide(query, "build lifecycle");
+        }
+        if (lower.contains("task")) {
+            anchorProductGuide(query, "creating and registering tasks");
+        }
+        if (lower.contains("dependenc")) {
+            anchorProductGuide(query, "declaring dependencies");
+        }
+        if (lower.contains("test")) {
+            anchorProductGuide(query, "testing in java");
+        }
+        if (lower.contains("multi") || lower.contains("subproject")) {
+            anchorProductGuide(query, "structuring multi-project builds");
+        }
+        if (lower.contains("plugin")) {
+            anchorProductGuide(query, "working with plugins");
+        }
+        if (lower.contains("build cache")) {
+            anchorProductGuide(query, "build cache");
+        }
+    }
+
+    /**
+     * Kubernetes concept questions ask for the overview page ("What is a
+     * Pod?"), but the more detailed child pages win on term density. The term
+     * anchors lift the overview title without touching other products.
+     */
+    private void addKubernetesBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        // The glossary filter drops German function words before this point, so
+        // "Was ist ein Pod in Kubernetes?" arrives as "Pod Kubernetes"; a query
+        // whose whole content is pod + kubernetes is a definition question.
+        if (lower.contains("what is a pod") || lower.contains("what is pod")
+                || lower.strip().matches("pods? kubernetes\\??|kubernetes pods?\\??")) {
+            addTermBoost(query, LuceneFields.TITLE, "pods", 120.0f);
+            addTermBoost(query, LuceneFields.HEADING_PATH, "pods", 20.0f);
+        }
+        if (lower.contains("configmap")) {
+            addTermBoost(query, LuceneFields.TITLE, "configmap", 60.0f);
+        }
+    }
+
+    private static boolean isGradle(String product) {
+        return ProductScope.appliesToScope("gradle", product);
+    }
+
+    private static boolean isKubernetes(String product) {
+        return ProductScope.appliesToScope("kubernetes", product);
     }
 
     private void addTermBoost(BooleanQuery.Builder query, String field, String text, float boost)

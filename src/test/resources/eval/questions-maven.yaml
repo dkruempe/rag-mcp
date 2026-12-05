@@ -86,7 +86,7 @@ questions:
     source: maven
     product: maven
     external_id: guides/introduction/introduction-to-plugins.html
-    heading_contains: "Plugins"
+    heading_contains: "Plugin"
     must_contain_terms: ["plugin", "goal"]
 
   - id: maven-settings
@@ -104,7 +104,7 @@ questions:
     source: maven
     product: maven
     external_id: install.html
-    heading_contains: "Installing"
+    heading_contains: "Binary distribution"
     must_contain_terms: ["Maven"]
 
   - id: maven-five-minutes

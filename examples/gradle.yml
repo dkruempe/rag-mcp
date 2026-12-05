@@ -1,0 +1,17 @@
+# Gradle user guide (Apache-2.0) through the site sitemap.
+# The sitemap lists every version; only current/userguide is ingested.
+#
+# Run: --kb.mode=batch --kb.source=gradle
+# Try: --kb.mode=preflight --kb.source=gradle --kb.limit=5
+kb:
+  sources:
+    - kind: PUBLIC_WEB
+      name: gradle
+      baseUri: https://docs.gradle.org
+      licenseTag: APACHE-2.0
+      configJson: >-
+        {"sitemap":"https://docs.gradle.org/sitemap.xml",
+         "product":"gradle","version":"current","lang":"en",
+         "includeGlobs":["current/userguide/**"],
+         "requestDelayMs":200,
+         "userAgent":"kb-ingest/1.0 (local knowledge base; https://github.com/dkruempe/rag-mcp)"}

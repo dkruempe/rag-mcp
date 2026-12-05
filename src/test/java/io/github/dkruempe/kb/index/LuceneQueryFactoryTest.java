@@ -74,9 +74,22 @@ class LuceneQueryFactoryTest {
     void anchorsMavenConceptGuidesByTitle() throws IOException {
         Query install = factory.build(request("How do I install Apache Maven?", "maven"),
                 QueryParser.Operator.AND);
-        assertThat(phraseQueries(install)).anySatisfy(phrase ->
+        assertThat(boostedTerms(install)).containsEntry(
+                new BoostedTerm(LuceneFields.TITLE, "installation"), 20.0f);
+
+        Query plugins = factory.build(
+                request("What is a Maven plugin and how is a goal bound to a phase?", "maven"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(plugins)).anySatisfy(phrase ->
                 assertThat(phrase.getTerms()).extracting(term -> term.text())
-                        .containsExactly("installing", "apache", "maven"));
+                        .containsExactly("introduction", "to", "maven", "plugin", "development"));
+
+        Query repositories = factory.build(
+                request("Where does Maven download artifacts from?", "maven"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(repositories)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("introduction", "to", "repositories"));
 
         Query lifecycle = factory.build(
                 request("Which phases does the Maven build lifecycle have?", "maven"),
@@ -84,6 +97,27 @@ class LuceneQueryFactoryTest {
         assertThat(phraseQueries(lifecycle)).anySatisfy(phrase ->
                 assertThat(phrase.getTerms()).extracting(term -> term.text())
                         .containsExactly("introduction", "to", "the", "build", "lifecycle"));
+    }
+
+    @Test
+    void anchorsGradleAndKubernetesGuidesByTitle() throws IOException {
+        Query testing = factory.build(request("How do I run unit tests with Gradle?", "gradle"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(testing)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("testing", "in", "java"));
+
+        Query pod = factory.build(request("What is a Pod in Kubernetes?", "kubernetes"),
+                QueryParser.Operator.AND);
+        assertThat(boostedTerms(pod)).containsEntry(
+                new BoostedTerm(LuceneFields.TITLE, "pods"), 120.0f);
+
+        // The glossary filter drops the German function words before the
+        // factory sees the query: "Was ist ein Pod in Kubernetes?" -> "Pod Kubernetes?".
+        Query podDe = factory.build(request("Pod Kubernetes?", "kubernetes"),
+                QueryParser.Operator.AND);
+        assertThat(boostedTerms(podDe)).containsEntry(
+                new BoostedTerm(LuceneFields.TITLE, "pods"), 120.0f);
     }
 
     @Test
