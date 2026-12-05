@@ -28,8 +28,13 @@ All notable changes to this project are documented here. The format follows
   15-question gold set: 0.933 recall / 0.791 MRR.
 - `SITE_CRAWL`: a same-origin, robots-aware crawler for sitemap-less documentation sites
   (`maxDepth`, `maxPages`, include/exclude globs).
-- JUnit (`examples/junit.yml`, EPL-2.0, 12 questions, 1.000 / 0.757) and Maven
-  (`examples/maven.yml`, Apache-2.0, 12 questions, 0.833 / 0.592) sources.
+- JUnit (`examples/junit.yml`, EPL-2.0, 12 questions, 1.000 / 0.778) and Maven
+  (`examples/maven.yml`, Apache-2.0, 12 questions, 1.000 / 0.833) sources.
+- Kubernetes concepts (`examples/kubernetes.yml`, CC-BY-4.0, `docs/concepts/**`, 189 pages,
+  13 questions, 1.000 / 0.846) and the Gradle user guide (`examples/gradle.yml`,
+  Apache-2.0, `current/userguide/**`, 339 pages, 13 questions, 1.000 / 0.817).
+- Product-scoped title anchors for the Gradle detail pages and the Kubernetes concept
+  overviews, plus a Maven "Installation" term anchor.
 
 ### Changed
 
@@ -38,6 +43,14 @@ All notable changes to this project are documented here. The format follows
 - README and SOURCES describe the generic document path first; IBM and Spring presets are
   examples. The screenshots use Apache-2.0 Spring content instead of copyrighted IBM
   passages.
+
+### Changed
+
+- Maven concept questions now rank the "Introduction to ..." guides first: 0.592 → 0.833
+  MRR at recall 1.000, via title/heading anchors, gold headings aligned to the real page
+  sections and `rrf-bm25-weights.maven: 1.5`. Docker uses the same weight (0.710 → 0.744).
+- Gradle gold targets were curated from landing pages to the detail pages that actually
+  answer the question; the remaining rank-2 cases are documented in `docs/SOURCES.md`.
 
 ### Fixed
 

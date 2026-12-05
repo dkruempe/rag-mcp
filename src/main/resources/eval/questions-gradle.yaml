@@ -1,0 +1,126 @@
+# Gold-standard retrieval questions for the Gradle user guide
+# (https://docs.gradle.org/current/userguide/, Apache-2.0).
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-gradle.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/gradle
+version: 1
+questions:
+  - id: gradle-wrapper
+    question: "How do I use the Gradle Wrapper in a project?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/gradle_wrapper.html
+    heading_contains: "Wrapper"
+    must_contain_terms: ["gradlew"]
+
+  - id: gradle-wrapper-de
+    question: "Wie funktioniert der Gradle Wrapper?"
+    category: de-paraphrase
+    source: gradle
+    product: gradle
+    external_id: current/userguide/gradle_wrapper.html
+    heading_contains: "Wrapper"
+    must_contain_terms: ["gradlew"]
+
+  - id: gradle-lifecycle
+    question: "Which phases does the Gradle build lifecycle have?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/build_lifecycle.html
+    heading_contains: "Build Lifecycle"
+    must_contain_terms: ["initialization", "configuration"]
+
+  - id: gradle-tasks
+    question: "How do I define and run a task?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/writing_tasks_intermediate.html
+    heading_contains: "Creating and Registering Tasks"
+    must_contain_terms: ["task"]
+
+  - id: gradle-dependencies
+    question: "How do I declare dependencies for my project?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/declaring_dependencies.html
+    heading_contains: "Declaring dependencies"
+    must_contain_terms: ["dependencies"]
+
+  - id: gradle-testing
+    question: "How do I run unit tests with Gradle?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/java_testing.html
+    heading_contains: "Testing"
+    must_contain_terms: ["test"]
+
+  - id: gradle-multi-project
+    question: "How do I structure a build with multiple subprojects?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/multi_project_builds_intermediate.html
+    heading_contains: "Structuring Multi-Project Builds"
+    must_contain_terms: ["subprojects"]
+
+  - id: gradle-configuration-cache
+    question: "How do I enable the configuration cache?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/configuration_cache.html
+    heading_contains: "Configuration Cache"
+    must_contain_terms: ["configuration cache"]
+
+  - id: gradle-build-cache
+    question: "How does the build cache reuse task outputs?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/build_cache.html
+    heading_contains: "Build Cache"
+    must_contain_terms: ["build cache"]
+
+  - id: gradle-kotlin-dsl
+    question: "How do I write a build script with the Kotlin DSL?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/kotlin_dsl.html
+    heading_contains: "Kotlin DSL"
+    must_contain_terms: ["build.gradle.kts"]
+
+  - id: gradle-daemon
+    question: "What does the Gradle daemon do and how do I stop it?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/gradle_daemon.html
+    heading_contains: "Daemon"
+    must_contain_terms: ["daemon"]
+
+  - id: gradle-publishing
+    question: "How do I publish a library to a repository?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/publishing_setup.html
+    heading_contains: "Publishing"
+    must_contain_terms: ["publish"]
+
+  - id: gradle-plugins
+    question: "How do I apply a plugin in the build script?"
+    category: en-natural
+    source: gradle
+    product: gradle
+    external_id: current/userguide/plugins_intermediate.html
+    heading_contains: "Applying Plugins"
+    must_contain_terms: ["plugins"]
