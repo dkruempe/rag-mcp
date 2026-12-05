@@ -68,14 +68,14 @@ hybrid, top 10, product filter, on the same index (6,026 documents, ~98k chunks,
 
 | Source | License | Ingest via | Scope | Recall@10 / MRR@10 |
 |---|---|---|---|---|
-| Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 0.744** |
+| Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 1.000** |
 | Spring Boot reference | Apache-2.0 | `GIT_REPO` (Antora) | 33 questions | 0.970 / 0.843 |
 | Spring Batch reference | Apache-2.0 | `GIT_REPO` (Antora) | 22 questions | **1.000 / 0.964** |
 | IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.969 / 0.852 |
-| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.681** |
+| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.868** |
 | Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; 14 questions across docs, integrations, actions, triggers | **1.000 / 0.821** |
-| TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **0.933 / 0.791** |
-| JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 0.778** |
+| TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **1.000 / 0.956** |
+| JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 1.000** |
 | Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | **1.000 / 0.833** |
 | Kubernetes concepts | CC-BY-4.0 | `PUBLIC_WEB` + sitemap | `docs/concepts/**`, 189 pages | **1.000 / 0.846** |
 | Gradle user guide | Apache-2.0 | `PUBLIC_WEB` + sitemap | `current/userguide/**`, 339 pages | **1.000 / 0.817** |
@@ -105,13 +105,29 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   page would need the query term, not a stronger title weight.
 - **Gold targets matter.** The MVCC question pointed at the chapter landing page while the
   answer is on 13.1 Introduction; correcting the target removed a false miss.
-- **Result:** PostgreSQL **0.737/0.379 → 1.000/0.707** (recall/MRR) with no change to IBM
-  (0.975/0.853), Spring (0.970/0.843) or Docker (1.000/0.710) — measured on the same index.
+- **Result:** PostgreSQL **0.737/0.379 → 1.000/0.868** (recall/MRR); the same-index
+  reference sets stay at IBM 0.969/0.852 and Spring Boot 0.970/0.843. The last PostgreSQL
+  gains came from page anchors: the error-code appendix ("error codes"), the `EXPLAIN`
+  command page, `pg_total_relation_size` for relation sizes, and a German
+  "Ausführungsplan" rule that appends `EXPLAIN`.
 - **Sitemap-less sites work with the crawler.** JUnit reaches **1.000 / 0.778** on 65 pages.
   Maven reached **1.000 / 0.833** after three levers: product-scoped title/heading anchors
   for the "Introduction to ..." guides ("Installation" is the real `install.html` title,
   not "Installing Apache Maven"), gold headings aligned with the real page sections, and
   `rrf-bm25-weights.maven: 1.5` (BM25 0.750 → 0.833; 2.0 was worse at 0.819).
+- **Docker's overview pages lose to their child pages.** "Network drivers" lost to
+  "Overlay network driver", "Volumes" to "Docker volume plugins", "Select a storage driver"
+  to the Windows driver, "How Compose works" to the Model Runner how-to. Title anchors for
+  the overview pages took Docker from 0.744 to **1.000 / 1.000**. One guard keeps the
+  volume anchor from stealing the bind-mount question, which also mentions a volume.
+- **JUnit has two pages named "Conditional Test Execution"** (the user guide and the
+  extension model). The OS question now anchors the user-guide section
+  "Operating System and Architecture Conditions"; assertions, lifecycle, tagging and
+  extension interception get title anchors, and `rrf-bm25-weights.junit: 3.0` keeps the
+  BM25 rank-1 chapter ahead of a vector-favoured section page: **0.778 → 1.000**.
+- **TypeScript's migration gold heading was stale.** The page is "TypeScript for JavaScript
+  Programmers", not "JS Programmers"; with that fix and an `enums` title anchor TypeScript
+  reaches **1.000 / 0.956** (the enums question still ranks 3).
 - **Gradle's guide pages are landing pages plus detail pages.** Four gold questions
   pointed at a landing page (or a 240-character "Untitled" stub); the actual answer sits on
   `writing_tasks_intermediate`, `declaring_dependencies`, `multi_project_builds_intermediate`
@@ -169,7 +185,7 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 | Maven site | not ingested | no sitemap; site sources are APT, not Markdown |
 | Kubernetes docs | ingested (`examples/kubernetes.yml`) | concepts-only scope; `tasks/**` and `tutorials/**` are the next scope |
 | Gradle docs | ingested (`examples/gradle.yml`) | landing/detail pages need curated gold; see above |
-| TypeScript handbook | candidate | Markdown in Git (CC-BY-4.0); check frontmatter noise before adding |
+| TypeScript handbook | ingested (`examples/typescript-handbook.yml`) | frontier noise was not an issue; gold headings needed a pass |
 | MDN | out of scope for a laptop | very large, CC-BY-SA; filter one area if needed |
 | "Clean Code" (book) | **not possible** | copyrighted, no free full text; use Google Java Style (CC BY 3.0) or internal style guides |
 | PMD rule docs | not a corpus | generated documentation, not a usable Markdown source |

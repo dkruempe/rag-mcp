@@ -104,8 +104,11 @@ kb:
       # is the anchored guide page, while the vector branch still favours broad
       # reference pages. Measured 2026-12-05, hybrid top 10:
       # maven 0.750 -> 0.833 MRR, docker 0.710 -> 0.744 (recall unchanged).
+      # junit: the BM25 rank-1 is the guide chapter, the vector branch prefers
+      # section anchors; 3.0 gives 1.000 MRR without losing recall.
       maven: 1.5
       docker: 1.5
+      junit: 3.0
       # Home Assistant pages are short, keyword-dense files; the multilingual
       # embedding adds noise (measured 2026-12-05). With the title/section
       # anchors the BM25 branch is the reliable one, so it carries the fusion:

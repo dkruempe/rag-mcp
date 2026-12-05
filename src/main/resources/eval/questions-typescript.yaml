@@ -140,5 +140,5 @@ questions:
     source: typescript-handbook
     product: typescript
     external_id: packages/documentation/copy/en/get-started/TS for JS Programmers.md
-    heading_contains: "JS Programmers"
+    heading_contains: "JavaScript Programmers"
     must_contain_terms: ["JavaScript"]
