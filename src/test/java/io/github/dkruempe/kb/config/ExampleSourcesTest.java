@@ -90,6 +90,44 @@ class ExampleSourcesTest {
     }
 
     @Test
+    void postgresqlExamplePinsTheCurrentManualAndItsConnector(@TempDir Path tempDir)
+            throws Exception {
+        KbProperties properties = bind("examples/postgresql.yml");
+
+        KbProperties.SourceDefinition source = properties.getSources().get(0);
+        assertThat(source.getKind()).isEqualTo(SourceKind.PUBLIC_WEB);
+        assertThat(source.getName()).isEqualTo("postgresql");
+        assertThat(source.getLicenseTag()).isEqualTo("POSTGRESQL");
+
+        SourceConfig config = codec.parse(source.getConfigJson());
+        assertThat(config.sitemap()).isEqualTo("https://www.postgresql.org/sitemap.xml");
+        assertThat(config.includeGlobs()).containsExactly("docs/current/**");
+        assertThat(config.requestDelayMs()).isEqualTo(300);
+        assertThat(config.product()).isEqualTo("postgresql");
+        assertThat(registry(tempDir).connectorFor(source.getKind()))
+                .isInstanceOf(PublicWebConnector.class);
+    }
+
+    @Test
+    void dockerDocsExampleCoversTheDeveloperSections(@TempDir Path tempDir) throws Exception {
+        KbProperties properties = bind("examples/docker-docs.yml");
+
+        KbProperties.SourceDefinition source = properties.getSources().get(0);
+        assertThat(source.getKind()).isEqualTo(SourceKind.PUBLIC_WEB);
+        assertThat(source.getName()).isEqualTo("docker-docs");
+        assertThat(source.getLicenseTag()).isEqualTo("APACHE-2.0");
+
+        SourceConfig config = codec.parse(source.getConfigJson());
+        assertThat(config.sitemap()).isEqualTo("https://docs.docker.com/sitemap.xml");
+        assertThat(config.includeGlobs())
+                .containsExactly("engine/**", "compose/**", "build/**");
+        assertThat(config.excludeGlobs()).containsExactly("**/*release-notes*");
+        assertThat(config.requestDelayMs()).isEqualTo(300);
+        assertThat(registry(tempDir).connectorFor(source.getKind()))
+                .isInstanceOf(PublicWebConnector.class);
+    }
+
+    @Test
     void homeAssistantGlobsDiscoverOnlyTheIncludedMarkdownFiles(@TempDir Path tempDir)
             throws Exception {
         KbProperties properties = bind("examples/home-assistant-docs.yml");

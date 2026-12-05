@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
 - `DOC_DIR`: a directory source for mixed folders (PDF, HTML, Markdown, AsciiDoc). The
   extension table is centralised in `ingest/DocumentTypes`, so a new document type is one
   table entry plus one parser bean.
+- Example sources and gold sets for developer documentation: PostgreSQL manual
+  (`examples/postgresql.yml`, 19 questions) and Docker docs
+  (`examples/docker-docs.yml`, 17 questions).
+- Product-scoped canonical query rules for PostgreSQL and Docker, mapping everyday wording
+  ("execution plan", "running queries", "back up a database") to the manual's terms.
 
 ### Changed
 
@@ -28,6 +33,8 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - The search page shows the retrieval duration instead of a timestamp.
+- PostgreSQL retrieval: MRR 0.379 → 0.599 and recall 0.737 → 0.842 on the new gold set
+  after the canonical rules (same index, hybrid, top 10).
 - A finished ingest stops its elapsed clock instead of growing with every page view.
 
 ## [0.1.0] - 2026-12-05

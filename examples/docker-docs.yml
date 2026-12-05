@@ -1,0 +1,21 @@
+# Docker documentation (Apache-2.0) through the site sitemap.
+# Only the engine, compose and build sections are ingested: they are the parts a
+# developer needs, and they keep the corpus small enough for a laptop. Release-note
+# pages redirect to GitHub and are refused by the cross-origin guard, so they are
+# excluded up front.
+#
+# Run: --kb.mode=batch --kb.source=docker-docs
+# Try: --kb.mode=preflight --kb.source=docker-docs --kb.limit=5
+kb:
+  sources:
+    - kind: PUBLIC_WEB
+      name: docker-docs
+      baseUri: https://docs.docker.com
+      licenseTag: APACHE-2.0
+      configJson: >-
+        {"sitemap":"https://docs.docker.com/sitemap.xml",
+         "product":"docker","version":"current","lang":"en",
+         "includeGlobs":["engine/**","compose/**","build/**"],
+         "excludeGlobs":["**/*release-notes*"],
+         "requestDelayMs":300,
+         "userAgent":"kb-ingest/1.0 (local knowledge base; https://github.com/dkruempe/rag-mcp)"}

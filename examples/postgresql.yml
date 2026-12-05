@@ -1,0 +1,17 @@
+# PostgreSQL documentation (PostgreSQL License, permissive) through the site sitemap.
+# Only the "current" manual is ingested; the sitemap also lists community pages.
+#
+# Run: --kb.mode=batch --kb.source=postgresql
+# Try: --kb.mode=preflight --kb.source=postgresql --kb.limit=5
+kb:
+  sources:
+    - kind: PUBLIC_WEB
+      name: postgresql
+      baseUri: https://www.postgresql.org
+      licenseTag: POSTGRESQL
+      configJson: >-
+        {"sitemap":"https://www.postgresql.org/sitemap.xml",
+         "product":"postgresql","version":"current","lang":"en",
+         "includeGlobs":["docs/current/**"],
+         "requestDelayMs":300,
+         "userAgent":"kb-ingest/1.0 (local knowledge base; https://github.com/dkruempe/rag-mcp)"}

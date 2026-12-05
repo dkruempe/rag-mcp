@@ -1,0 +1,183 @@
+# Gold-standard retrieval questions for the PostgreSQL 19 manual
+# (https://www.postgresql.org/docs/current/, PostgreSQL License).
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-postgresql.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/postgresql
+#
+# external_id is a suffix of the URL path; the PUBLIC_WEB connector stores the
+# path without host (e.g. /docs/current/sql-lock.html).
+version: 1
+questions:
+  - id: pg-lock-exclusive
+    question: "How do I lock a table in exclusive mode so other sessions cannot write to it?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-lock.html
+    heading_contains: "LOCK"
+    must_contain_terms: ["ACCESS EXCLUSIVE", "LOCK TABLE"]
+
+  - id: pg-lock-exclusive-de
+    question: "Wie sperre ich eine Tabelle exklusiv, damit andere Sitzungen nicht schreiben können?"
+    category: de-paraphrase
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-lock.html
+    heading_contains: "LOCK"
+    must_contain_terms: ["ACCESS EXCLUSIVE"]
+
+  - id: pg-explain-plan
+    question: "How do I see the execution plan of a query?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-explain.html
+    heading_contains: "EXPLAIN"
+    must_contain_terms: ["EXPLAIN", "ANALYZE"]
+
+  - id: pg-explain-plan-de
+    question: "Wie sehe ich den Ausführungsplan einer Abfrage?"
+    category: de-paraphrase
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-explain.html
+    heading_contains: "EXPLAIN"
+    must_contain_terms: ["EXPLAIN"]
+
+  - id: pg-vacuum-full
+    question: "How do I reclaim disk space from dead rows after many deletes?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-vacuum.html
+    heading_contains: "VACUUM"
+    must_contain_terms: ["VACUUM FULL", "dead row"]
+
+  - id: pg-create-index-concurrently
+    question: "How do I create an index without blocking writes on the table?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-createindex.html
+    heading_contains: "CREATE INDEX"
+    must_contain_terms: ["CONCURRENTLY", "CREATE INDEX"]
+
+  - id: pg-sqlstate-23505
+    question: "What does SQLSTATE 23505 mean?"
+    category: identifier
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/errcodes-appendix.html
+    heading_contains: "Error Codes"
+    must_contain_terms: ["23505", "unique_violation"]
+
+  - id: pg-sqlstate-40p01
+    question: "Which error code reports a detected deadlock?"
+    category: error
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/errcodes-appendix.html
+    heading_contains: "Error Codes"
+    must_contain_terms: ["40P01", "deadlock_detected"]
+
+  - id: pg-set-session
+    question: "How do I change a configuration parameter for the current session only?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-set.html
+    heading_contains: "SET"
+    must_contain_terms: ["SET", "SESSION"]
+
+  - id: pg-stat-activity
+    question: "How can I list the queries that are currently running?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/monitoring-stats.html
+    heading_contains: "Cumulative Statistics"
+    must_contain_terms: ["pg_stat_activity"]
+
+  - id: pg-pg-dump
+    question: "How do I back up a single database to a file?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/app-pgdump.html
+    heading_contains: "pg_dump"
+    must_contain_terms: ["pg_dump", "database"]
+
+  - id: pg-add-column-default
+    question: "How do I add a column with a default value without rewriting the whole table?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-altertable.html
+    heading_contains: "ALTER TABLE"
+    must_contain_terms: ["ADD COLUMN", "default"]
+
+  - id: pg-mvcc
+    question: "How does MVCC keep readers from blocking writers?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/mvcc.html
+    heading_contains: "Concurrency Control"
+    must_contain_terms: ["MVCC", "snapshot"]
+
+  - id: pg-cte
+    question: "How do I write a common table expression with WITH?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/queries-with.html
+    heading_contains: "WITH"
+    must_contain_terms: ["WITH", "SELECT"]
+
+  - id: pg-skip-locked
+    question: "How do I select rows for update and skip the ones locked by other transactions?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/sql-select.html
+    heading_contains: "SELECT"
+    must_contain_terms: ["SKIP LOCKED", "FOR UPDATE"]
+
+  - id: pg-autovacuum
+    question: "How do I tune autovacuum thresholds for a busy table?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/runtime-config-vacuum.html
+    heading_contains: "Vacuuming"
+    must_contain_terms: ["autovacuum", "threshold"]
+
+  - id: pg-relation-size
+    question: "How do I find the total disk size of a table including its indexes?"
+    category: identifier
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/functions-admin.html
+    heading_contains: "System Administration Functions"
+    must_contain_terms: ["pg_total_relation_size"]
+
+  - id: pg-log-statement
+    question: "How do I log every SQL statement the server executes?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/runtime-config-logging.html
+    heading_contains: "Logging"
+    must_contain_terms: ["log_statement"]
+
+  - id: pg-isolation-serializable
+    question: "What is the difference between read committed and serializable isolation?"
+    category: en-natural
+    source: postgresql
+    product: postgresql
+    external_id: docs/current/transaction-iso.html
+    heading_contains: "Transaction Isolation"
+    must_contain_terms: ["SERIALIZABLE", "READ COMMITTED"]

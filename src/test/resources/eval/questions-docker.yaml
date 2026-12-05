@@ -1,0 +1,162 @@
+# Gold-standard retrieval questions for the Docker documentation
+# (https://docs.docker.com, Apache-2.0), engine/compose/build sections.
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-docker.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/docker
+version: 1
+questions:
+  - id: docker-install-engine
+    question: "How do I install Docker Engine on a Linux server?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/install/
+    heading_contains: "Install"
+    must_contain_terms: ["Docker Engine", "install"]
+
+  - id: docker-install-ubuntu
+    question: "Which commands install Docker Engine on Ubuntu?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/install/ubuntu/
+    heading_contains: "Ubuntu"
+    must_contain_terms: ["Ubuntu", "apt"]
+
+  - id: docker-network-drivers
+    question: "Which network drivers does Docker provide and when do I use overlay?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/network/drivers/
+    heading_contains: "Network drivers"
+    must_contain_terms: ["bridge", "overlay"]
+
+  - id: docker-publish-ports
+    question: "How do I publish a container port to the host?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/network/port-publishing/
+    heading_contains: "Port publishing"
+    must_contain_terms: ["publish", "port"]
+
+  - id: docker-volumes
+    question: "How do I create and mount a named volume?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/storage/volumes/
+    heading_contains: "Volumes"
+    must_contain_terms: ["volume", "docker volume create"]
+
+  - id: docker-bind-mounts
+    question: "What is a bind mount and how does it differ from a volume?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/storage/bind-mounts/
+    heading_contains: "Bind mounts"
+    must_contain_terms: ["bind mount", "--mount"]
+
+  - id: docker-storage-driver
+    question: "How do I choose the storage driver for the Docker daemon?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/storage/drivers/select-storage-driver/
+    heading_contains: "storage driver"
+    must_contain_terms: ["overlay2", "storage driver"]
+
+  - id: docker-rootless
+    question: "How do I run the Docker daemon as a non-root user?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/security/rootless/
+    heading_contains: "Rootless"
+    must_contain_terms: ["rootless", "dockerd-rootless-setuptool.sh"]
+
+  - id: docker-swarm-services
+    question: "How do swarm services distribute replicas across nodes?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/swarm/how-swarm-mode-works/services/
+    heading_contains: "services"
+    must_contain_terms: ["service", "replicas"]
+
+  - id: docker-daemon-start
+    question: "How do I start the Docker daemon manually with debug logging?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: engine/daemon/start/
+    heading_contains: "daemon"
+    must_contain_terms: ["dockerd", "debug"]
+
+  - id: docker-compose-model
+    question: "What does the Compose application model consist of?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: compose/intro/compose-application-model/
+    heading_contains: "Compose"
+    must_contain_terms: ["services", "compose"]
+
+  - id: docker-compose-env
+    question: "How do I pass environment variables to a Compose service?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: compose/how-tos/environment-variables/set-environment-variables/
+    heading_contains: "environment variables"
+    must_contain_terms: ["environment", ".env"]
+
+  - id: docker-compose-merge
+    question: "How do I merge multiple Compose files into one configuration?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: compose/how-tos/multiple-compose-files/merge/
+    heading_contains: "merge"
+    must_contain_terms: ["merge", "compose"]
+
+  - id: docker-multi-stage
+    question: "How do multi-stage builds keep the final image small?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: build/building/multi-stage/
+    heading_contains: "Multi-stage"
+    must_contain_terms: ["multi-stage", "FROM"]
+
+  - id: docker-dockerfile
+    question: "Which instructions can a Dockerfile contain?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: build/concepts/dockerfile/
+    heading_contains: "Dockerfile"
+    must_contain_terms: ["Dockerfile", "instruction"]
+
+  - id: docker-build-checks
+    question: "What are build checks and how do I run them?"
+    category: en-natural
+    source: docker-docs
+    product: docker
+    external_id: build/checks/
+    heading_contains: "checks"
+    must_contain_terms: ["check", "build"]
+
+  - id: docker-install-engine-de
+    question: "Wie installiere ich Docker Engine auf einem Linux-Server?"
+    category: de-paraphrase
+    source: docker-docs
+    product: docker
+    external_id: engine/install/
+    heading_contains: "Install"
+    must_contain_terms: ["Docker Engine"]
