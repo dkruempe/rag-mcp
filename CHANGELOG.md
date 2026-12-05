@@ -33,8 +33,10 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - The search page shows the retrieval duration instead of a timestamp.
-- PostgreSQL retrieval: MRR 0.379 → 0.599 and recall 0.737 → 0.842 on the new gold set
-  after the canonical rules (same index, hybrid, top 10).
+- PostgreSQL retrieval: recall 0.737 → 1.000 and MRR 0.379 → 0.707 on the new gold set
+  (same index, hybrid, top 10). The fixes are the canonical rules, skipping the IBM
+  identifier MUST for PostgreSQL and an exact boost for five-character SQLSTATE codes;
+  IBM, Spring and Docker rankings are unchanged.
 - A finished ingest stops its elapsed clock instead of growing with every page view.
 
 ## [0.1.0] - 2026-12-05

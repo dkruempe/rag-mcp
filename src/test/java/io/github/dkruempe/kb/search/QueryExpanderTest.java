@@ -194,6 +194,24 @@ class QueryExpanderTest {
     }
 
     @Test
+    void mapsPostgresqlReferenceWordingToCatalogTerms() {
+        QueryExpander expander = expander(List.of());
+
+        assertThat(expander.expand(
+                "How do I change a configuration parameter for the current session only?",
+                "postgresql")).contains(" SET");
+        assertThat(expander.expand("How do I tune autovacuum thresholds for a busy table?",
+                "postgresql")).contains("autovacuum_vacuum_threshold");
+        assertThat(expander.expand(
+                "How do I find the total disk size of a table including its indexes?",
+                "postgresql")).contains("pg_total_relation_size");
+        assertThat(expander.expand("How do I log every SQL statement the server executes?",
+                "postgresql")).contains("log_statement");
+        assertThat(expander.expand("Which error code reports a detected deadlock?",
+                "postgresql")).contains("deadlock_detected");
+    }
+
+    @Test
     void mapsDockerWordingToPortPublishing() {
         QueryExpander expander = expander(List.of());
 

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.lucene.analysis.Analyzer;
@@ -81,6 +82,15 @@ final class LuceneQueryFactory {
             Pattern.compile("\\bEXEC\\s+CICS\\s+[A-Z]+\\s+[A-Z]+\\b",
                     Pattern.CASE_INSENSITIVE);
     /**
+     * PostgreSQL SQLSTATE codes are five upper-case alphanumerics ({@code 23505},
+     * {@code 40P01}). The catalog page is one large table chunk, so BM25 lets
+     * prose pages that discuss the code beat the catalog; an exact term boost
+     * restores the lookup the question asks for.
+     */
+    private static final Pattern POSTGRES_SQLSTATE_CODE = Pattern.compile(
+            "\\b(?=[0-9A-Z]{5}\\b)(?=[0-9A-Z]*[0-9])[0-9A-Z]{5}\\b");
+    private static final float POSTGRES_SQLSTATE_BOOST = 30.0f;
+    /**
      * Bare Boolean keywords the query parser would otherwise interpret as
      * operators. {@link QueryParser#escape(String)} cannot neutralise them
      * because they contain no special character, so {@code job OR AND NOT}
@@ -140,7 +150,18 @@ final class LuceneQueryFactory {
      */
     Query build(SearchRequest request, QueryParser.Operator operator, boolean allowIdentifiers)
             throws IOException {
+        // A SQLSTATE lookup is a code query: the table chunk may not repeat the
+        // word "SQLSTATE", so requiring every term would hide the catalog.
+        QueryParser.Operator effectiveOperator = operator;
+        if (isPostgres(request.product())
+                && POSTGRES_SQLSTATE_CODE.matcher(request.query()).find()) {
+            effectiveOperator = QueryParser.Operator.OR;
+        }
+        // The identifier MUST is tuned for IBM identifiers (SQLCODE 803, DFH...).
+        // A PostgreSQL "SQLSTATE 23505" would require a posting that the catalog
+        // table cannot have, hiding the very page the question asks for.
         Set<String> identifiers = identifierBoost && allowIdentifiers
+                && !isPostgres(request.product())
                 ? IdentifierExtractor.extractQuery(request.query())
                 : Set.of();
         // Natural-language questions benefit from section headings; identifier
@@ -158,7 +179,7 @@ final class LuceneQueryFactory {
                 new String[] {LuceneFields.TITLE, LuceneFields.HEADING_PATH, LuceneFields.BODY,
                         LuceneFields.BODY_STEMMED},
                 analyzer, boosts);
-        parser.setDefaultOperator(operator);
+        parser.setDefaultOperator(effectiveOperator);
 
         Query parsed;
         try {
@@ -206,6 +227,9 @@ final class LuceneQueryFactory {
                 addPhrase(query, LuceneFields.TITLE, phrase, config.getPhraseTitleBoost());
                 addPhrase(query, LuceneFields.BODY, phrase, config.getPhraseBodyBoost());
             }
+        }
+        if (isPostgres(request.product())) {
+            addPostgresCodeBoosts(query, request);
         }
         if (isCics(request.product())) {
             addCicsCommandBoosts(query, request);
@@ -310,6 +334,22 @@ final class LuceneQueryFactory {
     /** Technical phrases derived from the question, in query order. */
     List<String> phrases(SearchRequest request) {
         return TechnicalPhraseExtractor.extract(request.query());
+    }
+
+    private void addPostgresCodeBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        Matcher matcher = POSTGRES_SQLSTATE_CODE.matcher(request.query());
+        while (matcher.find()) {
+            Term term = analyzedTerm(LuceneFields.BODY, matcher.group());
+            if (term != null) {
+                query.add(new BoostQuery(new TermQuery(term), POSTGRES_SQLSTATE_BOOST),
+                        BooleanClause.Occur.SHOULD);
+            }
+        }
+    }
+
+    static boolean isPostgres(String product) {
+        return ProductScope.appliesToScope("postgresql", product);
     }
 
     static boolean isIbmProduct(String product) {
