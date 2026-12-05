@@ -1,6 +1,6 @@
 ---
 status: proposed
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: []
 ---
 
@@ -170,6 +170,27 @@ Gleiche Mechanik, eigener Branch, eigene Risiken:
 - **Queue-Effekt**: solange ein Major offen ist, sammeln sich Minor-Updates. Deshalb W0.
 - **Eval-Baseline**: ein Major kann Embedding-/Index-Verhalten indirekt verändern; das
   Gate entscheidet, nicht das Gefühl.
+
+## Wiederholung: 4 → 5 → 6
+
+Die nächsten Spring-Boot-Majors kommen als Dependabot-PR und brauchen keinen neuen Plan,
+nur eine neue Runde in diesem Dokument:
+
+1. Branch `feat/spring-boot-<major>` von `main`, Parent bumpen.
+2. `mvn -B -ntp -DskipTests compile` und `test-compile` als vollständiges Fehlerinventar
+   (§W2.1) — nicht raten, welche Pakete umziehen.
+3. Dieselben Wellen abarbeiten: Batch, Security, Properties, Testmodule, Doku, Release.
+4. Abnahme unverändert (§Abnahme): Tests, Doku-Gates, Eval-Baseline, Image-Smoke, Release.
+5. Der Dependabot-PR bleibt offen, bis der Branch grün ist; danach wird er durch den
+   gemergten Branch ersetzt und geschlossen.
+
+Erwartbare zusätzliche Brüche je Major (prüfen, nicht annehmen): Spring Batch folgt dem
+Boot-Major (7 nach 6), ebenso Spring Security (8 nach 7) und die Test-Starter; Jackson
+bleibt voraussichtlich auf 3.x; Actuator- und Property-Umbenennungen wiederholen sich.
+
+Was beim Boot-4-Zug Zeit gespart hat, steht in §W2.1 (Paket-Mapping, Jackson-3-Fallen,
+`spring-boot-starter-webmvc-test`, Security-Verhalten) — beim nächsten Major zuerst dort
+nachsehen.
 
 ## Nicht im Scope
 
