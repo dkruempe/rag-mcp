@@ -71,6 +71,22 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void anchorsMavenConceptGuidesByTitle() throws IOException {
+        Query install = factory.build(request("How do I install Apache Maven?", "maven"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(install)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("installing", "apache", "maven"));
+
+        Query lifecycle = factory.build(
+                request("Which phases does the Maven build lifecycle have?", "maven"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(lifecycle)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("introduction", "to", "the", "build", "lifecycle"));
+    }
+
+    @Test
     void postgresqlCodeQueriesBoostTheCatalogAndSkipTheIdentifierMust() throws IOException {
         SearchRequest request = request("What does SQLSTATE 23505 mean?", "postgresql");
 

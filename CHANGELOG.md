@@ -29,7 +29,7 @@ All notable changes to this project are documented here. The format follows
 - `SITE_CRAWL`: a same-origin, robots-aware crawler for sitemap-less documentation sites
   (`maxDepth`, `maxPages`, include/exclude globs).
 - JUnit (`examples/junit.yml`, EPL-2.0, 12 questions, 1.000 / 0.757) and Maven
-  (`examples/maven.yml`, Apache-2.0, 12 questions, 0.833 / 0.550) sources.
+  (`examples/maven.yml`, Apache-2.0, 12 questions, 0.833 / 0.592) sources.
 
 ### Changed
 
