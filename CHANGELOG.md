@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format follows
   (`examples/docker-docs.yml`, 17 questions).
 - Product-scoped canonical query rules for PostgreSQL and Docker, mapping everyday wording
   ("execution plan", "running queries", "back up a database") to the manual's terms.
+- Home Assistant: the existing 14-question gold set was measured for the first time
+  (0.571 recall / 0.393 MRR on the full site); the duplicate core-docs source from the
+  pilot was removed again.
 
 ### Changed
 
