@@ -46,7 +46,7 @@ hybrid, top 10, product filter, on the same index (5,273 documents, ~82k chunks,
 | Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 0.710** |
 | Spring Boot reference | Apache-2.0 | `GIT_REPO` (Antora) | 33 questions | 0.970 / 0.843 |
 | IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.975 / 0.853 |
-| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | 0.842 / 0.599 |
+| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.707** |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/postgresql.yml`](../examples/postgresql.yml); gold sets:
@@ -58,13 +58,23 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   (12 chunks, "execution plan" present) and the error-code appendix contains `23505`.
 - **Reference pages lose against tutorial prose.** "How do I see the execution plan?" used
   to rank *How Parallel Query Works* above the `EXPLAIN` command page, because the question
-  never names the command. Product-scoped canonical rules in `QueryExpander` fixed part of
-  it: PostgreSQL MRR **0.379 → 0.599**, recall **0.737 → 0.842**. The rules map "execution
+  never names the command. Product-scoped canonical rules in `QueryExpander` map "execution
   plan" → `EXPLAIN`, "running queries" → `pg_stat_activity`, "back up a database" →
-  `pg_dump`, and similar phrases; other corpora are unaffected.
-- **One huge table chunk is weak for code lookups.** The error-code appendix is a single
-  ~9.8k-character table chunk, so `23505` ranks 4th behind three prose pages that mention it
-  once. Table-aware chunking is the next extraction improvement.
+  `pg_dump`, "tune autovacuum" → `autovacuum_vacuum_threshold`, and similar phrases.
+- **The IBM identifier rule hid the SQLSTATE catalog.** `SQLSTATE 23505` was extracted as an
+  exact identifier and required as a `MUST`; the catalog table cannot carry that posting, so
+  only prose pages matched. PostgreSQL queries now skip that rule, and a five-character code
+  (`23505`, `40P01`) gets an exact body boost — the catalog is found.
+- **A blanket title/heading boost is not the answer.** Raising `title-boost` to 8 and
+  `heading-boost` to 6 *lowered* PostgreSQL from 0.842/0.599 to 0.789/0.553; the reference
+  page would need the query term, not a stronger title weight.
+- **Gold targets matter.** The MVCC question pointed at the chapter landing page while the
+  answer is on 13.1 Introduction; correcting the target removed a false miss.
+- **Result:** PostgreSQL **0.737/0.379 → 1.000/0.707** (recall/MRR) with no change to IBM
+  (0.975/0.853), Spring (0.970/0.843) or Docker (1.000/0.710) — measured on the same index.
+- **One huge table chunk is still weak for bare lookups.** The error-code appendix is a
+  single ~9.8k-character chunk; a bare `23505` search puts it 4th. Table-aware chunking is
+  the next extraction improvement.
 - **Multi-page topics need curated gold.** "Install Docker Engine" also matches the Rocky
   Linux page, and "How does MVCC work?" matches the chapter introduction rather than the
   chapter page; the strict single-target match scores those as misses although the answer is
@@ -88,9 +98,10 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 
 ### Next steps, by expected impact
 
-1. **Title/heading BM25 boost** for all products (today only IBM has a heading-vector
-   boost); the reference-page gap is the largest single lever.
-2. **Table-aware chunking** so individual codes and parameter rows are retrievable.
+1. **Table-aware chunking** so individual codes and parameter rows are retrievable
+   (the remaining bare-lookup gap; needs a full rescan and re-measurement).
+2. **Title/heading boosts per product** — measured as harmful when applied blanket, so only
+   as a targeted, product-scoped experiment.
 3. **Curate the new gold sets** (accept the install hub *and* the distro pages, chapter vs.
    intro) before drawing conclusions from small deltas.
 4. **A small crawler** for sitemap-less sites (JUnit, Maven).

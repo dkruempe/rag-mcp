@@ -124,8 +124,8 @@ questions:
     category: en-natural
     source: postgresql
     product: postgresql
-    external_id: docs/current/mvcc.html
-    heading_contains: "Concurrency Control"
+    external_id: docs/current/mvcc-intro.html
+    heading_contains: "Introduction"
     must_contain_terms: ["MVCC", "snapshot"]
 
   - id: pg-cte

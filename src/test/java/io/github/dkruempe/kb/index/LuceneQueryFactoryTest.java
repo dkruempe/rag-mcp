@@ -71,6 +71,17 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void postgresqlCodeQueriesBoostTheCatalogAndSkipTheIdentifierMust() throws IOException {
+        SearchRequest request = request("What does SQLSTATE 23505 mean?", "postgresql");
+
+        Query query = factory.build(request, QueryParser.Operator.AND);
+
+        assertThat(identifierClause(query, "sqlstate 23505")).isNull();
+        assertThat(boostedTerms(query)).containsEntry(
+                new BoostedTerm(LuceneFields.BODY, "23505"), 30.0f);
+    }
+
+    @Test
     void cicsCommandIdentifiersAreBoostedButNotRequired() throws IOException {
         Query query = factory.build(
                 request("What is the EXEC CICS GETMAIN SHARED command for?", "cics"),
