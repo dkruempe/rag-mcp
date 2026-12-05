@@ -369,7 +369,7 @@ class SearchPageControllerTest {
     }
 
     @Test
-    void searchFailureKeepsTheFormUsableAndEscapesTheError() throws Exception {
+    void searchFailureShowsAStableMessageAndKeepsTheFormUsable() throws Exception {
         when(searchService.search(any(SearchRequest.class)))
                 .thenThrow(new RuntimeException("index <offline>"));
 
@@ -382,8 +382,10 @@ class SearchPageControllerTest {
                 "<form class=\"search-form\" method=\"get\" action=\"/search\" role=\"search\">");
         assertThat(html).contains("value=\"cics\"");
         assertThat(html).contains("role=\"alert\"");
-        assertThat(html).contains("Search failed");
-        assertThat(html).contains("index &lt;offline&gt;");
+        assertThat(html).contains("Search failed. See KB_HOME/logs/kb.log for details.");
+        // The internal message must not leak into the public page.
+        assertThat(html).doesNotContain("index <offline>");
+        assertThat(html).doesNotContain("&lt;offline&gt;");
         assertThat(html).contains("<code>mode=keyword</code>");
         assertThat(html).doesNotContain("index <offline>");
         assertThat(html).contains("Search the knowledge base");

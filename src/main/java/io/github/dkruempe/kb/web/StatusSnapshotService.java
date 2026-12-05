@@ -173,7 +173,9 @@ public class StatusSnapshotService {
         try {
             snapshot = stats.stats(status);
         } catch (RuntimeException e) {
-            statsError = message(e);
+            // The status page is public; details belong in the log, not the HTML.
+            log.warn("Reading statistics for the status page failed", e);
+            statsError = "see KB_HOME/logs/kb.log for details";
         }
         Instant capturedAt = Instant.ofEpochMilli(now);
         Snapshot live = new Snapshot(status, snapshot, statsError, now, capturedAt, false, false);
@@ -200,8 +202,9 @@ public class StatusSnapshotService {
         try {
             return runtimeStatus.status(false);
         } catch (RuntimeException e) {
+            log.warn("Reading the runtime status failed", e);
             return new RuntimeStatus(RuntimeStatus.Status.DOWN,
-                    List.of("Status check failed: " + message(e)),
+                    List.of("Status check failed. See KB_HOME/logs/kb.log for details."),
                     "Inspect KB_HOME/logs/kb.log and the Derby log, then retry.",
                     Map.of());
         }

@@ -87,7 +87,7 @@ class StatusSnapshotServiceTest {
 
         assertThat(snapshot.status().status()).isEqualTo(RuntimeStatus.Status.DOWN);
         assertThat(snapshot.status().reasons())
-                .containsExactly("Status check failed: derby down");
+                .containsExactly("Status check failed. See KB_HOME/logs/kb.log for details.");
         assertThat(snapshot.stats()).isSameAs(kbStats);
     }
 
@@ -100,7 +100,7 @@ class StatusSnapshotServiceTest {
 
         assertThat(snapshot.status().status()).isEqualTo(RuntimeStatus.Status.READY);
         assertThat(snapshot.stats()).isNull();
-        assertThat(snapshot.statsError()).isEqualTo("stats offline");
+        assertThat(snapshot.statsError()).isEqualTo("see KB_HOME/logs/kb.log for details");
     }
 
     @Test
