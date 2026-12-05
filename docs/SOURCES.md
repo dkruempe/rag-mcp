@@ -47,7 +47,7 @@ hybrid, top 10, product filter, on the same index (5,273 documents, ~82k chunks,
 | Spring Boot reference | Apache-2.0 | `GIT_REPO` (Antora) | 33 questions | 0.970 / 0.843 |
 | IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.975 / 0.853 |
 | PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.707** |
-| Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; core docs (`source/_docs`) are 88 of them | 0.611 / 0.338 |
+| Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; core docs (`source/_docs`) are 88 of them | 0.571 / 0.393 |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/postgresql.yml`](../examples/postgresql.yml); gold sets:
@@ -73,11 +73,13 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   answer is on 13.1 Introduction; correcting the target removed a false miss.
 - **Result:** PostgreSQL **0.737/0.379 → 1.000/0.707** (recall/MRR) with no change to IBM
   (0.975/0.853), Spring (0.970/0.843) or Docker (1.000/0.710) — measured on the same index.
-- **Home Assistant core docs are drowned by integrations.** The site has ~3,600 pages, 88 of
-  them core docs; a question about automation triggers ranks an integration example above
-  `source/_docs/automation/trigger`. The product filter cannot separate them and there is no
-  authority weight per path. Fix candidates: a path-based document authority, a separate
-  product scope for core docs, or a curated core-docs source used for evaluation.
+- **Home Assistant's 14-question set had never been measured.** First run on the full site:
+  **0.571 recall / 0.393 MRR**. The site has ~3,600 pages, 88 of them core docs; a question
+  about automation triggers ranks an integration example above
+  `source/_docs/automation/trigger`, and "Automation triggers" itself is found while the more
+  specific target is not. The product filter cannot separate core docs from integrations and
+  there is no per-path authority weight. Fix candidates: a path-based document authority, a
+  separate product scope for core docs, or a curated core-docs source for evaluation.
 - **One huge table chunk is still weak for bare lookups.** The error-code appendix is a
   single ~9.8k-character chunk; a bare `23505` search puts it 4th. Table-aware chunking is
   the next extraction improvement.
