@@ -614,6 +614,42 @@ The most important values:
 | `kb.progress.bind` | `127.0.0.1` | bind address of the progress server |
 | `kb.eval.mode` | `keyword` | eval mode (`keyword`, `hybrid`, `vector`) |
 
+### Eigene Produkte tunen (`kb.products`)
+
+Jede Quelle trägt ein `product` (z. B. `my-wiki`). Die Suche funktioniert ohne weitere
+Konfiguration; ein Profil ist nur nötig, wenn die Dokumentation eigene Übersichtsseiten
+oder eigenes Wording hat:
+
+```yaml
+kb:
+  products:
+    my-wiki:
+      bm25-operator: OR          # AND (Default) oder OR
+      rrf-bm25-weight: 2.0       # Default 1.0; höher gewichtet BM25 stärker
+      max-chunks-per-doc: 4      # Default 2
+      anchors:
+        - when-any: ["install", "setup"]
+          text: "installation"   # Titel-Anker; Einzelwort wird automatisch ein Term
+        - when: ["brightness", "light"]
+          unless: ["bind"]
+          text: "options in yaml"
+          heading-boost: 40      # nur Heading; ohne Feldangabe Titel-Boost 20
+      canonical-rules:
+        - when-any: ["execution plan", "ausführungsplan"]
+          append: "EXPLAIN"
+```
+
+- `when` verlangt alle Begriffe, `whenAny` mindestens einen, `unless` keinen; der Vergleich
+  ist ein case-insensitiver Teilstring der Frage.
+- `anchors` heben `title` (Default 20) oder `heading-path` an; `term: true` erzwingt einen
+  Einzelwort-Boost.
+- `canonical-rules` hängen den Begriff an die Anfrage an (übersprungen, wenn er schon
+  vorkommt).
+- Vorrang: Profil > `kb.search.rrf-bm25-weights` > globaler Wert. Ein Produkt ohne Profil
+  behält die Defaults (AND, 1.0, 2 Chunks).
+- Die eingebauten Profile `maven` und `docker` in `application.yml` sind die gemessene
+  Referenz; weitere Produkte bleiben vorerst im Code.
+
 Full reference: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md).
 
 ## Troubleshooting

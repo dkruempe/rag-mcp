@@ -37,6 +37,12 @@ public class KbProperties {
     private Doctor doctor = new Doctor();
     private Health health = new Health();
     private List<SourceDefinition> sources = new ArrayList<>();
+    /**
+     * Optional per-product search profile. Built-in products work without an
+     * entry; an entry only overrides the defaults or adds anchors/rules for a
+     * custom product.
+     */
+    private Map<String, ProductProfile> products = new LinkedHashMap<>();
 
     public String getHome() {
         return home;
@@ -241,6 +247,14 @@ public class KbProperties {
 
     public void setPreviewChunks(int previewChunks) {
         preflight.setPreviewChunks(previewChunks);
+    }
+
+    public Map<String, ProductProfile> getProducts() {
+        return products;
+    }
+
+    public void setProducts(Map<String, ProductProfile> products) {
+        this.products = products == null ? new LinkedHashMap<>() : products;
     }
 
     public List<SourceDefinition> getSources() {
@@ -1952,4 +1966,205 @@ public class KbProperties {
             this.enabled = enabled;
         }
     }
+    /**
+     * One search profile per product. Everything is optional: a product with no
+     * profile keeps the global defaults (AND operator, weight 1.0, two chunks
+     * per document, no anchors or canonical rules). The profile is matched by
+     * the product key, so {@code home-assistant} and its aliases resolve to the
+     * same entry.
+     */
+    public static class ProductProfile {
+        private String label;
+        /** {@code AND} or {@code OR}; blank inherits the built-in default. */
+        private String bm25Operator;
+        /** Null inherits {@code kb.search.rrf-bm25-weights} or the global weight. */
+        private Double rrfBm25Weight;
+        /** Null/0 inherits {@code kb.search.max-chunks-per-doc-by-product}. */
+        private Integer maxChunksPerDoc;
+        private List<AnchorRule> anchors = new ArrayList<>();
+        private List<ProductCanonicalRule> canonicalRules = new ArrayList<>();
+
+        public String getLabel() {
+            return label;
+        }
+
+        public void setLabel(String label) {
+            this.label = label;
+        }
+
+        public String getBm25Operator() {
+            return bm25Operator;
+        }
+
+        public void setBm25Operator(String bm25Operator) {
+            if (bm25Operator == null || bm25Operator.isBlank()) {
+                this.bm25Operator = null;
+                return;
+            }
+            String normalized = bm25Operator.strip().toUpperCase(java.util.Locale.ROOT);
+            if (!normalized.equals("AND") && !normalized.equals("OR")) {
+                throw new IllegalArgumentException(
+                        "kb.products.*.bm25-operator must be AND or OR, got: " + bm25Operator);
+            }
+            this.bm25Operator = normalized;
+        }
+
+        public Double getRrfBm25Weight() {
+            return rrfBm25Weight;
+        }
+
+        public void setRrfBm25Weight(Double rrfBm25Weight) {
+            if (rrfBm25Weight != null && rrfBm25Weight < 0.0) {
+                throw new IllegalArgumentException(
+                        "kb.products.*.rrf-bm25-weight must be >= 0, got: " + rrfBm25Weight);
+            }
+            this.rrfBm25Weight = rrfBm25Weight;
+        }
+
+        public Integer getMaxChunksPerDoc() {
+            return maxChunksPerDoc;
+        }
+
+        public void setMaxChunksPerDoc(Integer maxChunksPerDoc) {
+            if (maxChunksPerDoc != null && maxChunksPerDoc < 0) {
+                throw new IllegalArgumentException(
+                        "kb.products.*.max-chunks-per-doc must be >= 0, got: " + maxChunksPerDoc);
+            }
+            this.maxChunksPerDoc = maxChunksPerDoc;
+        }
+
+        public List<AnchorRule> getAnchors() {
+            return anchors;
+        }
+
+        public void setAnchors(List<AnchorRule> anchors) {
+            this.anchors = anchors == null ? new ArrayList<>() : anchors;
+        }
+
+        public List<ProductCanonicalRule> getCanonicalRules() {
+            return canonicalRules;
+        }
+
+        public void setCanonicalRules(List<ProductCanonicalRule> canonicalRules) {
+            this.canonicalRules = canonicalRules == null ? new ArrayList<>() : canonicalRules;
+        }
+    }
+
+    /**
+     * A conditional title/heading boost. Conditions are case-insensitive
+     * substrings of the query; {@code when} is a conjunction, {@code whenAny} a
+     * disjunction and {@code unless} an exclusion. At least one of
+     * {@code when}/{@code whenAny} is required. {@code term} switches from a
+     * phrase boost (multi-word) to a single-term boost.
+     */
+    public static class AnchorRule {
+        private List<String> when = new ArrayList<>();
+        private List<String> whenAny = new ArrayList<>();
+        private List<String> unless = new ArrayList<>();
+        private String text;
+        private boolean term;
+        private float titleBoost;
+        private float headingBoost;
+
+        public List<String> getWhen() {
+            return when;
+        }
+
+        public void setWhen(List<String> when) {
+            this.when = when == null ? new ArrayList<>() : when;
+        }
+
+        public List<String> getWhenAny() {
+            return whenAny;
+        }
+
+        public void setWhenAny(List<String> whenAny) {
+            this.whenAny = whenAny == null ? new ArrayList<>() : whenAny;
+        }
+
+        public List<String> getUnless() {
+            return unless;
+        }
+
+        public void setUnless(List<String> unless) {
+            this.unless = unless == null ? new ArrayList<>() : unless;
+        }
+
+        public String getText() {
+            return text;
+        }
+
+        public void setText(String text) {
+            this.text = text;
+        }
+
+        public boolean isTerm() {
+            return term;
+        }
+
+        public void setTerm(boolean term) {
+            this.term = term;
+        }
+
+        public float getTitleBoost() {
+            return titleBoost;
+        }
+
+        public void setTitleBoost(float titleBoost) {
+            this.titleBoost = titleBoost;
+        }
+
+        public float getHeadingBoost() {
+            return headingBoost;
+        }
+
+        public void setHeadingBoost(float headingBoost) {
+            this.headingBoost = headingBoost;
+        }
+    }
+
+    /**
+     * Product-scoped wording rule: when the conditions match, append
+     * {@code append} to the query before BM25 and the embedding run. The
+     * append is skipped when the term is already present.
+     */
+    public static class ProductCanonicalRule {
+        private List<String> when = new ArrayList<>();
+        private List<String> whenAny = new ArrayList<>();
+        private List<String> unless = new ArrayList<>();
+        private String append;
+
+        public List<String> getWhen() {
+            return when;
+        }
+
+        public void setWhen(List<String> when) {
+            this.when = when == null ? new ArrayList<>() : when;
+        }
+
+        public List<String> getWhenAny() {
+            return whenAny;
+        }
+
+        public void setWhenAny(List<String> whenAny) {
+            this.whenAny = whenAny == null ? new ArrayList<>() : whenAny;
+        }
+
+        public List<String> getUnless() {
+            return unless;
+        }
+
+        public void setUnless(List<String> unless) {
+            this.unless = unless == null ? new ArrayList<>() : unless;
+        }
+
+        public String getAppend() {
+            return append;
+        }
+
+        public void setAppend(String append) {
+            this.append = append;
+        }
+    }
+
 }

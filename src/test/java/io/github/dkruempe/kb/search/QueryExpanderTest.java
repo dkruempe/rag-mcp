@@ -188,6 +188,25 @@ class QueryExpanderTest {
     }
 
     @Test
+    void appliesConfiguredCanonicalRulesForACustomProduct() {
+        KbProperties.ProductProfile profile = new KbProperties.ProductProfile();
+        KbProperties.ProductCanonicalRule rule = new KbProperties.ProductCanonicalRule();
+        rule.setWhenAny(List.of("execution plan", "ausführungsplan"));
+        rule.setAppend("EXPLAIN");
+        profile.setCanonicalRules(List.of(rule));
+        properties.getProducts().put("my-wiki", profile);
+
+        QueryExpander expander = expander(List.of());
+
+        assertThat(expander.expand("How do I see the execution plan?", "my-wiki"))
+                .endsWith(" EXPLAIN");
+        assertThat(expander.expand("How do I see the execution plan?", "other"))
+                .doesNotContain("EXPLAIN");
+        assertThat(expander.expand("EXPLAIN the execution plan", "my-wiki"))
+                .doesNotContain("EXPLAIN EXPLAIN");
+    }
+
+    @Test
     void doesNotAddPostgresqlSynonymsWhenTheTermIsAlreadyNamed() {
         QueryExpander expander = expander(List.of());
 
