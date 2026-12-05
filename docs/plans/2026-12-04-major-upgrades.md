@@ -171,6 +171,16 @@ Gleiche Mechanik, eigener Branch, eigene Risiken:
 - **Eval-Baseline**: ein Major kann Embedding-/Index-Verhalten indirekt verändern; das
   Gate entscheidet, nicht das Gefühl.
 
+## Abschluss Boot 4 (2026-12-05)
+
+Boot 4.2 ist auf `main` und als `v0.1.0` veröffentlicht. Der Ranking-Vergleich
+vor/nach der Migration lief auf demselben Index (Pre-Jar `d683992` gegen den
+aktuellen Jar, fünf Sets, hybrid, top-k 10): Recall und MRR sind in allen Sets
+**unverändert** (Delta 0.000), `eval-gate.sh` grün. Der alte, fingerprint-lose
+Baseline-Satz liegt als `data/eval/baseline-pre-boot4`; die aktuelle Messung ist
+die neue Baseline. Offen bleibt nur die Batch-6-Migration bestehender
+Produktions-Homes (W2.3), die kein Release-Blocker für diese Instanz war.
+
 ## Wiederholung: 4 → 5 → 6
 
 Die nächsten Spring-Boot-Majors kommen als Dependabot-PR und brauchen keinen neuen Plan,
