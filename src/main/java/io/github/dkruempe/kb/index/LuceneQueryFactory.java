@@ -24,6 +24,7 @@ import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermQuery;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.search.ProductProfiles;
 import io.github.dkruempe.kb.search.ProductScope;
 
 /**
@@ -110,11 +111,13 @@ final class LuceneQueryFactory {
             "\\b(?:AND|OR)\\b\\s+\\b(?:AND|OR)\\b|^\\s*(?:AND|OR)\\b|\\b(?:AND|OR)\\s*$");
 
     private final Analyzer analyzer;
+    private final KbProperties properties;
     private final KbProperties.Search config;
     private final boolean identifierBoost;
 
     LuceneQueryFactory(Analyzer analyzer, KbProperties properties) {
         this.analyzer = analyzer;
+        this.properties = properties;
         this.config = properties.getSearch();
         this.identifierBoost = config.isIdentifierBoost();
     }
@@ -249,9 +252,6 @@ final class LuceneQueryFactory {
         if (isZos(request.product())) {
             addZosTermBoosts(query, request);
         }
-        if (isMaven(request.product())) {
-            addMavenBoosts(query, request);
-        }
         if (isGradle(request.product())) {
             addGradleBoosts(query, request);
         }
@@ -261,15 +261,13 @@ final class LuceneQueryFactory {
         if (isHomeAssistant(request.product())) {
             addHomeAssistantBoosts(query, request);
         }
-        if (isDocker(request.product())) {
-            addDockerBoosts(query, request);
-        }
         if (isJunit(request.product())) {
             addJunitBoosts(query, request);
         }
         if (isTypescript(request.product())) {
             addTypescriptBoosts(query, request);
         }
+        applyConfiguredAnchors(query, request);
 
         if (identifierBoost) {
             addIdentifierClauses(query, identifiers, request.query());
@@ -393,39 +391,6 @@ final class LuceneQueryFactory {
         if (lower.contains("log") && (lower.contains("statement") || lower.contains("sql"))) {
             addTermBoost(query, LuceneFields.TITLE, "logging", 16.0f);
         }
-    }
-
-    /**
-     * Docker's docs split every topic into an overview page and
-     * platform/product child pages (network and storage drivers, Compose
-     * concepts). The child pages repeat the overview wording, so the overview
-     * needs the title anchor to stay first. Product-scoped.
-     */
-    private void addDockerBoosts(BooleanQuery.Builder query, SearchRequest request)
-            throws IOException {
-        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
-        if (lower.contains("network") && lower.contains("driver")) {
-            addPhrase(query, LuceneFields.TITLE, "network drivers", 20.0f);
-        }
-        if (lower.contains("volume") && !lower.contains("bind")) {
-            addTermBoost(query, LuceneFields.TITLE, "volumes", 16.0f);
-        }
-        if (lower.contains("storage driver")) {
-            addPhrase(query, LuceneFields.TITLE, "select a storage driver", 20.0f);
-        }
-        if (lower.contains("compose") && lower.contains("model")) {
-            addPhrase(query, LuceneFields.TITLE, "how compose works", 20.0f);
-        }
-        if (lower.contains("environment") && lower.contains("compose")) {
-            addPhrase(query, LuceneFields.TITLE, "set environment variables", 20.0f);
-        }
-        if (lower.contains("install") && lower.contains("docker")) {
-            addPhrase(query, LuceneFields.TITLE, "install docker engine", 60.0f);
-        }
-    }
-
-    static boolean isDocker(String product) {
-        return ProductScope.appliesToScope("docker", product);
     }
 
     /**
@@ -584,49 +549,10 @@ final class LuceneQueryFactory {
         }
     }
 
-    /**
-     * Maven concept questions are answered by the "Introduction to ..." guides,
-     * but the POM Reference and other broad pages outrank them. The same
-     * title/heading anchor pattern as for the other products fixes that.
-     */
-    private void addMavenBoosts(BooleanQuery.Builder query, SearchRequest request)
-            throws IOException {
-        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
-        if (lower.contains("lifecycle") || lower.contains("phases")) {
-            anchorProductGuide(query, "introduction to the build lifecycle");
-        }
-        if (lower.contains("dependenc")) {
-            anchorProductGuide(query, "introduction to the dependency mechanism");
-        }
-        if (lower.contains("directory") || lower.contains("src/main")
-                || lower.contains("src/test")) {
-            anchorProductGuide(query, "introduction to the standard directory layout");
-        }
-        if (lower.contains("repositor") || lower.contains("artifact")) {
-            anchorProductGuide(query, "introduction to repositories");
-        }
-        if (lower.contains("install")) {
-            addTermBoost(query, LuceneFields.TITLE, "installation", 20.0f);
-            addTermBoost(query, LuceneFields.HEADING_PATH, "installation", 10.0f);
-        }
-        if (lower.contains("five minutes") || lower.contains("5 minutes")
-                || lower.contains("first project")) {
-            anchorProductGuide(query, "maven in 5 minutes");
-            anchorProductGuide(query, "maven in five minutes");
-        }
-        if (lower.contains("plugin") || lower.contains("goal")) {
-            anchorProductGuide(query, "introduction to maven plugin development");
-        }
-    }
-
     private void anchorProductGuide(BooleanQuery.Builder query, String title)
             throws IOException {
         addPhrase(query, LuceneFields.TITLE, title, 40.0f);
         addPhrase(query, LuceneFields.HEADING_PATH, title, 24.0f);
-    }
-
-    private static boolean isMaven(String product) {
-        return ProductScope.appliesToScope("maven", product);
     }
 
     /**
@@ -750,6 +676,48 @@ final class LuceneQueryFactory {
 
     private static boolean isKubernetes(String product) {
         return ProductScope.appliesToScope("kubernetes", product);
+    }
+
+    /**
+     * Applies {@code kb.products.<name>.anchors}. The rules are the
+     * configuration counterpart of the built-in product methods: conditions are
+     * case-insensitive substrings, boosts are phrases unless {@code term} is
+     * set. A product without a profile is untouched.
+     */
+    private void applyConfiguredAnchors(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        KbProperties.ProductProfile profile = ProductProfiles.find(properties, request.product());
+        if (profile == null || profile.getAnchors().isEmpty()) {
+            return;
+        }
+        for (KbProperties.AnchorRule rule : profile.getAnchors()) {
+            if (!ProductProfiles.matches(rule.getWhen(), rule.getWhenAny(), rule.getUnless(),
+                    request.query())) {
+                continue;
+            }
+            String text = rule.getText();
+            if (text == null || text.isBlank()) {
+                continue;
+            }
+            // A single-word anchor is a term, not a phrase: Lucene's phrase
+            // builder needs at least two tokens and would silently drop it.
+            boolean term = rule.isTerm() || text.strip().indexOf(' ') < 0;
+            float titleBoost = ProductProfiles.titleBoost(rule);
+            if (titleBoost > 0.0f) {
+                if (term) {
+                    addTermBoost(query, LuceneFields.TITLE, text, titleBoost);
+                } else {
+                    addPhrase(query, LuceneFields.TITLE, text, titleBoost);
+                }
+            }
+            if (rule.getHeadingBoost() > 0.0f) {
+                if (term) {
+                    addTermBoost(query, LuceneFields.HEADING_PATH, text, rule.getHeadingBoost());
+                } else {
+                    addPhrase(query, LuceneFields.HEADING_PATH, text, rule.getHeadingBoost());
+                }
+            }
+        }
     }
 
     private void addTermBoost(BooleanQuery.Builder query, String field, String text, float boost)

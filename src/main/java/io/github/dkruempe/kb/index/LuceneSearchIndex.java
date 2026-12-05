@@ -53,6 +53,7 @@ import io.github.dkruempe.kb.domain.SearchRequest;
 import io.github.dkruempe.kb.domain.SearchStages;
 import io.github.dkruempe.kb.embed.VectorCodec;
 import io.github.dkruempe.kb.search.Answerability;
+import io.github.dkruempe.kb.search.ProductProfiles;
 import io.github.dkruempe.kb.search.ProductScope;
 import io.github.dkruempe.kb.search.SearchWeights;
 import io.github.dkruempe.kb.search.TableBranchPolicy;
@@ -263,6 +264,15 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      * semantics plus phrase boosts; Spring AsciiDoc pages are short and benefit
      * from the precision of AND. This is deliberately product-scoped.
      */
+    /**
+     * The operator for this request: a {@code kb.products.<name>.bm25-operator}
+     * override wins, otherwise the built-in product default applies.
+     */
+    QueryParser.Operator operatorFor(SearchRequest request) {
+        return ProductProfiles.operator(properties, request.product())
+                .orElseGet(() -> bm25Operator(request));
+    }
+
     static QueryParser.Operator bm25Operator(SearchRequest request) {
         String product = request.product() == null
                 ? ""
@@ -282,7 +292,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      */
     private Bm25Hits bm25Search(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
-        QueryParser.Operator primary = bm25Operator(request);
+        QueryParser.Operator primary = operatorFor(request);
         QueryParser.Operator fallback = primary == QueryParser.Operator.AND
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
@@ -637,7 +647,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // order, counted exactly (bounded by MAX_RESULTS) instead of selecting
         // up to 200 chunks. Only the requested window gets snippets.
         double mmrLambda = properties.getSearch().getMmrLambda();
-        int maxChunksPerDoc = properties.getSearch().maxChunksPerDoc(request.product());
+        int maxChunksPerDoc = maxChunksPerDoc(request);
         int selectionLimit = Math.max(request.retrievalSize(), EVIDENCE_WINDOW);
         MmrDiversifier.Selection selection = MmrDiversifier.selectWithReachable(
                 mmrCandidates, mmrLambda, maxChunksPerDoc, selectionLimit);
@@ -708,7 +718,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
 
     private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request) {
         int seen = perDocument.getOrDefault(docId, 0);
-        if (seen >= Math.max(1, properties.getSearch().maxChunksPerDoc(request.product()))) {
+        if (seen >= Math.max(1, maxChunksPerDoc(request))) {
             return true;
         }
         perDocument.put(docId, seen + 1);
@@ -825,6 +835,14 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      */
     private int vectorK() {
         return Math.min(1000, Math.max(1, properties.getSearch().getVectorTopK()));
+    }
+
+    /** Profile cap first, then the per-product map, then the global default. */
+    private int maxChunksPerDoc(SearchRequest request) {
+        Integer profileValue = ProductProfiles.maxChunksPerDoc(properties, request.product());
+        return profileValue != null
+                ? profileValue
+                : properties.getSearch().maxChunksPerDoc(request.product());
     }
 
     private double bm25Weight(SearchRequest request) {

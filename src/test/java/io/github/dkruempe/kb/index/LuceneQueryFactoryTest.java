@@ -24,7 +24,13 @@ import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermQuery;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.domain.SearchRequest;
+import io.github.dkruempe.kb.search.ProductProfiles;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.FileSystemResource;
 
 class LuceneQueryFactoryTest {
 
@@ -72,6 +78,7 @@ class LuceneQueryFactoryTest {
 
     @Test
     void anchorsMavenConceptGuidesByTitle() throws IOException {
+        LuceneQueryFactory factory = new LuceneQueryFactory(analyzer, shippedProperties());
         Query install = factory.build(request("How do I install Apache Maven?", "maven"),
                 QueryParser.Operator.AND);
         assertThat(boostedTerms(install)).containsEntry(
@@ -100,6 +107,44 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void appliesConfiguredProductAnchors() throws IOException {
+        KbProperties properties = new KbProperties();
+        KbProperties.ProductProfile profile = new KbProperties.ProductProfile();
+        KbProperties.AnchorRule rule = new KbProperties.AnchorRule();
+        rule.setWhen(List.of("brightness", "light"));
+        rule.setText("options in yaml");
+        rule.setHeadingBoost(40.0f);
+        KbProperties.AnchorRule bare = new KbProperties.AnchorRule();
+        bare.setWhenAny(List.of("install", "setup"));
+        bare.setText("installation");
+        profile.setAnchors(List.of(rule, bare));
+        properties.getProducts().put("my-wiki", profile);
+
+        LuceneQueryFactory configured = new LuceneQueryFactory(analyzer, properties);
+        Query heading = configured.build(
+                request("How do I set brightness on a light?", "my-wiki"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(heading)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("options", "in", "yaml"));
+
+        Query title = configured.build(
+                request("Where is the setup guide?", "my-wiki"),
+                QueryParser.Operator.AND);
+        // Single-word anchors become a term boost, not a phrase.
+        assertThat(boostedTerms(title)).containsEntry(
+                new BoostedTerm(LuceneFields.TITLE, "installation"),
+                ProductProfiles.DEFAULT_TITLE_BOOST);
+
+        // Another product keeps its defaults: no configured anchor fires.
+        Query other = configured.build(
+                request("How do I set brightness on a light?", "other"), QueryParser.Operator.AND);
+        assertThat(phraseQueries(other))
+                .noneMatch(phrase -> phrase.getTerms().length == 3
+                        && "yaml".equals(phrase.getTerms()[2].text()));
+    }
+
+    @Test
     void anchorsThePostgresqlErrorCodeAppendixAndTheExplainPage() throws IOException {
         Query sqlstate = factory.build(request("What does SQLSTATE 23505 mean?", "postgresql"),
                 QueryParser.Operator.AND);
@@ -118,6 +163,7 @@ class LuceneQueryFactoryTest {
 
     @Test
     void dockerVolumeAnchorDoesNotStealTheBindMountQuestion() throws IOException {
+        LuceneQueryFactory factory = new LuceneQueryFactory(analyzer, shippedProperties());
         Query named = factory.build(
                 request("How do I create and mount a named volume?", "docker"),
                 QueryParser.Operator.AND);
@@ -698,4 +744,16 @@ class LuceneQueryFactoryTest {
             throw new IllegalStateException("Cannot create analyzer", e);
         }
     }
+
+    /** The shipped kb.products profiles from src/main/resources/application.yml. */
+    private static KbProperties shippedProperties() throws IOException {
+        YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
+        List<PropertySource<?>> sources = loader.load("application",
+                new FileSystemResource("src/main/resources/application.yml"));
+        StandardEnvironment environment = new StandardEnvironment();
+        sources.forEach(environment.getPropertySources()::addFirst);
+        return Binder.get(environment).bind("kb", KbProperties.class).get();
+    }
+
 }
+

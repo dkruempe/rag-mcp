@@ -238,6 +238,30 @@ public class QueryExpander {
             additions.append(' ').append(canonical);
         }
 
+        // Configured rules are the data-driven counterpart of CANONICAL_RULES:
+        // same trigger/forbidden semantics, but per product in YAML.
+        for (KbProperties.ProductCanonicalRule rule
+                : ProductProfiles.canonicalRules(properties, product)) {
+            if (added.size() >= maxTerms) {
+                break;
+            }
+            String append = rule.getAppend();
+            if (append == null || append.isBlank()) {
+                continue;
+            }
+            if (!ProductProfiles.matches(rule.getWhen(), rule.getWhenAny(), rule.getUnless(),
+                    conceptText)) {
+                continue;
+            }
+            if (pattern(append).matcher(conceptText).find()) {
+                continue;
+            }
+            if (!added.add(append.toLowerCase(Locale.ROOT))) {
+                continue;
+            }
+            additions.append(' ').append(append);
+        }
+
         if (additions.isEmpty()) {
             String filtered = filterFunctionWords(query);
             if (!filtered.equals(query)) {

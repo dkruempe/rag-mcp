@@ -19,6 +19,10 @@ public final class SearchWeights {
         if (request.product() == null || request.product().isBlank()) {
             return properties.getSearch().getRrfBm25WeightUnscoped();
         }
+        Double profileWeight = ProductProfiles.bm25Weight(properties, request.product());
+        if (profileWeight != null) {
+            return profileWeight;
+        }
         Map<String, Double> weights = properties.getSearch().getRrfBm25Weights();
         for (String key : ProductScope.lookupKeys(request.product())) {
             Double perProduct = weights.get(key);

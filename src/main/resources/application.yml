@@ -100,14 +100,8 @@ kb:
       hlasm: 5.0
       zos: 5.0
       spring-batch: 5.0
-      # Guide-shaped corpora with product-scoped title anchors: the BM25 rank-1
-      # is the anchored guide page, while the vector branch still favours broad
-      # reference pages. Measured 2026-12-05, hybrid top 10:
-      # maven 0.750 -> 0.833 MRR, docker 0.710 -> 0.744 (recall unchanged).
       # junit: the BM25 rank-1 is the guide chapter, the vector branch prefers
       # section anchors; 3.0 gives 1.000 MRR without losing recall.
-      maven: 1.5
-      docker: 1.5
       junit: 3.0
       # Home Assistant pages are short, keyword-dense files; the multilingual
       # embedding adds noise (measured 2026-12-05). With the title/section
@@ -349,6 +343,90 @@ kb:
     product: ${KB_LOAD_PRODUCT:}
     # Optional file with one query per line; blank uses the built-in list.
     query-file: ${KB_LOAD_QUERY_FILE:}
+  # Optional per-product search profile. Built-in products work without an
+  # entry; an entry overrides defaults or adds anchors/canonical rules for a
+  # custom product. See docs/SOURCES.md ("Eigene Produkte tunen").
+  #
+  #   products:
+  #     my-wiki:
+  #       bm25-operator: OR            # AND (default) or OR
+  #       rrf-bm25-weight: 2.0         # default 1.0
+  #       max-chunks-per-doc: 4        # default 2
+  #       anchors:
+  #         - when-any: ["install", "setup"]
+  #           text: "installation"     # title phrase, default boost 20
+  #         - when: ["brightness", "light"]
+  #           text: "options in yaml"
+  #           heading-boost: 40
+  #       canonical-rules:
+  #         - when-any: ["execution plan", "ausführungsplan"]
+  #           append: "EXPLAIN"
+  #
+  # The built-in profiles below are the measured rules for Maven and Docker;
+  # they are the reference for writing your own.
+  products:
+    maven:
+      bm25-operator: AND
+      rrf-bm25-weight: 1.5
+      anchors:
+        - when-any: ["lifecycle", "phases"]
+          text: "introduction to the build lifecycle"
+          title-boost: 40
+          heading-boost: 24
+        - when-any: ["dependenc"]
+          text: "introduction to the dependency mechanism"
+          title-boost: 40
+          heading-boost: 24
+        - when-any: ["directory", "src/main", "src/test"]
+          text: "introduction to the standard directory layout"
+          title-boost: 40
+          heading-boost: 24
+        - when-any: ["repositor", "artifact"]
+          text: "introduction to repositories"
+          title-boost: 40
+          heading-boost: 24
+        - when-any: ["install"]
+          text: "installation"
+          term: true
+          title-boost: 20
+          heading-boost: 10
+        - when-any: ["five minutes", "5 minutes", "first project"]
+          text: "maven in 5 minutes"
+          title-boost: 40
+          heading-boost: 24
+        - when-any: ["five minutes", "5 minutes", "first project"]
+          text: "maven in five minutes"
+          title-boost: 40
+          heading-boost: 24
+        - when-any: ["plugin", "goal"]
+          text: "introduction to maven plugin development"
+          title-boost: 40
+          heading-boost: 24
+    docker:
+      bm25-operator: AND
+      rrf-bm25-weight: 1.5
+      anchors:
+        - when: ["network", "driver"]
+          text: "network drivers"
+          title-boost: 20
+        - when-any: ["volume"]
+          unless: ["bind"]
+          text: "volumes"
+          term: true
+          title-boost: 16
+        - when-any: ["storage driver"]
+          text: "select a storage driver"
+          title-boost: 20
+        - when: ["compose", "model"]
+          text: "how compose works"
+          title-boost: 20
+        - when: ["environment", "compose"]
+          text: "set environment variables"
+          title-boost: 20
+        - when: ["install", "docker"]
+          text: "install docker engine"
+          title-boost: 60
+
   sources: []
 
 spring:

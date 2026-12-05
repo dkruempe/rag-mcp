@@ -709,6 +709,12 @@ type is two steps:
 `ParserRegistry` collects every parser bean automatically, and the directory and Git
 sources read the shared table — no connector change is needed.
 
+Search tuning for such a type is **configuration**, not code: give the source a `product`
+and add a `kb.products.<product>` profile (anchors, canonical rules, operator, fusion
+weight, chunk cap). See [USAGE.md](USAGE.md#eigene-produkte-tunen-kbproducts). A parser for a
+binary format is still a Java bean; plain text, Markdown, HTML, AsciiDoc and PDF already
+work.
+
 ```java
 @Component
 public class EpubParser implements DocumentParser {

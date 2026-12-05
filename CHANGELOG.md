@@ -42,6 +42,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Product search profiles (`kb.products.<name>`): BM25 operator, fusion weight, per-document
+  chunk cap, title/heading anchors and canonical rules are now configuration instead of
+  Java. Maven and Docker are migrated as the measured reference; a product without a profile
+  keeps the defaults, so custom sources work without tuning. See `docs/USAGE.md`.
+
 - Page/section anchors for PostgreSQL, Docker, JUnit and TypeScript:
   PostgreSQL 0.681 → **0.868**, Docker 0.744 → **1.000**, JUnit 0.778 → **1.000**,
   TypeScript 0.791 → **0.956**. Docker's volume anchor is skipped for bind-mount questions;
