@@ -1069,6 +1069,20 @@ public class KbProperties {
         private boolean dropBoilerplate = true;
         private boolean pdfLayout = true;
         private String userAgent = "kb-ingest/0.1 (local knowledge base)";
+        /**
+         * Extra file types for directory and Git sources. The built-in
+         * extensions (Markdown, HTML, AsciiDoc, PDF) stay active; an entry
+         * maps extensions to a MIME type or to a built-in parser name.
+         */
+        private List<DocumentType> documentTypes = new ArrayList<>();
+
+        public List<DocumentType> getDocumentTypes() {
+            return documentTypes;
+        }
+
+        public void setDocumentTypes(List<DocumentType> documentTypes) {
+            this.documentTypes = documentTypes == null ? new ArrayList<>() : documentTypes;
+        }
 
         public int getChunkTokens() {
             return chunkTokens;
@@ -1124,6 +1138,42 @@ public class KbProperties {
 
         public void setUserAgent(String userAgent) {
             this.userAgent = userAgent;
+        }
+    }
+
+    /**
+     * One configured file type. {@code extensions} are matched against the file
+     * name (with or without the dot). Give either {@code mime} or a built-in
+     * {@code parser} name ({@code plain-text}, {@code markdown}, {@code html},
+     * {@code asciidoc}, {@code pdf}).
+     */
+    public static class DocumentType {
+        private List<String> extensions = new ArrayList<>();
+        private String mime;
+        private String parser;
+
+        public List<String> getExtensions() {
+            return extensions;
+        }
+
+        public void setExtensions(List<String> extensions) {
+            this.extensions = extensions == null ? new ArrayList<>() : extensions;
+        }
+
+        public String getMime() {
+            return mime;
+        }
+
+        public void setMime(String mime) {
+            this.mime = mime;
+        }
+
+        public String getParser() {
+            return parser;
+        }
+
+        public void setParser(String parser) {
+            this.parser = parser;
         }
     }
 

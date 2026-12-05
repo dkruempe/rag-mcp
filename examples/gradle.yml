@@ -13,5 +13,6 @@ kb:
         {"sitemap":"https://docs.gradle.org/sitemap.xml",
          "product":"gradle","version":"current","lang":"en",
          "includeGlobs":["current/userguide/**"],
+         "excludeGlobs":["current/userguide/supported_repository_protocols.html"],
          "requestDelayMs":200,
          "userAgent":"kb-ingest/1.0 (local knowledge base; https://github.com/dkruempe/rag-mcp)"}

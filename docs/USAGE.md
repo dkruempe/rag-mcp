@@ -530,10 +530,12 @@ kb:
 ```
 
 The run uses the same guarded path as `kb_ingest` (one job at a time), never sets
-`full-rescan=true`, aborts after `max-runtime-minutes` and logs
-`last_ingest_started_at`/`finished_at`/`status`/`error`/`next_run` in `status`,
-`kb_health` and `/status`. A prerequisite is `kb.admin.enabled=true`; otherwise the run is
-recorded as `SKIPPED` with a reason.
+`full-rescan=true`, aborts after `max-runtime-minutes` and reports
+`scheduler_last_started_at`/`finished_at`/`status`/`error` plus `next_run` in `status`,
+`kb_health` and `/status`. The `last_ingest_*` keys next to them come from the latest
+Spring Batch execution, so a `batch` or `kb_ingest` run is visible even after a restart.
+A prerequisite is `kb.admin.enabled=true`; otherwise the run is recorded as `SKIPPED` with
+a reason.
 
 ## Retention and garbage collection
 
@@ -613,6 +615,31 @@ The most important values:
 | `kb.progress.port` | `0` | optional read-only progress server for `batch`/`rebuild-index`; `0` = off |
 | `kb.progress.bind` | `127.0.0.1` | bind address of the progress server |
 | `kb.eval.mode` | `keyword` | eval mode (`keyword`, `hybrid`, `vector`) |
+
+### Eigene Dateitypen (`kb.ingest.document-types`)
+
+Markdown, HTML, AsciiDoc, PDF und Confluence sind eingebaut. Weitere Textformate
+brauchen keinen Java-Code, sondern einen Eintrag — der Parser wird über den MIME-Typ
+gewählt:
+
+```yaml
+kb:
+  ingest:
+    document-types:
+      - extensions: [".txt", ".log"]
+        parser: plain-text        # eingebaute Parser: plain-text, markdown, html, asciidoc, pdf
+      - extensions: [".rst"]
+        mime: text/x-rst          # eigener MIME-Typ, wenn ein passender Parser existiert
+```
+
+- Endungen werden mit oder ohne führenden Punkt akzeptiert und case-insensitiv
+  verglichen.
+- `plain-text` fasst Absätze als Prosa auf; `#`-Zeilen bleiben Text und werden **nicht**
+  zu Überschriften.
+- Ein unbekannter `parser`-Name oder ein Eintrag ohne `mime`/`parser` bricht den Start mit
+  einer klaren Meldung ab.
+- Für Binärformate ohne eingebauten Parser bleibt ein `DocumentParser`-Bean nötig (siehe
+  [`SOURCES.md`](SOURCES.md#adding-a-document-type)).
 
 ### Eigene Produkte tunen (`kb.products`)
 

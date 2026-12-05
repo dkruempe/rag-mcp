@@ -1,0 +1,136 @@
+# Gold-standard retrieval questions for the locally supplied "Clean Code" PDF
+# (`documents/clean-code.pdf`, NOT part of the repository; register it with
+# examples/clean-code.yml and --kb.mode=batch --kb.source=clean-code).
+#
+# Run:
+#   java -jar target/kb.jar --kb.home=./data --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-clean-code.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/clean-code
+version: 1
+questions:
+  - id: cc-intention-revealing-names
+    question: "How should I name a variable so the name reveals its intent?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Use Intention-Revealing Names"
+    must_contain_terms: ["intention"]
+
+  - id: cc-functions-small
+    question: "How small should functions be?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Small!"
+    must_contain_terms: ["small"]
+
+  - id: cc-one-thing
+    question: "What does it mean that a function should do one thing?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Do One Thing"
+    must_contain_terms: ["one thing"]
+
+  - id: cc-side-effects
+    question: "Why are side effects in a function dangerous?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Have No Side Effects"
+    must_contain_terms: ["side effects"]
+
+  - id: cc-comments-bad-code
+    question: "Do comments make bad code acceptable?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Comments Do Not Make Up for Bad Code"
+    must_contain_terms: ["comments"]
+
+  - id: cc-exceptions-not-return-codes
+    question: "How should errors be handled instead of returning error codes?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Use Exceptions Rather Than Return Codes"
+    must_contain_terms: ["exceptions"]
+
+  - id: cc-dont-return-null
+    question: "Why should a method not return null?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Don't Return Null"
+    must_contain_terms: ["null"]
+
+  - id: cc-boundaries-third-party
+    question: "How should third-party code be handled at a boundary?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Using Third-Party Code"
+    must_contain_terms: ["third-party"]
+
+  - id: cc-three-laws-tdd
+    question: "What are the three laws of test-driven development?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "The Three Laws of TDD"
+    must_contain_terms: ["test"]
+
+  - id: cc-first
+    question: "What does the F.I.R.S.T. acronym require from unit tests?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "F.I.R.S.T."
+    must_contain_terms: ["independent"]
+
+  - id: cc-classes-srp
+    question: "When should a class be split because it has too many responsibilities?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "The Single Responsibility Principle"
+    must_contain_terms: ["responsibility"]
+
+  - id: cc-dependency-injection
+    question: "How does dependency injection separate construction from use?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Dependency Injection"
+    must_contain_terms: ["injection"]
+
+  - id: cc-concurrency-defense
+    question: "Which principles make concurrent code safer?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Concurrency Defense Principles"
+    must_contain_terms: ["threads"]
+
+  - id: cc-smells
+    question: "What are code smells and which heuristics does the catalogue list?"
+    category: en-natural
+    source: clean-code
+    product: clean-code
+    external_id: clean-code.pdf
+    heading_contains: "Smells and Heuristics"
+    must_contain_terms: ["smells"]

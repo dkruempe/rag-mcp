@@ -1,0 +1,13 @@
+# Locally supplied PDF, not part of the repository.
+# Place the file at documents/clean-code.pdf and keep it out of version control.
+#
+# Run: --kb.mode=batch --kb.source=clean-code
+kb:
+  sources:
+    - kind: PDF_DIR
+      name: clean-code
+      baseUri: ./documents
+      licenseTag: COPYRIGHTED
+      configJson: >-
+        {"product":"clean-code","version":"1","lang":"en","recursive":true,
+         "includeGlobs":["clean-code.pdf"]}

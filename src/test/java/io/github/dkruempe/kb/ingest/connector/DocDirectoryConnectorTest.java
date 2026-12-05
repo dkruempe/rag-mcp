@@ -10,6 +10,8 @@ import java.util.stream.Collectors;
 
 import io.github.dkruempe.kb.domain.SourceKind;
 import io.github.dkruempe.kb.domain.SourceRecord;
+import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.ingest.DocumentTypeRegistry;
 import io.github.dkruempe.kb.ingest.IngestCandidate;
 import io.github.dkruempe.kb.ingest.SourceConfigCodec;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,31 @@ class DocDirectoryConnectorTest {
                 .containsEntry("notes.md", "text/markdown")
                 .containsEntry("manual.adoc", "text/asciidoc")
                 .containsEntry("guide.pdf", "application/pdf");
+    }
+
+    @Test
+    void discoversConfiguredPlainTextExtensions() throws Exception {
+        Path docs = Files.createDirectories(tempDir.resolve("plain"));
+        Files.writeString(docs.resolve("notes.txt"), "first paragraph\n\nsecond paragraph\n");
+        Files.writeString(docs.resolve("server.log"), "2026-12-05 INFO started\n");
+
+        KbProperties properties = new KbProperties();
+        KbProperties.DocumentType type = new KbProperties.DocumentType();
+        type.setExtensions(List.of(".txt", ".log"));
+        type.setParser("plain-text");
+        properties.getIngest().setDocumentTypes(List.of(type));
+
+        SourceRecord source = new SourceRecord(1L, SourceKind.DOC_DIR, "plain",
+                docs.toString(), "COMPANY_INTERNAL", "{}", true, null);
+
+        List<IngestCandidate> candidates = new DocDirectoryConnector(
+                configCodec, new DocumentTypeRegistry(properties)).discover(source).candidates();
+
+        assertThat(candidates)
+                .extracting(IngestCandidate::externalId)
+                .containsExactlyInAnyOrder("notes.txt", "server.log");
+        assertThat(candidates).allSatisfy(candidate ->
+                assertThat(candidate.mime()).isEqualTo("text/plain"));
     }
 
     @Test

@@ -79,6 +79,7 @@ hybrid, top 10, product filter, on the same index (6,026 documents, ~98k chunks,
 | Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | **1.000 / 0.833** |
 | Kubernetes concepts | CC-BY-4.0 | `PUBLIC_WEB` + sitemap | `docs/concepts/**`, 189 pages | **1.000 / 0.846** |
 | Gradle user guide | Apache-2.0 | `PUBLIC_WEB` + sitemap | `current/userguide/**`, 339 pages | **1.000 / 0.817** |
+| Clean Code (book) | copyrighted, local copy | `PDF_DIR` | `documents/clean-code.pdf`, 782 chunks; not in the repository | **1.000 / 0.833** |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/postgresql.yml`](../examples/postgresql.yml),
@@ -163,6 +164,12 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   `product=home-assistant` left recall at 0.571 and *lowered* MRR (0.393 → 0.296): the wrong
   *core* page still wins. The lever was the BM25 operator plus page/section anchors, not a
   path weight.
+- **Clean Code is a single book, not a site.** One PDF document with 782 chunks and a
+  deep outline (chapters and sub-sections). The default two-chunks-per-document cap could
+  therefore never surface more than two sections; the `clean-code` profile uses the OR
+  operator, `max-chunks-per-doc: 12` and `rrf-bm25-weight: 2.0`, which takes it to
+  **1.000 / 0.833**. The PDF stays under `documents/` and is not versioned; the source is
+  registered with `licenseTag: COPYRIGHTED`.
 - **One gold heading was stale.** "What does a choose building block example look like?"
   pointed at a heading "Examples" that the page does not have; the example block is under
   "YAML example". After the fix the question ranks 2.
@@ -187,7 +194,7 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 | Gradle docs | ingested (`examples/gradle.yml`) | landing/detail pages need curated gold; see above |
 | TypeScript handbook | ingested (`examples/typescript-handbook.yml`) | frontier noise was not an issue; gold headings needed a pass |
 | MDN | out of scope for a laptop | very large, CC-BY-SA; filter one area if needed |
-| "Clean Code" (book) | **not possible** | copyrighted, no free full text; use Google Java Style (CC BY 3.0) or internal style guides |
+| "Clean Code" (book) | ingested from a locally supplied copy | copyrighted; the PDF stays in `documents/` (not versioned), marked `COPYRIGHTED`, and must not be redistributed |
 | PMD rule docs | not a corpus | generated documentation, not a usable Markdown source |
 
 ### Next steps, by expected impact
@@ -700,14 +707,18 @@ KB_HOME=./data java -jar target/kb.jar \
 
 ## Adding a document type
 
-The extension table lives in one place: `ingest/DocumentTypes` (extension → MIME). A new
-type is two steps:
+The built-in extension table lives in `ingest/DocumentTypes` (extension → MIME).
+**Text formats need no code:** add `kb.ingest.document-types` with the extensions and a
+built-in parser (`plain-text`, `markdown`, `html`, `asciidoc`, `pdf`). The
+`DocumentTypeRegistry` merges those entries and the directory/Git connectors read it.
 
-1. add the extension to `DocumentTypes.MIME_BY_EXTENSION`;
+A new binary format is still two code steps:
+
+1. add the extension to `DocumentTypes.MIME_BY_EXTENSION` (or configure its MIME);
 2. add a `DocumentParser` bean whose `supports(mime, uri)` matches it.
 
 `ParserRegistry` collects every parser bean automatically, and the directory and Git
-sources read the shared table — no connector change is needed.
+sources read the shared registry — no connector change is needed.
 
 Search tuning for such a type is **configuration**, not code: give the source a `product`
 and add a `kb.products.<product>` profile (anchors, canonical rules, operator, fusion

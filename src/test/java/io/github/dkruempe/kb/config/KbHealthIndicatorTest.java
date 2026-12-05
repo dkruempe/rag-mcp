@@ -17,6 +17,7 @@ import io.github.dkruempe.kb.store.ChunkRepository;
 import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.IndexStateRepository;
 import io.github.dkruempe.kb.store.SkippedItemRepository;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.health.contributor.Health;
@@ -38,7 +39,8 @@ class KbHealthIndicatorTest {
     void setUp() throws Exception {
         healthIndicator = new KbHealthIndicator(new RuntimeStatusService(
                 jdbc, index, indexState, chunks, documents, skippedItems, embeddings,
-                new KbProperties(), new OnnxSelfTestState(), new IngestScheduleState()));
+                new KbProperties(), new OnnxSelfTestState(), new IngestScheduleState(),
+                mock(JobExplorer.class)));
         when(index.annSelfRecall(anyInt())).thenReturn(SearchIndex.AnnRecall.DISABLED);
     }
 

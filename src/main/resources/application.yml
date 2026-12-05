@@ -250,6 +250,14 @@ kb:
       zone: ${KB_INGEST_SCHEDULE_ZONE:UTC}
       max-runtime-minutes: ${KB_INGEST_SCHEDULE_MAX_RUNTIME_MINUTES:120}
     user-agent: "kb-ingest/1.0 (local knowledge base; contact: ops@example.org)"
+    # Optional: extra file types for DOC_DIR and GIT_REPO sources. The built-in
+    # formats (Markdown, HTML, AsciiDoc, PDF) stay active. Give `parser` for a
+    # built-in parser (plain-text, markdown, html, asciidoc, pdf) or `mime`.
+    # document-types:
+    #   - extensions: [".txt", ".log"]
+    #     parser: plain-text
+    #   - extensions: [".rst"]
+    #     mime: text/x-rst
   preflight:
     # Candidate documents fetched and parsed per source (clamped to 1..100).
     # The short --kb.limit flag is an alias; 5 is the default.
@@ -402,6 +410,12 @@ kb:
           text: "introduction to maven plugin development"
           title-boost: 40
           heading-boost: 24
+    # One PDF with hundreds of sections: the per-document cap must be high or
+    # only two sections of the book can ever reach the top 10.
+    clean-code:
+      bm25-operator: OR
+      rrf-bm25-weight: 2.0
+      max-chunks-per-doc: 12
     docker:
       bm25-operator: AND
       rrf-bm25-weight: 1.5
@@ -426,6 +440,9 @@ kb:
         - when: ["install", "docker"]
           text: "install docker engine"
           title-boost: 60
+        - when: ["swarm", "service"]
+          text: "how services work"
+          title-boost: 20
 
   sources: []
 
