@@ -100,6 +100,49 @@ class LuceneQueryFactoryTest {
     }
 
     @Test
+    void anchorsThePostgresqlErrorCodeAppendixAndTheExplainPage() throws IOException {
+        Query sqlstate = factory.build(request("What does SQLSTATE 23505 mean?", "postgresql"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(sqlstate)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("error", "codes"));
+
+        // QueryExpander appends EXPLAIN for the German question; the factory
+        // sees the expanded text.
+        Query explain = factory.build(
+                request("Ausführungsplan einer Abfrage EXPLAIN", "postgresql"),
+                QueryParser.Operator.AND);
+        assertThat(boostedTerms(explain)).containsEntry(
+                new BoostedTerm(LuceneFields.TITLE, "explain"), 60.0f);
+    }
+
+    @Test
+    void dockerVolumeAnchorDoesNotStealTheBindMountQuestion() throws IOException {
+        Query named = factory.build(
+                request("How do I create and mount a named volume?", "docker"),
+                QueryParser.Operator.AND);
+        assertThat(boostedTerms(named)).containsEntry(
+                new BoostedTerm(LuceneFields.TITLE, "volumes"), 16.0f);
+
+        Query bind = factory.build(
+                request("What is a bind mount and how does it differ from a volume?", "docker"),
+                QueryParser.Operator.AND);
+        assertThat(boostedTerms(bind)).doesNotContainKey(
+                new BoostedTerm(LuceneFields.TITLE, "volumes"));
+    }
+
+    @Test
+    void junitOperatingSystemQuestionAnchorsTheConditionalSection() throws IOException {
+        Query query = factory.build(
+                request("How do I disable a test only on certain operating systems?", "junit"),
+                QueryParser.Operator.AND);
+        assertThat(phraseQueries(query)).anySatisfy(phrase ->
+                assertThat(phrase.getTerms()).extracting(term -> term.text())
+                        .containsExactly("operating", "system", "and", "architecture",
+                                "conditions"));
+    }
+
+    @Test
     void anchorsGradleAndKubernetesGuidesByTitle() throws IOException {
         Query testing = factory.build(request("How do I run unit tests with Gradle?", "gradle"),
                 QueryParser.Operator.AND);

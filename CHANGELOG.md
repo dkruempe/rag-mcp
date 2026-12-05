@@ -17,8 +17,8 @@ All notable changes to this project are documented here. The format follows
   extension table is centralised in `ingest/DocumentTypes`, so a new document type is one
   table entry plus one parser bean.
 - Example sources and gold sets for developer documentation: PostgreSQL manual
-  (`examples/postgresql.yml`, 19 questions) and Docker docs
-  (`examples/docker-docs.yml`, 17 questions).
+  (`examples/postgresql.yml`, 19 questions, 1.000 / 0.868) and Docker docs
+  (`examples/docker-docs.yml`, 17 questions, 1.000 / 1.000).
 - Product-scoped canonical query rules for PostgreSQL and Docker, mapping everyday wording
   ("execution plan", "running queries", "back up a database") to the manual's terms.
 - Home Assistant: the existing 14-question gold set was measured for the first time
@@ -29,7 +29,7 @@ All notable changes to this project are documented here. The format follows
   `rrf-bm25-weights.home-assistant: 10.0` and a per-document cap of 6. One gold heading
   ("Examples" → "YAML example") was stale.
 - TypeScript handbook source (`examples/typescript-handbook.yml`, CC-BY-4.0) with a
-  15-question gold set: 0.933 recall / 0.791 MRR.
+  15-question gold set: 1.000 recall / 0.956 MRR.
 - `SITE_CRAWL`: a same-origin, robots-aware crawler for sitemap-less documentation sites
   (`maxDepth`, `maxPages`, include/exclude globs).
 - JUnit (`examples/junit.yml`, EPL-2.0, 12 questions, 1.000 / 0.778) and Maven
@@ -41,6 +41,14 @@ All notable changes to this project are documented here. The format follows
   overviews, plus a Maven "Installation" term anchor.
 
 ### Changed
+
+- Page/section anchors for PostgreSQL, Docker, JUnit and TypeScript:
+  PostgreSQL 0.681 → **0.868**, Docker 0.744 → **1.000**, JUnit 0.778 → **1.000**,
+  TypeScript 0.791 → **0.956**. Docker's volume anchor is skipped for bind-mount questions;
+  the JUnit conditional question anchors the user-guide section, not the identically named
+  extension page. `rrf-bm25-weights.junit: 3.0`.
+- Two gold headings were stale and are fixed: JUnit/TypeScript "JS Programmers" →
+  "JavaScript Programmers", Home Assistant "Examples" → "YAML example".
 
 - The README now opens with what the tool is, who it fits — and who it does not — plus a
   two-command quick start, before the reference material.

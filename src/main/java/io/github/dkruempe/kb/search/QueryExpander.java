@@ -92,7 +92,8 @@ public class QueryExpander {
             // PostgreSQL: everyday wording for reference pages whose title is the
             // command name. Product-scoped, so other corpora are unaffected.
             new CanonicalRule("postgresql", "EXPLAIN",
-                    List.of(Pattern.compile("\\b(?:execution|query)\\s+plan\\b")),
+                    List.of(Pattern.compile("\\b(?:execution|query)\\s+plan\\b"
+                            + "|\\bausf\\u00fchrungsplan\\b")),
                     null),
             new CanonicalRule("postgresql", "pg_stat_activity",
                     List.of(Pattern.compile("\\b(?:queries|sessions|statements|activity)\\b"),

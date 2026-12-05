@@ -176,6 +176,8 @@ class QueryExpanderTest {
 
         assertThat(expander.expand("How do I see the execution plan of a query?", "postgresql"))
                 .endsWith(" EXPLAIN");
+        assertThat(expander.expand("Wie sehe ich den Ausführungsplan einer Abfrage?",
+                "postgresql")).endsWith(" EXPLAIN");
         assertThat(expander.expand("How can I list the queries that are currently running?",
                 "postgresql")).contains("pg_stat_activity");
         assertThat(expander.expand("How do I back up a single database to a file?",

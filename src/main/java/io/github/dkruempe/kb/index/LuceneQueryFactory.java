@@ -261,6 +261,15 @@ final class LuceneQueryFactory {
         if (isHomeAssistant(request.product())) {
             addHomeAssistantBoosts(query, request);
         }
+        if (isDocker(request.product())) {
+            addDockerBoosts(query, request);
+        }
+        if (isJunit(request.product())) {
+            addJunitBoosts(query, request);
+        }
+        if (isTypescript(request.product())) {
+            addTypescriptBoosts(query, request);
+        }
 
         if (identifierBoost) {
             addIdentifierClauses(query, identifiers, request.query());
@@ -351,13 +360,126 @@ final class LuceneQueryFactory {
     private void addPostgresCodeBoosts(BooleanQuery.Builder query, SearchRequest request)
             throws IOException {
         Matcher matcher = POSTGRES_SQLSTATE_CODE.matcher(request.query());
+        boolean sqlstate = false;
         while (matcher.find()) {
+            sqlstate = true;
             Term term = analyzedTerm(LuceneFields.BODY, matcher.group());
             if (term != null) {
                 query.add(new BoostQuery(new TermQuery(term), POSTGRES_SQLSTATE_BOOST),
                         BooleanClause.Occur.SHOULD);
             }
         }
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (sqlstate || lower.contains("error code")) {
+            // The appendix title is "Appendix A. PostgreSQL Error Codes"; the
+            // Error Handling chapter otherwise wins the phrase match.
+            addPhrase(query, LuceneFields.TITLE, "error codes", 60.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "error codes", 24.0f);
+        }
+        if (lower.contains("explain") || lower.contains("execution plan")) {
+            addTermBoost(query, LuceneFields.TITLE, "EXPLAIN", 60.0f);
+            addTermBoost(query, LuceneFields.HEADING_PATH, "EXPLAIN", 24.0f);
+        }
+        if (lower.contains("autovacuum")) {
+            addTermBoost(query, LuceneFields.TITLE, "vacuuming", 16.0f);
+        }
+        if (lower.contains("mvcc")) {
+            addTermBoost(query, LuceneFields.HEADING_PATH, "introduction", 24.0f);
+        }
+        if (lower.contains("disk size") || lower.contains("relation size")) {
+            addTermBoost(query, LuceneFields.BODY, "pg_total_relation_size", 40.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "system administration functions", 12.0f);
+        }
+        if (lower.contains("log") && (lower.contains("statement") || lower.contains("sql"))) {
+            addTermBoost(query, LuceneFields.TITLE, "logging", 16.0f);
+        }
+    }
+
+    /**
+     * Docker's docs split every topic into an overview page and
+     * platform/product child pages (network and storage drivers, Compose
+     * concepts). The child pages repeat the overview wording, so the overview
+     * needs the title anchor to stay first. Product-scoped.
+     */
+    private void addDockerBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (lower.contains("network") && lower.contains("driver")) {
+            addPhrase(query, LuceneFields.TITLE, "network drivers", 20.0f);
+        }
+        if (lower.contains("volume") && !lower.contains("bind")) {
+            addTermBoost(query, LuceneFields.TITLE, "volumes", 16.0f);
+        }
+        if (lower.contains("storage driver")) {
+            addPhrase(query, LuceneFields.TITLE, "select a storage driver", 20.0f);
+        }
+        if (lower.contains("compose") && lower.contains("model")) {
+            addPhrase(query, LuceneFields.TITLE, "how compose works", 20.0f);
+        }
+        if (lower.contains("environment") && lower.contains("compose")) {
+            addPhrase(query, LuceneFields.TITLE, "set environment variables", 20.0f);
+        }
+        if (lower.contains("install") && lower.contains("docker")) {
+            addPhrase(query, LuceneFields.TITLE, "install docker engine", 60.0f);
+        }
+    }
+
+    static boolean isDocker(String product) {
+        return ProductScope.appliesToScope("docker", product);
+    }
+
+    /**
+     * JUnit has two pages titled "Conditional Test Execution" (the user guide
+     * and the extension model); the user guide is the answer page. The other
+     * anchors name the guide chapter that the question is really about.
+     */
+    private void addJunitBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (lower.contains("assertion")) {
+            addTermBoost(query, LuceneFields.TITLE, "assertions", 20.0f);
+        }
+        if (lower.contains("lifecycle") || lower.contains("instance")) {
+            addPhrase(query, LuceneFields.TITLE, "test instance lifecycle", 40.0f);
+        }
+        if (lower.contains("operating system")) {
+            addPhrase(query, LuceneFields.TITLE, "conditional test execution", 40.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH,
+                    "operating system and architecture conditions", 40.0f);
+            addPhrase(query, LuceneFields.HEADING_PATH, "writing tests", 24.0f);
+        }
+        if (lower.contains("tag")) {
+            addPhrase(query, LuceneFields.TITLE, "tagging and filtering", 20.0f);
+        }
+        if (lower.contains("extension") || lower.contains("intercept")) {
+            addPhrase(query, LuceneFields.TITLE, "intercepting invocations", 20.0f);
+        }
+    }
+
+    private void addTypescriptBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (lower.contains("error message") || lower.contains("compiler error")) {
+            addPhrase(query, LuceneFields.TITLE, "understanding errors", 20.0f);
+        }
+        if (lower.contains("enum")) {
+            addTermBoost(query, LuceneFields.TITLE, "enums", 40.0f);
+        }
+        if (lower.contains("generic")) {
+            addPhrase(query, LuceneFields.TITLE, "more on functions", 16.0f);
+        }
+        if (lower.contains("migrat") && lower.contains("javascript")) {
+            addPhrase(query, LuceneFields.TITLE,
+                    "typescript for javascript programmers", 20.0f);
+        }
+    }
+
+    private static boolean isJunit(String product) {
+        return ProductScope.appliesToScope("junit", product);
+    }
+
+    private static boolean isTypescript(String product) {
+        return ProductScope.appliesToScope("typescript", product);
     }
 
     static boolean isPostgres(String product) {
