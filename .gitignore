@@ -29,3 +29,6 @@ documents/*
 .env
 .env.*
 !.env.example
+
+# Demo home created by scripts/demo.sh
+demo-data/

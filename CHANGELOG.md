@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Screenshots of the dashboard, search, document reader and mobile shell under
+  `docs/images/`, embedded in the README.
+- `scripts/demo.sh`: one command that builds the jar if needed, creates a demo home,
+  ingests the bundled pages and serves them on a configurable port.
+- The bundled demo corpus is English, matching the public documentation.
+
+### Changed
+
+- The README now opens with what the tool is, who it fits — and who it does not — plus a
+  two-command quick start, before the reference material.
+
+### Fixed
+
+- The search page shows the retrieval duration instead of a timestamp.
+- A finished ingest stops its elapsed clock instead of growing with every page view.
+
 ## [0.1.0] - 2026-12-05
 
 First public release of `kb`, a local knowledge base with verifiable citations for LLM
