@@ -18,6 +18,7 @@ import io.github.dkruempe.kb.domain.DocumentAsset;
 import io.github.dkruempe.kb.domain.SearchHit;
 import io.github.dkruempe.kb.domain.SearchRequest;
 import io.github.dkruempe.kb.domain.SearchResult;
+import io.github.dkruempe.kb.domain.SearchTimings;
 import io.github.dkruempe.kb.search.SearchFilterOptions;
 import io.github.dkruempe.kb.search.SearchFilterService;
 import io.github.dkruempe.kb.search.SearchService;
@@ -59,8 +60,10 @@ class SearchPageControllerTest {
                 "cics", "6.1", "PUBLIC_WEB", "IBM_INTERNAL", "en", "Setup", 0.91,
                 "A CICS startup passage.", 10, 12, 412, 415);
         when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
-                "cics start", "cics start transaction", List.of(hit), 12, 1, true, "hybrid",
-                Instant.parse("2026-10-25T10:00:00Z")));
+                "cics start", "cics start transaction", List.of(hit), 12, 1, true, 0, "hybrid",
+                Instant.parse("2026-10-25T10:00:00Z"), 12, 0.9, true, "ok", "term",
+                false, 0.9, "term", new SearchTimings(42, null, null, null, null, null, null,
+                        null, null, 1)));
 
         MvcResult response = mockMvc.perform(get("/search")
                         .param("q", "cics start")
@@ -110,7 +113,7 @@ class SearchPageControllerTest {
         assertThat(html).contains("<dt>Truncated</dt>");
         assertThat(html).contains("<dd>yes</dd>");
         assertThat(html).contains("<dt>Retrieval time</dt>");
-        assertThat(html).contains("2026-10-25T10:00:00Z");
+        assertThat(html).contains("<dd>42 ms</dd>");
         assertThat(html).contains("More matches exist than were returned.");
         assertThat(html).contains("lines 10-12 &middot; S. 412-415");
         assertThat(html).contains("href=\"/document/1/pdf/view?page=412\"");

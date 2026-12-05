@@ -215,7 +215,7 @@ public final class SearchPageRenderer {
     }
 
     private static void appendTransparency(StringBuilder html, SearchResult result) {
-        String retrieved = result.retrievedAt() == null ? null : result.retrievedAt().toString();
+        String retrieval = result.timings() == null ? "n/a" : result.timings().totalMs() + " ms";
         html.append("<section class=\"card query-card\" aria-labelledby=\"query-title\">\n")
                 .append("<div class=\"card-header\">\n<div>\n")
                 .append("<h2 id=\"query-title\">Query transparency</h2>\n")
@@ -233,7 +233,7 @@ public final class SearchPageRenderer {
         queryFact(html, "Total matches", Long.toString(result.totalMatches()), false, false);
         queryFact(html, "Returned", Integer.toString(result.returned()), false, false);
         queryFact(html, "Truncated", result.truncated() ? "yes" : "no", false, false);
-        queryFact(html, "Retrieval time", retrieved, false, false);
+        queryFact(html, "Retrieval time", retrieval, false, false);
         html.append("</dl>\n");
         if (result.truncated()) {
             html.append("<p class=\"empty-state empty-state-warning\">More matches exist than ")
