@@ -123,27 +123,34 @@ MCP/UI  ← SearchService (RRF, heading rerank, MMR) ←┘
 
 Full picture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Sources
+## Bring your own documents
 
-| Source | `kind` | Notes |
+The generic path is a folder or a Git repository: every file whose type has a parser is
+ingested. The presets below are examples, not limits.
+
+| What you have | `kind` | Notes |
 |---|---|---|
-| Git repository | `GIT_REPO` | public HTTPS repos, AsciiDoc/Markdown/HTML/PDF |
-| HTML/PDF directory | `HTML_DIR`, `PDF_DIR` | local manuals, sidecar metadata for product/version/language |
+| A mixed folder (PDF, HTML, Markdown, AsciiDoc) | `DOC_DIR` | the generic directory source |
+| Only PDFs or only HTML | `PDF_DIR`, `HTML_DIR` | narrower variants with the same options |
+| Documentation in Git | `GIT_REPO` | AsciiDoc, Markdown, HTML, PDF |
+| A docs site with a sitemap | `PUBLIC_WEB` | HTML/PDF, respects robots ([example](examples/public-web.yml)) |
 | Confluence Data Center/Server | `CONFLUENCE` | REST v1, PAT/basic auth, incremental |
-| IBM Docs | `IBM_DOCS` | sitemap-based, respects bot rules |
-| IBM PDF manuals | `PDF_DIR` | the stable path for bulk imports |
-| Public web documentation | `PUBLIC_WEB` | sitemap-based, HTML/PDF ([example](examples/public-web.yml)) |
-| Home Assistant | `GIT_REPO` | [example](examples/home-assistant-docs.yml), branches, CC BY-NC-SA 4.0 |
+| IBM product documentation | `IBM_DOCS`, `PDF_DIR` | preset for IBM's sitemap and manual sets |
+| Home Assistant | `GIT_REPO` | [example](examples/home-assistant-docs.yml), CC BY-NC-SA 4.0 |
 
 ```yaml
 kb:
   sources:
-    - kind: PDF_DIR
-      name: ibm-db2
-      baseUri: ./data/ibm/db2
-      licenseTag: IBM_COPYRIGHT
-      configJson: '{"product":"db2-luw","version":"11.5","lang":"en","recursive":true}'
+    - kind: DOC_DIR
+      name: handbook
+      baseUri: ./documents/handbook
+      licenseTag: COMPANY_INTERNAL
+      configJson: '{"product":"internal","version":"2026","lang":"en","recursive":true}'
 ```
+
+Adding a **document type** is one entry in `ingest/DocumentTypes` plus a `DocumentParser`
+bean; a new **connector** is one interface implementation and one `SourceKind` value. The
+recipes are in [docs/SOURCES.md](docs/SOURCES.md#adding-a-document-type).
 
 Try a source read-only before ingesting:
 
@@ -225,7 +232,7 @@ mvn -B -ntp verify     # tests, PMD gate
 mvn -B -ntp package    # target/kb.jar
 ```
 
-1647 tests, in-memory Derby and H2, no network required.
+1649 tests, in-memory Derby and H2, no network required.
 
 Project structure, architecture decisions and extension points:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Checks and conventions:

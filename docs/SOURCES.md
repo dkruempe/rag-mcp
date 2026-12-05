@@ -263,6 +263,23 @@ Rule after the review:
   serves as fallback when PDF metadata or the HTML heading yield no title.
 - `licenseTag` is read but not yet applied to every candidate.
 
+### Mixed folders: `DOC_DIR`
+
+A folder does not have to be all-PDF or all-HTML. `DOC_DIR` walks the directory and
+ingests every file whose type has a parser; the MIME type is derived from the extension:
+
+```yaml
+- kind: DOC_DIR
+  name: handbook
+  baseUri: $KB_HOME/handbook
+  licenseTag: COMPANY_INTERNAL
+  configJson: '{"product":"internal","version":"2026","lang":"en","recursive":true}'
+```
+
+Out of the box that is PDF, HTML and Markdown/AsciiDoc (`.md`, `.markdown`, `.adoc`,
+`.asciidoc`, `.ad`). Other files are skipped. `recursive`, `includeGlobs`/`excludeGlobs`
+and the sidecar metadata work exactly as for the other directory kinds.
+
 IBM PDFs can be fetched with `scripts/download-ibm-manuals.sh all` (or `db2`, `cobol`,
 `cics`, `zos`) into `data/ibm/<product>/` and registered as `PDF_DIR`.
 For the Docker document folder:
@@ -512,6 +529,50 @@ KB_HOME=./data java -jar target/kb.jar \
 - **Scope:** the product filter `home-assistant`, the label "Home Assistant" and auto-scope
   are available; the query path stays the default/non-IBM path.
 - Template: [`examples/home-assistant-docs.yml`](../examples/home-assistant-docs.yml).
+
+## Adding a document type
+
+The extension table lives in one place: `ingest/DocumentTypes` (extension → MIME). A new
+type is two steps:
+
+1. add the extension to `DocumentTypes.MIME_BY_EXTENSION`;
+2. add a `DocumentParser` bean whose `supports(mime, uri)` matches it.
+
+`ParserRegistry` collects every parser bean automatically, and the directory and Git
+sources read the shared table — no connector change is needed.
+
+```java
+@Component
+public class EpubParser implements DocumentParser {
+
+    @Override
+    public boolean supports(String mime, String uri) {
+        return "application/epub+zip".equals(mime)
+                || (uri != null && uri.toLowerCase().endsWith(".epub"));
+    }
+
+    @Override
+    public NormDoc parse(RawDocument raw, IngestCandidate candidate, SourceConfig config) {
+        // headings, paragraphs, tables and code blocks into NormDoc
+    }
+}
+```
+
+A small fixture test plus `--kb.mode=preflight --kb.source=<name>` is the whole
+verification. Parser changes require `--kb.full-rescan=true` on existing homes.
+
+## Adding a connector
+
+A connector answers "which documents exist and where do the bytes come from":
+
+1. add the value to `domain/SourceKind`;
+2. implement `SourceConnector` (`kind()`, `discover()`, `fetch()`) and register it as a
+   `@Component`; `ConnectorRegistry` finds it;
+3. choose complete or partial discovery (`Discovery.complete`/`Discovery.partial`) so
+   deletions are handled correctly.
+
+The long version, including `SourceConfig`, validators and preflight:
+[DEVELOPMENT.md](DEVELOPMENT.md#connecting-a-new-source).
 
 ## Change detection and idempotency
 
