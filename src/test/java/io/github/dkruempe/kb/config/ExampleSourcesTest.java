@@ -16,6 +16,7 @@ import io.github.dkruempe.kb.ingest.SourceConfigCodec;
 import io.github.dkruempe.kb.ingest.connector.ConnectorRegistry;
 import io.github.dkruempe.kb.ingest.connector.GitRepositoryConnector;
 import io.github.dkruempe.kb.ingest.connector.PublicWebConnector;
+import io.github.dkruempe.kb.ingest.connector.SiteCrawlConnector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -107,6 +108,24 @@ class ExampleSourcesTest {
     }
 
     @Test
+    void crawlerExamplesResolveTheSiteCrawlConnector(@TempDir Path tempDir) throws Exception {
+        ConnectorRegistry registry = new ConnectorRegistry(List.of(
+                new GitRepositoryConnector(home(tempDir), codec),
+                new PublicWebConnector(codec),
+                new SiteCrawlConnector(codec)));
+
+        for (String example : List.of("examples/junit.yml", "examples/maven.yml")) {
+            KbProperties properties = bind(example);
+            KbProperties.SourceDefinition source = properties.getSources().get(0);
+            assertThat(source.getKind()).isEqualTo(SourceKind.SITE_CRAWL);
+            SourceConfig config = codec.parse(source.getConfigJson());
+            assertThat(config.maxDepthOrDefault()).isEqualTo(2);
+            assertThat(registry.connectorFor(source.getKind()))
+                    .isInstanceOf(SiteCrawlConnector.class);
+        }
+    }
+
+    @Test
     void postgresqlExamplePinsTheCurrentManualAndItsConnector(@TempDir Path tempDir)
             throws Exception {
         KbProperties properties = bind("examples/postgresql.yml");
@@ -181,11 +200,15 @@ class ExampleSourcesTest {
     }
 
     private ConnectorRegistry registry(Path tempDir) throws IOException {
+        return new ConnectorRegistry(List.of(
+                new GitRepositoryConnector(home(tempDir), codec),
+                new PublicWebConnector(codec)));
+    }
+
+    private static KbProperties home(Path tempDir) {
         KbProperties home = new KbProperties();
         home.setHome(tempDir.resolve("home").toString());
-        return new ConnectorRegistry(List.of(
-                new GitRepositoryConnector(home, codec),
-                new PublicWebConnector(codec)));
+        return home;
     }
 
     private static KbProperties bind(String example) throws IOException {

@@ -18,6 +18,7 @@ supersedes: []
 | Confluence | `CONFLUENCE` | REST v1 | CQL/conditional GET + ID sweep | internal spaces, PAT/basic |
 | IBM Docs | `IBM_DOCS` | sitemap + HTML | `lastmod`/HTTP validators | public IBM docs, respect bot rules |
 | Public web docs | `PUBLIC_WEB` | sitemap + HTML/PDF | `lastmod`/HTTP validators | public doc sites, respect bot/license rules |
+| Site without sitemap | `SITE_CRAWL` | same-origin link crawl | URL set + content hash | small documentation sites, respect robots.txt |
 
 Sources are registered under `kb.sources[]`. **`name` is globally unique** and the key for
 `--kb.source`, admin jobs, MCP (`kb_list_sources`, `kb_stats`) and eval; the storage
@@ -34,6 +35,30 @@ start.
   unique (ids …)". Cleanup:
   [OPERATIONS.md § Cleaning up a duplicate source name](OPERATIONS.md#cleaning-up-a-duplicate-source-name).
 
+## Crawling sitemap-less sites (`SITE_CRAWL`)
+
+Some documentation sites have no sitemap. `SITE_CRAWL` starts at `baseUri`, follows
+same-origin links up to `maxDepth` (default 3) and stops at `maxPages` (default 500);
+`includeGlobs`/`excludeGlobs` filter the path, and `robots.txt` `Disallow` rules for
+`User-agent: *` are honoured.
+
+```yaml
+- kind: SITE_CRAWL
+  name: junit
+  baseUri: https://docs.junit.org/6.1.3/overview.html
+  licenseTag: EPL-2.0
+  configJson: >-
+    {"product":"junit","version":"6.1.3","lang":"en",
+     "requestDelayMs":150,"maxDepth":2,"maxPages":200,
+     "includeGlobs":["6.1.3/**"],
+     "excludeGlobs":["6.1.3/_exports/**","6.1.3/api/**"]}
+```
+
+Discovery fetches every page once to read its links; the ingest step fetches them again.
+Keep the scope small and the delay polite. Link resolution deliberately ignores
+`<base href>` (single-page exports point it at the site root, which would derail the crawl),
+and cross-origin redirects are refused like for `PUBLIC_WEB`.
+
 ## Recommended developer documentation
 
 Selection criteria: the license allows local use, an existing parser handles the format, and
@@ -49,6 +74,8 @@ hybrid, top 10, product filter, on the same index (5,273 documents, ~82k chunks,
 | PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.707** |
 | Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; core docs (`source/_docs`) are 88 of them | 0.571 / 0.393 |
 | TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **0.933 / 0.791** |
+| JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 0.757** |
+| Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | 0.833 / 0.550 |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/postgresql.yml`](../examples/postgresql.yml); gold sets:
@@ -74,6 +101,10 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   answer is on 13.1 Introduction; correcting the target removed a false miss.
 - **Result:** PostgreSQL **0.737/0.379 → 1.000/0.707** (recall/MRR) with no change to IBM
   (0.975/0.853), Spring (0.970/0.843) or Docker (1.000/0.710) — measured on the same index.
+- **Sitemap-less sites work with the crawler.** JUnit reaches **1.000 / 0.757** on 65 pages.
+  Maven is at **0.833 / 0.550**: `install.html`, the plugin concept page and "Maven in
+  5 Minutes" lose against sibling pages (the question says "five minutes", the title says
+  "5 Minutes"), so it needs canonical rules and gold curation next.
 - **TypeScript is healthy:** 0.933 recall / 0.791 MRR on 15 questions. The only miss is the
   sibling page "TypeScript for the New Programmer" for the migration question — gold
   curation, not extraction.

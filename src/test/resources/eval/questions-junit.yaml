@@ -1,0 +1,117 @@
+# Gold-standard retrieval questions for the JUnit user guide
+# (https://docs.junit.org/6.1.3/, EPL-2.0), ingested with SITE_CRAWL.
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-junit.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/junit
+version: 1
+questions:
+  - id: junit-annotations
+    question: "Which annotations mark a test method or a lifecycle callback?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/annotations.html
+    heading_contains: "Annotations"
+    must_contain_terms: ["@Test", "@BeforeEach"]
+
+  - id: junit-assertions
+    question: "How do I write assertions for expected values and exceptions?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/assertions.html
+    heading_contains: "Assertions"
+    must_contain_terms: ["assertEquals", "assertThrows"]
+
+  - id: junit-assertions-de
+    question: "Wie schreibe ich Assertions in JUnit?"
+    category: de-paraphrase
+    source: junit
+    product: junit
+    external_id: writing-tests/assertions.html
+    heading_contains: "Assertions"
+    must_contain_terms: ["assert"]
+
+  - id: junit-lifecycle
+    question: "When are test instances created and destroyed?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/test-instance-lifecycle.html
+    heading_contains: "lifecycle"
+    must_contain_terms: ["lifecycle"]
+
+  - id: junit-parameterized
+    question: "How do I run the same test with different arguments?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/parameterized-classes-and-tests.html
+    heading_contains: "Parameterized"
+    must_contain_terms: ["@ParameterizedTest"]
+
+  - id: junit-conditional
+    question: "How do I disable a test only on certain operating systems?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/conditional-test-execution.html
+    heading_contains: "Conditional"
+    must_contain_terms: ["@EnabledOnOs"]
+
+  - id: junit-tags
+    question: "How do I tag tests and run only one tag?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/tagging-and-filtering.html
+    heading_contains: "Tagging"
+    must_contain_terms: ["@Tag"]
+
+  - id: junit-nested
+    question: "How do I group tests in nested classes?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/nested-tests.html
+    heading_contains: "Nested"
+    must_contain_terms: ["@Nested"]
+
+  - id: junit-dynamic
+    question: "How do I create tests at runtime with dynamic tests?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/dynamic-tests.html
+    heading_contains: "Dynamic"
+    must_contain_terms: ["@TestFactory"]
+
+  - id: junit-parallel
+    question: "How do I run tests in parallel?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: writing-tests/parallel-execution.html
+    heading_contains: "Parallel"
+    must_contain_terms: ["parallel"]
+
+  - id: junit-extensions
+    question: "How does an extension intercept a test invocation?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: extensions/intercepting-invocations.html
+    heading_contains: "Intercepting"
+    must_contain_terms: ["InvocationInterceptor"]
+
+  - id: junit-migration
+    question: "How do I migrate a test suite from JUnit 4?"
+    category: en-natural
+    source: junit
+    product: junit
+    external_id: migrating-from-junit4.html
+    heading_contains: "JUnit 4"
+    must_contain_terms: ["JUnit 4"]

@@ -1,0 +1,117 @@
+# Gold-standard retrieval questions for the Apache Maven documentation
+# (https://maven.apache.org/, Apache-2.0), ingested with SITE_CRAWL.
+#
+# Run against the dev index:
+#   java -jar target/kb.jar --kb.mode=eval \
+#     --kb.eval.file=src/test/resources/eval/questions-maven.yaml \
+#     --kb.eval.mode=hybrid --kb.eval.top-k=10 \
+#     --kb.eval.output-dir=data/eval/maven
+version: 1
+questions:
+  - id: maven-pom
+    question: "What is the POM and which elements does it contain?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: pom.html
+    heading_contains: "POM"
+    must_contain_terms: ["project"]
+
+  - id: maven-lifecycle
+    question: "Which phases does the Maven build lifecycle have?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-the-lifecycle.html
+    heading_contains: "Lifecycle"
+    must_contain_terms: ["compile", "package"]
+
+  - id: maven-lifecycle-de
+    question: "Was sind die Phasen im Maven-Lifecycle?"
+    category: de-paraphrase
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-the-lifecycle.html
+    heading_contains: "Lifecycle"
+    must_contain_terms: ["phase"]
+
+  - id: maven-dependencies
+    question: "How do I declare a dependency with a version?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-dependency-mechanism.html
+    heading_contains: "Dependency"
+    must_contain_terms: ["dependency"]
+
+  - id: maven-scopes
+    question: "What does the test scope mean for a dependency?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-dependency-mechanism.html
+    heading_contains: "Dependency"
+    must_contain_terms: ["scope", "test"]
+
+  - id: maven-profiles
+    question: "How do I build different configurations with profiles?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-profiles.html
+    heading_contains: "Profiles"
+    must_contain_terms: ["profile"]
+
+  - id: maven-repositories
+    question: "Where does Maven download artifacts from?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-repositories.html
+    heading_contains: "Repositories"
+    must_contain_terms: ["repository"]
+
+  - id: maven-layout
+    question: "Where do sources and tests belong in the project directory?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-the-standard-directory-layout.html
+    heading_contains: "Standard Directory Layout"
+    must_contain_terms: ["src/main", "src/test"]
+
+  - id: maven-plugins
+    question: "What is a Maven plugin and how is a goal bound to a phase?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/introduction/introduction-to-plugins.html
+    heading_contains: "Plugins"
+    must_contain_terms: ["plugin", "goal"]
+
+  - id: maven-settings
+    question: "How do I configure Maven settings outside the project?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/mini/guide-configuring-maven.html
+    heading_contains: "Configuring"
+    must_contain_terms: ["settings"]
+
+  - id: maven-install
+    question: "How do I install Apache Maven?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: install.html
+    heading_contains: "Installing"
+    must_contain_terms: ["Maven"]
+
+  - id: maven-five-minutes
+    question: "How do I build my first project in five minutes?"
+    category: en-natural
+    source: maven
+    product: maven
+    external_id: guides/getting-started/maven-in-five-minutes.html
+    heading_contains: "Minutes"
+    must_contain_terms: ["mvn"]

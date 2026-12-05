@@ -1,0 +1,18 @@
+# Apache Maven documentation (Apache-2.0) through the sitemap-less crawler.
+# The site has no sitemap. The guides index is the entry point: it links the
+# concept guides, and two levels cover pom.html, settings.html and the
+# introduction pages. Plugin references and download pages are out of scope.
+#
+# Run: --kb.mode=batch --kb.source=maven
+# Try: --kb.mode=preflight --kb.source=maven --kb.limit=5
+kb:
+  sources:
+    - kind: SITE_CRAWL
+      name: maven
+      baseUri: https://maven.apache.org/guides/index.html
+      licenseTag: APACHE-2.0
+      configJson: >-
+        {"product":"maven","version":"current","lang":"en",
+         "requestDelayMs":150,"maxDepth":2,"maxPages":200,
+         "includeGlobs":["guides/**","*.html"],
+         "excludeGlobs":["download*","security*"]}

@@ -6,6 +6,7 @@ public enum SourceKind {
     PDF_DIR,
     HTML_DIR,
     DOC_DIR,
+    SITE_CRAWL,
     GIT_REPO,
     IBM_DOCS
 }
