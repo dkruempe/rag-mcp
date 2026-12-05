@@ -35,12 +35,13 @@ import org.junit.jupiter.api.Test;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.mockito.ArgumentCaptor;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
-import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
 import org.springframework.batch.core.repository.JobRepository;
 
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -129,7 +130,7 @@ class AdminIngestToolTest {
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
         assertThat(toolNames(catalog)).contains("kb_ingest");
         when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
-                .thenAnswer(invocation -> new JobExecution(77L, invocation.getArgument(1)));
+                .thenAnswer(invocation -> new JobExecution(77L, new JobInstance(77L, "ingestJob"), invocation.getArgument(1)));
 
         McpSchema.CallToolResult result = call(catalog, "kb_ingest",
                 Map.of("source", "ibm-db2", "full_rescan", true));
@@ -172,14 +173,14 @@ class AdminIngestToolTest {
     void staleExecutionFromPreviousProcessDoesNotBlockLaunch() throws Exception {
         properties.getAdmin().setEnabled(true);
         properties.getAdmin().setIngestEnabled(true);
-        JobExecution stale = new JobExecution(99L, new JobParameters());
+        JobExecution stale = new JobExecution(99L, new JobInstance(99L, "ingestJob"), new JobParameters());
         stale.setStatus(BatchStatus.STARTED);
         stale.setStartTime(LocalDateTime.now().minusHours(1));
         // First call: the orphaned row. Second call, after recovery: nothing runs.
         when(jobExplorer.findRunningJobExecutions("ingestJob"))
                 .thenReturn(Set.of(stale), Set.of());
         when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
-                .thenAnswer(invocation -> new JobExecution(100L, invocation.getArgument(1)));
+                .thenAnswer(invocation -> new JobExecution(100L, new JobInstance(100L, "ingestJob"), invocation.getArgument(1)));
 
         AdminIngestService.IngestLaunch launch = adminIngest.launch("ibm-cics", false, "127.0.0.1");
 
@@ -193,7 +194,7 @@ class AdminIngestToolTest {
     void recoveryLeavesAnExecutionStartedByThisProcessAlone() {
         properties.getAdmin().setEnabled(true);
         properties.getAdmin().setIngestEnabled(true);
-        JobExecution live = new JobExecution(98L, new JobParameters());
+        JobExecution live = new JobExecution(98L, new JobInstance(98L, "ingestJob"), new JobParameters());
         live.setStatus(BatchStatus.STARTED);
         live.setStartTime(LocalDateTime.now());
         when(jobExplorer.findRunningJobExecutions("ingestJob")).thenReturn(Set.of(live));
@@ -221,7 +222,7 @@ class AdminIngestToolTest {
         properties.getAdmin().setIngestEnabled(true);
         KbToolCatalog catalog = catalog(Optional.of(adminIngest));
         when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
-                .thenAnswer(invocation -> new JobExecution(1L, invocation.getArgument(1)));
+                .thenAnswer(invocation -> new JobExecution(1L, new JobInstance(1L, "ingestJob"), invocation.getArgument(1)));
 
         McpSchema.CallToolResult first = call(catalog, "kb_ingest", Map.of());
         assertThat(first.isError()).isFalse();

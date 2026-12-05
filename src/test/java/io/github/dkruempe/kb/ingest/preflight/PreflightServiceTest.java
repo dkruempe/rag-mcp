@@ -42,7 +42,7 @@ import io.github.dkruempe.kb.store.SectionRepository;
 import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 class PreflightServiceTest {
 

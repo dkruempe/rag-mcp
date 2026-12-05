@@ -1,7 +1,7 @@
 package io.github.dkruempe.kb.admin;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.eval.EvalReport;
 import io.github.dkruempe.kb.eval.EvalRunner;
@@ -20,8 +20,8 @@ import io.github.dkruempe.kb.store.SourceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -580,7 +580,7 @@ public class AdminJobService {
     private String json(Map<String, String> params) {
         try {
             return mapper.writeValueAsString(params);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return "{}";
         }
     }
@@ -590,7 +590,7 @@ public class AdminJobService {
         try {
             return json == null || json.isBlank() ? Map.of()
                     : mapper.readValue(json, Map.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Map.of();
         }
     }

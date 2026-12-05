@@ -2,8 +2,8 @@ package io.github.dkruempe.kb.mcp;
 
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.store.SourceRepository;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Qualifier;

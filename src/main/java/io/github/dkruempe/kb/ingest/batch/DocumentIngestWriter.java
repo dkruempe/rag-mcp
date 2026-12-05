@@ -24,9 +24,9 @@ import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.SectionRepository;
 import io.github.dkruempe.kb.util.Hashes;
-import org.springframework.batch.core.StepExecution;
-import org.springframework.batch.core.StepExecutionListener;
-import org.springframework.batch.item.ItemWriter;
+import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.core.listener.StepExecutionListener;
+import org.springframework.batch.infrastructure.item.ItemWriter;
 
 /**
  * Single transactional write per document: update the document row, replace its
@@ -72,7 +72,7 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
     }
 
     @Override
-    public void write(org.springframework.batch.item.Chunk<? extends IngestOutcome> items) throws Exception {
+    public void write(org.springframework.batch.infrastructure.item.Chunk<? extends IngestOutcome> items) throws Exception {
         for (IngestOutcome item : items) {
             if (item instanceof UnchangedDocument unchanged) {
                 documents.markUnchanged(unchanged.document().id(), Instant.now());

@@ -59,7 +59,7 @@ import io.github.dkruempe.kb.store.SourceRepository;
 import io.github.dkruempe.kb.util.Hashes;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 class DocumentIngestProcessorTest {
 

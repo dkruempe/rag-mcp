@@ -25,6 +25,13 @@ All notable changes to this project are documented here. The format follows
 
 - CI runs one `mvn -B -ntp verify` instead of `mvn test` plus a second packaging run, and
   uploads the tested Jar with a checksum.
+- **Spring Boot 4.2, Spring Batch 6 and Jackson 3.** Batch types moved (job/step/listener
+  packages, `infrastructure` for item and repeat support), `JobExecution` now requires a
+  `JobInstance`, `JobParameters` exposes `getString(name, default)`, and Jackson runs on
+  `tools.jackson` with builder-configured mappers. `spring.batch.jdbc.initialize-schema`
+  is gone; the Batch schema is still created by `DatabaseBootstrap`.
+- Admin login rotates the session id explicitly, because Spring Security 7 no longer does
+  it for this chain.
 - The MCP server info, eval reports and snapshots read the version from the build instead
   of a hard-coded string.
 - `docs/DOCKER.md` describes the registry deployment as an optional extension instead of

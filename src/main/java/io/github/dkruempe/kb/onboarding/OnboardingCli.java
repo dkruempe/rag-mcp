@@ -1,5 +1,7 @@
 package io.github.dkruempe.kb.onboarding;
 
+import tools.jackson.core.JacksonException;
+
 import java.io.IOException;
 import java.io.PrintStream;
 import java.net.ConnectException;
@@ -18,8 +20,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Non-web onboarding commands: {@code init}, {@code connect} and {@code probe}.
@@ -205,7 +207,7 @@ public final class OnboardingCli {
                     + "  (serve is the default mode)");
             out.println("Then run this probe again.");
             return 1;
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             out.println("Result: probe failed: " + message(e));
             out.println("Check host/port (--kb.mcp.host, --kb.mcp.port) and retry.");
             return 1;
@@ -314,7 +316,7 @@ public final class OnboardingCli {
                     out.println("Next step: " + nextStep.asText());
                 }
             }
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             out.println("Body: " + body);
         }
     }
@@ -395,7 +397,7 @@ public final class OnboardingCli {
     private static String toJson(Object value) {
         try {
             return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(value);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize client snippet", e);
         }
     }

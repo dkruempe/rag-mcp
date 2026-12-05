@@ -13,8 +13,9 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads the annotated {@code pi-sample.csv} and reports the share of sampled
@@ -88,7 +89,7 @@ public final class PiSampleReport {
         Files.createDirectories(outputDir);
         Files.writeString(outputDir.resolve("pi-support.md"), renderMarkdown(report, csv),
                 StandardCharsets.UTF_8);
-        ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+        ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
         mapper.writeValue(outputDir.resolve("pi-support.json").toFile(), report);
         return report;
     }

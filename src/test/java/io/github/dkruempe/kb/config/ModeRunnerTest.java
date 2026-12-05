@@ -40,9 +40,10 @@ import io.github.dkruempe.kb.store.SourceRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobParameters;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.launch.JobLauncher;
 
 class ModeRunnerTest {
@@ -132,7 +133,7 @@ class ModeRunnerTest {
 
     @Test
     void completedBatchPrunesTheEmbeddingCacheOnce() throws Exception {
-        JobExecution execution = new JobExecution(1L, new JobParameters());
+        JobExecution execution = new JobExecution(1L, new JobInstance(1L, "ingestJob"), new JobParameters());
         execution.setStatus(BatchStatus.COMPLETED);
         when(jobLauncher.run(any(), any())).thenReturn(execution);
 
@@ -143,7 +144,7 @@ class ModeRunnerTest {
 
     @Test
     void failedBatchDoesNotPruneAndStillFails() throws Exception {
-        JobExecution execution = new JobExecution(1L, new JobParameters());
+        JobExecution execution = new JobExecution(1L, new JobInstance(1L, "ingestJob"), new JobParameters());
         execution.setStatus(BatchStatus.FAILED);
         when(jobLauncher.run(any(), any())).thenReturn(execution);
 

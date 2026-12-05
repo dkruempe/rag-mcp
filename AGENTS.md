@@ -2,8 +2,8 @@
 
 ## What this is
 
-`kb` is a local RAG service: Spring Batch ingestion into Derby/H2, Apache Lucene as a
-derived index, a read-only web UI and an MCP server. Single Java 21 / Spring Boot 3.5
+`kb` is a local RAG service: Spring Batch 6 ingestion into Derby/H2, Apache Lucene as a
+derived index, a read-only web UI and an MCP server. Single Java 21 / Spring Boot 4.2
 application, packaged as **`target/kb.jar`**. No Gradle, no Maven wrapper, no frontend
 build; `src/main/resources/static/assets/app.{css,js}` are hand-written.
 
@@ -50,6 +50,26 @@ mvn -B -ntp -DskipTests package     # jar only
   version string in MCP, eval or snapshot code.
 - `scripts/download-test-models.sh` fetches the e5-small model and tokenizer the ONNX
   tests need (`data/models`); the nightly workflow caches them.
+
+## Framework versions (Boot 4)
+
+- Spring Batch 6 moved types: `Job`, `JobInstance`, `JobExecution` live in
+  `org.springframework.batch.core.job`, parameters in `...core.job.parameters`, listeners
+  in `...core.listener`, `Step`/`StepExecution` in `...core.step`, `JobExplorer` in
+  `...core.repository.explore`, and `ItemReader`/`ItemWriter`/`ItemProcessor`/`Chunk`/
+  `RepeatStatus` in `org.springframework.batch.infrastructure.*`. `JobExecution` takes
+  `(long id, JobInstance, JobParameters)` and `getId()` returns a primitive `long`.
+- Boot 4 uses Jackson 3: `tools.jackson.databind.*` and
+  `tools.jackson.dataformat.yaml.*`, mappers are built with `JsonMapper.builder()` /
+  `YAMLMapper.builder()`, and `JacksonException` is unchecked. The
+  `com.fasterxml.jackson.annotation.*` annotations stay.
+- Boot 4 split the test auto-configuration: the MockMvc annotations live in
+  `org.springframework.boot.webmvc.test.autoconfigure` and need the
+  `spring-boot-starter-webmvc-test` test dependency.
+- `spring.batch.jdbc.initialize-schema` no longer exists (Boot 4 `BatchProperties`). The
+  Batch metadata schema is created by `DatabaseBootstrap` from the classpath DDL.
+- Spring Security 7 redirects relatively, and the admin login rotates the session id
+  explicitly in `AdminLoginSuccessHandler`.
 
 ## CI and repository settings
 

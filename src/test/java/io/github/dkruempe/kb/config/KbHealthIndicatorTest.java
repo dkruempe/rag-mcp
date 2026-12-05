@@ -19,7 +19,7 @@ import io.github.dkruempe.kb.store.IndexStateRepository;
 import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.health.contributor.Health;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 class KbHealthIndicatorTest {

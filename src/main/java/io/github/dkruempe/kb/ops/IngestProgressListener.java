@@ -1,8 +1,8 @@
 package io.github.dkruempe.kb.ops;
 
 import io.github.dkruempe.kb.progress.IngestProgressTracker;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobExecutionListener;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.listener.JobExecutionListener;
 
 /**
  * Publishes the lifecycle of an {@code ingestJob} to the progress tracker. The

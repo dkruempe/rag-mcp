@@ -355,8 +355,8 @@ spring:
   batch:
     job:
       enabled: false
-    jdbc:
-      initialize-schema: never
+    # The Batch metadata schema is created by DatabaseBootstrap. Boot 4 no
+    # longer exposes spring.batch.jdbc.initialize-schema (BatchProperties).
   threads:
     virtual:
       enabled: true

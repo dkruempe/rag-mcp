@@ -12,8 +12,10 @@ import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.SkippedItemRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.step.StepExecution;
 
 class IngestDigestListenerTest {
 
@@ -103,7 +105,7 @@ class IngestDigestListenerTest {
     }
 
     private static JobExecution jobExecution() {
-        return new JobExecution(1L);
+        return new JobExecution(1L, new JobInstance(1L, "ingestJob"), new JobParameters());
     }
 
     private static StepExecution step(JobExecution job, String name) {

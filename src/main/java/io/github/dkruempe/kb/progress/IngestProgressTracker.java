@@ -1,6 +1,6 @@
 package io.github.dkruempe.kb.progress;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.github.dkruempe.kb.config.KbProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Locale;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tracks the progress of a running ingest job so that the dashboard and the
@@ -80,7 +81,7 @@ public class IngestProgressTracker {
     private static final Duration MIN_SAMPLE_GAP = Duration.ofMillis(250);
     private static final Duration PERSIST_INTERVAL = Duration.ofSeconds(1);
 
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
     private final Path file;
     private final Clock clock;
 
@@ -283,7 +284,7 @@ public class IngestProgressTracker {
             jobId = loaded.jobId();
             source = loaded.source();
             fullRescan = loaded.fullRescan();
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             log.debug("Cannot read previous ingest progress: {}", e.getMessage());
             status = Status.IDLE;
         }

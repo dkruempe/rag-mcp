@@ -94,7 +94,7 @@ public class SnapshotService {
             manifest.put("counts", counts());
             manifest.put("sources", sourceNames());
             Files.writeString(work.resolve("manifest.json"),
-                    new com.fasterxml.jackson.databind.ObjectMapper()
+                    new tools.jackson.databind.ObjectMapper()
                             .writerWithDefaultPrettyPrinter()
                             .writeValueAsString(manifest));
 

@@ -19,8 +19,8 @@ import io.github.dkruempe.kb.ingest.SourceConfigCodec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Shared filesystem connector for internal HTML/PDF directories. Source-specific

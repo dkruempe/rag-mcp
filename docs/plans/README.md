@@ -40,7 +40,7 @@ Dated artifacts are kept in German as the original engineering log; they are not
 | [2026-11-08-kb-health-stats-cache.md](2026-11-08-kb-health-stats-cache.md) | `kb_stats`/`kb_health` einmal berechnen und gecacht ausliefern | umgesetzt | erster Zugriff berechnet, Folgetreffer Cache; Index-Invalidierung + TTL; kein MCP-Refresh |
 | [2026-11-08-table-retrieval-root-cause.md](2026-11-08-table-retrieval-root-cause.md) | Tabellen-Retrieval über eine korrekte Metrik und einen eigenen Retriever statt Boost reparieren | umgesetzt, W1/W2 | blind 34/36, natural 30/36, fresh12 12/12, headed 35/36; Regression-Gates grün; Boost bleibt 0.0 |
 | [2026-12-01-github-publication.waves.md](2026-12-01-github-publication.waves.md) | Öffentliche GitHub-Bereitstellung: Apache-2.0, GitHub-CI, Sanitizing, englische lebende Doku | offen | alle elf Wellen grün, `docs check OK`, Anker-Resolver ohne neue tote Anker, Sprach-Check `0 findings`, `mvn test` grün |
-| [2026-12-04-major-upgrades.md](2026-12-04-major-upgrades.md) | Major-Dependency-Upgrades kontrolliert einführen (kein Ignore), erster Zug: Spring Boot 4 | vorgeschlagen | Boot 4.x auf `main`: CI grün, Eval-Gate ohne Regress, Docker-Smoke, Release; Checkliste wiederverwendbar |
+| [2026-12-04-major-upgrades.md](2026-12-04-major-upgrades.md) | Major-Dependency-Upgrades kontrolliert einführen (kein Ignore), erster Zug: Spring Boot 4 | in Arbeit (Boot 4 grün, Eval-Gate offen) | Boot 4.x auf `main`: CI grün, Eval-Gate ohne Regress, Docker-Smoke, Release; Checkliste wiederverwendbar |
 
 ## Backlog aus archivierten Plänen
 
