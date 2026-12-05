@@ -48,6 +48,7 @@ hybrid, top 10, product filter, on the same index (5,273 documents, ~82k chunks,
 | IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.975 / 0.853 |
 | PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.707** |
 | Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; core docs (`source/_docs`) are 88 of them | 0.571 / 0.393 |
+| TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **0.933 / 0.791** |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/postgresql.yml`](../examples/postgresql.yml); gold sets:
@@ -73,6 +74,9 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   answer is on 13.1 Introduction; correcting the target removed a false miss.
 - **Result:** PostgreSQL **0.737/0.379 → 1.000/0.707** (recall/MRR) with no change to IBM
   (0.975/0.853), Spring (0.970/0.843) or Docker (1.000/0.710) — measured on the same index.
+- **TypeScript is healthy:** 0.933 recall / 0.791 MRR on 15 questions. The only miss is the
+  sibling page "TypeScript for the New Programmer" for the migration question — gold
+  curation, not extraction.
 - **Home Assistant's 14-question set had never been measured.** First run on the full site:
   **0.571 recall / 0.393 MRR**. The site has ~3,600 pages, 88 of them core docs; a question
   about automation triggers ranks an integration example above

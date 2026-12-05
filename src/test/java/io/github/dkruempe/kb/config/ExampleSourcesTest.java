@@ -90,6 +90,23 @@ class ExampleSourcesTest {
     }
 
     @Test
+    void typescriptExamplePinsTheHandbookBranchAndGlobs(@TempDir Path tempDir) throws Exception {
+        KbProperties properties = bind("examples/typescript-handbook.yml");
+
+        KbProperties.SourceDefinition source = properties.getSources().get(0);
+        assertThat(source.getKind()).isEqualTo(SourceKind.GIT_REPO);
+        assertThat(source.getName()).isEqualTo("typescript-handbook");
+        assertThat(source.getLicenseTag()).isEqualTo("CC-BY-4.0");
+
+        SourceConfig config = codec.parse(source.getConfigJson());
+        assertThat(config.ref()).isEqualTo("v2");
+        assertThat(config.subdir()).isEqualTo("packages/documentation/copy/en");
+        assertThat(config.includeGlobs()).hasSize(4);
+        assertThat(registry(tempDir).connectorFor(source.getKind()))
+                .isInstanceOf(GitRepositoryConnector.class);
+    }
+
+    @Test
     void postgresqlExamplePinsTheCurrentManualAndItsConnector(@TempDir Path tempDir)
             throws Exception {
         KbProperties properties = bind("examples/postgresql.yml");
