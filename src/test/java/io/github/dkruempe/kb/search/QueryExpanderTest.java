@@ -171,6 +171,37 @@ class QueryExpanderTest {
     }
 
     @Test
+    void mapsReferenceWordingToThePostgresqlCommand() {
+        QueryExpander expander = expander(List.of());
+
+        assertThat(expander.expand("How do I see the execution plan of a query?", "postgresql"))
+                .endsWith(" EXPLAIN");
+        assertThat(expander.expand("How can I list the queries that are currently running?",
+                "postgresql")).contains("pg_stat_activity");
+        assertThat(expander.expand("How do I back up a single database to a file?",
+                "postgresql")).contains("pg_dump");
+        // Product-scoped: other corpora keep their own vocabulary.
+        assertThat(expander.expand("How do I see the execution plan of a query?", "spring-boot"))
+                .doesNotContain("EXPLAIN");
+    }
+
+    @Test
+    void doesNotAddPostgresqlSynonymsWhenTheTermIsAlreadyNamed() {
+        QueryExpander expander = expander(List.of());
+
+        assertThat(expander.expand("How does EXPLAIN ANALYZE show the execution plan?",
+                "postgresql")).doesNotContain("EXPLAIN EXPLAIN");
+    }
+
+    @Test
+    void mapsDockerWordingToPortPublishing() {
+        QueryExpander expander = expander(List.of());
+
+        assertThat(expander.expand("How do I publish a port for a container?", "docker"))
+                .contains("port publishing");
+    }
+
+    @Test
     void doesNotExpandDeleteAllRowsWhenAWhereClauseIsRequested() {
         QueryExpander expander = expander(List.of());
 
