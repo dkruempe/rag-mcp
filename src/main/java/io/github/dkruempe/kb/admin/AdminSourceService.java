@@ -197,7 +197,8 @@ public class AdminSourceService {
      * that resolve outside that root.
      */
     private static String localBaseUri(SourceKind kind, String baseUri) {
-        if (kind != SourceKind.PDF_DIR && kind != SourceKind.HTML_DIR) {
+        if (kind != SourceKind.PDF_DIR && kind != SourceKind.HTML_DIR
+                && kind != SourceKind.DOC_DIR) {
             return baseUri;
         }
         if (baseUri == null) {

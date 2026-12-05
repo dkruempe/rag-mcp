@@ -13,11 +13,17 @@ All notable changes to this project are documented here. The format follows
 - `scripts/demo.sh`: one command that builds the jar if needed, creates a demo home,
   ingests the bundled pages and serves them on a configurable port.
 - The bundled demo corpus is English, matching the public documentation.
+- `DOC_DIR`: a directory source for mixed folders (PDF, HTML, Markdown, AsciiDoc). The
+  extension table is centralised in `ingest/DocumentTypes`, so a new document type is one
+  table entry plus one parser bean.
 
 ### Changed
 
 - The README now opens with what the tool is, who it fits — and who it does not — plus a
   two-command quick start, before the reference material.
+- README and SOURCES describe the generic document path first; IBM and Spring presets are
+  examples. The screenshots use Apache-2.0 Spring content instead of copyrighted IBM
+  passages.
 
 ### Fixed
 

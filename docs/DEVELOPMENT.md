@@ -240,8 +240,9 @@ the admin form the full value is preserved.
 
 ## Adding a parser
 
-1. Implement `DocumentParser` (`supports`, `parse`) and register it as a `@Component`;
-   automatic bean detection picks the first matching parser.
+1. Add the extension and MIME to `ingest/DocumentTypes`, then implement
+   `DocumentParser` (`supports`, `parse`) and register it as a `@Component`; automatic
+   bean detection picks the first matching parser.
 2. Return `NormDoc`/`NormSection`/`NormBlock`; do not cut code blocks.
 3. Tests with a small fixture; for PDFs, use `PdfOutlineParserTest` as a model.
 4. Layout blocks run through `PdfLayoutExtractor` and `kb.ingest.pdf-layout` (default

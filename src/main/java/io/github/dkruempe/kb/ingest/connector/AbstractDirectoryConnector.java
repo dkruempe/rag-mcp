@@ -42,6 +42,14 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
 
     protected abstract String mimeType();
 
+    /**
+     * MIME type for one file. Connectors that own a single type keep returning
+     * {@link #mimeType()}; mixed folders map by extension.
+     */
+    protected String mimeType(Path file) {
+        return mimeType();
+    }
+
     @Override
     public Discovery discover(SourceRecord source) {
         Path base = basePath(source);
@@ -149,7 +157,7 @@ public abstract class AbstractDirectoryConnector implements SourceConnector {
                 product,
                 version,
                 lang,
-                mimeType());
+                mimeType(file));
     }
 
     /**

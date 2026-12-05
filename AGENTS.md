@@ -14,7 +14,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1647 tests
+mvn -B -ntp test                    # full suite; currently 1649 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -159,6 +159,9 @@ rerun `--kb.mode=rebuild-index` (embeddings resume from the cache), then
 - Source discovery deletes upstream-missing documents when the connector reports
   complete discovery or supplies an ID sweep (`Discovery.allExternalIds`). Only when
   neither is available (incomplete discovery without an ID set) are deletions skipped.
+- A new file type is one entry in `ingest/DocumentTypes` plus a `DocumentParser` bean;
+  `DOC_DIR` is the generic directory source for mixed folders. Do not add per-type
+  switches to connectors.
 - Directory sidecar metadata can override title/product/version/lang, but the source
   row's `licenseTag` wins.
 - Skips become `FAILED` + `skipped_item`; `--kb.mode=retry-failed` resets/resolves them.
