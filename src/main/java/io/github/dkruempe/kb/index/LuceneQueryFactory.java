@@ -249,6 +249,9 @@ final class LuceneQueryFactory {
         if (isZos(request.product())) {
             addZosTermBoosts(query, request);
         }
+        if (isMaven(request.product())) {
+            addMavenBoosts(query, request);
+        }
 
         if (identifierBoost) {
             addIdentifierClauses(query, identifiers, request.query());
@@ -448,6 +451,48 @@ final class LuceneQueryFactory {
                 || lower.contains("multiple threads")) {
             addPhrase(query, LuceneFields.HEADING_PATH, "multi threaded step", 12.0f);
         }
+    }
+
+    /**
+     * Maven concept questions are answered by the "Introduction to ..." guides,
+     * but the POM Reference and other broad pages outrank them. The same
+     * title/heading anchor pattern as for the other products fixes that.
+     */
+    private void addMavenBoosts(BooleanQuery.Builder query, SearchRequest request)
+            throws IOException {
+        String lower = " " + request.query().toLowerCase(Locale.ROOT) + " ";
+        if (lower.contains("lifecycle") || lower.contains("phases")) {
+            anchorMavenGuide(query, "introduction to the build lifecycle");
+        }
+        if (lower.contains("dependenc") && (lower.contains("scope")
+                || lower.contains("transitive") || lower.contains("exclusion"))) {
+            anchorMavenGuide(query, "introduction to the dependency mechanism");
+        }
+        if (lower.contains("directory layout") || lower.contains("src/main")) {
+            anchorMavenGuide(query, "introduction to the standard directory layout");
+        }
+        if (lower.contains("repositor")) {
+            anchorMavenGuide(query, "introduction to repositories");
+        }
+        if (lower.contains("install")) {
+            anchorMavenGuide(query, "installing apache maven");
+        }
+        if (lower.contains("five minutes") || lower.contains("5 minutes")) {
+            anchorMavenGuide(query, "maven in 5 minutes");
+        }
+        if (lower.contains("plugin") && (lower.contains("goal") || lower.contains("phase"))) {
+            anchorMavenGuide(query, "introduction to plugins");
+        }
+    }
+
+    private void anchorMavenGuide(BooleanQuery.Builder query, String title)
+            throws IOException {
+        addPhrase(query, LuceneFields.TITLE, title, 14.0f);
+        addPhrase(query, LuceneFields.HEADING_PATH, title, 12.0f);
+    }
+
+    private static boolean isMaven(String product) {
+        return ProductScope.appliesToScope("maven", product);
     }
 
     private void addTermBoost(BooleanQuery.Builder query, String field, String text, float boost)

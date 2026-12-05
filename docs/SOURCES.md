@@ -75,7 +75,7 @@ hybrid, top 10, product filter, on the same index (5,273 documents, ~82k chunks,
 | Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; core docs (`source/_docs`) are 88 of them | 0.571 / 0.393 |
 | TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **0.933 / 0.791** |
 | JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 0.757** |
-| Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | 0.833 / 0.550 |
+| Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | 0.833 / 0.592 |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/postgresql.yml`](../examples/postgresql.yml); gold sets:
@@ -102,7 +102,7 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 - **Result:** PostgreSQL **0.737/0.379 → 1.000/0.707** (recall/MRR) with no change to IBM
   (0.975/0.853), Spring (0.970/0.843) or Docker (1.000/0.710) — measured on the same index.
 - **Sitemap-less sites work with the crawler.** JUnit reaches **1.000 / 0.757** on 65 pages.
-  Maven is at **0.833 / 0.550**: `install.html`, the plugin concept page and "Maven in
+  Maven is at **0.833 / 0.592**: `install.html`, the plugin concept page and "Maven in
   5 Minutes" lose against sibling pages (the question says "five minutes", the title says
   "5 Minutes"), so it needs canonical rules and gold curation next.
 - **TypeScript is healthy:** 0.933 recall / 0.791 MRR on 15 questions. The only miss is the
