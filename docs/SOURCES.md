@@ -109,12 +109,15 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
   sibling page "TypeScript for the New Programmer" for the migration question — gold
   curation, not extraction.
 - **Home Assistant's 14-question set had never been measured.** First run on the full site:
-  **0.571 recall / 0.393 MRR**. The site has ~3,600 pages, 88 of them core docs; a question
-  about automation triggers ranks an integration example above
-  `source/_docs/automation/trigger`, and "Automation triggers" itself is found while the more
-  specific target is not. The product filter cannot separate core docs from integrations and
-  there is no per-path authority weight. Fix candidates: a path-based document authority, a
-  separate product scope for core docs, or a curated core-docs source for evaluation.
+  **0.571 recall / 0.393 MRR**. The parsed chunks are clean (sampled pages show no Liquid or
+  frontmatter artifacts), so this is not a parsing bug: the site has ~3,600
+  integration/action/trigger pages against 88 core docs, and the gold questions target
+  overview pages that more specific pages outrank ("Which triggers can start an automation?"
+  hits the YAML page, not the trigger page).
+- **A core-docs path boost was measured and rejected.** Boosting `source/_docs` chunks for
+  `product=home-assistant` left recall at 0.571 and *lowered* MRR (0.393 → 0.296): the wrong
+  *core* page still wins, and the integration pages only fall further. The lever is the
+  product scope or the gold set, not a weight.
 - **One huge table chunk is still weak for bare lookups.** The error-code appendix is a
   single ~9.8k-character chunk; a bare `23505` search puts it 4th. Table-aware chunking is
   the next extraction improvement.
