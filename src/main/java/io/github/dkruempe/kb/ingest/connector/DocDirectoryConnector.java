@@ -4,8 +4,9 @@ import java.nio.file.Path;
 import java.util.Set;
 
 import io.github.dkruempe.kb.domain.SourceKind;
-import io.github.dkruempe.kb.ingest.DocumentTypes;
+import io.github.dkruempe.kb.ingest.DocumentTypeRegistry;
 import io.github.dkruempe.kb.ingest.SourceConfigCodec;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,8 +22,17 @@ import org.springframework.stereotype.Component;
 public class DocDirectoryConnector extends AbstractDirectoryConnector {
 
 
+    private final DocumentTypeRegistry documentTypes;
+
     public DocDirectoryConnector(SourceConfigCodec configCodec) {
+        this(configCodec, new DocumentTypeRegistry());
+    }
+
+    @Autowired
+    public DocDirectoryConnector(SourceConfigCodec configCodec,
+            DocumentTypeRegistry documentTypes) {
         super(configCodec);
+        this.documentTypes = documentTypes;
     }
 
     @Override
@@ -32,7 +42,7 @@ public class DocDirectoryConnector extends AbstractDirectoryConnector {
 
     @Override
     protected Set<String> extensions() {
-        return DocumentTypes.extensions();
+        return documentTypes.extensions();
     }
 
     /** Only used as a fallback; every supported file gets its MIME below. */
@@ -43,7 +53,7 @@ public class DocDirectoryConnector extends AbstractDirectoryConnector {
 
     @Override
     protected String mimeType(Path file) {
-        return DocumentTypes.mimeFor(file.getFileName().toString())
+        return documentTypes.mimeFor(file.getFileName().toString())
                 .orElse("application/octet-stream");
     }
 }

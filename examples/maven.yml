@@ -15,4 +15,4 @@ kb:
         {"product":"maven","version":"current","lang":"en",
          "requestDelayMs":150,"maxDepth":2,"maxPages":200,
          "includeGlobs":["guides/**","*.html"],
-         "excludeGlobs":["download*","security*"]}
+         "excludeGlobs":["download*","security*","maven-indexer/**","wagon/**"]}

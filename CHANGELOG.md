@@ -34,6 +34,8 @@ All notable changes to this project are documented here. The format follows
   (`maxDepth`, `maxPages`, include/exclude globs).
 - JUnit (`examples/junit.yml`, EPL-2.0, 12 questions, 1.000 / 0.778) and Maven
   (`examples/maven.yml`, Apache-2.0, 12 questions, 1.000 / 0.833) sources.
+- Clean Code source (`examples/clean-code.yml`, locally supplied PDF, 14 questions) with a
+  `clean-code` product profile; **1.000 / 0.833**.
 - Kubernetes concepts (`examples/kubernetes.yml`, CC-BY-4.0, `docs/concepts/**`, 189 pages,
   13 questions, 1.000 / 0.846) and the Gradle user guide (`examples/gradle.yml`,
   Apache-2.0, `current/userguide/**`, 339 pages, 13 questions, 1.000 / 0.817).
@@ -42,6 +44,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Configurable file types (`kb.ingest.document-types`): `.txt`, `.log` and similar text
+  formats work without Java via the new `PlainTextParser` and `DocumentTypeRegistry`.
+  An unknown parser name fails at startup with a clear message.
 - Product search profiles (`kb.products.<name>`): BM25 operator, fusion weight, per-document
   chunk cap, title/heading anchors and canonical rules are now configuration instead of
   Java. Maven and Docker are migrated as the measured reference; a product without a profile
@@ -71,6 +76,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Spring Batch 6's resourceless default repository dropped every new ingest execution
+  (ids restarted at 1, history, `kb_ingest_status` and stale-execution recovery were empty).
+  An explicit JDBC `JobRepository` over the Derby/H2 DataSource restores persistence; the
+  existing `BATCH_JOB_SEQ` incrementer names keep the old history usable.
+- `status`/`kb_health` reported the opt-in scheduler's state as `last_ingest_status`;
+  a completed `batch` or `kb_ingest` run still showed `NEVER_RUN` after a restart. The
+  scheduler keys are now `scheduler_last_*`, and `last_ingest_*` comes from the latest
+  Spring Batch execution (status, start/finish, source, exit description).
 - The search page shows the retrieval duration instead of a timestamp.
 - PostgreSQL retrieval: recall 0.737 → 1.000 and MRR 0.379 → 0.707 on the new gold set
   (same index, hybrid, top 10). The fixes are the canonical rules, skipping the IBM

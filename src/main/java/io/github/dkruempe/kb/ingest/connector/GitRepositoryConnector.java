@@ -31,7 +31,7 @@ import io.github.dkruempe.kb.domain.SourceRecord;
 import io.github.dkruempe.kb.ingest.IngestCandidate;
 import io.github.dkruempe.kb.ingest.RawDocument;
 import io.github.dkruempe.kb.ingest.SourceConfig;
-import io.github.dkruempe.kb.ingest.DocumentTypes;
+import io.github.dkruempe.kb.ingest.DocumentTypeRegistry;
 import io.github.dkruempe.kb.ingest.SourceConfigCodec;
 import io.github.dkruempe.kb.util.UrlRedaction;
 import org.slf4j.Logger;
@@ -49,9 +49,6 @@ import org.springframework.stereotype.Component;
 public class GitRepositoryConnector implements SourceConnector {
 
     private static final Logger log = LoggerFactory.getLogger(GitRepositoryConnector.class);
-
-    private static final Map<String, String> MIME_BY_EXTENSION =
-            DocumentTypes.mimeByExtension();
 
     private static final Set<String> SKIPPED_DIRECTORIES = Set.of(
             ".git", ".gradle", ".idea", "node_modules", "build", "target", "partials", "examples",
@@ -78,11 +75,20 @@ public class GitRepositoryConnector implements SourceConnector {
     private final Path repositoriesRoot;
     private final SourceConfigCodec configCodec;
 
+    private final DocumentTypeRegistry documentTypes;
+
     public GitRepositoryConnector(KbProperties properties, SourceConfigCodec configCodec)
             throws IOException {
+        this(properties, configCodec, new DocumentTypeRegistry());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GitRepositoryConnector(KbProperties properties, SourceConfigCodec configCodec,
+            DocumentTypeRegistry documentTypes) throws IOException {
         this.repositoriesRoot = Path.of(properties.getHome()).toAbsolutePath().normalize()
                 .resolve("repos");
         this.configCodec = configCodec;
+        this.documentTypes = documentTypes;
         Files.createDirectories(repositoriesRoot);
     }
 
@@ -110,7 +116,7 @@ public class GitRepositoryConnector implements SourceConnector {
             walk.filter(path -> !Files.isSymbolicLink(path))
                     .filter(Files::isRegularFile)
                     .filter(path -> !isHiddenOrSkipped(checkout, path))
-                    .filter(path -> MIME_BY_EXTENSION.containsKey(extension(path)))
+                    .filter(path -> documentTypes.mimeByExtension().containsKey(extension(path)))
                     .filter(path -> includes.matches(relativeKey(checkout, path)))
                     .filter(path -> !excludes.matches(relativeKey(checkout, path)))
                     .filter(path -> nav == null || !nav.file().equals(path))
@@ -329,7 +335,7 @@ public class GitRepositoryConnector implements SourceConnector {
                 product,
                 config.version(),
                 config.lang(),
-                MIME_BY_EXTENSION.get(extension(path)));
+                documentTypes.mimeByExtension().get(extension(path)));
     }
 
     /**

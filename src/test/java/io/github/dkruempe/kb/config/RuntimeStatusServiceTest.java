@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import io.github.dkruempe.kb.domain.IndexState;
 import io.github.dkruempe.kb.embed.EmbeddingService;
@@ -18,6 +20,12 @@ import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.EmbeddingRepository;
 import io.github.dkruempe.kb.store.IndexStateRepository;
 import io.github.dkruempe.kb.store.SkippedItemRepository;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -42,13 +50,15 @@ class RuntimeStatusServiceTest {
     private final EmbeddingService embeddings = mock(EmbeddingService.class);
     private final KbProperties properties = new KbProperties();
     private final OnnxSelfTestState selfTest = new OnnxSelfTestState();
+    private final JobExplorer jobExplorer = mock(JobExplorer.class);
 
     private RuntimeStatusService service;
 
     @BeforeEach
     void setUp() throws Exception {
         service = new RuntimeStatusService(jdbc, index, indexState, chunks, documents,
-                skippedItems, embeddings, properties, selfTest, new IngestScheduleState());
+                skippedItems, embeddings, properties, selfTest, new IngestScheduleState(),
+                jobExplorer);
         when(jdbc.queryForObject("VALUES 1", Integer.class)).thenReturn(1);
         when(indexState.load()).thenReturn(
                 new IndexState(7L, 3L, 10L, Instant.parse("2026-10-24T10:00:00Z")));
@@ -88,6 +98,27 @@ class RuntimeStatusServiceTest {
                 .containsEntry("last_ingest_error", "")
                 .containsEntry("next_run", "")
                 .doesNotContainKey("embedding_lag");
+    }
+
+    @Test
+    void reportsTheLatestBatchExecutionInsteadOfTheSchedulerState() {
+        JobInstance instance = new JobInstance(1L, "ingestJob");
+        JobExecution execution = new JobExecution(42L, instance, new JobParameters());
+        execution.setStatus(BatchStatus.COMPLETED);
+        execution.setExitStatus(ExitStatus.COMPLETED);
+        execution.setStartTime(LocalDateTime.of(2026, 12, 5, 18, 0));
+        execution.setEndTime(LocalDateTime.of(2026, 12, 5, 18, 5));
+        when(jobExplorer.getLastJobInstance("ingestJob")).thenReturn(instance);
+        when(jobExplorer.getLastJobExecution(instance)).thenReturn(execution);
+
+        RuntimeStatus status = service.status(false);
+
+        assertThat(status.details())
+                .containsEntry("last_ingest_status", "COMPLETED")
+                .containsEntry("last_ingest_started_at",
+                        execution.getStartTime().atZone(ZoneId.systemDefault())
+                                .toInstant().toString())
+                .containsEntry("scheduler_last_status", "NEVER_RUN");
     }
 
     @Test

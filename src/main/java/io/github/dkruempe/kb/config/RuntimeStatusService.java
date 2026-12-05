@@ -1,6 +1,8 @@
 package io.github.dkruempe.kb.config;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +17,9 @@ import io.github.dkruempe.kb.store.ChunkRepository;
 import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.store.IndexStateRepository;
 import io.github.dkruempe.kb.store.SkippedItemRepository;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,11 +63,12 @@ public class RuntimeStatusService {
     private final KbProperties properties;
     private final OnnxSelfTestState selfTest;
     private final IngestScheduleState ingestSchedule;
+    private final JobExplorer jobExplorer;
 
     public RuntimeStatusService(JdbcTemplate jdbc, SearchIndex index, IndexStateRepository indexState,
             ChunkRepository chunks, DocumentRepository documents, SkippedItemRepository skippedItems,
             EmbeddingService embeddings, KbProperties properties, OnnxSelfTestState selfTest,
-            IngestScheduleState ingestSchedule) {
+            IngestScheduleState ingestSchedule, JobExplorer jobExplorer) {
         this.jdbc = jdbc;
         this.index = index;
         this.indexState = indexState;
@@ -73,6 +79,7 @@ public class RuntimeStatusService {
         this.properties = properties;
         this.selfTest = selfTest;
         this.ingestSchedule = ingestSchedule;
+        this.jobExplorer = jobExplorer;
     }
 
     public RuntimeStatus status() {
@@ -335,14 +342,66 @@ public class RuntimeStatusService {
                 ingestSchedule == null ? null : ingestSchedule.snapshot();
         details.put("ingest_schedule_enabled", schedule != null && schedule.enabled());
         details.put("ingest_schedule_cron", schedule == null ? "" : schedule.cron());
-        details.put("last_ingest_started_at",
+        // The scheduler lives in memory and resets with the JVM, so its state
+        // is reported under scheduler_*; last_ingest_* comes from Batch.
+        details.put("scheduler_last_started_at",
                 instant(schedule == null ? null : schedule.lastStartedAt()));
-        details.put("last_ingest_finished_at",
+        details.put("scheduler_last_finished_at",
                 instant(schedule == null ? null : schedule.lastFinishedAt()));
-        details.put("last_ingest_status", schedule == null
+        details.put("scheduler_last_status", schedule == null
                 ? IngestScheduleState.Status.NEVER_RUN.name() : schedule.lastStatus().name());
-        details.put("last_ingest_error", schedule == null ? "" : schedule.lastError());
+        details.put("scheduler_last_error", schedule == null ? "" : schedule.lastError());
         details.put("next_run", instant(schedule == null ? null : schedule.nextRun()));
+        appendLastIngestDetails(details);
+    }
+
+    /**
+     * Latest ingest execution from the Batch metadata, not the scheduler: a
+     * {@code batch}, {@code admin} or {@code kb_ingest} run is not reflected in
+     * the in-memory scheduler state, and a restart resets it to NEVER_RUN.
+     */
+    private void appendLastIngestDetails(Map<String, Object> details) {
+        JobExecution execution = latestIngestExecution();
+        details.put("last_ingest_started_at",
+                execution == null ? "" : localInstant(execution.getStartTime()));
+        details.put("last_ingest_finished_at",
+                execution == null ? "" : localInstant(execution.getEndTime()));
+        details.put("last_ingest_status",
+                execution == null ? "NEVER_RUN" : execution.getStatus().name());
+        details.put("last_ingest_source", execution == null ? ""
+                : nullSafe(execution.getJobParameters().getString("source")));
+        details.put("last_ingest_error", execution == null ? "" : exitDescription(execution));
+    }
+
+    private JobExecution latestIngestExecution() {
+        if (jobExplorer == null) {
+            return null;
+        }
+        try {
+            JobInstance instance = jobExplorer.getLastJobInstance(properties.getJob());
+            return instance == null ? null : jobExplorer.getLastJobExecution(instance);
+        } catch (RuntimeException e) {
+            log.warn("Cannot read the last ingest execution: {}", message(e));
+            return null;
+        }
+    }
+
+    private static String localInstant(LocalDateTime value) {
+        return value == null ? ""
+                : value.atZone(ZoneId.systemDefault()).toInstant().toString();
+    }
+
+    private static String exitDescription(JobExecution execution) {
+        String description = execution.getExitStatus().getExitDescription();
+        if (description == null || description.isBlank()) {
+            return "";
+        }
+        String firstLine = description.lines().findFirst().orElse("");
+        return firstLine.length() > 200 ? firstLine.substring(0, 200) : firstLine;
+    }
+
+    private static String nullSafe(String value) {
+        return value == null ? "" : value;
     }
 
     private static String instant(Instant value) {
