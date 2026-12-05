@@ -24,7 +24,12 @@ public class StatusPageController {
     @ResponseBody
     public String statusPage() {
         StatusSnapshotService.Snapshot snapshot = snapshots.snapshot();
+        // Render boundary: pages only ever see the constant hint, never stored
+        // exception text from a snapshot row.
+        String statsError = snapshot.stats() == null
+                ? StatusSnapshotService.STATS_ERROR_HINT
+                : null;
         return StatusPageRenderer.render(snapshot.status(), snapshot.stats(),
-                snapshot.statsError(), snapshot.capturedAt(), snapshot.stale());
+                statsError, snapshot.capturedAt(), snapshot.stale());
     }
 }

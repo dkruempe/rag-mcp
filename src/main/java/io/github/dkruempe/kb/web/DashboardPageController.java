@@ -72,8 +72,13 @@ public class DashboardPageController {
         } catch (RuntimeException e) {
             progressSnapshot = null;
         }
+        // Render boundary: pages only ever see the constant hint, never stored
+        // exception text from a snapshot row.
+        String statsError = snapshot.stats() == null
+                ? StatusSnapshotService.STATS_ERROR_HINT
+                : null;
         return DashboardPageRenderer.render(snapshot.status(), snapshot.stats(),
-                snapshot.statsError(), jobs, jobsError, progressSnapshot, adminEnabled,
+                statsError, jobs, jobsError, progressSnapshot, adminEnabled,
                 snapshot.capturedAt(), snapshot.stale());
     }
 
