@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
+First public release of `kb`, a local knowledge base with verifiable citations for LLM
+clients.
+
+- Ingestion via Spring Batch from Git, HTML/PDF directories, Confluence, IBM Docs, IBM PDF
+  manuals and sitemaps, with SHA-256/ETag idempotency, deletion detection and an ingest
+  digest.
+- Derby as the default system of record (schema 8), optional H2, Apache Lucene as the
+  derived index.
+- Search modes `keyword`, `vector`, `hybrid` and `deep`, RRF fusion, heading rerank, MMR,
+  product filters and a measured answerability gate.
+- MCP server with `kb_search`, `kb_get_document`, `kb_list_documents`, `kb_list_sources`,
+  `kb_stats`, `kb_health` and the guarded `kb_ingest`.
+- Read-only web UI with dashboard, search, document reader, page-wise PDF viewer, source
+  viewer with line numbers and an optional admin console.
+- PDF layout extraction (two-column, tables, COBOL syntax blocks, vector diagrams) and
+  pre-rendered chunk presentation.
+- Docker image (non-root, `/data` volume, healthcheck) and Compose setup.
+- Apache-2.0 license; IBM texts remain local and are not redistributed.
 ### Added
 
 - Community and security files: `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`,
@@ -47,24 +67,3 @@ All notable changes to this project are documented here. The format follows
   history show a stable hint and the details go to `KB_HOME/logs/kb.log`.
 - The camelCase pattern used by the answerability gate uses possessive quantifiers, so a
   crafted query cannot make it backtrack (CodeQL `java/redos`).
-
-## [0.1.0] - pending tag
-
-First public release of `kb`, a local knowledge base with verifiable citations for LLM
-clients.
-
-- Ingestion via Spring Batch from Git, HTML/PDF directories, Confluence, IBM Docs, IBM PDF
-  manuals and sitemaps, with SHA-256/ETag idempotency, deletion detection and an ingest
-  digest.
-- Derby as the default system of record (schema 8), optional H2, Apache Lucene as the
-  derived index.
-- Search modes `keyword`, `vector`, `hybrid` and `deep`, RRF fusion, heading rerank, MMR,
-  product filters and a measured answerability gate.
-- MCP server with `kb_search`, `kb_get_document`, `kb_list_documents`, `kb_list_sources`,
-  `kb_stats`, `kb_health` and the guarded `kb_ingest`.
-- Read-only web UI with dashboard, search, document reader, page-wise PDF viewer, source
-  viewer with line numbers and an optional admin console.
-- PDF layout extraction (two-column, tables, COBOL syntax blocks, vector diagrams) and
-  pre-rendered chunk presentation.
-- Docker image (non-root, `/data` volume, healthcheck) and Compose setup.
-- Apache-2.0 license; IBM texts remain local and are not redistributed.
