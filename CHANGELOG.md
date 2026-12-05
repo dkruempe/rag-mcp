@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
   workflow with cached models.
 - Dependabot for Maven, GitHub Actions and Docker, plus a dependency-review job on pull
   requests.
+- PMD 7 as a `verify` gate with a curated ruleset (`config/pmd/ruleset.xml`), including
+  priority-1/2 findings only, documented suppressions and a fast local command.
 - `scripts/check-anchors.sh`, `scripts/check-eval-fixtures.sh`,
   `scripts/check-test-count.sh`, `scripts/download-test-models.sh`.
 

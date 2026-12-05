@@ -50,6 +50,10 @@ mvn -B -ntp -DskipTests package     # jar only
   version string in MCP, eval or snapshot code.
 - `scripts/download-test-models.sh` fetches the e5-small model and tokenizer the ONNX
   tests need (`data/models`); the nightly workflow caches them.
+- `mvn verify` runs PMD 7 with `config/pmd/ruleset.xml`; priority 1-2 findings fail the
+  build. Suppress a single finding inline with `// NOPMD - <why>` or
+  `@SuppressWarnings("PMD.RuleName")`, never by weakening a category without a comment in
+  the ruleset.
 
 ## Framework versions (Boot 4)
 
