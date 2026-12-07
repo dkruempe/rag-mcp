@@ -11,6 +11,7 @@ vector database, no data leaving the machine.
 [![CI](https://github.com/dkruempe/rag-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/dkruempe/rag-mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://adoptium.net/)
+[![M8ven Score](https://m8ven.ai/badge/mcp/dkruempe-rag-mcp-z2ey82?v=9eec1c12259bf9e312f715869ef938f5)](https://m8ven.ai/mcp/dkruempe-rag-mcp-z2ey82?s=readme)
 
 [![Dashboard](docs/images/dashboard.png)](docs/images/dashboard.png)
 
