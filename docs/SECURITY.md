@@ -84,7 +84,7 @@ Reporting a vulnerability: [../SECURITY.md](../SECURITY.md).
   aborts. The Homebrew formula pins the same checksum.
 - Dependabot watches Maven, GitHub Actions and Docker dependencies; dependency review
   blocks high-severity changes on pull requests.
-- MCP sessions are in memory; a restart invalidates them.
+- The HTTP transport is stateless; there is no server-side MCP session state to expire.
 
 ## Known limitations
 

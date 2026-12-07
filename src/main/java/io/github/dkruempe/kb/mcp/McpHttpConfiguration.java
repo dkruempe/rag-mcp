@@ -17,8 +17,8 @@ import org.springframework.core.Ordered;
 
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServer;
-import io.modelcontextprotocol.server.McpSyncServer;
-import io.modelcontextprotocol.server.transport.HttpServletStreamableServerTransportProvider;
+import io.modelcontextprotocol.server.McpStatelessSyncServer;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
 import jakarta.servlet.http.HttpServlet;
 
 @Configuration
@@ -27,22 +27,20 @@ import jakarta.servlet.http.HttpServlet;
 public class McpHttpConfiguration {
 
     @Bean
-    public HttpServletStreamableServerTransportProvider mcpTransportProvider(KbProperties properties) {
-        // The SDK treats a null duration as "disabled"; passing null explicitly is
-        // required because the builder defaults to 30-minute schedulers.
-        return HttpServletStreamableServerTransportProvider.builder()
-                .mcpEndpoint(properties.getMcp().getPath())
+    public HttpServletStatelessServerTransport mcpTransportProvider(KbProperties properties) {
+        // Stateless Streamable HTTP: every POST is independent, so directory
+        // scanners and simple clients do not need to retain Mcp-Session-Id.
+        return HttpServletStatelessServerTransport.builder()
+                .messageEndpoint(properties.getMcp().getPath())
                 .contextExtractor(request -> McpTransportContext.create(Map.of(
                         AdminIngestService.TRANSPORT_REMOTE_ADDRESS,
                         String.valueOf(request.getRemoteAddr()))))
-                .keepAliveInterval(properties.getMcp().keepAliveInterval())
-                .sessionSweepInterval(properties.getMcp().sessionSweepInterval())
                 .build();
     }
 
     @Bean
     public ServletRegistrationBean<HttpServlet> mcpServlet(
-            HttpServletStreamableServerTransportProvider provider, KbProperties properties) {
+            HttpServletStatelessServerTransport provider, KbProperties properties) {
         ServletRegistrationBean<HttpServlet> registration = new ServletRegistrationBean<>(
                 provider, properties.getMcp().getPath());
         registration.setName("kb-mcp");
@@ -73,27 +71,28 @@ public class McpHttpConfiguration {
     }
 
     /**
-     * Adds a client-actionable hint to the SDK's 404 for an unknown/expired session. The
-     * response status, content type and JSON-RPC body stay untouched.
+     * Appends text/event-stream to an Accept header that only lists
+     * application/json. Directory scanners commonly send the narrow header.
      */
     @Bean
-    public FilterRegistrationBean<McpSessionHintFilter> mcpSessionHintFilter(KbProperties properties) {
-        FilterRegistrationBean<McpSessionHintFilter> registration =
-                new FilterRegistrationBean<>(new McpSessionHintFilter());
+    public FilterRegistrationBean<McpAcceptHeaderFilter> mcpAcceptHeaderFilter(
+            KbProperties properties) {
+        FilterRegistrationBean<McpAcceptHeaderFilter> registration =
+                new FilterRegistrationBean<>(new McpAcceptHeaderFilter());
         registration.addUrlPatterns(properties.getMcp().getPath());
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 3);
         registration.setAsyncSupported(true);
         return registration;
     }
 
     @Bean(destroyMethod = "close")
-    public McpSyncServer mcpServer(HttpServletStreamableServerTransportProvider provider,
+    public McpStatelessSyncServer mcpServer(HttpServletStatelessServerTransport provider,
             KbToolCatalog tools, KbProperties properties) {
         return McpServer.sync(provider)
                 .serverInfo("kb", Objects.requireNonNullElse(BuildInfo.version(), "dev"))
                 .instructions(KbToolCatalog.instructions())
                 .requestTimeout(Duration.ofSeconds(properties.getMcp().getRequestTimeoutSeconds()))
-                .tools(tools.toolSpecifications())
+                .tools(tools.statelessToolSpecifications())
                 .build();
     }
 }

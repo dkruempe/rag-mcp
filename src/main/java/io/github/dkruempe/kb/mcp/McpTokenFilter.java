@@ -50,7 +50,11 @@ public class McpTokenFilter extends OncePerRequestFilter {
             return;
         }
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.setHeader("WWW-Authenticate", "Bearer");
+        String base = request.getScheme() + "://" + request.getServerName()
+                + (request.getServerPort() > 0 ? ":" + request.getServerPort() : "");
+        response.setHeader("WWW-Authenticate",
+                "Bearer resource_metadata=\"" + base
+                        + "/.well-known/oauth-protected-resource\"");
         response.setContentType("application/json");
         response.getWriter().write("{\"error\":\"unauthorized\"}");
     }
