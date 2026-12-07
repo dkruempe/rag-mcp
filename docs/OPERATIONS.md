@@ -190,72 +190,18 @@ the graph was built; the probe is purely read-only.
   (productive width) self-recall is 0.99. The default `doctor` therefore reports
   `DEGRADED` for this index; that is the measurement, not a defect of the vectors.
 
-## MCP-Sessions
+## MCP HTTP transport
 
-Streamable HTTP sessions live **only in memory** of the `serve` process
-(`HttpServletStreamableServerTransportProvider`). After a restart – deployment,
-upgrade, crash – every `Mcp-Session-Id` held by a client is invalid. The server
-then answers with HTTP **404**; the message is (JSON-RPC code `-32603`):
+Since 0.2.0 the Streamable HTTP endpoint runs **stateless**:
+`HttpServletStatelessServerTransport` handles every POST independently. Clients do
+not need to retain or resend `Mcp-Session-Id`; `initialize` and `tools/list` may be
+separate requests, which is what MCP directory scanners do.
 
-```
-Session not found: <alte-session-id>
-```
+`kb.mcp.keep-alive-seconds` and `kb.mcp.session-sweep-seconds` remain accepted for
+older configurations but are **ignored** in stateless mode. A restart invalidates no
+session because there is no server-side session state.
 
-This is neither a routing nor an auth error. The body is the serialized `McpError`
-(field `jsonRpcError` with code `-32603`, plus stack trace); the client recognises the case by
-HTTP 404 **and** the message `Session not found: <alte-session-id>`. A retry with
-the same ID cannot succeed; the client must send a **new `initialize`** and
-repeat the original call **once**. With `KB_MCP_TOKEN` set, the
-bearer token also applies to the new `initialize`. Old IDs need no cleanup.
-
-| Property | Env | Default | Meaning |
-|---|---|---|---|
-| `kb.mcp.keep-alive-seconds` | `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Ping interval per session; keeps healthy but idle clients inside the sweep window. `0` = off |
-| `kb.mcp.session-sweep-seconds` | `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Sessions without a request and without an open stream are discarded after this window. `0` = off |
-
-The sweep is pure memory hygiene; it does not replace a client reconnect. On a 404 with
-a sent `Mcp-Session-Id`, a filter additionally sets `Mcp-Session-Invalid: true` and
-`Retry-After: 0` – status, content type and body stay unchanged.
-
-Retry pattern for a simple HTTP client:
-
-```js
-// pseudocode: initialize returns the new ID in the response header.
-async function call(url, token, sessionId, payload) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
-    },
-    body: JSON.stringify(payload),
-  });
-  if (res.status === 404 && res.headers.get("Mcp-Session-Invalid") === "true") {
-    return reconnectAndRetry(url, token, payload); // exactly once
-  }
-  return res;
-}
-// reconnect: POST initialize without Mcp-Session-Id, read the new ID from the header,
-// then send notifications/initialized and the failed call with the new ID.
-```
-
-```bash
-# new session (without Mcp-Session-Id); take the ID from the response header.
-SID=$(curl -si -X POST http://127.0.0.1:8080/mcp \
-  -H 'Content-Type: application/json' \
-  -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}' \
-  | tr -d '\r' | awk -F': ' 'tolower($1)=="mcp-session-id"{print $2}')
-
-# the previously failed call, now with the new ID.
-curl -sS -X POST http://127.0.0.1:8080/mcp \
-  -H 'Content-Type: application/json' \
-  -H 'Accept: application/json, text/event-stream' \
-  -H "Mcp-Session-Id: $SID" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
-```
+The stdio transport is unchanged and still uses one in-memory session per process.
 
 ## Metrics
 

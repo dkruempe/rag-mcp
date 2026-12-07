@@ -28,7 +28,16 @@ All notable changes to this project are documented here. The format follows
 - `ConfigDiagnostics` in `doctor`: unsafe MCP exposure, short tokens, plaintext admin
   passwords, non-writable/world-writable `KB_HOME` and H2-over-Derby findings.
 - Documentation: `INSTALL.md`, `UPGRADING.md`, `BACKUP.md`, `CONFIGURATION.md`,
-  `TROUBLESHOOTING.md`, `SECURITY.md`, plus a reworked README entry point and doc hub.
+  `TROUBLESHOOTING.md`, `SECURITY.md`, `MCP-TOOLS.md`, `PRIVACY.md`, plus a reworked
+  README entry point and doc hub.
+- MCP discoverability: dependency-free `scripts/mcp-probe.py`, live
+  `scripts/mcp-contract.sh`, and `scripts/render-server-json.sh` for an MCP Registry
+  remote listing. The contract proves six tools and all four annotation hints.
+- The MCP HTTP transport is stateless, so directory scanners can send `tools/list`
+  without retaining `Mcp-Session-Id`. `/privacy`, `/terms` and
+  `/.well-known/oauth-protected-resource` are served for submission checks; the
+  volatile read-only tools (`kb_search`, `kb_stats`, `kb_health`) now declare
+  `idempotentHint:false` to match their timing/cache payloads.
 
 ### Changed
 

@@ -38,6 +38,7 @@ README of its folder.
 | [UPGRADING.md](UPGRADING.md) | Update flow, backup-before-update, rollback, schema migrations | Users, operations |
 | [BACKUP.md](BACKUP.md) | Full backup (database + raw originals), verification, restore, drill, retention | Users, operations |
 | [CONFIGURATION.md](CONFIGURATION.md) | Precedence, environment variables, MCP/admin/search/source settings, safe defaults | Users, operations |
+| [MCP-TOOLS.md](MCP-TOOLS.md) | Tool surface, annotations, live contract test and MCP-directory checklist | Users, development |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Install, service, startup, search, backup and update failures | Users, operations |
 | [SECURITY.md](SECURITY.md) | Threat model, MCP/admin authentication, data-at-rest, supply chain | Operations, security |
 | [USAGE.md](USAGE.md) | What it is for, prerequisites, quick start, connecting sources, modes, UI, MCP, configuration, troubleshooting | Users, operations |
@@ -130,6 +131,7 @@ Rules for the repository itself live next to it, not in this hub:
 |---|---|
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Local loop, CI checks, conventions, release steps |
 | [../SECURITY.md](../SECURITY.md) | Reporting, deployment assumptions, in-scope findings |
+| [../PRIVACY.md](../PRIVACY.md) | Privacy policy for local operation and the optional public demo |
 | [../CHANGELOG.md](../CHANGELOG.md) | Released and unreleased changes |
 | [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | Behavior in issues and pull requests |
 

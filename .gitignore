@@ -15,6 +15,10 @@ raw/
 import/
 derby/
 
+# Python bytecode from scripts
+__pycache__/
+*.pyc
+
 # Editor and OS metadata
 .idea/
 *.iml
@@ -32,3 +36,6 @@ documents/*
 
 # Demo home created by scripts/demo.sh
 demo-data/
+
+# Generated per deployment by scripts/render-server-json.sh
+server.json

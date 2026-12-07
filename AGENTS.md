@@ -14,7 +14,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1714 tests
+mvn -B -ntp test                    # full suite; currently 1711 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -22,6 +22,7 @@ mvn -B -ntp -DskipTests package     # jar only
 mvn -B -ntp -DskipTests package && bash install/tests/run.sh  # installer tests
 scripts/package-release.sh 0.2.0     # release tarball + checksum
 bash scripts/kb-verify-restore.sh <bundle>  # restore drill (temp home)
+scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation hints
 ```
 
 - Run from the repo root. Eval/config paths are filesystem-relative.
@@ -53,6 +54,9 @@ bash scripts/kb-verify-restore.sh <bundle>  # restore drill (temp home)
   version string in MCP, eval or snapshot code.
 - `scripts/download-test-models.sh` fetches the e5-small model and tokenizer the ONNX
   tests need (`data/models`); the nightly workflow caches them.
+- `scripts/mcp-contract.sh` starts an isolated demo server and performs the real
+  `initialize`/`tools/list` handshake. `scripts/mcp-probe.py` is the dependency-free
+  probe; `docs/MCP-TOOLS.md` is the directory/M8ven contract.
 - `install/tests/run.sh` builds local releases, serves them through `file://`, and covers
   fresh/idempotent install, checksum refusal, old Java, unsupported OS, backup, update and
   uninstall. It needs `target/kb.jar` but no network and no root.

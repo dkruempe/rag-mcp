@@ -218,6 +218,18 @@ OpenCode:
 { "mcp": { "kb": { "type": "remote", "url": "http://127.0.0.1:8080/mcp" } } }
 ```
 
+A standard server exposes six read-only tools (`kb_search`, `kb_get_document`,
+`kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`), all with explicit
+read-only/destructive/idempotent/open-world hints. The live contract is verified with:
+
+```bash
+scripts/mcp-contract.sh   # starts an isolated demo, handshakes, asserts 6 tools + hints
+```
+
+The public demo boundary, M8ven/directory checklist and the distinction between the
+bearer token and OAuth are in [docs/MCP-TOOLS.md](docs/MCP-TOOLS.md). Privacy:
+[PRIVACY.md](PRIVACY.md).
+
 Claude Desktop uses stdio: `--kb.mode=stdio --kb.mcp.transport=stdio` with `KB_HOME` set.
 Client details: [docs/USAGE.md](docs/USAGE.md#connecting-clients).
 
@@ -256,7 +268,7 @@ mvn -B -ntp verify     # tests, PMD gate
 mvn -B -ntp package    # target/kb.jar
 ```
 
-1714 tests, in-memory Derby and H2, no network required.
+1711 tests, in-memory Derby and H2, no network required.
 
 Project structure, architecture decisions and extension points:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Checks and conventions:
