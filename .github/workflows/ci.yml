@@ -280,8 +280,10 @@ jobs:
           bin="$(brew --prefix rag-mcp)/bin/rag-mcp"
           "$bin" version
           brew services start rag-mcp
-          for i in $(seq 1 90); do
+          retry=0
+          while [ "$retry" -lt 90 ]; do
             if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null; then break; fi
+            retry=$((retry + 1))
             sleep 1
           done
           "$bin" status

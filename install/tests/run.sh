@@ -278,6 +278,7 @@ section "service unit is rendered on Linux"
 if [ "$(uname -s)" = "Linux" ]; then
     BASE="$WORK/service"
     export HOME="$WORK/service-home"
+    export XDG_CONFIG_HOME="$HOME/.config"
     mkdir -p "$HOME"
     if install_with_service "$BASE" 0.2.0 >"$WORK/service.log" 2>&1; then
         ok "install with service generation exits 0"
@@ -302,6 +303,7 @@ else
     printf '  skip systemd unit test on %s\n' "$(uname -s)"
 fi
 
+if [ "$(uname -s)" = "Linux" ]; then
 section "system install planning (no root required for --dry-run)"
 FAKEID="$WORK/fakeid"
 mkdir -p "$FAKEID"
@@ -317,6 +319,7 @@ check "system dry run plans /opt/rag-mcp" "printf '%s' '$OUT' | grep -q '/opt/ra
 check "system dry run plans /etc/rag-mcp" "printf '%s' '$OUT' | grep -q '/etc/rag-mcp'"
 check "system dry run plans /var/lib/rag-mcp" "printf '%s' '$OUT' | grep -q '/var/lib/rag-mcp'"
 check "system dry run changes nothing" "[ ! -e /opt/rag-mcp ]"
+fi
 
 section "default layout keeps data on uninstall"
 BASE="$WORK/default-layout"

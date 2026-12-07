@@ -856,7 +856,7 @@ cmd_uninstall() {
         die "refusing to uninstall with an unsafe data/config/log path"
     fi
     case "$APP_ROOT" in
-        */Cellar/*|*/opt/*)
+        */Cellar/*|*/opt/homebrew/*|*/.linuxbrew/*|*/linuxbrew/*|*/homebrew/opt/*)
             die "Homebrew installation: use 'brew services stop rag-mcp' and 'brew uninstall rag-mcp' instead"
             ;;
     esac
