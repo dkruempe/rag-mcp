@@ -28,9 +28,11 @@ class ImportCliTest {
         Path oldDb = home.resolve("derby/kb");
         write(oldDb.resolve("service.properties"), "old");
         write(oldDb.resolve("seg0/old.txt"), "old");
+        write(home.resolve("raw/ab/old"), "old-raw");
         Path bundle = bundle(Map.of(
                 "derby/kb/service.properties", "new",
-                "derby/kb/seg0/new.txt", "new"));
+                "derby/kb/seg0/new.txt", "new",
+                "raw/cd/new", "new-raw"));
         pending("11111111-1111-1111-1111-111111111111", bundle, sha256(bundle));
 
         int exit = run();
@@ -38,10 +40,13 @@ class ImportCliTest {
         assertThat(exit).isZero();
         assertThat(Files.readString(home.resolve("derby/kb/seg0/new.txt"))).isEqualTo("new");
         assertThat(Files.readString(home.resolve("derby/kb/service.properties"))).isEqualTo("new");
+        assertThat(Files.readString(home.resolve("raw/cd/new"))).isEqualTo("new-raw");
+        assertThat(home.resolve("raw/ab/old")).doesNotExist();
         try (var backups = Files.list(home.resolve("backup"))) {
             Path previous = backups.filter(path -> path.getFileName().toString()
                     .startsWith("pre-import-")).findFirst().orElseThrow();
             assertThat(Files.readString(previous.resolve("kb/seg0/old.txt"))).isEqualTo("old");
+            assertThat(Files.readString(previous.resolve("raw/ab/old"))).isEqualTo("old-raw");
         }
         assertThat(Files.readString(home.resolve("import/last-result.json")))
                 .contains("APPLIED");

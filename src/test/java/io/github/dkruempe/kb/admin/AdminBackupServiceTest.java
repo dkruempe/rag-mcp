@@ -32,6 +32,20 @@ class AdminBackupServiceTest {
     }
 
     @Test
+    void verifiesTheFullBundleLayout(@TempDir Path home) throws Exception {
+        KbProperties properties = new KbProperties();
+        properties.setHome(home.toString());
+        Path bundle = home.resolve("backup").resolve("kb-full").resolve("database/kb");
+        Files.createDirectories(bundle);
+        Files.writeString(bundle.resolve("service.properties"), "derby");
+        Files.writeString(home.resolve("backup/kb-full/manifest.json"), "{}");
+
+        AdminBackupService service = new AdminBackupService(properties);
+
+        assertThat(service.verify("kb-full")).contains("complete");
+    }
+
+    @Test
     void reportsIncompleteAndRejectsPathTraversal(@TempDir Path home) throws Exception {
         KbProperties properties = new KbProperties();
         properties.setHome(home.toString());

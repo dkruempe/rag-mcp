@@ -30,7 +30,8 @@ public final class KbRuntime {
             "serve", "batch", "rebuild-index", "backup", "export", "eval", "rerank-eval",
             "passage-eval", "pi-sample", "pi-report",
             "stdio", "status", "doctor", "retry-failed", "preflight", "preview", "init",
-            "connect", "probe", "apply-import", "load-test", "duplicate-report");
+            "connect", "probe", "apply-import", "restore", "verify-backup", "version",
+            "load-test", "duplicate-report");
     private static volatile PrintStream stdioOut = DEFAULT_OUT;
 
     /** Held for the JVM lifetime so the OS lock is never released early. */
@@ -51,7 +52,7 @@ public final class KbRuntime {
         acquireInstanceLock(homePath);
         writeInstanceFile(homePath, resolveMode(args), resolveMcpPort(args));
 
-        System.setProperty("KB_LOG_FILE", homePath.resolve("logs/kb.log").toString());
+        System.setProperty("KB_LOG_FILE", logFile(homePath));
         if (isDerbyUrl(resolveDbUrl(args))) {
             // Derby-only knobs. They are harmless for other drivers but would
             // create a misleading derby.log for an H2 database.
@@ -67,6 +68,18 @@ public final class KbRuntime {
             stdioOut = System.out;
             System.setOut(new PrintStream(OutputStream.nullOutputStream(), true, StandardCharsets.UTF_8));
         }
+    }
+
+    private static String logFile(Path homePath) throws IOException {
+        // KB_LOG_FILE lets a packaged installation keep logs outside KB_HOME
+        // (for example ~/.local/state/rag-mcp/logs). An explicit value wins; the
+        // default keeps the historical layout for a plain checkout.
+        String configured = property("KB_LOG_FILE", homePath.resolve("logs/kb.log").toString());
+        Path logFile = Path.of(configured).toAbsolutePath().normalize();
+        if (logFile.getParent() != null) {
+            Files.createDirectories(logFile.getParent());
+        }
+        return logFile.toString();
     }
 
     /** The real stdout captured before stdio mode silenced it. */
@@ -224,6 +237,19 @@ public final class KbRuntime {
     public static String resolveMcpToken(String[] args) {
         return flag(args, "--kb.mcp.token=")
                 .orElseGet(() -> property("KB_MCP_TOKEN", ""));
+    }
+
+    /** Backup bundle for {@code restore}/{@code verify-backup}. */
+    public static String resolveRestoreFrom(String[] args) {
+        return flag(args, "--kb.restore-from=")
+                .orElseGet(() -> property("KB_RESTORE_FROM", null));
+    }
+
+    /** Deep verification re-hashes every raw blob; the default checks the tree. */
+    public static boolean resolveDeepVerify(String[] args) {
+        String value = flag(args, "--kb.restore-deep-verify=")
+                .orElseGet(() -> property("KB_RESTORE_DEEP_VERIFY", "false"));
+        return "true".equalsIgnoreCase(value == null ? "" : value.trim());
     }
 
     private static Optional<String> flag(String[] args, String prefix) {

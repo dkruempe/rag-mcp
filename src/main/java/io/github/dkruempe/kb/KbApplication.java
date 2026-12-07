@@ -9,6 +9,7 @@ import io.github.dkruempe.kb.config.KbInstanceLockException;
 import io.github.dkruempe.kb.config.ModeRunner;
 import io.github.dkruempe.kb.eval.PiSampleReport;
 import io.github.dkruempe.kb.onboarding.OnboardingCli;
+import io.github.dkruempe.kb.ops.BackupRestoreCli;
 import io.github.dkruempe.kb.ops.ImportCli;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -38,6 +39,15 @@ public class KbApplication {
             return;
         }
 
+        // Offline, lock-free version query for installers and the CLI. BuildInfo
+        // reads the Jar manifest; no Spring, Derby or lock is involved.
+        if ("version".equals(mode)) {
+            System.out.println(java.util.Optional
+                    .ofNullable(io.github.dkruempe.kb.config.BuildInfo.version()).orElse("dev"));
+            System.exit(0);
+            return;
+        }
+
         // The import swap must happen before Spring (and Derby) opens the DB. It
         // takes the same instance lock as serve, so a running service is refused.
         if (ImportCli.isOfflineMode(mode)) {
@@ -48,6 +58,16 @@ public class KbApplication {
                 return;
             }
             System.exit(ImportCli.apply(Path.of(KbRuntime.resolveHome(args)), System.out));
+            return;
+        }
+
+        // restore/verify-backup are also pre-Spring: restore must not open Derby
+        // before it replaces the database directory.
+        if (BackupRestoreCli.isOfflineMode(mode)) {
+            String source = KbRuntime.resolveRestoreFrom(args);
+            Path bundle = source == null || source.isBlank() ? null : Path.of(source);
+            System.exit(BackupRestoreCli.run(mode, Path.of(KbRuntime.resolveHome(args)), bundle,
+                    KbRuntime.resolveDeepVerify(args), System.out));
             return;
         }
 
@@ -76,9 +96,26 @@ public class KbApplication {
         WebApplicationType webType = KbRuntime.isWebMode(mode) ? WebApplicationType.SERVLET
                 : WebApplicationType.NONE;
 
-        ConfigurableApplicationContext context = new SpringApplicationBuilder(KbApplication.class)
-                .web(webType)
-                .run(args);
+        ConfigurableApplicationContext context;
+        try {
+            context = new SpringApplicationBuilder(KbApplication.class)
+                    .web(webType)
+                    .initializers(applicationContext -> {
+                        if (KbRuntime.isWebMode(mode)) {
+                            io.github.dkruempe.kb.mcp.McpExposureGuard.validate(
+                                    applicationContext.getEnvironment());
+                        }
+                    })
+                    .run(args);
+        } catch (RuntimeException e) {
+            // A failed startup must not leave non-daemon transport/ONNX threads
+            // alive. The context is already closed by Spring; keep the full
+            // exception for field diagnosis and exit explicitly.
+            System.err.println("kb: startup failed: " + e.getMessage());
+            e.printStackTrace();
+            System.exit(1);
+            return;
+        }
 
         if (!KbRuntime.isWebMode(mode)) {
             int exitCode = context.getBean(ModeRunner.class).run(mode);

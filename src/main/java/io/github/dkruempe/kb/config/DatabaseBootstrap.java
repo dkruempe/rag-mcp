@@ -7,6 +7,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import javax.sql.DataSource;
 
@@ -83,7 +88,8 @@ public class DatabaseBootstrap implements InitializingBean {
 
     private void verifySchemaVersion(Connection connection) throws SQLException {
         boolean hasVersionTable = tableExists(connection, "SCHEMA_VERSION");
-        Integer recorded = hasVersionTable ? readSchemaVersion(connection) : null;
+        Set<Integer> applied = hasVersionTable ? readSchemaVersions(connection) : Set.of();
+        Integer recorded = applied.isEmpty() ? null : Collections.max(applied);
 
         if (recorded != null && recorded > CURRENT_SCHEMA_VERSION) {
             throw new IllegalStateException("Database schema version " + recorded
@@ -103,33 +109,73 @@ public class DatabaseBootstrap implements InitializingBean {
                         """);
             }
         }
-        ensureSkippedItemTable(connection);
-        ensureAdminJobTable(connection);
-        ensureQueryLogColumns(connection);
-        ensureSourcePresentationColumns(connection);
-        ensureDocumentAssetTable(connection);
-        ensureDocumentAssetDescription(connection);
-        ensureMetricSnapshotTable(connection);
 
-        if (recorded == null) {
-            // Pre-versioning databases still need the additive v2 columns.
-            migrateToV2(connection);
-            insertSchemaVersion(connection, "initial schema");
-            log.info("Schema version {} recorded", CURRENT_SCHEMA_VERSION);
-            return;
+        // Every step is idempotent by contract and runs on every start. That heals a
+        // partially applied migration after a crash. The version rows below record
+        // which steps this database has seen; a step that cannot be made idempotent
+        // must check `applied` itself and run only once.
+        List<MigrationStep> steps = migrationSteps(applied);
+        for (MigrationStep step : steps) {
+            try {
+                step.migration().apply(connection);
+            } catch (SQLException e) {
+                throw new IllegalStateException("Schema migration v" + step.version()
+                        + " (" + step.description() + ") failed: " + e.getMessage(), e);
+            }
         }
 
-        if (recorded < CURRENT_SCHEMA_VERSION) {
-            migrateToV2(connection);
-            insertSchemaVersion(connection, "source locators, presentation and diagram text");
-            log.info("Schema migrated from version {} to {}", recorded, CURRENT_SCHEMA_VERSION);
+        List<String> newlyApplied = new ArrayList<>();
+        for (MigrationStep step : steps) {
+            if (!applied.contains(step.version())) {
+                recordSchemaVersion(connection, step.version(), step.description());
+                newlyApplied.add("v" + step.version());
+            }
+        }
+        if (!newlyApplied.isEmpty()) {
+            log.info("Schema version {} recorded (steps: {})", CURRENT_SCHEMA_VERSION,
+                    String.join(", ", newlyApplied));
         }
     }
 
-    private void insertSchemaVersion(Connection connection, String description) throws SQLException {
+    /**
+     * Ordered, additive schema history. Version 1 is {@code db/schema.sql}; the
+     * later steps upgrade databases created by an older binary. Keep the list
+     * append-only and bump {@link #CURRENT_SCHEMA_VERSION} with the last step.
+     */
+    private List<MigrationStep> migrationSteps(Set<Integer> applied) {
+        return List.of(
+                new MigrationStep(1, "initial schema", this::ensureSkippedItemTable),
+                new MigrationStep(2, "chunk page ranges",
+                        connection -> migrateChunkPageRanges(connection, applied)),
+                new MigrationStep(3, "admin job history", this::ensureAdminJobTable),
+                new MigrationStep(4, "query log decision columns",
+                        this::ensureQueryLogColumns),
+                new MigrationStep(5, "source locators, presentation and document assets",
+                        connection -> {
+                            ensureSourcePresentationColumns(connection);
+                            ensureDocumentAssetTable(connection);
+                        }),
+                new MigrationStep(6, "metric snapshots", this::ensureMetricSnapshotTable),
+                new MigrationStep(7, "document asset descriptions",
+                        this::ensureDocumentAssetDescription),
+                new MigrationStep(8, "query log stage timings",
+                        this::ensureQueryLogTimingColumns));
+    }
+
+    /** One additive, idempotent schema step. */
+    private record MigrationStep(int version, String description, Migration migration) {
+    }
+
+    @FunctionalInterface
+    private interface Migration {
+        void apply(Connection connection) throws SQLException;
+    }
+
+    private void recordSchemaVersion(Connection connection, int version, String description)
+            throws SQLException {
         try (var insert = connection.prepareStatement(
                 "INSERT INTO schema_version (version, applied_at, description) VALUES (?, ?, ?)")) {
-            insert.setInt(1, CURRENT_SCHEMA_VERSION);
+            insert.setInt(1, version);
             insert.setTimestamp(2, java.sql.Timestamp.from(Instant.now()));
             insert.setString(3, description);
             insert.executeUpdate();
@@ -142,8 +188,16 @@ public class DatabaseBootstrap implements InitializingBean {
      * missing columns are added once, and the backfill only touches chunks whose
      * page range is still unknown.
      */
-    private void migrateToV2(Connection connection) throws SQLException {
+    private void migrateChunkPageRanges(Connection connection, Set<Integer> applied)
+            throws SQLException {
         if (!tableExists(connection, "CHUNK")) {
+            return;
+        }
+        // The backfill scans the whole chunk table. Once version 2 is recorded and
+        // both columns exist there is nothing left to do; re-running it on every
+        // start would add a full-table update to the boot path.
+        if (applied.contains(2) && columnExists(connection, "CHUNK", "PAGE_FROM")
+                && columnExists(connection, "CHUNK", "PAGE_TO")) {
             return;
         }
         addColumnIfMissing(connection, "CHUNK", "PAGE_FROM", "INT");
@@ -186,13 +240,15 @@ public class DatabaseBootstrap implements InitializingBean {
         return false;
     }
 
-    private Integer readSchemaVersion(Connection connection) throws SQLException {
+    private Set<Integer> readSchemaVersions(Connection connection) throws SQLException {
+        Set<Integer> versions = new HashSet<>();
         try (Statement statement = connection.createStatement();
-                ResultSet rs = statement.executeQuery("SELECT MAX(version) FROM schema_version")) {
-            rs.next();
-            int value = rs.getInt(1);
-            return rs.wasNull() ? null : value;
+                ResultSet rs = statement.executeQuery("SELECT version FROM schema_version")) {
+            while (rs.next()) {
+                versions.add(rs.getInt(1));
+            }
         }
+        return versions;
     }
 
     /** Additive v1 table for databases whose schema was created before versioning. */
@@ -265,8 +321,17 @@ public class DatabaseBootstrap implements InitializingBean {
         addColumnIfMissing(connection, "QUERY_LOG", "EXPANDED_QUERY", "VARCHAR(2000)");
         addColumnIfMissing(connection, "QUERY_LOG", "TOP_SCORE", "DOUBLE");
         addColumnIfMissing(connection, "QUERY_LOG", "RESULT_MODE", "VARCHAR(16)");
-        // v8: per-stage search timings; NULL on old rows and on stages that did
-        // not run. The total latency_ms keeps its historical definition.
+    }
+
+    /**
+     * Additive v8 migration: per-stage search timings. NULL on old rows and on
+     * stages that did not run; the total latency_ms keeps its historical
+     * definition.
+     */
+    private void ensureQueryLogTimingColumns(Connection connection) throws SQLException {
+        if (!tableExists(connection, "QUERY_LOG")) {
+            return;
+        }
         addColumnIfMissing(connection, "QUERY_LOG", "RESOLVE_MS", "INT");
         addColumnIfMissing(connection, "QUERY_LOG", "EMBEDDING_MS", "INT");
         addColumnIfMissing(connection, "QUERY_LOG", "LUCENE_MS", "INT");

@@ -14,6 +14,9 @@ authoritative; the target picture is in [PLAN.md](../PLAN.md) §11. All paths re
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) – components and DB/Lucene consistency
 - [USAGE.md](USAGE.md) – modes and troubleshooting
+- [INSTALL.md](INSTALL.md) – installation and service management
+- [BACKUP.md](BACKUP.md) – full backup, verification, restore and drill
+- [SECURITY.md](SECURITY.md) – authentication, exposure and data-at-rest rules
 - [DOCKER.md](DOCKER.md) – container, volume backup, healthcheck
 - [H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md) – H2 decision and open points
 - [SEARCH.md](SEARCH.md) – evaluation and tuning
@@ -36,6 +39,7 @@ authoritative; the target picture is in [PLAN.md](../PLAN.md) §11. All paths re
 
 ```
 $KB_HOME/
+├── run/            pid file for the background start (no service manager)
 ├── derby/kb/       System of Record (Derby, default)
 ├── h2/kb.mv.db     System of Record (H2, optional; with `KB_DB_URL`)
 ├── lucene/         derived index, rebuildable from the DB at any time
@@ -51,7 +55,8 @@ $KB_HOME/
 
 - `logs/kb.log` rotates daily or at 100 MB per file, **7 days** retention,
   total cap 700 MB, old files as `.gz`. `stdout` stays pure JSON-RPC in stdio mode;
-  logs always go to `stderr` and to the file.
+  logs always go to `stderr` and to the file. A native install sets `KB_LOG_FILE` to
+  `~/.local/state/rag-mcp/logs/kb.log` (or `/var/log/rag-mcp` for `--system`).
 - Under systemd, `stderr`/`stdout` additionally end up in the journal
   (`journalctl -u kb -f`).
 - For host-native runs the same crash protection as in the container is recommended:
@@ -65,8 +70,9 @@ $KB_HOME/
   by contrast, remains the deliberate keyword-only operation (`embedding: unavailable`, `READY`).
 - Health: `curl -fsS http://127.0.0.1:8080/actuator/health` (`serve` only).
   `DEGRADED` means index drift; `DOWN` means the database (Derby/H2) or Lucene is not
-  reachable. The details contain `index_lag`, `reasons`, `derby`, `documents`, `chunks`,
-  `indexed_chunks`, `derby_rev`, `max_document_rev` and `next_step`.
+  reachable. The actuator exposes only the status (`show-details: never`); the details
+  (`index_lag`, `reasons`, `derby`, counts, `next_step`) come from `--kb.mode=status`,
+  `--kb.mode=doctor`, `kb_health` or the status page, never from the public listener.
 
 ### Embedding metrics (since 2026-10)
 
@@ -254,7 +260,9 @@ curl -sS -X POST http://127.0.0.1:8080/mcp \
 ## Metrics
 
 Micrometer is available through Actuator; no additional dependency. Reachable under
-`/actuator/metrics/<name>`:
+`/actuator/metrics/<name>` (opt-in: add `metrics` to
+`management.endpoints.web.exposure.include`; the public listener exposes only health by
+default):
 
 | Metric | Type | Tags | Meaning |
 |---|---|---|---|
@@ -284,88 +292,38 @@ clean deployment.
 
 ## Backup
 
-Prerequisite: `serve` is stopped, `target/kb.jar` is built (`mvn package`).
+A full backup contains the database **and** the raw originals, plus a checksum manifest.
+Lucene, logs and configuration are not included; Lucene is rebuilt after a restore.
 
 ```bash
-scripts/kb-backup.sh /backup/kb-2026-10-24
-# or without a target: $KB_HOME/backup/kb-<UTC-timestamp>
+rag-mcp backup /backup/kb-2026-12-06
+# source checkout:
+scripts/kb-backup.sh /backup/kb-2026-12-06
+java -jar target/kb.jar --kb.home=./data --kb.mode=backup \
+  --kb.backup-dir=/backup/kb-2026-12-06
 ```
 
-The script checks the jar, the DB directory and a running instance, and calls
-`--kb.mode=backup --kb.backup-dir=…`. For Derby it checks `service.properties` and
-`seg0` in the target; for H2 a ZIP archive is created. On errors the partial target
-remains for diagnosis.
+The command refuses an existing target. `serve` must be stopped (the mode takes the
+instance lock); `rag-mcp backup` stops and restarts the service around the backup.
+Online backup through `/admin/backups` uses the same service inside the running JVM.
 
-Manually (without the script):
+Verify, restore, drill, retention and the bundle layout are documented once in
+[BACKUP.md](BACKUP.md). The monthly drill is:
 
 ```bash
-java -jar target/kb.jar --kb.home=./data \
-  --kb.mode=backup --kb.backup-dir=/backup/kb-2026-10-24
+scripts/kb-verify-restore.sh /backup/kb-2026-12-06
 ```
 
-**Derby:** `SYSCS_UTIL.SYSCS_BACKUP_DATABASE` writes the directory backup.
-**H2:** `BackupService` uses `BACKUP TO` and places `kb.zip` in the target. An H2 restore
-drill is **not tested yet**; the existing `kb-verify-restore.sh` covers Derby. Until then
-additionally keep a volume snapshot of the whole `KB_HOME` with the service stopped for H2.
-
-**Online backup through the admin UI:** with admin enabled,
-`/admin/backups` starts the same `BackupService.backup` in the running `serve` JVM and places
-the backup under `KB_HOME/backup/kb-<UTC>`. That is a consistent DB snapshot
-without Lucene; no restart is needed afterwards. An H2 in-memory backend fails with
-a visible `FAILED` job. Verify only checks presence/shape, not a
-restore.
-
-Rules:
-
-- **Do not back up Lucene.** After a restore the index is rebuilt from the DB.
-- `raw/` is optional. Without `raw/` only the normalized text is present in
-  the DB after a restore.
-- Retention: 7 daily, 4 weekly copies. Copy backups outside `KB_HOME` or
-  to another medium.
-- A backup is only usable after a successful restore drill.
-
-**Docker:** back up the `kb-data` volume only with the container stopped. Either the
-app backup mode (`docker compose run --rm kb --kb.mode=backup …`) or a
-`tar` snapshot of the volume; for an online DB backup with a running container
-use `/admin/backups`. Commands and restore into an empty volume are in
-[DOCKER.md](DOCKER.md#persistence-and-backup).
+A backup is only usable after a successful restore drill. Copy bundles outside
+`KB_HOME`; the `backup/` directory is staging, not disaster recovery.
 
 ## Dev→Prod-Sync
 
 For the regular path from development data to `kb.example.org` there is a
 portable backup bundle (`--kb.mode=export`) and the admin upload under
-`/admin/import`. The actual swap runs offline in the container entrypoint;
-the previous DB stays under `backup/pre-import-<UTC>`. Procedure, rollback and
-limits: [SYNC.md](SYNC.md).
-
-## Restore drill (monthly)
-
-The drill copies the backup into a temporary home, checks Derby with `status`, rebuilds
-Lucene and finally requires `READY`. Real data is only read; the
-temporary home is removed by `trap`. **H2 is currently not part of the drill.**
-
-```bash
-scripts/kb-verify-restore.sh /backup/kb-2026-10-24
-# Derby readability only, without a rebuild:
-KB_DRILL_REBUILD=false scripts/kb-verify-restore.sh /backup/kb-2026-10-24
-```
-
-Expectation: `derby: up`, plausible `documents`/`chunks`, then
-`restore drill OK`. An empty backup is reported as a warning, not as the success of a
-non-empty restore. On errors the script names the step; the temporary directory
-is removed on exit (start with `bash -x` for a deeper diagnosis).
-
-## Restore in an emergency
-
-1. Stop `serve` and check that no `kb` process is still running.
-2. Move the current Derby directory aside:
-   `mv "$KB_HOME/derby/kb" "$KB_HOME/derby/kb.broken-$(date -u +%Y%m%dT%H%M%SZ)"`.
-3. `cp -a /backup/kb-2026-10-24/kb "$KB_HOME/derby/kb"` (or the subfolder that
-   contains `service.properties`) and remove any existing `db.lck`.
-4. Optionally copy `raw/` back from the backup.
-5. `java -jar target/kb.jar --kb.home=./data --kb.mode=rebuild-index`
-6. `java -jar target/kb.jar --kb.home=./data --kb.mode=doctor` → `READY`.
-7. Start `serve` and check `/actuator/health`.
+`/admin/import`. The bundle now also carries `raw/` when present; the offline swap
+restores both. The previous database and raw tree stay under `backup/pre-import-<UTC>`.
+Procedure, rollback and limits: [SYNC.md](SYNC.md).
 
 ## Runtime ingestion
 
@@ -482,15 +440,15 @@ independently of the backend.
 
 ## Schema-Upgrade
 
-`schema_version` is at **8**. On every start additive, idempotent
-`ensure*` steps run: they add missing tables and columns (`admin_job`,
-`skipped_item`, the `query_log` answerability columns, `chunk.source_line_*`/
-`presentation`, `document_asset` including `description` for diagram text and
-`metric_snapshot`); missing page ranges (`chunk.page_from`/`page_to`) are
-filled in. `schema_version` then records **8**.
-A general migration tool for future
-versions is still missing; `DatabaseBootstrap` aborts **fail-fast** when the stored
-version is newer than the binary.
+`schema_version` is at **8**. `DatabaseBootstrap` keeps an ordered, append-only list of
+idempotent `MigrationStep`s (initial schema, chunk page ranges + backfill, admin jobs,
+query-log answerability columns, source locators/presentation/document assets, metric
+snapshots, asset descriptions, query-log stage timings). Every step runs on every start,
+which heals an interrupted migration; each version that has not been recorded is inserted
+exactly once. The binary aborts **fail-fast** when the stored version is newer.
+
+The full update and rollback procedure, including the step table, is in
+[UPGRADING.md](UPGRADING.md#schema-migrations).
 
 1. Stop the daemon and create a backup (see above).
 2. Deploy the new jar.

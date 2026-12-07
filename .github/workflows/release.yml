@@ -3,6 +3,11 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to build (X.Y.Z, no leading v)"
+        required: true
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ jobs:
   release:
     name: release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
@@ -32,8 +37,19 @@ jobs:
       # A tag must describe exactly the version in pom.xml. SNAPSHOT versions
       # are never released, so the gate fails before anything is published.
       - name: Check tag against pom version
+        id: version
         run: |
           set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then
+            version="${{ inputs.version }}"
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "invalid dispatch version: $version" >&2
+              exit 1
+            fi
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "dry-run: building $version without publishing"
+            exit 0
+          fi
           version="$(python3 - <<'PY'
           import xml.etree.ElementTree as ET
           ns = {"m": "http://maven.apache.org/POM/4.0.0"}
@@ -50,10 +66,14 @@ jobs:
             echo "tag $GITHUB_REF_NAME does not match pom version $version" >&2
             exit 1
           fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "releasing $version"
 
       - name: Test and package
         run: mvn -B -ntp verify
+
+      - name: Check documented test count
+        run: scripts/check-test-count.sh
 
       - name: Checksum jar
         run: |
@@ -62,14 +82,103 @@ jobs:
           sha256sum kb.jar > kb.jar.sha256
           cat kb.jar.sha256
 
+      - name: Build installer archive and Homebrew formula
+        run: |
+          set -euo pipefail
+          scripts/package-release.sh "${{ steps.version.outputs.version }}"
+          # shellcheck disable=SC1091
+          . target/release/release-facts.env
+          scripts/render-homebrew-formula.sh \
+            "$KB_RELEASE_VERSION" "$KB_RELEASE_SHA256" target/release/rag-mcp.rb
+          cat target/release/release-facts.env
+
+      # Install the artifact that is about to be published. A release must not
+      # ship an archive that cannot be installed and started.
+      - name: Smoke test the installer archive
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          RAG_MCP_BASE_URL="file://$PWD/target/release" bash install/install.sh \
+            --version "${{ steps.version.outputs.version }}" \
+            --prefix "$tmp/app" --config "$tmp/config" --data "$tmp/data" \
+            --logs "$tmp/logs" --bin "$tmp/bin" --port 18080 \
+            --no-service --no-start
+          RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" doctor
+          RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" start
+          curl -fsS http://127.0.0.1:18080/actuator/health >/dev/null
+          RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" stop
+          rm -rf "$tmp"
+
       - name: Publish release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
           gh release create "$GITHUB_REF_NAME" \
             --title "$GITHUB_REF_NAME" \
             --generate-notes \
             --verify-tag \
             target/kb.jar \
+            target/kb.jar.sha256 \
+            "target/release/kb-$version.tar.gz" \
+            "target/release/kb-$version.tar.gz.sha256" \
+            target/release/rag-mcp.rb
+
+      # Keep the tap formula on main for `brew tap dkruempe/rag-mcp <url>`.
+      # Branch protection may reject the bot; the formula is always attached to
+      # the release, so the step is best effort and prints the fallback.
+      - name: Publish the Homebrew formula to main
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          content="$(base64 -w0 target/release/rag-mcp.rb)"
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/contents/Formula/rag-mcp.rb"             --jq .sha 2>/dev/null || true)"
+          args=(-f message="chore(homebrew): rag-mcp $version" -f content="$content" -f branch=main)
+          if [[ -n "$sha" ]]; then args+=(-f sha="$sha"); fi
+          if ! gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/Formula/rag-mcp.rb" \
+              "${args[@]}" >/dev/null; then
+            echo "Could not commit Formula/rag-mcp.rb (branch protection?)." >&2
+            echo "Download the formula asset and run: brew install ./rag-mcp.rb" >&2
+          fi
+
+      - name: Upload release artifacts (dry run inspection)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-artifacts
+          path: |
+            target/kb.jar
             target/kb.jar.sha256
+            target/release/kb-*.tar.gz
+            target/release/kb-*.tar.gz.sha256
+            target/release/rag-mcp.rb
+          if-no-files-found: error
+
+      # Download the published asset instead of reusing the local file, so the
+      # smoke test also covers the upload.
+      - name: Smoke test the published release
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          tmp="$(mktemp -d)"
+          mkdir -p "$tmp/release"
+          base="https://github.com/dkruempe/rag-mcp/releases/download/v$version"
+          curl -fsSL "$base/kb-$version.tar.gz" -o "$tmp/release/kb-$version.tar.gz"
+          curl -fsSL "$base/kb-$version.tar.gz.sha256" -o "$tmp/release/kb-$version.tar.gz.sha256"
+          RAG_MCP_BASE_URL="file://$tmp/release" bash install/install.sh \
+            --version "$version" \
+            --prefix "$tmp/app" --config "$tmp/config" --data "$tmp/data" \
+            --logs "$tmp/logs" --bin "$tmp/bin" --port 18081 \
+            --no-service --no-start
+          RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" doctor
+          RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" start
+          curl -fsS http://127.0.0.1:18081/actuator/health >/dev/null
+          RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" stop
+          rm -rf "$tmp"

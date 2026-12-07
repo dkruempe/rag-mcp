@@ -1464,6 +1464,12 @@ public class KbProperties {
         private int port = 8080;
         private String path = "/mcp";
         private String token = "";
+        /**
+         * Explicit opt-out from the non-loopback guard. Only set this when a
+         * trusted reverse proxy authenticates every caller; the default refuses
+         * to start an unauthenticated endpoint that is reachable from outside.
+         */
+        private boolean allowUnauthenticated = false;
         private int requestTimeoutSeconds = 30;
         /**
          * Ping interval for streamable-http sessions. Keeps an idle but healthy client
@@ -1514,6 +1520,14 @@ public class KbProperties {
 
         public void setToken(String token) {
             this.token = token;
+        }
+
+        public boolean isAllowUnauthenticated() {
+            return allowUnauthenticated;
+        }
+
+        public void setAllowUnauthenticated(boolean allowUnauthenticated) {
+            this.allowUnauthenticated = allowUnauthenticated;
         }
 
         public int getRequestTimeoutSeconds() {

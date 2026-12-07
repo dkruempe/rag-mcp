@@ -50,7 +50,7 @@ public class AdminBackupService {
             return "Backup not found: " + name;
         }
         return valid(path) ? "Backup is complete: " + name
-                : "Backup is incomplete (no kb/service.properties or kb.zip): " + name;
+                : "Backup is incomplete (no database payload or manifest): " + name;
     }
 
     private Path safe(String name) {
@@ -62,7 +62,10 @@ public class AdminBackupService {
     }
 
     private static boolean valid(Path directory) {
-        return Files.isRegularFile(directory.resolve("kb").resolve("service.properties"))
+        return Files.isRegularFile(directory.resolve("database").resolve("kb")
+                        .resolve("service.properties"))
+                || Files.isRegularFile(directory.resolve("database").resolve("kb.zip"))
+                || Files.isRegularFile(directory.resolve("kb").resolve("service.properties"))
                 || Files.isRegularFile(directory.resolve("kb.zip"));
     }
 

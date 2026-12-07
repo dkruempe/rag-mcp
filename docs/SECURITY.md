@@ -1,0 +1,97 @@
+---
+status: active
+updated: 2026-12-06
+supersedes: []
+---
+
+# Security model
+
+`kb` is a local-first service. It is not a multi-tenant system and it does not implement
+per-user or per-document authorization. The security model is therefore about keeping the
+host, the network boundary and the data directory under the operator's control.
+
+Reporting a vulnerability: [../SECURITY.md](../SECURITY.md).
+
+## Assets
+
+| Asset | Sensitivity |
+|---|---|
+| Ingested documents and raw originals | Usually internal; may contain trade secrets |
+| Database (`derby/`, `h2/`) | Full text, metadata and query log |
+| MCP bearer token | Grants read access and, when enabled, ingestion |
+| Admin password/hash | Grants ingestion, backup, import and configuration access |
+| Backups | A complete copy of the data, often copied off-host |
+
+## Network exposure
+
+- The default bind is `127.0.0.1`; the default admin is disabled; runtime ingestion is
+  disabled.
+- An **empty** `KB_MCP_TOKEN` on a non-loopback host is refused at startup. The process
+  exits with a message that names the host and the three safe options. The explicit
+  escape hatch is `kb.mcp.allow-unauthenticated=true` and must only be used behind a
+  reverse proxy that authenticates every caller.
+- Bearer comparison hashes both sides and uses `MessageDigest.isEqual`, so the comparison
+  is constant-time and does not leak the token length. The token is never logged.
+- The server speaks plain HTTP. Terminate TLS in a reverse proxy; do not expose the port
+  directly to an untrusted network. Set
+  `server.servlet.session.cookie.secure=true` when the admin UI is reached through that
+  proxy, and enable forwarded-header handling explicitly
+  (`server.forward-headers-strategy=native` plus
+  `server.tomcat.remoteip.internal-proxies=<proxy CIDR>`). It is off by default because
+  the servlet container cannot distinguish a real proxy from any other client.
+- `rag-mcp doctor` repeats the exposure check (as a finding) and warns about short tokens.
+
+## Admin UI
+
+- Optional (`KB_ADMIN_ENABLED=true`) and refuses to start without a credential.
+- Prefer `KB_ADMIN_PASSWORD_HASH` (BCrypt). A plaintext password is accepted for
+  convenience, encoded at startup and reported as a warning by `doctor`.
+- Form login, session fixation protection (session id rotation), logout invalidation,
+  `HttpOnly`/`SameSite=Lax` cookies and CSRF on every state-changing request except the
+  separately token-protected `/mcp`.
+- Failed logins are rate-limited per remote address and user name; state is process-local.
+- The admin UI is not a public site. Put it behind a TLS reverse proxy with its own access
+  control when it is reachable beyond loopback.
+
+## Data at rest
+
+- The installer creates configuration, data and log directories owner-only (`0700`);
+  `application.yml`, `install.env`, `mcp-token` and `mcp.env` are `0600`.
+- Backups are owner-only directories but contain the full corpus. Encrypt the medium and
+  apply the same access rules as the live home.
+- Logs contain queries, document titles and error messages. Restrict log access and
+  rotate them (default 7 days, 700 MB total).
+- The system-wide installation keeps `mcp.env` root-only; systemd reads it before dropping
+  to the `rag-mcp` service user.
+
+## Application hardening
+
+- No inline scripts, no CDN, no external calls during search. The web UI uses local
+  assets and progressive enhancement.
+- Error responses never include exception messages, stack traces or internals
+  (`server.error.include-* = never/false`).
+- PDF and asset endpoints resolve through the content-addressed blob store and reject
+  paths outside `raw/`; the page viewer is same-origin framed only.
+- CSRF stays enabled even when the admin UI is disabled.
+- One process per `KB_HOME` via an OS file lock prevents two writers from corrupting
+  Derby or Lucene.
+- SQL uses bound parameters; the few dynamic identifiers are fixed table names.
+
+## Supply chain and releases
+
+- Release artifacts are built by CI only after `mvn verify` (tests and PMD) passes.
+- The installer and updater verify a published SHA-256 before extraction; a mismatch
+  aborts. The Homebrew formula pins the same checksum.
+- Dependabot watches Maven, GitHub Actions and Docker dependencies; dependency review
+  blocks high-severity changes on pull requests.
+- MCP sessions are in memory; a restart invalidates them.
+
+## Known limitations
+
+- No built-in TLS, no per-user accounts, no tenant isolation, no audit trail beyond the
+  query log and application log.
+- The admin rate limiter is per process and resets on restart.
+- A local user who can read `KB_HOME` can read the corpus; file permissions are the
+  boundary, not encryption at rest.
+- Docker runs as a non-root user but the volume permissions are the operator's
+  responsibility.

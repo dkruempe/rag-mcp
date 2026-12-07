@@ -75,9 +75,12 @@ public final class ImportCli {
         String id = "unknown";
         Path work = null;
         Path backupDb = null;
+        Path backupRaw = null;
         Path targetDb = home.resolve("derby").resolve("kb");
         boolean oldDbMoved = false;
+        boolean oldRawMoved = false;
         boolean swapped = false;
+        boolean rawSwapped = false;
         try {
             JsonNode pending = JSON.readTree(Files.readString(pendingFile));
             id = requiredText(pending, "id");
@@ -130,6 +133,22 @@ public final class ImportCli {
             Files.deleteIfExists(targetDb.resolve("db.lck"));
             swapped = true;
 
+            // Full bundles also carry raw originals. Replace them together with the
+            // database so citations stay resolvable; a legacy DB-only bundle keeps
+            // the current raw tree.
+            Path newRaw = work.resolve("raw");
+            Path targetRaw = home.resolve("raw");
+            if (Files.isDirectory(newRaw)) {
+                backupRaw = backupRoot.resolve("raw");
+                if (Files.isDirectory(targetRaw)) {
+                    Files.createDirectories(backupRoot);
+                    move(targetRaw, backupRaw);
+                    oldRawMoved = true;
+                }
+                move(newRaw, targetRaw);
+                rawSwapped = true;
+            }
+
             writeResult(home, Map.of(
                     "status", "APPLIED",
                     "id", id,
@@ -169,6 +188,20 @@ public final class ImportCli {
                     move(backupDb, targetDb);
                 } catch (IOException rollback) {
                     out.println("apply-import: rollback failed: " + message(rollback));
+                }
+            }
+            if (rawSwapped) {
+                try {
+                    SnapshotService.deleteRecursively(home.resolve("raw"));
+                } catch (IOException rollback) {
+                    out.println("apply-import: raw cleanup after failure: " + message(rollback));
+                }
+            }
+            if (oldRawMoved && backupRaw != null && Files.exists(backupRaw)) {
+                try {
+                    move(backupRaw, home.resolve("raw"));
+                } catch (IOException rollback) {
+                    out.println("apply-import: raw rollback failed: " + message(rollback));
                 }
             }
             try {

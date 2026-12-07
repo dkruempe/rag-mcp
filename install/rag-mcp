@@ -1,0 +1,1027 @@
+#!/usr/bin/env bash
+# rag-mcp command line: start, stop, status, logs, update, backup, doctor and
+# uninstall for a native installation created by install/install.sh.
+#
+# This file is shipped in every release tarball and installed as
+# <bin>/rag-mcp (a symlink to <app>/current/bin/rag-mcp). It intentionally has
+# no dependency beyond bash, coreutils, java, curl or wget, and tar.
+set -euo pipefail
+
+PROGRAM="rag-mcp"
+
+say() { printf '%s\n' "$*"; }
+info() { printf '%s: %s\n' "$PROGRAM" "$*"; }
+warn() { printf '%s: WARNING: %s\n' "$PROGRAM" "$*" >&2; }
+die() { printf '%s: ERROR: %s\n' "$PROGRAM" "$*" >&2; exit 1; }
+
+usage() {
+    cat <<'EOF'
+Usage: rag-mcp <command> [options]
+
+Commands:
+  start                 Start the service (systemd/launchd, or a background process)
+  stop                  Stop the service
+  restart               Restart the service
+  status                Show service, health and version; exit 0 only when healthy
+  logs [-f]             Show the application log (200 lines, -f follows)
+  doctor                Check Java, paths, configuration, service and health
+  backup [DIR]          Create a full backup (database + raw originals)
+  update [--version V]  Install a newer release; keeps data and configuration
+  uninstall [--purge]   Remove the program; data and configuration stay by default
+  config                Show paths; config path|token|edit
+  version               Print the installed version
+  connect               Print MCP client snippets
+  ingest [--full]       Run ingestion once (stops a running service first)
+  init                  Initialise data/config if they are missing
+  help                  Show this help
+
+Environment:
+  RAG_MCP_CONFIG_DIR    Overrides the configuration directory
+  RAG_MCP_VERSION       Update target (same as update --version)
+  RAG_MCP_BASE_URL      Alternative release base (http://, https:// or file://)
+  JAVA_HOME             Java 21 runtime to use
+  JAVA_OPTS             Extra JVM options
+EOF
+}
+
+resolve_self_dir() {
+    local target="$1"
+    while [ -L "$target" ]; do
+        local dir
+        dir="$(cd -P "$(dirname "$target")" >/dev/null 2>&1 && pwd)"
+        target="$(readlink "$target")"
+        case "$target" in
+            /*) ;;
+            *) target="$dir/$target" ;;
+        esac
+    done
+    cd -P "$(dirname "$target")" >/dev/null 2>&1 && pwd
+}
+
+default_config_dir() {
+    if [ -n "${RAG_MCP_CONFIG_DIR:-}" ]; then
+        printf '%s' "$RAG_MCP_CONFIG_DIR"
+        return
+    fi
+    if [ -n "${RAG_MCP_SELF_ENV:-}" ] && [ -f "$RAG_MCP_SELF_ENV" ]; then
+        local candidate
+        candidate="$(sed -n "s/^RAG_MCP_CONFIG_DIR='\(.*\)'$/\1/p" \
+            "$RAG_MCP_SELF_ENV" | head -n1)"
+        if [ -n "$candidate" ]; then
+            printf '%s' "$candidate"
+            return
+        fi
+    fi
+    if [ -f "${HOME:-}/.config/rag-mcp/install.env" ]; then
+        printf '%s' "${HOME}/.config/rag-mcp"
+    elif [ -f /etc/rag-mcp/install.env ]; then
+        printf '%s' /etc/rag-mcp
+    fi
+}
+
+SELF_DIR="$(resolve_self_dir "$0")"
+RAG_MCP_SELF_ENV="$(cd "$SELF_DIR/../../.." >/dev/null 2>&1 && pwd)/install.env"
+export RAG_MCP_SELF_ENV
+# Capture an operator-supplied update target before install.env overwrites
+# RAG_MCP_VERSION with the *installed* version.
+REQUESTED_VERSION="${RAG_MCP_VERSION:-}"
+CONFIG_DIR="$(default_config_dir)"
+[ -n "$CONFIG_DIR" ] || die "no installation found (looked for ~/.config/rag-mcp and /etc/rag-mcp); run install/install.sh first"
+[ -f "$CONFIG_DIR/install.env" ] || die "missing $CONFIG_DIR/install.env; repair the installation or reinstall"
+# shellcheck source=/dev/null
+. "$CONFIG_DIR/install.env"
+
+APP_ROOT="${RAG_MCP_APP_ROOT:-}"
+DATA_DIR="${RAG_MCP_DATA_DIR:-}"
+LOG_DIR="${RAG_MCP_LOG_DIR:-}"
+HOST="${RAG_MCP_HOST:-127.0.0.1}"
+PORT="${RAG_MCP_PORT:-8080}"
+: "${KB_LOG_FILE:=$LOG_DIR/kb.log}"
+export KB_LOG_FILE
+SYSTEM_INSTALL="${RAG_MCP_SYSTEM:-false}"
+VERSION="${RAG_MCP_VERSION:-unknown}"
+TOKEN_FILE="$CONFIG_DIR/mcp-token"
+CONFIG_FILE="$CONFIG_DIR/application.yml"
+if [ -z "${KB_MCP_TOKEN:-}" ] && [ -r "$TOKEN_FILE" ]; then
+    KB_MCP_TOKEN="$(tr -d '\r\n' < "$TOKEN_FILE")"
+    export KB_MCP_TOKEN
+fi
+RUN_DIR="$DATA_DIR/run"
+PID_FILE="$RUN_DIR/rag-mcp.pid"
+LAUNCHD_LABEL="dev.dkruempe.rag-mcp"
+REPO="${RAG_MCP_REPO:-dkruempe/rag-mcp}"
+UPDATE_WORK=""
+UPDATE_RESTART=false
+UPDATE_DONE=false
+
+[ -n "$APP_ROOT" ] || die "install.env has no RAG_MCP_APP_ROOT"
+[ -n "$DATA_DIR" ] || die "install.env has no RAG_MCP_DATA_DIR"
+[ -n "$LOG_DIR" ] || die "install.env has no RAG_MCP_LOG_DIR"
+
+jar_path() {
+    if [ -f "$APP_ROOT/current/kb.jar" ]; then
+        printf '%s' "$APP_ROOT/current/kb.jar"
+    elif [ -f "$APP_ROOT/libexec/kb.jar" ]; then
+        printf '%s' "$APP_ROOT/libexec/kb.jar"
+    else
+        printf '%s' "$APP_ROOT/current/kb.jar"
+    fi
+}
+
+java_bin() {
+    if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+        printf '%s' "$JAVA_HOME/bin/java"
+    elif command -v java >/dev/null 2>&1; then
+        command -v java
+    else
+        printf '%s' ""
+    fi
+}
+
+require_java() {
+    local java
+    java="$(java_bin)"
+    [ -n "$java" ] || die "java not found; install a Java 21 runtime (see 'rag-mcp doctor')"
+    local version
+    version="$("$java" -version 2>&1 | awk -F'"' '/version/ {print $2; exit}')"
+    local major
+    major="${version%%.*}"
+    case "$major" in
+        1) major="$(printf '%s' "$version" | cut -d. -f2)" ;;
+    esac
+    if [ -z "$major" ] || [ "$major" -lt 21 ] 2>/dev/null; then
+        die "Java 21 or newer is required (found '${version:-unknown}'); install a newer runtime"
+    fi
+    printf '%s' "$java"
+}
+
+java_opts_array() {
+    # Intentional word splitting: JAVA_OPTS is a space-separated option list.
+    # shellcheck disable=SC2206
+    printf '%s' "${JAVA_OPTS:--Xms256m -Xmx2g}"
+}
+
+run_jar() {
+    local java
+    java="$(require_java)"
+    # shellcheck disable=SC2206
+    local opts=($(java_opts_array))
+    local -a command=("$java" "${opts[@]}"
+        -XX:ErrorFile="$LOG_DIR/hs_err_pid%p.log"
+        -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath="$LOG_DIR"
+        -jar "$(jar_path)"
+        --kb.home="$DATA_DIR"
+        --spring.config.additional-location="optional:file:$CONFIG_FILE")
+    if [ "$SYSTEM_INSTALL" = "true" ] && [ "$(id -u)" = "0" ] \
+            && command -v runuser >/dev/null 2>&1; then
+        runuser -u rag-mcp -- "${command[@]}" "$@"
+    else
+        "${command[@]}" "$@"
+    fi
+}
+
+mcp_token() {
+    if [ -f "$TOKEN_FILE" ]; then
+        tr -d '\r\n' < "$TOKEN_FILE"
+    fi
+}
+
+health_url() {
+    printf 'http://%s:%s/actuator/health' "$HOST" "$PORT"
+}
+
+http_get() {
+    local url="$1"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS --max-time 3 "$url" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -T 3 -O - "$url" 2>/dev/null
+    else
+        return 1
+    fi
+}
+
+healthy() {
+    http_get "$(health_url)" >/dev/null 2>&1
+}
+
+has_systemd() {
+    command -v systemctl >/dev/null 2>&1 \
+        && { [ "$SYSTEM_INSTALL" = "true" ] || [ -n "${XDG_RUNTIME_DIR:-}" ] || [ -d /run/systemd/system ]; }
+}
+
+has_launchd() {
+    [ "$(uname -s 2>/dev/null || true)" = "Darwin" ] && command -v launchctl >/dev/null 2>&1
+}
+
+systemctl_cmd() {
+    if [ "$SYSTEM_INSTALL" = "true" ]; then
+        systemctl "$@"
+    else
+        systemctl --user "$@"
+    fi
+}
+
+# Native installs use rag-mcp.service; Homebrew generates a tap-prefixed unit
+# such as sh.brew.rag-mcp.service or homebrew.rag-mcp.service. Detect either so
+# the CLI can start/stop/status a Homebrew service without hardcoded tap names.
+systemd_unit() {
+    has_systemd || return 1
+    if systemctl_cmd cat rag-mcp >/dev/null 2>&1; then
+        printf '%s' rag-mcp
+        return 0
+    fi
+    local unit
+    unit="$(systemctl_cmd list-unit-files --type=service --no-legend 2>/dev/null \
+        | awk '{print $1}' | grep -E 'rag-mcp\.service$' | head -n1)"
+    [ -n "$unit" ] && printf '%s' "$unit"
+}
+
+launchd_label() {
+    has_launchd || return 1
+    if launchctl list "$LAUNCHD_LABEL" >/dev/null 2>&1; then
+        printf '%s' "$LAUNCHD_LABEL"
+        return 0
+    fi
+    local label
+    label="$(launchctl list 2>/dev/null | awk '$3 ~ /rag-mcp/ {print $3; exit}')"
+    [ -n "$label" ] && printf '%s' "$label"
+}
+
+service_installed() {
+    if has_systemd; then
+        [ -n "$(systemd_unit)" ]
+    elif has_launchd; then
+        [ -f "$HOME/Library/LaunchAgents/$LAUNCHD_LABEL.plist" ] \
+            || [ -n "$(launchd_label)" ]
+    else
+        return 1
+    fi
+}
+
+service_active() {
+    if has_systemd && service_installed; then
+        systemctl_cmd is-active --quiet "$(systemd_unit)"
+    elif has_launchd && service_installed; then
+        launchctl list "$(launchd_label)" >/dev/null 2>&1
+    else
+        return 1
+    fi
+}
+
+pid_active() {
+    [ -f "$PID_FILE" ] || return 1
+    local pid
+    pid="$(tr -dc '0-9' < "$PID_FILE" 2>/dev/null || true)"
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+
+start_background() {
+    local java
+    java="$(require_java)"
+    mkdir -p "$RUN_DIR" "$LOG_DIR"
+    info "starting in the background (log: $LOG_DIR/kb.log)"
+    # shellcheck disable=SC2046
+    nohup "$java" $(java_opts_array) \
+        -XX:ErrorFile="$LOG_DIR/hs_err_pid%p.log" \
+        -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath="$LOG_DIR" \
+        -jar "$(jar_path)" \
+        --kb.home="$DATA_DIR" \
+        --spring.config.additional-location="optional:file:$CONFIG_FILE" \
+        --kb.mode=serve >>"$LOG_DIR/console.log" 2>&1 &
+    printf '%s\n' "$!" > "$PID_FILE"
+}
+
+wait_healthy() {
+    local tries="${1:-60}"
+    local i=0
+    while [ "$i" -lt "$tries" ]; do
+        if healthy; then
+            return 0
+        fi
+        i=$((i + 1))
+        sleep 1
+    done
+    return 1
+}
+
+cmd_start() {
+    mkdir -p "$DATA_DIR" "$LOG_DIR"
+    if service_installed; then
+        if service_active; then
+            info "already running"
+            return 0
+        fi
+        service_start
+    elif pid_active; then
+        info "already running (pid $(cat "$PID_FILE"))"
+        return 0
+    else
+        start_background
+    fi
+    if wait_healthy 90; then
+        info "ready at http://$HOST:$PORT/"
+    else
+        warn "service did not become healthy within 90 s"
+        warn "inspect: rag-mcp logs -f   (and $LOG_DIR/console.log)"
+        return 1
+    fi
+}
+
+service_start() {
+    if has_systemd && service_installed; then
+        systemctl_cmd start "$(systemd_unit)"
+        return
+    fi
+    if has_launchd && service_installed; then
+        local label
+        label="$(launchd_label || printf '%s' "$LAUNCHD_LABEL")"
+        local plist="$HOME/Library/LaunchAgents/$label.plist"
+        launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null \
+            || launchctl load -w "$plist" 2>/dev/null \
+            || die "could not load $plist"
+        return
+    fi
+    start_background
+}
+
+cmd_stop() {
+    if has_systemd && service_installed; then
+        systemctl_cmd stop "$(systemd_unit)" || true
+        info "stopped"
+        return 0
+    fi
+    if has_launchd && service_installed; then
+        local label
+        label="$(launchd_label || printf '%s' "$LAUNCHD_LABEL")"
+        launchctl bootout "gui/$(id -u)/$label" 2>/dev/null \
+            || launchctl unload -w "$HOME/Library/LaunchAgents/$label.plist" 2>/dev/null \
+            || true
+        info "stopped"
+        return 0
+    fi
+    if pid_active; then
+        local pid
+        pid="$(tr -dc '0-9' < "$PID_FILE")"
+        kill "$pid" 2>/dev/null || true
+        local i=0
+        while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 30 ]; do
+            i=$((i + 1))
+            sleep 1
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            warn "process $pid did not stop within 30 s; sending SIGKILL"
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+        rm -f "$PID_FILE"
+        info "stopped"
+    else
+        rm -f "$PID_FILE"
+        info "not running"
+    fi
+}
+
+cmd_restart() {
+    cmd_stop
+    cmd_start
+}
+
+cmd_status() {
+    local rc=0
+    say "version: $VERSION"
+    say "app:     $APP_ROOT"
+    say "config:  $CONFIG_DIR"
+    say "data:    $DATA_DIR"
+    say "logs:    $LOG_DIR"
+    if service_installed; then
+        if service_active; then
+            say "service: active"
+        else
+            say "service: inactive"
+            rc=1
+        fi
+    elif pid_active; then
+        say "process: running (pid $(cat "$PID_FILE"))"
+    else
+        say "process: stopped"
+        rc=1
+    fi
+    if healthy; then
+        say "health:  UP ($(health_url))"
+    else
+        say "health:  unreachable ($(health_url))"
+        rc=1
+    fi
+    return "$rc"
+}
+
+cmd_logs() {
+    local follow=false
+    for arg in "$@"; do
+        case "$arg" in
+            -f|--follow) follow=true ;;
+            *) die "unknown logs option: $arg" ;;
+        esac
+    done
+    if [ -f "$LOG_DIR/kb.log" ]; then
+        if [ "$follow" = "true" ]; then
+            tail -n 200 -f "$LOG_DIR/kb.log"
+        else
+            tail -n 200 "$LOG_DIR/kb.log"
+        fi
+    elif has_systemd && service_installed; then
+        if [ "$follow" = "true" ]; then
+            systemctl_cmd -n 200 -f -u "$(systemd_unit)"
+        else
+            systemctl_cmd -n 200 -u "$(systemd_unit)"
+        fi
+    else
+        die "no log file at $LOG_DIR/kb.log"
+    fi
+}
+
+cmd_doctor() {
+    local rc=0
+    say "rag-mcp doctor"
+    local java
+    if java="$(java_bin)"; then
+        local version
+        version="$("$java" -version 2>&1 | awk -F'"' '/version/ {print $2; exit}')"
+        say "  java:      ${version:-unknown} ($java)"
+    else
+        say "  java:      MISSING"
+        rc=1
+    fi
+    if [ -f "$(jar_path)" ]; then
+        say "  jar:       $(jar_path)"
+    else
+        say "  jar:       MISSING ($(jar_path))"
+        rc=1
+    fi
+    if [ -f "$CONFIG_FILE" ]; then
+        say "  config:    $CONFIG_FILE"
+    else
+        say "  config:    missing (defaults apply)"
+    fi
+    if [ -d "$DATA_DIR" ] && [ -w "$DATA_DIR" ]; then
+        say "  data:      writable ($DATA_DIR)"
+    else
+        say "  data:      NOT WRITABLE ($DATA_DIR)"
+        rc=1
+    fi
+    if [ -d "$LOG_DIR" ] && [ -w "$LOG_DIR" ]; then
+        say "  logs:      writable ($LOG_DIR)"
+    else
+        say "  logs:      NOT WRITABLE ($LOG_DIR)"
+        rc=1
+    fi
+    if [ -f "$TOKEN_FILE" ]; then
+        say "  mcp token: present ($TOKEN_FILE)"
+    else
+        say "  mcp token: absent (loopback only)"
+    fi
+    if service_installed; then
+        say "  service:   installed"
+    else
+        say "  service:   not installed (background start is used)"
+    fi
+    if service_active; then
+        say "  state:     active"
+        if healthy; then
+            say "  health:    UP"
+        else
+            say "  health:    unreachable"
+            rc=1
+        fi
+        say "  database:  skipped (serve holds the instance lock)"
+    elif pid_active; then
+        say "  state:     running (pid $(cat "$PID_FILE"))"
+        if healthy; then
+            say "  health:    UP"
+        else
+            say "  health:    unreachable"
+            rc=1
+        fi
+        say "  database:  skipped (serve holds the instance lock)"
+    else
+        say "  state:     stopped"
+        if java="$(java_bin)" && [ -f "$(jar_path)" ]; then
+            say "  database:"
+            run_jar --kb.mode=doctor 2>&1 | sed 's/^/    /' || rc=1
+        fi
+    fi
+    return "$rc"
+}
+
+cmd_backup() {
+    local target="${1:-}"
+    require_java >/dev/null
+    local was_running=false
+    if service_active || pid_active; then
+        was_running=true
+        cmd_stop >/dev/null
+    fi
+    local rc=0
+    local args=(--kb.mode=backup)
+    if [ -n "$target" ]; then
+        args+=("--kb.backup-dir=$target")
+    fi
+    if ! run_jar "${args[@]}"; then
+        rc=1
+    fi
+    if [ "$was_running" = "true" ]; then
+        if ! cmd_start >/dev/null; then
+            warn "the service did not start after the backup; check 'rag-mcp logs'"
+            rc=1
+        fi
+    fi
+    return "$rc"
+}
+
+maven_version_from_jar() {
+    local java
+    java="$(java_bin)"
+    if [ -n "$java" ] && [ -f "$(jar_path)" ]; then
+        "$java" -jar "$(jar_path)" --kb.mode=version 2>/dev/null || true
+    fi
+}
+
+env_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\''/g")"
+}
+
+render_release_env() {
+    local version="$1"
+    printf 'RAG_MCP_VERSION=%s\n' "$(env_quote "$version")"
+    printf 'RAG_MCP_APP_ROOT=%s\n' "$(env_quote "$APP_ROOT")"
+    printf 'RAG_MCP_DATA_DIR=%s\n' "$(env_quote "$DATA_DIR")"
+    printf 'RAG_MCP_LOG_DIR=%s\n' "$(env_quote "$LOG_DIR")"
+    printf 'RAG_MCP_CONFIG_DIR=%s\n' "$(env_quote "$CONFIG_DIR")"
+    printf 'RAG_MCP_HOST=%s\n' "$(env_quote "$HOST")"
+    printf 'RAG_MCP_PORT=%s\n' "$(env_quote "$PORT")"
+    printf 'RAG_MCP_SYSTEM=%s\n' "$(env_quote "$SYSTEM_INSTALL")"
+    printf 'RAG_MCP_REPO=%s\n' "$(env_quote "$REPO")"
+}
+
+write_config_env() {
+    local version="$1"
+    local temporary="$CONFIG_DIR/.install.env.$$"
+    render_release_env "$version" > "$temporary"
+    chmod 0600 "$temporary"
+    mv -f "$temporary" "$CONFIG_DIR/install.env"
+    write_env_copies
+}
+
+write_env_copies() {
+    local target="$CONFIG_DIR/install.env"
+    if [ "$SYSTEM_INSTALL" = "true" ] && [ "$(id -u)" = "0" ]; then
+        chown root:rag-mcp "$target" 2>/dev/null || true
+        chmod 0640 "$target"
+    else
+        chmod 0600 "$target"
+    fi
+    local temporary="$APP_ROOT/.install.env.$$"
+    cp "$target" "$temporary"
+    chmod 0600 "$temporary"
+    mv -f "$temporary" "$APP_ROOT/install.env"
+}
+
+sha256_verify() {
+    local file="$1" expected="$2" actual=""
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual="$(sha256sum "$file" | awk '{print $1}')"
+    elif command -v shasum >/dev/null 2>&1; then
+        actual="$(shasum -a 256 "$file" | awk '{print $1}')"
+    elif command -v openssl >/dev/null 2>&1; then
+        actual="$(openssl dgst -sha256 "$file" | sed 's/^.*= //')"
+    else
+        die "no SHA-256 tool found (sha256sum, shasum or openssl)"
+    fi
+    [ "$actual" = "$expected" ] || die "SHA-256 mismatch for $file (expected $expected, got $actual)"
+}
+
+download() {
+    local url="$1" target="$2"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 3 --connect-timeout 15 -o "$target" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O "$target" "$url"
+    else
+        die "curl or wget is required"
+    fi
+}
+
+release_base_url() {
+    local version="$1"
+    if [ -n "${RAG_MCP_BASE_URL:-}" ]; then
+        printf '%s' "${RAG_MCP_BASE_URL%/}"
+    else
+        printf 'https://github.com/%s/releases/download/v%s' "$REPO" "$version"
+    fi
+}
+
+release_has_archive() {
+    local version="$1"
+    local url
+    url="$(release_base_url "$version")/kb-$version.tar.gz"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsIL --max-time 15 "$url" >/dev/null 2>&1
+    elif command -v wget >/dev/null 2>&1; then
+        wget --spider -q -T 15 "$url" >/dev/null 2>&1
+    else
+        return 1
+    fi
+}
+
+latest_version() {
+    if [ -n "$REQUESTED_VERSION" ]; then
+        printf '%s' "${REQUESTED_VERSION#v}"
+        return
+    fi
+    local url="https://api.github.com/repos/$REPO/releases?per_page=30"
+    local body tags
+    body="$(download_stdout "$url")" || die "cannot resolve releases from $url"
+    tags="$(printf '%s' "$body" \
+        | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p')"
+    [ -n "$tags" ] || die "no release tag in the GitHub response; set RAG_MCP_VERSION"
+    while IFS= read -r tag; do
+        case "$tag" in
+            *[!0-9.]*|"") continue ;;
+        esac
+        if release_has_archive "$tag"; then
+            printf '%s' "$tag"
+            return
+        fi
+    done <<EOF
+$tags
+EOF
+    die "no published release contains kb-<version>.tar.gz"
+}
+
+download_stdout() {
+    local url="$1"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 3 --connect-timeout 15 "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O - "$url"
+    else
+        return 1
+    fi
+}
+
+fetch_and_extract() {
+    local version="$1"
+    local work="$2"
+    local base
+    base="$(release_base_url "$version")"
+    local archive="$work/kb-$version.tar.gz"
+    info "downloading $base/kb-$version.tar.gz" >&2
+    download "$base/kb-$version.tar.gz" "$archive" || die "download failed: $base/kb-$version.tar.gz"
+    local checksum
+    if download "$base/kb-$version.tar.gz.sha256" "$work/release.sha256" 2>/dev/null; then
+        checksum="$(awk '{print $1}' "$work/release.sha256" | head -n1)"
+    else
+        die "checksum file not found: $base/kb-$version.tar.gz.sha256"
+    fi
+    sha256_verify "$archive" "$checksum"
+    if [ -n "${RAG_MCP_SHA256:-}" ]; then
+        sha256_verify "$archive" "$RAG_MCP_SHA256"
+    fi
+    if tar -tzf "$archive" | grep -Eq '(^/|(^|/)\.\.(/|$)|\.\.$)'; then
+        die "release archive contains an unsafe path"
+    fi
+    if tar -tvzf "$archive" | grep -Eq '^[lh]'; then
+        die "release archive contains a link"
+    fi
+    if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+        tar -xzf "$archive" -C "$work" --no-same-owner --no-same-permissions \
+            || die "cannot extract $archive"
+    else
+        tar -xzf "$archive" -C "$work" || die "cannot extract $archive"
+    fi
+    if find "$work/kb-$version" -type l | grep -q .; then
+        die "release archive contains symbolic links"
+    fi
+    [ -f "$work/kb-$version/bin/rag-mcp" ] || die "release archive has no bin/rag-mcp"
+    [ -f "$work/kb-$version/kb.jar" ] || die "release archive has no kb.jar"
+    printf '%s' "$work/kb-$version"
+}
+
+install_version() {
+    local extracted="$1" version="$2"
+    local versions="$APP_ROOT/versions"
+    mkdir -p "$versions"
+    local target="$versions/$version"
+    if [ -e "$target" ]; then
+        local keep="$versions/.$version.old.$$"
+        mv "$target" "$keep"
+        if ! mv "$extracted" "$target"; then
+            mv "$keep" "$target"
+            die "cannot install version $version"
+        fi
+        rm -rf "$keep"
+    else
+        mv "$extracted" "$target"
+    fi
+    chmod 0755 "$target/bin/rag-mcp"
+    chmod 0644 "$target/kb.jar"
+}
+
+switch_current() {
+    local version="$1"
+    local previous=""
+    if [ -L "$APP_ROOT/current" ]; then
+        previous="$(readlink "$APP_ROOT/current")"
+    fi
+    # -n keeps ln from following an existing "current" symlink into the
+    # version directory; -f replaces it atomically.
+    ln -sfn "versions/$version" "$APP_ROOT/current"
+    printf '%s' "$previous"
+}
+
+cmd_update() {
+    local target=""
+    local start_after=true
+    local force=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --version) [ $# -ge 2 ] || die "--version needs a value"; target="$2"; shift 2 ;;
+            --version=*) target="${1#*=}"; shift ;;
+            --no-start) start_after=false; shift ;;
+            --force) force=true; shift ;;
+            *) die "unknown update option: $1" ;;
+        esac
+    done
+    if [ -z "$target" ]; then
+        target="$(latest_version)"
+    fi
+    target="${target#v}"
+    if ! [[ "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        die "invalid version '$target' (expected X.Y.Z)"
+    fi
+    if [ "$target" = "$VERSION" ] && [ "$force" != "true" ]; then
+        info "already at version $target (use --force to reinstall)"
+        return 0
+    fi
+    require_java >/dev/null
+    local work
+    work="$(mktemp -d "${TMPDIR:-/tmp}/rag-mcp-update.XXXXXX")"
+    UPDATE_WORK="$work"
+    UPDATE_RESTART=false
+    UPDATE_DONE=false
+    trap cleanup_update EXIT
+
+    local was_running=false
+    if service_active || pid_active; then
+        was_running=true
+        UPDATE_RESTART=true
+        cmd_stop >/dev/null
+    fi
+    local backup_dir
+    backup_dir="$DATA_DIR/backup/pre-update-$(date -u +%Y-%m-%dT%H%M%SZ)"
+    info "backing up the current installation to $backup_dir"
+    if ! run_jar --kb.mode=backup --kb.backup-dir="$backup_dir"; then
+        die "pre-update backup failed; nothing was changed"
+    fi
+
+    local extracted
+    extracted="$(fetch_and_extract "$target" "$work")"
+    if ! install_version "$extracted" "$target"; then
+        die "could not install version $target; the previous version is still active"
+    fi
+    local previous
+    previous="$(switch_current "$target")"
+    VERSION="$target"
+    write_config_env "$target"
+
+    if ! run_jar --kb.mode=doctor >"$work/doctor.log" 2>&1; then
+        warn "the new version failed its doctor check:"
+        sed 's/^/  /' "$work/doctor.log" >&2 || true
+        rollback_update "$previous" "$was_running"
+        die "update rolled back; backup stays at $backup_dir"
+    fi
+    info "new version passed the doctor check"
+
+    if [ "$start_after" = "true" ] && { [ "$was_running" = "true" ] || service_installed; }; then
+        if ! cmd_start; then
+            warn "the new version did not become healthy; rolling back"
+            rollback_update "$previous" "$was_running"
+            die "update rolled back; backup stays at $backup_dir"
+        fi
+    fi
+    UPDATE_DONE=true
+    info "updated to $target"
+    info "backup: $backup_dir"
+}
+
+cleanup_update() {
+    if [ "$UPDATE_RESTART" = "true" ] && [ "$UPDATE_DONE" != "true" ]; then
+        warn "update did not finish; restarting the previous version"
+        cmd_start >/dev/null 2>&1 || true
+    fi
+    [ -n "$UPDATE_WORK" ] && rm -rf "$UPDATE_WORK"
+}
+
+rollback_update() {
+    local previous="$1" was_running="$2"
+    if [ -n "$previous" ]; then
+        ln -sfn "$previous" "$APP_ROOT/current"
+        write_config_env "${previous##*/}"
+    fi
+    if [ "$was_running" = "true" ]; then
+        cmd_start >/dev/null 2>&1 || true
+    fi
+    UPDATE_DONE=true
+}
+
+path_is_inside() {
+    case "$1" in
+        "$APP_ROOT"|"$APP_ROOT"/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+cmd_uninstall() {
+    local purge=false
+    local assume_yes=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --purge) purge=true; shift ;;
+            --yes|-y) assume_yes=true; shift ;;
+            *) die "unknown uninstall option: $1" ;;
+        esac
+    done
+    if [ "$DATA_DIR" = "/" ] || [ "$CONFIG_DIR" = "/" ] || [ "$LOG_DIR" = "/" ] \
+            || [ -z "$DATA_DIR" ] || [ -z "$CONFIG_DIR" ] || [ -z "$LOG_DIR" ]; then
+        die "refusing to uninstall with an unsafe data/config/log path"
+    fi
+    case "$APP_ROOT" in
+        */Cellar/*|*/opt/homebrew/*|*/.linuxbrew/*|*/linuxbrew/*|*/homebrew/opt/*)
+            die "Homebrew installation: use 'brew services stop rag-mcp' and 'brew uninstall rag-mcp' instead"
+            ;;
+    esac
+    if [ "$purge" = "true" ] && [ "$assume_yes" != "true" ]; then
+        printf '%s\n' "This deletes ALL data: $DATA_DIR and $CONFIG_DIR."
+        printf 'Type DELETE to continue: '
+        local answer=""
+        read -r answer || answer=""
+        [ "$answer" = "DELETE" ] || die "purge cancelled; program and data kept"
+    fi
+    cmd_stop >/dev/null 2>&1 || true
+    if has_systemd && service_installed; then
+        local unit_name
+        unit_name="$(systemd_unit)"
+        systemctl_cmd disable "$unit_name" >/dev/null 2>&1 || true
+        local unit
+        unit="$(systemctl_cmd show -p FragmentPath --value "$unit_name" 2>/dev/null || true)"
+        [ -n "$unit" ] && rm -f "$unit"
+        systemctl_cmd daemon-reload >/dev/null 2>&1 || true
+    fi
+    if has_launchd; then
+        local plist="$HOME/Library/LaunchAgents/$LAUNCHD_LABEL.plist"
+        launchctl bootout "gui/$(id -u)/$LAUNCHD_LABEL" 2>/dev/null || true
+        rm -f "$plist"
+    fi
+    local bin_link=""
+    if [ -L "$HOME/.local/bin/rag-mcp" ]; then
+        bin_link="$HOME/.local/bin/rag-mcp"
+    elif [ -L /usr/local/bin/rag-mcp ] && [ "$SYSTEM_INSTALL" = "true" ]; then
+        bin_link=/usr/local/bin/rag-mcp
+    fi
+    [ -n "$bin_link" ] && rm -f "$bin_link"
+    # Remove only program files. The default data directory lives below the
+    # prefix, so a blanket rm -rf would delete the knowledge base on a plain
+    # uninstall. User data, config and logs are removed only with --purge.
+    rm -rf "$APP_ROOT/versions" "$APP_ROOT/bin" "$APP_ROOT/share" "$APP_ROOT/libexec"
+    rm -f "$APP_ROOT/current" "$APP_ROOT/install.env" "$APP_ROOT/kb.jar"
+    if ! path_is_inside "$DATA_DIR" && ! path_is_inside "$CONFIG_DIR" \
+            && ! path_is_inside "$LOG_DIR"; then
+        rmdir "$APP_ROOT" 2>/dev/null || true
+    fi
+    info "program removed"
+    if [ "$purge" = "true" ]; then
+        rm -rf "$DATA_DIR" "$CONFIG_DIR" "$LOG_DIR"
+        info "data, configuration and logs removed"
+    else
+        info "data kept:   $DATA_DIR"
+        info "config kept: $CONFIG_DIR"
+        info "logs kept:   $LOG_DIR"
+        info "re-run with --purge --yes to delete them"
+    fi
+}
+
+cmd_config() {
+    case "${1:-show}" in
+        show|"")
+            say "app:    $APP_ROOT"
+            say "config: $CONFIG_FILE"
+            say "data:   $DATA_DIR"
+            say "logs:   $LOG_DIR"
+            say "mcp:    http://$HOST:$PORT/mcp"
+            if [ -f "$TOKEN_FILE" ]; then say "token:  set ($TOKEN_FILE)"; else say "token:  not set"; fi
+            ;;
+        path) printf '%s\n' "$CONFIG_FILE" ;;
+        token)
+            [ -f "$TOKEN_FILE" ] || die "no MCP token configured (loopback only)"
+            mcp_token
+            printf '\n'
+            ;;
+        edit)
+            [ -f "$CONFIG_FILE" ] || die "no configuration file at $CONFIG_FILE"
+            "${EDITOR:-vi}" "$CONFIG_FILE"
+            ;;
+        *) die "unknown config command: $1" ;;
+    esac
+}
+
+cmd_init() {
+    run_jar --kb.mode=init --kb.mcp.host="$HOST" --kb.mcp.port="$PORT"
+}
+
+cmd_connect() {
+    KB_MCP_TOKEN="$(mcp_token)" run_jar --kb.mode=connect \
+        --kb.mcp.host="$HOST" --kb.mcp.port="$PORT"
+}
+
+cmd_ingest() {
+    require_java >/dev/null
+    local full=false
+    for arg in "$@"; do
+        case "$arg" in
+            --full|--full-rescan) full=true ;;
+            *) die "unknown ingest option: $arg" ;;
+        esac
+    done
+    local was_running=false
+    if service_active || pid_active; then
+        was_running=true
+        cmd_stop >/dev/null
+    fi
+    local rc=0
+    if [ "$full" = "true" ]; then
+        run_jar --kb.mode=batch --kb.full-rescan=true || rc=$?
+    else
+        run_jar --kb.mode=batch || rc=$?
+    fi
+    if [ "$was_running" = "true" ]; then
+        cmd_start >/dev/null || rc=1
+    fi
+    return "$rc"
+}
+
+cmd_serve() {
+    exec_serve
+}
+
+exec_serve() {
+    local java
+    java="$(require_java)"
+    mkdir -p "$LOG_DIR" "$DATA_DIR"
+    # shellcheck disable=SC2206
+    local opts=($(java_opts_array))
+    local -a command=("$java" "${opts[@]}"
+        -XX:ErrorFile="$LOG_DIR/hs_err_pid%p.log"
+        -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath="$LOG_DIR"
+        -jar "$(jar_path)"
+        --kb.home="$DATA_DIR"
+        --spring.config.additional-location="optional:file:$CONFIG_FILE"
+        --kb.mode=serve)
+    if [ "$SYSTEM_INSTALL" = "true" ] && [ "$(id -u)" = "0" ] \
+            && command -v runuser >/dev/null 2>&1; then
+        exec runuser -u rag-mcp -- "${command[@]}"
+    fi
+    exec "${command[@]}"
+}
+
+main() {
+    local command="${1:-help}"
+    shift || true
+    case "$command" in
+        start) cmd_start ;;
+        stop) cmd_stop ;;
+        restart) cmd_restart ;;
+        status) cmd_status ;;
+        logs) cmd_logs "$@" ;;
+        doctor) cmd_doctor ;;
+        backup) cmd_backup "$@" ;;
+        update) cmd_update "$@" ;;
+        uninstall) cmd_uninstall "$@" ;;
+        config) cmd_config "$@" ;;
+        version)
+            say "rag-mcp $VERSION"
+            local jar_version
+            jar_version="$(maven_version_from_jar)"
+            if [ -n "$jar_version" ]; then
+                say "kb $jar_version"
+            fi
+            ;;
+        connect) cmd_connect ;;
+        ingest) cmd_ingest "$@" ;;
+        init) cmd_init ;;
+        __serve) cmd_serve ;;
+        help|-h|--help) usage ;;
+        *) usage >&2; die "unknown command: $command" ;;
+    esac
+}
+
+main "$@"

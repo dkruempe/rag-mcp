@@ -66,23 +66,27 @@ public class SnapshotService {
         Files.createDirectories(target.getParent());
         Files.createDirectories(home.resolve("backup"));
 
-        Path work = Files.createTempDirectory(home.resolve("backup"), ".export-");
+        Path parent = Files.createTempDirectory(home.resolve("backup"), ".export-");
+        // BackupService refuses an existing target, so the bundle gets its own
+        // fresh child directory inside the temporary parent.
+        Path work = parent.resolve("bundle");
         try {
             backups.backup(work.toString());
             boolean h2 = Boolean.TRUE.equals(jdbc.execute((ConnectionCallback<Boolean>) DatabaseProduct::isH2));
             String dbProduct = h2 ? "h2" : "derby";
             String dbPath = h2 ? "h2/kb.zip" : "derby/kb";
-            if (h2) {
-                Path archive = work.resolve("kb.zip");
-                Path destination = work.resolve("h2").resolve("kb.zip");
-                Files.createDirectories(destination.getParent());
-                Files.move(archive, destination, StandardCopyOption.REPLACE_EXISTING);
-            } else {
-                Path derby = work.resolve("kb");
-                Path destination = work.resolve("derby").resolve("kb");
-                Files.createDirectories(destination.getParent());
-                Files.move(derby, destination, StandardCopyOption.REPLACE_EXISTING);
+            // BackupService writes database/kb (Derby) or database/kb.zip (H2).
+            // The legacy top-level layout stays accepted for old helpers/tests.
+            Path dbSource = work.resolve("database").resolve(h2 ? "kb.zip" : "kb");
+            if (!Files.exists(dbSource)) {
+                dbSource = work.resolve(h2 ? "kb.zip" : "kb");
             }
+            if (!Files.exists(dbSource)) {
+                throw new IOException("backup produced no database payload under " + work);
+            }
+            Path destination = work.resolve(dbPath);
+            Files.createDirectories(destination.getParent());
+            moveIfDifferent(dbSource, destination);
 
             Map<String, Object> manifest = new LinkedHashMap<>();
             manifest.put("format", FORMAT);
@@ -93,19 +97,28 @@ public class SnapshotService {
             manifest.put("dbPath", dbPath);
             manifest.put("counts", counts());
             manifest.put("sources", sourceNames());
+            manifest.put("rawIncluded", Files.isDirectory(work.resolve("raw")));
             Files.writeString(work.resolve("manifest.json"),
                     new tools.jackson.databind.ObjectMapper()
                             .writerWithDefaultPrettyPrinter()
                             .writeValueAsString(manifest));
 
             zip(work, target);
+            BackupBundle.restrictFileToOwner(target);
             String hash = sha256(target);
             Files.writeString(target.resolveSibling(target.getFileName() + ".sha256"),
                     hash + "  " + target.getFileName() + "\n");
             return target;
         } finally {
-            deleteRecursively(work);
+            deleteRecursively(parent);
         }
+    }
+
+    private static void moveIfDifferent(Path source, Path target) throws IOException {
+        if (source.toAbsolutePath().normalize().equals(target.toAbsolutePath().normalize())) {
+            return;
+        }
+        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
     }
 
     private long schemaVersion() {

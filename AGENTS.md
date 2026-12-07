@@ -14,11 +14,14 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1684 tests
+mvn -B -ntp test                    # full suite; currently 1714 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
 mvn -B -ntp -DskipTests package     # jar only
+mvn -B -ntp -DskipTests package && bash install/tests/run.sh  # installer tests
+scripts/package-release.sh 0.2.0     # release tarball + checksum
+bash scripts/kb-verify-restore.sh <bundle>  # restore drill (temp home)
 ```
 
 - Run from the repo root. Eval/config paths are filesystem-relative.
@@ -50,6 +53,11 @@ mvn -B -ntp -DskipTests package     # jar only
   version string in MCP, eval or snapshot code.
 - `scripts/download-test-models.sh` fetches the e5-small model and tokenizer the ONNX
   tests need (`data/models`); the nightly workflow caches them.
+- `install/tests/run.sh` builds local releases, serves them through `file://`, and covers
+  fresh/idempotent install, checksum refusal, old Java, unsupported OS, backup, update and
+  uninstall. It needs `target/kb.jar` but no network and no root.
+- `scripts/package-release.sh` builds `target/release/kb-<version>.tar.gz` deterministically
+  (sorted entries, fixed mtime); `scripts/render-homebrew-formula.sh` pins its SHA-256.
 - `mvn verify` runs PMD 7 with `config/pmd/ruleset.xml`; priority 1-2 findings fail the
   build. Suppress a single finding inline with `// NOPMD - <why>` or
   `@SuppressWarnings("PMD.RuleName")`, never by weakening a category without a comment in
@@ -78,11 +86,14 @@ mvn -B -ntp -DskipTests package     # jar only
 ## CI and repository settings
 
 - `.github/workflows/ci.yml`: `docs` (structure, anchors, eval fixtures), `build`
-  (`mvn -B -ntp verify`, test-count gate, Jar + SHA-256), `scripts` (ShellCheck, Actionlint)
-  and `image` (Compose check, image build, container smoke). `docs` and `build` are the
-  required checks on `main`.
+  (`mvn -B -ntp verify`, test-count gate, Jar + SHA-256), `installer` (Ubuntu) and
+  `installer-macos` (the same installer/update/uninstall tests on macOS), `scripts`
+  (ShellCheck, Actionlint), and `image` (Compose check, image build, container smoke).
+  `docs` and `build` are the required checks on `main`.
 - `.github/workflows/release.yml` runs on `v*` tags and refuses a tag that does not equal
-  the non-SNAPSHOT `pom.xml` version; it publishes the Jar and its checksum.
+  the non-SNAPSHOT `pom.xml` version; it publishes the Jar, the installer tarball, both
+  checksums and the Homebrew formula, after smoke-installing the artifact locally and
+  again from the published release.
 - `.github/workflows/nightly.yml` runs the ONNX tests with cached models; the PDF and
   model-dependent suites stay out of pull requests.
 - `.gitea/workflows/deploy.yml` belongs to the internal Gitea instance on the `deploy`
@@ -93,9 +104,9 @@ mvn -B -ntp -DskipTests package     # jar only
 - `serve` is the default mode and the only web mode. UI + MCP share
   `127.0.0.1:8080` (`kb.mcp.host`/`kb.mcp.port`, also `server.address/port`).
 - **One process per `KB_HOME`.** `serve`, `batch`, `rebuild-index`, `eval`, `rerank-eval`,
-  `preflight`, `preview`, `status`, `doctor`, `backup`, `export`, `retry-failed` all take
-  `$KB_HOME/.kb.lock`. Stop `serve` before any of them. Only `init`, `connect`,
-  `probe`, and `pi-report` are lock-free.
+  `preflight`, `preview`, `status`, `doctor`, `backup`, `export`, `retry-failed`,
+  `restore` all take `$KB_HOME/.kb.lock`. Stop `serve` before any of them. Only `init`,
+  `connect`, `probe`, `version`, `verify-backup` and `pi-report` are lock-free.
 - Derby is the default system of record. H2 is optional via `KB_DB_URL`; no Derby→H2
   migration. `AUTO_SERVER=TRUE` fixes DB access only — Lucene still has one writer.
 - Lucene is derived and rebuildable with `--kb.mode=rebuild-index`; it is not a source
@@ -106,10 +117,16 @@ mvn -B -ntp -DskipTests package     # jar only
   `--kb.retention.*-dry-run=false` flag is set.
 - The ingest scheduler is opt-in via `kb.ingest.schedule.cron` (empty = off). It never sets
   `full-rescan=true` and skips while another admin/ingest job is active.
-- Schema version is 8; `metric_snapshot` stores persisted dashboard/status values.
-  Do not add per-source tables for JUnit/HomeAssistant; use `source`/`scope`/`metric`
-  rows.
-- `KbApplication` handles `init`, `connect`, `probe`, and `apply-import` before Spring.
+- Schema version is 8; `DatabaseBootstrap` keeps an ordered list of idempotent
+  `MigrationStep`s and records every applied version exactly once in `schema_version`.
+  Add a step at the end and bump `CURRENT_SCHEMA_VERSION`; never edit an existing step.
+  `metric_snapshot` stores persisted dashboard/status values. Do not add per-source tables
+  for JUnit/HomeAssistant; use `source`/`scope`/`metric` rows.
+- `backup` writes a full bundle (`database/` + `raw/` + `manifest.json` with checksums).
+  `restore` copies the current DB/raw to `backup/pre-restore-<UTC>` before swapping and
+  deletes Lucene; `rebuild-index` follows. `verify-backup` is lock-free.
+- `KbApplication` handles `init`, `connect`, `probe`, `version`, `restore`,
+  `verify-backup`, and `apply-import` before Spring.
   Pass `--kb.home=...` explicitly when using an extra YAML file: pre-Spring lock/log
   setup reads flags/`KB_HOME`, not YAML.
 - `stdio` requires both `--kb.mode=stdio --kb.mcp.transport=stdio`.
@@ -309,7 +326,12 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=eval \
 
 - Read-only pages are public. Admin is optional (`KB_ADMIN_ENABLED=true`) and requires
   `KB_ADMIN_PASSWORD` or `KB_ADMIN_PASSWORD_HASH`; `/admin/**` and `/api/admin/**` need
-  ADMIN. MCP has its own optional bearer token (`KB_MCP_TOKEN`); empty disables auth.
+  ADMIN. MCP has its own bearer token (`KB_MCP_TOKEN`). An empty token is only accepted
+  on loopback; `McpExposureGuard` refuses to start otherwise unless
+  `kb.mcp.allow-unauthenticated=true` is set explicitly. `McpTokenFilter` hashes both
+  sides and compares with `MessageDigest.isEqual`; never log the token.
+- `ConfigDiagnostics` (`doctor`) reports unsafe exposure, short tokens, plaintext admin
+  passwords, a non-writable/world-writable home and H2 selected over existing Derby.
 - `?chunk=<id>` focuses/highlights the exact chunk; `?lines=Lx-Ly` is the legacy fallback.
   Invalid chunks fall back rather than 404. Sectionless chunks render standalone.
 - Search/reader PDF links point at the page viewer, not the full PDF. Keep the full-PDF

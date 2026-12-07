@@ -117,6 +117,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private final Analyzer analyzer;
     private final int commitIntervalDocs;
     private final int vectorDim;
+    private final LuceneBoostPolicy boostPolicy;
 
     private Directory directory;
     private IndexWriter writer;
@@ -135,6 +136,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         this.analyzer = createAnalyzer();
         this.commitIntervalDocs = Math.max(100, properties.getIndex().getCommitIntervalDocs());
         this.vectorDim = Math.max(1, properties.getEmbedding().getDim());
+        this.boostPolicy = new LuceneBoostPolicy(properties);
         try {
             open();
         } catch (IOException e) {
@@ -627,9 +629,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             }
             reranked.put(entry.getKey(), score);
         }
-        applyDocumentAuthority(reranked, byChunkId);
-        applySourcePenalties(reranked, byChunkId);
-        applyChunkKindBoost(reranked, byChunkId, request.query());
+        boostPolicy.apply(reranked, chunkId -> {
+            Candidate candidate = byChunkId.get(chunkId);
+            return candidate == null ? null : candidate.document();
+        }, request.query());
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(reranked.size());
         for (Map.Entry<Long, Double> entry : reranked.entrySet()) {
@@ -896,93 +899,6 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      * byte-identical. Keyword/vector modes keep their branch order; there is no
      * fusion value to multiply there.
      */
-    private void applyDocumentAuthority(Map<Long, Double> scores,
-            Map<Long, Candidate> byChunkId) {
-        double boost = properties.getSearch().getDocAuthorityBoost();
-        // Written as !(> 0) so NaN is treated like the disabled default.
-        if (!(boost > 0.0)) {
-            return;
-        }
-        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
-            Candidate candidate = byChunkId.get(entry.getKey());
-            if (candidate == null) {
-                continue;
-            }
-            double level = DocumentAuthority.level(
-                    candidate.document().get(LuceneFields.TITLE));
-            entry.setValue(entry.getValue()
-                    * DocumentAuthority.multiplier(level, boost));
-        }
-    }
-
-    /**
-     * Opt-in multiplier for table chunks after fusion, heading rerank and the
-     * source penalties, before MMR picks the final order. The table signal is
-     * a multiplier like the other reranks, so {@code rawScore}/{@code
-     * scoreBoost} stay meaningful and the candidate set is unchanged. Default
-     * 0.0 is a no-op; keyword and vector modes keep their branch order.
-     */
-    private void applyChunkKindBoost(Map<Long, Double> scores,
-            Map<Long, Candidate> byChunkId, String query) {
-        double boost = properties.getSearch().getTableBoost();
-        // Written as !(> 0) so NaN is treated like the disabled default.
-        if (!(boost > 0.0)) {
-            return;
-        }
-        List<String> queryTerms = properties.getSearch().getTableBoostQueryTerms();
-        if (!queryTerms.isEmpty()) {
-            String lowered = query == null ? "" : query.toLowerCase(Locale.ROOT);
-            boolean matches = queryTerms.stream()
-                    .filter(term -> term != null && !term.isBlank())
-                    .anyMatch(term -> lowered.contains(term.toLowerCase(Locale.ROOT)));
-            if (!matches) {
-                return;
-            }
-        }
-        List<String> products = properties.getSearch().getTableBoostProducts();
-        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
-            Candidate candidate = byChunkId.get(entry.getKey());
-            if (candidate == null
-                    || !"table".equals(candidate.document().get(LuceneFields.CHUNK_KIND))) {
-                continue;
-            }
-            if (!products.isEmpty()) {
-                String product = candidate.document().get(LuceneFields.PRODUCT);
-                if (product == null || products.stream().noneMatch(p -> p.equalsIgnoreCase(product))) {
-                    continue;
-                }
-            }
-            entry.setValue(entry.getValue() * (1.0 + boost));
-        }
-    }
-
-    /**
-     * Downranks structural pages after fusion and the heading/authority
-     * reranks. Both penalties default to 0, so the fused order and every score
-     * stay byte-identical unless a deployment opts in.
-     */
-    private void applySourcePenalties(Map<Long, Double> scores,
-            Map<Long, Candidate> byChunkId) {
-        double navigation = properties.getSearch().getNavigationPenalty();
-        double appendix = properties.getSearch().getAppendixPenalty();
-        if (!(navigation > 0.0) && !(appendix > 0.0)) {
-            return;
-        }
-        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
-            Candidate candidate = byChunkId.get(entry.getKey());
-            if (candidate == null) {
-                continue;
-            }
-            double factor = SourcePenalty.factor(
-                    candidate.document().get(LuceneFields.URI),
-                    candidate.document().get(LuceneFields.TITLE),
-                    navigation, appendix);
-            if (factor != 1.0) {
-                entry.setValue(entry.getValue() * factor);
-            }
-        }
-    }
-
     @Override
     public IndexStats stats() throws IOException {
         IndexSearcher searcher = searcherManager.acquire();

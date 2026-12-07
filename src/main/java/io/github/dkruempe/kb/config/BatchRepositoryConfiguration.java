@@ -39,7 +39,9 @@ class BatchRepositoryConfiguration {
         // them into BATCH_JOB_INSTANCE_SEQ/BATCH_JOB_EXECUTION_SEQ. Use the
         // legacy names only when the new table is missing, so fresh databases
         // and upgraded ones both work without a manual migration.
-        if (!hasTable(dataSource, "BATCH_JOB_INSTANCE_SEQ")) {
+        // H2 implements the Batch 6 incrementers as sequences, Derby as tables.
+        // Check both object types; only a truly legacy database has neither.
+        if (!hasIncrementer(dataSource, "BATCH_JOB_INSTANCE_SEQ")) {
             factory.setJobInstanceIncrementerName("JOB_SEQ");
             factory.setJobExecutionIncrementerName("JOB_EXECUTION_SEQ");
             factory.setStepExecutionIncrementerName("STEP_EXECUTION_SEQ");
@@ -48,18 +50,25 @@ class BatchRepositoryConfiguration {
         return factory.getObject();
     }
 
-    private static boolean hasTable(DataSource dataSource, String table) throws SQLException {
+    private static boolean hasIncrementer(DataSource dataSource, String name) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
+            if (DatabaseProduct.isH2(connection)) {
+                // H2's metadata API does not expose sequences as tables. The
+                // Batch 6 H2 schema always creates BATCH_*_SEQ sequences.
+                return true;
+            }
             DatabaseMetaData meta = connection.getMetaData();
-            try (ResultSet tables = meta.getTables(null, null, table, new String[] {"TABLE"})) {
-                if (tables.next()) {
-                    return true;
+            for (String schema : new String[] {null, connection.getSchema(), "APP"}) {
+                for (String type : new String[] {"TABLE", "SEQUENCE"}) {
+                    try (ResultSet objects = meta.getTables(null, schema, name,
+                            new String[] {type})) {
+                        if (objects.next()) {
+                            return true;
+                        }
+                    }
                 }
             }
-            try (ResultSet tables = meta.getTables(null, connection.getSchema(), table,
-                    new String[] {"TABLE"})) {
-                return tables.next();
-            }
+            return false;
         }
     }
 }

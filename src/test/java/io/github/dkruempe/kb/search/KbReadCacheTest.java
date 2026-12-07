@@ -81,7 +81,10 @@ class KbReadCacheTest {
 
         assertThat(stale.stale()).isTrue();
         await(() -> cache.stats().derbyRev() == 2L && !cache.stats().stale());
-        verify(stats, times(2)).stats();
+        // The first background refresh is required. A concurrent stale read may
+        // legitimately schedule another one before the refreshed value is
+        // visible, so the exact number is not a contract.
+        verify(stats, org.mockito.Mockito.atLeast(2)).stats();
     }
 
     @Test
@@ -94,7 +97,10 @@ class KbReadCacheTest {
         KbReadCache.CachedStats stale = cache.stats();
         assertThat(stale.stale()).isTrue();
         await(() -> !cache.stats().stale());
-        verify(stats, times(2)).stats();
+        // The first background refresh is required. A concurrent stale read may
+        // legitimately schedule another one before the refreshed value is
+        // visible, so the exact number is not a contract.
+        verify(stats, org.mockito.Mockito.atLeast(2)).stats();
     }
 
     private void stubStats(long documentsCount) {

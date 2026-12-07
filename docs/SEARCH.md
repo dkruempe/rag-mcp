@@ -150,7 +150,7 @@ Every hit describes itself; the fields live in the Lucene index and in the MCP h
 | `section_ordinal` | 0-based ordinal of the section; `null` if the chunk belongs to no section. Two hits with the same `doc_id` and the same `section_ordinal` are siblings of one section (e.g. catalogue line + prose explanation), not duplicates. |
 | `snippets_are_excerpts` | Root field `true`: `snippet` is an excerpt of the chunk body, never the full text. |
 | `index_generation`, `indexed_at` | `lucene_gen`/`updated_at` from `kb_stats`; they make stale chunk IDs visible. Informational only, not a substitute for `kb_health`. `lucene_gen` is a maintenance counter, not a corpus fingerprint. |
-| `build_sha`, `build_dirty`, `build_time`, `build_branch` | Build origin from `git.properties`/worktree marker (overridable via `KB_BUILD_*`); in the `kb_search` root, in `kb_get_document` and as a `build` detail under `/actuator/info`. |
+| `build_sha`, `build_dirty`, `build_time`, `build_branch` | Build origin from `git.properties`/worktree marker (overridable via `KB_BUILD_*`); in the `kb_search` root, in `kb_get_document`, and in `kb_health`/`kb_stats`. The public actuator exposes only the health status by default. |
 | `corpus_fingerprint` | `chunk_count:document_count:max_document_rev:` plus SHA-256 over sorted `document.id:content_hash`; in `kb_stats`, `kb_health` and `doctor`. Changes only when document/chunk content changes, not when `lucene_gen` changes. |
 
 `chunk_kind` and `section_ordinal` are written at indexing time: `IndexedChunk`
@@ -663,6 +663,39 @@ KB_HOME=./data java -jar target/kb.jar --kb.mode=pi-report \
 > Spring improvement comes from the navigation/appendix penalty and the
 > gold hygiene (`profile-specific-files`), not from ranking weights. The
 > difference to the tables below is corpus growth, not a ranking regression.
+
+### Refactor verification 2026-12-06 (current local corpus)
+
+The `SearchService`/`LuceneSearchIndex`/`StructureAwareChunker` split was measured on the
+local development corpus, **not** on the 2026-11-01 or round-4 corpus:
+
+| Condition | Value |
+|---|---|
+| Corpus | 6 243 documents, 97 307 chunks, 63 798 sections |
+| Fingerprint | `97307:6243:23752:14b535329df821e9ad90efa83163965555220a146a48ab0d921e5100e63043a8` |
+| Index | generation 459, 97 307 indexed chunks, schema 8 |
+| Code | working tree on commit `a12095a` |
+| Models | `multilingual-e5-base` + `mmarco-mMiniLMv2-L12-H384-v1` (spring-batch rerank) |
+| Command | `--kb.mode=eval --kb.eval.mode=hybrid --kb.eval.top-k=10` (warmup excluded) |
+
+| Set | Questions | Recall@10 | MRR@10 | p95 |
+|---|---|---|---|---|
+| IBM 162 (split) | 162 | 0.969 | 0.852 | 195 ms |
+| Chunking | 29 | 0.966 | 0.847 | 280 ms |
+| Spring 33 | 33 | 0.970 | 0.843 | 140 ms |
+| Spring Batch 22 | 22 | **1.000** | 0.964 | 269 ms |
+| Mixed 20 (unscoped) | 20 | 0.850 | 0.788 | 342 ms |
+
+**Regression check.** The same IBM set was run with the unmodified `HEAD` jar
+(`a12095a`) against the same index: **0.969 / 0.852** — identical to the refactored
+working tree. The other sets were not re-run on the old code; the ranking code paths are
+covered by `SearchServiceTest`, `LuceneSearchIndexTest`, `AnswerabilityGate` tests and the
+structure tests.
+
+The numbers are lower than the 2026-11-01 snapshot because that snapshot measured
+35 837 chunks; this corpus is 2.7× larger. Do not compare the two. `scripts/eval-gate.sh`
+refuses a comparison across different corpus fingerprints (exit 2) unless
+`--allow-corpus-drift` is passed.
 
 ### Round 4 measurements (2026-10-29, historical)
 

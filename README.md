@@ -52,7 +52,29 @@ hybrid query returns in roughly 100–250 ms p95; that is comfortable for intera
 not for a shared enterprise service. Details and numbers: [docs/SEARCH.md](docs/SEARCH.md)
 and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Quick start
+## Install (Linux and macOS)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.sh | bash
+rag-mcp status
+```
+
+The installer resolves the newest **stable release with installer assets**, verifies its SHA-256, keeps program
+files, configuration, data and logs separate, generates an MCP token and starts a systemd
+user unit (Linux) or LaunchAgent (macOS). No root required; `--system` is optional.
+Updates, rollback and uninstall are one command:
+
+```bash
+rag-mcp update
+rag-mcp backup /backup/kb-2026-12-06
+rag-mcp uninstall          # keeps data and configuration
+```
+
+Full options, paths, Homebrew and manual installs: [docs/INSTALL.md](docs/INSTALL.md),
+updates: [docs/UPGRADING.md](docs/UPGRADING.md), backup/restore:
+[docs/BACKUP.md](docs/BACKUP.md). Windows is supported through Docker or WSL2.
+
+## Quick start from a source checkout
 
 Prerequisites: **JDK 21** and **Maven 3.9+**. No GPU, no external database, no network at
 search time.
@@ -222,7 +244,8 @@ java -jar target/kb.jar --kb.mode=status
 java -jar target/kb.jar --kb.mode=doctor   # on drift: rebuild-index
 ```
 
-Backup, restore, logs and the Docker specifics: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Backup, restore, logs and the Docker specifics:
+[docs/BACKUP.md](docs/BACKUP.md) and [docs/OPERATIONS.md](docs/OPERATIONS.md).
 The single most important rule: **one process per `KB_HOME`**.
 
 ## Development
@@ -232,7 +255,7 @@ mvn -B -ntp verify     # tests, PMD gate
 mvn -B -ntp package    # target/kb.jar
 ```
 
-1684 tests, in-memory Derby and H2, no network required.
+1714 tests, in-memory Derby and H2, no network required.
 
 Project structure, architecture decisions and extension points:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Checks and conventions:
@@ -259,8 +282,14 @@ The hub is **[docs/README.md](docs/README.md)**. The most used pages:
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, Derby/Lucene consistency, data model |
 | [docs/SEARCH.md](docs/SEARCH.md) | Modes, ranking, filters, evaluation and measurements |
 | [docs/SOURCES.md](docs/SOURCES.md) | Connectors, configuration, licenses |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Backup/restore, rebuild, logs, health |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, tests, PMD gate, extension points |
+| [docs/INSTALL.md](docs/INSTALL.md) | Installer, Linux/macOS/Homebrew, service, paths |
+| [docs/UPGRADING.md](docs/UPGRADING.md) | Updates, rollback, schema migrations |
+| [docs/BACKUP.md](docs/BACKUP.md) | Full backup, verification, restore, drill |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Environment variables, precedence, safe defaults |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Install, service, search and backup failures |
+| [docs/SECURITY.md](docs/SECURITY.md) | Threat model, MCP/admin auth, data at rest |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Rebuild, logs, health, retention, schema upgrade |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Build, tests, installer tests, PMD gate, extension points |
 
 ## Contributing
 
