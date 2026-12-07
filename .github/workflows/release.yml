@@ -40,6 +40,16 @@ jobs:
         id: version
         run: |
           set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then
+            version="${{ inputs.version }}"
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "invalid dispatch version: $version" >&2
+              exit 1
+            fi
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "dry-run: building $version without publishing"
+            exit 0
+          fi
           version="$(python3 - <<'PY'
           import xml.etree.ElementTree as ET
           ns = {"m": "http://maven.apache.org/POM/4.0.0"}
