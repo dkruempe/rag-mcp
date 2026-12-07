@@ -1412,7 +1412,7 @@ class KbToolCatalogContractTest {
                 .contains("Embedding coverage: 1.0 (34791/34791 chunks, 1.001 chunks per vector)")
                 .contains("Failed documents: 3")
                 .contains("Unresolved skipped items: 5")
-                .contains("Queries logged: 42")
+                .contains("Query-log entries: 42")
                 .contains("Query log answerability: 0.7143 (30/42 queries)")
                 .contains("Query zero-hit rate: 7.14% (3/42)")
                 .contains("Query answerable rate: 80.00% (24/30 with verdict)")
@@ -1518,7 +1518,10 @@ class KbToolCatalogContractTest {
             McpSchema.ToolAnnotations annotations = spec.tool().annotations();
             assertThat(annotations).as(spec.tool().name() + " annotations").isNotNull();
             assertThat(annotations.readOnlyHint()).as(spec.tool().name()).isTrue();
-            assertThat(annotations.idempotentHint()).as(spec.tool().name()).isTrue();
+            boolean volatilePayload = java.util.Set.of("kb_search", "kb_stats", "kb_health")
+                    .contains(spec.tool().name());
+            assertThat(annotations.idempotentHint()).as(spec.tool().name())
+                    .isEqualTo(!volatilePayload);
             assertThat(annotations.openWorldHint()).as(spec.tool().name()).isFalse();
             assertThat(annotations.destructiveHint()).as(spec.tool().name()).isFalse();
         }

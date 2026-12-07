@@ -43,8 +43,11 @@ import io.github.dkruempe.kb.util.UrlRedaction;
 import org.springframework.stereotype.Component;
 
 import io.modelcontextprotocol.common.McpTransportContext;
+import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.server.McpSyncServerExchange;
+import io.modelcontextprotocol.server.McpAsyncServerExchange;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 /**
@@ -144,6 +147,29 @@ public class KbToolCatalog {
      * wrapper on its boundedElastic thread; the timer therefore captures
      * handler, provenance and result building but not transport/JSON.
      */
+    /**
+     * Stateless HTTP variant of the same tool surface. The HTTP transport cannot
+     * provide a session-scoped exchange, but the read-only tools only need the
+     * transport context (remote address); the stateful handlers are reused with
+     * a synthetic exchange so there is one source of truth for tool metadata.
+     */
+    public List<McpStatelessServerFeatures.SyncToolSpecification> statelessToolSpecifications() {
+        List<McpStatelessServerFeatures.SyncToolSpecification> result = new ArrayList<>();
+        for (McpServerFeatures.SyncToolSpecification spec : toolSpecifications()) {
+            result.add(McpStatelessServerFeatures.SyncToolSpecification.builder()
+                    .tool(spec.tool())
+                    .callHandler((context, request) -> spec.callHandler().apply(
+                            syntheticExchange(context), request))
+                    .build());
+        }
+        return List.copyOf(result);
+    }
+
+    private static McpSyncServerExchange syntheticExchange(McpTransportContext context) {
+        return new McpSyncServerExchange(new McpAsyncServerExchange(
+                "stateless", null, null, null, context));
+    }
+
     private McpServerFeatures.SyncToolSpecification timed(
             McpServerFeatures.SyncToolSpecification spec) {
         String toolName = spec.tool().name();
@@ -198,11 +224,11 @@ public class KbToolCatalog {
                 Queries MUST be written in English: the corpus is English-only. A non-English
                 query is a best-effort glossary fallback, not a supported path.
                 Call kb_search before answering a technical question. If total_matches exceeds
-                returned, page with offset=next_offset instead of rewording the query.
+                returned, page with offset=next_offset rather than rewording the query.
                 Verify and expand the best hit with kb_get_document using chunk_id for exact
                 resolution; a lines range is best effort and reports line_range_alignment/
                 unaligned_range if it does not match a chunk exactly. Honor truncated /
-                next_section_ordinal instead of assuming you saw the whole document.
+                next_section_ordinal rather than assuming you saw the whole document.
                 Do not claim duplicates, parser errors or chunk content from search snippets; call kb_get_document first.
                 Base every answer on the returned evidence and cite it as [doc_id:Lx-Ly].
                 Do not invent identifiers, commands or configuration keys.
@@ -275,7 +301,7 @@ public class KbToolCatalog {
                         is insufficient. total_matches counts hits reachable within a fixed candidate
                         pool after the per-document cap; it is independent of top_k and offset, and a
                         product filter can raise it because the per-document cap differs. When
-                        total_matches exceeds returned, page with offset=next_offset instead of
+                        total_matches exceeds returned, page with offset=next_offset rather than
                         rephrasing. Use kb_get_document with chunk_id to read the exact passage behind
                         a citation.
 
@@ -291,7 +317,7 @@ public class KbToolCatalog {
                         typically 0.02-0.1. When `score_kind=passage_rerank`, `score` is the
                         cross-encoder sigmoid and `score_raw`/`score_boost` are omitted.
                         """.formatted(CITE))
-                .annotations(readOnlyAnnotations())
+                .annotations(readOnlyVolatileAnnotations())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -404,7 +430,7 @@ public class KbToolCatalog {
     /**
      * Versions of the requested product; the {@code db2} alias covers both
      * platforms. Null means the lookup failed, so the caller keeps the generic
-     * diagnosis instead of claiming the version is unknown.
+     * diagnosis rather than claiming the version is unknown.
      */
     private List<String> indexedVersions(String product) {
         try {
@@ -500,7 +526,7 @@ public class KbToolCatalog {
                         line_range_alignment=overlap, unaligned_range=true and a resolved citation.
                         Both selectors work even when the passage sits far beyond the token budget.
                         Pass exactly one selector: chunk_id, lines or section_ordinal. Two selectors
-                        together return an ambiguous_selector error instead of resolving silently by
+                        together return an ambiguous_selector error rather than resolving silently by
                         precedence. A lines range that lies outside the document's indexed lines, or
                         that intersects no chunk, returns lines_out_of_range with the valid range;
                         there is no fallback to the document start.
@@ -516,7 +542,7 @@ public class KbToolCatalog {
                         The response always states whether the text was truncated. Section reads name
                         the next section (next_section_ordinal); chunk reads name the next chunk
                         (next_chunk_id) when the budget cut the window — continue with
-                        kb_get_document(chunk_id=<next_chunk_id>) instead of assuming the document
+                        kb_get_document(chunk_id=<next_chunk_id>) rather than assuming the document
                         ended. An unknown section_ordinal returns an unknown_section error
                         with the valid range; a section without chunks is marked empty.
                         """.formatted(CITE))
@@ -798,7 +824,7 @@ public class KbToolCatalog {
 
     /**
      * Structured error for an out-of-range section ordinal: clients can branch on
-     * {@code error} and retry inside {@code valid_section_range} instead of parsing
+     * {@code error} and retry inside {@code valid_section_range} rather than parsing
      * prose or trusting an empty section list.
      */
     private static McpSchema.CallToolResult unknownSectionError(
@@ -891,11 +917,11 @@ public class KbToolCatalog {
                 .description("""
                         Return the single aggregate view of the knowledge base: documents, active
                         chunks, indexed chunks, embedding vectors and coverage, failed documents,
-                        unresolved skipped items, logged queries with zero-hit/answerable rates and
+                        unresolved skipped items, query-log entries with zero-hit/answerable rates and
                         p50/p95 latency (overall and per product), and one row per source
                         (documents, chunks, versions). Read-only; no query.
                         """)
-                .annotations(readOnlyAnnotations())
+                .annotations(readOnlyVolatileAnnotations())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -916,7 +942,7 @@ public class KbToolCatalog {
                             Embedding coverage: %s (%d/%d chunks, %s chunks per vector)
                             Failed documents: %d
                             Unresolved skipped items: %d
-                            Queries logged: %d
+                            Query-log entries: %d
                             Query log answerability: %s (%d/%d queries)
                             Query zero-hit rate: %s (%d/%d)
                             Query answerable rate: %s (%d/%d with verdict)
@@ -1083,7 +1109,7 @@ public class KbToolCatalog {
                         DEGRADED; a missing model on a keyword-only install stays informational.
                         Stale cache rows are informational only. Read-only; no query.
                         """)
-                .annotations(readOnlyAnnotations())
+                .annotations(readOnlyVolatileAnnotations())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -1131,7 +1157,7 @@ public class KbToolCatalog {
         properties.put("source", property("string",
                 "Optional source name. Omit to ingest all enabled sources."));
         properties.put("full_rescan", booleanProperty(
-                "Force a full rescan instead of the hash/conditional-GET fast path.", false));
+                "Force a full rescan rather than the hash/conditional-GET fast path.", false));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_ingest", schema(properties, List.of()))
                 .title("Start an ingest run (admin)")
@@ -1450,7 +1476,7 @@ public class KbToolCatalog {
         String scoreKind = scoreKind(result.mode(), result.passageReranked());
         root.put("score_kind", scoreKind);
         // Product-scoped heading boosts multiply the RRF value; say it once at
-        // the root instead of repeating it on every hit.
+        // the root rather than repeating it on every hit.
         root.put("score_note", SCORE_KIND_PASSAGE_RERANK.equals(scoreKind)
                 ? "score is the passage-rerank sigmoid; compare it within this query. "
                         + "score_raw/score_boost are omitted because they describe the "
@@ -1577,7 +1603,7 @@ public class KbToolCatalog {
 
     /**
      * An aliased {@code db2} request intentionally covers both platforms. When
-     * the returned page mixes them, say so instead of letting the caller read
+     * the returned page mixes them, say so rather than letting the caller read
      * the z/OS catalogue and the LUW manual as one answer.
      */
     static boolean platformAmbiguous(SearchRequest request, SearchResult result) {
@@ -1959,6 +1985,20 @@ public class KbToolCatalog {
         return McpSchema.ToolAnnotations.builder()
                 .readOnlyHint(true)
                 .idempotentHint(true)
+                .openWorldHint(false)
+                .destructiveHint(false)
+                .build();
+    }
+
+    /**
+     * Read-only but not byte-idempotent: search, stats and health include timings,
+     * cache state or a checked_at timestamp. Claiming idempotentHint:true there
+     * contradicts the observed payloads and directory validators reject it.
+     */
+    private static McpSchema.ToolAnnotations readOnlyVolatileAnnotations() {
+        return McpSchema.ToolAnnotations.builder()
+                .readOnlyHint(true)
+                .idempotentHint(false)
                 .openWorldHint(false)
                 .destructiveHint(false)
                 .build();

@@ -53,7 +53,7 @@ class McpRequestTimingFilterTest {
     @Test
     void marksReusedSessionsByRequestHeader() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
-        request.addHeader(McpSessionHintFilter.SESSION_HEADER, "session-1");
+        request.addHeader("Mcp-Session-Id", "session-1");
         filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 
         assertThat(registry.get(KbMetrics.MCP_HTTP)

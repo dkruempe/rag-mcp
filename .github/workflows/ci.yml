@@ -109,6 +109,14 @@ jobs:
             scripts/*.sh install/*.sh install/rag-mcp install/tests/*.sh)
           for file in "${files[@]}"; do bash -n "$file"; done
 
+      - name: MCP probe and server manifest
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/mcp-probe.py
+          scripts/render-server-json.sh https://rag-mcp.example.org 0.2.0 /tmp/server.json
+          python3 -m json.tool /tmp/server.json >/dev/null
+          grep -q 'io.github.dkruempe/rag-mcp' /tmp/server.json
+
       - name: Homebrew formula syntax
         run: |
           set -euo pipefail
@@ -167,6 +175,38 @@ jobs:
             --kb.mode=batch
           KB_HOME="$home" KB_DB_URL="$db" scripts/kb-backup.sh "$home/backup/h2"
           KB_HOME="$home" KB_DB_URL="$db" scripts/kb-verify-restore.sh "$home/backup/h2"
+
+  mcp-contract:
+    name: mcp-contract
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download the tested jar
+        uses: actions/download-artifact@v7
+        with:
+          name: kb-jar
+          path: target
+
+      - name: Live MCP handshake contract
+        run: scripts/mcp-contract.sh
+
+      - name: Upload MCP tool transcript
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcp-tools
+          path: target/mcp-tools.json
+          if-no-files-found: error
+          retention-days: 30
 
   installer-macos:
     name: installer (${{ matrix.os }})

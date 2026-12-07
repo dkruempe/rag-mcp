@@ -37,7 +37,9 @@ class McpTokenFilterTest {
         new McpTokenFilter("s3cret-token").doFilter(
                 new MockHttpServletRequest("POST", "/mcp"), missing, new MockFilterChain());
         assertThat(missing.getStatus()).isEqualTo(401);
-        assertThat(missing.getHeader("WWW-Authenticate")).isEqualTo("Bearer");
+        assertThat(missing.getHeader("WWW-Authenticate"))
+                .startsWith("Bearer")
+                .contains("resource_metadata");
         assertThat(missing.getContentAsString()).contains("unauthorized");
 
         MockHttpServletRequest wrongRequest = new MockHttpServletRequest("POST", "/mcp");

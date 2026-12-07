@@ -258,7 +258,10 @@ class AdminIngestToolTest {
             }
             McpSchema.ToolAnnotations annotations = spec.tool().annotations();
             assertThat(annotations.readOnlyHint()).as(spec.tool().name()).isTrue();
-            assertThat(annotations.idempotentHint()).as(spec.tool().name()).isTrue();
+            boolean volatilePayload = java.util.Set.of("kb_search", "kb_stats", "kb_health")
+                    .contains(spec.tool().name());
+            assertThat(annotations.idempotentHint()).as(spec.tool().name())
+                    .isEqualTo(!volatilePayload);
             assertThat(annotations.destructiveHint()).as(spec.tool().name()).isFalse();
             assertThat(annotations.openWorldHint()).as(spec.tool().name()).isFalse();
         }

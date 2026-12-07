@@ -22,6 +22,8 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 public class McpRequestTimingFilter extends OncePerRequestFilter {
 
+    private static final String SESSION_HEADER = "Mcp-Session-Id";
+
     private final KbMetrics metrics;
 
     public McpRequestTimingFilter(KbMetrics metrics) {
@@ -58,11 +60,11 @@ public class McpRequestTimingFilter extends OncePerRequestFilter {
      * request carried one, {@code none} for initialize/401 without a session.
      */
     private static String sessionLabel(HttpServletRequest request, HttpServletResponse response) {
-        String requestSession = request.getHeader(McpSessionHintFilter.SESSION_HEADER);
+        String requestSession = request.getHeader(SESSION_HEADER);
         if (requestSession != null && !requestSession.isBlank()) {
             return "reused";
         }
-        String responseSession = response.getHeader(McpSessionHintFilter.SESSION_HEADER);
+        String responseSession = response.getHeader(SESSION_HEADER);
         return responseSession != null && !responseSession.isBlank() ? "new" : "none";
     }
 }

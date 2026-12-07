@@ -57,8 +57,8 @@ YAML alone is not enough for those early steps.
 | `KB_MCP_PORT` | `8080` | Port; also `server.port` |
 | `KB_MCP_TOKEN` | empty | Bearer token for `/mcp`; empty is only accepted on loopback |
 | `KB_MCP_ALLOW_UNAUTHENTICATED` | `false` | Explicit opt-out from the non-loopback guard |
-| `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Session ping interval; `0` disables |
-| `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Evict idle sessions; `0` disables |
+| `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Ignored (stateless HTTP); accepted for compatibility |
+| `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Ignored (stateless HTTP); accepted for compatibility |
 
 An empty token on a non-loopback address is a startup error, not a warning. Set a token
 (`openssl rand -base64 32`) or bind to `127.0.0.1`. `--kb.mcp.allow-unauthenticated=true`
