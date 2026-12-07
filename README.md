@@ -71,9 +71,23 @@ rag-mcp backup /backup/kb-2026-12-06
 rag-mcp uninstall          # keeps data and configuration
 ```
 
-Full options, paths, Homebrew and manual installs: [docs/INSTALL.md](docs/INSTALL.md),
+Full options, paths and manual installs: [docs/INSTALL.md](docs/INSTALL.md),
 updates: [docs/UPGRADING.md](docs/UPGRADING.md), backup/restore:
 [docs/BACKUP.md](docs/BACKUP.md). Windows is supported through Docker or WSL2.
+
+**Homebrew (macOS and Linuxbrew).** Releases from v0.2.0 also ship a formula:
+
+```bash
+brew tap dkruempe/rag-mcp https://github.com/dkruempe/rag-mcp
+brew install rag-mcp
+brew services start rag-mcp
+```
+
+Homebrew keeps the program in the Cellar, data under `$(brew --prefix)/var/rag-mcp` and
+configuration under `$(brew --prefix)/etc/rag-mcp`; `brew upgrade rag-mcp` keeps both.
+Without the tap, download `rag-mcp.rb` from the latest release and run
+`brew install ./rag-mcp.rb`. Remove a Homebrew installation with
+`brew uninstall rag-mcp`, not `rag-mcp uninstall`.
 
 ## Quick start from a source checkout
 
