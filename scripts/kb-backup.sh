@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline-consistent Derby backup for the local knowledge base.
+# Full backup: Derby/H2 database plus raw originals, with a checksum manifest.
 #
 # Usage:
 #   scripts/kb-backup.sh [target-dir]
@@ -9,8 +9,9 @@
 #   KB_JAR          path to the built jar (default: <repo>/target/kb.jar)
 #   KB_BACKUP_ROOT  base for the generated target (default: $KB_HOME/backup)
 #
-# The daemon must be stopped: Embedded Derby allows only one process per database.
-# Lucene is intentionally not backed up; rebuild it from Derby after a restore.
+# Stop the daemon first: the backup mode takes the instance lock. Lucene is
+# intentionally not backed up; rebuild it from Derby after a restore. The
+# bundle contains what a restore cannot reconstruct: the database and raw/.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,14 +19,12 @@ JAR="${KB_JAR:-$ROOT/target/kb.jar}"
 KB_HOME="${KB_HOME:-$ROOT/data}"
 BACKUP_ROOT="${KB_BACKUP_ROOT:-$KB_HOME/backup}"
 TARGET="${1:-$BACKUP_ROOT/kb-$(date -u +%Y-%m-%dT%H%M%SZ)}"
-DB_DIR="$KB_HOME/derby/kb"
 
 info() { echo "kb-backup: $*"; }
 fail() { echo "kb-backup: ERROR: $*" >&2; exit 1; }
 
 [[ -f "$JAR" ]] || fail "kb.jar not found at $JAR; run 'mvn package' or set KB_JAR."
-[[ -f "$DB_DIR/service.properties" ]] \
-    || fail "no Derby database at $DB_DIR; check KB_HOME (backup supports the default layout only)."
+[[ -d "$KB_HOME" ]] || fail "KB_HOME not found: $KB_HOME"
 
 # instance.json exists while a kb process runs and is removed by its shutdown hook.
 if [[ -f "$KB_HOME/instance.json" ]]; then
@@ -41,20 +40,14 @@ if [[ -e "$TARGET" ]]; then
 fi
 mkdir -p "$(dirname "$TARGET")"
 
-info "backing up $DB_DIR -> $TARGET"
+info "backing up $KB_HOME -> $TARGET (database + raw originals)"
 if ! java -jar "$JAR" --kb.home="$KB_HOME" --kb.mode=backup --kb.backup-dir="$TARGET"; then
     fail "backup command failed; partial output may remain in $TARGET for inspection."
 fi
 
-# Derby writes the database into a subdirectory named after the database ("kb").
-if [[ -f "$TARGET/service.properties" ]]; then
-    DB_BACKUP="$TARGET"
-elif [[ -f "$TARGET/kb/service.properties" ]]; then
-    DB_BACKUP="$TARGET/kb"
-else
-    fail "backup finished but no Derby database was found under $TARGET."
+if ! java -jar "$JAR" --kb.home="$KB_HOME" --kb.mode=verify-backup --kb.restore-from="$TARGET"; then
+    fail "backup verification failed: $TARGET"
 fi
-[[ -d "$DB_BACKUP/seg0" ]] || fail "backup is incomplete: $DB_BACKUP/seg0 is missing."
 
-info "backup OK: $DB_BACKUP ($(du -sh "$DB_BACKUP" | cut -f1))"
+info "backup OK: $TARGET ($(du -sh "$TARGET" | cut -f1))"
 info "verify with: scripts/kb-verify-restore.sh $TARGET"

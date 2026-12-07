@@ -44,32 +44,6 @@ public class SearchService {
      * answer, or the call fails. A statistics failure must never fail the
      * search.
      */
-    /**
-     * Fixed feature window, independent of the page. Ten matches the window the
-     * model was fitted on (eval top_k=10), so the kendallTau sample keeps its
-     * distribution; a five-hit window silently resampled that feature.
-     */
-    private static List<SearchHit> featureWindow(List<SearchHit> ranked) {
-        return ranked.subList(0, Math.min(10, ranked.size()));
-    }
-
-    /** Title, heading and snippet of the reachable head, for exact-entity checks. */
-    private static String entityWindow(List<SearchHit> ranked) {
-        StringBuilder text = new StringBuilder();
-        for (SearchHit hit : featureWindow(ranked)) {
-            if (!text.isEmpty()) {
-                text.append('\n');
-            }
-            text.append(hitText(hit));
-        }
-        return text.toString();
-    }
-
-    /**
-     * Corpus statistics for every token of the query variants, or
-     * {@link TermStats#UNAVAILABLE} when v2 is off, the index cannot answer, or
-     * the call fails. A statistics failure must never fail the search.
-     */
     private TermStats termStats(boolean required, String... queries) {
         if (!required) {
             return TermStats.UNAVAILABLE;
@@ -118,8 +92,7 @@ public class SearchService {
     /** Diagnostic counter: how many callers waited on a coalesced leader. */
     private final java.util.concurrent.atomic.LongAdder coalescedSearches =
             new java.util.concurrent.atomic.LongAdder();
-    private final Answerability answerability = new Answerability();
-    private volatile Optional<AnswerabilityModel> calibratedModel = AnswerabilityModel.defaultModel();
+    private final AnswerabilityGate answerabilityGate;
     /** Test hook: deterministic result timestamps without sleeping. */
     private volatile Clock clock = Clock.systemUTC();
 
@@ -134,12 +107,13 @@ public class SearchService {
         this.queryLog = queryLog;
         this.metrics = metrics;
         this.properties = properties;
+        this.answerabilityGate = new AnswerabilityGate(new Answerability(), properties);
         this.resultCache = new SearchResultCache(properties.getSearch().getResultCacheSize());
     }
 
     /** Test hook: replace the classpath model without touching search wiring. */
     void useCalibratedModel(AnswerabilityModel model) {
-        this.calibratedModel = Optional.ofNullable(model);
+        this.answerabilityGate.useCalibratedModel(model);
     }
 
     /** Test hook: deterministic result timestamps without sleeping. */
@@ -248,151 +222,23 @@ public class SearchService {
         // names may scope it (auto-scope has usually already applied it). No
         // product and no unambiguous detection means no exception.
         String answerabilityProduct = answerabilityProduct(request);
-        String rule = properties.getSearch().effectiveAnswerabilityRule();
 
         long answerStart = System.nanoTime();
-        Answerability.Verdict v1 = Answerability.offsetExhausted();
-        Answerability.Verdict v2 = null;
-        Answerability.Verdict mixed = null;
-        Answerability.Verdict strict = null;
-        AnswerabilityFeatures features = null;
-        Double calibratedProbability = null;
-        String method = Answerability.METHOD_V1;
-        Answerability.Verdict verdict;
-        if (page.isEmpty() && !ranked.isEmpty()) {
-            // The query has hits, but this offset is past the last one. That is
-            // not an answerability problem: say so instead of blaming filters.
-            verdict = Answerability.offsetExhausted();
-        } else if (page.isEmpty()) {
-            verdict = answerability.evaluate(request.query(), page, null, null);
-            v1 = verdict;
-        } else {
-            String topHit = evidence == null ? null : evidence.topHit();
-            String window = evidence == null ? null : evidence.window();
-            Answerability.Verdict v1Original = answerability.evaluate(
-                    request.query(), page, topHit, window, answerabilityProduct);
-            v1 = v1Original;
-            double expandedThreshold = german
-                    ? Answerability.DEFAULT_THRESHOLD_GERMAN
-                    : answerability.threshold();
-            Answerability.Verdict v1Expanded = null;
-            if (!expanded.equals(request.query())) {
-                // German questions are expanded to English before retrieval. The
-                // evidence is English, the question is not, so keep the better
-                // supported verdict.
-                v1Expanded = answerability.evaluate(
-                        effective.query(), page, topHit, window, expandedThreshold,
-                        answerabilityProduct);
-                if (v1Expanded.confidence() > v1.confidence()) {
-                    v1 = v1Expanded;
-                }
-            }
-            mixed = answerability.evaluateMixed(request.query(), page, topHit, window,
-                    v1Original);
-            Answerability.Verdict expandedMixed = null;
-            if (v1Expanded != null) {
-                expandedMixed = answerability.evaluateMixed(
-                        effective.query(), page, topHit, window, expandedThreshold, v1Expanded);
-                if (expandedMixed.confidence() > mixed.confidence()) {
-                    mixed = expandedMixed;
-                }
-            }
-            if ("strict".equals(rule) || explain) {
-                // Entity checks read the full body of the five-chunk coverage
-                // window plus the snippets of the reachable ten-hit head: a key
-                // can sit past the snippet in a top-5 body, and a command's
-                // parameters can sit in the sixth hit.
-                String entityText = (window == null ? "" : window) + "\n" + entityWindow(ranked);
-                strict = answerability.evaluateStrict(request.query(), page, topHit, entityText,
-                        mixed, stats, !german, german);
-                if (expandedMixed != null) {
-                    Answerability.Verdict expandedStrict = answerability.evaluateStrict(
-                            effective.query(), page, topHit, entityText, expandedMixed, stats,
-                            true, german);
-                    strict = preferAnswerable(strict, expandedStrict);
-                }
-            }
-            if (stats.available()) {
-                v2 = answerability.evaluateRanked(request.query(), page, topHit, window, stats,
-                        v1Original);
-                if (v1Expanded != null) {
-                    Answerability.Verdict expandedV2 = answerability.evaluateRanked(
-                            effective.query(), page, topHit, window, expandedThreshold, stats,
-                            v1Expanded);
-                    if (expandedV2.confidence() > v2.confidence()) {
-                        v2 = expandedV2;
-                    }
-                }
-                features = AnswerabilityFeatures.extract(request.query(), featureWindow(ranked),
-                        topHit, window, stats, outcome.vectorScores(), german);
-                if (!expanded.equals(request.query())) {
-                    // Retrieval ran on the expanded English query and the
-                    // evidence is English, so the feature row is taken from that
-                    // same query. The German flag still records the original
-                    // phrasing. Choosing per-model would make training and
-                    // serving disagree about which row was scored.
-                    features = AnswerabilityFeatures.extract(effective.query(),
-                            featureWindow(ranked), topHit, window, stats,
-                            outcome.vectorScores(), german);
-                }
-            }
-            if ("calibrated".equals(rule)) {
-                Optional<AnswerabilityModel> model = calibratedModel;
-                if (model.isPresent() && features != null) {
-                    calibratedProbability = model.get().probability(features);
-                    boolean answerable = calibratedProbability >= model.get().threshold();
-                    method = AnswerabilityModel.METHOD;
-                    verdict = new Answerability.Verdict(answerable, calibratedProbability,
-                            features.idfCoverageTop1(), features.idfCoverageTop5(),
-                            v1.identifierAnchored(),
-                            answerable ? Answerability.REASON_CONFIDENT
-                                    : Answerability.REASON_LOW_COVERAGE);
-                } else {
-                    log.debug("Calibrated gate requested but model or statistics unavailable; "
-                            + "keeping answerability v1");
-                    verdict = v1;
-                }
-            } else if ("v2".equals(rule) && v2 != null) {
-                verdict = v2;
-                method = Answerability.METHOD_V2;
-            } else if ("mixed".equals(rule) && mixed != null) {
-                verdict = mixed;
-                method = Answerability.METHOD_MIXED;
-            } else if ("strict".equals(rule) && strict != null) {
-                verdict = strict;
-                method = Answerability.METHOD_STRICT;
-            } else {
-                verdict = v1;
-            }
-        }
-        // Product mismatch is an override, not a gate: the active rule still
-        // names answerability_method. A question that names exactly one product
-        // must not be answered by a hit from another product, however well the
-        // terms overlap. Ambiguous queries and empty pages keep their verdict.
-        if (!page.isEmpty() && !Answerability.REASON_OFFSET_EXHAUSTED.equals(verdict.reason())) {
-            List<String> detected = ProductScope.detectProducts(request.query());
-            if (detected.size() == 1) {
-                String topProduct = ProductScope.normalize(page.get(0).product());
-                if (topProduct != null
-                        && !ProductScope.filterValues(detected.get(0)).contains(topProduct)) {
-                    verdict = Answerability.productMismatch(verdict);
-                }
-            }
-        }
-        // The decision stays on the existing gate; only the reported headline
-        // confidence gets the IDF view. An off-corpus question whose only match
-        // is a frequent word ("capital" in every manual) falls well below the
-        // unweighted 0.5 without changing answerable. When statistics or the
-        // feature row are unavailable, the v1 scalar remains and the basis says
-        // so. coverageV1 is always the old 0.6*top1 + 0.4*top5 scalar.
-        double coverageV1 = v1 == null ? verdict.confidence() : v1.confidence();
-        double reportedConfidence = verdict.confidence();
-        String confidenceBasis = SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE;
-        if ("strict".equals(rule) && stats.available() && features != null) {
-            reportedConfidence = Math.max(0.0, Math.min(1.0,
-                    0.6 * features.idfCoverageTop1() + 0.4 * features.idfCoverageTop5()));
-            confidenceBasis = SearchResult.CONFIDENCE_BASIS_IDF;
-        }
+        AnswerabilityGate.Result gateResult = answerabilityGate.evaluate(
+                new AnswerabilityGate.Input(request.query(), effective.query(), german, page,
+                        ranked, evidence, stats, outcome.vectorScores(), answerabilityProduct,
+                        explain));
+        Answerability.Verdict verdict = gateResult.verdict();
+        Answerability.Verdict v1 = gateResult.v1();
+        Answerability.Verdict v2 = gateResult.v2();
+        Answerability.Verdict mixed = gateResult.mixed();
+        Answerability.Verdict strict = gateResult.strict();
+        AnswerabilityFeatures features = gateResult.features();
+        Double calibratedProbability = gateResult.calibratedProbability();
+        String method = gateResult.method();
+        double coverageV1 = gateResult.coverageV1();
+        double reportedConfidence = gateResult.reportedConfidence();
+        String confidenceBasis = gateResult.confidenceBasis();
         timings.addAnswerability(System.nanoTime() - answerStart);
         metrics.searchStage("answerability", request.mode(), original.mode(),
                 timings.answerabilityNanos);
@@ -613,25 +459,6 @@ public class SearchService {
         }
     }
 
-    /**
-     * Prefer the answerable verdict; for two verdicts of the same decision keep
-     * the more confident one. German questions are checked twice (original and
-     * expanded), and neither phrasing may veto the other.
-     */
-    private static Answerability.Verdict preferAnswerable(Answerability.Verdict first,
-            Answerability.Verdict second) {
-        if (first == null) {
-            return second;
-        }
-        if (second == null) {
-            return first;
-        }
-        if (first.answerable() != second.answerable()) {
-            return first.answerable() ? first : second;
-        }
-        return first.confidence() >= second.confidence() ? first : second;
-    }
-
     private static boolean sameChunkOrder(List<SearchHit> first, List<SearchHit> second) {
         if (first == null || second == null || first.size() != second.size()) {
             return false;
@@ -682,23 +509,15 @@ public class SearchService {
         if (correctedTop == null) {
             return false;
         }
-        String correctedText = hitText(correctedTop);
+        String correctedText = AnswerabilityGate.hitText(correctedTop);
         SearchHit originalTop = original.hits().isEmpty() ? null : original.hits().get(0);
-        String originalText = originalTop == null ? "" : hitText(originalTop);
+        String originalText = originalTop == null ? "" : AnswerabilityGate.hitText(originalTop);
         for (String term : terms) {
             if (!correctedText.contains(term) || originalText.contains(term)) {
                 return false;
             }
         }
         return true;
-    }
-
-    /** Lower-case title, heading path and snippet: the evidence a reader sees first. */
-    private static String hitText(SearchHit hit) {
-        return String.join(" ",
-                hit.title() == null ? "" : hit.title(),
-                hit.headingPath() == null ? "" : hit.headingPath(),
-                hit.snippet() == null ? "" : hit.snippet()).toLowerCase(Locale.ROOT);
     }
 
     private boolean hasUnknownToken(String query) {
@@ -709,8 +528,7 @@ public class SearchService {
     }
 
     private boolean needsStatistics() {
-        String rule = properties.getSearch().effectiveAnswerabilityRule();
-        return "v2".equals(rule) || "strict".equals(rule) || "calibrated".equals(rule);
+        return answerabilityGate.requiresStatistics();
     }
 
     /**

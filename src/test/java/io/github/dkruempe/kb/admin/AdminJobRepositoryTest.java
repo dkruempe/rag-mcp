@@ -102,7 +102,9 @@ class AdminJobRepositoryTest {
 
     private static void exerciseV3Migration(DataSource dataSource) {
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
-        execute(dataSource, "UPDATE schema_version SET version = 2");
+        execute(dataSource, "DELETE FROM schema_version");
+        execute(dataSource, "INSERT INTO schema_version (version, applied_at, description) "
+                + "VALUES (2, CURRENT_TIMESTAMP, 'test downgrade')");
         execute(dataSource, "DROP TABLE admin_job");
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

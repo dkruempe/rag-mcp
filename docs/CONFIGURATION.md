@@ -1,0 +1,124 @@
+---
+status: active
+updated: 2026-12-06
+supersedes: []
+---
+
+# Configuration reference
+
+`src/main/resources/application.yml` is the authoritative list of keys and defaults. This
+page documents the environment variables, precedence and the settings an operator usually
+changes. Values in code and `application.yml` win over prose.
+
+## Precedence
+
+1. CLI flags (`--kb.…`) — highest.
+2. Environment variables.
+3. `$CONFIG_DIR/application.yml` (native install) or `--spring.config.additional-location`.
+4. Bundled `application.yml` defaults.
+
+`--kb.home` is special: the pre-Spring lock, log setup and Derby system properties read it
+before Spring. Pass it explicitly whenever an extra YAML file is used; a `home:` value in
+YAML alone is not enough for those early steps.
+
+## Native installation paths
+
+| File | Purpose |
+|---|---|
+| `$CONFIG_DIR/application.yml` | User configuration, never overwritten by updates |
+| `$CONFIG_DIR/install.env` | Paths, version, host/port, service mode (generated) |
+| `$CONFIG_DIR/mcp-token` | Bearer token, `0600` |
+| `$CONFIG_DIR/mcp.env` | `KB_MCP_TOKEN` for systemd/launchd |
+| `$KB_HOME/` | Database, Lucene, raw originals, models, backups |
+
+`rag-mcp config` prints the effective paths. `rag-mcp config edit` opens the YAML in
+`$EDITOR`. `rag-mcp config token` prints the token.
+
+## Core settings
+
+| Environment | Default | Meaning |
+|---|---|---|
+| `KB_HOME` | `./data` (source) / install data dir | Database, Lucene, raw, logs, backups |
+| `KB_MODE` | `serve` | `serve`, `batch`, `rebuild-index`, `status`, `doctor`, … |
+| `KB_DB_URL` | Derby under `$KB_HOME/derby/kb` | Set an H2 URL to switch backends on a fresh home |
+| `KB_LOG_FILE` | `$KB_HOME/logs/kb.log` | Rotating application log; the installer points it at the state dir |
+| `KB_EMBEDDING_ENABLED` | `true` | `false` = keyword-only search |
+| `KB_EMBEDDING_THREADS` | auto, clamped to 2 | ONNX intra-op threads; do not raise above 2 |
+| `KB_EMBEDDING_BATCH_SIZE` | auto, clamped to 8 | ONNX batch size; do not raise above 8 |
+| `KB_FULL_RESCAN` | `false` | `--kb.full-rescan=true` bypasses the SHA-256 skip |
+| `KB_INGEST_SCHEDULE_CRON` | empty (off) | In-JVM ingest schedule |
+
+## MCP
+
+| Environment | Default | Meaning |
+|---|---|---|
+| `KB_MCP_TRANSPORT` | `streamable-http` | `stdio` for a local client fallback |
+| `KB_MCP_HOST` | `127.0.0.1` | Bind address; also `server.address` |
+| `KB_MCP_PORT` | `8080` | Port; also `server.port` |
+| `KB_MCP_TOKEN` | empty | Bearer token for `/mcp`; empty is only accepted on loopback |
+| `KB_MCP_ALLOW_UNAUTHENTICATED` | `false` | Explicit opt-out from the non-loopback guard |
+| `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Session ping interval; `0` disables |
+| `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Evict idle sessions; `0` disables |
+
+An empty token on a non-loopback address is a startup error, not a warning. Set a token
+(`openssl rand -base64 32`) or bind to `127.0.0.1`. `--kb.mcp.allow-unauthenticated=true`
+is only for a trusted reverse proxy that authenticates every caller. Token comparison is
+constant-time and the token is never logged.
+
+`stdin`/`stdout` in stdio mode carry JSON-RPC only; logs go to stderr and the log file.
+
+## Admin UI
+
+| Environment | Default | Meaning |
+|---|---|---|
+| `KB_ADMIN_ENABLED` | `false` | Enables `/admin` and `/api/admin` |
+| `KB_ADMIN_USER` | `admin` | Login name |
+| `KB_ADMIN_PASSWORD_HASH` | empty | BCrypt hash; preferred |
+| `KB_ADMIN_PASSWORD` | empty | Plaintext password; encoded at startup, reported by `doctor` |
+| `KB_ADMIN_INGEST_ENABLED` | `false` | Exposes `kb_ingest` in the serving JVM |
+| `KB_SESSION_TIMEOUT` | `60m` | Admin session lifetime |
+
+Enabling admin without a credential is a startup error. CSRF stays enabled; the admin
+login rotates the session id and failed logins are rate-limited per remote address/user.
+
+## Search
+
+The YAML keys under `kb.search` are documented in `application.yml`; the measured
+baseline and per-product tuning live in [SEARCH.md](SEARCH.md). Frequently changed:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `kb.search.mode` | `hybrid` | `keyword`, `vector`, `hybrid`, `deep` per request |
+| `kb.search.answerability-rule` | `v1` | `v1`, `v2`, `mixed`, `strict`, `calibrated` |
+| `kb.search.result-cache-size` | see YAML | Cached retrieval results per index generation |
+| `kb.search.rerank-products` | `[spring-batch]` | Products with cross-encoder rerank |
+| `kb.search.passage-rerank.enabled` | false | Heavier passage cascade (`deep` forces it) |
+| `kb.search.auto-scope` | true | Apply a single product named by the query |
+
+## Sources and ingestion
+
+Sources are bootstrapped from YAML once. After the first run the database is authoritative;
+edit an existing source in the admin UI or create a new source name. See
+[SOURCES.md](SOURCES.md) for connectors, `DOC_DIR`, PDF/AsciiDoc specifics and license
+tags. `kb.ingest.document-types` adds file extensions without Java code.
+
+## Logs and diagnostics
+
+- `rag-mcp logs -f` or `tail -f $LOG_DIR/kb.log`.
+- `rag-mcp doctor` prints configuration findings (unsafe MCP exposure, short token,
+  plaintext admin password, non-writable home, H2/Derby mix) plus database state.
+- Native crashes (`hs_err_pid*.log`) and heap dumps go to the log directory.
+- `--kb.mode=status` and `--kb.mode=doctor` exit 0 = READY, 1 = DEGRADED, 2 = DOWN.
+
+## Safe production defaults
+
+The shipped defaults are safe for a local workstation:
+
+- loopback bind, no admin, no ingest tools, no schedule;
+- CSRF enabled, no inline scripts, no CDN;
+- error responses without exception text or stack traces;
+- one process per `KB_HOME` enforced by `.kb.lock`;
+- backup directories owner-only.
+
+For a shared host, additionally set `KB_MCP_TOKEN`, keep `KB_ADMIN_ENABLED=false` unless
+needed, put a TLS reverse proxy in front and read [SECURITY.md](SECURITY.md).

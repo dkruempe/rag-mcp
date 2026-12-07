@@ -265,7 +265,7 @@ KB_DB_URL='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
 ```
 
 - One file under the volume, `AUTO_SERVER=TRUE` allows external DB access.
-- H2 support is part of the build (H2 2.3.232, driver, shared schema, `DatabaseBootstrap`
+- H2 support is part of the build (H2 2.5.252, driver, shared schema, `DatabaseBootstrap`
   detection, `BACKUP TO`).
 - H2 needs an empty/fresh `/data`; there is no Derby→H2 data migration, and user/password
   are currently empty.
@@ -296,13 +296,15 @@ Everything relevant lives under `/data`:
 - **Offline via the CLI:** stop the container, then the backup mode. A running `serve` and
   a CLI backup on the same home exclude each other (instance lock).
 - **Online via the admin UI:** `/admin/backups` starts the same `BackupService.backup` in
-  the running `serve` JVM. Derby/H2 provide a consistent DB snapshot; Lucene is not part
-  of the backup and is recreated with `rebuild-index` after a restore. The backup lands
-  under `/data/backup/kb-<UTC>`.
+  the running `serve` JVM. Derby/H2 provide a consistent DB snapshot; the content-addressed
+  `raw/` originals are immutable and are copied too. Lucene is not part of the backup and
+  is recreated with `rebuild-index` after a restore. The bundle lands under
+  `/data/backup/kb-<UTC>` as `database/` + `raw/` + `manifest.json`.
 
-Derby writes a directory backup, H2 a `kb.zip` (`BACKUP TO`); an H2 restore drill is still
-open. An H2 in-memory backend cannot be backed up via `BACKUP TO` and shows a `FAILED` job
-in the UI.
+Derby writes a directory backup, H2 a `kb.zip` (`BACKUP TO`); both are covered by the
+restore drill (the script selects the H2 URL for the temporary home). An H2 in-memory
+backend cannot be backed up via `BACKUP TO` and shows a `FAILED` job
+in the UI. Verification, restore and retention are documented in [BACKUP.md](BACKUP.md).
 
 ```bash
 docker compose stop kb
@@ -523,9 +525,9 @@ Exit codes: `0` READY, `1` DEGRADED, `2` DOWN/error.
 - `KB_ADMIN_ENABLED=true` is convenient but powerful. The admin UI is protected by login,
   CSRF and the login rate limit; without `KB_MCP_TOKEN` any local process can still
   trigger `kb_ingest`. If the server binds to a non-loopback address and `KB_MCP_TOKEN` is
-  empty, startup warns. Do not expose the port publicly.
-- No automatic Derby ↔ H2 migration; an H2 backup is `kb.zip`, the restore drill is
-  missing.
+  empty, startup fails. Do not expose the port publicly.
+- No automatic Derby ↔ H2 migration; an H2 backup is `kb.zip` inside the full bundle and
+  is covered by the restore drill.
 - Backups live under `/data/backup` in the `kb-data` volume; `docker compose down -v`
   deletes them. Copy them elsewhere for retention.
 - The admin UI cannot start or stop the container; Docker/Compose or the platform stays

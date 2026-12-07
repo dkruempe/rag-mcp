@@ -8,6 +8,67 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Native installer for Linux and macOS: `curl -fsSL .../install/install.sh | bash` resolves a
+  published release, verifies its SHA-256, separates program/config/data/logs, generates an
+  MCP token, installs a systemd user unit or LaunchAgent and supports `--system`,
+  `--no-service`, `--no-start`, `--install-java` and `--dry-run`. Program versions live in
+  `<prefix>/versions/<v>` behind a `current` symlink.
+- `rag-mcp` CLI: `start`, `stop`, `restart`, `status`, `logs`, `doctor`, `backup`,
+  `update`, `uninstall`, `config`, `version`, `connect`, `ingest` and `init`. Updates take a
+  full pre-update backup, run `doctor`, restart and roll back on failure; uninstall keeps
+  data/config unless `--purge --yes` is given.
+- Release packaging (`scripts/package-release.sh`) with a deterministic tarball, checksum
+  and a generated Homebrew formula (`Formula/rag-mcp.rb`); CI tests the installer on Ubuntu
+  and macOS and smoke-installs both the local and the published release asset.
+- Full backup bundle: database **and** raw originals plus `manifest.json` with per-file
+  checksums, `--kb.mode=verify-backup` and `--kb.mode=restore` with a pre-restore copy,
+  automatic rollback and Lucene invalidation. `scripts/kb-backup.sh` and
+  `scripts/kb-verify-restore.sh` use the new format (legacy DB-only bundles still drill).
+- `--kb.mode=version`: lock-free version query for the CLI and installer.
+- `ConfigDiagnostics` in `doctor`: unsafe MCP exposure, short tokens, plaintext admin
+  passwords, non-writable/world-writable `KB_HOME` and H2-over-Derby findings.
+- Documentation: `INSTALL.md`, `UPGRADING.md`, `BACKUP.md`, `CONFIGURATION.md`,
+  `TROUBLESHOOTING.md`, `SECURITY.md`, plus a reworked README entry point and doc hub.
+
+### Changed
+
+- `SearchService` delegates all answerability decisions to `AnswerabilityGate`; retrieval,
+  paging, cache coalescing, query log and stage timings stay in the service.
+- `LuceneSearchIndex` delegates post-fusion multipliers to `LuceneBoostPolicy`.
+- `StructureAwareChunker` delegates catalogue/boilerplate/heading predicates to
+  `CatalogStructure`.
+- `DatabaseBootstrap` records an ordered, idempotent `MigrationStep` history instead of a
+  single high-water row; fresh and upgraded databases record every applied version once.
+- `KB_LOG_FILE` is honoured by the pre-Spring runtime, so packaged installs keep logs in
+  the state directory instead of `KB_HOME/logs`.
+- `--kb.mode=export` bundles now include `raw/` when present; the offline import replaces
+  the raw tree together with the database and keeps the previous one under `pre-import-*`.
+- `backup`/`export` refuse an existing target instead of overwriting a previous backup.
+
+### Security
+
+- An empty `KB_MCP_TOKEN` on a non-loopback bind is now a **startup error**; the explicit
+  opt-out is `kb.mcp.allow-unauthenticated=true`. The token filter hashes both sides and
+  compares with `MessageDigest.isEqual`; blank tokens disable the filter only where the
+  guard allows it.
+- Installer paths are owner-only; `application.yml`, `install.env`, `mcp-token` and
+  `mcp.env` are `0600`. Backups are created owner-only and contain the full corpus.
+- The admin UI still refuses to start without a credential and reports plaintext passwords
+  as a doctor warning.
+
+### Fixed
+
+- H2 batch metadata: `BatchRepositoryConfiguration` now recognises H2's
+  `BATCH_*_SEQ` sequences instead of falling back to the legacy Derby names. A real
+  H2 ingestion and restore drill pass.
+- Repeated installs and updates switch the `current` symlink correctly instead of moving a
+  temporary symlink into the old version directory.
+- A refused `uninstall --purge` no longer removes the program before asking for
+  confirmation.
+- Full backups no longer lose raw originals, so a restore keeps PDF/page endpoints
+  resolvable.
+
+
 - Screenshots of the dashboard, search, document reader and mobile shell under
   `docs/images/`, embedded in the README.
 - `scripts/demo.sh`: one command that builds the jar if needed, creates a demo home,

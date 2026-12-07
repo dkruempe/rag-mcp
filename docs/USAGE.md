@@ -29,12 +29,22 @@ answer synthesis, a replacement for a full CMS or for OCR scans without a text l
 
 ## Prerequisites
 
-- JDK 21
-- Maven 3.9+
-- Optional: ~266 MB ONNX model for vector search (`scripts/download-model.sh`)
-- A local machine; no external services at runtime
+- Either the native installer ([INSTALL.md](INSTALL.md)), or JDK 21 + Maven 3.9+ for a
+  source checkout.
+- Optional: ~266 MB ONNX model for vector search (`rag-mcp` installs without it;
+  `scripts/download-model.sh` for a checkout).
+- A local machine; no external services at runtime.
 
 ## Quick start in five minutes
+
+Native installation (Linux/macOS):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.sh | bash
+rag-mcp status
+```
+
+Source checkout:
 
 ```bash
 mvn package
@@ -113,8 +123,9 @@ java -jar target/kb.jar --kb.db.url='jdbc:h2:file:/data/h2/kb;AUTO_SERVER=TRUE'
 - User/password are currently empty; the protection is file/volume access.
 - `AUTO_SERVER=TRUE` allows several DB processes but **not** several Lucene writers.
   It stays one `serve` process per `KB_HOME`.
-- Backup: H2 uses `BACKUP TO` and writes `kb.zip`; the restore drill for H2 is still
-  open ([H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md), [OPERATIONS.md](OPERATIONS.md#backup)).
+- Backup: H2 uses `BACKUP TO` and writes `kb.zip` inside the full bundle; `restore`
+  extracts it and the drill sets the H2 URL for the temporary home
+  ([H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md), [BACKUP.md](BACKUP.md)).
 
 ## Connecting sources
 
@@ -493,7 +504,9 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 | `serve` | `java -jar kb.jar` | MCP + HTTP; scheduler opt-in (`kb.ingest.schedule.cron`); admin off by default |
 | `batch` | `--kb.mode=batch --kb.source=<name>` | one ingestion run, digest at the end |
 | `rebuild-index` | `--kb.mode=rebuild-index` | rebuild Lucene from Derby, atomic swap |
-| `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | DB backup (Derby or H2); daemon stopped |
+| `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | full backup (database + raw originals + manifest); daemon stopped |
+| `verify-backup` | `--kb.mode=verify-backup --kb.restore-from=<dir|zip>` | checksum/schema verification, no lock |
+| `restore` | `--kb.mode=restore --kb.restore-from=<dir|zip>` | restore database + raw after a pre-restore copy; daemon stopped |
 | `export` | `--kb.mode=export [--kb.export-file=<zip>]` | portable ZIP bundle for the admin import |
 | `apply-import` | `--kb.mode=apply-import` | apply a pending bundle offline; entrypoint call |
 | `eval` | `--kb.mode=eval [--kb.eval.file=<yaml>]` | measure the golden set against the live index |
@@ -508,12 +521,15 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 | `init` | `--kb.mode=init [--kb.home=<dir>]` | layout, YAML, demo corpus |
 | `connect` | `--kb.mode=connect` | print client snippets |
 | `probe` | `--kb.mode=probe` | check health over HTTP |
+| `version` | `--kb.mode=version` | print the Jar version without Spring, Derby or the lock |
 
 **One-JVM rule:** `serve` and most non-web modes must not access the same
 database directory at the same time. With Derby a second process fails with
 `XSDB6`. H2 with `AUTO_SERVER=TRUE` does allow several DB processes, but Lucene has
-still only one `IndexWriter`; the instance lock remains. Exceptions: `init`, `connect`
-and `probe` run before Spring; `probe` also works while `serve` is running.
+still only one `IndexWriter`; the instance lock remains. Exceptions: `init`, `connect`,
+`probe`, `version` and `verify-backup` run before Spring or without the lock; `probe`
+also works while `serve` is running. `restore` takes the lock and refuses while `serve`
+runs.
 
 ### Automatic ingestion (opt-in)
 
@@ -589,7 +605,8 @@ The most important values:
 | `kb.home` | `./data` | data directory |
 | `kb.db.url` | `jdbc:derby:${kb.home}/derby/kb;create=true` | DB URL; H2 optional via `KB_DB_URL`/`--kb.db.url`, driver from the URL |
 | `kb.mcp.host` / `port` | `127.0.0.1` / `8080` | MCP/HTTP binding |
-| `kb.mcp.token` | empty | optional bearer token for `/mcp` |
+| `kb.mcp.token` | empty | bearer token for `/mcp`; empty is only accepted on loopback |
+| `kb.mcp.allow-unauthenticated` | `false` | explicit opt-out from the non-loopback startup guard |
 | `kb.admin.enabled` | `false` | enables `/admin` and the admin jobs; the MCP ingest tools need `kb.admin.ingest-enabled` as well |
 | `kb.admin.ingest-enabled` | `false` | `KB_ADMIN_INGEST_ENABLED`; exposes `kb_ingest`/`kb_ingest_status` over MCP, effective only together with `kb.admin.enabled` |
 | `kb.admin.user` | `admin` | admin login |
@@ -695,7 +712,8 @@ Full reference: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md
 | **Spring MRR lower than before** | Deliberate e5-base tradeoff (0,903 instead of 0,933); rollback to e5-small in [PLAN.md appendix F](../PLAN.md). |
 | **Unknown source** | Check `--kb.mode=preflight --kb.source=<name>`; the name must exist in `kb.sources[]` or Derby. |
 
-Further operational diagnosis: [OPERATIONS.md](OPERATIONS.md).
+Further operational diagnosis: [OPERATIONS.md](OPERATIONS.md),
+[CONFIGURATION.md](CONFIGURATION.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## FAQ
 

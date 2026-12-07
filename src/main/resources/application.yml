@@ -290,6 +290,9 @@ kb:
     port: ${KB_MCP_PORT:8080}
     path: /mcp
     token: ${KB_MCP_TOKEN:}
+    # Startup guard: an empty token is only accepted on loopback. Set this to
+    # true only when a trusted reverse proxy authenticates every caller.
+    allow-unauthenticated: ${KB_MCP_ALLOW_UNAUTHENTICATED:false}
     request-timeout-seconds: 30
     # Sessions are in memory: a restart invalidates every client's Mcp-Session-Id.
     # Ping interval keeps idle-but-alive clients inside the sweep window; 0 disables.
@@ -479,6 +482,11 @@ spring:
 
 server:
   address: ${kb.mcp.host}
+  # Behind a TLS reverse proxy set KB_FORWARD_HEADERS=native and restrict
+  # server.tomcat.remoteip.internal-proxies (or the matching Spring property)
+  # to the proxy network. The default (none) never trusts X-Forwarded-* from
+  # an arbitrary client.
+  forward-headers-strategy: ${KB_FORWARD_HEADERS:none}
   port: ${kb.mcp.port}
   shutdown: graceful
   error:
@@ -494,13 +502,16 @@ server:
         same-site: lax
 
 management:
+  # The actuator shares the public listener. Only the status endpoint is
+  # exposed; health details (corpus counts, last ingest error, source URIs)
+  # stay local and are available through --kb.mode=status/doctor and kb_health.
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health
   endpoint:
     health:
-      show-details: always
+      show-details: never
   info:
     git:
       # BuildInfoContributor exposes git/build provenance, including the

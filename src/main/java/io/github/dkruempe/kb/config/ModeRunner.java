@@ -268,6 +268,7 @@ public class ModeRunner {
         if (doctor) {
             System.out.println("Doctor hints:");
             doctorHints(status).forEach(hint -> System.out.println("  - " + hint));
+            printConfigFindings();
             printTextLint();
         }
         return switch (status.status()) {
@@ -295,6 +296,21 @@ public class ModeRunner {
                     "Inspect " + logs + "/derby.log and " + logs + "/kb.log.",
                     "After Derby is reachable, run --kb.mode=rebuild-index if Lucene is the failing store.");
         };
+    }
+
+    /**
+     * Read-only configuration findings. They are informational for the exit code:
+     * a READY database stays READY, but the operator sees an unsafe or weak
+     * setting before it becomes an incident.
+     */
+    private void printConfigFindings() {
+        List<ConfigDiagnostics.Finding> findings = ConfigDiagnostics.inspect(properties);
+        System.out.println("Configuration:");
+        if (findings.isEmpty()) {
+            System.out.println("  findings: none");
+            return;
+        }
+        findings.forEach(finding -> System.out.println("  - " + finding));
     }
 
     /**
@@ -403,7 +419,8 @@ public class ModeRunner {
 
     private int runBackup() throws Exception {
         String target = backupService.backup(properties.getBackupDir());
-        log.info("Database backup written to {}", target);
+        System.out.println("backup: " + target);
+        log.info("Full backup (database + raw originals) written to {}", target);
         return 0;
     }
 

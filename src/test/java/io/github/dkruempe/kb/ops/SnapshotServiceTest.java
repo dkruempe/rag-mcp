@@ -71,6 +71,45 @@ class SnapshotServiceTest {
     }
 
     @Test
+    void movesTheFullBackupDatabaseLayoutIntoTheExport() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        BackupService backups = mock(BackupService.class);
+        when(jdbc.execute(any(ConnectionCallback.class))).thenReturn(Boolean.FALSE);
+        when(jdbc.queryForObject(startsWith("SELECT MAX(version)"), eq(Long.class))).thenReturn(8L);
+        when(jdbc.queryForObject(startsWith("SELECT COUNT(*) FROM source"), eq(Long.class)))
+                .thenReturn(1L);
+        when(jdbc.queryForObject(startsWith("SELECT COUNT(*) FROM document"), eq(Long.class)))
+                .thenReturn(2L);
+        when(jdbc.queryForObject(startsWith("SELECT COUNT(*) FROM section"), eq(Long.class)))
+                .thenReturn(3L);
+        when(jdbc.queryForObject(startsWith("SELECT COUNT(*) FROM chunk"), eq(Long.class)))
+                .thenReturn(4L);
+        when(jdbc.queryForObject(startsWith("SELECT COUNT(*) FROM embedding"), eq(Long.class)))
+                .thenReturn(5L);
+        when(jdbc.queryForList("SELECT name FROM source ORDER BY name", String.class))
+                .thenReturn(List.of("test"));
+        doAnswer(invocation -> {
+            Path directory = Path.of((String) invocation.getArgument(0));
+            Files.createDirectories(directory.resolve("database/kb/seg0"));
+            Files.writeString(directory.resolve("database/kb/service.properties"), "x");
+            Files.writeString(directory.resolve("database/kb/seg0/a"), "x");
+            Files.createDirectories(directory.resolve("raw/ab"));
+            Files.writeString(directory.resolve("raw/ab/blob"), "raw");
+            return directory.toString();
+        }).when(backups).backup(anyString());
+
+        KbProperties properties = new KbProperties();
+        properties.setHome(home.toString());
+        Path target = home.resolve("backup/full.zip");
+        new SnapshotService(jdbc, backups, properties).export(target);
+
+        try (ZipFile zip = new ZipFile(target.toFile())) {
+            assertThat(zip.getEntry("derby/kb/service.properties")).isNotNull();
+            assertThat(zip.getEntry("raw/ab/blob")).isNotNull();
+        }
+    }
+
+    @Test
     void schemaCompatibilityIsForwardOnly() {
         assertThat(SnapshotService.isCompatibleSchema(3)).isTrue();
         assertThat(SnapshotService.isCompatibleSchema(2)).isTrue();

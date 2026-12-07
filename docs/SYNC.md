@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-06
 supersedes: []
 ---
 
@@ -27,11 +27,13 @@ inside the `serve` JVM.
 ```text
 manifest.json
 derby/kb/...          # complete Derby backup incl. embeddings
+raw/...               # raw originals, when present (content-addressed)
 ```
 
 `manifest.json` holds the format, creation time, app version, schema version, DB product,
-DB path, counters (Sources/Documents/Sections/Chunks/Embeddings) and the source names.
-Lucene and `raw/` are **not** included.
+DB path, counters (Sources/Documents/Sections/Chunks/Embeddings), the source names and
+`rawIncluded`. Lucene is **not** included. A bundle without `raw/` keeps the target's
+existing raw tree; a bundle with `raw/` replaces it together with the database.
 
 ## Export in development
 
@@ -67,8 +69,9 @@ docker compose restart kb
 ```
 
 The entrypoint sees `import/pending.json`, calls `--kb.mode=apply-import`, moves the old
-DB to `backup/pre-import-<UTC>/kb`, copies the new DB to `derby/kb`, removes `db.lck` and
-then runs `--kb.mode=rebuild-index`. Only after that does `serve` start.
+DB to `backup/pre-import-<UTC>/kb` and the old raw tree to `backup/pre-import-<UTC>/raw`,
+copies the new DB to `derby/kb`, restores `raw/` when the bundle contains it, removes
+`db.lck` and then runs `--kb.mode=rebuild-index`. Only after that does `serve` start.
 
 6. Verify:
 
@@ -89,6 +92,9 @@ docker compose stop kb
 mv data/derby/kb data/derby/kb.imported-$(date -u +%Y%m%dT%H%M%SZ)
 cp -a data/backup/pre-import-<UTC>/kb data/derby/kb
 rm -f data/derby/kb/db.lck
+# restore the matching raw originals if the bundle replaced them
+mv data/raw data/raw.imported-$(date -u +%Y%m%dT%H%M%SZ) 2>/dev/null || true
+cp -a data/backup/pre-import-<UTC>/raw data/raw 2>/dev/null || true
 
 docker compose run --rm kb --kb.mode=rebuild-index
 docker compose up -d kb

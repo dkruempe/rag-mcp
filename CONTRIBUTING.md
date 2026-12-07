@@ -20,7 +20,9 @@ wins.
 mvn -B -ntp test                     # full suite
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
-mvn -B -ntp verify                   # tests + target/kb.jar
+mvn -B -ntp verify                   # tests + PMD + target/kb.jar
+mvn -B -ntp -DskipTests package && bash install/tests/run.sh  # installer tests
+scripts/package-release.sh 0.2.0     # release tarball + checksum
 ```
 
 All tests run without network. Test suites that need real IBM PDFs
@@ -40,7 +42,9 @@ tests (`PdfFooterAuditTest`, `CorpusCatalogChunkingAuditTest`,
 | Documentation structure, links, front matter | `scripts/check-docs.sh` |
 | Documentation anchors (`file.md#heading`) | `scripts/check-anchors.sh` |
 | Eval question sets identical in both copies | `scripts/check-eval-fixtures.sh` |
-| Bash scripts | `shellcheck --severity=error <scripts>` |
+| Bash scripts | `shellcheck --severity=error <scripts install/rag-mcp install/tests/run.sh>` |
+| Installer, update, backup, uninstall | `bash install/tests/run.sh` |
+| Release archive and formula | `scripts/package-release.sh <version>` + `ruby -c Formula/rag-mcp.rb` |
 | Workflows | `actionlint` |
 | Image build + container smoke | `docker build -t kb:ci .` and `docker run --rm kb:ci --kb.mode=init` |
 
@@ -89,7 +93,10 @@ snapshots read it from the build). To publish:
 3. Commit, then tag `vX.Y.Z` and push the tag.
 
 The `Release` workflow refuses tags that do not match `pom.xml`, runs the full build and
-publishes `kb.jar` plus its SHA-256 with generated notes.
+publishes `kb.jar`, the installer tarball, both SHA-256 files and the Homebrew formula
+with generated notes. Before publishing it smoke-installs the archive and starts it; after
+publishing it downloads the release asset again and repeats the start/health check. The
+test-count gate is part of the release job.
 
 ## Branch policy
 

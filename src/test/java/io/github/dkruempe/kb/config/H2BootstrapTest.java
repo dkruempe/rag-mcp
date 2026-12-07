@@ -12,6 +12,11 @@ import javax.sql.DataSource;
 
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 /**
  * The optional H2 backend must be bootstrapped exactly like Derby: app tables,
@@ -37,9 +42,25 @@ class H2BootstrapTest {
                 "SOURCE_LINE_START", "SOURCE_LINE_END", "PRESENTATION");
         assertThat(schemaVersion(dataSource))
                 .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
-        assertThat(count(dataSource, "schema_version")).isEqualTo(1);
+        assertThat(count(dataSource, "schema_version"))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
         assertThat(count(dataSource, "term_alias")).isGreaterThan(100);
+    }
+
+    @Test
+    void jdbcJobRepositoryUsesTheH2Sequences() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        JobRepository repository = new BatchRepositoryConfiguration()
+                .jdbcJobRepository(dataSource, new DataSourceTransactionManager(dataSource));
+        JobParameters parameters = new JobParameters();
+        JobInstance instance = repository.createJobInstance("h2-job", parameters);
+
+        assertThat(instance.getInstanceId()).isPositive();
+        assertThat(repository.createJobExecution(instance, parameters, new ExecutionContext())
+                .getId()).isPositive();
     }
 
     @Test
@@ -51,7 +72,8 @@ class H2BootstrapTest {
 
         assertThat(schemaVersion(dataSource))
                 .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
-        assertThat(count(dataSource, "schema_version")).isEqualTo(1);
+        assertThat(count(dataSource, "schema_version"))
+                .isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         assertThat(count(dataSource, "index_state")).isEqualTo(1);
     }
 
@@ -98,7 +120,9 @@ class H2BootstrapTest {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.executeUpdate("DROP TABLE metric_snapshot");
-            statement.executeUpdate("UPDATE schema_version SET version = 5");
+            statement.executeUpdate("DELETE FROM schema_version");
+            statement.executeUpdate("INSERT INTO schema_version (version, applied_at, "
+                    + "description) VALUES (5, CURRENT_TIMESTAMP, 'test downgrade')");
         }
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

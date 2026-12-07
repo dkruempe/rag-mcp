@@ -35,7 +35,7 @@ HTML directory ┘           │ chunk           │      │ /mcp             �
                            data/raw (content-addressed Blobs)
 ```
 
-One process, two stores: **Derby is the default system of record**, **H2 2.3.232 is
+One process, two stores: **Derby is the default system of record**, **H2 2.5.252 is
 optional** (`KB_DB_URL`/`--kb.db.url`), **Lucene is a search index that can be rebuilt at any time**.
 There is no external vector DB, no second service and no cloud dependency. The
 DB switch does not migrate any data; H2 needs a fresh `KB_HOME`.
@@ -47,15 +47,15 @@ DB switch does not migrate any data; H2 needs a fresh `KB_HOME`.
 | `config` | Properties, runtime bootstrap, Derby system properties (only with a Derby URL), H2 detection/schema bootstrap, mode dispatch, health, instance lock |
 | `domain` | Records/enums for documents, chunks, sections, hits and the normalized intermediate format |
 | `store` | Repository ports and JDBC adapters (`JdbcClient`) for Derby/H2 |
-| `index` | Lucene adapter, query factory, RRF, MMR, snippets, heading rerank, index catch-up |
+| `index` | Lucene adapter (`LuceneSearchIndex`), query factory, RRF, MMR, snippets, heading rerank, post-fusion boosts (`LuceneBoostPolicy`), index catch-up |
 | `embed` | ONNX model, tokenizer, embedding cache, vector codec |
 | `rerank` | optional cross-encoder (default: only `spring-batch`, top N) |
-| `ingest` | Connectors, blob store, parsers (incl. layout extractor), chunker, batch steps, preflight/preview, digest |
-| `search` | `SearchService`, `QueryExpander`, `DocumentService`, `StatsService` |
+| `ingest` | Connectors, blob store, parsers (incl. layout extractor), chunker with `CatalogStructure` predicates, batch steps, preflight/preview, digest |
+| `search` | `SearchService` (orchestration, retrieval, paging, telemetry), `AnswerabilityGate` (v1/v2/mixed/strict/calibrated decision), query expansion, document service, stats |
 | `eval` | Gold set loader, hit matching, metrics, report |
-| `mcp` | Tool catalog, HTTP/stdio transport, token filter, guarded admin ingest |
+| `mcp` | Tool catalog, HTTP/stdio transport, constant-time token filter, startup exposure guard, guarded admin ingest |
 | `web` | read-only website: shared shell (`PageChrome`), dashboard, status, search, document; local assets |
-| `ops` | Backup (Derby `SYSCS_BACKUP_DATABASE`, H2 `BACKUP TO`), metrics, log rotation |
+| `ops` | Full backup bundle (`BackupBundle`: DB + raw + manifest), restore/verify CLI, metrics, log rotation |
 
 ## 3. Ingestion
 
@@ -199,11 +199,20 @@ Query
 - **Heading vector rerank** compares the query with the stored heading vector,
   normalized per document and only affects IBM products.
 - **MMR** reduces near-duplicates; the doc cap limits chunks per document.
+- **Answerability** is decided after retrieval by `AnswerabilityGate`: it evaluates the
+  v1/v2/mixed/strict/calibrated rules over the reachable head, so `top_k` and `offset`
+  cannot change the verdict. `SearchService` owns paging, caching, coalescing, query log
+  and stage timings.
+- **Post-fusion boosts** (document authority, table kind, source penalties) live in
+  `LuceneBoostPolicy`; they multiply fused scores and keep `rawScore`/`scoreBoost`
+  meaningful.
 
 Details, formulas and measurements: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLAN.md#7-suche-und-index).
 
 ## 7. MCP and UI
 
+- **MCP security:** an empty token on a non-loopback bind is a startup error
+  (`McpExposureGuard`), not a warning. The token is hashed and compared in constant time.
 - **MCP** (Streamable HTTP or stdio) provides five public read tools: `kb_search`,
   `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` and
   `kb_ingest_status` are optional and only registered with `kb.admin.enabled=true` in

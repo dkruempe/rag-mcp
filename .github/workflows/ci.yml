@@ -97,9 +97,26 @@ jobs:
             sudo apt-get install -y -qq shellcheck
           fi
           # scripts/mcp-latency-probe.sh is Python despite the suffix.
-          mapfile -t files < <(grep -lE '^#!.*(bash|/sh)' scripts/*.sh)
+          mapfile -t files < <(grep -lE '^#!.*(bash|/sh)' \
+            scripts/*.sh install/*.sh install/rag-mcp install/tests/*.sh)
           echo "checking ${#files[@]} shell scripts"
           shellcheck --severity=error "${files[@]}"
+
+      - name: Shell syntax
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(grep -lE '^#!.*(bash|/sh)' \
+            scripts/*.sh install/*.sh install/rag-mcp install/tests/*.sh)
+          for file in "${files[@]}"; do bash -n "$file"; done
+
+      - name: Homebrew formula syntax
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' pom.xml | head -n1)"
+          version="${version%-SNAPSHOT}"
+          sha="$(printf '0%.0s' $(seq 1 64))"
+          scripts/render-homebrew-formula.sh "$version" "$sha" /tmp/rag-mcp.rb
+          ruby -c /tmp/rag-mcp.rb
 
       - name: Actionlint
         run: |
@@ -112,6 +129,164 @@ jobs:
           echo "${sha256}  /tmp/${archive}" | sha256sum -c -
           tar -xzf "/tmp/${archive}" -C /tmp actionlint
           /tmp/actionlint -color
+
+  # Native installer, update, backup and uninstall tests. The release tarball is
+  # built locally and served through file://, so no GitHub release is needed.
+  installer:
+    name: installer
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download the tested jar
+        uses: actions/download-artifact@v7
+        with:
+          name: kb-jar
+          path: target
+
+      - name: Installer, update and uninstall tests
+        run: bash install/tests/run.sh
+
+      - name: H2 backup and restore drill
+        run: |
+          set -euo pipefail
+          home="$(mktemp -d)"
+          java -jar target/kb.jar --kb.home="$home" --kb.mode=init >/dev/null
+          db="jdbc:h2:file:$home/h2/kb;AUTO_SERVER=TRUE"
+          KB_DB_URL="$db" java -jar target/kb.jar --kb.home="$home" \
+            --spring.config.additional-location="file:$home/application.yml" \
+            --kb.mode=batch
+          KB_HOME="$home" KB_DB_URL="$db" scripts/kb-backup.sh "$home/backup/h2"
+          KB_HOME="$home" KB_DB_URL="$db" scripts/kb-verify-restore.sh "$home/backup/h2"
+
+  installer-macos:
+    name: installer (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download the tested jar
+        uses: actions/download-artifact@v7
+        with:
+          name: kb-jar
+          path: target
+
+      - name: Installer, update and uninstall tests
+        run: bash install/tests/run.sh
+
+  # Real system installation with root on an ephemeral runner: user creation,
+  # /opt + /etc + /var layout, systemd unit, status, backup and purge.
+  installer-system:
+    name: installer (system, root)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download the tested jar
+        uses: actions/download-artifact@v7
+        with:
+          name: kb-jar
+          path: target
+
+      - name: Build the local release archive
+        run: scripts/package-release.sh 0.2.0
+
+      - name: System install, service, backup and purge
+        run: |
+          set -euo pipefail
+          sudo env \
+            JAVA_HOME="$JAVA_HOME" \
+            PATH="$JAVA_HOME/bin:$PATH" \
+            RAG_MCP_BASE_URL="file://$PWD/target/release" \
+            bash install/install.sh --version 0.2.0 --system --port 18080
+          sudo /usr/local/bin/rag-mcp status
+          sudo systemctl is-active --quiet rag-mcp
+          curl -fsS http://127.0.0.1:18080/actuator/health >/dev/null
+          sudo /usr/local/bin/rag-mcp backup /var/lib/rag-mcp/backup/ci
+          sudo /usr/local/bin/rag-mcp uninstall --purge --yes
+          test ! -e /opt/rag-mcp
+          test ! -e /var/lib/rag-mcp
+
+  # Real Homebrew installation on macOS. The release asset URL is replaced by a
+  # local HTTP server because the branch has no published release; everything
+  # else (formula, openjdk dependency, post_install, service, CLI) is real.
+  installer-homebrew:
+    name: installer (Homebrew)
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download the tested jar
+        uses: actions/download-artifact@v7
+        with:
+          name: kb-jar
+          path: target
+
+      - name: Install through Homebrew
+        run: |
+          set -euo pipefail
+          scripts/package-release.sh 0.2.0
+          (cd target/release && python3 -m http.server 18121 >/dev/null 2>&1 &)
+          sleep 1
+          hash="$(awk '{print $1}' target/release/kb-0.2.0.tar.gz.sha256)"
+          brew tap-new dkruempe/rag-mcp >/dev/null 2>&1 || true
+          formula_dir="$(brew --repository dkruempe/rag-mcp)/Formula"
+          mkdir -p "$formula_dir"
+          sed -e "s|https://github.com/dkruempe/rag-mcp/releases/download/v__VERSION__/kb-__VERSION__.tar.gz|http://127.0.0.1:18121/kb-0.2.0.tar.gz|" \
+            -e "s/__VERSION__/0.2.0/g" -e "s/__SHA256__/$hash/g" \
+            install/homebrew/rag-mcp.rb.tpl > "$formula_dir/rag-mcp.rb"
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1
+          brew install dkruempe/rag-mcp/rag-mcp
+          bin="$(brew --prefix rag-mcp)/bin/rag-mcp"
+          "$bin" version
+          brew services start rag-mcp
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null; then break; fi
+            sleep 1
+          done
+          "$bin" status
+          brew services stop rag-mcp
+          brew uninstall rag-mcp
 
   # The Dockerfile ships publicly but was never built in CI. This job closes
   # that gap without pushing anything.

@@ -16,6 +16,8 @@ mvn test                    # full test run (1 opt-in PDF audit is normally skip
 scripts/pdf-footer-audit.sh # opt-in audit over real IBM PDFs (data/ibm)
 mvn -Dtest=LuceneSearchIndexTest test
 mvn -Dtest='Admin*Test,AdminIngestToolTest' test  # focused admin UI/job tests
+mvn -B -ntp -DskipTests package && bash install/tests/run.sh  # installer/update/backup
+scripts/package-release.sh 0.2.0   # deterministic tarball + checksum in target/release
 ```
 
 Requirements: JDK 21, Maven 3.9+. The tests run with in-memory Derby plus H2
@@ -92,8 +94,10 @@ KB_DB_URL='jdbc:h2:file:/tmp/kb-h2/h2/kb;AUTO_SERVER=TRUE' \
 `DatabaseBootstrap` detects the product and picks `schema-h2.sql` for Spring Batch; the
 application schema `schema.sql` is shared. `KbRuntime` sets Derby properties only for
 Derby URLs, `BackupService` uses H2 `BACKUP TO`. No Derby→H2 data migration, no
-H2 credentials (empty user/password), no H2 restore drill. Tests:
-`DatabaseBootstrapTest`, store/batch smoke tests on H2. Details:
+H2 credentials (empty user/password). The restore drill detects `dbProduct=h2` and sets
+`KB_DB_URL` for the temporary home; it was exercised on 2026-12-06. Tests:
+`DatabaseBootstrapTest`, `H2BootstrapTest` (including the JDBC job repository sequences),
+store/batch smoke tests on H2. Details:
 [H2-SPIKE.md](decisions/2026-10-25-h2-vs-sqlite.md).
 
 ## Docker and GitHub Actions
@@ -184,21 +188,23 @@ mobile navigation, copy buttons, progress polling), the pages also work without 
 
 ## Schema-Migration
 
-`DatabaseBootstrap.CURRENT_SCHEMA_VERSION` is set to **8**. The migration is additive: on
-every start idempotent `ensure*` steps run that add missing tables and columns —
-`skipped_item`, `admin_job`, the `query_log` answerability columns,
-`chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` including
-`description` for diagram texts and `metric_snapshot`. Afterwards `schema_version` records
-**8**. Databases without a version table and older versions additionally get the
-legacy backfill for `chunk.page_from`/`page_to` from `section.page_from/page_to`. A second
-start changes nothing; fail-fast only when the stored version is **newer** than the binary.
+`DatabaseBootstrap` owns an ordered, append-only list of `MigrationStep`s; the last step
+is `CURRENT_SCHEMA_VERSION` (**8**). Each step is an idempotent additive action and runs on
+every start, which heals a migration interrupted by a crash. Every version that has not
+been seen yet is inserted into `schema_version` exactly once, so the table is a real
+history instead of a single high-water mark. A stored version **newer** than the binary
+fails fast.
+
+Steps: 1 initial schema/skipped items, 2 chunk page ranges + backfill, 3 admin jobs,
+4 query-log answerability columns, 5 source locators/presentation/document assets,
+6 metric snapshots, 7 asset descriptions, 8 per-stage query-log timings.
 
 No chunk hash change, no re-embedding. After the migration run `--kb.mode=rebuild-index`
 so that the Lucene stored fields contain the pages. The new source lines, presentations
 and assets, however, are only created during parsing: for existing documents
 `--kb.full-rescan=true` is additionally required; `rebuild-index` alone does not re-parse.
-Tests: `DatabaseBootstrapTest`
-(fresh DB, backfill, repeated migration), `JdbcChunkRepositoryTest`,
+Tests: `DatabaseBootstrapTest` (fresh DB records every step once, backfill, repeated
+migration, newer-version refusal), `H2BootstrapTest`, `JdbcChunkRepositoryTest`,
 `LuceneSearchIndexTest`, `KbToolCatalogContractTest`.
 
 ## Connecting a new source
@@ -405,12 +411,16 @@ run `rebuild-index`.
 | Eval | loader, metrics, hit matcher, live eval; `questions-ibm-chunking.yaml` covers the categories table/code/error/multi-page/syntax/heading |
 | UI | MockMvc for dashboard/status/search/document, source viewer (`DocumentSourceControllerTest`), assets (`DocumentAssetControllerTest`), shared shell (`PageChrome`), static assets, routes, escaping |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest` |
+| Backup | `BackupBundleTest`: manifest/checksum/tamper detection, restore replaces DB+raw, pre-restore copy, verify does not touch the home |
+| Security | `McpExposureGuardTest`, `McpTokenFilterTest`, `ConfigDiagnosticsTest` |
+| Installer | `install/tests/run.sh`: fresh/idempotent install, checksum and missing-asset refusal, old Java, unsupported OS, backup, update with pre-update bundle and rollback artefacts, uninstall with/without purge, systemd unit rendering |
 
 Rules:
 
 - A new ranking change only with a measurement against the gold set; record the numbers in
   the commit/plan.
-- No real network access in unit tests.
+- No real network access in unit tests. The installer tests build a local release and
+  use a `file://` base URL.
 - Skip model smoke tests with `assumeTrue` when the files are missing.
 - Always HTML-escape UI output; no writing endpoints.
 
@@ -468,7 +478,7 @@ java -jar target/kb.jar --kb.mode=eval --kb.eval.mode=hybrid \
 
 Logs: `data/logs/kb.log`, rollover 7 days/100 MB. Health:
 `http://127.0.0.1:8080/actuator/health`. Metrics:
-`/actuator/metrics/kb.search.latency` etc.
+`/actuator/metrics/kb.search.latency` etc. (the metrics endpoint is not exposed by default; add `metrics` to `management.endpoints.web.exposure.include` for a local profiling run).
 
 ## Conventions
 

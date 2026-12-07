@@ -3,7 +3,6 @@ package io.github.dkruempe.kb.ingest.chunk;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -76,43 +75,6 @@ public class StructureAwareChunker {
     private static final Pattern SENTENCE_SEPARATOR = Pattern.compile("(?<=[.!?])\\s+");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
-    /**
-     * A chunk that starts with a catalogue entry title names the entry it
-     * belongs to. Such chunks are retrieval units by themselves and are never
-     * folded into a neighbouring tiny prose chunk.
-     */
-    private static final Pattern CATALOG_ENTRY_TITLE =
-            Pattern.compile("^[\\u2212-]\\d{3,5}\\s+\\S");
-
-    private static final Set<String> IBM_PRODUCTS = Set.of(
-            "db2", "db2-luw", "db2-zos", "cics", "cobol", "zos", "hlasm");
-
-    /**
-     * Headings that close a catalogue entry. Everything else inside the entry
-     * body (Explanation, System action, SQLSTATE, wrapped title lines) keeps the
-     * title as the breadcrumb of the following overflow chunks.
-     */
-    private static final Set<String> CATALOG_END_HEADINGS = Set.of(
-            "related reference", "related links", "related tasks", "related information",
-            "related concepts", "parent topic");
-
-    /** Entry sub-labels that belong in the body, not in the title or heading path. */
-    private static final Set<String> CATALOG_BODY_LABELS = Set.of("sqlstate", "sqlcode");
-
-    /** A caps heading inside an entry is a wrapped title line, not a new section. */
-    private static final double CATALOG_TITLE_UPPERCASE_SHARE = 0.6;
-
-    /**
-     * A very short, headerless table inside a catalogue entry is a ragged
-     * keyword-list fragment, not a real IBM table. Keep it in the entry prose so
-     * the list stays anchored; larger tables remain atomic.
-     */
-    private static final int CATALOG_TABLE_FRAGMENT_TOKENS = 12;
-    private static final int CATALOG_TABLE_FRAGMENT_LINES = 3;
-    private static final Set<String> BOILERPLATE_HEADINGS = Set.of(
-            "contents", "notices", "trademarks", "index", "preface",
-            "about this book", "bibliography");
-
     private final int maxTokens;
     private final boolean dropBoilerplate;
 
@@ -158,7 +120,7 @@ public class StructureAwareChunker {
                     continue;
                 }
                 if (block instanceof NormBlock.Heading heading) {
-                    if (isCatalogEndHeading(heading.text())) {
+                    if (CatalogStructure.isCatalogEndHeading(heading.text())) {
                         // Related links are not part of the entry body: close
                         // the entry chunk so the link text gets its own budget.
                         segments.add(new Segment("", ChunkKind.PROSE, line, line,
@@ -169,14 +131,14 @@ public class StructureAwareChunker {
                     // Only a caps heading immediately after the title may be a
                     // wrapped title line. Once a body block has been seen, a
                     // later heading (SQLSTATE, INDEX, ...) is body structure.
-                    if (activeTitleIndex >= 0 && isUpperCaseTitleLine(heading.text())
-                            && !isCatalogBodyLabel(heading.text())) {
+                    if (activeTitleIndex >= 0 && CatalogStructure.isUpperCaseTitleLine(heading.text())
+                            && !CatalogStructure.isCatalogBodyLabel(heading.text())) {
                         mergeIntoTitle(segments, activeTitleIndex, heading.text());
                         continue;
                     }
                     activeTitleIndex = -1;
                     String headingText = TextNormalizer.normalizeProse(heading.text());
-                    if (isCatalogBodyLabel(headingText)) {
+                    if (CatalogStructure.isCatalogBodyLabel(headingText)) {
                         segments.add(new Segment(headingText, ChunkKind.PROSE, line, line,
                                 null, null));
                         continue;
@@ -185,7 +147,7 @@ public class StructureAwareChunker {
                     // rendered as the breadcrumb. A layout heading below that
                     // level is not in the outline, so dropping it would lose the
                     // structure of the page (for example "ROUNDED phrase").
-                    if (!isSectionHeading(section, headingText)) {
+                    if (!CatalogStructure.isSectionHeading(section, headingText)) {
                         NormSection.BlockPage headingPage = blockPages != null
                                 && blockIndex < blockPages.size()
                                 ? blockPages.get(blockIndex) : null;
@@ -226,128 +188,16 @@ public class StructureAwareChunker {
             }
 
             String headingPath = sectionIndex < headingPaths.size() ? headingPaths.get(sectionIndex) : "";
-            if (dropBoilerplate && isBoilerplate(doc.product(), section, headingPath)) {
+            if (dropBoilerplate && CatalogStructure.isBoilerplate(doc.product(), section, headingPath)) {
                 continue;
             }
             // IBM products keep tables atomic (catalogue layout); generated
             // Spring property tables are regrouped by family instead.
             ordinal = emitSection(segments, sectionIndex, headingPath, section.pageFrom(),
-                    section.pageTo(), chunks, ordinal, isIbmProduct(doc.product()));
+                    section.pageTo(), chunks, ordinal, CatalogStructure.isIbmProduct(doc.product()));
         }
 
         return List.copyOf(chunks);
-    }
-
-    /**
-     * IBM manuals repeat navigation and legal matter in every PDF: Contents,
-     * Notices, Trademarks, Index, Preface, About this book, Bibliography. These
-     * chunks match many query terms but never contain the answer; dropping them
-     * improves precision without touching the remaining chunk text (and thus
-     * without invalidating the embedding cache).
-     */
-    private boolean isBoilerplate(String product, NormSection section, String headingPath) {
-        if (product == null || !IBM_PRODUCTS.contains(product.strip().toLowerCase(java.util.Locale.ROOT))) {
-            return false;
-        }
-        if (section.heading() != null && BOILERPLATE_HEADINGS.contains(normalize(section.heading()))) {
-            return true;
-        }
-        if (headingPath != null) {
-            for (String segment : headingPath.split(" > ")) {
-                if (BOILERPLATE_HEADINGS.contains(normalize(segment))) {
-                    return true;
-                }
-            }
-        }
-        return tocLike(section);
-    }
-
-    private static boolean tocLike(NormSection section) {
-        if (section.blocks() == null) {
-            return false;
-        }
-        int lines = 0;
-        int tocLines = 0;
-        for (NormBlock block : section.blocks()) {
-            if (block == null || block instanceof NormBlock.Heading || block.text() == null) {
-                continue;
-            }
-            for (String line : block.text().split("\\R")) {
-                if (line.isBlank()) {
-                    continue;
-                }
-                lines++;
-                if (line.matches(".*\\.{5,}\\s*\\d+.*")) {
-                    tocLines++;
-                }
-            }
-        }
-        return lines >= 4 && tocLines >= 3 && tocLines * 4 >= lines;
-    }
-
-    private static String normalize(String text) {
-        return text == null ? "" : text.strip().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
-    }
-
-    private static boolean isCatalogTableFragment(Segment part, int tokens) {
-        if (tokens > CATALOG_TABLE_FRAGMENT_TOKENS) {
-            return false;
-        }
-        long lines = part.text().lines().filter(line -> !line.isBlank()).count();
-        return lines >= 2 && lines <= CATALOG_TABLE_FRAGMENT_LINES;
-    }
-
-    /**
-     * True when a layout heading is already represented by the outline section
-     * title. Only that duplicate is dropped; a subheading such as
-     * {@code ROUNDED phrase} is body structure and must stay in the chunk.
-     */
-    private static boolean isSectionHeading(NormSection section, String heading) {
-        String actual = normalize(heading);
-        String expected = normalize(section == null ? null : section.heading());
-        if (actual.isEmpty() || expected.isEmpty()) {
-            return false;
-        }
-        return actual.equals(expected)
-                || actual.startsWith(expected + " ")
-                || actual.startsWith(expected + ":")
-                || expected.startsWith(actual + " ");
-    }
-
-    private static boolean isCatalogBodyLabel(String text) {
-        String normalized = normalize(text);
-        if (normalized.endsWith(":")) {
-            normalized = normalized.substring(0, normalized.length() - 1).strip();
-        }
-        return CATALOG_BODY_LABELS.contains(normalized);
-    }
-
-    private static boolean isCatalogEndHeading(String text) {
-        String normalized = normalize(text);
-        normalized = normalized.replaceFirst("\\s+\\d{1,4}$", "").strip();
-        if (normalized.endsWith(":")) {
-            normalized = normalized.substring(0, normalized.length() - 1).strip();
-        }
-        return CATALOG_END_HEADINGS.contains(normalized);
-    }
-
-    private static boolean isUpperCaseTitleLine(String text) {
-        String value = text == null ? "" : text.strip();
-        if (value.isEmpty() || value.length() > 200) {
-            return false;
-        }
-        int letters = 0;
-        int uppercase = 0;
-        for (int i = 0; i < value.length(); i++) {
-            char character = value.charAt(i);
-            if (Character.isLetter(character)) {
-                letters++;
-                if (Character.isUpperCase(character)) {
-                    uppercase++;
-                }
-            }
-        }
-        return letters > 0 && (double) uppercase / letters >= CATALOG_TITLE_UPPERCASE_SHARE;
     }
 
     private static void mergeIntoTitle(List<Segment> segments, int index, String text) {
@@ -433,7 +283,7 @@ public class StructureAwareChunker {
                 // <table> (or a preformatted fallback for PDF column text).
                 if (part.kind() == ChunkKind.TABLE && standaloneTables
                         && !(activeCatalogTitle != null
-                                && isCatalogTableFragment(part, tokens))) {
+                                && CatalogStructure.isCatalogTableFragment(part.text(), tokens))) {
                     if (current != null) {
                         sectionChunks.add(current);
                         current = null;
@@ -576,10 +426,6 @@ public class StructureAwareChunker {
         return merged;
     }
 
-    private static boolean startsCatalogEntry(String text) {
-        return text != null && CATALOG_ENTRY_TITLE.matcher(text.stripLeading()).find();
-    }
-
     private boolean mergeable(ChunkDraft first, ChunkDraft second) {
         if (first.kind() != ChunkKind.PROSE || second.kind() != ChunkKind.PROSE) {
             return false;
@@ -589,7 +435,7 @@ public class StructureAwareChunker {
         }
         // A catalogue entry names its body. Merging it into a neighbouring
         // chunk would either bury the title or combine two unrelated entries.
-        if (startsCatalogEntry(first.text()) || startsCatalogEntry(second.text())) {
+        if (CatalogStructure.startsCatalogEntry(first.text()) || CatalogStructure.startsCatalogEntry(second.text())) {
             return false;
         }
         return TokenCounter.count(first.text() + " " + second.text()) <= maxTokens;
@@ -657,10 +503,6 @@ public class StructureAwareChunker {
             return first;
         }
         return Math.max(first, second);
-    }
-
-    private static boolean isIbmProduct(String product) {
-        return product != null && IBM_PRODUCTS.contains(product.strip().toLowerCase(java.util.Locale.ROOT));
     }
 
     private ChunkDraft toDraft(

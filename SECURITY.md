@@ -32,8 +32,11 @@ enough.
   requires a reverse proxy, TLS and a decision about authentication.
 - The admin console is **off** unless `KB_ADMIN_ENABLED=true`, and then requires a
   password (`KB_ADMIN_PASSWORD` or a BCrypt `KB_ADMIN_PASSWORD_HASH`).
-- The MCP endpoint has **no** authentication unless `KB_MCP_TOKEN` is set; an empty token
-  disables the check entirely.
+- The MCP endpoint requires `KB_MCP_TOKEN` whenever it is bound to a non-loopback
+  address: an empty token is a **startup error**, not a silent open endpoint. The explicit
+  opt-out `kb.mcp.allow-unauthenticated=true` exists only for a trusted reverse proxy.
+- Backups contain the database and raw documents; treat a backup like the live
+  `KB_HOME` and encrypt the medium.
 - There is no multi-tenancy, no per-user authorization and no rate limiting.
 - Derby and Lucene are single-writer; running two processes on one `KB_HOME` is
   unsupported and can corrupt state.

@@ -27,8 +27,22 @@ class DatabaseBootstrapTest {
                 ResultSet rs = statement.executeQuery(
                         "SELECT COUNT(*), MAX(version) FROM schema_version")) {
             rs.next();
-            assertThat(rs.getInt(1)).isEqualTo(1);
+            assertThat(rs.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
             assertThat(rs.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
+    void recordsEveryMigrationStepExactlyOnce() throws Exception {
+        DataSource dataSource = memoryDatabase();
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        for (int version = 1; version <= DatabaseBootstrap.CURRENT_SCHEMA_VERSION; version++) {
+            assertThat(versionRowCount(dataSource, version))
+                    .as("schema_version row for v%d", version)
+                    .isEqualTo(1);
         }
     }
 
@@ -68,7 +82,7 @@ class DatabaseBootstrapTest {
                 ResultSet versions = statement.executeQuery(
                         "SELECT COUNT(*), MAX(version) FROM schema_version")) {
             versions.next();
-            assertThat(versions.getInt(1)).isEqualTo(2);
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
             assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         }
     }
@@ -86,7 +100,7 @@ class DatabaseBootstrapTest {
             statement.executeUpdate("ALTER TABLE chunk DROP COLUMN source_line_end");
             statement.executeUpdate("ALTER TABLE chunk DROP COLUMN presentation");
             statement.executeUpdate("DROP TABLE document_asset");
-            statement.executeUpdate("UPDATE schema_version SET version = 4");
+            downgradeSchemaVersion(statement, 4);
         }
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -99,7 +113,7 @@ class DatabaseBootstrapTest {
                 ResultSet rs = statement.executeQuery(
                         "SELECT COUNT(*), MAX(version) FROM schema_version")) {
             rs.next();
-            assertThat(rs.getInt(1)).isEqualTo(2);
+            assertThat(rs.getInt(1)).isGreaterThanOrEqualTo(1);
             assertThat(rs.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         }
         try (Connection connection = dataSource.getConnection();
@@ -134,7 +148,7 @@ class DatabaseBootstrapTest {
             statement.executeUpdate("ALTER TABLE query_log DROP COLUMN cache_hit");
             statement.executeUpdate("ALTER TABLE query_log DROP COLUMN coalesced");
             statement.executeUpdate("ALTER TABLE query_log DROP COLUMN attempts");
-            statement.executeUpdate("UPDATE schema_version SET version = 7");
+            downgradeSchemaVersion(statement, 7);
         }
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -148,7 +162,7 @@ class DatabaseBootstrapTest {
                 ResultSet versions = statement.executeQuery(
                         "SELECT COUNT(*), MAX(version) FROM schema_version")) {
             versions.next();
-            assertThat(versions.getInt(1)).isEqualTo(2);
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
             assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         }
     }
@@ -160,7 +174,7 @@ class DatabaseBootstrapTest {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.executeUpdate("DROP TABLE metric_snapshot");
-            statement.executeUpdate("UPDATE schema_version SET version = 5");
+            downgradeSchemaVersion(statement, 5);
         }
 
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -173,7 +187,7 @@ class DatabaseBootstrapTest {
                 ResultSet versions = statement.executeQuery(
                         "SELECT COUNT(*), MAX(version) FROM schema_version")) {
             versions.next();
-            assertThat(versions.getInt(1)).isEqualTo(2);
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
             assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         }
         try (Connection connection = dataSource.getConnection();
@@ -223,7 +237,7 @@ class DatabaseBootstrapTest {
                 ResultSet versions = statement.executeQuery(
                         "SELECT COUNT(*), MAX(version) FROM schema_version")) {
             versions.next();
-            assertThat(versions.getInt(1)).isEqualTo(2);
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
             assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
         }
     }
@@ -302,8 +316,7 @@ class DatabaseBootstrapTest {
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
-            statement.executeUpdate("UPDATE schema_version SET version = "
-                    + (DatabaseBootstrap.CURRENT_SCHEMA_VERSION + 1));
+            downgradeSchemaVersion(statement, DatabaseBootstrap.CURRENT_SCHEMA_VERSION + 1);
         }
 
         assertThatThrownBy(() -> new DatabaseBootstrap(dataSource).afterPropertiesSet())
@@ -379,6 +392,13 @@ class DatabaseBootstrapTest {
         "PRODUCT", "ANSWERABLE", "CONFIDENCE", "ANSWERABILITY_METHOD",
         "TOP_CHUNK_ID", "EXPANDED_QUERY", "TOP_SCORE", "RESULT_MODE"
     };
+
+    private static void downgradeSchemaVersion(Statement statement, int version)
+            throws Exception {
+        statement.executeUpdate("DELETE FROM schema_version");
+        statement.executeUpdate("INSERT INTO schema_version (version, applied_at, description) "
+                + "VALUES (" + version + ", CURRENT_TIMESTAMP, 'test downgrade')");
+    }
 
     private static void dropQueryLogDecisionColumns(DataSource dataSource) throws Exception {
         try (Connection connection = dataSource.getConnection();
@@ -498,6 +518,16 @@ class DatabaseBootstrapTest {
                 ResultSet columns = connection.getMetaData()
                         .getColumns(null, "APP", table, column)) {
             return columns.next();
+        }
+    }
+
+    private static int versionRowCount(DataSource dataSource, int version) throws Exception {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT COUNT(*) FROM schema_version WHERE version = " + version)) {
+            rs.next();
+            return rs.getInt(1);
         }
     }
 

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-06
 supersedes: []
 ---
 
@@ -34,13 +34,19 @@ README of its folder.
 
 | Document | Content | Audience |
 |---|---|---|
+| [INSTALL.md](INSTALL.md) | One-line and versioned installation, Linux/macOS/Homebrew, service, paths, uninstall | Users, operations |
+| [UPGRADING.md](UPGRADING.md) | Update flow, backup-before-update, rollback, schema migrations | Users, operations |
+| [BACKUP.md](BACKUP.md) | Full backup (database + raw originals), verification, restore, drill, retention | Users, operations |
+| [CONFIGURATION.md](CONFIGURATION.md) | Precedence, environment variables, MCP/admin/search/source settings, safe defaults | Users, operations |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Install, service, startup, search, backup and update failures | Users, operations |
+| [SECURITY.md](SECURITY.md) | Threat model, MCP/admin authentication, data-at-rest, supply chain | Operations, security |
 | [USAGE.md](USAGE.md) | What it is for, prerequisites, quick start, connecting sources, modes, UI, MCP, configuration, troubleshooting | Users, operations |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System diagram, components, data flow, Derby/Lucene consistency, data model, search pipeline, ADRs | Developers, architecture |
 | [SOURCES.md](SOURCES.md) | Git, HTML/PDF directories, Confluence, IBM Docs/PDFs incl. `ibm-hlasm`, PUBLIC_WEB/sitemap, Home Assistant, change detection, license notices | Users, operations |
 | [SEARCH.md](SEARCH.md) | Search modes, ranking, filters, citations, evaluation, tuning, current measurements | Users, development |
 | [PDF-QUALITY.md](PDF-QUALITY.md) | PDF extraction, layout split, chunking, discarded variants, measurements | Development |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, tests, project structure, schema migration, H2 tests, new connectors/parsers, debugging | Development |
-| [OPERATIONS.md](OPERATIONS.md) | Backup/restore (Derby/H2), rebuild, logs, health, runtime ingestion | Operations |
+| [OPERATIONS.md](OPERATIONS.md) | Rebuild, logs, health, runtime ingestion, retention, schema upgrade | Operations |
 | [DOCKER.md](DOCKER.md) | Build the image, Compose, H2 volume, healthcheck, registry deployment with GitHub Actions, limits | Operations, development |
 | [SYNC.md](SYNC.md) | Dev→prod sync via backup bundle, admin upload, offline swap, rollback | Operations |
 | [LATENCY.md](LATENCY.md) | Latency measurements per corpus and mode | Development |
@@ -60,20 +66,21 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
 ## Recommended reading paths
 
 **I just want to use it**
-1. [USAGE.md → Quick start](USAGE.md#quick-start-in-five-minutes)
-2. [USAGE.md → Connecting sources](USAGE.md#connecting-sources) or [SOURCES.md](SOURCES.md)
-3. [SEARCH.md → Search modes and citations](SEARCH.md#search-modes)
+1. [INSTALL.md](INSTALL.md) or the one-line installer
+2. [USAGE.md → Quick start](USAGE.md#quick-start-in-five-minutes)
+3. [USAGE.md → Connecting sources](USAGE.md#connecting-sources) or [SOURCES.md](SOURCES.md)
+4. [SEARCH.md → Search modes and citations](SEARCH.md#search-modes)
 
 **I want to operate it**
-1. [USAGE.md → Modes](USAGE.md#modes)
-2. [OPERATIONS.md](OPERATIONS.md) (backup, restore, logs, health)
-3. [DOCKER.md](DOCKER.md) (container, volume, registry) or
-   [USAGE.md → Troubleshooting](USAGE.md#troubleshooting)
+1. [INSTALL.md](INSTALL.md) and [UPGRADING.md](UPGRADING.md)
+2. [CONFIGURATION.md](CONFIGURATION.md) and [SECURITY.md](SECURITY.md)
+3. [BACKUP.md](BACKUP.md) and [OPERATIONS.md](OPERATIONS.md)
+4. [TROUBLESHOOTING.md](TROUBLESHOOTING.md) or [DOCKER.md](DOCKER.md)
 
 **I want to understand or extend it**
 1. [ARCHITECTURE.md](ARCHITECTURE.md)
 2. [SEARCH.md](SEARCH.md)
-3. [DEVELOPMENT.md](DEVELOPMENT.md)
+3. [DEVELOPMENT.md](DEVELOPMENT.md) (includes installer and release tests)
 4. [decisions/README.md](decisions/README.md)
 
 ## Terms
@@ -93,7 +100,7 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
 - Ingestion: Git, HTML/PDF directories, Confluence Data Center/Server, IBM Docs,
   IBM PDF manuals (`ibm-hlasm` with `product: hlasm`, MVS assembler services as
   `product: zos`/3.2), PUBLIC_WEB (sitemap) and Home Assistant.
-- Persistence: Derby is the default (schema 8); H2 2.3.232 is optional via `KB_DB_URL`,
+- Persistence: Derby is the default (schema 8); H2 2.5.252 is optional via `KB_DB_URL`,
   without automatic Derby→H2 migration.
 - Search: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, heading-vector rerank,
   product anchors; cross-encoder active by default only for `spring-batch`; off for IBM.
@@ -106,8 +113,12 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
   via `/document/{id}/asset?path=…`.
   With `kb.admin.enabled=true` additionally `/admin` with login for ingestion, rebuild,
   backup, eval, sources and preflight.
+- Installation: one-line installer for Linux/macOS with checksum verification, versioned
+  program directories, systemd/launchd units, `rag-mcp` CLI, full backup/restore, update
+  with rollback and Homebrew formula generation.
 - Operations: Docker image (non-root, `/data`, healthcheck), Compose with Derby default, H2 optional,
-  GitHub Actions for docs guards, tests, image build, release and a nightly ONNX run.
+  GitHub Actions for docs guards, tests, installer tests (Linux/macOS), image build, release
+  and a nightly ONNX run.
 - Quality: baseline and measurements are in [SEARCH.md](SEARCH.md).
 - Tests: current count in `target/surefire-reports`; the number in the README is authoritative.
 
