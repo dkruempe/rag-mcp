@@ -31,6 +31,29 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # GitHub's ubuntu runner ships Maven; the internal Gitea act runner does
+      # not. Install it only when it is missing so both hosts share this file.
+      - name: Set up Maven
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v mvn >/dev/null 2>&1; then
+            mvn -version
+            exit 0
+          fi
+          SUDO=""
+          if command -v sudo >/dev/null 2>&1; then
+            SUDO="sudo"
+          fi
+          if command -v apt-get >/dev/null 2>&1; then
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends maven
+          else
+            echo "Maven is missing and apt-get is unavailable" >&2
+            exit 1
+          fi
+          mvn -version
+
       # Static models; the key only changes when a script switches the file.
       - name: Cache models
         uses: actions/cache@v6
