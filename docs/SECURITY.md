@@ -56,7 +56,8 @@ Reporting a vulnerability: [../SECURITY.md](../SECURITY.md).
 ## Data at rest
 
 - The installer creates configuration, data and log directories owner-only (`0700`);
-  `application.yml`, `install.env`, `mcp-token` and `mcp.env` are `0600`.
+  `application.yml`, `install.env`, `mcp-token` and `mcp.env` are `0600`. On Windows the
+  same paths get an ACL for the current user and `SYSTEM` only, with inheritance disabled.
 - Backups are owner-only directories but contain the full corpus. Encrypt the medium and
   apply the same access rules as the live home.
 - Logs contain queries, document titles and error messages. Restrict log access and
@@ -82,6 +83,15 @@ Reporting a vulnerability: [../SECURITY.md](../SECURITY.md).
 - Release artifacts are built by CI only after `mvn verify` (tests and PMD) passes.
 - The installer and updater verify a published SHA-256 before extraction; a mismatch
   aborts. The Homebrew formula pins the same checksum.
+- The sibling `.sha256` is a corruption check against the same origin, not a signature:
+  a compromised mirror can replace both files. Pin `RAG_MCP_SHA256` for mirrors. The
+  Windows installer only accepts `https://` and `file://` release bases.
+- Both installers reject absolute, parent-relative and symlink members (PowerShell
+  normalises `\` and `/`, and also rejects reserved device names and trailing-dot/spaces)
+  and cap the extracted entry count and size before extracting a release archive.
+- The Windows installer refuses to install configuration, data or logs when their ACLs
+  cannot be restricted to the current user and `SYSTEM` (for example on FAT32/exFAT);
+  move `-Config`/`-Data`/`-Logs` to NTFS.
 - Dependabot watches Maven, GitHub Actions and Docker dependencies; dependency review
   blocks high-severity changes on pull requests.
 - The HTTP transport is stateless; there is no server-side MCP session state to expire.

@@ -17,12 +17,20 @@ scripts/pdf-footer-audit.sh # opt-in audit over real IBM PDFs (data/ibm)
 mvn -Dtest=LuceneSearchIndexTest test
 mvn -Dtest='Admin*Test,AdminIngestToolTest' test  # focused admin UI/job tests
 mvn -B -ntp -DskipTests package && bash install/tests/run.sh  # installer/update/backup
-scripts/package-release.sh 0.2.0   # deterministic tarball + checksum in target/release
+KB_PACKAGE_ZIP=1 scripts/package-release.sh 0.2.0   # tarball + zip + checksums
+pwsh -NoProfile -File install/tests/run.ps1 -ReleaseDir target/release  # Windows installer tests
 ```
 
 Requirements: JDK 21, Maven 3.9+. The tests run with in-memory Derby plus H2
 schema/bootstrap/store tests and need no running server. Model smoke tests
 are skipped when the ONNX files are missing.
+
+The scripts under `scripts/` and the Unix installer are Bash and stay Unix-only. The
+Windows installer, CLI and their tests are PowerShell (`install/*.ps1`); they run on
+Windows 10/11 with PowerShell 5.1+ or on PowerShell 7 anywhere. Building from source with
+`mvn` works on Windows; run the PowerShell test suite after
+`KB_PACKAGE_ZIP=1 scripts/package-release.sh` (Bash/Git Bash) so a `kb-<version>.zip`
+exists in `target/release`.
 
 ```bash
 # start a single mode locally

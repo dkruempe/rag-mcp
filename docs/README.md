@@ -34,7 +34,7 @@ README of its folder.
 
 | Document | Content | Audience |
 |---|---|---|
-| [INSTALL.md](INSTALL.md) | One-line and versioned installation, Linux/macOS/Homebrew, service, paths, uninstall | Users, operations |
+| [INSTALL.md](INSTALL.md) | One-line and versioned installation, Linux/macOS/Windows/Homebrew, service, paths, uninstall | Users, operations |
 | [UPGRADING.md](UPGRADING.md) | Update flow, backup-before-update, rollback, schema migrations | Users, operations |
 | [BACKUP.md](BACKUP.md) | Full backup (database + raw originals), verification, restore, drill, retention | Users, operations |
 | [CONFIGURATION.md](CONFIGURATION.md) | Precedence, environment variables, MCP/admin/search/source settings, safe defaults | Users, operations |
@@ -114,12 +114,13 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
   via `/document/{id}/asset?path=…`.
   With `kb.admin.enabled=true` additionally `/admin` with login for ingestion, rebuild,
   backup, eval, sources and preflight.
-- Installation: one-line installer for Linux/macOS with checksum verification, versioned
-  program directories, systemd/launchd units, `rag-mcp` CLI, full backup/restore, update
-  with rollback and Homebrew formula generation.
+- Installation: one-line installers for Linux/macOS (`install.sh`) and Windows
+  (`install.ps1`) with checksum verification, versioned
+  program directories, systemd/launchd units or a Windows logon task, `rag-mcp` CLI, full
+  backup/restore, update with rollback and Homebrew formula generation.
 - Operations: Docker image (non-root, `/data`, healthcheck), Compose with Derby default, H2 optional,
-  GitHub Actions for docs guards, tests, installer tests (Linux/macOS), image build, release
-  and a nightly ONNX run.
+  GitHub Actions for docs guards, tests, installer tests (Linux/macOS/Windows), image build,
+  release and a nightly ONNX run.
 - Quality: baseline and measurements are in [SEARCH.md](SEARCH.md).
 - Tests: current count in `target/surefire-reports`; the number in the README is authoritative.
 

@@ -53,16 +53,22 @@ hybrid query returns in roughly 100–250 ms p95; that is comfortable for intera
 not for a shared enterprise service. Details and numbers: [docs/SEARCH.md](docs/SEARCH.md)
 and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Install (Linux and macOS)
+## Install (Linux, macOS and Windows)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.sh | bash
 rag-mcp status
 ```
 
+```powershell
+irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 | iex
+rag-mcp status
+```
+
 The installer resolves the newest **stable release with installer assets**, verifies its SHA-256, keeps program
 files, configuration, data and logs separate, generates an MCP token and starts a systemd
-user unit (Linux) or LaunchAgent (macOS). No root required; `--system` is optional.
+user unit (Linux), a LaunchAgent (macOS) or a background process / logon task (Windows).
+No root or admin required; `--system` is optional on Linux.
 Updates, rollback and uninstall are one command:
 
 ```bash
@@ -73,7 +79,9 @@ rag-mcp uninstall          # keeps data and configuration
 
 Full options, paths and manual installs: [docs/INSTALL.md](docs/INSTALL.md),
 updates: [docs/UPGRADING.md](docs/UPGRADING.md), backup/restore:
-[docs/BACKUP.md](docs/BACKUP.md). Windows is supported through Docker or WSL2.
+[docs/BACKUP.md](docs/BACKUP.md). On Windows the installer uses PowerShell 5.1 (inbox),
+a `.zip` release asset and ACLs instead of POSIX permissions; Docker and WSL2 remain
+alternatives but are no longer required.
 
 **Homebrew (macOS and Linuxbrew).** Releases from v0.2.0 also ship a formula:
 
@@ -309,7 +317,7 @@ The hub is **[docs/README.md](docs/README.md)**. The most used pages:
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, Derby/Lucene consistency, data model |
 | [docs/SEARCH.md](docs/SEARCH.md) | Modes, ranking, filters, evaluation and measurements |
 | [docs/SOURCES.md](docs/SOURCES.md) | Connectors, configuration, licenses |
-| [docs/INSTALL.md](docs/INSTALL.md) | Installer, Linux/macOS/Homebrew, service, paths |
+| [docs/INSTALL.md](docs/INSTALL.md) | Installer for Linux/macOS/Windows/Homebrew, service, paths |
 | [docs/UPGRADING.md](docs/UPGRADING.md) | Updates, rollback, schema migrations |
 | [docs/BACKUP.md](docs/BACKUP.md) | Full backup, verification, restore, drill |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Environment variables, precedence, safe defaults |

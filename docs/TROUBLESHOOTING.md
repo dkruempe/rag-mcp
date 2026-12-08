@@ -18,13 +18,17 @@ rag-mcp logs -f
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `unsupported operating system` | Windows or an untested OS | Use Docker/WSL2 on Windows; Linux and macOS are supported natively |
-| `Java 21 or newer is required` | Older or missing JRE | Install Java 21 (the installer prints the package command) or use `--install-java` |
+| `unsupported operating system` | An OS other than Linux, macOS or Windows | Use Docker/WSL2 there; the native installers cover Linux, macOS and Windows |
+| `Java 21 or newer is required` | Older or missing JRE | Install Java 21 (the installer prints the package command) or use `--install-java` / `-InstallJava` |
 | `SHA-256 mismatch` | Corrupted download or a modified release | Retry; if it persists, the release asset is wrong — do not install it |
 | `download failed … 404` | Release predates the installer or wrong `--version` | Use v0.2.0+; check `gh release list` |
 | `release archive is incomplete` | Broken/partial upload | Report it; install the previous release |
 | `no supported service manager` | Container or minimal host | The installer leaves a working `rag-mcp start` background mode |
 | `$BIN_DIR is not on PATH` | `~/.local/bin` not exported | Add it to `PATH` or use the full launcher path |
+| `running scripts is disabled on this system` | Windows execution policy | Use `rag-mcp.cmd` or `powershell -ExecutionPolicy Bypass -File ...`; otherwise `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or `Get-Content install.ps1 -Raw \| powershell -NoProfile -` |
+| `winget` missing on Windows | Minimal Windows image | Install `EclipseAdoptium.Temurin.21.JRE` manually or from <https://adoptium.net/> |
+| `refusing release base` (Windows) | `RAG_MCP_BASE_URL` uses plain `http://` | Use `https://` (or `file://` for an offline mirror); pin `RAG_MCP_SHA256` for mirrors |
+| `could not restrict permissions` (Windows) | Config/data/logs are on a filesystem without ACLs (FAT32/exFAT) | Move `-Config`, `-Data` and `-Logs` to an NTFS path |
 
 The installer is idempotent: re-running it replaces the program files and keeps the token,
 configuration, data and a running instance is stopped and restarted. If an install fails
@@ -37,12 +41,18 @@ before the `current` switch, the previous version stays active.
 | `Refusing to start: … KB_MCP_TOKEN is empty` | `rag-mcp config` | `rag-mcp config token`; or bind `127.0.0.1`; or set `KB_MCP_ALLOW_UNAUTHENTICATED=true` only behind an authenticating proxy |
 | `Admin UI is enabled but neither … is set` | environment | Set `KB_ADMIN_PASSWORD_HASH` or `KB_ADMIN_PASSWORD` |
 | `another kb process is running` | `rag-mcp status`, `$KB_HOME/.kb.lock` | Stop the service; only one process may own a `KB_HOME` |
-| Port already in use | `ss -ltnp` | Change `KB_MCP_PORT`/`--port`, reinstall or edit `application.yml` |
+| Port already in use | `ss -ltnp` (Linux), `netstat -ano \| findstr :8080` (Windows) | Change `KB_MCP_PORT`/`--port`, reinstall or edit `application.yml` |
 | Service active but health unreachable | `rag-mcp logs` | Wait for the ONNX self-test; check host/port; `rag-mcp doctor` |
 | `DEGRADED` health | `rag-mcp doctor` | `rag-mcp ingest` or `--kb.mode=rebuild-index`; check skipped items |
+| Update fails with a file lock (Windows) | The JVM or antivirus still holds `kb.jar` | Stop the service, close editors/scanners, retry `rag-mcp update`. `rag-mcp` already stops the process and retries |
 
 On a non-loopback host, the guard is intentionally a hard failure. Do not work around it
 by exposing an open endpoint; set a token or terminate authentication in a reverse proxy.
+
+On Windows there is no SIGTERM: `rag-mcp stop` terminates the recorded JVM (and ends the
+logon task if one is registered). Never stop the service while `ingest`,
+`rebuild-index` or `eval` is running. After an interrupted run, use
+`--kb.mode=rebuild-index` and then `--kb.mode=doctor` (see [OPERATIONS.md](OPERATIONS.md)).
 
 ## Data and search
 
