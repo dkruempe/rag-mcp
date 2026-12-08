@@ -20,6 +20,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -305,7 +306,7 @@ public class OAuthController {
         }
         return ResponseEntity.badRequest()
                 .contentType(MediaType.TEXT_HTML)
-                .body(errorPage(escape(description)));
+                .body(errorPage(description));
     }
 
     private boolean passwordMatches(String candidate) {
@@ -333,11 +334,11 @@ public class OAuthController {
         html.append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">")
                 .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
                 .append("<title>Authorize MCP client — rag-mcp</title></head><body><main>")
-                .append("<h1>Authorize <span>").append(escape(name)).append("</span></h1>")
+                .append("<h1>Authorize <span>").append(HtmlUtils.htmlEscape(name)).append("</span></h1>")
                 .append("<p>The client wants read access to this knowledge base (scope <code>")
-                .append(escape(defaultScope(scope))).append("</code>).</p>");
+                .append(HtmlUtils.htmlEscape(defaultScope(scope))).append("</code>).</p>");
         if (message != null) {
-            html.append("<p role=\"alert\">").append(escape(message)).append("</p>");
+            html.append("<p role=\"alert\">").append(HtmlUtils.htmlEscape(message)).append("</p>");
         }
         html.append("<form method=\"post\" action=\"").append(AUTHORIZE_PATH).append("\">")
                 .append(hidden("response_type", "code"))
@@ -358,7 +359,7 @@ public class OAuthController {
     private String errorPage(String message) {
         return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
                 + "<title>Authorization error — rag-mcp</title></head><body><main>"
-                + "<h1>Authorization error</h1><p>" + escape(message) + "</p></main></body></html>";
+                + "<h1>Authorization error</h1><p>" + HtmlUtils.htmlEscape(message) + "</p></main></body></html>";
     }
 
     private String issuer(HttpServletRequest request) {
@@ -379,15 +380,7 @@ public class OAuthController {
             return "";
         }
         return "<input type=\"hidden\" name=\"" + name + "\" value=\""
-                + escape(value) + "\">";
-    }
-
-    private static String escape(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;").replace("'", "&#39;");
+                + HtmlUtils.htmlEscape(value) + "\">";
     }
 
     private static String encode(String value) {
