@@ -27,6 +27,7 @@ Dated artifacts are kept in German as the original engineering log; they are not
 | [plans/2026-11-03-jpx-jpeg2000.md](plans/2026-11-03-jpx-jpeg2000.md) | JPX-Decoding, Schema v7-Diagrammtexte und korrekte Chunk-Zuordnung; 0 JPX-Errors |
 | [plans/2026-11-09-source-onboarding-home-assistant.md](plans/2026-11-09-source-onboarding-home-assistant.md) ([Wellenplan](plans/2026-11-09-source-onboarding-home-assistant.waves.md)) | PUBLIC_WEB, Mehrfach-Globs und Markdown-Härtung umgesetzt; HA-Quelle dokumentiert und per Preflight belegt |
 | [plans/2026-11-10-backlog-hardening.md](plans/2026-11-10-backlog-hardening.md) ([Wellenplan](plans/2026-11-10-backlog-hardening.waves.md)) | Quellennamen eindeutig, Confluence-/Redaktionsgrenzen, Markdown-Kanten und HA-Baseline umgesetzt |
+| [plans/2026-12-08-windows-support.md](plans/2026-12-08-windows-support.md) | Nativer Windows-Installer/CLI (PowerShell 5.1/7), Zip-Release-Asset und CI-Job; alle Jobs grün |
 
 ## Reviews
 
