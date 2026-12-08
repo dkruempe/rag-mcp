@@ -1481,6 +1481,8 @@ public class KbProperties {
          * {@code 0} disables the sweeper, leaving sessions until process shutdown.
          */
         private int sessionSweepSeconds = 1800;
+        /** Optional OAuth 2.1 authorization server for directory clients. */
+        private OAuth oauth = new OAuth();
 
         public String getTransport() {
             return transport;
@@ -1568,6 +1570,91 @@ public class KbProperties {
          */
         public Duration sessionSweepInterval() {
             return sessionSweepSeconds > 0 ? Duration.ofSeconds(sessionSweepSeconds) : null;
+        }
+
+        public OAuth getOauth() {
+            return oauth;
+        }
+
+        public void setOauth(OAuth oauth) {
+            this.oauth = oauth == null ? new OAuth() : oauth;
+        }
+    }
+
+    /**
+     * Optional OAuth 2.1 authorization/resource server. Off by default; the
+     * static bearer token remains the simplest way to call the MCP endpoint.
+     */
+    public static class OAuth {
+        private boolean enabled;
+        /**
+         * Public issuer used in discovery metadata, for example
+         * {@code https://kb.example.org}. Empty derives it from the request,
+         * which is correct for loopback use and wrong behind a proxy unless
+         * forwarded headers are configured.
+         */
+        private String issuer = "";
+        /** Operator password for the consent page; set via KB_OAUTH_PASSWORD. */
+        private String password = "";
+        private int codeSeconds = 60;
+        private int accessTokenSeconds = 3600;
+        private int refreshTokenSeconds = 2_592_000;
+        private List<String> scopes = List.of("mcp:read");
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getIssuer() {
+            return issuer;
+        }
+
+        public void setIssuer(String issuer) {
+            this.issuer = issuer;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public int getCodeSeconds() {
+            return codeSeconds;
+        }
+
+        public void setCodeSeconds(int codeSeconds) {
+            this.codeSeconds = codeSeconds;
+        }
+
+        public int getAccessTokenSeconds() {
+            return accessTokenSeconds;
+        }
+
+        public void setAccessTokenSeconds(int accessTokenSeconds) {
+            this.accessTokenSeconds = accessTokenSeconds;
+        }
+
+        public int getRefreshTokenSeconds() {
+            return refreshTokenSeconds;
+        }
+
+        public void setRefreshTokenSeconds(int refreshTokenSeconds) {
+            this.refreshTokenSeconds = refreshTokenSeconds;
+        }
+
+        public List<String> getScopes() {
+            return scopes;
+        }
+
+        public void setScopes(List<String> scopes) {
+            this.scopes = scopes == null || scopes.isEmpty() ? List.of("mcp:read") : List.copyOf(scopes);
         }
     }
 

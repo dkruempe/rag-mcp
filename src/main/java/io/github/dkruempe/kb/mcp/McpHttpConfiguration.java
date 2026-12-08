@@ -6,7 +6,9 @@ import java.util.Objects;
 
 import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.mcp.oauth.OAuthStore;
 import io.github.dkruempe.kb.ops.KbMetrics;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -61,9 +63,12 @@ public class McpHttpConfiguration {
     }
 
     @Bean
-    public FilterRegistrationBean<McpTokenFilter> mcpTokenFilter(KbProperties properties) {
-        FilterRegistrationBean<McpTokenFilter> registration =
-                new FilterRegistrationBean<>(new McpTokenFilter(properties.getMcp().getToken()));
+    public FilterRegistrationBean<McpTokenFilter> mcpTokenFilter(KbProperties properties,
+            ObjectProvider<OAuthStore> oauthStore) {
+        boolean oauthEnabled = properties.getMcp().getOauth().isEnabled();
+        FilterRegistrationBean<McpTokenFilter> registration = new FilterRegistrationBean<>(
+                new McpTokenFilter(properties.getMcp().getToken(),
+                        oauthStore.getIfAvailable(), oauthEnabled));
         registration.addUrlPatterns(properties.getMcp().getPath());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
         registration.setAsyncSupported(true);

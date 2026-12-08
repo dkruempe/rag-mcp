@@ -1,7 +1,10 @@
 package io.github.dkruempe.kb.mcp;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
+import io.github.dkruempe.kb.config.KbProperties;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.MediaType;
@@ -9,13 +12,18 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Minimal discovery documents for directory scans. The server uses a bearer
- * token, not OAuth, so these endpoints describe the bearer method and point to
- * the published privacy/terms pages. They do not claim an OAuth authorization
- * server; a real OAuth flow is a separate feature.
+ * Minimal discovery documents for directory scans. The bearer token is the
+ * default authentication method; when the optional OAuth server is enabled the
+ * protected-resource document also names the authorization server.
  */
 @RestController
 public class McpDiscoveryController {
+
+    private final KbProperties properties;
+
+    public McpDiscoveryController(KbProperties properties) {
+        this.properties = properties;
+    }
 
     @GetMapping(value = {"/privacy", "/privacy-policy"}, produces = MediaType.TEXT_HTML_VALUE)
     public String privacy() {
@@ -41,12 +49,38 @@ public class McpDiscoveryController {
     @GetMapping(value = "/.well-known/oauth-protected-resource",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> protectedResource(HttpServletRequest request) {
-        String base = request.getScheme() + "://" + request.getServerName()
+        String base = baseUrl(request);
+        Map<String, Object> document = new LinkedHashMap<>();
+        document.put("resource", base + "/mcp");
+        document.put("resource_name", "rag-mcp");
+        document.put("bearer_methods_supported", List.of("header"));
+        if (oauthEnabled()) {
+            document.put("authorization_servers", List.of(base));
+            document.put("scopes_supported", scopes());
+        }
+        return document;
+    }
+
+    private boolean oauthEnabled() {
+        return properties != null && properties.getMcp() != null
+                && properties.getMcp().getOauth() != null
+                && properties.getMcp().getOauth().isEnabled();
+    }
+
+    private List<String> scopes() {
+        List<String> configured = properties.getMcp().getOauth().getScopes();
+        return configured == null || configured.isEmpty() ? List.of("mcp:read") : configured;
+    }
+
+    private String baseUrl(HttpServletRequest request) {
+        String configured = properties == null || properties.getMcp() == null
+                || properties.getMcp().getOauth() == null
+                ? null : properties.getMcp().getOauth().getIssuer();
+        if (configured != null && !configured.isBlank()) {
+            return configured.strip().replaceAll("/+$", "");
+        }
+        return request.getScheme() + "://" + request.getServerName()
                 + (request.getServerPort() > 0 ? ":" + request.getServerPort() : "");
-        return Map.of(
-                "resource", base + "/mcp",
-                "resource_name", "rag-mcp",
-                "bearer_methods_supported", java.util.List.of("header"));
     }
 
     private static String page(String title, String body) {

@@ -161,6 +161,38 @@ class ConfluenceConnectorTest {
     }
 
     @Test
+    void basicAuthSendsUsernameAndApiToken() {
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\",\"auth\":\"basic\","
+                + "\"username\":\"me@example.com\",\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\","
+                + "\"incremental\":false}");
+
+        connector.discover(source);
+
+        String expected = "Basic " + java.util.Base64.getEncoder().encodeToString(
+                "me@example.com:test-token".getBytes(StandardCharsets.UTF_8));
+        assertThat(authorization.get()).isEqualTo(expected);
+    }
+
+    @Test
+    void unauthorizedResponseExplainsCloudAuth() {
+        server.createContext("/rest/api/content/unauthorized", exchange -> {
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        });
+        ConfluenceConnector connector = connector();
+        SourceRecord source = source("{\"spaceKey\":\"ENG\","
+                + "\"tokenEnv\":\"TEST_CONFLUENCE_TOKEN\",\"incremental\":false}");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> connector.fetch(source, candidate("unauthorized")))
+                .isInstanceOf(ConnectorException.class)
+                .hasMessageContaining("401")
+                .hasMessageContaining("auth=basic")
+                .hasMessageContaining("API token");
+    }
+
+    @Test
     void anonymousAccessNeedsNoToken() {
         System.clearProperty(TOKEN_ENV);
         ConfluenceConnector connector = connector();

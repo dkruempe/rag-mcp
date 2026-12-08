@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: []
 ---
 
@@ -58,6 +58,9 @@ YAML alone is not enough for those early steps.
 | `KB_MCP_TOKEN` | empty | Bearer token for `/mcp`; empty is only accepted on loopback |
 | `KB_MCP_ALLOW_UNAUTHENTICATED` | `false` | Explicit opt-out from the non-loopback guard |
 | `KB_MCP_KEEP_ALIVE_SECONDS` | `30` | Ignored (stateless HTTP); accepted for compatibility |
+| `KB_MCP_OAUTH_ENABLED` | `false` | Optional OAuth 2.1 server for directory clients |
+| `KB_MCP_OAUTH_ISSUER` | empty (request-derived) | Public base URL in OAuth metadata; set behind a proxy |
+| `KB_OAUTH_PASSWORD` | empty | Consent-page password; required when OAuth is enabled |
 | `KB_MCP_SESSION_SWEEP_SECONDS` | `1800` | Ignored (stateless HTTP); accepted for compatibility |
 
 An empty token on a non-loopback address is a startup error, not a warning. Set a token

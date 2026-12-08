@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-07
 supersedes: []
 ---
 
@@ -188,7 +188,7 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 
 | Source | Status | Blocker |
 |---|---|---|
-| JUnit 5 user guide | not ingested | no sitemap; the guide is paginated HTML, and the repository AsciiDoc uses includes (unresolved) — needs a small crawler |
+| JUnit 5 user guide | not ingested | no sitemap; the guide is paginated HTML — needs a small crawler |
 | Maven site | not ingested | no sitemap; site sources are APT, not Markdown |
 | Kubernetes docs | ingested (`examples/kubernetes.yml`) | concepts-only scope; `tasks/**` and `tutorials/**` are the next scope |
 | Gradle docs | ingested (`examples/gradle.yml`) | landing/detail pages need curated gold; see above |
@@ -281,9 +281,14 @@ contains no H1. Liquid/Jekyll tags are preprocessed: callouts, `details` and
 removed. **Changes to the Markdown parser change chunk text and hashes:** existing Markdown
 sources then need `--kb.full-rescan=true`; `rebuild-index` does not re-parse.
 
-**Limit:** Antora includes (`include-code::`, `partial$...`) are not resolved. Page texts
-are indexed completely, embedded code snippets are missing. Precise code questions would
-need an include resolver or Asciidoctor.
+**Includes:** `AsciiDocParser` resolves local includes for directory and git sources:
+relative and repo-relative paths plus Antora `partial$`/`example$`/`page$` IDs,
+including component-qualified targets such as `reference:partial$dockerfile`. Remote
+includes and attribute-based targets stay unresolved, and include attributes
+(`tags=`, `lines=`) are ignored — the whole file is included. Resolution is bounded by
+depth (8) and size (8 MB) and never leaves the source root. **Changes to include
+handling change chunk text and hashes:** existing AsciiDoc sources then need
+`--kb.full-rescan=true`; `rebuild-index` does not re-parse.
 
 ## Pinning versions
 
@@ -488,9 +493,10 @@ Template: [`examples/ibm-manuals-docker.yml`](../examples/ibm-manuals-docker.yml
 The host path `./documents/ibm/db2` appears in the container as
 `/documents/ibm/db2`; `/documents/ibm/db2` on the host would be wrong.
 
-## Confluence Data Center/Server
+## Confluence Data Center, Server and Cloud
 
 ```yaml
+# Data Center / Server with a personal access token
 - kind: CONFLUENCE
   name: eng-handbuch
   baseUri: https://confluence.example.com/confluence
@@ -498,17 +504,27 @@ The host path `./documents/ibm/db2` appears in the container as
   configJson: >-
     {"spaceKey":"ENG","product":"internal","version":"2026","lang":"de",
      "auth":"bearer","tokenEnv":"CONFLUENCE_TOKEN","incremental":true}
+
+# Confluence Cloud: basic auth with account email + API token
+- kind: CONFLUENCE
+  name: cloud-space
+  baseUri: https://example.atlassian.net/wiki
+  licenseTag: COMPANY_INTERNAL
+  configJson: >-
+    {"spaceKey":"DOCS","product":"cloud","lang":"en",
+     "auth":"basic","username":"ops@example.com",
+     "tokenEnv":"CONFLUENCE_TOKEN","incremental":true}
 ```
 
 | Field | Default | Meaning |
 |---|---|---|
 | `spaceKey` | – | space key (required) |
-| `auth` | `bearer` | `bearer` (PAT), `basic`, `none` (anonymous) |
+| `auth` | `bearer` | `bearer` (PAT, Data Center/Server), `basic` (Cloud: email + API token), `none` (anonymous) |
 | `username` | – | only with `basic`; otherwise `CONFLUENCE_USER` |
 | `tokenEnv` | `CONFLUENCE_TOKEN` | env variable/system property holding the token |
 | `incremental` | `true` | CQL `lastmodified` instead of a full scan |
 | `cql` | – | additional filter, appended with `AND (...)` |
-| `pageSize` | `100` | API page size (max. 1000) |
+| `pageSize` | `100` | API page size, clamped to 1–100 (Confluence Cloud caps the limit at 100) |
 | `userAgent` | `kb-ingest/1.0 (local knowledge base; contact: ops@example.org)` | `User-Agent` for all requests |
 
 Behaviour:
@@ -516,10 +532,21 @@ Behaviour:
 - **Incremental:** CQL with `lastmodified >= …` and one day of overlap; the content hash
   decides whether a document is really re-indexed.
 - **Deletions:** every run also performs a light ID sweep; missing IDs become `DELETED`.
+  The sweep is complete-or-fail: if pagination exceeds the safety bound, discovery aborts
+  instead of reporting a truncated ID set that would delete live documents.
+- **Pagination:** follows `_links.next` when the instance returns a cursor (Cloud), and
+  falls back to `start`/`limit` offsets on Server/Data Center. Cursor links are
+  same-origin-checked, loops are detected, and at most 10 000 pages are read.
 - **Full scan:** `incremental:false` or the first run (empty `last_sync_at`).
-- **Auth:** tokens only from env/system property, never in Derby or logs.
+- **Auth:** tokens only from env/system property, never in Derby or logs. A 401/403 error
+  names the configured auth mode and suggests `auth:basic` with account email + API token
+  for Cloud.
 - **Retry:** 429/5xx with `Retry-After`/backoff, at most three attempts.
-- **Format:** code macros → `<pre>`, info/panel macros → prose, page links → text.
+- **Format:** code macros → `<pre>`, info/panel/expand macros → prose, page links → text;
+  unknown macros (`jira`, `widget`, `include`, user mentions, …) are dropped without
+  failing the page.
+- **Not supported:** attachments, comments and inline comments. They are neither fetched
+  nor indexed; add the files as a `DOC_DIR`/`PDF_DIR` source or export them separately.
 - **HTTP limits:** redirects are resolved manually and followed **same-origin** only
   (at most five hops). `http`↔`https` counts as cross-origin and is rejected, with a hint
   to set `baseUri` to the HTTPS URL. Response bodies are capped at 64 MiB,
@@ -809,10 +836,9 @@ Both document classes were missing from the Spring Boot corpus even though
    `include::partial$configuration-properties/<area>.adoc[]`; the Spring Boot build
    generates these partials from the configuration metadata
    (`antoraContributions` in `documentation/spring-boot-docs/build.gradle`, target
-   `modules/appendix/partials/configuration-properties`). They are not checked in, and the
-   AsciiDoc parser deliberately discards includes (see "Limit" in the git section). A
-   checkout therefore contains neither the tables nor the partials — even an include
-   resolver would find nothing.
+   `modules/appendix/partials/configuration-properties`). They are not checked in, so
+   even the include resolver finds nothing; the appendix source is ingested as the
+   generated HTML appendix instead (`spring-boot-appendix`).
 
 ### Git source: reference + how-to
 

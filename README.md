@@ -282,7 +282,7 @@ mvn -B -ntp verify     # tests, PMD gate
 mvn -B -ntp package    # target/kb.jar
 ```
 
-1711 tests, in-memory Derby and H2, no network required.
+1748 tests, in-memory Derby and H2, no network required.
 
 Project structure, architecture decisions and extension points:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Checks and conventions:
@@ -291,8 +291,14 @@ Project structure, architecture decisions and extension points:
 ## Known limits
 
 - Vector search needs a one-time model download; without it, keyword search only.
-- Confluence: REST v1, no attachments or comments; exotic macros are dropped.
-- AsciiDoc includes/partials are not resolved; Git only over HTTPS.
+- Confluence: REST v1; Cloud via basic auth and cursor pagination. Attachments and
+  comments are not fetched; unknown macros are dropped.
+- AsciiDoc: local includes and Antora `partial$`/`example$`/`page$` references
+  (also component-qualified, e.g. `reference:partial$dockerfile`) are resolved for
+  directory and git sources. Remote includes are not; `tags=`/`lines=` attributes are
+  ignored and the whole file is included. Git only over HTTPS.
+- The MCP endpoint uses a bearer token by default. The optional OAuth 2.1 server is
+  in-memory and re-registers clients after a restart.
 - PDFs with unusual layouts can lose table structure; the audit and the measured state are
   in [docs/PDF-QUALITY.md](docs/PDF-QUALITY.md).
 - H2 is optional and needs a fresh `KB_HOME`; there is no Derby→H2 migration.

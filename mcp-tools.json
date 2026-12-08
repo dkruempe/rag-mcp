@@ -1,0 +1,88 @@
+{
+  "schema": "mcp-tools/1",
+  "server": "rag-mcp",
+  "generated_from": "src/main/java/io/github/dkruempe/kb/mcp/KbToolCatalog.java",
+  "note": "Machine-readable mirror of the MCP tool surface. Every tool declares all four hints explicitly. The live server remains the source of truth; scripts/mcp-contract.sh verifies the default surface.",
+  "tools": [
+    {
+      "name": "kb_search",
+      "surface": "default",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_get_document",
+      "surface": "default",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_list_documents",
+      "surface": "default",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_list_sources",
+      "surface": "default",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_stats",
+      "surface": "default",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_health",
+      "surface": "default",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_ingest",
+      "surface": "admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "kb_ingest_status",
+      "surface": "admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

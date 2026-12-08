@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: []
 ---
 
@@ -52,6 +52,31 @@ Reporting a vulnerability: [../SECURITY.md](../SECURITY.md).
 - Failed logins are rate-limited per remote address and user name; state is process-local.
 - The admin UI is not a public site. Put it behind a TLS reverse proxy with its own access
   control when it is reachable beyond loopback.
+
+## OAuth (optional)
+
+`kb.mcp.oauth.enabled=true` adds an in-process OAuth 2.1 authorization server for
+directory clients. It is off by default; the bearer token is unchanged.
+
+- **Consent is operator-controlled.** The authorize page requires
+  `KB_OAUTH_PASSWORD`; without it the application refuses to start in OAuth mode.
+  Failed attempts are throttled per remote address in memory (five per minute, fifteen
+  minute lockout).
+- **PKCE S256 only.** Authorization codes are single-use, short-lived (60 s) and bound
+  to client id plus the exact registered redirect URI. `plain` challenges are rejected.
+- **Redirect validation.** Registration accepts HTTPS and loopback HTTP only, rejects
+  fragments and unknown client-auth methods. The authorize endpoint redirects an error
+  only to an already registered URI, which prevents an open redirect.
+- **Hashed secrets.** Client secrets, access tokens and refresh tokens are stored as
+  SHA-256 hashes; refresh tokens rotate on use. Tokens and the consent password are never
+  logged.
+- **No bypass.** OAuth mode does not disable the bearer filter. With an empty
+  `KB_MCP_TOKEN`, an MCP call still needs a live OAuth access token.
+- **Process-local state.** Registrations and tokens live in memory and disappear on
+  restart. There is no account model, no revocation endpoint and no OIDC layer yet.
+- **TLS still terminates outside the JVM.** Publish `kb.mcp.oauth.issuer` with the
+  public HTTPS URL and configure forwarded headers, otherwise metadata advertises the
+  internal address.
 
 ## Data at rest
 

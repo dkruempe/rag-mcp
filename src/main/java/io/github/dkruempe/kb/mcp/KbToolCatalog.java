@@ -317,7 +317,12 @@ public class KbToolCatalog {
                         typically 0.02-0.1. When `score_kind=passage_rerank`, `score` is the
                         cross-encoder sigmoid and `score_raw`/`score_boost` are omitted.
                         """.formatted(CITE))
-                .annotations(readOnlyVolatileAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(false)
+                        .openWorldHint(false)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -546,7 +551,12 @@ public class KbToolCatalog {
                         ended. An unknown section_ordinal returns an unknown_section error
                         with the valid range; a section without chunks is marked empty.
                         """.formatted(CITE))
-                .annotations(readOnlyAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(true)
+                        .openWorldHint(false)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -679,7 +689,12 @@ public class KbToolCatalog {
                         ACTIVE). Returns no text or snippets; use doc_id with kb_get_document to
                         read a document. Page with offset=next_offset while truncated is true.
                         """)
-                .annotations(readOnlyAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(true)
+                        .openWorldHint(false)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -853,7 +868,12 @@ public class KbToolCatalog {
                         Results are ordered by source name and id. Pass next_cursor as cursor to
                         fetch the next page; next_cursor is null on the last page.
                         """)
-                .annotations(readOnlyAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(true)
+                        .openWorldHint(false)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -921,7 +941,12 @@ public class KbToolCatalog {
                         p50/p95 latency (overall and per product), and one row per source
                         (documents, chunks, versions). Read-only; no query.
                         """)
-                .annotations(readOnlyVolatileAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(false)
+                        .openWorldHint(false)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -1109,7 +1134,12 @@ public class KbToolCatalog {
                         DEGRADED; a missing model on a keyword-only install stays informational.
                         Stale cache rows are informational only. Read-only; no query.
                         """)
-                .annotations(readOnlyVolatileAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(false)
+                        .openWorldHint(false)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -1168,7 +1198,12 @@ public class KbToolCatalog {
                         kb.admin.enabled=true and kb.admin.ingest-enabled=true. Every call is audited
                         (source, full_rescan, execution id).
                         """)
-                .annotations(adminAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(false)
+                        .destructiveHint(false)
+                        .idempotentHint(false)
+                        .openWorldHint(true)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -1224,7 +1259,12 @@ public class KbToolCatalog {
                         ingest execution. Omit execution_id for the most recent run. Read-only.
                         Requires kb.admin.enabled=true and kb.admin.ingest-enabled=true.
                         """)
-                .annotations(readOnlyAnnotations())
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(true)
+                        .openWorldHint(false)
+                        .build())
                 .build();
 
         return McpServerFeatures.SyncToolSpecification.builder()
@@ -1979,43 +2019,6 @@ public class KbToolCatalog {
             return INVALID_LINES;
         }
         return new Integer[] {start, end};
-    }
-
-    private static McpSchema.ToolAnnotations readOnlyAnnotations() {
-        return McpSchema.ToolAnnotations.builder()
-                .readOnlyHint(true)
-                .idempotentHint(true)
-                .openWorldHint(false)
-                .destructiveHint(false)
-                .build();
-    }
-
-    /**
-     * Read-only but not byte-idempotent: search, stats and health include timings,
-     * cache state or a checked_at timestamp. Claiming idempotentHint:true there
-     * contradicts the observed payloads and directory validators reject it.
-     */
-    private static McpSchema.ToolAnnotations readOnlyVolatileAnnotations() {
-        return McpSchema.ToolAnnotations.builder()
-                .readOnlyHint(true)
-                .idempotentHint(false)
-                .openWorldHint(false)
-                .destructiveHint(false)
-                .build();
-    }
-
-    /**
-     * Ingest writes to Derby/Lucene and is not idempotent (each call starts a new
-     * job execution). It is still non-destructive because it only adds/updates
-     * documents. openWorldHint is true because connectors reach external systems.
-     */
-    private static McpSchema.ToolAnnotations adminAnnotations() {
-        return McpSchema.ToolAnnotations.builder()
-                .readOnlyHint(false)
-                .idempotentHint(false)
-                .openWorldHint(true)
-                .destructiveHint(false)
-                .build();
     }
 
     private static McpSchema.CallToolResult success(String text, Map<String, Object> structured) {
