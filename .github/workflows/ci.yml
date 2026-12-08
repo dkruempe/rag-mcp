@@ -55,6 +55,27 @@ jobs:
       - name: Check documented test count
         run: scripts/check-test-count.sh
 
+      - name: Build installer archives
+        run: |
+          set -euo pipefail
+          if ! command -v zip >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq zip
+          fi
+          KB_PACKAGE_ZIP=1 scripts/package-release.sh 0.2.0
+          KB_PACKAGE_ZIP=1 scripts/package-release.sh 0.2.1
+
+      - name: Upload installer archives
+        uses: actions/upload-artifact@v7
+        with:
+          name: kb-release
+          path: |
+            target/release/kb-*.zip
+            target/release/kb-*.zip.sha256
+            target/release/release-facts.env
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -125,6 +146,31 @@ jobs:
           sha="$(printf '0%.0s' $(seq 1 64))"
           scripts/render-homebrew-formula.sh "$version" "$sha" /tmp/rag-mcp.rb
           ruby -c /tmp/rag-mcp.rb
+
+      - name: PowerShell syntax and ASCII
+        run: |
+          set -euo pipefail
+          # PowerShell 5.1 reads UTF-8 without BOM as ANSI, so the Windows
+          # scripts must stay ASCII-only; a parse check catches syntax errors
+          # before the Windows job runs.
+          if LC_ALL=C grep -nP '[^\x00-\x7F]' \
+              install/install.ps1 install/rag-mcp.ps1 install/tests/run.ps1; then
+            echo "non-ASCII byte found in a PowerShell script" >&2
+            exit 1
+          fi
+          pwsh -NoProfile -Command '
+            $failed = $false
+            foreach ($file in @("install/install.ps1", "install/rag-mcp.ps1", "install/tests/run.ps1")) {
+              $tokens = $null
+              $errors = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
+              foreach ($parseError in $errors) {
+                Write-Output "$file:$($parseError.Extent.StartLineNumber): $($parseError.Message)"
+                $failed = $true
+              }
+            }
+            if ($failed) { exit 1 }
+          '
 
       - name: Actionlint
         run: |
@@ -235,6 +281,83 @@ jobs:
 
       - name: Installer, update and uninstall tests
         run: bash install/tests/run.sh
+
+  # Native Windows installation: PowerShell 5.1 and 7 against the same release
+  # archives the Linux build produced. The archive is served through file://,
+  # so no GitHub release is needed.
+  installer-windows:
+    name: installer (windows, ${{ matrix.shell }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download the installer archives
+        uses: actions/download-artifact@v7
+        with:
+          name: kb-release
+          path: target/release
+
+      - name: Installer, update and uninstall tests
+        shell: ${{ matrix.shell }}
+        run: ./install/tests/run.ps1 -ReleaseDir target/release
+
+      - name: Start, ingest, search, reinstall and stop
+        shell: ${{ matrix.shell }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Get-Process -Id $PID).Path
+          $base = Join-Path $env:RUNNER_TEMP ("rag-mcp-smoke-" + [guid]::NewGuid().ToString('N'))
+          $release = (Resolve-Path target/release).Path -replace '\\', '/'
+          $env:RAG_MCP_BASE_URL = "file:///$release"
+          $install = @{
+            Version = '0.2.0'
+            Prefix  = Join-Path $base 'app'
+            Config  = Join-Path $base 'config'
+            Data    = Join-Path $base 'data'
+            Logs    = Join-Path $base 'logs'
+            Bin     = Join-Path $base 'bin'
+            Port    = 18082
+          }
+          & $exe -NoProfile -ExecutionPolicy Bypass -File ./install/install.ps1 @install -NoStart
+          if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+          $env:RAG_MCP_CONFIG_DIR = $install.Config
+          $cli = Join-Path $install.Bin 'rag-mcp.ps1'
+          & $exe -NoProfile -ExecutionPolicy Bypass -File $cli doctor
+          if ($LASTEXITCODE -ne 0) { throw 'doctor failed' }
+          & $exe -NoProfile -ExecutionPolicy Bypass -File $cli start
+          if ($LASTEXITCODE -ne 0) { throw 'start failed' }
+          $health = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:18082/actuator/health'
+          if ($health.StatusCode -ne 200) { throw 'health failed' }
+          & $exe -NoProfile -ExecutionPolicy Bypass -File $cli ingest
+          if ($LASTEXITCODE -ne 0) { throw 'ingest failed' }
+          $search = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:18082/search?q=citations'
+          if ($search.StatusCode -ne 200) { throw 'search failed' }
+          if ($search.Content -notmatch 'Search, filters and citations') {
+            throw 'search returned no demo hit'
+          }
+          # Reinstall while the service runs: stop, replace and restart.
+          & $exe -NoProfile -ExecutionPolicy Bypass -File ./install/install.ps1 @install
+          if ($LASTEXITCODE -ne 0) { throw 'reinstall failed' }
+          & $exe -NoProfile -ExecutionPolicy Bypass -File $cli status
+          if ($LASTEXITCODE -ne 0) { throw 'status after reinstall failed' }
+          & $exe -NoProfile -ExecutionPolicy Bypass -File $cli stop
+          if ($LASTEXITCODE -ne 0) { throw 'stop failed' }
+          # A stop must release the instance lock; doctor acquires it.
+          & $exe -NoProfile -ExecutionPolicy Bypass -File $cli doctor
+          if ($LASTEXITCODE -ne 0) { throw 'doctor after stop failed' }
 
   # Real system installation with root on an ephemeral runner: user creation,
   # /opt + /etc + /var layout, systemd unit, status, backup and purge.
