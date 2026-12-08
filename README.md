@@ -65,6 +65,15 @@ irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 
 rag-mcp status
 ```
 
+From `cmd.exe` (same one-liner, still only Windows inbox tools):
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 | iex"
+```
+
+No `curl`, `tar`, `zip` or 7-Zip is required: the installer downloads with
+`Invoke-WebRequest`, verifies with `Get-FileHash` and unpacks with `Expand-Archive`.
+
 The installer resolves the newest **stable release with installer assets**, verifies its SHA-256, keeps program
 files, configuration, data and logs separate, generates an MCP token and starts a systemd
 user unit (Linux), a LaunchAgent (macOS) or a background process / logon task (Windows).

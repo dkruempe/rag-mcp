@@ -51,6 +51,15 @@ Windows (PowerShell 5.1 or 7):
 irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 | iex
 ```
 
+From `cmd.exe`:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 | iex"
+```
+
+The Windows installer needs no extra tools: `Invoke-WebRequest`, `Get-FileHash` and
+`Expand-Archive` ship with Windows 10/11 (`curl.exe` and 7-Zip are not required).
+
 The script resolves the newest **stable GitHub release that contains the installer
 assets** (never the development branch), downloads `kb-<version>.tar.gz` (or
 `kb-<version>.zip` on Windows), verifies its checksum and installs it under your home
