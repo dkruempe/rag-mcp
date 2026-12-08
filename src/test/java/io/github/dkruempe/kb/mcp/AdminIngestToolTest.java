@@ -11,7 +11,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +49,8 @@ import org.springframework.batch.core.repository.JobRepository;
 
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Security contract of the admin-only {@code kb_ingest} tool: absent by default,
@@ -238,6 +243,41 @@ class AdminIngestToolTest {
         assertThat(firstParameters.getString("fullRescan")).isEqualTo("false");
         assertThat(firstParameters.getLong("run.id"))
                 .isNotEqualTo(secondParameters.getLong("run.id"));
+    }
+
+    @Test
+    void checkedInManifestMatchesCatalogAnnotations() throws Exception {
+        properties.getAdmin().setEnabled(true);
+        properties.getAdmin().setIngestEnabled(true);
+        KbToolCatalog catalog = catalog(Optional.of(adminIngest));
+
+        JsonNode manifest = new ObjectMapper()
+                .readTree(Files.readAllBytes(Path.of("mcp-tools.json")));
+        Map<String, JsonNode> byName = new HashMap<>();
+        for (JsonNode tool : manifest.path("tools")) {
+            byName.put(tool.path("name").asText(), tool.path("annotations"));
+        }
+
+        assertThat(byName.keySet()).containsExactlyInAnyOrderElementsOf(toolNames(catalog));
+        for (McpServerFeatures.SyncToolSpecification spec : catalog.toolSpecifications()) {
+            McpSchema.ToolAnnotations annotations = spec.tool().annotations();
+            JsonNode declared = byName.get(spec.tool().name());
+            assertThat(declared).as(spec.tool().name()).isNotNull();
+            for (String hint : List.of("readOnlyHint", "destructiveHint", "idempotentHint",
+                    "openWorldHint")) {
+                assertThat(declared.path(hint).isBoolean())
+                        .as("%s.%s must be an explicit boolean", spec.tool().name(), hint)
+                        .isTrue();
+            }
+            assertThat(declared.path("readOnlyHint").asBoolean())
+                    .as(spec.tool().name()).isEqualTo(annotations.readOnlyHint());
+            assertThat(declared.path("destructiveHint").asBoolean())
+                    .as(spec.tool().name()).isEqualTo(annotations.destructiveHint());
+            assertThat(declared.path("idempotentHint").asBoolean())
+                    .as(spec.tool().name()).isEqualTo(annotations.idempotentHint());
+            assertThat(declared.path("openWorldHint").asBoolean())
+                    .as(spec.tool().name()).isEqualTo(annotations.openWorldHint());
+        }
     }
 
     @Test

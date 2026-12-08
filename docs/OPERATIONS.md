@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-07
 supersedes: []
 ---
 
@@ -325,6 +325,41 @@ Freshness and errors appear as `last_ingest_*`/`next_run` in `status`, `kb_healt
 `/actuator/health` and `/status`. Prerequisite is `kb.admin.enabled=true`; without it
 the run is recorded as `SKIPPED`. Alternative: an external timer plus
 `--kb.mode=batch` (then `serve` must be stopped for the run).
+
+Example systemd user timer for hosts that do not run `serve` continuously:
+
+```ini
+# ~/.config/systemd/user/rag-mcp-ingest.service
+[Unit]
+Description=rag-mcp incremental ingest
+
+[Service]
+Type=oneshot
+Environment=KB_HOME=%h/.local/share/rag-mcp/data
+ExecStart=/usr/bin/java -jar %h/.local/share/rag-mcp/current/kb.jar --kb.mode=batch
+```
+
+```ini
+# ~/.config/systemd/user/rag-mcp-ingest.timer
+[Unit]
+Description=Daily rag-mcp ingest
+
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now rag-mcp-ingest.timer
+```
+
+The batch process takes `$KB_HOME/.kb.lock`, so the timer fails safely while `serve`
+is running. Use the in-JVM cron or the `kb_ingest` MCP tool in that case; never run two
+writers against one `KB_HOME`.
 
 ## Retention and garbage collection
 

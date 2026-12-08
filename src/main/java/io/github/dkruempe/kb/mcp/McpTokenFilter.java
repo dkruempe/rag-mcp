@@ -6,6 +6,8 @@ import java.security.NoSuchAlgorithmException;
 
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import io.github.dkruempe.kb.mcp.oauth.OAuthStore;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,23 +21,37 @@ import jakarta.servlet.http.HttpServletResponse;
  * compares two fixed-size digests in constant time. An empty or blank token disables
  * the filter; {@link McpExposureGuard} makes sure that only happens on loopback (or
  * with an explicit opt-out).</p>
+ *
+ * <p>When the optional OAuth server is enabled, a live OAuth access token is
+ * accepted in addition to the static token. Enabling OAuth never turns the filter
+ * into a pass-through: with an empty static token the endpoint still requires a
+ * valid OAuth token.</p>
  */
 public class McpTokenFilter extends OncePerRequestFilter {
 
     private static final String BEARER = "Bearer ";
 
     private final byte[] expectedDigest;
+    private final OAuthStore oauthStore;
+    private final boolean oauthEnabled;
 
     public McpTokenFilter(String token) {
+        this(token, null, false);
+    }
+
+    public McpTokenFilter(String token, OAuthStore oauthStore, boolean oauthEnabled) {
         this.expectedDigest = token == null || token.isBlank()
                 ? new byte[0]
                 : sha256(token.strip().getBytes(StandardCharsets.UTF_8));
+        this.oauthStore = oauthStore;
+        this.oauthEnabled = oauthEnabled;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain filterChain) throws java.io.IOException, ServletException {
-        if (expectedDigest.length == 0) {
+        boolean staticRequired = expectedDigest.length > 0;
+        if (!staticRequired && !oauthEnabled) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -44,8 +60,12 @@ public class McpTokenFilter extends OncePerRequestFilter {
                 && header.regionMatches(true, 0, BEARER, 0, BEARER.length())
                 ? header.substring(BEARER.length()).strip()
                 : "";
-        if (MessageDigest.isEqual(
+        if (staticRequired && MessageDigest.isEqual(
                 expectedDigest, sha256(candidate.getBytes(StandardCharsets.UTF_8)))) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+        if (oauthEnabled && oauthStore != null && oauthStore.validateAccess(candidate) != null) {
             filterChain.doFilter(request, response);
             return;
         }

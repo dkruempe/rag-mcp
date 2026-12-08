@@ -56,6 +56,11 @@ public class AsciiDocParser implements DocumentParser {
         if (content.startsWith("\uFEFF")) {
             content = content.substring(1);
         }
+        // File-based sources can resolve local includes/partials; remote and
+        // attribute-based includes stay dropped like before.
+        if (raw.sourcePath() != null && raw.assetRoot() != null) {
+            content = AsciiDocIncludes.expand(content, raw.sourcePath(), raw.assetRoot());
+        }
 
         Builder builder = new Builder(candidate);
         List<String> lines = content.lines().toList();

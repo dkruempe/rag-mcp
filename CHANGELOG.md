@@ -8,6 +8,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `mcp-tools.json` at the repository root mirrors all eight MCP tools with all four
+  hints as explicit booleans. Scanners with a limited Java reader (M8ven) can read it
+  without running the SDK builders; `scripts/mcp-contract.sh` fails on drift.
+- Optional OAuth 2.1 authorization server for MCP directory clients
+  (`KB_MCP_OAUTH_ENABLED=true`): discovery metadata, authorization-code flow with PKCE
+  `S256`, refresh-token rotation, dynamic client registration and a throttled operator
+  consent page. The static bearer token stays the default; OAuth state is in memory and
+  is recreated after a restart.
+- Confluence Cloud support: `auth: basic` with account email + API token, `_links.next`
+  cursor pagination, clearer 401/403 hints, and same-origin, loop-checked pagination.
+  Attachments and comments remain deliberately unsupported.
+- AsciiDoc includes are resolved for directory and git sources: relative paths,
+  repo-relative paths and Antora `partial$`/`example$`/`page$` references — including
+  component-qualified IDs such as `reference:partial$dockerfile` — bounded by depth and
+  size. Include attributes (`tags=`, `lines=`) are ignored and the whole file is
+  included; remote includes stay dropped.
+
+### Changed
+
+- Confluence page size is clamped to 100 (Cloud limit) and the metadata sweep expands
+  only `version`. A pagination run that exceeds the safety bound now fails instead of
+  publishing a truncated ID sweep that would delete live documents.
+
+### Fixed
+
+- Enabling OAuth no longer turns an empty `KB_MCP_TOKEN` endpoint into a pass-through:
+  without a static token, MCP calls require a live OAuth access token.
+- Confluence exotic macros (`jira`, `widget`, `include`, user mentions) are dropped
+  without losing the surrounding prose.
 - Native Windows support. `install/install.ps1` and `install/rag-mcp.ps1` mirror the Bash
   installer and CLI on PowerShell 5.1 and PowerShell 7: checksum-verified `kb-<version>.zip`,
   versioned program directories behind `current.txt`, `%LOCALAPPDATA%`/`%APPDATA%` layout,

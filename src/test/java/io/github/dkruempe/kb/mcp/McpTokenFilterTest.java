@@ -56,4 +56,38 @@ class McpTokenFilterTest {
                 new MockHttpServletRequest("POST", "/mcp"), response, new MockFilterChain());
         assertThat(response.getStatus()).isEqualTo(200);
     }
+
+    @Test
+    void oauthAccessTokenIsAcceptedAlongsideTheStaticToken() throws Exception {
+        io.github.dkruempe.kb.mcp.oauth.OAuthStore store =
+                new io.github.dkruempe.kb.mcp.oauth.OAuthStore(
+                        java.util.List.of("mcp:read"), 60, 3600, 86400);
+        io.github.dkruempe.kb.mcp.oauth.OAuthStore.TokenPair pair =
+                store.issueTokens("client-1", "mcp:read");
+
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
+        request.addHeader("Authorization", "Bearer " + pair.accessToken());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        new McpTokenFilter("", store, true).doFilter(request, response, new MockFilterChain());
+        assertThat(response.getStatus()).isEqualTo(200);
+
+        MockHttpServletRequest staticRequest = new MockHttpServletRequest("POST", "/mcp");
+        staticRequest.addHeader("Authorization", "Bearer static");
+        MockHttpServletResponse staticResponse = new MockHttpServletResponse();
+        new McpTokenFilter("static", store, true)
+                .doFilter(staticRequest, staticResponse, new MockFilterChain());
+        assertThat(staticResponse.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void oauthModeStillRejectsGarbageWhenNoStaticTokenIsSet() throws Exception {
+        io.github.dkruempe.kb.mcp.oauth.OAuthStore store =
+                new io.github.dkruempe.kb.mcp.oauth.OAuthStore(
+                        java.util.List.of("mcp:read"), 60, 3600, 86400);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
+        request.addHeader("Authorization", "Bearer not-a-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        new McpTokenFilter("", store, true).doFilter(request, response, new MockFilterChain());
+        assertThat(response.getStatus()).isEqualTo(401);
+    }
 }
