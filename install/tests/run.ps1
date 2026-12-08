@@ -108,9 +108,9 @@ function Install-Here {
     )
     if (-not $WithPath) { $installArgs += '-NoPath' }
     $installArgs += $Extra
-    $environment = @{ RAG_MCP_BASE_URL = $ReleaseUrl }
-    foreach ($key in $Environment.Keys) { $environment[$key] = $Environment[$key] }
-    return Invoke-Script -Script (Join-Path $Root 'install\install.ps1') -ArgumentList $installArgs -Environment $environment
+    $childEnvironment = @{ RAG_MCP_BASE_URL = $ReleaseUrl }
+    foreach ($key in $Environment.Keys) { $childEnvironment[$key] = $Environment[$key] }
+    return Invoke-Script -Script (Join-Path $Root 'install\install.ps1') -ArgumentList $installArgs -Environment $childEnvironment
 }
 
 function Invoke-Cli {
@@ -121,13 +121,13 @@ function Invoke-Cli {
         [string]$Stdin = $null,
         [hashtable]$Environment = @{}
     )
-    $environment = @{ RAG_MCP_BASE_URL = $ReleaseUrl }
-    if (-not $NoConfigEnv) { $environment['RAG_MCP_CONFIG_DIR'] = (Join-Path $Base 'config') }
-    foreach ($key in $Environment.Keys) { $environment[$key] = $Environment[$key] }
+    $childEnvironment = @{ RAG_MCP_BASE_URL = $ReleaseUrl }
+    if (-not $NoConfigEnv) { $childEnvironment['RAG_MCP_CONFIG_DIR'] = (Join-Path $Base 'config') }
+    foreach ($key in $Environment.Keys) { $childEnvironment[$key] = $Environment[$key] }
     $parameters = @{
         Script = (Join-Path $Base 'bin\rag-mcp.ps1')
         ArgumentList = $ArgumentList
-        Environment = $environment
+        Environment = $childEnvironment
     }
     if ($null -ne $Stdin) { $parameters['Stdin'] = $Stdin }
     return Invoke-Script @parameters
