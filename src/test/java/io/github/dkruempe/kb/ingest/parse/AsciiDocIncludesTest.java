@@ -91,6 +91,46 @@ class AsciiDocIncludesTest {
     }
 
     @Test
+    void resolvesComponentQualifiedAntoraPartials() throws IOException {
+        Path antora = Files.createDirectories(root.resolve("docs/antora/modules"));
+        write(antora.resolve("reference/partials/dockerfile"), "FROM demo:latest\n");
+        Path page = write(antora.resolve("ROOT/pages/index.adoc"),
+                "= Index\n\ninclude::reference:partial$dockerfile[]\n\nBody.\n");
+
+        String expanded = AsciiDocIncludes.expand(
+                Files.readString(page), page, root);
+
+        assertThat(expanded)
+                .contains("FROM demo:latest")
+                .contains("Body.")
+                .doesNotContain("reference:partial$");
+    }
+
+    @Test
+    void appendsAdocWhenTheComponentTargetHasNoExtension() throws IOException {
+        Path antora = Files.createDirectories(root.resolve("docs/antora/modules"));
+        write(antora.resolve("api/partials/nav.adoc"), "Navigation prose.\n");
+        Path page = write(antora.resolve("ROOT/pages/index.adoc"),
+                "= Index\n\ninclude::api:partial$nav[]\n");
+
+        String expanded = AsciiDocIncludes.expand(
+                Files.readString(page), page, root);
+
+        assertThat(expanded).contains("Navigation prose.");
+    }
+
+    @Test
+    void dropsComponentTargetsThatEscapeTheRoot() throws IOException {
+        Path page = write(root.resolve("docs/antora/modules/ROOT/pages/index.adoc"),
+                "= Index\n\ninclude::../../../../outside:partial$x[]\n");
+
+        String expanded = AsciiDocIncludes.expand(
+                Files.readString(page), page, root);
+
+        assertThat(expanded).doesNotContain("include::");
+    }
+
+    @Test
     void leavesContentUnchangedWithoutFileContext() {
         String content = "= Page\n\ninclude::x.adoc[]\n";
         assertThat(AsciiDocIncludes.expand(content, null, null)).isEqualTo(content);

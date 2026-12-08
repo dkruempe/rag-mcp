@@ -188,7 +188,7 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 
 | Source | Status | Blocker |
 |---|---|---|
-| JUnit 5 user guide | not ingested | no sitemap; the guide is paginated HTML, and the repository AsciiDoc uses includes (unresolved) — needs a small crawler |
+| JUnit 5 user guide | not ingested | no sitemap; the guide is paginated HTML — needs a small crawler |
 | Maven site | not ingested | no sitemap; site sources are APT, not Markdown |
 | Kubernetes docs | ingested (`examples/kubernetes.yml`) | concepts-only scope; `tasks/**` and `tutorials/**` are the next scope |
 | Gradle docs | ingested (`examples/gradle.yml`) | landing/detail pages need curated gold; see above |
@@ -281,9 +281,14 @@ contains no H1. Liquid/Jekyll tags are preprocessed: callouts, `details` and
 removed. **Changes to the Markdown parser change chunk text and hashes:** existing Markdown
 sources then need `--kb.full-rescan=true`; `rebuild-index` does not re-parse.
 
-**Limit:** Antora includes (`include-code::`, `partial$...`) are not resolved. Page texts
-are indexed completely, embedded code snippets are missing. Precise code questions would
-need an include resolver or Asciidoctor.
+**Includes:** `AsciiDocParser` resolves local includes for directory and git sources:
+relative and repo-relative paths plus Antora `partial$`/`example$`/`page$` IDs,
+including component-qualified targets such as `reference:partial$dockerfile`. Remote
+includes and attribute-based targets stay unresolved, and include attributes
+(`tags=`, `lines=`) are ignored — the whole file is included. Resolution is bounded by
+depth (8) and size (8 MB) and never leaves the source root. **Changes to include
+handling change chunk text and hashes:** existing AsciiDoc sources then need
+`--kb.full-rescan=true`; `rebuild-index` does not re-parse.
 
 ## Pinning versions
 
@@ -831,10 +836,9 @@ Both document classes were missing from the Spring Boot corpus even though
    `include::partial$configuration-properties/<area>.adoc[]`; the Spring Boot build
    generates these partials from the configuration metadata
    (`antoraContributions` in `documentation/spring-boot-docs/build.gradle`, target
-   `modules/appendix/partials/configuration-properties`). They are not checked in, and the
-   AsciiDoc parser deliberately discards includes (see "Limit" in the git section). A
-   checkout therefore contains neither the tables nor the partials — even an include
-   resolver would find nothing.
+   `modules/appendix/partials/configuration-properties`). They are not checked in, so
+   even the include resolver finds nothing; the appendix source is ingested as the
+   generated HTML appendix instead (`spring-boot-appendix`).
 
 ### Git source: reference + how-to
 

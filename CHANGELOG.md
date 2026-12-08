@@ -20,8 +20,10 @@ All notable changes to this project are documented here. The format follows
   cursor pagination, clearer 401/403 hints, and same-origin, loop-checked pagination.
   Attachments and comments remain deliberately unsupported.
 - AsciiDoc includes are resolved for directory and git sources: relative paths,
-  repo-relative paths and Antora `partial$`/`example$`/`page$` references, bounded by
-  depth and size. Remote and attribute-based includes stay dropped.
+  repo-relative paths and Antora `partial$`/`example$`/`page$` references — including
+  component-qualified IDs such as `reference:partial$dockerfile` — bounded by depth and
+  size. Include attributes (`tags=`, `lines=`) are ignored and the whole file is
+  included; remote includes stay dropped.
 
 ### Changed
 

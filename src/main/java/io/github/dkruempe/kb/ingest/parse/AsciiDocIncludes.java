@@ -26,14 +26,18 @@ import java.util.regex.Pattern;
  *   <li>{@code include::/repo-relative/path.adoc[]};</li>
  *   <li>Antora resource IDs {@code include::partial$x.adoc[]},
  *       {@code include::example$x.adoc[]} and {@code include::page$x.adoc[]},
- *       resolved inside the current {@code modules/<module>/} tree.</li>
+ *       resolved inside the current {@code modules/<module>/} tree;</li>
+ *   <li>component-qualified IDs such as
+ *       {@code include::reference:partial$dockerfile[]}, resolved under
+ *       {@code <antora-root>/modules/<component>/<family>/}.</li>
  * </ul>
  *
- * <p>Cycles are cut by real path, nesting is limited to
- * {@value #MAX_DEPTH} levels and the expanded text to {@value #MAX_BYTES}
- * bytes, so a hostile tree cannot blow up ingestion. Line numbers in citations
- * refer to the expanded text, not the original file; the source viewer still
- * shows the main document only.</p>
+ * <p>Include attributes such as {@code tags=...} or {@code lines=...} are
+ * ignored: the whole file is included. Cycles are cut by real path, nesting is
+ * limited to {@value #MAX_DEPTH} levels and the expanded text to
+ * {@value #MAX_BYTES} bytes, so a hostile tree cannot blow up ingestion. Line
+ * numbers in citations refer to the expanded text, not the original file; the
+ * source viewer still shows the main document only.</p>
  */
 final class AsciiDocIncludes {
 
@@ -124,6 +128,11 @@ final class AsciiDocIncludes {
                 || value.contains("}")) {
             return Optional.empty();
         }
+        int colon = value.indexOf(':');
+        if (colon > 0 && isComponentName(value.substring(0, colon))) {
+            return antoraComponent(currentFile, root, value.substring(0, colon),
+                    value.substring(colon + 1));
+        }
         if (value.startsWith("partial$")) {
             return antora(currentFile, root, "partials", value.substring("partial$".length()));
         }
@@ -161,9 +170,73 @@ final class AsciiDocIncludes {
         if (moduleDir == null) {
             return Optional.empty();
         }
-        Path candidate = moduleDir.resolve(family).resolve(name).normalize();
-        return within(root, candidate) && Files.isRegularFile(candidate)
-                ? Optional.of(candidate) : Optional.empty();
+        return regularFile(root, moduleDir.resolve(family).resolve(name));
+    }
+
+    /**
+     * Resolves a component-qualified Antora target such as
+     * {@code reference:partial$dockerfile}. Components live under the same
+     * Antora root ({@code <component-root>/antora/modules/<component>/...}),
+     * which is the layout used by the Spring documentation set.
+     */
+    private static Optional<Path> antoraComponent(Path currentFile, Path root, String component,
+            String rest) {
+        String family;
+        String name;
+        if (rest.startsWith("partial$")) {
+            family = "partials";
+            name = rest.substring("partial$".length());
+        } else if (rest.startsWith("example$")) {
+            family = "examples";
+            name = rest.substring("example$".length());
+        } else if (rest.startsWith("page$")) {
+            family = "pages";
+            name = rest.substring("page$".length());
+        } else {
+            return Optional.empty();
+        }
+        if (name.isBlank()) {
+            return Optional.empty();
+        }
+        Path antoraRoot = antoraRoot(currentFile, root);
+        if (antoraRoot == null) {
+            return Optional.empty();
+        }
+        return regularFile(root, antoraRoot.resolve("modules").resolve(component)
+                .resolve(family).resolve(name));
+    }
+
+    private static Path antoraRoot(Path currentFile, Path root) {
+        Path normalizedRoot = root.normalize();
+        Path current = currentFile.normalize().getParent();
+        while (current != null && current.startsWith(normalizedRoot)) {
+            if ("antora".equals(fileName(current))
+                    && Files.isDirectory(current.resolve("modules"))) {
+                return current;
+            }
+            if (current.equals(normalizedRoot)) {
+                break;
+            }
+            current = current.getParent();
+        }
+        return null;
+    }
+
+    private static boolean isComponentName(String value) {
+        return value != null && value.matches("[A-Za-z0-9_-]+");
+    }
+
+    /** Accepts the exact file and falls back to a missing {@code .adoc} suffix. */
+    private static Optional<Path> regularFile(Path root, Path candidate) {
+        Path normalized = candidate.normalize();
+        if (!within(root, normalized)) {
+            return Optional.empty();
+        }
+        if (Files.isRegularFile(normalized)) {
+            return Optional.of(normalized);
+        }
+        Path withAdoc = normalized.resolveSibling(normalized.getFileName() + ".adoc");
+        return Files.isRegularFile(withAdoc) ? Optional.of(withAdoc) : Optional.empty();
     }
 
     /**
