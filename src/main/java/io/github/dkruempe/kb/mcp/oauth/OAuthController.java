@@ -135,7 +135,7 @@ public class OAuthController {
         String error = validateAuthorize(response_type, client_id, redirect_uri, code_challenge,
                 code_challenge_method, scope);
         if (error != null) {
-            return authorizeError(client_id, redirect_uri, state, "invalid_request", error);
+            return authorizeError(error);
         }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
@@ -162,7 +162,7 @@ public class OAuthController {
         String error = validateAuthorize(response_type, client_id, redirect_uri, code_challenge,
                 code_challenge_method, scope);
         if (error != null) {
-            return authorizeError(client_id, redirect_uri, state, "invalid_request", error);
+            return authorizeError(error);
         }
         if (!passwordMatches(password)) {
             limiter.recordFailure(remote, "oauth");
@@ -293,25 +293,12 @@ public class OAuthController {
         return null;
     }
 
-    private ResponseEntity<String> authorizeError(String clientId, String redirectUri,
-            String state, String error, String description) {
-        OAuthStore.Client client = store.client(clientId);
-        // Only redirect when the URI is registered for the client; otherwise the
-        // error page prevents an open redirect.
-        if (client != null && redirectUri != null
-                && client.redirectUris().contains(redirectUri)) {
-            String location = redirectUri + (redirectUri.contains("?") ? "&" : "?")
-                    + "error=" + encode(error)
-                    + "&error_description=" + encode(description)
-                    + (state == null ? "" : "&state=" + encode(state));
-            return ResponseEntity.status(HttpStatus.FOUND)
-                    .header(HttpHeaders.LOCATION, location)
-                    .build();
-        }
+    private ResponseEntity<String> authorizeError(String description) {
+        // Rejections are never redirected: the static page cannot reflect a
+        // request value and therefore cannot become an open redirect or XSS
+        // vector. Directory clients send valid requests; a broken request is a
+        // configuration error worth showing to the operator.
         log.debug("OAuth authorization rejected: {}", description);
-        // The error page is static on purpose: for an unknown client or an
-        // unregistered redirect URI there is no safe place to echo the reason,
-        // and a static body keeps the response free of request-derived text.
         return ResponseEntity.badRequest()
                 .contentType(MediaType.TEXT_HTML)
                 .body(errorPage());

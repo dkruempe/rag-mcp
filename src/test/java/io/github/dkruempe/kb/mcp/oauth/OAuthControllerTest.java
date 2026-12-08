@@ -99,11 +99,9 @@ class OAuthControllerTest {
                         .param("response_type", "code")
                         .param("client_id", clientId)
                         .param("redirect_uri", REDIRECT))
-                .andExpect(status().isFound())
-                .andExpect(header().string("Location",
-                        org.hamcrest.Matchers.containsString("error=invalid_request")))
-                .andExpect(header().string("Location",
-                        org.hamcrest.Matchers.containsString("code_challenge")));
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Authorization error")));
     }
 
     @Test
