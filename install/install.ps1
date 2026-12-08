@@ -147,10 +147,16 @@ function Find-Java {
 }
 
 function Get-JavaMajor([string]$Java) {
+    # Windows PowerShell 5.1 turns redirected native stderr into a terminating
+    # error under $ErrorActionPreference=Stop; java -version writes to stderr.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     try {
         $text = (& $Java -version 2>&1 | Out-String)
     } catch {
         return 0
+    } finally {
+        $ErrorActionPreference = $previous
     }
     if ($text -match 'version "(\d+)(?:\.(\d+))?') {
         $major = [int]$Matches[1]
@@ -516,7 +522,13 @@ function Stop-RunningInstallation {
     if (-not (Test-Path -LiteralPath $jar)) { return }
     $shim = Join-Path $BinDir 'rag-mcp.ps1'
     if (-not (Test-Path -LiteralPath $shim)) { return }
-    $status = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $shim status 2>&1
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $status = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $shim status 2>&1
+    } finally {
+        $ErrorActionPreference = $previous
+    }
     $text = ($status | Out-String)
     if ($text -match 'service: active' -or $text -match 'process: running') {
         Info 'stopping the running installation before replacing program files'

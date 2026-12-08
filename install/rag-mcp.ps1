@@ -181,10 +181,16 @@ function Find-Java {
 }
 
 function Get-JavaMajor([string]$Java) {
+    # Windows PowerShell 5.1 turns redirected native stderr into a terminating
+    # error under $ErrorActionPreference=Stop; java -version writes to stderr.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     try {
         $text = (& $Java -version 2>&1 | Out-String)
     } catch {
         return 0
+    } finally {
+        $ErrorActionPreference = $previous
     }
     if ($text -match 'version "(\d+)(?:\.(\d+))?') {
         $major = [int]$Matches[1]
@@ -232,10 +238,18 @@ function Invoke-Jar {
     $java = Require-Java
     $all = @(Get-JavaOptions) + @(Get-JarArguments) + $ExtraArgs
     if ($Capture) {
-        $output = & $java @all 2>&1 | ForEach-Object {
-            if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }
+        # See Get-JavaMajor: 5.1 needs Continue while native stderr is merged.
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $output = & $java @all 2>&1 | ForEach-Object {
+                if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }
+            }
+            $code = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previous
         }
-        return [pscustomobject]@{ Output = @($output); ExitCode = $LASTEXITCODE }
+        return [pscustomobject]@{ Output = @($output); ExitCode = $code }
     }
     & $java @all
     $script:JarExitCode = $LASTEXITCODE
@@ -281,7 +295,13 @@ function Start-ServiceTask {
     try {
         Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
     } catch {
-        $null = & schtasks.exe /Run /TN $TaskName 2>&1
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $null = & schtasks.exe /Run /TN $TaskName 2>&1
+        } finally {
+            $ErrorActionPreference = $previous
+        }
         if ($LASTEXITCODE -ne 0) { Die "could not start the task '$TaskName'" }
     }
 }
@@ -290,7 +310,13 @@ function Stop-ServiceTask {
     try {
         Stop-ScheduledTask -TaskName $TaskName -ErrorAction Stop
     } catch {
-        $null = & schtasks.exe /End /TN $TaskName 2>&1
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $null = & schtasks.exe /End /TN $TaskName 2>&1
+        } finally {
+            $ErrorActionPreference = $previous
+        }
     }
 }
 
@@ -356,7 +382,13 @@ function Stop-RecordedProcess {
     }
     $processId = [int](Get-RunningPid)
     # /T also covers a leftover child when the service was started by a task.
-    $null = & taskkill.exe /PID $processId /T /F 2>&1
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $null = & taskkill.exe /PID $processId /T /F 2>&1
+    } finally {
+        $ErrorActionPreference = $previous
+    }
     $i = 0
     while ((Get-Process -Id $processId -ErrorAction SilentlyContinue) -and $i -lt 30) {
         $i++
@@ -873,7 +905,13 @@ function Cmd-Uninstall([string[]]$Options) {
         try {
             Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
         } catch {
-            $null = & schtasks.exe /Delete /TN $TaskName /F 2>&1
+            $previous = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                $null = & schtasks.exe /Delete /TN $TaskName /F 2>&1
+            } finally {
+                $ErrorActionPreference = $previous
+            }
         }
         Info "removed the task '$TaskName'"
     }

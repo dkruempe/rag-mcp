@@ -62,6 +62,18 @@ function Get-Sha256([string]$Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+function Invoke-Captured([scriptblock]$Command) {
+    # Windows PowerShell 5.1 turns redirected native stderr into a terminating
+    # error under $ErrorActionPreference=Stop; capture with Continue instead.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        return (& $Command 2>&1 | Out-String)
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
+
 function Invoke-Script {
     param(
         [string]$Script,
@@ -76,9 +88,9 @@ function Invoke-Script {
     }
     try {
         if ($null -ne $Stdin) {
-            $output = $Stdin | & $PowerShellExe -NoProfile -ExecutionPolicy Bypass -File $Script @ArgumentList 2>&1 | Out-String
+            $output = Invoke-Captured { $Stdin | & $PowerShellExe -NoProfile -ExecutionPolicy Bypass -File $Script @ArgumentList }
         } else {
-            $output = & $PowerShellExe -NoProfile -ExecutionPolicy Bypass -File $Script @ArgumentList 2>&1 | Out-String
+            $output = Invoke-Captured { & $PowerShellExe -NoProfile -ExecutionPolicy Bypass -File $Script @ArgumentList }
         }
         $code = $LASTEXITCODE
         return [pscustomobject]@{ Output = $output; ExitCode = $code }
@@ -199,7 +211,7 @@ try {
     Remove-Item Env:RAG_MCP_CONFIG_DIR -ErrorAction SilentlyContinue
     try {
         $shim = Join-Path $base 'bin\rag-mcp.cmd'
-        $shimOut = (& cmd.exe /c "call `"$shim`" config path" 2>&1 | Out-String).Trim()
+        $shimOut = (Invoke-Captured { & cmd.exe /c "call `"$shim`" config path" }).Trim()
     } finally {
         if ($savedConfigEnv) { $env:RAG_MCP_CONFIG_DIR = $savedConfigEnv }
     }
@@ -362,7 +374,7 @@ try {
     }
     $shim = Join-Path $base 'bin\rag-mcp.cmd'
     Check 'cmd shim still works after the update' {
-        (& cmd.exe /c "call `"$shim`" version" 2>&1 | Out-String) -match 'rag-mcp'
+        (Invoke-Captured { & cmd.exe /c "call `"$shim`" version" }) -match 'rag-mcp'
     }
     Check 'user data survives the update' {
         (Get-Content -LiteralPath (Join-Path $base 'data\USER-DATA') -Raw) -match 'survives update'
@@ -487,7 +499,9 @@ try {
     Check 'logon task exists' { [bool]$task }
     if ($task) {
         Check 'task has a logon trigger' { @($task.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' }).Count -eq 1 }
-        Check 'task runs with least privilege' { $task.Principal.RunLevel -eq 'LeastPrivilege' }
+        Check 'task runs with least privilege' {
+            @('LeastPrivilege', 'Limited') -contains "$($task.Principal.RunLevel)"
+        }
         $xml = Export-ScheduledTask -TaskName 'rag-mcp'
         Check 'task XML runs __serve' { $xml -match '__serve' }
     }

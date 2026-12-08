@@ -171,29 +171,24 @@ jobs:
           ruby -c /tmp/rag-mcp.rb
 
       - name: PowerShell syntax and ASCII
+        shell: pwsh
         run: |
-          set -euo pipefail
-          # PowerShell 5.1 reads UTF-8 without BOM as ANSI, so the Windows
-          # scripts must stay ASCII-only; a parse check catches syntax errors
-          # before the Windows job runs.
-          if LC_ALL=C grep -nP '[^\x00-\x7F]' \
-              install/install.ps1 install/rag-mcp.ps1 install/tests/run.ps1; then
-            echo "non-ASCII byte found in a PowerShell script" >&2
-            exit 1
-          fi
-          pwsh -NoProfile -Command '
-            $failed = $false
-            foreach ($file in @("install/install.ps1", "install/rag-mcp.ps1", "install/tests/run.ps1")) {
-              $tokens = $null
-              $errors = $null
-              [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
-              foreach ($parseError in $errors) {
-                Write-Output "${file}:$($parseError.Extent.StartLineNumber): $($parseError.Message)"
-                $failed = $true
-              }
+          $failed = $false
+          foreach ($file in @("install/install.ps1", "install/rag-mcp.ps1", "install/tests/run.ps1")) {
+            $bytes = [IO.File]::ReadAllBytes((Resolve-Path $file))
+            if (@($bytes | Where-Object { $_ -gt 127 }).Count -gt 0) {
+              Write-Output "${file}: non-ASCII byte (PowerShell 5.1 reads UTF-8 without BOM as ANSI)"
+              $failed = $true
             }
-            if ($failed) { exit 1 }
-          '
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
+            foreach ($parseError in $errors) {
+              Write-Output "${file}:$($parseError.Extent.StartLineNumber): $($parseError.Message)"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
 
       - name: Actionlint
         run: |
