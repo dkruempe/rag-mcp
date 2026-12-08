@@ -61,4 +61,25 @@ curl -fsS "http://127.0.0.1:$PORT/actuator/health" >/dev/null
 python3 "$ROOT/scripts/mcp-probe.py" \
     --url "http://127.0.0.1:$PORT/mcp" --token "$TOKEN" --output "$OUT"
 
+# The checked-in manifest must stay a faithful mirror of the default surface;
+# scanners that cannot run Java read it instead of the SDK builders.
+python3 - "$OUT" "$ROOT/mcp-tools.json" <<'PY'
+import json
+import sys
+
+live = json.load(open(sys.argv[1], encoding="utf-8"))
+manifest = json.load(open(sys.argv[2], encoding="utf-8"))
+annotations = {tool["name"]: tool["annotations"] for tool in live["tools"]}
+defaults = [tool for tool in manifest["tools"] if tool.get("surface") == "default"]
+assert {tool["name"] for tool in defaults} == set(annotations), (
+    "mcp-tools.json default surface differs from tools/list")
+for tool in defaults:
+    declared = tool["annotations"]
+    for hint in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+        assert isinstance(declared.get(hint), bool), f"{tool['name']}.{hint} missing"
+        assert declared[hint] is annotations[tool["name"]][hint], (
+            f"{tool['name']}.{hint} differs from tools/list")
+print("mcp-contract: mcp-tools.json matches the default surface")
+PY
+
 echo "mcp-contract: OK ($OUT)"

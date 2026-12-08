@@ -85,6 +85,12 @@ scripts/mcp-probe.py --url http://127.0.0.1:8080/mcp \
   --token "$(rag-mcp config token)" --output target/mcp-tools.json
 ```
 
+`mcp-tools.json` in the repository root is a machine-readable mirror of all eight
+tools (default and admin) with all four hints as explicit booleans. It exists for
+scanners that cannot resolve the Java SDK builders; `scripts/mcp-contract.sh` fails
+when the default surface and the manifest disagree. It is not part of the MCP
+protocol and is never served by the running process.
+
 ## M8ven / directory checklist
 
 - [ ] A publicly reachable Streamable HTTP endpoint exists and returns `tools/list`.

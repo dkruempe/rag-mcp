@@ -282,7 +282,7 @@ mvn -B -ntp verify     # tests, PMD gate
 mvn -B -ntp package    # target/kb.jar
 ```
 
-1744 tests, in-memory Derby and H2, no network required.
+1745 tests, in-memory Derby and H2, no network required.
 
 Project structure, architecture decisions and extension points:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Checks and conventions:

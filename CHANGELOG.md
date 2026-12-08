@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `mcp-tools.json` at the repository root mirrors all eight MCP tools with all four
+  hints as explicit booleans. Scanners with a limited Java reader (M8ven) can read it
+  without running the SDK builders; `scripts/mcp-contract.sh` fails on drift.
 - Optional OAuth 2.1 authorization server for MCP directory clients
   (`KB_MCP_OAUTH_ENABLED=true`): discovery metadata, authorization-code flow with PKCE
   `S256`, refresh-token rotation, dynamic client registration and a throttled operator
