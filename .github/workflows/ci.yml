@@ -188,7 +188,7 @@ jobs:
               $errors = $null
               [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
               foreach ($parseError in $errors) {
-                Write-Output "$file:$($parseError.Extent.StartLineNumber): $($parseError.Message)"
+                Write-Output "${file}:$($parseError.Extent.StartLineNumber): $($parseError.Message)"
                 $failed = $true
               }
             }
