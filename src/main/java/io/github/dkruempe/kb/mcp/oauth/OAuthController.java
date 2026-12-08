@@ -13,6 +13,8 @@ import java.util.Map;
 import io.github.dkruempe.kb.admin.LoginRateLimiter;
 import io.github.dkruempe.kb.config.KbProperties;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.CacheControl;
@@ -47,6 +49,8 @@ public class OAuthController {
     private static final String AUTHORIZE_PATH = "/oauth/authorize";
     private static final String TOKEN_PATH = "/oauth/token";
     private static final String REGISTER_PATH = "/oauth/register";
+
+    private static final Logger log = LoggerFactory.getLogger(OAuthController.class);
 
     private final OAuthStore store;
     private final KbProperties properties;
@@ -304,9 +308,13 @@ public class OAuthController {
                     .header(HttpHeaders.LOCATION, location)
                     .build();
         }
+        log.debug("OAuth authorization rejected: {}", description);
+        // The error page is static on purpose: for an unknown client or an
+        // unregistered redirect URI there is no safe place to echo the reason,
+        // and a static body keeps the response free of request-derived text.
         return ResponseEntity.badRequest()
                 .contentType(MediaType.TEXT_HTML)
-                .body(errorPage(description));
+                .body(errorPage());
     }
 
     private boolean passwordMatches(String candidate) {
@@ -356,10 +364,16 @@ public class OAuthController {
         return html.toString();
     }
 
+    private String errorPage() {
+        return errorPage("The authorization request was rejected. Check the client "
+                + "registration and the redirect URI, then try again.");
+    }
+
     private String errorPage(String message) {
         return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
                 + "<title>Authorization error — rag-mcp</title></head><body><main>"
-                + "<h1>Authorization error</h1><p>" + HtmlUtils.htmlEscape(message) + "</p></main></body></html>";
+                + "<h1>Authorization error</h1><p>" + HtmlUtils.htmlEscape(message)
+                + "</p></main></body></html>";
     }
 
     private String issuer(HttpServletRequest request) {

@@ -117,7 +117,9 @@ class OAuthControllerTest {
                         .param("code_challenge_method", "S256"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "not registered")));
+                        "Authorization error")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("evil.example"))));
     }
 
     @Test
