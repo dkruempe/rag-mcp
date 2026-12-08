@@ -286,12 +286,16 @@ jobs:
   # archives the Linux build produced. The archive is served through file://,
   # so no GitHub release is needed.
   installer-windows:
-    name: installer (windows, ${{ matrix.shell }})
+    name: installer (windows, ${{ matrix.leg }})
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        shell: [powershell, pwsh]
+        include:
+          - leg: powershell
+            exe: powershell.exe
+          - leg: pwsh
+            exe: pwsh.exe
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -310,15 +314,19 @@ jobs:
           name: kb-release
           path: target/release
 
-      - name: Installer, update and uninstall tests
-        shell: ${{ matrix.shell }}
-        run: ./install/tests/run.ps1 -ReleaseDir target/release
+      # The shell keyword does not accept the matrix context, so the outer
+      # step is fixed and starts the suite with the interpreter of this leg.
+      - name: Installer, update and uninstall tests (${{ matrix.leg }})
+        shell: pwsh
+        run: |
+          & '${{ matrix.exe }}' -NoProfile -ExecutionPolicy Bypass -File ./install/tests/run.ps1 -ReleaseDir target/release
+          exit $LASTEXITCODE
 
       - name: Start, ingest, search, reinstall and stop
-        shell: ${{ matrix.shell }}
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = (Get-Process -Id $PID).Path
+          $exe = (Get-Command '${{ matrix.exe }}').Source
           $base = Join-Path $env:RUNNER_TEMP ("rag-mcp-smoke-" + [guid]::NewGuid().ToString('N'))
           $release = (Resolve-Path target/release).Path -replace '\\', '/'
           $env:RAG_MCP_BASE_URL = "file:///$release"
