@@ -347,7 +347,10 @@ function Start-Background {
     Info "starting in the background (log: $LogFile)"
     $all = @(Get-JavaOptions) + @(Get-JarArguments) + @('--kb.mode=serve')
     $quoted = ($all | ForEach-Object { Quote-NativeArgument $_ }) -join ' '
-    $process = Start-Process -FilePath $java -ArgumentList $quoted -WindowStyle Hidden -PassThru `
+    # -NoNewWindow forces UseShellExecute=false, so the redirects really apply.
+    # With -WindowStyle the background JVM could inherit the caller's stdout
+    # pipe and keep it open after this launcher exits.
+    $process = Start-Process -FilePath $java -ArgumentList $quoted -NoNewWindow -PassThru `
         -RedirectStandardOutput (Join-Path $LogDir 'console.log') `
         -RedirectStandardError (Join-Path $LogDir 'console-error.log')
     [IO.File]::WriteAllText($PidFile, ([string]$process.Id) + "`r`n")

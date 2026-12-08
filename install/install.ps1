@@ -589,7 +589,7 @@ function Install-Version([string]$Extracted, [string]$TargetVersion) {
 
 function Start-Installation {
     $shim = Join-Path $BinDir 'rag-mcp.ps1'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $shim start | Out-Host
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $shim start
     return ($LASTEXITCODE -eq 0)
 }
 
