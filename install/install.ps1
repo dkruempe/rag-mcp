@@ -278,6 +278,7 @@ function Assert-Checksum([string]$Path, [string]$Expected) {
 }
 
 function Expand-ReleaseArchive([string]$Archive, [string]$Work, [string]$ExpectedRoot) {
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = $null
     $totalBytes = 0L

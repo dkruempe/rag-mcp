@@ -629,6 +629,7 @@ function Get-RemoteFile([string]$Url, [string]$Target) {
 }
 
 function Expand-Release([string]$Archive, [string]$Work, [string]$TargetVersion) {
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = $null
     $totalBytes = 0L

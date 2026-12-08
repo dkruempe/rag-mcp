@@ -146,6 +146,7 @@ function Invoke-Cli {
 }
 
 function New-ReleaseZip([string]$StageParent, [string]$ZipPath) {
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
     [IO.Compression.ZipFile]::CreateFromDirectory(
@@ -258,6 +259,7 @@ try {
         $envResult.ExitCode -ne 0 -and $envResult.Output -match 'refusing release base'
     }
 
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $evil = Join-Path $Work 'evil'
     New-Item -ItemType Directory -Force -Path $evil | Out-Null
