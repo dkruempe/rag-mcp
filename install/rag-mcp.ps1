@@ -347,12 +347,24 @@ function Start-Background {
     Info "starting in the background (log: $LogFile)"
     $all = @(Get-JavaOptions) + @(Get-JarArguments) + @('--kb.mode=serve')
     $quoted = ($all | ForEach-Object { Quote-NativeArgument $_ }) -join ' '
-    # -NoNewWindow forces UseShellExecute=false, so the redirects really apply.
-    # With -WindowStyle the background JVM could inherit the caller's stdout
-    # pipe and keep it open after this launcher exits.
-    $process = Start-Process -FilePath $java -ArgumentList $quoted -NoNewWindow -PassThru `
-        -RedirectStandardOutput (Join-Path $LogDir 'console.log') `
-        -RedirectStandardError (Join-Path $LogDir 'console-error.log')
+    # cmd.exe performs the redirection. ProcessStartInfo inherits the caller's
+    # environment (including KB_MCP_TOKEN) but no redirected stdout/stderr
+    # handles, so this launcher can exit immediately and a nested start cannot
+    # be held open by the JVM.
+    $consoleLog = Join-Path $LogDir 'console.log'
+    $consoleError = Join-Path $LogDir 'console-error.log'
+    $commandLine = '/c ""' + $java + '" ' + $quoted + ' >> "' + $consoleLog + '" 2>> "' + $consoleError + '""'
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = "$env:ComSpec"
+    $startInfo.Arguments = $commandLine
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.WorkingDirectory = $DataDir
+    try {
+        $process = [System.Diagnostics.Process]::Start($startInfo)
+    } catch {
+        Die "could not start the background process ($($_.Exception.Message))"
+    }
     [IO.File]::WriteAllText($PidFile, ([string]$process.Id) + "`r`n")
 }
 

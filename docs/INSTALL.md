@@ -191,11 +191,11 @@ rag-mcp uninstall                # keeps data and configuration
 rag-mcp uninstall --purge --yes  # deletes data/config/logs (asks for DELETE without --yes)
 ```
 
-By default the service is a **hidden background process** with a pid file under
-`<data>\run` — the Windows equivalent of the Bash fallback when systemd/launchd is
-missing. `-Service` additionally registers a per-user **Task Scheduler** logon task
-(`LeastPrivilege`, action `rag-mcp.ps1 __serve`); `start`, `stop`, `status` and
-`uninstall` manage it. The task is never created implicitly.
+By default the service is a **background process without a console window** and a pid
+file under `<data>\run` — the Windows equivalent of the Bash fallback when
+systemd/launchd is missing. `-Service` additionally registers a per-user **Task Scheduler**
+logon task (`LeastPrivilege`, action `rag-mcp.ps1 __serve`); `start`, `stop`, `status`
+and `uninstall` manage it. The task is never created implicitly.
 
 Permissions: configuration, data and log directories are created with inheritance
 disabled and an ACL for the current user and `SYSTEM` only (the Windows counterpart of

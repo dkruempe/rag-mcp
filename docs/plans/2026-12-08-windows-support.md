@@ -148,9 +148,11 @@ bevor es ausgeführt wird. Der Rollback schreibt sie ebenfalls neu.
 
 ### Dienst-/Startmodell und Stop-Semantik
 
-- **Default**: Hintergrundprozess über `Start-Process -WindowStyle Hidden` mit
-  PID-Datei unter `<data>\run\rag-mcp.pid` und `console.log` — das Windows-Pendant
-  zum Bash-Fallback ohne systemd/launchd. Keine Admin-Rechte.
+- **Default**: Hintergrundprozess über `ProcessStartInfo` (`cmd.exe /c … >> log`),
+  `CreateNoWindow`, mit PID-Datei unter `<data>\run\rag-mcp.pid` und `console.log` — das
+  Windows-Pendant zum Bash-Fallback ohne systemd/launchd. Keine Admin-Rechte, kein
+  geerbtes stdout/stderr-Handle (ein verschachtelter Start kann den Aufrufer nicht
+  blockieren).
 - **Opt-in `-Service`**: `install.ps1` rendert eine Task-Scheduler-XML
   (Logon-Trigger, `LeastPrivilege`, Aktion `rag-mcp.ps1 __serve`) und registriert
   sie per `schtasks /Create /XML`. `rag-mcp start|stop|status` erkennt die Aufgabe
