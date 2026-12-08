@@ -14,7 +14,8 @@ supersedes: []
 2. stop the service if it is running,
 3. write a full pre-update backup to `$KB_HOME/backup/pre-update-<UTC>`
    (database plus raw originals, with a checksum manifest),
-4. download `kb-<version>.tar.gz` and verify its SHA-256,
+4. download `kb-<version>.tar.gz` (Linux/macOS) or `kb-<version>.zip` (Windows) and verify
+   its SHA-256,
 5. install the new files under `<prefix>/versions/<version>` and switch the `current`
    symlink,
 6. run `--kb.mode=doctor` with the new jar (schema migration, database and index checks),
@@ -36,6 +37,16 @@ Updates never overwrite `application.yml`, the MCP token or `$KB_HOME`. Database
 migrations are additive and run automatically on the first start of the new binary; the
 previous binary must not be used against a newer schema (the bootstrap refuses it with a
 clear error).
+
+### Windows
+
+`rag-mcp update` behaves the same on Windows; it stops the background process or the logon
+task, writes the same pre-update backup, installs `kb-<version>.zip` and switches
+`current.txt`. Because Windows has no SIGTERM, stopping the service is a hard
+termination: never run `update` (or `uninstall`) while an ingest, `rebuild-index` or
+`eval` run is active. If a run was interrupted, execute
+`rag-mcp ingest` or `java -jar <prefix>\versions\<version>\kb.jar --kb.mode=rebuild-index` and then
+`rag-mcp doctor` before using the new version.
 
 ## Manual update from a source checkout
 

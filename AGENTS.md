@@ -20,7 +20,8 @@ mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct 
 mvn -B -ntp package                 # tests + target/kb.jar
 mvn -B -ntp -DskipTests package     # jar only
 mvn -B -ntp -DskipTests package && bash install/tests/run.sh  # installer tests
-scripts/package-release.sh 0.2.0     # release tarball + checksum
+KB_PACKAGE_ZIP=1 scripts/package-release.sh 0.2.0  # tarball + zip + checksums
+pwsh -NoProfile -File install/tests/run.ps1 -ReleaseDir target/release  # Windows tests
 bash scripts/kb-verify-restore.sh <bundle>  # restore drill (temp home)
 scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation hints
 ```
@@ -60,8 +61,13 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
 - `install/tests/run.sh` builds local releases, serves them through `file://`, and covers
   fresh/idempotent install, checksum refusal, old Java, unsupported OS, backup, update and
   uninstall. It needs `target/kb.jar` but no network and no root.
+- `install/tests/run.ps1` is the Windows counterpart and needs `target/release` with
+  `kb-<version>.zip` for 0.2.0 and 0.2.1 (`KB_PACKAGE_ZIP=1 scripts/package-release.sh`);
+  it derives broken archives and checksums at runtime.
 - `scripts/package-release.sh` builds `target/release/kb-<version>.tar.gz` deterministically
-  (sorted entries, fixed mtime); `scripts/render-homebrew-formula.sh` pins its SHA-256.
+  (sorted entries, fixed mtime) and, when `zip` exists or `KB_PACKAGE_ZIP=1`, a
+  `kb-<version>.zip` with the same tree; `scripts/render-homebrew-formula.sh` pins the
+  tarball SHA-256.
 - `mvn verify` runs PMD 7 with `config/pmd/ruleset.xml`; priority 1-2 findings fail the
   build. Suppress a single finding inline with `// NOPMD - <why>` or
   `@SuppressWarnings("PMD.RuleName")`, never by weakening a category without a comment in
@@ -90,14 +96,15 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
 ## CI and repository settings
 
 - `.github/workflows/ci.yml`: `docs` (structure, anchors, eval fixtures), `build`
-  (`mvn -B -ntp verify`, test-count gate, Jar + SHA-256), `installer` (Ubuntu) and
-  `installer-macos` (the same installer/update/uninstall tests on macOS), `scripts`
-  (ShellCheck, Actionlint), and `image` (Compose check, image build, container smoke).
+  (`mvn -B -ntp verify`, test-count gate, Jar + SHA-256, installer archives + zip),
+  `installer` (Ubuntu), `installer-macos`, `installer-windows` (PowerShell 5.1 and 7),
+  `installer-system`, `installer-homebrew`, `scripts` (ShellCheck, Actionlint, PowerShell
+  syntax/ASCII), and `image` (Compose check, image build, container smoke).
   `docs` and `build` are the required checks on `main`.
 - `.github/workflows/release.yml` runs on `v*` tags and refuses a tag that does not equal
-  the non-SNAPSHOT `pom.xml` version; it publishes the Jar, the installer tarball, both
-  checksums and the Homebrew formula, after smoke-installing the artifact locally and
-  again from the published release.
+  the non-SNAPSHOT `pom.xml` version; it publishes the Jar, the installer tarball **and
+  zip**, their checksums and the Homebrew formula, after smoke-installing the artifact
+  locally and again from the published release (tarball on Linux, zip on Windows).
 - `.github/workflows/nightly.yml` runs the ONNX tests with cached models; the PDF and
   model-dependent suites stay out of pull requests.
 - `.gitea/workflows/deploy.yml` belongs to the internal Gitea instance on the `deploy`

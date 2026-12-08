@@ -37,6 +37,22 @@ All notable changes to this project are documented here. The format follows
   without a static token, MCP calls require a live OAuth access token.
 - Confluence exotic macros (`jira`, `widget`, `include`, user mentions) are dropped
   without losing the surrounding prose.
+- Native Windows support. `install/install.ps1` and `install/rag-mcp.ps1` mirror the Bash
+  installer and CLI on PowerShell 5.1 and PowerShell 7: checksum-verified `kb-<version>.zip`,
+  versioned program directories behind `current.txt`, `%LOCALAPPDATA%`/`%APPDATA%` layout,
+  owner-only ACLs, optional Task Scheduler logon task (`-Service`), `-NoPath`, and
+  install/update/rollback/backup/uninstall with the same commands and exit codes.
+  `install/rag-mcp.cmd` is the `cmd.exe` entry point.
+- `scripts/package-release.sh` also emits `kb-<version>.zip` and its SHA-256 (identical
+  payload to the tarball) and verifies that both archives contain the same tree. The zip
+  is built when `zip` is available or `KB_PACKAGE_ZIP=1` is set.
+- CI job `installer-windows` runs the full installer/update/uninstall suite plus a real
+  start/ingest/search/reinstall/stop smoke test on `windows-latest` under PowerShell 5.1
+  and 7; the release workflow publishes the zip and installs the published asset on
+  Windows. The Windows installer only accepts `https://`/`file://` release bases, caps
+  archive size/entry count, rejects Windows path aliases and reserved device names, and
+  fails closed when configuration, data or logs cannot be restricted to the current user
+  and `SYSTEM`.
 
 ## [0.2.0] - 2026-12-07
 
