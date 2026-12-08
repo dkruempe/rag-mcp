@@ -587,10 +587,68 @@ function Install-Version([string]$Extracted, [string]$TargetVersion) {
     return $target
 }
 
+function Quote-NativeArgument([string]$Value) {
+    if ($Value -notmatch '[\s"]') { return $Value }
+    $escaped = $Value -replace '"', '\"'
+    if ($escaped.EndsWith('\')) { $escaped = $escaped + '\' }
+    return '"' + $escaped + '"'
+}
+
 function Start-Installation {
-    $shim = Join-Path $BinDir 'rag-mcp.ps1'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $shim start
-    return ($LASTEXITCODE -eq 0)
+    # Start the JVM directly instead of through the launcher: a nested
+    # powershell.exe child can block on exit when it owns a long-lived console
+    # child, which made reinstall-while-running hang.
+    $runDir = Join-Path $DataDir 'run'
+    New-Item -ItemType Directory -Force -Path $runDir, $LogDir | Out-Null
+    # The launcher normally exports these; the direct start must too.
+    $tokenFile = Join-Path $ConfigDir 'mcp-token'
+    if (-not $env:KB_MCP_TOKEN -and (Test-Path -LiteralPath $tokenFile)) {
+        $env:KB_MCP_TOKEN = (Get-Content -LiteralPath $tokenFile -Raw).Trim()
+    }
+    if (-not $env:KB_LOG_FILE) { $env:KB_LOG_FILE = Join-Path $LogDir 'kb.log' }
+    $opts = if ($env:JAVA_OPTS) { @($env:JAVA_OPTS -split '\s+' | Where-Object { $_ }) } else { @('-Xms256m', '-Xmx2g') }
+    $configPath = ((Join-Path $ConfigDir 'application.yml') -replace '\\', '/')
+    $all = $opts + @(
+        "-XX:ErrorFile=$LogDir\hs_err_pid%p.log"
+        '-XX:+HeapDumpOnOutOfMemoryError'
+        "-XX:HeapDumpPath=$LogDir"
+        '-jar'
+        (Get-InstalledJar)
+        "--kb.home=$DataDir"
+        "--spring.config.additional-location=optional:file:$configPath"
+        '--kb.mode=serve'
+    )
+    $quoted = ($all | ForEach-Object { Quote-NativeArgument $_ }) -join ' '
+    $consoleLog = Join-Path $LogDir 'console.log'
+    $consoleError = Join-Path $LogDir 'console-error.log'
+    $commandLine = '/c ""' + $script:JavaBin + '" ' + $quoted +
+        ' >> "' + $consoleLog + '" 2>> "' + $consoleError + '""'
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = "$env:ComSpec"
+    $startInfo.Arguments = $commandLine
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.WorkingDirectory = $DataDir
+    try {
+        $process = [System.Diagnostics.Process]::Start($startInfo)
+    } catch {
+        Warn "could not start the service ($($_.Exception.Message))"
+        return $false
+    }
+    [IO.File]::WriteAllText((Join-Path $runDir 'rag-mcp.pid'), ([string]$process.Id) + "`r`n")
+
+    $url = "http://${BindHost}:$Port/actuator/health"
+    for ($i = 0; $i -lt 90; $i++) {
+        try {
+            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3
+            if ($response.StatusCode -eq 200) { return $true }
+        } catch {
+            # not ready yet
+        }
+        Start-Sleep -Seconds 1
+    }
+    Warn "the service did not become healthy within 90 s ($url)"
+    return $false
 }
 
 # --- main ------------------------------------------------------------------
