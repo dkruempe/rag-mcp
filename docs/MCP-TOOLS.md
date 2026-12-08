@@ -21,10 +21,11 @@ not byte-idempotent (timings, cache state, `checked_at`), so their
 | Transport | Stateless Streamable HTTP |
 | Local endpoint | `http://127.0.0.1:8080/mcp` |
 | Authentication | `Authorization: Bearer <KB_MCP_TOKEN>` when a token is configured |
+| OAuth (optional) | `kb.mcp.oauth.enabled=true`; discovery at `/.well-known/oauth-authorization-server` |
 | stdio fallback | `--kb.mode=stdio --kb.mcp.transport=stdio` |
 | Privacy | `/privacy` (canonical: `PRIVACY.md`) |
 | Terms | `/terms` |
-| Auth metadata | `/.well-known/oauth-protected-resource` (bearer only) |
+| Auth metadata | `/.well-known/oauth-protected-resource` |
 
 An empty token is accepted only on loopback. A non-loopback bind without a token is
 refused at startup unless `kb.mcp.allow-unauthenticated=true` is set explicitly (only
@@ -111,9 +112,65 @@ Do not expose a production instance with real documents to a directory scanner.
 
 ## OAuth and Claude/OpenAI directories
 
-The current server uses a bearer token, which is sufficient for local, self-hosted
-clients and for M8ven's authenticated introspection. Claude and OpenAI directory
-listings additionally require OAuth 2.1 + PKCE. That is a separate feature: an
-authorization server/resource server with dynamic client registration, authorize,
-token, refresh and discovery metadata. Do not claim directory readiness until it is
-implemented and tested.
+The default remains the static bearer token: `KB_MCP_TOKEN` is simplest for local and
+self-hosted clients and needs no login. Claude and OpenAI directories additionally
+require an OAuth 2.1 authorization server. That server is **optional and off by
+default**; enable it only on the deployment that is actually listed:
+
+```bash
+KB_MCP_OAUTH_ENABLED=true \
+KB_MCP_OAUTH_ISSUER=https://kb.example.org \
+KB_OAUTH_PASSWORD='<operator password>' \
+rag-mcp restart
+```
+
+When enabled, the same JVM acts as authorization server and resource server:
+
+| Endpoint | Purpose |
+|---|---|
+| `/.well-known/oauth-authorization-server` | RFC 8414 metadata: endpoints, `code`, `S256`, scopes |
+| `/.well-known/oauth-protected-resource` | RFC 9728 metadata with `authorization_servers` |
+| `/oauth/authorize` | Consent page; operator password + PKCE `code_challenge` |
+| `/oauth/token` | `authorization_code` and `refresh_token`, JSON responses |
+| `/oauth/register` | RFC 7591 dynamic client registration (public and confidential clients) |
+
+Properties:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `kb.mcp.oauth.enabled` / `KB_MCP_OAUTH_ENABLED` | `false` | Master switch |
+| `kb.mcp.oauth.issuer` / `KB_MCP_OAUTH_ISSUER` | request-derived | Public base URL in metadata; set it behind a proxy |
+| `kb.mcp.oauth.password` / `KB_OAUTH_PASSWORD` | – | Required when enabled; consent-page password |
+| `kb.mcp.oauth.scopes` | `[mcp:read]` | Advertised and accepted scopes |
+| `access-token-seconds` / `refresh-token-seconds` / `code-seconds` | 3600 / 2592000 / 60 | TTLs (minimums 60/60/10) |
+
+Security properties of the implementation:
+
+- PKCE with **S256 only** (no `plain`), authorization codes are single-use and expire
+  after 60 s, and a code is bound to client id and the exact registered redirect URI.
+- Redirect URIs must be HTTPS or loopback HTTP; registration rejects fragments,
+  wildcards and unknown `token_endpoint_auth_method` values.
+- Client secrets and access/refresh tokens are stored as SHA-256 hashes; refresh tokens
+  rotate on every use. The consent password is compared in constant time.
+- Failed consent attempts are throttled per remote address (five per minute, fifteen
+  minute lockout, process-local).
+- OAuth does not bypass the bearer filter: with `KB_MCP_TOKEN` set, both credentials are
+  accepted; with an empty token, only a valid OAuth access token is accepted.
+- `/oauth/**` is exempt from the admin CSRF filter because those endpoints authenticate
+  themselves and are called by non-browser clients.
+
+Known limitations (open, deliberately not half-built):
+
+- All OAuth state is **in memory**: restarting `serve` drops registered clients,
+  refresh tokens and access tokens. Directory clients then re-register and re-authorize.
+- No OpenID Connect layer: no `id_token`, no `openid`/`profile` scopes, no userinfo
+  endpoint, no end-session/revocation endpoint.
+- No per-user accounts or per-client consent revocation UI; one operator password
+  authorizes any registered client.
+- Authorization-server metadata is served at the root `/.well-known/` path only; an
+  issuer with a path component (RFC 8414 path insertion) is not supported.
+- Real-directory interoperability (Claude, OpenAI) has not been tested against their
+  live registries from this repository.
+
+`server.json` and the Registry template stay unchanged: they describe the remote MCP
+endpoint, not the authorization server.

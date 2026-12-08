@@ -55,7 +55,7 @@ public class McpExposureGuard implements ApplicationRunner {
             return false;
         }
         boolean exposed = validate(mcp.getHost(), mcp.getPort(), mcp.getToken(),
-                mcp.isAllowUnauthenticated());
+                mcp.isAllowUnauthenticated(), oauthConfigured(mcp));
         if (exposed) {
             LOG.warn("MCP HTTP endpoint is bound to non-loopback host '{}' port {} without a "
                             + "bearer token because kb.mcp.allow-unauthenticated=true. Anyone who "
@@ -85,7 +85,16 @@ public class McpExposureGuard implements ApplicationRunner {
         String token = environment.getProperty("kb.mcp.token", "");
         boolean allow = Boolean.TRUE.equals(environment.getProperty(
                 "kb.mcp.allow-unauthenticated", Boolean.class, false));
-        validate(host, port == null ? 8080 : port, token, allow);
+        boolean oauth = Boolean.TRUE.equals(environment.getProperty(
+                "kb.mcp.oauth.enabled", Boolean.class, false))
+                && !environment.getProperty("kb.mcp.oauth.password", "").isBlank();
+        validate(host, port == null ? 8080 : port, token, allow, oauth);
+    }
+
+    private static boolean oauthConfigured(KbProperties.Mcp mcp) {
+        return mcp.getOauth() != null && mcp.getOauth().isEnabled()
+                && mcp.getOauth().getPassword() != null
+                && !mcp.getOauth().getPassword().isBlank();
     }
 
     /**
@@ -95,8 +104,18 @@ public class McpExposureGuard implements ApplicationRunner {
      *         non-loopback host without the explicit opt-out
      */
     public static boolean validate(String host, int port, String token, boolean allow) {
+        return validate(host, port, token, allow, false);
+    }
+
+    /**
+     * OAuth-enabled servers authenticate every MCP call through the resource
+     * server even when no static token is configured, so they are not treated as
+     * unauthenticated.
+     */
+    public static boolean validate(String host, int port, String token, boolean allow,
+            boolean oauthEnabled) {
         boolean tokenMissing = token == null || token.isBlank();
-        if (!tokenMissing || isLoopback(host)) {
+        if (oauthEnabled || !tokenMissing || isLoopback(host)) {
             return false;
         }
         if (allow) {

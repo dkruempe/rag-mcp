@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: []
 ---
 
@@ -126,6 +126,23 @@ scripts/kb-verify-restore.sh /backup/kb-2026-12-06
 # database readability only, without an index rebuild:
 KB_DRILL_REBUILD=false scripts/kb-verify-restore.sh /backup/kb-2026-12-06
 ```
+
+An H2 bundle is restored the same way; the drill reads `dbProduct` from the manifest,
+exports `KB_DB_URL` for the temporary home and fails if the restored database does not
+report `h2: up`:
+
+```bash
+# KB_DB_URL is derived from the manifest; no manual export is needed
+scripts/kb-verify-restore.sh /backup/kb-2026-12-06-h2
+
+# after a real restore, start serve with the same URL:
+export KB_DB_URL="jdbc:h2:file:$KB_HOME/h2/kb;AUTO_SERVER=TRUE"
+rag-mcp start
+```
+
+There is no Derby→H2 migration. `KB_DB_URL` only selects H2 on a **fresh** `KB_HOME`;
+to move an existing corpus, ingest it again under the H2 home (or export/import a
+bundle). The CI job `H2 backup and restore drill` runs backup + drill on every build.
 
 The drill restores into a temporary home, checks `status`, rebuilds Lucene and requires
 `READY`. Real data is never touched; the temporary home is removed on exit. An empty

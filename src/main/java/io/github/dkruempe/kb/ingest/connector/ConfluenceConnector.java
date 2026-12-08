@@ -87,7 +87,7 @@ public class ConfluenceConnector implements SourceConnector {
         bodyCache.clear();
 
         String metadataUrl = base + "/rest/api/content?spaceKey=" + encode(spaceKey)
-                + "&type=page&status=current&expand=version,space,ancestors";
+                + "&type=page&status=current&expand=version";
         Map<String, IngestCandidate> metadata = new LinkedHashMap<>();
         Set<String> allIds = new LinkedHashSet<>();
         for (JsonNode page : paged(base, metadataUrl, config, token)) {
@@ -157,26 +157,80 @@ public class ConfluenceConnector implements SourceConnector {
 
     private List<JsonNode> paged(String base, String url, SourceConfig config, String token) {
         List<JsonNode> results = new ArrayList<>();
-        int pageSize = Math.min(1000, Math.max(1, config.pageSizeOrDefault()));
-        int start = 0;
+        // Confluence Cloud caps limit at 100; larger values are rejected there.
+        int pageSize = Math.min(100, Math.max(1, config.pageSizeOrDefault()));
+        String separator = url.contains("?") ? "&" : "?";
+        String next = url + separator + "limit=" + pageSize;
+        Set<String> visited = new LinkedHashSet<>();
         for (int page = 0; page < MAX_PAGES; page++) {
-            String separator = url.contains("?") ? "&" : "?";
-            JsonNode root = getJson(base, url + separator + "limit=" + pageSize + "&start=" + start,
-                    config, token);
+            if (!visited.add(next)) {
+                throw new ConnectorException("Confluence pagination loop detected for "
+                        + HttpSupport.safeUrl(url));
+            }
+            JsonNode root = getJson(base, next, config, token);
             JsonNode pageResults = root.path("results");
             if (!pageResults.isArray()) {
-                break;
+                return results;
             }
             for (JsonNode result : pageResults) {
                 results.add(result);
             }
+            String nextLink = root.path("_links").path("next").asText("");
+            if (!nextLink.isBlank()) {
+                // Cloud returns a cursor in _links.next; follow it so pages that
+                // shift during the sweep are still enumerated completely.
+                next = resolveNext(base, url, nextLink);
+                continue;
+            }
             int size = root.path("size").asInt(pageResults.size());
             if (size == 0 || pageResults.size() < pageSize) {
-                break;
+                return results;
             }
-            start += pageResults.size();
+            // Server/Data Center without _links.next uses start offsets.
+            next = url + separator + "limit=" + pageSize + "&start=" + results.size();
         }
-        return results;
+        // Returning a truncated ID sweep would make the caller delete documents
+        // that still exist upstream; fail instead.
+        throw new ConnectorException("Confluence pagination exceeded " + MAX_PAGES
+                + " pages for " + HttpSupport.safeUrl(url));
+    }
+
+    /**
+     * Resolves a {@code _links.next} cursor against the configured base and
+     * refuses cross-origin hops, so a compromised or misconfigured instance
+     * cannot redirect the token to another host.
+     */
+    private static String resolveNext(String base, String requestUrl, String nextLink) {
+        URI baseUri;
+        String candidate = nextLink.strip();
+        try {
+            baseUri = URI.create(base);
+            if (candidate.startsWith("http://") || candidate.startsWith("https://")) {
+                URI absolute = URI.create(candidate);
+                if (!HttpSupport.sameOrigin(baseUri, absolute)) {
+                    throw new ConnectorException("Confluence pagination link points to another "
+                            + "origin: " + HttpSupport.safeUrl(candidate));
+                }
+                return absolute.toString();
+            }
+            String contextPath = baseUri.getPath();
+            if (candidate.startsWith("/") && contextPath != null && !contextPath.isBlank()
+                    && !"/".equals(contextPath)
+                    && !candidate.startsWith(contextPath + "/")
+                    && !candidate.equals(contextPath)) {
+                // Some deployments omit the context path in _links.next.
+                candidate = contextPath + candidate;
+            }
+            URI resolved = URI.create(requestUrl).resolve(candidate);
+            if (!HttpSupport.sameOrigin(baseUri, resolved)) {
+                throw new ConnectorException("Confluence pagination link points to another "
+                        + "origin: " + HttpSupport.safeUrl(nextLink));
+            }
+            return resolved.toString();
+        } catch (IllegalArgumentException e) {
+            throw new ConnectorException("Confluence invalid pagination link: "
+                    + HttpSupport.safeUrl(nextLink), e);
+        }
     }
 
     private JsonNode getJson(String base, String url, SourceConfig config, String token) {
@@ -243,6 +297,10 @@ public class ConfluenceConnector implements SourceConnector {
                     lastStatus = status;
                     sleep(HttpSupport.retryAfterMillis(retryAfter, attempt));
                     continue;
+                }
+                if (status == 401 || status == 403) {
+                    throw new ConnectorException("Confluence API " + status + " for "
+                            + HttpSupport.safeUrl(url) + authHint(config));
                 }
                 throw new ConnectorException("Confluence API " + status + " for "
                         + HttpSupport.safeUrl(url));
@@ -418,7 +476,8 @@ public class ConfluenceConnector implements SourceConnector {
                 || "0:0:0:0:0:0:0:1".equals(value);
     }
 
-    private static String authorization(SourceConfig config, String token) {        String auth = config.auth() == null ? "bearer" : config.auth().strip().toLowerCase();
+    private static String authorization(SourceConfig config, String token) {
+        String auth = config.auth() == null ? "bearer" : config.auth().strip().toLowerCase();
         return switch (auth) {
             case "none" -> null;
             case "bearer" -> "Bearer " + token;
@@ -438,6 +497,16 @@ public class ConfluenceConnector implements SourceConnector {
             default -> throw new ConnectorException(
                     "Unsupported Confluence auth '" + config.auth() + "' (use bearer, basic or none)");
         };
+    }
+
+    private static String authHint(SourceConfig config) {
+        String auth = config.auth() == null ? "bearer" : config.auth().strip().toLowerCase();
+        if ("basic".equals(auth)) {
+            return "; check configJson.username and the API token in " + config.tokenEnv()
+                    + " (Confluence Cloud: username is the account email)";
+        }
+        return "; check the token in " + config.tokenEnv()
+                + " (Confluence Cloud usually needs auth=basic with email + API token)";
     }
 
     private static String tokenIfNeeded(SourceConfig config) {

@@ -33,16 +33,17 @@ public class AdminSecurityConfiguration {
     @Bean
     @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "false", matchIfMissing = true)
     SecurityFilterChain openWebSecurity(HttpSecurity http, KbProperties properties) throws Exception {
-        String[] mcp = mcpPaths(properties);
+        String[] exempt = csrfExemptPaths(properties);
         http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 // The page-wise PDF viewer embeds same-origin page images/PDFs in
                 // an iframe; DENY would blank the frame. Same-origin keeps
                 // clickjacking protection for every other origin.
                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 // The MCP endpoint authenticates every call with its own bearer
-                // filter, so it cannot carry a browser CSRF token. Keep CSRF on
-                // for everything else even while the admin UI is disabled.
-                .csrf(csrf -> csrf.ignoringRequestMatchers(mcp));
+                // filter, and the OAuth endpoints use their own client/PKCE
+                // checks, so neither can carry a browser CSRF token. Keep CSRF
+                // on for everything else even while the admin UI is disabled.
+                .csrf(csrf -> csrf.ignoringRequestMatchers(exempt));
         return http.build();
     }
 
@@ -51,12 +52,12 @@ public class AdminSecurityConfiguration {
     SecurityFilterChain adminSecurity(HttpSecurity http, KbProperties properties,
             AuthenticationSuccessHandler adminLoginSuccessHandler,
             AuthenticationFailureHandler adminLoginFailureHandler) throws Exception {
-        String[] mcp = mcpPaths(properties);
+        String[] exempt = csrfExemptPaths(properties);
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login", "/assets/**", "/actuator/health",
                                 "/", "/dashboard", "/status", "/search", "/document/**",
                                 "/api/dashboard/**").permitAll()
-                        .requestMatchers(mcp).permitAll()
+                        .requestMatchers(mcpPaths(properties)).permitAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
                 // Same-origin framing is required by the page-wise PDF viewer;
@@ -73,7 +74,7 @@ public class AdminSecurityConfiguration {
                         .logoutSuccessUrl("/admin/login?logout")
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID"))
-                .csrf(csrf -> csrf.ignoringRequestMatchers(mcp));
+                .csrf(csrf -> csrf.ignoringRequestMatchers(exempt));
         return http.build();
     }
 
@@ -161,5 +162,18 @@ public class AdminSecurityConfiguration {
             path = "/mcp";
         }
         return new String[] { path, path + "/**" };
+    }
+
+    /**
+     * Endpoints that authenticate themselves and therefore cannot carry the
+     * admin CSRF token: the MCP bearer endpoint and the OAuth token/registration
+     * endpoints used by non-browser clients.
+     */
+    private static String[] csrfExemptPaths(KbProperties properties) {
+        String[] mcp = mcpPaths(properties);
+        String[] exempt = new String[mcp.length + 1];
+        System.arraycopy(mcp, 0, exempt, 0, mcp.length);
+        exempt[mcp.length] = "/oauth/**";
+        return exempt;
     }
 }

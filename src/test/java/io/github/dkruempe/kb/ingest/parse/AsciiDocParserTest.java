@@ -3,6 +3,8 @@ package io.github.dkruempe.kb.ingest.parse;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import io.github.dkruempe.kb.domain.norm.NormBlock;
@@ -12,6 +14,7 @@ import io.github.dkruempe.kb.ingest.IngestCandidate;
 import io.github.dkruempe.kb.ingest.RawDocument;
 import io.github.dkruempe.kb.ingest.SourceConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class AsciiDocParserTest {
 
@@ -44,6 +47,28 @@ class AsciiDocParserTest {
             """;
 
     private final AsciiDocParser parser = new AsciiDocParser();
+
+    @TempDir
+    Path temp;
+
+    @Test
+    void resolvesLocalIncludesIntoNormalizedSections() throws Exception {
+        Path partial = temp.resolve("partials/extra.adoc");
+        Files.createDirectories(partial.getParent());
+        Files.writeString(partial, "== Included section\n\nIncluded prose.\n");
+        Path page = temp.resolve("page.adoc");
+        Files.writeString(page, "= Page\n\ninclude::partials/extra.adoc[]\n");
+
+        RawDocument raw = new RawDocument(Files.readAllBytes(page), "text/asciidoc",
+                page.toUri().toString(), null, null, page, temp);
+        NormDoc doc = parser.parse(raw, candidate(), config());
+
+        assertThat(doc.sections()).extracting(NormSection::heading)
+                .contains("Included section");
+        assertThat(doc.sections()).flatExtracting(NormSection::blocks)
+                .extracting(NormBlock::text)
+                .anySatisfy(text -> assertThat(text).contains("Included prose."));
+    }
 
     private static IngestCandidate candidate() {
         return new IngestCandidate("docs/index.adoc", "file:///repo/docs/index.adoc",
