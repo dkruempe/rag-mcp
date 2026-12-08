@@ -1,5 +1,5 @@
 ---
-status: active
+status: archived
 updated: 2026-12-08
 supersedes: []
 ---

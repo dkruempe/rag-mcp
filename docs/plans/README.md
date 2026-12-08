@@ -42,7 +42,6 @@ Dated artifacts are kept in German as the original engineering log; they are not
 | [2026-12-01-github-publication.waves.md](2026-12-01-github-publication.waves.md) | Öffentliche GitHub-Bereitstellung: Apache-2.0, GitHub-CI, Sanitizing, englische lebende Doku | offen | alle elf Wellen grün, `docs check OK`, Anker-Resolver ohne neue tote Anker, Sprach-Check `0 findings`, `mvn test` grün |
 | [2026-12-04-major-upgrades.md](2026-12-04-major-upgrades.md) | Major-Dependency-Upgrades kontrolliert einführen (kein Ignore), erster Zug: Spring Boot 4 | umgesetzt (Release v0.1.0, Eval-Delta 0) | Boot 4.x auf `main`: CI grün, Eval-Gate ohne Regress, Docker-Smoke, Release; Checkliste wiederverwendbar |
 | [2026-12-05-static-analysis.md](2026-12-05-static-analysis.md) | Coding-Standards mit PMD prüfbar machen und als `verify`-Gate verankern | umgesetzt | `mvn verify` grün inkl. PMD, CI grün, Suppressionen begründet, Doku aktualisiert |
-| [2026-12-08-windows-support.md](2026-12-08-windows-support.md) | Nativer Windows-Installer und CLI parallel zu Linux/macOS | umgesetzt | `installer-windows` grün (PS 5.1/7), Zip-Release-Asset, Doku nennt Windows als unterstützt |
 
 ## Backlog aus archivierten Plänen
 
