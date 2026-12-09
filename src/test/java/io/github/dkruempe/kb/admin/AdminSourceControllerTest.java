@@ -39,7 +39,10 @@ class AdminSourceControllerTest {
     }
 
     @Test
-    void successfulSaveRedirectsToListAndPassesStructuredFields() {
+    void successfulSaveRedirectsToTheNewSourceAndPassesStructuredFields() {
+        when(sources.save(isNull(), any(AdminSourceService.Form.class)))
+                .thenReturn(new SourceRecord(42L, SourceKind.PDF_DIR, "docs",
+                        "/documents/db2", "COMPANY_INTERNAL", "{}", true, null));
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
         String view = controller.save(Map.of(
@@ -53,9 +56,9 @@ class AdminSourceControllerTest {
                 "recursive", "true",
                 "enabled", "true"), null, redirect);
 
-        assertThat(view).isEqualTo("redirect:/admin/sources");
+        assertThat(view).isEqualTo("redirect:/admin/sources/42");
         assertThat(redirect.getFlashAttributes().get("adminMessage"))
-                .isEqualTo("Source saved.");
+                .isEqualTo("Source saved. Next: run a bounded preflight, then start the ingest.");
         verify(sources).save(isNull(), eq(new AdminSourceService.Form(
                 "PDF_DIR", "docs", "/documents/db2", "COMPANY_INTERNAL",
                 "db2", "11.5", "en", true, null, true)));

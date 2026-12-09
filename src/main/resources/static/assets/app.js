@@ -284,6 +284,81 @@
   });
 
   /* ----------------------------------------------------------------------
+     Shared JSON fetch + visibility-aware poller
+
+     Polling stops while the tab is hidden and backs off on errors instead of
+     hammering a busy or restarting server every two seconds.
+     ---------------------------------------------------------------------- */
+
+  const fetchJson = (url) =>
+    fetch(url, { cache: "no-store", headers: { Accept: "application/json" } })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        return response.json();
+      });
+
+  const startPoller = (options) => {
+    const interval = options.interval || 2000;
+    const maxDelay = options.maxDelay || 30000;
+    let delay = interval;
+    let timer = null;
+    let stopped = false;
+
+    const schedule = (wait) => {
+      if (stopped) {
+        return;
+      }
+      window.clearTimeout(timer);
+      timer = window.setTimeout(tick, wait);
+    };
+
+    const tick = () => {
+      if (stopped) {
+        return;
+      }
+      if (document.hidden) {
+        // Do not poll an invisible page; resume immediately when it returns.
+        schedule(interval);
+        return;
+      }
+      fetchJson(options.url)
+        .then((data) => {
+          delay = interval;
+          options.onData(data);
+          if (!options.done || !options.done(data)) {
+            schedule(interval);
+          }
+        })
+        .catch(() => {
+          delay = Math.min(maxDelay, Math.max(interval, delay * 2));
+          if (options.onError) {
+            options.onError();
+          }
+          schedule(delay);
+        });
+    };
+
+    const onVisibility = () => {
+      if (!document.hidden && !stopped) {
+        delay = interval;
+        tick();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    tick();
+    return {
+      stop() {
+        stopped = true;
+        window.clearTimeout(timer);
+        document.removeEventListener("visibilitychange", onVisibility);
+      },
+    };
+  };
+
+  /* ----------------------------------------------------------------------
      Ingest progress polling
      ---------------------------------------------------------------------- */
 
@@ -291,7 +366,6 @@
   if (progressCard) {
     const progressUrl = progressCard.dataset.progressUrl;
     const progressNumber = new Intl.NumberFormat();
-    let progressTimer = null;
     let lastStatus = null;
 
     const duration = (seconds) => {
@@ -395,29 +469,17 @@
           + (progress.status === "RUNNING" ? "updates every two seconds"
             : "last recorded run");
       }
-
-      if (progress.status !== "RUNNING" && progressTimer) {
-        window.clearInterval(progressTimer);
-        progressTimer = null;
-      }
     };
 
-    const loadProgress = () => {
-      fetch(progressUrl, { cache: "no-store", headers: { Accept: "application/json" } })
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error("HTTP " + response.status);
-          }
-          return response.json();
-        })
-        .then(renderProgress)
-        .catch(() => {
-          setText("[data-progress-message]", "Progress unavailable; retrying…");
-        });
-    };
-
-    progressTimer = window.setInterval(loadProgress, 2000);
-    loadProgress();
+    startPoller({
+      url: progressUrl,
+      interval: 2000,
+      onData: renderProgress,
+      done: (progress) => !progress || progress.status !== "RUNNING",
+      onError: () => {
+        setText("[data-progress-message]", "Progress unavailable; retrying with backoff…");
+      },
+    });
   }
 
   /* ----------------------------------------------------------------------
@@ -425,15 +487,6 @@
      ---------------------------------------------------------------------- */
 
   const jobIsActive = (status) => status === "QUEUED" || status === "RUNNING";
-
-  const fetchJson = (url) =>
-    fetch(url, { cache: "no-store", headers: { Accept: "application/json" } })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("HTTP " + response.status);
-        }
-        return response.json();
-      });
 
   const jobNumber = new Intl.NumberFormat();
 
@@ -538,11 +591,15 @@
     };
 
     if (jobIsActive(initialStatus)) {
-      const loadJob = () => fetchJson(jobUrl).then(renderJob).catch(() => {
-        /* Session timeout or transient error: keep the last rendered state. */
+      startPoller({
+        url: jobUrl,
+        interval: 2000,
+        onData: renderJob,
+        done: (job) => !job || !jobIsActive(job.status),
+        onError: () => {
+          /* Session timeout or transient error: keep the last rendered state. */
+        },
       });
-      window.setInterval(loadJob, 2000);
-      loadJob();
     }
   }
 
@@ -590,11 +647,16 @@
       });
     };
 
-    const loadJobs = () => fetchJson(jobsUrl).then(renderRows).catch(() => {
-      /* Keep the table as rendered; the next poll retries. */
+    startPoller({
+      url: jobsUrl,
+      interval: 2000,
+      onData: renderRows,
+      done: (jobs) => !Array.isArray(jobs)
+        || !jobs.some((job) => jobIsActive(job.status)),
+      onError: () => {
+        /* Keep the table as rendered; the next poll retries with backoff. */
+      },
     });
-    window.setInterval(loadJobs, 2000);
-    loadJobs();
   }
 
   /* ----------------------------------------------------------------------
@@ -793,6 +855,125 @@
 
     // Keep the server-rendered state and the controls in sync on first load.
     renderPage(page, false);
+  });
+
+  /* ----------------------------------------------------------------------
+     Source form: contextual hints for the selected connector
+     ---------------------------------------------------------------------- */
+
+  const sourceForm = document.querySelector("[data-source-form]");
+  if (sourceForm) {
+    const kind = sourceForm.querySelector("[data-source-kind]");
+    const baseLabel = document.querySelector("#source-base-label");
+    const base = document.querySelector("#source-base");
+    const hint = document.querySelector("#source-kind-hint");
+    const syncKind = () => {
+      if (!kind) {
+        return;
+      }
+      const option = kind.options[kind.selectedIndex];
+      if (!option) {
+        return;
+      }
+      if (baseLabel && option.dataset.baseLabel) {
+        baseLabel.textContent = option.dataset.baseLabel;
+      }
+      if (base && option.dataset.basePlaceholder) {
+        base.setAttribute("placeholder", option.dataset.basePlaceholder);
+      }
+      if (hint && option.dataset.hint) {
+        hint.textContent = option.dataset.hint;
+      }
+    };
+    if (kind) {
+      kind.addEventListener("change", syncKind);
+      syncKind();
+    }
+
+    const configText = sourceForm.querySelector("[data-config-json]");
+    const configError = sourceForm.querySelector("[data-config-json-error]");
+    const validateConfig = () => {
+      if (!configText || !configError) {
+        return true;
+      }
+      const value = configText.value.trim();
+      if (!value) {
+        configError.hidden = true;
+        configError.textContent = "";
+        return true;
+      }
+      try {
+        const parsed = JSON.parse(value);
+        if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("expected a JSON object");
+        }
+        configError.hidden = true;
+        configError.textContent = "";
+        return true;
+      } catch (error) {
+        configError.textContent = "Advanced config must be a JSON object: "
+          + (error && error.message ? error.message : "invalid JSON");
+        configError.hidden = false;
+        const details = configText.closest("details");
+        if (details) {
+          details.open = true;
+        }
+        configText.focus();
+        configText.scrollIntoView({ block: "center" });
+        return false;
+      }
+    };
+    if (configText) {
+      configText.addEventListener("input", () => {
+        if (configError && !configError.hidden) {
+          validateConfig();
+        }
+      });
+      sourceForm.addEventListener("submit", (event) => {
+        if (!validateConfig()) {
+          event.preventDefault();
+        }
+      });
+    }
+  }
+
+  /* ----------------------------------------------------------------------
+     Advanced job launcher: show only the fields the chosen type understands
+     ---------------------------------------------------------------------- */
+
+  const jobLauncher = document.querySelector("[data-job-launcher]");
+  if (jobLauncher) {
+    const type = jobLauncher.querySelector("[data-job-type]");
+    const fields = jobLauncher.querySelectorAll("[data-job-for]");
+    const syncFields = () => {
+      const value = type ? type.value : "";
+      fields.forEach((field) => {
+        const allowed = (field.dataset.jobFor || "").split(",");
+        field.hidden = value !== "" && !allowed.includes(value);
+      });
+    };
+    if (type) {
+      type.addEventListener("change", syncFields);
+      syncFields();
+    }
+  }
+
+  /* ----------------------------------------------------------------------
+     Confirm forms flagged with data-confirm-form. A form with a
+     data-confirm-toggle only asks when that toggle is checked.
+     ---------------------------------------------------------------------- */
+
+  document.querySelectorAll("form[data-confirm-form]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      const toggle = form.querySelector("[data-confirm-toggle]");
+      if (toggle && !toggle.checked) {
+        return;
+      }
+      const message = form.dataset.confirm;
+      if (message && !window.confirm(message)) {
+        event.preventDefault();
+      }
+    });
   });
 
   /* ----------------------------------------------------------------------

@@ -36,6 +36,8 @@ public final class StatusPageRenderer {
         html.append("<main id=\"main\" class=\"site-main\">\n");
 
         appendHero(html, status, stale);
+        html.append(StatusPresentation.summary(status, stale,
+                capturedAt == null ? null : capturedAt.toString(), false, false));
         appendNextStep(html, status);
         appendReasons(html, status);
         appendCounts(html, stats, statsError);
@@ -57,7 +59,13 @@ public final class StatusPageRenderer {
                 .append(PageChrome.escape(state.toLowerCase(Locale.ROOT)))
                 .append("</h1>\n")
                 .append("<p class=\"lead\">Read-only runtime view of Derby, Lucene and the index. ")
-                .append("No actions are available here; refresh the page to re-check.</p>\n")
+                .append("The banner explains what the current state means; the technical ")
+                .append("checks stay available further down.</p>\n")
+                .append("<div class=\"page-head-actions\">\n")
+                .append("<a class=\"btn btn-primary\" href=\"/search\">Search the knowledge base</a>\n")
+                .append("<a class=\"btn\" href=\"/dashboard\">Back to dashboard</a>\n")
+                .append("<a class=\"btn btn-ghost\" href=\"/actuator/health\">Health endpoint</a>\n")
+                .append("</div>\n")
                 .append("</div>\n")
                 .append("<div class=\"hero-status\" role=\"status\">\n")
                 .append("<span class=\"hero-status-label\">Current state</span>\n")
@@ -139,18 +147,31 @@ public final class StatusPageRenderer {
 
         String indexedChunks = stats.indexedChunks() < 0
                 ? null : Long.toString(stats.indexedChunks());
+        long coverage = stats.embeddingCoverageRatio() > 0
+                ? Math.round(stats.embeddingCoverageRatio() * 100)
+                : (stats.chunks() > 0
+                        ? Math.round(100.0 * Math.min(stats.coveredChunks(), stats.chunks())
+                                / stats.chunks())
+                        : 0);
         html.append("<div class=\"metric-grid\">\n")
                 .append(PageChrome.metricCard("Documents", Long.toString(stats.documents())))
                 .append(PageChrome.metricCard("Chunks (Derby)", Long.toString(stats.chunks()),
                         "derby_rev=" + stats.derbyRev()))
                 .append(PageChrome.metricCard("Indexed chunks (Lucene)", indexedChunks,
                         "lucene_gen=" + stats.luceneGen()))
+                .append(PageChrome.metricCard("Index coverage", coverage + " %",
+                        stats.derbyRev() == 0 ? "No index generation yet"
+                                : "lucene_gen=" + stats.luceneGen()))
                 .append(PageChrome.metricCard("Sources",
                         Integer.toString(stats.sources() == null ? 0 : stats.sources().size())))
                 .append(PageChrome.metricCard("Embedded chunks",
-                        Long.toString(stats.embeddedChunks())))
+                        Long.toString(stats.coveredChunks()),
+                        "Embedded vectors: " + stats.embeddedVectors()))
                 .append(PageChrome.metricCard("Queries logged",
                         Long.toString(stats.queryCount())))
+                .append(PageChrome.metricCard("Failed documents",
+                        Long.toString(stats.failedDocuments()),
+                        stats.unresolvedSkippedItems() + " unresolved skipped items"))
                 .append(PageChrome.metricCard("Embeddings",
                         stats.embeddingAvailable() ? "Available" : "Unavailable",
                         embeddingsHint(stats)))
@@ -169,7 +190,11 @@ public final class StatusPageRenderer {
         if (details.isEmpty()) {
             html.append("<p class=\"empty-state\">No runtime details reported.</p>\n");
         } else {
-            html.append("<dl class=\"facts\">\n");
+            html.append("<details class=\"details-panel\">\n")
+                    .append("<summary>Show raw runtime checks <span class=\"summary-hint\">(")
+                    .append(details.size()).append(" values)</span></summary>\n")
+                    .append("<div class=\"details-body\">\n")
+                    .append("<dl class=\"facts\">\n");
             details.entrySet().stream()
                     .sorted(Map.Entry.comparingByKey())
                     .forEach(entry -> html.append("<dt>").append(PageChrome.escape(entry.getKey()))
@@ -177,7 +202,7 @@ public final class StatusPageRenderer {
                             .append(PageChrome.escape(entry.getValue() == null
                                     ? "-" : String.valueOf(entry.getValue())))
                             .append("</dd>\n"));
-            html.append("</dl>\n");
+            html.append("</dl>\n</div>\n</details>\n");
         }
         html.append("</section>\n");
     }
@@ -196,6 +221,11 @@ public final class StatusPageRenderer {
                 .append("<a class=\"link-card\" href=\"/search\">")
                 .append("<span class=\"link-card-title\">Search</span>")
                 .append("<span class=\"link-card-desc\">Query the knowledge base and open cited documents.</span>")
+                .append("</a>\n")
+                .append("<a class=\"link-card\" href=\"/documents\">")
+                .append("<span class=\"link-card-title\">Documents</span>")
+                .append("<span class=\"link-card-desc\">Browse the corpus by source, product ")
+                .append("and language.</span>")
                 .append("</a>\n")
                 .append("<a class=\"link-card\" href=\"/actuator/health\">")
                 .append("<span class=\"link-card-title\">Health endpoint</span>")

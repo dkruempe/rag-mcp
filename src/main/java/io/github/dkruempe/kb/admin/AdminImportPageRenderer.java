@@ -17,12 +17,12 @@ final class AdminImportPageRenderer {
         StringBuilder html = new StringBuilder(16384);
         html.append(AdminPageChrome.head("kb admin import"));
         html.append(AdminPageChrome.header("import", user, csrf));
-        html.append("<section class=\"hero hero-dashboard\">\n<div class=\"hero-copy\">\n")
-                .append("<p class=\"eyebrow\">Admin</p><h1>Import backup</h1>")
-                .append("<p class=\"lead\">Upload a portable backup bundle from development. ")
-                .append("The live database is never swapped in this process; the container ")
-                .append("entrypoint applies the bundle before the next JVM start and then ")
-                .append("rebuilds Lucene.</p>\n</div></section>\n");
+        html.append("<section class=\"page-head\">\n<div class=\"page-head-copy\">\n")
+                .append("<p class=\"eyebrow\">Admin · Data</p><h1>Import backup</h1>\n")
+                .append("<p class=\"lead\">Upload a portable backup bundle. The live database ")
+                .append("is never swapped inside this process: the container entrypoint applies ")
+                .append("a pending bundle before the next JVM start and then rebuilds Lucene.")
+                .append("</p>\n</div>\n</section>\n");
 
         if (message != null && !message.isBlank()) {
             callout(html, "callout-info", message);
@@ -40,6 +40,20 @@ final class AdminImportPageRenderer {
                     + ". The backup import supports Derby only. Set KB_DB_URL to a Derby URL "
                     + "and restart before uploading a bundle.");
         }
+
+        html.append("<section class=\"card\" aria-labelledby=\"import-steps-title\">")
+                .append("<div class=\"card-header\"><div><h2 id=\"import-steps-title\">")
+                .append("How an import works</h2><p class=\"card-subtitle\">Three separate ")
+                .append("steps keep the live database safe.</p></div></div>\n")
+                .append("<ol class=\"hint-list\">\n")
+                .append("<li><strong>Upload and validate:</strong> checks the manifest and ")
+                .append("stores the bundle. Derby and Lucene are untouched.</li>\n")
+                .append("<li><strong>Apply on next restart:</strong> marks the bundle pending; ")
+                .append("the entrypoint swaps it before serve starts and keeps a pre-import copy.")
+                .append("</li>\n")
+                .append("<li><strong>Rebuild:</strong> the entrypoint rebuilds Lucene after a ")
+                .append("successful swap; verify counts with <code>doctor</code>.</li>\n")
+                .append("</ol></section>\n");
 
         html.append("<section class=\"card\"><div class=\"card-header\"><div>")
                 .append("<h2>Upload bundle</h2><p class=\"card-subtitle\">")

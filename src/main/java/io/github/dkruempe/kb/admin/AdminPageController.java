@@ -2,11 +2,10 @@ package io.github.dkruempe.kb.admin;
 
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.config.RuntimeStatus;
-import io.github.dkruempe.kb.config.RuntimeStatusService;
 import io.github.dkruempe.kb.domain.SourceSummary;
-import io.github.dkruempe.kb.search.StatsService;
 import io.github.dkruempe.kb.search.StatsService.KbStats;
 import io.github.dkruempe.kb.store.SourceRepository;
+import io.github.dkruempe.kb.web.StatusSnapshotService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -29,32 +28,32 @@ public class AdminPageController {
 
     private final AdminJobService jobs;
     private final SourceRepository sources;
-    private final RuntimeStatusService runtimeStatus;
-    private final StatsService stats;
+    private final StatusSnapshotService snapshots;
     private final KbProperties properties;
 
     public AdminPageController(AdminJobService jobs, SourceRepository sources,
-            RuntimeStatusService runtimeStatus, StatsService stats, KbProperties properties) {
+            StatusSnapshotService snapshots, KbProperties properties) {
         this.jobs = jobs;
         this.sources = sources;
-        this.runtimeStatus = runtimeStatus;
-        this.stats = stats;
+        this.snapshots = snapshots;
         this.properties = properties;
     }
 
     @GetMapping(value = "/admin", produces = "text/html;charset=UTF-8")
     @ResponseBody
     public String overview(Authentication authentication, CsrfToken csrfToken) {
-        RuntimeStatus status = runtimeStatus.status();
-        KbStats snapshot = null;
-        try {
-            snapshot = stats.stats();
-        } catch (RuntimeException ignored) {
-            // The page still renders with status and jobs.
-        }
-        List<SourceSummary> sourceList = sources.findAllSummaries();
-        return AdminPageRenderer.overview(status, snapshot, jobs.recent(), sourceList,
-                user(authentication), csrfToken.getToken());
+        // Reuse the cached status/stats snapshot instead of repeating the same
+        // Derby and Lucene probes that /dashboard and /status already made.
+        StatusSnapshotService.Snapshot snapshot = snapshots.snapshot();
+        RuntimeStatus status = snapshot.status();
+        KbStats stats = snapshot.stats();
+        List<SourceSummary> sourceList = stats != null && stats.sources() != null
+                && !stats.sources().isEmpty()
+                        ? stats.sources()
+                        : sources.findAllSummaries();
+        return AdminPageRenderer.overview(status, stats, jobs.recent(), sourceList,
+                user(authentication), csrfToken.getToken(), snapshot.capturedAt(),
+                snapshot.stale());
     }
 
     @GetMapping(value = "/admin/jobs", produces = "text/html;charset=UTF-8")

@@ -307,6 +307,11 @@ class DocumentPageControllerTest {
         assertThat(html).contains("&larr; Previous section");
         assertThat(html).contains("Next section &rarr;");
         assertThat(html).contains("<nav class=\"doc-footer-nav\" aria-label=\"Document navigation\">");
+        assertThat(html).contains("<nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\">");
+        assertThat(html).contains("<span class=\"breadcrumb-current\">Document 1</span>");
+        assertThat(html).contains("doc-summary-label\">Sections</span>");
+        assertThat(html).contains("doc-summary-label\">Chunks</span>");
+        assertThat(html).contains("class=\"section-top\" href=\"#main\"");
     }
 
     @Test

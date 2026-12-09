@@ -97,6 +97,15 @@ class StaticAssetsTest {
         assertThat(css).contains("font-size: 16px");
         assertThat(css).contains("-webkit-overflow-scrolling: touch");
         assertThat(css).contains("@media (display-mode: standalone)");
+        assertThat(css).contains(".status-banner");
+        assertThat(css).contains(".status-facts");
+        assertThat(css).contains(".details-panel");
+        assertThat(css).contains(".admin-shell");
+        assertThat(css).contains(".admin-nav-link");
+        assertThat(css).contains(".wizard-step");
+        assertThat(css).contains(".filter-chip");
+        assertThat(css).contains(".answerability");
+        assertThat(css).contains("[hidden]");
     }
 
     @Test
@@ -190,6 +199,12 @@ class StaticAssetsTest {
         assertThat(js).contains("data-pdf-zoom");
         assertThat(js).contains("--pdf-zoom");
         assertThat(js).contains("history.replaceState");
+        assertThat(js).contains("startPoller");
+        assertThat(js).contains("visibilitychange");
+        assertThat(js).contains("data-source-kind");
+        assertThat(js).contains("data-confirm-form");
+        assertThat(js).contains("data-job-launcher");
+        assertThat(js).contains("data-config-json");
         assertThat(js).doesNotContain("onclick=");
     }
 

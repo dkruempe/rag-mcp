@@ -83,6 +83,7 @@ public final class SearchPageRenderer {
                 appendStart(html);
             }
         } else {
+            appendAnswerability(html, result);
             appendTransparency(html, result);
             if (result.hits().isEmpty()) {
                 appendZeroHits(html, q);
@@ -104,17 +105,22 @@ public final class SearchPageRenderer {
                 .append("<div class=\"hero-copy\">\n")
                 .append("<p class=\"eyebrow\">Search</p>\n")
                 .append("<h1 id=\"search-title\">Search the knowledge base</h1>\n")
-                .append("<p class=\"lead\">Find cited passages across every indexed document, ")
-                .append("with the same ranking and filters as the <code>kb_search</code> tool.</p>\n")
+                .append("<p class=\"lead\">Find cited passages across every indexed document. ")
+                .append("Start with a normal question; filters are optional and the technical ")
+                .append("ranking details stay one click away.</p>\n")
                 .append("</div>\n")
                 .append("<form class=\"search-form\" method=\"get\" action=\"/search\" role=\"search\">\n")
                 .append("<div class=\"search-bar\">\n")
                 .append("<label class=\"visually-hidden\" for=\"search-q\">Query</label>\n")
                 .append("<input id=\"search-q\" class=\"search-input\" type=\"search\" name=\"q\" value=\"")
                 .append(PageChrome.escape(query))
-                .append("\" placeholder=\"Search titles, headings and passage text\" required>\n")
+                .append("\" placeholder=\"e.g. How do I start a DB2 subsystem?\" ")
+                .append("aria-describedby=\"search-help\" required>\n")
                 .append("<button class=\"btn btn-primary search-submit\" type=\"submit\">Search</button>\n")
                 .append("</div>\n")
+                .append("<p id=\"search-help\" class=\"mode-hint\">Use plain English. The glossary ")
+                .append("still expands common German terms, but English queries rank better.")
+                .append("</p>\n")
                 .append("<div class=\"filter-toolbar\" role=\"group\" aria-label=\"Search filters\">\n");
 
         filterSelect(html, "product", "Product", "Any product", options.products(), product);
@@ -123,8 +129,8 @@ public final class SearchPageRenderer {
                 licenseTag);
 
         html.append("<label class=\"field field-compact\" for=\"filter-mode\">Mode\n")
-                .append("<select id=\"filter-mode\" name=\"mode\">\n");
-        modeOption(html, "hybrid", "Hybrid", mode);
+                .append("<select id=\"filter-mode\" name=\"mode\" aria-describedby=\"mode-hint\">\n");
+        modeOption(html, "hybrid", "Hybrid (recommended)", mode);
         modeOption(html, "keyword", "Keyword", mode);
         modeOption(html, "vector", "Vector", mode);
         modeOption(html, "deep", "Deep", mode);
@@ -132,10 +138,111 @@ public final class SearchPageRenderer {
                 .append("<label class=\"field field-compact\" for=\"filter-top-k\">Results\n")
                 .append("<input id=\"filter-top-k\" type=\"number\" name=\"top_k\" min=\"1\" max=\"20\" value=\"")
                 .append(topK).append("\">\n</label>\n")
-                .append("<a class=\"filter-reset\" href=\"/search\">Reset filters</a>\n")
+                .append("<div class=\"filter-toolbar-actions\">\n")
+                .append("<button class=\"btn btn-sm\" type=\"submit\">Apply filters</button>\n")
+                .append("<a class=\"filter-reset\" href=\"").append(resetHref(query))
+                .append("\">Reset filters</a>\n")
                 .append("</div>\n")
+                .append("</div>\n")
+                .append("<p id=\"mode-hint\" class=\"mode-hint\">")
+                .append(PageChrome.escape(modeHint(mode))).append("</p>\n")
+                .append(filterChips(query, mode, product, lang, licenseTag))
                 .append("</form>\n")
                 .append("</section>\n");
+    }
+
+    /** Reset keeps the query so a filter change never loses the user's input. */
+    private static String resetHref(String query) {
+        return query == null || query.isBlank() ? "/search" : "/search?q=" + encode(query);
+    }
+
+    private static String modeHint(String mode) {
+        return switch (mode == null ? "" : mode.toLowerCase(Locale.ROOT)) {
+            case "keyword" -> "Keyword runs BM25 only and works even when the embedding model "
+                    + "is unavailable.";
+            case "vector" -> "Vector search compares embeddings. It needs the embedding model "
+                    + "and may miss exact identifiers.";
+            case "deep" -> "Deep starts from hybrid and adds the passage rerank cascade; it is "
+                    + "slower and aimed at precision.";
+            default -> "Hybrid combines BM25 and vector search, fuses the ranks and reranks "
+                    + "headings. It is the best default.";
+        };
+    }
+
+    /**
+     * Removable summary of the active non-default filters. Each chip keeps the
+     * query and every other filter, so narrowing and broadening never resets the
+     * whole form.
+     */
+    private static String filterChips(String query, String mode, String product, String lang,
+            String licenseTag) {
+        List<String> chips = new ArrayList<>();
+        if (product != null && !product.isBlank()) {
+            chips.add(chip("Product: " + product,
+                    searchHref(query, mode, null, lang, licenseTag)));
+        }
+        if (lang != null && !lang.isBlank()) {
+            chips.add(chip("Language: " + lang,
+                    searchHref(query, mode, product, null, licenseTag)));
+        }
+        if (licenseTag != null && !licenseTag.isBlank()) {
+            chips.add(chip("License: " + licenseTag,
+                    searchHref(query, mode, product, lang, null)));
+        }
+        if (mode != null && !mode.isBlank() && !"hybrid".equalsIgnoreCase(mode)) {
+            chips.add(chip("Mode: " + mode,
+                    searchHref(query, "hybrid", product, lang, licenseTag)));
+        }
+        if (chips.isEmpty()) {
+            return "";
+        }
+        StringBuilder html = new StringBuilder(512);
+        html.append("<div class=\"filter-chip-row\" aria-label=\"Active filters\">\n")
+                .append("<span class=\"mode-hint\">Active:</span>\n");
+        for (String chip : chips) {
+            html.append(chip);
+        }
+        html.append("<a class=\"filter-chip\" href=\"").append(resetHref(query))
+                .append("\">Clear all <span class=\"filter-chip-remove\" aria-hidden=\"true\">")
+                .append("&times;</span><span class=\"visually-hidden\"> filters</span></a>\n")
+                .append("</div>\n");
+        return html.toString();
+    }
+
+    private static String chip(String label, String href) {
+        return "<a class=\"filter-chip\" href=\"" + href + "\">" + PageChrome.escape(label)
+                + " <span class=\"filter-chip-remove\" aria-hidden=\"true\">&times;</span></a>\n";
+    }
+
+    private static String searchHref(String query, String mode, String product, String lang,
+            String licenseTag) {
+        StringBuilder href = new StringBuilder("/search");
+        String separator = "?";
+        if (query != null && !query.isBlank()) {
+            href.append(separator).append("q=").append(encode(query));
+            separator = "&amp;";
+        }
+        if (product != null && !product.isBlank()) {
+            href.append(separator).append("product=").append(encode(product));
+            separator = "&amp;";
+        }
+        if (lang != null && !lang.isBlank()) {
+            href.append(separator).append("lang=").append(encode(lang));
+            separator = "&amp;";
+        }
+        if (licenseTag != null && !licenseTag.isBlank()) {
+            href.append(separator).append("license_tag=").append(encode(licenseTag));
+            separator = "&amp;";
+        }
+        if (mode != null && !mode.isBlank()) {
+            href.append(separator).append("mode=").append(encode(mode));
+        }
+        return href.toString();
+    }
+
+    private static String encode(String value) {
+        return java.net.URLEncoder.encode(value == null ? "" : value,
+                java.nio.charset.StandardCharsets.UTF_8);
     }
 
     /**
@@ -198,6 +305,9 @@ public final class SearchPageRenderer {
                 .append("<li>Copy a citation such as <code>[12:L40-L52]</code> to quote a hit ")
                 .append("outside this page.</li>\n")
                 .append("</ul>\n")
+                .append("<p class=\"metric-hint\">Looking for a manual rather than a passage? ")
+                .append("<a href=\"/documents\">Browse all documents</a> by source, product ")
+                .append("and language.</p>\n")
                 .append("</section>\n");
     }
 
@@ -214,6 +324,45 @@ public final class SearchPageRenderer {
                 .append("</div>\n</section>\n");
     }
 
+    private static void appendAnswerability(StringBuilder html, SearchResult result) {
+        boolean answerable = result.answerable();
+        String reason = result.answerabilityReason();
+        String verdict = answerable
+                ? "The knowledge base can answer this"
+                : "No reliable answer found in the knowledge base";
+        String explanation = answerable
+                ? "The returned passages support an answer. Open a hit to verify the exact "
+                        + "lines before quoting it."
+                : "The index was searched, but the evidence did not support a confident "
+                        + "answer. Try broader wording, another product, or keyword mode.";
+        html.append("<section class=\"answerability ")
+                .append(answerable ? "answerability-yes" : "answerability-no")
+                .append("\" role=\"status\" aria-labelledby=\"answerability-title\">\n")
+                .append("<span class=\"answerability-icon\" aria-hidden=\"true\">")
+                .append(answerable ? "&#10003;" : "?")
+                .append("</span>\n<div class=\"answerability-body\">\n")
+                .append("<p class=\"eyebrow\">Answerability</p>\n")
+                .append("<h2 id=\"answerability-title\">").append(PageChrome.escape(verdict))
+                .append("</h2>\n")
+                .append("<p>").append(PageChrome.escape(explanation)).append("</p>\n")
+                .append("<p class=\"answerability-meta\">");
+        if (Double.isFinite(result.confidence())) {
+            html.append("Confidence ")
+                    .append(String.format(Locale.ROOT, "%.0f %%", result.confidence() * 100.0));
+        } else {
+            html.append("Confidence not reported");
+        }
+        if (reason != null && !reason.isBlank() && !"unspecified".equalsIgnoreCase(reason)) {
+            html.append(" &middot; ").append(PageChrome.escape(reason));
+        }
+        if (result.answerabilityMethod() != null && !result.answerabilityMethod().isBlank()) {
+            html.append(" &middot; method <code>")
+                    .append(PageChrome.escape(result.answerabilityMethod())).append("</code>");
+        }
+        html.append(" &middot; candidates ").append(result.candidateMatches())
+                .append("</p>\n</div>\n</section>\n");
+    }
+
     private static void appendTransparency(StringBuilder html, SearchResult result) {
         String retrieval = result.timings() == null ? "n/a" : result.timings().totalMs() + " ms";
         html.append("<section class=\"card query-card\" aria-labelledby=\"query-title\">\n")
@@ -224,6 +373,10 @@ public final class SearchPageRenderer {
                 .append("<span class=\"badge badge-info\">")
                 .append(PageChrome.escape(result.mode())).append(" mode</span>\n")
                 .append("</div>\n")
+                .append("<details class=\"details-panel query-details\">\n")
+                .append("<summary>Show retrieval details <span class=\"summary-hint\">")
+                .append(PageChrome.escape(retrieval)).append("</span></summary>\n")
+                .append("<div class=\"details-body\">\n")
                 .append("<dl class=\"query-grid\">\n");
         queryFact(html, "Original query", result.query(), true, true);
         queryFact(html, "Expanded query", result.expandedQuery(), true, true);
@@ -231,10 +384,11 @@ public final class SearchPageRenderer {
         queryFact(html, "Passage rerank",
                 result.passageReranked() ? "reordered" : "not reordered", false, false);
         queryFact(html, "Total matches", Long.toString(result.totalMatches()), false, false);
+        queryFact(html, "Candidate matches", Long.toString(result.candidateMatches()), false, false);
         queryFact(html, "Returned", Integer.toString(result.returned()), false, false);
         queryFact(html, "Truncated", result.truncated() ? "yes" : "no", false, false);
         queryFact(html, "Retrieval time", retrieval, false, false);
-        html.append("</dl>\n");
+        html.append("</dl>\n</div>\n</details>\n");
         if (result.truncated()) {
             html.append("<p class=\"empty-state empty-state-warning\">More matches exist than ")
                     .append("were returned. Raise <code>top_k</code> or narrow the query to see ")
@@ -436,15 +590,31 @@ public final class SearchPageRenderer {
                 .append(ranked.rank()).append("</span>\n")
                 .append("<div class=\"hit-heading\">\n")
                 .append("<p class=\"heading\">").append(PageChrome.escape(heading)).append("</p>\n")
-                .append("<p class=\"meta\">score ")
-                .append(String.format(Locale.ROOT, "%.2f", hit.score()))
-                .append(" &middot; lines ").append(hit.lineStart()).append("-")
+                .append("<p class=\"meta\">lines ").append(hit.lineStart()).append("-")
                 .append(hit.lineEnd());
         if (hit.hasPages()) {
             html.append(" &middot; S. ").append(PageChrome.escape(hit.pageRange()));
         }
         html.append("</p>\n")
                 .append("</div>\n</div>\n");
+        html.append("<details class=\"details-panel hit-technical\">\n")
+                .append("<summary>Ranking details</summary>\n<div class=\"details-body\">\n")
+                .append("<p class=\"meta\">score ")
+                .append(String.format(Locale.ROOT, "%.2f", hit.score()));
+        if (hit.keywordRank() != null) {
+            html.append(" &middot; keyword rank ").append(hit.keywordRank());
+        }
+        if (hit.vectorRank() != null) {
+            html.append(" &middot; vector rank ").append(hit.vectorRank());
+        }
+        if (Math.abs(hit.scoreBoost() - 1.0) > 0.0001) {
+            html.append(" &middot; boost ")
+                    .append(String.format(Locale.ROOT, "%.2f", hit.scoreBoost()));
+        }
+        if (hit.chunkKind() != null && !hit.chunkKind().isBlank()) {
+            html.append(" &middot; kind ").append(PageChrome.escape(hit.chunkKind()));
+        }
+        html.append("</p>\n</div>\n</details>\n");
         List<DocumentAsset> ownedDiagrams = new ArrayList<>();
         for (DocumentAsset diagram : docDiagrams) {
             Long owner = diagramOwners.get(ranked.hit().docId() + "|" + diagram.logicalPath());
