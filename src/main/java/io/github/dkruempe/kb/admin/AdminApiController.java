@@ -216,7 +216,14 @@ public class AdminApiController {
                 properties.getAdmin().isEnabled(),
                 mcp == null ? "/mcp" : mcp.getPath(),
                 mcp == null ? "streamable-http" : mcp.getTransport(),
-                BuildInfo.version());
+                BuildInfo.version(),
+                properties.getRerank().isEnabled(),
+                properties.getRerank().getProducts(),
+                properties.getSearch().getRrfBm25Weight(),
+                properties.getSearch().getRrfVectorWeight(),
+                properties.getSearch().getTableBoost(),
+                properties.getSearch().getTableBoostProducts(),
+                properties.getSearch().isTableBranchEnabled());
     }
 
     @GetMapping("/backups")
@@ -262,7 +269,7 @@ public class AdminApiController {
 
     @GetMapping("/evals")
     public EvalView evals() throws IOException {
-        return new EvalView(evals.files(), evals.runs());
+        return new EvalView(evals.files(), evals.runs(), evals.productCoverage());
     }
 
     @GetMapping("/evals/sets")
@@ -348,7 +355,10 @@ public class AdminApiController {
     }
 
     public record SettingsView(String dbUrl, String indexPath, String embeddingModel,
-            boolean adminEnabled, String mcpPath, String mcpTransport, String version) {
+            boolean adminEnabled, String mcpPath, String mcpTransport, String version,
+            boolean rerankEnabled, List<String> rerankProducts,
+            double rrfBm25Weight, double rrfVectorWeight,
+            double tableBoost, List<String> tableBoostProducts, boolean tableBranchEnabled) {
     }
 
     public record ImportView(List<AdminImportService.Bundle> bundles,
@@ -357,7 +367,8 @@ public class AdminApiController {
     }
 
     public record EvalView(List<AdminEvalService.EvalFile> files,
-            List<AdminEvalService.EvalRun> runs) {
+            List<AdminEvalService.EvalRun> runs,
+            List<AdminEvalService.ProductCoverage> products) {
     }
 
     public record EvalStartRequest(String file, String mode, int topK, boolean diagnostics) {

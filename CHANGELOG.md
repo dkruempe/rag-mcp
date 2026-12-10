@@ -48,6 +48,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Evaluation Lab: eval questions are grouped by product with active-document counts and a
+  visible gap when a product has no question; the launcher uses a real dropdown and links
+  to the read-only ranking settings. The packaged jar discovers all `eval/*.yaml`
+  resources instead of five hardcoded names.
+- Source configuration replaces the raw JSON textarea with kind-specific fields (globs,
+  crawl depth, pagination, Confluence, git) and keeps the raw JSON as an editable fallback.
+- Search hits link back to the original source: PDF hits open the page viewer at the parsed
+  page, AsciiDoc hits open the source viewer at the parsed line.
 - Confluence page size is clamped to 100 (Cloud limit) and the metadata sweep expands
   only `version`. A pagination run that exceeds the safety bound now fails instead of
   publishing a truncated ID sweep that would delete live documents.

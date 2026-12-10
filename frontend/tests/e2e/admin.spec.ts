@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const PHRASE = "orion-vector-42";
+const ADOC_PHRASE = "orion-adoc-77";
 
 let fixtureDir = "";
 
@@ -13,6 +14,11 @@ test.beforeAll(() => {
   writeFileSync(
     join(fixtureDir, "guide.md"),
     `# E2E Guide\n\n## Quick start\n\nThe unique phrase is "${PHRASE}". It proves that the React reader receives the ingested Markdown source.\n`,
+    "utf8",
+  );
+  writeFileSync(
+    join(fixtureDir, "guide.adoc"),
+    `= E2E AsciiDoc Guide\n\n== Source lines\n\nThe unique phrase is "${ADOC_PHRASE}".\n`,
     "utf8",
   );
 });
@@ -94,6 +100,13 @@ test("admin can create a source, ingest it, search and read the document", async
   await page.goto(`/search?q=${PHRASE}&mode=keyword`);
   await expect(page.getByRole("heading", { name: "Search the knowledge base" })).toBeVisible();
   await expect(page.getByText(PHRASE).first()).toBeVisible();
+
+  await page.goto(`/search?q=${ADOC_PHRASE}&mode=keyword`);
+  const original = page.getByRole("link", { name: /Open source at line/ }).first();
+  await expect(original).toBeVisible();
+  await expect(original).toHaveAttribute("href", /\/document\/\d+\/source\?line=\d+/);
+
+  await page.goto(`/search?q=${PHRASE}&mode=keyword`);
   await page.getByRole("link", { name: "Open document" }).first().click();
   await expect(page.getByRole("heading", { name: "E2E Guide", exact: true })).toBeVisible();
   await expect(page.getByText(PHRASE).first()).toBeVisible();
@@ -327,4 +340,44 @@ test("admin actions still work without crypto.randomUUID (plain HTTP)", async ({
   await page.getByRole("button", { name: "Start job" }).click();
   await expect(page).toHaveURL(/\/admin\/jobs\//);
   await expect(page.getByText("EVAL started.")).toBeVisible();
+});
+
+test("eval lab groups coverage by product and can select a set", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/evals");
+  const row = page.getByRole("row", { name: /^spring-boot/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("NO EVAL SET")).toHaveCount(0);
+  await row.getByRole("button", { name: "Use in launcher" }).click();
+  await expect(page.getByRole("combobox", { name: "Eval set" })).toHaveValue(/questions/);
+});
+
+test("source advanced options edit structured fields and keep unknown keys", async ({ page }) => {
+  await login(page);
+  const name = `advanced-source-${Date.now()}`;
+  await page.goto("/admin/sources/new");
+  await page.getByLabel("Kind").selectOption("DOC_DIR");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Base URI / path").fill(fixtureDir);
+  await page.getByLabel("License tag").fill("TEST");
+  await page.getByLabel("Include glob").fill("*.md");
+  await page.getByLabel("Exclude glob").fill("draft-*");
+  await page.getByRole("button", { name: "Save source" }).click();
+  await expect(page.getByRole("heading", { name: `Edit ${name}` })).toBeVisible();
+  await expect(page.getByLabel("Include glob")).toHaveValue("*.md");
+  await expect(page.getByLabel("Exclude glob")).toHaveValue("draft-*");
+
+  await page.getByText("Raw JSON configuration").click();
+  const raw = page.getByLabel("Configuration JSON");
+  await raw.fill(
+    JSON.stringify(
+      { product: "e2e", lang: "en", recursive: true, includeGlob: "*.md", customKey: "keep" },
+      null,
+      2,
+    ),
+  );
+  await page.getByRole("button", { name: "Save source" }).click();
+  await expect(page.getByRole("heading", { name: `Edit ${name}` })).toBeVisible();
+  await page.getByText("Raw JSON configuration").click();
+  await expect(page.getByLabel("Configuration JSON")).toHaveValue(/customKey/);
 });

@@ -100,8 +100,8 @@ tokens in `frontend/src/styles/tokens.css`.
 | `GET/POST` | `/api/admin/documents...` | document list and status |
 | `GET/POST` | `/api/admin/backups...` | list, create, verify |
 | `GET/POST` | `/api/admin/import...` | upload, list, pending, delete |
-| `GET/POST` | `/api/admin/evals...` | files, runs, start, report JSON/text, create/delete eval sets |
-| `GET` | `/api/admin/settings` | read-only runtime settings |
+| `GET/POST` | `/api/admin/evals...` | files (with `runnable`), runs, per-product coverage, start, report JSON/text, create/delete eval sets |
+| `GET` | `/api/admin/settings` | read-only runtime and ranking settings |
 
 All errors use `{ "error": "...", "message": "..." }`; server stack traces are never sent
 to the browser.
@@ -165,12 +165,15 @@ The Playwright suite covers:
 - an evaluation run with report JSON, and the eval-set editor (create, add question, save,
   delete);
 - the live dashboard quality card fed by the progress stream;
+- the per-product coverage table and selecting a set for the launcher;
+- structured source options that survive a save and keep unknown JSON keys;
+- the "Open source at line" link on a search hit;
 - admin actions with `crypto.randomUUID` removed, reproducing a plain-HTTP LAN
   deployment where that secure-context API is unavailable;
 - starting an evaluation from the form, including the default `questions.yaml` selection;
 - WCAG 2.2 AA axe checks in real Chromium.
 
-The suite has 17 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
+The suite has 19 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
 isolated `KB_HOME` and never touches `./data`.
 
 Use Playwright MCP for exploratory checks: navigate, read console/network, take screenshots
@@ -238,8 +241,15 @@ not blocked by stats or job queries.
 
 - Eval sets under `KB_HOME/eval` can be created, edited, renamed and deleted in the lab. The
   structured editor covers the common question fields; unknown keys stay available in the
-  raw YAML section. Bundled sets are copied back from the jar on the next run. The run
-  launcher only offers files with a top-level `questions:` list; probe sets such as
+  raw YAML section. Bundled sets are copied back from the jar on the next run. The packaged
+  jar discovers every `eval/*.yaml` resource, not only a hardcoded five, so the lab lists
+  the docker, gradle, junit, kubernetes, maven, postgresql, typescript, clean-code and
+  home-assistant sets as well.
+- The lab groups eval questions by product (including `db2` → both platforms and an
+  `unscoped` row), shows the number of active documents per product, and marks products
+  without any question as `NO EVAL SET`. The launcher is a real `select`, not a text input
+  with a datalist, and "Use in launcher" selects a row's first set.
+- The run launcher only offers files with a top-level `questions:` list; probe sets such as
   `answerability-negatives.yaml` (`probes:`) stay visible as files but cannot be started as
   a normal eval run.
 - The `stale` flag means the **statistics snapshot** is older than 30 s, not that Derby or
@@ -247,6 +257,9 @@ not blocked by stats or job queries.
 - **Quality gates** are shown in the report for orientation. Release enforcement stays in
   `scripts/eval-gate.sh` (baseline comparison, corpus fingerprint, exit codes); the UI does
   not duplicate that policy.
+- **Ranking settings** are read-only. RRF weights, table boost, rerank products and the
+  table branch come from `application.yml`/environment and a restart; there is no per-document
+  override. The Evaluation Lab links to Admin → Settings where the active values are shown.
 - **Retrieval-profile experiments** are not a backend feature; the lab compares existing
   evaluation reports, it does not invent a second evaluation engine.
 - **PDF extraction quality** (table-section, term and target rates) is shown in the report
@@ -258,6 +271,10 @@ not blocked by stats or job queries.
   the environment that created this document.
 - Login-stage timing was measured for the local E2E instance; it was not profiled on low-end
   hardware.
+- Source JSON is edited through a structured, kind-specific form (globs, depth, pagination,
+  Confluence options, git ref, ...) with the raw JSON left as a fallback for unknown keys.
+- Search results link back to the original: PDF hits open the page viewer at `pageFrom`,
+  AsciiDoc hits open the source viewer at `sourceLineStart`.
 - Visual regression snapshots are not enabled; screenshots are artifacts, not assertions.
 - The UI must not depend on secure-context-only browser APIs. `crypto.randomUUID` is
   undefined over plain HTTP on a LAN address; toast ids therefore use a local counter.

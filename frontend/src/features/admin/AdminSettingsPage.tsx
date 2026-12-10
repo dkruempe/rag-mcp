@@ -31,9 +31,35 @@ export function AdminSettingsPage() {
           { label: "MCP transport", value: settings.data.mcpTransport },
         ]}
       />
+      <KeyValueList
+        title="Ranking"
+        items={[
+          { label: "Cross-encoder rerank", value: settings.data.rerankEnabled ? "enabled" : "off" },
+          {
+            label: "Rerank products",
+            value: settings.data.rerankProducts.length
+              ? settings.data.rerankProducts.join(", ")
+              : "none",
+          },
+          { label: "RRF BM25 weight", value: String(settings.data.rrfBm25Weight) },
+          { label: "RRF vector weight", value: String(settings.data.rrfVectorWeight) },
+          { label: "Table boost", value: String(settings.data.tableBoost) },
+          {
+            label: "Table boost products",
+            value: settings.data.tableBoostProducts.length
+              ? settings.data.tableBoostProducts.join(", ")
+              : "all",
+          },
+          {
+            label: "Table branch",
+            value: settings.data.tableBranchEnabled ? "enabled" : "off",
+          },
+        ]}
+      />
       <Callout tone="info" title="Change configuration outside the UI">
-        Database, index, embedding, admin and MCP settings come from environment variables and a
-        restart. This page never accepts secrets.
+        Database, index, embedding, admin, MCP and ranking settings come from environment variables
+        or <code>application.yml</code> and a restart. This page never accepts secrets. Ranking is
+        global or product-scoped; there is no per-document override.
       </Callout>
     </div>
   );

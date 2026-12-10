@@ -291,6 +291,26 @@ export function SearchPage() {
                         Open cited passage
                       </Link>
                       <CopyButton text={citation(hit)} />
+                      {hit.pageFrom != null && (
+                        <a
+                          className="button ghost"
+                          href={`/document/${docId}/pdf/view?page=${hit.pageFrom}`}
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          Open PDF page {hit.pageFrom}
+                        </a>
+                      )}
+                      {hit.sourceLineStart != null && (
+                        <a
+                          className="button ghost"
+                          href={`/document/${docId}/source?line=${hit.sourceLineStart}#L${hit.sourceLineStart}`}
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          Open source at line {hit.sourceLineStart}
+                        </a>
+                      )}
                     </div>
                   </article>
                 ))}

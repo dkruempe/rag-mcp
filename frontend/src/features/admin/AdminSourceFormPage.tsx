@@ -6,7 +6,8 @@ import type { SourceView } from "../../types/api";
 import { useApi } from "../../hooks/useApi";
 import { clearApiCache } from "../../api/client";
 import { Button, Card, ErrorState, LoadingState, useToast } from "../../components/ui";
-import { CheckboxField, SelectField, TextAreaField } from "../../components/forms/Controls";
+import { CheckboxField, SelectField } from "../../components/forms/Controls";
+import { SourceAdvancedConfig } from "./SourceAdvancedConfig";
 import { PageHeader } from "../../components/layout/PageHeader";
 
 const KINDS = [
@@ -212,12 +213,11 @@ function SourceEditor({ view, isNew }: { view: SourceView; isNew: boolean }) {
             <CheckboxField label="Recursive" checked={recursive} onChange={setRecursive} />
             <CheckboxField label="Enabled" checked={enabled} onChange={setEnabled} />
           </div>
-          <TextAreaField
-            label="Advanced configuration (JSON)"
-            hint="Unknown keys are preserved by the backend. product, version, lang and recursive are merged from the fields above."
+          <SourceAdvancedConfig
+            kind={kind}
             value={configJson}
-            onChange={(event) => setConfigJson(event.target.value)}
-            rows={12}
+            defaults={view.config}
+            onChange={setConfigJson}
           />
           {error && (
             <p className="field-error" role="alert">

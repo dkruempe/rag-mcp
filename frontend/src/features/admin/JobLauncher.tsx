@@ -7,7 +7,10 @@ import type { SourceSummary } from "../../types/api";
 import { Button, Card, useToast } from "../../components/ui";
 import { CheckboxField, SelectField } from "../../components/forms/Controls";
 
-function defaultEvalFile(files: string[] | undefined): string {
+function defaultEvalFile(files: string[] | undefined, preferred?: string): string {
+  if (preferred && files?.includes(preferred)) {
+    return preferred;
+  }
   if (!files || files.length === 0) {
     return "";
   }
@@ -29,11 +32,13 @@ export function JobLauncher({
   sources,
   evalFiles,
   initialType = "INGEST",
+  initialFile,
   compact = false,
 }: {
   sources: SourceSummary[];
   evalFiles?: string[];
   initialType?: string;
+  initialFile?: string;
   compact?: boolean;
 }) {
   const [type, setType] = useState(initialType);
@@ -41,7 +46,7 @@ export function JobLauncher({
   const [fullRescan, setFullRescan] = useState(false);
   const [limit, setLimit] = useState("5");
   const [previewChunks, setPreviewChunks] = useState("2");
-  const [file, setFile] = useState(defaultEvalFile(evalFiles));
+  const [file, setFile] = useState(defaultEvalFile(evalFiles, initialFile));
   const [mode, setMode] = useState("hybrid");
   const [topK, setTopK] = useState("10");
   const [diagnostics, setDiagnostics] = useState(false);
@@ -156,20 +161,12 @@ export function JobLauncher({
         )}
         {isEval && (
           <>
-            <label className="field">
-              <span className="field-label">Eval set</span>
-              <input
-                className="control"
-                value={file}
-                onChange={(event) => setFile(event.target.value)}
-                list="eval-files"
-              />
-              <datalist id="eval-files">
-                {evalFiles?.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-            </label>
+            <SelectField
+              label="Eval set"
+              value={file}
+              onChange={(event) => setFile(event.target.value)}
+              options={(evalFiles ?? []).map((name) => ({ value: name, label: name }))}
+            />
             <SelectField
               label="Mode"
               value={mode}

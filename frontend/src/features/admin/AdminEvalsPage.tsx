@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   deleteEvalSet,
   fetchEvalReport,
@@ -71,6 +71,7 @@ export function AdminEvalsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [reportName, setReportName] = useState<string | null>(searchParams.get("run"));
   const [deleteName, setDeleteName] = useState<string | null>(null);
+  const [launcher, setLauncher] = useState<{ file?: string; key: number }>({ key: 0 });
   const [deleting, setDeleting] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [editing, setEditing] = useState<EvalSet | null>(null);
@@ -122,6 +123,22 @@ export function AdminEvalsPage() {
     }
   }
 
+  function selectSet(file: string) {
+    setLauncher((current) => ({ file, key: current.key + 1 }));
+    document
+      .getElementById("eval-launcher")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function newEvalSet() {
+    setRenameFrom(null);
+    setEditing({
+      name: "new-set.yaml",
+      content:
+        'version: 1\nquestions:\n  - id: example\n    question: "Example question?"\n    category: en-natural\n    source: example\n    product: example\n    external_id: example.html\n',
+    });
+  }
+
   function toggle(name: string) {
     setSelected((current) =>
       current.includes(name)
@@ -137,18 +154,12 @@ export function AdminEvalsPage() {
         title="Evaluation Lab"
         lead="Run existing eval sets, inspect metrics and compare reports. The frontend never re-implements the retrieval or evaluation engine."
         actions={
-          <Button
-            onClick={() => {
-              setRenameFrom(null);
-              setEditing({
-                name: "new-set.yaml",
-                content:
-                  'version: 1\nquestions:\n  - id: example\n    question: "Example question?"\n    category: en-natural\n    source: example\n    product: example\n    external_id: example.html\n',
-              });
-            }}
-          >
-            New eval set
-          </Button>
+          <>
+            <Link className="button secondary" to="/admin/settings">
+              Ranking settings
+            </Link>
+            <Button onClick={newEvalSet}>New eval set</Button>
+          </>
         }
       />
       {evals.loading && !evals.data && <LoadingState label="Loading evaluation data…" />}
@@ -162,47 +173,78 @@ export function AdminEvalsPage() {
       )}
       {evals.data && (
         <>
-          <JobLauncher
-            sources={[]}
-            evalFiles={evals.data.files.filter((file) => file.runnable).map((file) => file.name)}
-            initialType="EVAL"
-          />
+          <div id="eval-launcher">
+            <JobLauncher
+              key={launcher.key}
+              sources={[]}
+              evalFiles={evals.data.files.filter((file) => file.runnable).map((file) => file.name)}
+              initialType="EVAL"
+              initialFile={launcher.file}
+            />
+          </div>
           <section className="card">
             <div className="card-header">
               <div>
-                <h2>Evaluation sets</h2>
+                <h2>Coverage by product</h2>
                 <p className="card-subtitle">
-                  Bundled and KB_HOME eval question sets. Run one from the launcher above.
+                  Eval questions grouped by product. Products without a set are the gaps to close
+                  before tuning their ranking.
                 </p>
               </div>
             </div>
-            {evals.data.files.filter((file) => file.runnable).length === 0 ? (
-              <EmptyState title="No eval files found">
+            {evals.data.products.length === 0 ? (
+              <EmptyState title="No products or eval files found">
                 Add a YAML question set under KB_HOME/eval.
               </EmptyState>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
-                  <caption className="visually-hidden">Evaluation sets</caption>
+                  <caption className="visually-hidden">Eval coverage by product</caption>
                   <thead>
                     <tr>
-                      <th scope="col">File</th>
+                      <th scope="col">Product</th>
+                      <th scope="col">Active documents</th>
+                      <th scope="col">Questions</th>
+                      <th scope="col">Eval sets</th>
                       <th scope="col">Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {evals.data.files
-                      .filter((file) => file.runnable)
-                      .map((file) => (
-                        <tr key={file.name}>
-                          <td className="mono">{file.name}</td>
-                          <td>
-                            <span className="field-hint">
-                              Use the launcher above to run this set.
+                    {evals.data.products.map((row) => (
+                      <tr key={`${row.product}-${row.unscoped}`}>
+                        <td>
+                          <span className="mono">
+                            {row.unscoped ? "all products (unscoped)" : row.product}
+                          </span>
+                        </td>
+                        <td>{formatNumber(row.documents)}</td>
+                        <td>{formatNumber(row.questions)}</td>
+                        <td>
+                          {row.sets.length === 0 ? (
+                            <StatusBadge status="NO EVAL SET" tone="warning" />
+                          ) : (
+                            <span className="field-hint mono" title={row.sets.join(", ")}>
+                              {summarizeSets(row.sets)}
                             </span>
-                          </td>
-                        </tr>
-                      ))}
+                          )}
+                        </td>
+                        <td>
+                          {row.sets.length > 0 ? (
+                            <button
+                              className="button-link"
+                              type="button"
+                              onClick={() => selectSet(row.sets[0])}
+                            >
+                              Use in launcher
+                            </button>
+                          ) : (
+                            <button className="button-link" type="button" onClick={newEvalSet}>
+                              Create a set
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -409,6 +451,13 @@ export function AdminEvalsPage() {
       />
     </div>
   );
+}
+
+function summarizeSets(sets: string[]): string {
+  if (sets.length <= 2) {
+    return sets.join(", ");
+  }
+  return `${sets.slice(0, 2).join(", ")} +${sets.length - 2} more`;
 }
 
 function ndcg(report: EvalReport): number {

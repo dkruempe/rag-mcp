@@ -402,9 +402,18 @@ export interface EvalRun {
   p95Ms: number;
 }
 
+export interface EvalProductCoverage {
+  product: string;
+  documents: number;
+  questions: number;
+  sets: string[];
+  unscoped: boolean;
+}
+
 export interface EvalData {
   files: EvalFile[];
   runs: EvalRun[];
+  products: EvalProductCoverage[];
 }
 
 export interface EvalSet {
@@ -461,6 +470,13 @@ export interface SettingsData {
   mcpPath: string;
   mcpTransport: string;
   version: string;
+  rerankEnabled: boolean;
+  rerankProducts: string[];
+  rrfBm25Weight: number;
+  rrfVectorWeight: number;
+  tableBoost: number;
+  tableBoostProducts: string[];
+  tableBranchEnabled: boolean;
 }
 
 export interface SessionData {
