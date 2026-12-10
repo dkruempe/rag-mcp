@@ -320,6 +320,13 @@ test("eval lab starts the selected question set from the form", async ({ page })
   const id = page.url().split("/").pop() ?? "";
   const finished = await waitForJob(page, id);
   expect(finished.status).toBe("COMPLETED");
+  const progress = await page.evaluate(async (jobId) => {
+    const response = await fetch(`/api/admin/jobs/${jobId}`);
+    return (await response.json()) as { total: number; processed: number; percent: number };
+  }, id);
+  expect(progress.total).toBeGreaterThan(0);
+  expect(progress.processed).toBe(progress.total);
+  expect(progress.percent).toBe(100);
   await expect(page.getByText("COMPLETED").first()).toBeVisible({ timeout: 30_000 });
 });
 

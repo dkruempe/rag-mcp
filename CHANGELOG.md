@@ -67,6 +67,8 @@ All notable changes to this project are documented here. The format follows
 - The dashboard progress stream and `/api/dashboard/progress` also serialize `percent` and
   `running`; the last-ingest card no longer shows an indeterminate bar that keeps moving
   after the run has completed.
+- Evaluation jobs report per-question progress (`processed`/`total`) instead of staying at
+  0 % for the whole run.
 - The Evaluation Lab only offers files with a top-level `questions:` list and defaults to
   `questions.yaml`; probe sets such as `answerability-negatives.yaml` are no longer started
   as a normal eval run and failing immediately.

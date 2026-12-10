@@ -151,6 +151,34 @@ class EvalRunnerTest {
     }
 
     @Test
+    void reportsProgressForEveryQuestionIncludingInvalidOnes() throws Exception {
+        Path file = write("""
+                version: 1
+                questions:
+                  - id: hit
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                  - id: miss
+                    question: "unfindable topic"
+                    category: de-paraphrase
+                    source: docs
+                    external_id: b.adoc
+                  - id: invalid
+                    question: "where is it?"
+                    category: identifier
+                    source: missing
+                    external_id: x.adoc
+                """);
+        java.util.List<String> events = new java.util.ArrayList<>();
+
+        runner.run(file, (completed, total) -> events.add(completed + "/" + total));
+
+        assertThat(events).containsExactly("1/3", "2/3", "3/3");
+    }
+
+    @Test
     void writesMarkdownAndJson() throws Exception {
         Path file = write("""
                 questions:

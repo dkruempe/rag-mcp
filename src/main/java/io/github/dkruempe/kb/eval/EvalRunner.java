@@ -93,8 +93,22 @@ public class EvalRunner {
         this.sections = sections;
     }
 
+    /** Receives the number of finished questions after each one. */
+    @FunctionalInterface
+    public interface ProgressListener {
+        void onQuestion(int completed, int total);
+    }
+
+    private static final ProgressListener NO_PROGRESS = (completed, total) -> {
+        // No-op for callers that do not display progress.
+    };
+
     public EvalReport runAndWrite(Path evalFile) throws IOException {
-        EvalReport report = run(evalFile);
+        return runAndWrite(evalFile, NO_PROGRESS);
+    }
+
+    public EvalReport runAndWrite(Path evalFile, ProgressListener progress) throws IOException {
+        EvalReport report = run(evalFile, progress);
         Path outputDir = outputDir();
         Files.createDirectories(outputDir);
         Path json = outputDir.resolve("eval-report.json");
@@ -130,6 +144,10 @@ public class EvalRunner {
     }
 
     public EvalReport run(Path evalFile) {
+        return run(evalFile, NO_PROGRESS);
+    }
+
+    public EvalReport run(Path evalFile, ProgressListener progress) {
         EvalQuestionSet questionSet = loader.load(evalFile);
         List<EvalQuestion> questions = EvalSplit.filter(questionSet.questions(),
                 properties.getEval().getSplit(), properties.getEval().getSplitSeed());
@@ -215,6 +233,7 @@ public class EvalRunner {
                     resolutionKey(question), key -> resolve(question));
             if (!resolution.valid()) {
                 results.add(invalid(question, resolution.reason()));
+                progress.onQuestion(results.size(), questions.size());
                 continue;
             }
 
@@ -420,6 +439,7 @@ public class EvalRunner {
                     citationOk,
                     termsCheckedHere,
                     termsFound));
+            progress.onQuestion(results.size(), questions.size());
         }
 
         int invalidCount = results.size() - validRanks.size();

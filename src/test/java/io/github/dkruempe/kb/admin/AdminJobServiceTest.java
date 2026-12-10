@@ -612,7 +612,7 @@ class AdminJobServiceTest {
         eval.setDiagnostics(false);
         eval.setOutputDir("before");
         AtomicReference<String> modeDuringRun = new AtomicReference<>();
-        when(evals.runAndWrite(any())).thenAnswer(invocation -> {
+        when(evals.runAndWrite(any(), any())).thenAnswer(invocation -> {
             modeDuringRun.set(eval.getMode());
             assertThat(eval.getTopK()).isEqualTo(3);
             assertThat(eval.isDiagnostics()).isTrue();
@@ -642,7 +642,7 @@ class AdminJobServiceTest {
         eval.setTopK(7);
         eval.setDiagnostics(false);
         eval.setOutputDir("before");
-        when(evals.runAndWrite(any())).thenThrow(new IOException("eval exploded"));
+        when(evals.runAndWrite(any(), any())).thenThrow(new IOException("eval exploded"));
 
         AdminJob started = service.start(AdminJobType.EVAL, Map.of(
                 "file", "questions.yaml", "mode", "vector", "topK", "4"), "tester");

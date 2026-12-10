@@ -419,7 +419,8 @@ public class AdminJobService {
         eval.setOutputDir(output.toString());
         state.message("Running evaluation");
         try {
-            EvalReport report = evals.runAndWrite(file);
+            EvalReport report = evals.runAndWrite(file,
+                    (completed, total) -> state.progress(completed, total, "questions"));
             state.completed(String.format(java.util.Locale.ROOT,
                     "Recall@%d %.3f, MRR %.3f", report.topK(), report.recallAtK(),
                     report.mrrAtK()));
