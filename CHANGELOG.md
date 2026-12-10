@@ -64,6 +64,9 @@ All notable changes to this project are documented here. The format follows
   as a normal eval run and failing immediately.
 - A cached statistics snapshot is labelled "Stats N s old" instead of a misleading
   `STALE` badge next to the current `READY` status.
+- Toast ids use a per-provider counter instead of `crypto.randomUUID`, which is undefined
+  in a non-secure context. On a plain-HTTP LAN deployment the thrown error aborted the
+  action after the request had succeeded, so starting a job looked like nothing happened.
 - Enabling OAuth no longer turns an empty `KB_MCP_TOKEN` endpoint into a pass-through:
   without a static token, MCP calls require a live OAuth access token.
 - Confluence exotic macros (`jira`, `widget`, `include`, user mentions) are dropped

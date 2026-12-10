@@ -165,10 +165,12 @@ The Playwright suite covers:
 - an evaluation run with report JSON, and the eval-set editor (create, add question, save,
   delete);
 - the live dashboard quality card fed by the progress stream;
+- admin actions with `crypto.randomUUID` removed, reproducing a plain-HTTP LAN
+  deployment where that secure-context API is unavailable;
 - starting an evaluation from the form, including the default `questions.yaml` selection;
 - WCAG 2.2 AA axe checks in real Chromium.
 
-The suite has 16 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
+The suite has 17 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
 isolated `KB_HOME` and never touches `./data`.
 
 Use Playwright MCP for exploratory checks: navigate, read console/network, take screenshots
@@ -257,6 +259,8 @@ not blocked by stats or job queries.
 - Login-stage timing was measured for the local E2E instance; it was not profiled on low-end
   hardware.
 - Visual regression snapshots are not enabled; screenshots are artifacts, not assertions.
+- The UI must not depend on secure-context-only browser APIs. `crypto.randomUUID` is
+  undefined over plain HTTP on a LAN address; toast ids therefore use a local counter.
 
 ## 12. Troubleshooting
 

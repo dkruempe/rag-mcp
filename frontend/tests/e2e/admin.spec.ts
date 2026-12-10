@@ -309,3 +309,22 @@ test("eval lab starts the selected question set from the form", async ({ page })
   expect(finished.status).toBe("COMPLETED");
   await expect(page.getByText("COMPLETED").first()).toBeVisible({ timeout: 30_000 });
 });
+
+test("admin actions still work without crypto.randomUUID (plain HTTP)", async ({ page }) => {
+  // crypto.randomUUID is undefined outside a secure context. Browser tests run
+  // on localhost, so remove it explicitly to reproduce a LAN deployment.
+  await page.addInitScript(() => {
+    Object.defineProperty(Crypto.prototype, "randomUUID", {
+      value: undefined,
+      configurable: true,
+    });
+  });
+  await page.goto("/admin/login");
+  expect(await page.evaluate(() => typeof crypto.randomUUID)).toBe("undefined");
+
+  await login(page);
+  await page.goto("/admin/evals");
+  await page.getByRole("button", { name: "Start job" }).click();
+  await expect(page).toHaveURL(/\/admin\/jobs\//);
+  await expect(page.getByText("EVAL started.")).toBeVisible();
+});

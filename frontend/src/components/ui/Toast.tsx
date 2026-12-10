@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { cx } from "./cx";
 import styles from "./Toast.module.css";
@@ -19,13 +27,16 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  // A per-provider counter is enough for React list keys; no randomness needed.
+  const nextId = useRef(0);
 
   const dismiss = useCallback((id: string) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
 
   const showToast = useCallback((message: string, tone: ToastTone = "info") => {
-    const id = crypto.randomUUID();
+    nextId.current += 1;
+    const id = `toast-${nextId.current}`;
     setToasts((current) => [...current, { id, message, tone }]);
   }, []);
 
