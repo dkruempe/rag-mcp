@@ -6,8 +6,10 @@ import java.util.Comparator;
 import java.util.List;
 
 import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.RuntimeStatus;
 import io.github.dkruempe.kb.progress.IngestProgressTracker;
 import io.github.dkruempe.kb.progress.IngestProgressTracker.Snapshot;
+import io.github.dkruempe.kb.search.StatsService;
 import io.github.dkruempe.kb.web.DashboardPageRenderer.JobRun;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
@@ -80,6 +82,44 @@ public class DashboardPageController {
         return DashboardPageRenderer.render(snapshot.status(), snapshot.stats(),
                 statsError, jobs, jobsError, progressSnapshot, adminEnabled,
                 snapshot.capturedAt(), snapshot.stale());
+    }
+
+
+    @GetMapping(value = "/api/dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public DashboardView dashboardData() {
+        StatusSnapshotService.Snapshot snapshot = snapshots.snapshot();
+        List<JobRun> jobs = List.of();
+        String jobsError = null;
+        try {
+            JobExplorer explorer = jobExplorer.getIfAvailable();
+            if (explorer == null) {
+                jobsError = "JobExplorer is not available in this context";
+            } else {
+                jobs = recentJobs(explorer);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Reading job history for the dashboard failed", e);
+            jobsError = "see KB_HOME/logs/kb.log for details";
+        }
+        Snapshot progressSnapshot;
+        try {
+            progressSnapshot = progress == null ? null : progress.snapshot();
+        } catch (RuntimeException e) {
+            progressSnapshot = null;
+        }
+        String statsError = snapshot.stats() == null
+                ? StatusSnapshotService.STATS_ERROR_HINT
+                : null;
+        return new DashboardView(snapshot.status(), snapshot.stats(), statsError, jobs,
+                jobsError, progressSnapshot, adminEnabled, snapshot.capturedAt(),
+                snapshot.stale());
+    }
+
+    /** JSON shape consumed by the React dashboard. */
+    public record DashboardView(RuntimeStatus status, StatsService.KbStats stats,
+            String statsError, List<JobRun> jobs, String jobsError, Snapshot progress,
+            boolean adminEnabled, java.time.Instant capturedAt, boolean stale) {
     }
 
     @GetMapping(value = "/api/dashboard/progress", produces = MediaType.APPLICATION_JSON_VALUE)

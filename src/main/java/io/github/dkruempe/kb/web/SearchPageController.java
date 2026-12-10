@@ -60,6 +60,37 @@ public class SearchPageController {
         this.assets = assets;
     }
 
+
+    @GetMapping(value = "/api/search", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public SearchApiView searchData(
+            @RequestParam(name = "q", required = false) String q,
+            @RequestParam(name = "mode", required = false) String mode,
+            @RequestParam(name = "product", required = false) String product,
+            @RequestParam(name = "lang", required = false) String lang,
+            @RequestParam(name = "license_tag", required = false) String licenseTag,
+            @RequestParam(name = "top_k", required = false) String topK) {
+        String requestedMode = normalizeMode(mode);
+        String requestedProduct = blankToNull(product);
+        String requestedLang = blankToNull(lang);
+        String requestedLicense = blankToNull(licenseTag);
+        int requestedTopK = parseTopK(topK);
+        String query = q == null ? "" : q;
+        SearchFilterOptions options = filterOptions();
+        if (query.isBlank()) {
+            return new SearchApiView(null, options, Map.of(), Map.of());
+        }
+        SearchResult result = searchService.search(new SearchRequest(query, requestedTopK,
+                requestedMode, requestedProduct, requestedLang, requestedLicense,
+                DEFAULT_SNIPPET_TOKENS));
+        return new SearchApiView(result, options, presentations(result), diagrams(result));
+    }
+
+    /** JSON shape consumed by the React search page. */
+    public record SearchApiView(SearchResult result, SearchFilterOptions options,
+            Map<Long, String> presentations, Map<Long, List<DocumentAsset>> diagrams) {
+    }
+
     @GetMapping(value = "/search", produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public String search(

@@ -38,6 +38,42 @@ public class DocumentsPageController {
         this.filters = filters;
     }
 
+
+    @GetMapping(value = "/api/documents", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public DocumentsView documentData(
+            @RequestParam(name = "product", required = false) String product,
+            @RequestParam(name = "lang", required = false) String lang,
+            @RequestParam(name = "source", required = false) String source,
+            @RequestParam(name = "page", required = false) String page) {
+        String selectedProduct = blankToNull(product);
+        String selectedLang = blankToNull(lang);
+        String selectedSource = blankToNull(source);
+        int requestedPage = parsePage(page);
+        List<String> productValues = ProductScope.filterValues(selectedProduct);
+        long total;
+        List<DocumentSummary> rows;
+        try {
+            total = documents.countSummaries(selectedSource, productValues, selectedLang,
+                    DocumentStatus.ACTIVE);
+            int offset = (requestedPage - 1) * PAGE_SIZE;
+            rows = total > 0 && offset < total
+                    ? documents.findSummaries(selectedSource, productValues, selectedLang,
+                            DocumentStatus.ACTIVE, PAGE_SIZE, offset)
+                    : List.of();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("The document list is unavailable.", e);
+        }
+        return new DocumentsView(rows, total, requestedPage, PAGE_SIZE, options(),
+                sourceOptions(), selectedProduct, selectedLang, selectedSource);
+    }
+
+    /** JSON shape consumed by the React document list. */
+    public record DocumentsView(List<DocumentSummary> documents, long total, int page,
+            int pageSize, SearchFilterOptions options, List<SourceSummary> sources,
+            String product, String lang, String source) {
+    }
+
     @GetMapping(value = "/documents", produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     public String documents(

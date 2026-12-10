@@ -56,13 +56,25 @@ public class AdminSecurityConfiguration {
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login", "/assets/**", "/actuator/health",
                                 "/", "/dashboard", "/status", "/search", "/document/**",
-                                "/api/dashboard/**").permitAll()
+                                "/api/dashboard/**", "/api/csrf", "/api/auth/**",
+                                "/ui", "/ui/**").permitAll()
                         .requestMatchers(mcpPaths(properties)).permitAll()
                         .requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
                 // Same-origin framing is required by the page-wise PDF viewer;
                 // third-party sites still cannot frame the UI.
                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+                        (request, response, exception) -> {
+                            if (request.getRequestURI().startsWith("/api/")) {
+                                response.setStatus(401);
+                                response.setContentType("application/json;charset=UTF-8");
+                                response.getWriter().write(
+                                        "{\"error\":\"unauthorized\",\"message\":\"Authentication required.\"}");
+                            } else {
+                                response.sendRedirect(request.getContextPath() + "/admin/login");
+                            }
+                        }))
                 .formLogin(form -> form
                         .loginPage(LOGIN_PROCESSING_URL)
                         .loginProcessingUrl(LOGIN_PROCESSING_URL)

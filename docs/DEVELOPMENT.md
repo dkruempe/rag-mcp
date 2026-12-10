@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -158,9 +158,11 @@ src/main/java/io/github/dkruempe/kb/
 └── util/                   Hashes, UrlRedaction
 ```
 
-The website lives under `src/main/resources/static/assets/` (`app.css`, `app.js`); both are
-local, without CDN and without an npm build. `app.js` is progressive enhancement (theme,
-mobile navigation, copy buttons, progress polling), the pages also work without JavaScript.
+The server-rendered website lives under `src/main/resources/static/assets/` (`app.css`,
+`app.js`); both are local, without CDN and without an npm build. `app.js` is progressive
+enhancement (theme, mobile navigation, copy buttons, progress polling), the pages also work
+without JavaScript. The React application under `frontend/` owns every user route, is built with Vite and is
+packaged by `-Pfrontend`; see [FRONTEND_DEVELOPMENT.md](FRONTEND_DEVELOPMENT.md).
 
 ## Where do I change what?
 

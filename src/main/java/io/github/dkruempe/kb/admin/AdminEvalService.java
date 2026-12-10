@@ -97,15 +97,28 @@ public class AdminEvalService {
     }
 
     public String report(String name) throws IOException {
-        if (name == null || !name.startsWith("admin-") || name.contains("/")
-                || name.contains("\\") || name.contains("..")) {
-            throw new IllegalArgumentException("Invalid eval run");
-        }
-        Path report = homeEval.resolve(name).resolve("eval-report.md");
+        Path report = runDirectory(name).resolve("eval-report.md");
         if (!Files.isRegularFile(report)) {
             throw new IllegalArgumentException("Report not found: " + name);
         }
         return Files.readString(report);
+    }
+
+    /** Full report JSON for comparisons and quality gates in the React lab. */
+    public JsonNode reportJson(String name) throws IOException {
+        Path report = runDirectory(name).resolve("eval-report.json");
+        if (!Files.isRegularFile(report)) {
+            throw new IllegalArgumentException("Report not found: " + name);
+        }
+        return mapper.readTree(report.toFile());
+    }
+
+    private Path runDirectory(String name) {
+        if (name == null || !name.startsWith("admin-") || name.contains("/")
+                || name.contains("\\") || name.contains("..")) {
+            throw new IllegalArgumentException("Invalid eval run");
+        }
+        return homeEval.resolve(name);
     }
 
     public AdminJob start(String file, String mode, int topK, boolean diagnostics, String user) {

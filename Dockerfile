@@ -1,5 +1,15 @@
 # syntax=docker/dockerfile:1
 
+# Frontend stage: Node is build-only and never reaches the runtime image.
+FROM node:24-bookworm-slim AS frontend
+WORKDIR /workspace/frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY frontend ./
+RUN npm run build
+
 # Build stage: keep the Maven/JDK toolchain out of the runtime image.
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
@@ -9,7 +19,9 @@ COPY pom.xml ./
 RUN mvn -B -ntp -DskipTests dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -ntp -DskipTests package
+# Reuse the frontend stage output; npm itself is not installed in this image.
+COPY --from=frontend /workspace/frontend/dist ./frontend/dist
+RUN mvn -B -ntp -DskipTests -Pfrontend -Dfrontend.npm.skip=true package
 
 # Runtime stage: JRE only, non-root, single writable data volume.
 FROM eclipse-temurin:21-jre

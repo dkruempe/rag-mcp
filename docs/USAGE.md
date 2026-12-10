@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -330,10 +330,9 @@ java -jar target/kb.jar
   - `?full=1`: full view without site header/footer; `?full=0` leads back
 - Original PDF: `/document/108/pdf` (full PDF for printing, zoom or download)
 
-All pages use a shared responsive shell with local `/assets/app.css` and
-`/assets/app.js`, light/dark theme, sticky header and mobile navigation. The website is
-read-only, HTML-escaped, without external fonts/CDN and without POST; the JavaScript is only
-progressive enhancement (theme, mobile navigation, copy buttons).
+All pages are React routes served from the same Spring Boot process. They share a responsive
+shell, light/dark theme, sticky header and mobile navigation. Public pages are read-only;
+admin mutations use the session/CSRF-protected JSON API. No external fonts or CDN are used.
 
 The shell is prepared as an iOS web app: `apple-mobile-web-app-*` meta tags,
 `/assets/manifest.webmanifest`, a 180×180 Apple touch icon and PNG/SVG favicons.

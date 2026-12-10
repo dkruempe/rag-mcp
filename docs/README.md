@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-06
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -47,6 +47,7 @@ README of its folder.
 | [SEARCH.md](SEARCH.md) | Search modes, ranking, filters, citations, evaluation, tuning, current measurements | Users, development |
 | [PDF-QUALITY.md](PDF-QUALITY.md) | PDF extraction, layout split, chunking, discarded variants, measurements | Development |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, tests, project structure, schema migration, H2 tests, new connectors/parsers, debugging | Development |
+| [FRONTEND_DEVELOPMENT.md](FRONTEND_DEVELOPMENT.md) | React/TypeScript/Vite toolchain, `/ui` integration, Playwright MCP, frontend skills, Maven profile | Development |
 | [OPERATIONS.md](OPERATIONS.md) | Rebuild, logs, health, runtime ingestion, retention, schema upgrade | Operations |
 | [DOCKER.md](DOCKER.md) | Build the image, Compose, H2 volume, healthcheck, registry deployment with GitHub Actions, limits | Operations, development |
 | [SYNC.md](SYNC.md) | Dev→prod sync via backup bundle, admin upload, offline swap, rollback | Operations |
@@ -109,6 +110,8 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
   in the `serve` JVM, disabled by default.
 - UI: website with dashboard as landing page, status, search and document reader;
   shared responsive shell with local CSS/JS, light/dark theme and mobile navigation.
+  A React/TypeScript application serves all UI routes; the production jar includes it with
+  `mvn -Pfrontend package` and remains one Spring Boot process.
   For text-based originals additionally the source viewer
   (`/document/{id}/source?line=N`, `#L<n>`, `/source/raw`) and images captured at ingest
   via `/document/{id}/asset?path=…`.

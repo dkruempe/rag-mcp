@@ -41,6 +41,13 @@ public class AdminLoginRateLimitFilter extends OncePerRequestFilter {
                     limiter.retryAfter(remoteAddress, username).toSeconds());
             response.setStatus(429);
             response.setHeader("Retry-After", Long.toString(retryAfterSeconds));
+            if (AdminLoginSuccessHandler.wantsJson(request)) {
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"error\":\"rate_limited\",\"message\":\"Too many "
+                        + "failed sign-in attempts.\",\"retryAfterSeconds\":"
+                        + retryAfterSeconds + "}");
+                return;
+            }
             response.setContentType("text/html;charset=UTF-8");
             response.getWriter().write(
                     AdminLoginPageRenderer.renderRateLimited(retryAfterSeconds));

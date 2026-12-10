@@ -1,0 +1,212 @@
+import { Link } from "react-router-dom";
+import { fetchDashboard } from "../../api/public";
+import { useApi } from "../../hooks/useApi";
+import { formatDate, formatDuration, formatNumber, jobTone } from "../../utils/format";
+import {
+  Callout,
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StatusBadge,
+} from "../../components/ui";
+import { MetricCard } from "../../components/tables/MetricCard";
+import { PageHeader } from "../../components/layout/PageHeader";
+
+export function DashboardPage() {
+  const dashboard = useApi("dashboard", fetchDashboard);
+
+  if (dashboard.loading && !dashboard.data) {
+    return <LoadingState label="Loading the knowledge base overview…" />;
+  }
+  if (dashboard.error || !dashboard.data) {
+    return (
+      <ErrorState
+        title="Dashboard unavailable"
+        action={
+          <button type="button" className="button-link" onClick={dashboard.reload}>
+            Retry
+          </button>
+        }
+      >
+        {dashboard.error ?? "No data was returned."}
+      </ErrorState>
+    );
+  }
+
+  const { status, stats, jobs, progress, capturedAt, stale, adminEnabled } = dashboard.data;
+  const running = progress?.running ?? false;
+
+  return (
+    <div className="stack">
+      <PageHeader
+        eyebrow="Dashboard"
+        title="Knowledge base overview"
+        lead="Documents, index freshness and recent ingestion at a glance. Search and reading are read-only; maintenance runs in the admin console."
+        actions={
+          <>
+            <Link className="button primary" to="/search">
+              Search the knowledge base
+            </Link>
+            <Link className="button secondary" to="/status">
+              System diagnostics
+            </Link>
+            {adminEnabled && (
+              <Link className="button ghost" to="/admin">
+                Admin console
+              </Link>
+            )}
+          </>
+        }
+      />
+
+      <section className="status-banner" aria-label="Runtime status">
+        <div>
+          <p className="eyebrow">Runtime</p>
+          <h2>Knowledge base is {status.status.toLowerCase()}</h2>
+          <p className="card-subtitle">{status.nextStep}</p>
+        </div>
+        <div className="status-facts">
+          <StatusBadge status={status.status} />
+          {stale && <StatusBadge status="STALE" tone="warning" />}
+          <span>Checked {formatDate(capturedAt)}</span>
+        </div>
+      </section>
+
+      {progress && progress.status !== "IDLE" && (
+        <Card
+          title={running ? "Ingest in progress" : "Last ingest"}
+          description={`${progress.phase} · ${running ? "updates automatically" : "last recorded run"}`}
+          actions={<StatusBadge status={progress.status} />}
+        >
+          <div className="stack-sm">
+            <div className="cluster">
+              <strong>{progress.percent} %</strong>
+              <span className="text-muted">
+                {formatNumber(progress.processed)} / {formatNumber(progress.total)} {progress.unit}
+              </span>
+              <span className="text-muted">
+                {running ? `ETA ${formatDuration(progress.etaSeconds)}` : "Finished"}
+              </span>
+            </div>
+            <progress className="progress" value={progress.percent} max={100} />
+            <p className="metric-hint">{progress.message || "No message."}</p>
+          </div>
+        </Card>
+      )}
+
+      {stats ? (
+        <div className="metric-grid">
+          <MetricCard
+            label="Documents"
+            value={formatNumber(stats.documents)}
+            hint="Stored in Derby"
+          />
+          <MetricCard
+            label="Active chunks"
+            value={formatNumber(stats.chunks)}
+            hint={`Derby rev ${stats.derbyRev}`}
+          />
+          <MetricCard
+            label="Indexed chunks"
+            value={stats.indexedChunks < 0 ? "unknown" : formatNumber(stats.indexedChunks)}
+            hint={`Lucene gen ${stats.luceneGen}`}
+          />
+          <MetricCard
+            label="Embedding"
+            value={stats.embeddingAvailable ? "enabled" : "keyword fallback"}
+            hint={stats.embeddingModel}
+          />
+          <MetricCard
+            label="Failed documents"
+            value={formatNumber(stats.failedDocuments)}
+            hint="Needs attention"
+          />
+          <MetricCard
+            label="Queries"
+            value={formatNumber(stats.queryCount)}
+            hint="Recorded in this home"
+          />
+        </div>
+      ) : (
+        <Callout tone="warning" title="Statistics unavailable">
+          The document and index counts could not be read. See the logs for details.
+        </Callout>
+      )}
+
+      <Card
+        title="Recent ingestion runs"
+        description="Newest first. Open the admin jobs page for full detail."
+        actions={
+          adminEnabled ? (
+            <Link className="button secondary" to="/admin/jobs">
+              All jobs
+            </Link>
+          ) : undefined
+        }
+      >
+        {jobs.length === 0 ? (
+          <EmptyState title="No ingest runs recorded">
+            Start an ingest from the admin console when you have configured a source.
+          </EmptyState>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <caption className="visually-hidden">Recent ingestion runs</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Run</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Started</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col">Exit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map((job) => (
+                  <tr key={job.id ?? `${job.startedAt}-${job.status}`}>
+                    <td className="mono">{job.id ?? "–"}</td>
+                    <td>
+                      <StatusBadge status={job.status} tone={jobTone(job.status)} />
+                    </td>
+                    <td>{formatDate(job.startedAt)}</td>
+                    <td>{job.duration ?? "–"}</td>
+                    <td>{job.exitCode ?? "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {stats?.sources && stats.sources.length > 0 && (
+        <Card title="Sources" description="Configured ingest sources and document counts.">
+          <div className="table-wrap">
+            <table className="data-table">
+              <caption className="visually-hidden">Configured sources</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Documents</th>
+                  <th scope="col">Last sync</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.sources.map((source) => (
+                  <tr key={source.id}>
+                    <td>{source.name}</td>
+                    <td>{source.kind}</td>
+                    <td>{formatNumber(source.documentCount)}</td>
+                    <td>{formatDate(source.lastSyncAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

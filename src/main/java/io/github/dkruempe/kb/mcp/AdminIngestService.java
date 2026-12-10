@@ -122,7 +122,7 @@ public class AdminIngestService {
                     auditValue(normalizedSource), fullRescan, e.getClass().getSimpleName(),
                     auditValue(remoteAddress));
             // Deliberately no exception message: it can contain paths or credentials.
-            log.debug("kb_ingest launch failed (type={})", e.getClass().getName());
+            log.debug("kb_ingest launch failed (type={})", e.getClass().getName(), e);
             throw new AdminIngestException("Ingest job could not be started; see server logs.", e);
         }
     }

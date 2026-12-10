@@ -1,5 +1,9 @@
 kb:
   home: ${KB_HOME:./data}
+  ui:
+    # React is the default UI. false keeps the legacy controller tests working;
+    # it is not a supported user-facing mode.
+    enabled: ${KB_UI_ENABLED:true}
   cache:
     # kb_stats/kb_health are read from a cache; the first call computes, later
     # calls return immediately. Index changes invalidate both; these TTLs also

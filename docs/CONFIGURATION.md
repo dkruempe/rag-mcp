@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-07
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -74,6 +74,7 @@ constant-time and the token is never logged.
 
 | Environment | Default | Meaning |
 |---|---|---|
+| `KB_UI_ENABLED` | `true` | React UI owns the user routes; `false` is a legacy-test compatibility path |
 | `KB_ADMIN_ENABLED` | `false` | Enables `/admin` and `/api/admin` |
 | `KB_ADMIN_USER` | `admin` | Login name |
 | `KB_ADMIN_PASSWORD_HASH` | empty | BCrypt hash; preferred |

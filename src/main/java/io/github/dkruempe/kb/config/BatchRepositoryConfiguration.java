@@ -1,7 +1,6 @@
 package io.github.dkruempe.kb.config;
 
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -41,7 +40,8 @@ class BatchRepositoryConfiguration {
         // and upgraded ones both work without a manual migration.
         // H2 implements the Batch 6 incrementers as sequences, Derby as tables.
         // Check both object types; only a truly legacy database has neither.
-        if (!hasIncrementer(dataSource, "BATCH_JOB_INSTANCE_SEQ")) {
+        if (!hasIncrementer(dataSource, "BATCH_JOB_INSTANCE_SEQ")
+                && hasIncrementer(dataSource, "JOB_SEQ")) {
             factory.setJobInstanceIncrementerName("JOB_SEQ");
             factory.setJobExecutionIncrementerName("JOB_EXECUTION_SEQ");
             factory.setStepExecutionIncrementerName("STEP_EXECUTION_SEQ");
@@ -57,18 +57,25 @@ class BatchRepositoryConfiguration {
                 // Batch 6 H2 schema always creates BATCH_*_SEQ sequences.
                 return true;
             }
-            DatabaseMetaData meta = connection.getMetaData();
-            for (String schema : new String[] {null, connection.getSchema(), "APP"}) {
-                for (String type : new String[] {"TABLE", "SEQUENCE"}) {
-                    try (ResultSet objects = meta.getTables(null, schema, name,
-                            new String[] {type})) {
-                        if (objects.next()) {
-                            return true;
-                        }
+            // Derby's JDBC metadata call is unreliable for the Batch metadata
+            // tables. Query the dictionary directly: Derby stores sequences in
+            // SYS.SYSSEQUENCES and tables in SYS.SYSTABLES.
+            try (var statement = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM SYS.SYSTABLES WHERE TABLENAME = ?")) {
+                statement.setString(1, name);
+                try (ResultSet result = statement.executeQuery()) {
+                    if (result.next() && result.getLong(1) > 0) {
+                        return true;
                     }
                 }
             }
-            return false;
+            try (var statement = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM SYS.SYSSEQUENCES WHERE SEQUENCENAME = ?")) {
+                statement.setString(1, name);
+                try (ResultSet result = statement.executeQuery()) {
+                    return result.next() && result.getLong(1) > 0;
+                }
+            }
         }
     }
 }

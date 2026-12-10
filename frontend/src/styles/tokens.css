@@ -1,0 +1,151 @@
+/* Design tokens shared by every React surface.
+   The values intentionally mirror the existing server-rendered app so the
+   migration can happen page by page without a visual break. */
+
+:root {
+  color-scheme: light;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --color-bg: #f4f6fa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-surface-strong: #eef2f7;
+  --color-text: #101828;
+  --color-text-secondary: #344054;
+  --color-text-muted: #667085;
+  --color-border: #e1e6ee;
+  --color-border-strong: #cbd3df;
+
+  --color-brand: #1d4ed8;
+  --color-brand-hover: #1e40af;
+  --color-brand-accent: #7c3aed;
+  --color-brand-soft: #e8efff;
+  --color-on-brand: #ffffff;
+  --color-focus: #2563eb;
+
+  --color-success-fg: #146c43;
+  --color-success-bg: #e7f6ee;
+  --color-success-border: #b7e4ca;
+  --color-warning-fg: #8a4b00;
+  --color-warning-bg: #fff4e5;
+  --color-warning-border: #f5d8ad;
+  --color-danger-fg: #a11d1d;
+  --color-danger-bg: #fdecec;
+  --color-danger-border: #f3c4c4;
+  --color-info-fg: #1d4ed8;
+  --color-info-bg: #e8efff;
+  --color-info-border: #c7d7fe;
+
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 5%);
+  --shadow-md: 0 14px 34px -16px rgb(16 24 40 / 24%);
+
+  --radius-sm: 0.45rem;
+  --radius-md: 0.85rem;
+  --radius-lg: 1.15rem;
+  --radius-pill: 999px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --text-xs: 0.78rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.35rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(2rem, 1.4rem + 2vw, 2.75rem);
+
+  --line-tight: 1.2;
+  --line-normal: 1.55;
+  --content-width: 76rem;
+  --focus-ring: 0 0 0 3px rgb(37 99 235 / 35%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --color-bg: #0b1120;
+    --color-surface: #111a2c;
+    --color-surface-muted: #0f1727;
+    --color-surface-strong: #1a2438;
+    --color-text: #e8edf6;
+    --color-text-secondary: #c5cede;
+    --color-text-muted: #8f9cb0;
+    --color-border: #233048;
+    --color-border-strong: #34425c;
+
+    --color-brand: #7aa2ff;
+    --color-brand-hover: #9bbaff;
+    --color-brand-accent: #a78bfa;
+    --color-brand-soft: #17284d;
+    --color-on-brand: #0b1120;
+    --color-focus: #8bb2ff;
+
+    --color-success-fg: #7ee2a8;
+    --color-success-bg: #102a1e;
+    --color-success-border: #1e4d36;
+    --color-warning-fg: #f8c777;
+    --color-warning-bg: #2a1f0e;
+    --color-warning-border: #57411a;
+    --color-danger-fg: #f7a1a1;
+    --color-danger-bg: #2c1417;
+    --color-danger-border: #5a2429;
+    --color-info-fg: #9bbaff;
+    --color-info-bg: #17284d;
+    --color-info-border: #2b4580;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 32%);
+    --shadow-md: 0 18px 38px -18px rgb(0 0 0 / 72%);
+    --focus-ring: 0 0 0 3px rgb(139 178 255 / 40%);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #0b1120;
+  --color-surface: #111a2c;
+  --color-surface-muted: #0f1727;
+  --color-surface-strong: #1a2438;
+  --color-text: #e8edf6;
+  --color-text-secondary: #c5cede;
+  --color-text-muted: #8f9cb0;
+  --color-border: #233048;
+  --color-border-strong: #34425c;
+
+  --color-brand: #7aa2ff;
+  --color-brand-hover: #9bbaff;
+  --color-brand-accent: #a78bfa;
+  --color-brand-soft: #17284d;
+  --color-on-brand: #0b1120;
+  --color-focus: #8bb2ff;
+
+  --color-success-fg: #7ee2a8;
+  --color-success-bg: #102a1e;
+  --color-success-border: #1e4d36;
+  --color-warning-fg: #f8c777;
+  --color-warning-bg: #2a1f0e;
+  --color-warning-border: #57411a;
+  --color-danger-fg: #f7a1a1;
+  --color-danger-bg: #2c1417;
+  --color-danger-border: #5a2429;
+  --color-info-fg: #9bbaff;
+  --color-info-bg: #17284d;
+  --color-info-border: #2b4580;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 32%);
+  --shadow-md: 0 18px 38px -18px rgb(0 0 0 / 72%);
+  --focus-ring: 0 0 0 3px rgb(139 178 255 / 40%);
+}

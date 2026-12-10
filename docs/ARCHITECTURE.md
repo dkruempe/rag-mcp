@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -55,6 +55,7 @@ DB switch does not migrate any data; H2 needs a fresh `KB_HOME`.
 | `eval` | Gold set loader, hit matching, metrics, report |
 | `mcp` | Tool catalog, HTTP/stdio transport, constant-time token filter, startup exposure guard, guarded admin ingest |
 | `web` | read-only website: shared shell (`PageChrome`), dashboard, status, search, document; local assets |
+| `frontend/` | React/TypeScript UI for every user route; Node is build-only, the bundle is packaged by `-Pfrontend` |
 | `ops` | Full backup bundle (`BackupBundle`: DB + raw + manifest), restore/verify CLI, metrics, log rotation |
 
 ## 3. Ingestion
@@ -226,7 +227,7 @@ Details, formulas and measurements: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLA
 - `kb_health` additionally compares the embedding cache size with the active chunks and
   reports drift as reason; `kb_ingest_status` answers the progress of a run without
   guessing via `kb_stats`.
-- **UI** is a read-only website with a shared, responsive shell: dashboard as
+- **UI** is a React application with a shared, responsive shell: dashboard as
   landing page (`GET /`, `/dashboard`), status (`/status`), search (`/search`),
   document reader (`/document/{docId}`), page-wise PDF viewer
   (`/document/{docId}/pdf/view?page=N`) and original PDF (`/document/{docId}/pdf`).
@@ -271,9 +272,10 @@ Details, formulas and measurements: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLA
   `retry-failed` and source management. The history lives in `admin_job`; Spring
   Batch remains the detail source for ingestion. One admin job runs at a time
   in the same JVM; the Docker container is still started/stopped by Docker.
-  All dynamic content is HTML-escaped. The read-only website has no
-  POST endpoints; only the admin forms mutate and are CSRF-protected.
-  Search and document reader use the same services as CLI and MCP.
+  React renders text as text; ingest-time presentation HTML is the only trusted HTML
+  inserted into the DOM. Public routes are read-only; admin mutations use the
+  session/CSRF-protected `/api/admin/**` JSON API. Search and document reader use the same
+  services as CLI and MCP.
 
 ## 8. Operating topology
 

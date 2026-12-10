@@ -1,8 +1,10 @@
 # Contributing
 
 Thanks for taking a look. `kb` is a single-Java application (Java 21, Spring Boot,
-Derby/H2, Lucene, MCP) with a hand-written frontend and no build step for assets.
-This file covers the local loop and the checks a pull request has to pass.
+Derby/H2, Lucene, MCP). The existing web UI is hand-written and server-rendered; a
+React/TypeScript/Vite workspace under `frontend/` is served at `/ui` when the jar is built
+with `-Pfrontend`. This file covers the local loop and the checks a pull request has to
+pass.
 [`AGENTS.md`](AGENTS.md) holds the deeper engineering rules (runtime modes, ingestion,
 PDF specifics, search invariants); when this file and `AGENTS.md` disagree, `AGENTS.md`
 wins.
@@ -12,6 +14,7 @@ wins.
 - JDK 21 (`java -version`)
 - Maven 3.9+ (no wrapper; the repository does not ship one)
 - Python 3 only for the documentation checks
+- Node.js 24 LTS (`frontend/.nvmrc`) and npm 11 for frontend work
 - Optional: Docker, only if you want to build the image locally
 
 ## Build and test
@@ -22,10 +25,17 @@ mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp verify                   # tests + PMD + target/kb.jar
 mvn -B -ntp -DskipTests package && bash install/tests/run.sh  # installer tests
+mvn -B -ntp -Pfrontend -DskipTests package  # jar including the React bundle
 scripts/package-release.sh 0.2.0     # release tarball + checksum
+
+cd frontend
+npm ci
+npm run check          # typecheck, lint, Vitest, Vite build
+npm run test:e2e       # Playwright against the packaged jar (port 18080)
 ```
 
-All tests run without network. Test suites that need real IBM PDFs
+After `npm ci` and the Playwright browser are installed, the Java and browser tests run
+without network. Test suites that need real IBM PDFs
 (`data/ibm/...`), the ONNX models (`data/models/...`) or an existing Lucene index skip
 themselves; that is expected on a fresh checkout and in most CI runs. The opt-in audit
 tests (`PdfFooterAuditTest`, `CorpusCatalogChunkingAuditTest`,
@@ -38,6 +48,8 @@ tests (`PdfFooterAuditTest`, `CorpusCatalogChunkingAuditTest`,
 |---|---|
 | Tests + jar | `mvn -B -ntp verify` |
 | Static analysis (PMD 7) | `mvn -B -ntp -DskipTests pmd:check` |
+| Frontend typecheck, lint, unit tests, build | `cd frontend && npm run check` |
+| Frontend E2E against the packaged jar | `cd frontend && npm run test:e2e` |
 | Documented test count matches Surefire | `scripts/check-test-count.sh` |
 | Documentation structure, links, front matter | `scripts/check-docs.sh` |
 | Documentation anchors (`file.md#heading`) | `scripts/check-anchors.sh` |

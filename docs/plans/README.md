@@ -19,6 +19,8 @@ Dated artifacts are kept in German as the original engineering log; they are not
 
 | Datei | Ziel | Status | Exit-Kriterium |
 |---|---|---|---|
+| [2026-12-09-react-ui-migration.md](2026-12-09-react-ui-migration.md) | Vollständige React-Ablösung der HTML-Oberfläche | teilweise umgesetzt | alle UI-Routen React, Legacy-Renderer entfernt, Eval-Set-Editor |
+
 | [OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) | Suche messbar verbessern, ohne Default-Regression | Dauerläufer | kein Exit; Nordstern-Metriken in der Datei |
 | [2026-10-28-search-hardening.md](2026-10-28-search-hardening.md) | Suche/MCP nach externer Bewertung härten | offen | Befunde abgearbeitet oder verworfen |
 | [2026-10-29-mcp-trust.md](2026-10-29-mcp-trust.md) | MCP-Vertrauen und Quellen-Scoping (Runde 3) | offen | Pakete A/B umgesetzt oder verworfen |

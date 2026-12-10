@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- React 19/TypeScript/Vite application now serves every user-facing route: dashboard,
+  search, documents, document/source/PDF viewers, status, admin login, jobs, sources,
+  documents, backups, import, evaluation lab and settings. The server-rendered pages are
+  no longer the default UI; `kb.ui.enabled=false` remains a compatibility path for legacy
+  controller tests.
+- JSON APIs for the React app: public dashboard/status/search/documents/reader/source/PDF
+  metadata, session/CSRF/logout, and the full admin job/source/document/backup/import/eval
+  surface. Admin mutations use the existing session and CSRF protection.
+- Fixed Spring Batch job creation on a fresh Derby schema: the repository now detects the
+  Batch 6 `BATCH_*_SEQ` tables instead of falling back to the non-existent legacy
+  `JOB_SEQ`, so admin ingestion works out of the box.
+- Playwright Test and Playwright MCP setup, Vitest/Testing Library/axe checks, project
+  frontend skills and `docs/FRONTEND_DEVELOPMENT.md`.
 - `mcp-tools.json` at the repository root mirrors all eight MCP tools with all four
   hints as explicit booleans. Scanners with a limited Java reader (M8ven) can read it
   without running the SDK builders; `scripts/mcp-contract.sh` fails on drift.

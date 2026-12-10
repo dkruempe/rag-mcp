@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -40,10 +40,12 @@ and never pushes.
 `docker compose build` reads the values from `KB_BUILD_SHA`, `KB_BUILD_DIRTY`,
 `KB_BUILD_BRANCH` and `KB_BUILD_TIME`; without them the build stays fail-closed.
 
-The build is two-stage: `maven:3.9-eclipse-temurin-21` builds `target/kb.jar`,
-`eclipse-temurin:21-jre` provides the runtime. Tests do **not** run in the Docker build
-(`-DskipTests`); `mvn test` belongs in CI or before the build. The runtime runs as user
-`kb` (UID/GID `10001`), not as root.
+The build has three stages: `node:24-bookworm-slim` builds the React bundle under
+`frontend/dist`, `maven:3.9-eclipse-temurin-21` copies it into `target/kb.jar` with
+`-Pfrontend -Dfrontend.npm.skip=true`, and `eclipse-temurin:21-jre` provides the runtime.
+The image therefore serves both the server-rendered pages and `/ui` without Node at
+runtime. Tests do **not** run in the Docker build (`-DskipTests`); `mvn test` belongs in CI
+or before the build. The runtime runs as user `kb` (UID/GID `10001`), not as root.
 
 ## Starting a single container
 
