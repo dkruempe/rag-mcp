@@ -61,8 +61,9 @@ frontend/src/
   tests/        unit (Vitest/RTL/axe), e2e (Playwright)
 ```
 
-No UI kit, CSS framework or icon package is used. `react-router-dom` is the only additional
-runtime dependency. Components use the shared tokens in `frontend/src/styles/tokens.css`.
+No UI kit, CSS framework or icon package is used. `react-router-dom` and `yaml` (parsing the
+eval-set editor) are the only additional runtime dependencies. Components use the shared
+tokens in `frontend/src/styles/tokens.css`.
 
 ## 3. Authentication and CSRF
 
