@@ -84,6 +84,7 @@ runtime dependency. Components use the shared tokens in `frontend/src/styles/tok
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/dashboard` | public dashboard status, stats, jobs, progress |
+| `GET` | `/api/dashboard/progress/stream` | server-sent ingest progress (`text/event-stream`, one event per second) |
 | `GET` | `/api/status` | status/stats snapshot |
 | `GET` | `/api/search` | search result + filters + presentation HTML |
 | `GET` | `/api/documents` | paged active-document list |
@@ -98,11 +99,16 @@ runtime dependency. Components use the shared tokens in `frontend/src/styles/tok
 | `GET/POST` | `/api/admin/documents...` | document list and status |
 | `GET/POST` | `/api/admin/backups...` | list, create, verify |
 | `GET/POST` | `/api/admin/import...` | upload, list, pending, delete |
-| `GET/POST` | `/api/admin/evals...` | files, runs, start, report JSON/text |
+| `GET/POST` | `/api/admin/evals...` | files, runs, start, report JSON/text, create/delete eval sets |
 | `GET` | `/api/admin/settings` | read-only runtime settings |
 
 All errors use `{ "error": "...", "message": "..." }`; server stack traces are never sent
 to the browser.
+
+The dashboard subscribes to `/api/dashboard/progress/stream` with `EventSource`. SSE fits
+better than WebSocket here: progress is one-way JSON, needs no client messages, and the
+browser reconnects on its own. If `EventSource` is unavailable or the stream fails, the hook
+falls back to a two-second `GET /api/dashboard/progress` poll only while the tab is visible.
 
 ## 5. Prerequisites
 
@@ -151,8 +157,15 @@ The Playwright suite covers:
 - admin redirect, login, logout and protected API 401/403;
 - real Markdown ingestion through the admin API, job polling, search, reader and source
   viewer;
-- admin pages for backups, import, evaluation and settings;
+- the ingest wizard (test, chunk preview, start ingest) through the UI;
+- backup creation plus verification, and the import error path;
+- an evaluation run with report JSON, and the eval-set editor (create, add question, save,
+  delete);
+- the live dashboard quality card fed by the progress stream;
 - WCAG 2.2 AA axe checks in real Chromium.
+
+The suite has 15 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
+isolated `KB_HOME` and never touches `./data`.
 
 Use Playwright MCP for exploratory checks: navigate, read console/network, take screenshots
 at desktop and 375 px, exercise dialogs and report what was actually observed.
@@ -217,11 +230,16 @@ not blocked by stats or job queries.
 
 ## 11. Known limitations and next steps
 
-- Eval sets under `KB_HOME/eval` can be created and edited as validated YAML in the lab;
-  bundled sets stay read-only. A structured test-case form (instead of YAML) is not built.
+- Eval sets under `KB_HOME/eval` can be created, edited, renamed and deleted in the lab. The
+  structured editor covers the common question fields; unknown keys stay available in the
+  raw YAML section. Bundled sets are copied back from the jar on the next run.
+- **Quality gates** are shown in the report for orientation. Release enforcement stays in
+  `scripts/eval-gate.sh` (baseline comparison, corpus fingerprint, exit codes); the UI does
+  not duplicate that policy.
 - **Retrieval-profile experiments** are not a backend feature; the lab compares existing
   evaluation reports, it does not invent a second evaluation engine.
-- **PDF extraction quality** is present in the report JSON but not fully surfaced in the UI.
+- **PDF extraction quality** (table-section, term and target rates) is shown in the report
+  from the existing report JSON.
 - **Legacy renderers/assets** are still in the tree for `kb.ui.enabled=false` controller
   tests; they are not reachable in the default UI. Physical deletion is the remaining
   Phase E cleanup.

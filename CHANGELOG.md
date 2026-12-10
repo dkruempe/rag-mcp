@@ -21,6 +21,14 @@ All notable changes to this project are documented here. The format follows
   `JOB_SEQ`, so admin ingestion works out of the box.
 - Playwright Test and Playwright MCP setup, Vitest/Testing Library/axe checks, project
   frontend skills and `docs/FRONTEND_DEVELOPMENT.md`.
+- Live dashboard progress over server-sent events
+  (`GET /api/dashboard/progress/stream`) with a visibility-aware polling fallback; the
+  dashboard also shows zero-hit and answerability rates, p50/p95 search latency, failed
+  documents, unresolved skips and embedding coverage.
+- Evaluation Lab: structured test-case editor (plus raw YAML), eval-set rename and delete,
+  derived nDCG/error/citation/term rates and PDF extraction metrics in the report view.
+- Ingest wizard steps for source test, chunk preview and ingest start; source lists show
+  the document count per source.
 - `mcp-tools.json` at the repository root mirrors all eight MCP tools with all four
   hints as explicit booleans. Scanners with a limited Java reader (M8ven) can read it
   without running the SDK builders; `scripts/mcp-contract.sh` fails on drift.
@@ -46,6 +54,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The admin job JSON now includes `percent` and `running`, so the React job monitor renders
+  real progress and stops polling when a job finishes.
 - Enabling OAuth no longer turns an empty `KB_MCP_TOKEN` endpoint into a pass-through:
   without a static token, MCP calls require a live OAuth access token.
 - Confluence exotic macros (`jira`, `widget`, `include`, user mentions) are dropped

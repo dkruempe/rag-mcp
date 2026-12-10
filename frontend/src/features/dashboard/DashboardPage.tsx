@@ -1,7 +1,14 @@
 import { Link } from "react-router-dom";
 import { fetchDashboard } from "../../api/public";
 import { useApi } from "../../hooks/useApi";
-import { formatDate, formatDuration, formatNumber, jobTone } from "../../utils/format";
+import { useProgressStream } from "../../hooks/useProgressStream";
+import {
+  formatDate,
+  formatDuration,
+  formatNumber,
+  formatPercent,
+  jobTone,
+} from "../../utils/format";
 import {
   Callout,
   Card,
@@ -15,6 +22,7 @@ import { PageHeader } from "../../components/layout/PageHeader";
 
 export function DashboardPage() {
   const dashboard = useApi("dashboard", fetchDashboard);
+  const live = useProgressStream();
 
   if (dashboard.loading && !dashboard.data) {
     return <LoadingState label="Loading the knowledge base overview…" />;
@@ -34,7 +42,8 @@ export function DashboardPage() {
     );
   }
 
-  const { status, stats, jobs, progress, capturedAt, stale, adminEnabled } = dashboard.data;
+  const { status, stats, jobs, capturedAt, stale, adminEnabled } = dashboard.data;
+  const progress = live.progress ?? dashboard.data.progress;
   const running = progress?.running ?? false;
 
   return (
@@ -132,6 +141,60 @@ export function DashboardPage() {
         <Callout tone="warning" title="Statistics unavailable">
           The document and index counts could not be read. See the logs for details.
         </Callout>
+      )}
+
+      {stats && (
+        <Card
+          title="Quality and operations"
+          description={
+            live.connected
+              ? "Live progress via server-sent events."
+              : "Progress falls back to polling when SSE is unavailable."
+          }
+        >
+          <div className="metric-grid">
+            <MetricCard
+              label="Zero-hit rate"
+              value={formatPercent(stats.onlineMetrics?.zeroHitRate, 1)}
+              hint="Queries with no result in the query log"
+            />
+            <MetricCard
+              label="Answerable rate"
+              value={formatPercent(stats.onlineMetrics?.answerableRate, 1)}
+              hint="Recorded verdicts in the query log"
+            />
+            <MetricCard
+              label="p50 search"
+              value={
+                stats.onlineMetrics?.latencyP50Ms != null
+                  ? `${stats.onlineMetrics.latencyP50Ms} ms`
+                  : "–"
+              }
+            />
+            <MetricCard
+              label="p95 search"
+              value={
+                stats.onlineMetrics?.latencyP95Ms != null
+                  ? `${stats.onlineMetrics.latencyP95Ms} ms`
+                  : "–"
+              }
+            />
+            <MetricCard
+              label="Failed documents"
+              value={formatNumber(stats.failedDocuments)}
+              hint="Needs operator attention"
+            />
+            <MetricCard
+              label="Unresolved skips"
+              value={formatNumber(stats.unresolvedSkippedItems)}
+            />
+            <MetricCard
+              label="Embedding coverage"
+              value={formatPercent(stats.embeddingCoverageRatio, 1)}
+              hint={`${formatNumber(stats.coveredChunks)} chunks embedded`}
+            />
+          </div>
+        </Card>
       )}
 
       <Card

@@ -1,8 +1,15 @@
 import { useState } from "react";
-import { fetchEvalReport, fetchEvalSets, fetchEvals, saveEvalSet } from "../../api/admin";
+import { useSearchParams } from "react-router-dom";
+import {
+  deleteEvalSet,
+  fetchEvalReport,
+  fetchEvalSets,
+  fetchEvals,
+  saveEvalSet,
+} from "../../api/admin";
 import type { EvalReport, EvalRun, EvalSet } from "../../types/api";
 import { useApi } from "../../hooks/useApi";
-import { formatDate, formatPercent } from "../../utils/format";
+import { formatDate, formatNumber, formatPercent } from "../../utils/format";
 import {
   Button,
   Callout,
@@ -16,7 +23,9 @@ import {
 } from "../../components/ui";
 import { TextAreaField } from "../../components/forms/Controls";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { JobLauncher } from "./JobLauncher";
+import { EvalSetEditor } from "./EvalSetEditor";
 
 const GATES = [
   { label: "Recall@K ≥ 90 %", value: (report: EvalReport) => report.recallAtK ?? 0, target: 0.9 },
@@ -56,15 +65,37 @@ function runName(run: EvalRun): string {
 }
 
 export function AdminEvalsPage() {
+  const [searchParams] = useSearchParams();
   const evals = useApi("admin:evals", fetchEvals);
   const sets = useApi("admin:eval-sets", fetchEvalSets);
   const [selected, setSelected] = useState<string[]>([]);
-  const [reportName, setReportName] = useState<string | null>(null);
+  const [reportName, setReportName] = useState<string | null>(searchParams.get("run"));
+  const [deleteName, setDeleteName] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [editing, setEditing] = useState<EvalSet | null>(null);
+  const [renameFrom, setRenameFrom] = useState<string | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
+
+  async function removeSet() {
+    if (!deleteName) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      await deleteEvalSet(deleteName);
+      showToast("Eval set deleted.", "success");
+      setDeleteName(null);
+      sets.reload();
+      evals.reload();
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : "Delete failed.", "danger");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   async function saveSet() {
     if (!editing) {
@@ -74,8 +105,14 @@ export function AdminEvalsPage() {
     setEditorError(null);
     try {
       await saveEvalSet(editing.name, editing.content);
+      if (renameFrom && renameFrom !== editing.name) {
+        // Renaming creates the new file; drop the old one afterwards so the
+        // lab does not show two copies. A missing old file is not an error.
+        await deleteEvalSet(renameFrom).catch(() => undefined);
+      }
       showToast("Eval set saved and validated.", "success");
       setEditing(null);
+      setRenameFrom(null);
       sets.reload();
       evals.reload();
     } catch (cause) {
@@ -101,13 +138,14 @@ export function AdminEvalsPage() {
         lead="Run existing eval sets, inspect metrics and compare reports. The frontend never re-implements the retrieval or evaluation engine."
         actions={
           <Button
-            onClick={() =>
+            onClick={() => {
+              setRenameFrom(null);
               setEditing({
                 name: "new-set.yaml",
                 content:
                   'version: 1\nquestions:\n  - id: example\n    question: "Example question?"\n    category: en-natural\n    source: example\n    product: example\n    external_id: example.html\n',
-              })
-            }
+              });
+            }}
           >
             New eval set
           </Button>
@@ -177,13 +215,14 @@ export function AdminEvalsPage() {
                 </p>
               </div>
               <Button
-                onClick={() =>
+                onClick={() => {
+                  setRenameFrom(null);
                   setEditing({
                     name: "new-set.yaml",
                     content:
                       'version: 1\nquestions:\n  - id: example\n    question: "Example question?"\n    category: en-natural\n    source: example\n    product: example\n    external_id: example.html\n',
-                  })
-                }
+                  });
+                }}
               >
                 New set
               </Button>
@@ -210,9 +249,19 @@ export function AdminEvalsPage() {
                           <button
                             className="button-link"
                             type="button"
-                            onClick={() => setEditing(set)}
+                            onClick={() => {
+                              setRenameFrom(set.name);
+                              setEditing(set);
+                            }}
                           >
                             Edit YAML
+                          </button>{" "}
+                          <button
+                            className="button-link"
+                            type="button"
+                            onClick={() => setDeleteName(set.name)}
+                          >
+                            Delete
                           </button>
                         </td>
                       </tr>
@@ -324,13 +373,20 @@ export function AdminEvalsPage() {
               onChange={(event) => setEditing({ ...editing, name: event.target.value })}
               hint="Must end in .yaml and stay inside KB_HOME/eval."
             />
-            <TextAreaField
-              label="YAML content"
-              value={editing.content}
-              onChange={(event) => setEditing({ ...editing, content: event.target.value })}
-              rows={22}
-              className="mono"
+            <EvalSetEditor
+              content={editing.content}
+              onChange={(content) => setEditing({ ...editing, content })}
             />
+            <details>
+              <summary>Raw YAML</summary>
+              <TextAreaField
+                label="YAML content"
+                value={editing.content}
+                onChange={(event) => setEditing({ ...editing, content: event.target.value })}
+                rows={18}
+                className="mono"
+              />
+            </details>
             {editorError && (
               <p className="field-error" role="alert">
                 {editorError}
@@ -339,8 +395,45 @@ export function AdminEvalsPage() {
           </div>
         )}
       </Dialog>
+      <ConfirmDialog
+        open={deleteName !== null}
+        title="Delete eval set?"
+        description={`Delete ${deleteName ?? ""} from KB_HOME/eval? Bundled sets are copied back from the jar when they are used again.`}
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={() => void removeSet()}
+        onDismiss={() => setDeleteName(null)}
+      />
     </div>
   );
+}
+
+function ndcg(report: EvalReport): number {
+  const results = report.results ?? [];
+  if (results.length === 0) {
+    return 0;
+  }
+  const total = results.reduce((sum, result) => {
+    return sum + (result.rank && result.rank > 0 ? 1 / Math.log2(result.rank + 1) : 0);
+  }, 0);
+  return total / results.length;
+}
+
+function errorRate(report: EvalReport): number {
+  const results = report.results ?? [];
+  if (results.length === 0) {
+    return 0;
+  }
+  return results.filter((result) => result.status !== "HIT").length / results.length;
+}
+
+function citationRate(report: EvalReport): number {
+  return report.citationChecked ? (report.citationResolvable ?? 0) / report.citationChecked : 0;
+}
+
+function termRate(report: EvalReport): number {
+  return report.termChecked ? (report.termMatched ?? 0) / report.termChecked : 0;
 }
 
 function ReportPanel({ name }: { name: string }) {
@@ -383,6 +476,67 @@ function ReportBody({ report }: { report: EvalReport }) {
           <p className="metric-value">{report.p95LatencyMs ?? "–"} ms</p>
         </div>
       </div>
+      <section>
+        <h3>Derived quality indicators</h3>
+        <div className="grid">
+          <div className="metric-card">
+            <p className="metric-label">nDCG@K (derived)</p>
+            <p className="metric-value">{formatPercent(ndcg(report), 1)}</p>
+            <p className="metric-hint">Binary relevance from the existing result ranks</p>
+          </div>
+          <div className="metric-card">
+            <p className="metric-label">Error rate</p>
+            <p className="metric-value">{formatPercent(errorRate(report), 1)}</p>
+            <p className="metric-hint">Questions without a HIT</p>
+          </div>
+          <div className="metric-card">
+            <p className="metric-label">Citation resolvable</p>
+            <p className="metric-value">{formatPercent(citationRate(report), 1)}</p>
+          </div>
+          <div className="metric-card">
+            <p className="metric-label">Term match</p>
+            <p className="metric-value">{formatPercent(termRate(report), 1)}</p>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h3>PDF extraction quality</h3>
+        <div className="table-wrap">
+          <table className="data-table">
+            <caption className="visually-hidden">
+              PDF extraction metrics from the existing report
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                <th scope="col">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["Table section rate", report.table_section_rate, "percent"],
+                  ["Table section term rate", report.table_section_term_rate, "percent"],
+                  ["Document term rate", report.doc_term_rate, "percent"],
+                  ["Table sections", report.table_section_count, "number"],
+                  ["Table target total", report.table_target_total, "number"],
+                ] as const
+              ).map(([label, value, kind]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td>
+                    {typeof value === "number"
+                      ? kind === "number"
+                        ? formatNumber(value)
+                        : formatPercent(value, 1)
+                      : "–"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
       <section>
         <h3>Quality gates</h3>
         <div className="eval-gates">

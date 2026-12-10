@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ingestSource, testSource } from "../../api/admin";
+import { ingestSource, startJob, testSource } from "../../api/admin";
 import type { SourceSummary } from "../../types/api";
 import { Button, Dialog, useToast } from "../../components/ui";
 import { CheckboxField } from "../../components/forms/Controls";
@@ -20,6 +20,7 @@ export function IngestWizard({
   const [limit, setLimit] = useState(5);
   const [previewChunks, setPreviewChunks] = useState(2);
   const [testJobId, setTestJobId] = useState<string | null>(null);
+  const [previewJobId, setPreviewJobId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -27,6 +28,7 @@ export function IngestWizard({
   function reset() {
     setStep(0);
     setTestJobId(null);
+    setPreviewJobId(null);
     setFullRescan(false);
   }
 
@@ -41,6 +43,26 @@ export function IngestWizard({
       setStep(1);
     } catch (cause) {
       showToast(cause instanceof Error ? cause.message : "Source test failed.", "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function preview() {
+    if (!source) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const job = await startJob("PREVIEW", {
+        source: source.name,
+        limit: String(limit),
+        previewChunks: String(previewChunks),
+      });
+      setPreviewJobId(job.id);
+      setStep(2);
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : "Preview failed.", "danger");
     } finally {
       setBusy(false);
     }
@@ -72,7 +94,7 @@ export function IngestWizard({
         reset();
       }}
       title={`Ingest source${source ? `: ${source.name}` : ""}`}
-      description="Test the source first, inspect the result, then start the ingest."
+      description="Configure, test, preview, then start the ingest. Every step uses the existing admin jobs."
       size="lg"
       footer={
         <>
@@ -93,6 +115,22 @@ export function IngestWizard({
           {step === 1 && (
             <>
               <Button onClick={() => setStep(0)}>Back</Button>
+              <Button variant="primary" loading={busy} onClick={() => void preview()}>
+                Run preview
+              </Button>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <Button onClick={() => setStep(1)}>Back</Button>
+              <Button variant="primary" onClick={() => setStep(3)}>
+                Continue
+              </Button>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <Button onClick={() => setStep(2)}>Back</Button>
               <Button variant="primary" loading={busy} onClick={() => void ingest()}>
                 Start ingest
               </Button>
@@ -103,8 +141,9 @@ export function IngestWizard({
     >
       <ol className="wizard-steps">
         <li className={`wizard-step${step === 0 ? " is-active" : ""}`}>1. Configure</li>
-        <li className={`wizard-step${step === 1 ? " is-active" : ""}`}>2. Test and preview</li>
-        <li className="wizard-step">3. Start ingest</li>
+        <li className={`wizard-step${step === 1 ? " is-active" : ""}`}>2. Test</li>
+        <li className={`wizard-step${step === 2 ? " is-active" : ""}`}>3. Preview</li>
+        <li className={`wizard-step${step === 3 ? " is-active" : ""}`}>4. Start ingest</li>
       </ol>
       {step === 0 && (
         <div className="stack">
@@ -144,8 +183,29 @@ export function IngestWizard({
         <div className="stack">
           <JobMonitor jobId={testJobId} />
           <p className="field-hint">
-            Review the job detail above. If the source is reachable and the preview looks sane,
-            start the ingest. The ingest uses the same source configuration.
+            The test checks reachability and parses sample documents. Review the detail, then run a
+            chunk preview.
+          </p>
+        </div>
+      )}
+      {step === 2 && previewJobId && (
+        <div className="stack">
+          <JobMonitor jobId={previewJobId} />
+          <p className="field-hint">
+            The preview reads and parses without writing to Derby or Lucene. If it looks sane,
+            continue to the ingest confirmation.
+          </p>
+        </div>
+      )}
+      {step === 3 && (
+        <div className="stack">
+          <p>
+            Start ingesting <strong>{source?.name}</strong>
+            {fullRescan ? " with a full rescan." : " incrementally."}
+          </p>
+          <p className="field-hint">
+            The job runs in this JVM and can be observed on the job page. Do not restart serve while
+            an index or embedding step is active.
           </p>
         </div>
       )}

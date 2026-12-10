@@ -11,6 +11,7 @@ import type {
   ImportData,
   SettingsData,
   SourceRecord,
+  SourceSummary,
   SourceView,
 } from "../types/api";
 
@@ -38,8 +39,8 @@ export function retryJob(id: string): Promise<AdminJob> {
   return apiPost<AdminJob>(`/api/admin/jobs/${encodeURIComponent(id)}/retry`);
 }
 
-export function fetchSources(signal?: AbortSignal): Promise<SourceRecord[]> {
-  return apiGet<SourceRecord[]>("/api/admin/sources", { signal });
+export function fetchSources(signal?: AbortSignal): Promise<SourceSummary[]> {
+  return apiGet<SourceSummary[]>("/api/admin/sources", { signal });
 }
 
 export function fetchSource(id: string, signal?: AbortSignal): Promise<SourceView> {
@@ -149,6 +150,10 @@ export function fetchEvalSets(signal?: AbortSignal): Promise<EvalSet[]> {
 
 export function saveEvalSet(name: string, content: string): Promise<EvalSet> {
   return apiPost<EvalSet>("/api/admin/evals/sets", { name, content });
+}
+
+export function deleteEvalSet(name: string): Promise<{ deleted: boolean }> {
+  return apiPost<{ deleted: boolean }>(`/api/admin/evals/sets/${encodeURIComponent(name)}/delete`);
 }
 
 export function fetchEvalReport(name: string): Promise<EvalReport> {

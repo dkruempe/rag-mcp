@@ -135,8 +135,8 @@ public class AdminApiController {
     }
 
     @GetMapping("/sources")
-    public List<SourceRecord> sources() {
-        return sources.all();
+    public List<SourceSummary> sources() {
+        return sourceRepository.findAllSummaries();
     }
 
     @GetMapping("/sources/{id}")
@@ -274,6 +274,12 @@ public class AdminApiController {
     public AdminEvalSetService.EvalSet saveEvalSet(
             @RequestBody AdminEvalSetService.EvalSet request) throws IOException {
         return evalSets.save(request.name(), request.content());
+    }
+
+    @PostMapping("/evals/sets/{name}/delete")
+    public Map<String, Boolean> deleteEvalSet(@PathVariable String name) throws IOException {
+        evalSets.delete(name);
+        return Map.of("deleted", true);
     }
 
     @PostMapping("/evals")

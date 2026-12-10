@@ -34,6 +34,15 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # The released jar ships the React bundle. Without Node the build would
+      # fall back to the legacy server-rendered UI.
+      - name: Set up Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
       # A tag must describe exactly the version in pom.xml. SNAPSHOT versions
       # are never released, so the gate fails before anything is published.
       - name: Check tag against pom version
@@ -70,7 +79,7 @@ jobs:
           echo "releasing $version"
 
       - name: Test and package
-        run: mvn -B -ntp verify
+        run: mvn -B -ntp -Pfrontend verify
 
       - name: Check documented test count
         run: scripts/check-test-count.sh
@@ -106,6 +115,7 @@ jobs:
           RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" doctor
           RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" start
           curl -fsS http://127.0.0.1:18080/actuator/health >/dev/null
+          curl -fsS http://127.0.0.1:18080/ | grep -q 'id="root"'
           RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" stop
           rm -rf "$tmp"
 
@@ -180,5 +190,6 @@ jobs:
           RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" doctor
           RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" start
           curl -fsS http://127.0.0.1:18081/actuator/health >/dev/null
+          curl -fsS http://127.0.0.1:18081/ | grep -q 'id="root"'
           RAG_MCP_CONFIG_DIR="$tmp/config" "$tmp/bin/rag-mcp" stop
           rm -rf "$tmp"

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchSources, setSourceEnabled } from "../../api/admin";
-import type { SourceRecord } from "../../types/api";
+import type { SourceSummary } from "../../types/api";
 import { useApi } from "../../hooks/useApi";
-import { formatDate } from "../../utils/format";
+import { formatDate, formatNumber } from "../../utils/format";
 import {
   Button,
   EmptyState,
@@ -17,10 +17,10 @@ import { IngestWizard } from "./IngestWizard";
 
 export function AdminSourcesPage() {
   const sources = useApi("admin:sources", fetchSources);
-  const [wizard, setWizard] = useState<SourceRecord | null>(null);
+  const [wizard, setWizard] = useState<SourceSummary | null>(null);
   const { showToast } = useToast();
 
-  async function toggle(source: SourceRecord) {
+  async function toggle(source: SourceSummary) {
     try {
       await setSourceEnabled(source.id, !source.enabled);
       showToast(`Source ${source.enabled ? "disabled" : "enabled"}.`, "success");
@@ -73,6 +73,7 @@ export function AdminSourcesPage() {
                 <th scope="col">Kind</th>
                 <th scope="col">License</th>
                 <th scope="col">Status</th>
+                <th scope="col">Docs</th>
                 <th scope="col">Last sync</th>
                 <th scope="col">Actions</th>
               </tr>
@@ -89,7 +90,7 @@ export function AdminSourcesPage() {
                   <td>
                     <StatusBadge status={source.enabled ? "ENABLED" : "DISABLED"} />
                   </td>
-
+                  <td>{formatNumber(source.documentCount)}</td>
                   <td>{formatDate(source.lastSyncAt)}</td>
                   <td>
                     <div className="cluster">

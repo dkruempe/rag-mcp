@@ -152,3 +152,147 @@ test("admin creates a source through the React form", async ({ page }) => {
   await page.getByRole("button", { name: "Save source" }).click();
   await expect(page.getByRole("heading", { name: `Edit ${name}` })).toBeVisible();
 });
+
+async function waitForJob(page: Page, id: string) {
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(async (jobId) => {
+          const response = await fetch(`/api/admin/jobs/${jobId}`);
+          return ((await response.json()) as { status: string }).status;
+        }, id),
+      { timeout: 120_000, intervals: [1_000] },
+    )
+    .toMatch(/COMPLETED|FAILED/);
+  return page.evaluate(async (jobId) => {
+    const response = await fetch(`/api/admin/jobs/${jobId}`);
+    return (await response.json()) as { id: string; status: string; message: string };
+  }, id);
+}
+
+test("admin creates and verifies a backup", async ({ page }) => {
+  await login(page);
+  const job = await mutate<{ id: string }>(page, "/api/admin/backups", {});
+  const finished = await waitForJob(page, job.id);
+  expect(finished.status).toBe("COMPLETED");
+
+  const backups = await page.evaluate(async () => {
+    const response = await fetch("/api/admin/backups");
+    return (await response.json()) as Array<{ name: string; valid: boolean }>;
+  });
+  expect(backups.length).toBeGreaterThan(0);
+  const name = backups[0].name;
+  const verified = await mutate<{ message: string }>(
+    page,
+    `/api/admin/backups/${encodeURIComponent(name)}/verify`,
+    {},
+  );
+  expect(verified.message).toContain("Backup");
+});
+
+test("admin runs an evaluation and reads the report", async ({ page }) => {
+  await login(page);
+  const job = await mutate<{ id: string }>(page, "/api/admin/evals", {
+    file: "questions.yaml",
+    mode: "keyword",
+    topK: 5,
+    diagnostics: false,
+  });
+  const finished = await waitForJob(page, job.id);
+  expect(finished.status).toBe("COMPLETED");
+
+  const runName = `admin-${job.id}`;
+  const report = await page.evaluate(async (name) => {
+    const response = await fetch(`/api/admin/evals/${encodeURIComponent(name)}/report.json`);
+    return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+  }, runName);
+  expect(report.status).toBe(200);
+  expect(report.body).toHaveProperty("recallAtK");
+});
+
+test("ingest wizard tests, previews and starts an ingestion", async ({ page }) => {
+  await login(page);
+  const name = `wizard-source-${Date.now()}`;
+  await mutate(page, "/api/admin/sources", {
+    id: null,
+    kind: "DOC_DIR",
+    name,
+    baseUri: fixtureDir,
+    licenseTag: "TEST",
+    product: "e2e",
+    version: "1",
+    lang: "en",
+    recursive: true,
+    configJson: "{}",
+    enabled: true,
+  });
+
+  await page.goto("/admin/sources");
+  const row = page.getByRole("row", { name: new RegExp(name) });
+  await row.getByRole("button", { name: "Ingest" }).click();
+  const dialog = page.getByRole("dialog", { name: /Ingest source/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Test source" }).click();
+  await expect(dialog.getByText("COMPLETED")).toBeVisible({ timeout: 60_000 });
+  await dialog.getByRole("button", { name: "Run preview" }).click();
+  await expect(dialog.getByText("COMPLETED")).toBeVisible({ timeout: 60_000 });
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.getByRole("button", { name: "Start ingest" }).click();
+  await expect(page).toHaveURL(/\/admin\/jobs\//);
+  await expect(page.getByRole("heading", { name: "INGEST" })).toBeVisible();
+});
+
+test("import page rejects a non-backup upload without leaking internals", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/import");
+  await page.setInputFiles('input[type="file"]', {
+    name: "not-a-backup.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not a zip"),
+  });
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText(/ZIP|backup|failed|could not/i).first()).toBeVisible();
+});
+
+test("eval set editor creates and deletes a set through the UI", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/evals");
+  const name = `ui-set-${Date.now()}.yaml`;
+  await page.getByRole("button", { name: "New eval set" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit eval set" });
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel("File name").fill(name);
+  await dialog.getByLabel("Question 1 question").fill("What is a chunk?");
+  await dialog.getByRole("button", { name: "Add question" }).click();
+  await expect(dialog.getByLabel("Question 2 question")).toBeVisible();
+  await dialog.getByRole("button", { name: "Save set" }).click();
+  await expect(page.getByText("Eval set saved and validated.")).toBeVisible();
+
+  const row = page.getByRole("row", { name: new RegExp(name) }).filter({ hasText: "Edit YAML" });
+  await expect(row).toBeVisible();
+
+  const renamed = `renamed-${name}`;
+  await row.getByRole("button", { name: "Edit YAML" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit eval set" });
+  await edit.getByLabel("File name").fill(renamed);
+  await edit.getByRole("button", { name: "Save set" }).click();
+  await expect(page.getByText("Eval set saved and validated.")).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  const renamedRow = page
+    .getByRole("row", { name: new RegExp(`^${renamed}`) })
+    .filter({ hasText: "Edit YAML" });
+  await expect(renamedRow).toBeVisible();
+
+  await renamedRow.getByRole("button", { name: "Delete" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete eval set?" });
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Eval set deleted.")).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(`^${renamed}`) })).toHaveCount(0);
+});
+
+test("dashboard shows live quality metrics", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Quality and operations" })).toBeVisible();
+  await expect(page.getByText("Zero-hit rate")).toBeVisible();
+});

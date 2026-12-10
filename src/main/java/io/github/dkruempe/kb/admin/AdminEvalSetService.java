@@ -86,4 +86,17 @@ public class AdminEvalSetService {
         }
         return new EvalSet(target.getFileName().toString(), Files.readString(target));
     }
+
+    public void delete(String name) throws IOException {
+        if (name == null || !SAFE_NAME.matcher(name.strip()).matches()) {
+            throw new IllegalArgumentException("Invalid eval set name");
+        }
+        Path target = root.resolve(name.strip()).normalize();
+        if (!target.getParent().equals(root)) {
+            throw new IllegalArgumentException("Invalid eval set path");
+        }
+        if (!Files.deleteIfExists(target)) {
+            throw new IllegalArgumentException("Eval set not found: " + name);
+        }
+    }
 }

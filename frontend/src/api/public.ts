@@ -3,6 +3,7 @@ import type {
   DashboardData,
   DocumentData,
   DocumentsData,
+  IngestProgress,
   PdfData,
   SearchData,
   SourceData,
@@ -22,6 +23,10 @@ function params(values: Record<string, string | number | null | undefined>): str
 
 export function fetchDashboard(signal?: AbortSignal): Promise<DashboardData> {
   return apiGet<DashboardData>("/api/dashboard", { ttlMs: 8_000, signal });
+}
+
+export function fetchIngestProgress(signal?: AbortSignal): Promise<IngestProgress | null> {
+  return apiGet<IngestProgress | null>("/api/dashboard/progress", { signal });
 }
 
 export function fetchStatus(signal?: AbortSignal): Promise<StatusData> {
