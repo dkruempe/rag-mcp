@@ -390,6 +390,8 @@ export interface ImportData {
 
 export interface EvalFile {
   name: string;
+  /** False for probe-only sets such as answerability-negatives.yaml. */
+  runnable: boolean;
 }
 
 export interface EvalRun {

@@ -56,6 +56,14 @@ All notable changes to this project are documented here. The format follows
 
 - The admin job JSON now includes `percent` and `running`, so the React job monitor renders
   real progress and stops polling when a job finishes.
+- The dashboard progress stream and `/api/dashboard/progress` also serialize `percent` and
+  `running`; the last-ingest card no longer shows an indeterminate bar that keeps moving
+  after the run has completed.
+- The Evaluation Lab only offers files with a top-level `questions:` list and defaults to
+  `questions.yaml`; probe sets such as `answerability-negatives.yaml` are no longer started
+  as a normal eval run and failing immediately.
+- A cached statistics snapshot is labelled "Stats N s old" instead of a misleading
+  `STALE` badge next to the current `READY` status.
 - Enabling OAuth no longer turns an empty `KB_MCP_TOKEN` endpoint into a pass-through:
   without a static token, MCP calls require a live OAuth access token.
 - Confluence exotic macros (`jira`, `widget`, `include`, user mentions) are dropped

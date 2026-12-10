@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { fetchOverview } from "../../api/admin";
 import { useApi } from "../../hooks/useApi";
 import { usePolling } from "../../hooks/usePolling";
-import { formatDate, formatNumber, formatPercent, jobTone } from "../../utils/format";
+import { formatAge, formatDate, formatNumber, formatPercent, jobTone } from "../../utils/format";
 import { Callout, EmptyState, ErrorState, LoadingState, StatusBadge } from "../../components/ui";
 import { MetricCard } from "../../components/tables/MetricCard";
 import { PageHeader } from "../../components/layout/PageHeader";
@@ -58,7 +58,14 @@ export function AdminOverviewPage() {
         </div>
         <div className="status-facts">
           <StatusBadge status={data.status.status} />
-          {data.stale && <StatusBadge status="STALE" tone="warning" />}
+          {data.stale && (
+            <span
+              className="text-muted"
+              title="Document and index counts come from a cached snapshot. The runtime status itself is current; open a job or reload to recompute the counts."
+            >
+              Stats {formatAge(data.capturedAt)}
+            </span>
+          )}
           <span>{formatDate(data.capturedAt)}</span>
         </div>
       </section>
@@ -81,7 +88,9 @@ export function AdminOverviewPage() {
           <MetricCard label="Failed" value={formatNumber(data.stats.failedDocuments)} />
           <MetricCard
             label="Coverage"
-            value={formatPercent(data.stats.embeddingCoverageRatio, 1)}
+            value={
+              data.stats.chunks > 0 ? formatPercent(data.stats.embeddingCoverageRatio, 1) : "–"
+            }
           />
         </div>
       )}

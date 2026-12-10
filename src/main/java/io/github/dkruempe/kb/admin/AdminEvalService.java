@@ -22,7 +22,15 @@ import java.util.Map;
 @ConditionalOnProperty(name = "kb.admin.enabled", havingValue = "true")
 public class AdminEvalService {
 
-    public record EvalFile(String name) {
+    /**
+     * One YAML file in the eval directories.
+     *
+     * @param runnable true when the file has a top-level {@code questions:}
+     *     list and can be started by the eval runner. Probe-only sets such as
+     *     {@code answerability-negatives.yaml} are listed for reference but
+     *     must not be offered as a normal evaluation run.
+     */
+    public record EvalFile(String name, boolean runnable) {
     }
 
     public record EvalRun(String name, String generatedAt, double recall, double mrr,
@@ -57,9 +65,10 @@ public class AdminEvalService {
         addYaml(result, homeEval);
         addYaml(result, devEval);
         for (String name : bundledEval) {
-            if (new ClassPathResource("eval/" + name).exists()
+            ClassPathResource resource = new ClassPathResource("eval/" + name);
+            if (resource.exists()
                     && result.stream().noneMatch(item -> item.name().equals(name))) {
-                result.add(new EvalFile(name));
+                result.add(new EvalFile(name, isRunnable(resource)));
             }
         }
         result.sort(Comparator.comparing(EvalFile::name));
@@ -129,6 +138,24 @@ public class AdminEvalService {
                 "diagnostics", Boolean.toString(diagnostics)), user);
     }
 
+    private static boolean isRunnable(Path path) {
+        try (var lines = Files.lines(path)) {
+            return lines.anyMatch(line -> line.startsWith("questions:"));
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean isRunnable(ClassPathResource resource) {
+        try (var lines = new java.io.BufferedReader(
+                new java.io.InputStreamReader(resource.getInputStream(),
+                        java.nio.charset.StandardCharsets.UTF_8)).lines()) {
+            return lines.anyMatch(line -> line.startsWith("questions:"));
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     private void addYaml(List<EvalFile> result, Path directory) throws IOException {
         if (!Files.isDirectory(directory)) {
             return;
@@ -138,7 +165,7 @@ public class AdminEvalService {
                 String name = path.getFileName().toString();
                 if (Files.isRegularFile(path) && name.endsWith(".yaml")
                         && result.stream().noneMatch(item -> item.name().equals(name))) {
-                    result.add(new EvalFile(name));
+                    result.add(new EvalFile(name, isRunnable(path)));
                 }
             }
         }

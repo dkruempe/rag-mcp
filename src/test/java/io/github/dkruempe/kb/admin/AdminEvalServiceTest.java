@@ -39,6 +39,31 @@ class AdminEvalServiceTest {
     }
 
     @Test
+    void marksOnlyQuestionSetsAsRunnable(@TempDir Path home, @TempDir Path devEval)
+            throws Exception {
+        Files.writeString(devEval.resolve("valid.yaml"),
+                "version: 1\nquestions:\n  - id: q1\n");
+        Files.writeString(devEval.resolve("probes.yaml"),
+                "version: 1\nprobes:\n  - id: p1\n");
+        AdminEvalService service = new AdminEvalService(properties(home),
+                mock(AdminJobService.class), devEval,
+                List.of("questions-home-assistant.yaml"));
+
+        assertThat(service.files())
+                .filteredOn(file -> file.name().equals("valid.yaml"))
+                .extracting(EvalFile::runnable)
+                .containsExactly(true);
+        assertThat(service.files())
+                .filteredOn(file -> file.name().equals("probes.yaml"))
+                .extracting(EvalFile::runnable)
+                .containsExactly(false);
+        assertThat(service.files())
+                .filteredOn(file -> file.name().equals("questions-home-assistant.yaml"))
+                .extracting(EvalFile::runnable)
+                .containsExactly(true);
+    }
+
+    @Test
     void productionConstructorIncludesHomeAssistantSet(@TempDir Path home) throws Exception {
         AdminEvalService service = new AdminEvalService(properties(home),
                 mock(AdminJobService.class));

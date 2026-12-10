@@ -3,6 +3,7 @@ import { fetchDashboard } from "../../api/public";
 import { useApi } from "../../hooks/useApi";
 import { useProgressStream } from "../../hooks/useProgressStream";
 import {
+  formatAge,
   formatDate,
   formatDuration,
   formatNumber,
@@ -77,7 +78,14 @@ export function DashboardPage() {
         </div>
         <div className="status-facts">
           <StatusBadge status={status.status} />
-          {stale && <StatusBadge status="STALE" tone="warning" />}
+          {stale && (
+            <span
+              className="text-muted"
+              title="Document and index counts come from a cached snapshot. The runtime status itself is current; open a job or reload to recompute the counts."
+            >
+              Stats {formatAge(capturedAt)}
+            </span>
+          )}
           <span>Checked {formatDate(capturedAt)}</span>
         </div>
       </section>
@@ -190,7 +198,7 @@ export function DashboardPage() {
             />
             <MetricCard
               label="Embedding coverage"
-              value={formatPercent(stats.embeddingCoverageRatio, 1)}
+              value={stats.chunks > 0 ? formatPercent(stats.embeddingCoverageRatio, 1) : "–"}
               hint={`${formatNumber(stats.coveredChunks)} chunks embedded`}
             />
           </div>

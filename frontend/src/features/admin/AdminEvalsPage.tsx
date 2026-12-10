@@ -164,7 +164,7 @@ export function AdminEvalsPage() {
         <>
           <JobLauncher
             sources={[]}
-            evalFiles={evals.data.files.map((file) => file.name)}
+            evalFiles={evals.data.files.filter((file) => file.runnable).map((file) => file.name)}
             initialType="EVAL"
           />
           <section className="card">
@@ -176,7 +176,7 @@ export function AdminEvalsPage() {
                 </p>
               </div>
             </div>
-            {evals.data.files.length === 0 ? (
+            {evals.data.files.filter((file) => file.runnable).length === 0 ? (
               <EmptyState title="No eval files found">
                 Add a YAML question set under KB_HOME/eval.
               </EmptyState>
@@ -191,16 +191,18 @@ export function AdminEvalsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {evals.data.files.map((file) => (
-                      <tr key={file.name}>
-                        <td className="mono">{file.name}</td>
-                        <td>
-                          <span className="field-hint">
-                            Use the launcher above to run this set.
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {evals.data.files
+                      .filter((file) => file.runnable)
+                      .map((file) => (
+                        <tr key={file.name}>
+                          <td className="mono">{file.name}</td>
+                          <td>
+                            <span className="field-hint">
+                              Use the launcher above to run this set.
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>

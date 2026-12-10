@@ -9,6 +9,29 @@ export function formatPercent(value: number | null | undefined, digits = 0): str
   return `${(value * 100).toFixed(digits)} %`;
 }
 
+/** Age of a cached snapshot, e.g. "42 s old" or "3 min old". */
+export function formatAge(value: string | null | undefined): string {
+  if (!value) {
+    return "unknown";
+  }
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) {
+    return "unknown";
+  }
+  const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
+  if (seconds < 5) {
+    return "just now";
+  }
+  if (seconds < 90) {
+    return `${seconds} s old`;
+  }
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 90) {
+    return `${minutes} min old`;
+  }
+  return `${Math.round(minutes / 60)} h old`;
+}
+
 export function formatDate(value: string | null | undefined): string {
   if (!value) {
     return "–";

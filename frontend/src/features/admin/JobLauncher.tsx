@@ -7,6 +7,13 @@ import type { SourceSummary } from "../../types/api";
 import { Button, Card, useToast } from "../../components/ui";
 import { CheckboxField, SelectField } from "../../components/forms/Controls";
 
+function defaultEvalFile(files: string[] | undefined): string {
+  if (!files || files.length === 0) {
+    return "";
+  }
+  return files.includes("questions.yaml") ? "questions.yaml" : files[0];
+}
+
 const TYPES = [
   ["INGEST", "Ingest a source"],
   ["REBUILD_INDEX", "Rebuild the search index"],
@@ -34,11 +41,12 @@ export function JobLauncher({
   const [fullRescan, setFullRescan] = useState(false);
   const [limit, setLimit] = useState("5");
   const [previewChunks, setPreviewChunks] = useState("2");
-  const [file, setFile] = useState(evalFiles?.[0] ?? "");
+  const [file, setFile] = useState(defaultEvalFile(evalFiles));
   const [mode, setMode] = useState("hybrid");
   const [topK, setTopK] = useState("10");
   const [diagnostics, setDiagnostics] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { showToast } = useToast();
 
@@ -51,6 +59,7 @@ export function JobLauncher({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
+    setError(null);
     try {
       const params: Record<string, string> = {};
       if (needSource()) {
@@ -74,7 +83,9 @@ export function JobLauncher({
       showToast(`${type} started.`, "success");
       void navigate(`/admin/jobs/${job.id}`);
     } catch (cause) {
-      showToast(cause instanceof Error ? cause.message : "Job could not be started.", "danger");
+      const message = cause instanceof Error ? cause.message : "Job could not be started.";
+      setError(message);
+      showToast(message, "danger");
     } finally {
       setBusy(false);
     }
@@ -183,8 +194,19 @@ export function JobLauncher({
             <CheckboxField label="Diagnostics" checked={diagnostics} onChange={setDiagnostics} />
           </>
         )}
+        {isEval && evalFiles !== undefined && evalFiles.length === 0 && (
+          <p className="field-hint">
+            No runnable question set found. Add a YAML file with a top-level
+            <code> questions:</code> list under KB_HOME/eval.
+          </p>
+        )}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="form-actions">
-          <Button type="submit" variant="primary" loading={busy}>
+          <Button type="submit" variant="primary" loading={busy} disabled={busy}>
             {compact ? "Start" : "Start job"}
           </Button>
         </div>

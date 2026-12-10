@@ -106,7 +106,9 @@ tokens in `frontend/src/styles/tokens.css`.
 All errors use `{ "error": "...", "message": "..." }`; server stack traces are never sent
 to the browser.
 
-The dashboard subscribes to `/api/dashboard/progress/stream` with `EventSource`. SSE fits
+The dashboard subscribes to `/api/dashboard/progress/stream` with `EventSource`; both the
+stream and the polling fallback carry `percent` and `running`, so the bar is determinate and
+stops at the recorded percentage when the run is finished. SSE fits
 better than WebSocket here: progress is one-way JSON, needs no client messages, and the
 browser reconnects on its own. If `EventSource` is unavailable or the stream fails, the hook
 falls back to a two-second `GET /api/dashboard/progress` poll only while the tab is visible.
@@ -163,9 +165,10 @@ The Playwright suite covers:
 - an evaluation run with report JSON, and the eval-set editor (create, add question, save,
   delete);
 - the live dashboard quality card fed by the progress stream;
+- starting an evaluation from the form, including the default `questions.yaml` selection;
 - WCAG 2.2 AA axe checks in real Chromium.
 
-The suite has 15 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
+The suite has 16 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
 isolated `KB_HOME` and never touches `./data`.
 
 Use Playwright MCP for exploratory checks: navigate, read console/network, take screenshots
@@ -233,7 +236,12 @@ not blocked by stats or job queries.
 
 - Eval sets under `KB_HOME/eval` can be created, edited, renamed and deleted in the lab. The
   structured editor covers the common question fields; unknown keys stay available in the
-  raw YAML section. Bundled sets are copied back from the jar on the next run.
+  raw YAML section. Bundled sets are copied back from the jar on the next run. The run
+  launcher only offers files with a top-level `questions:` list; probe sets such as
+  `answerability-negatives.yaml` (`probes:`) stay visible as files but cannot be started as
+  a normal eval run.
+- The `stale` flag means the **statistics snapshot** is older than 30 s, not that Derby or
+  Lucene are stale. The UI shows it as "Stats 42 s old" next to the current runtime status.
 - **Quality gates** are shown in the report for orientation. Release enforcement stays in
   `scripts/eval-gate.sh` (baseline comparison, corpus fingerprint, exit codes); the UI does
   not duplicate that policy.

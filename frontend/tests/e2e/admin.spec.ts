@@ -296,3 +296,16 @@ test("dashboard shows live quality metrics", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Quality and operations" })).toBeVisible();
   await expect(page.getByText("Zero-hit rate")).toBeVisible();
 });
+
+test("eval lab starts the selected question set from the form", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/evals");
+  await expect(page.getByRole("combobox", { name: "Eval set" })).toHaveValue("questions.yaml");
+  await page.getByRole("button", { name: "Start job" }).click();
+  await expect(page).toHaveURL(/\/admin\/jobs\//);
+  await expect(page.getByRole("heading", { name: "EVAL", level: 1 })).toBeVisible();
+  const id = page.url().split("/").pop() ?? "";
+  const finished = await waitForJob(page, id);
+  expect(finished.status).toBe("COMPLETED");
+  await expect(page.getByText("COMPLETED").first()).toBeVisible({ timeout: 30_000 });
+});

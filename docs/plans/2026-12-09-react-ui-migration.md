@@ -58,7 +58,7 @@ bleibt der einzige Laufzeitprozess; Node ist nur Build-/Testwerkzeug.
 | Dokumenten-Admin | `AdminDocumentPageRenderer` | `AdminDocumentsPage` | `GET /api/admin/documents`, Status-POSTs | erledigt |
 | Backup-Liste/verify/create | `AdminBackupPageRenderer` | `AdminBackupsPage` | `GET/POST /api/admin/backups` | erledigt |
 | Import-Upload/pending/delete | `AdminImportPageRenderer` | `AdminImportPage` | `GET/POST /api/admin/import` | erledigt |
-| Evaluation-Sets anzeigen | `AdminEvalPageRenderer` | `AdminEvalsPage` | `GET /api/admin/evals` | erledigt |
+| Evaluation-Sets anzeigen | `AdminEvalPageRenderer` | `AdminEvalsPage` | `GET /api/admin/evals` (`runnable`-Flag) | erledigt |
 | Evaluation starten | Form-POST | `JobLauncher` | `POST /api/admin/evals` | erledigt |
 | Eval-Report ansehen | `AdminEvalController.report` | `ReportPanel` | `GET /api/admin/evals/{name}/report.json` | erledigt |
 | Läufe vergleichen | – (alt nur Tabelle) | `ComparePanel` | Report-JSON je Lauf | erledigt |
@@ -103,5 +103,5 @@ mvn -B -ntp -Pfrontend verify
 Zusätzlich mit Playwright MCP: Dashboard, Suche, Admin-Login, Admin-Übersicht,
 Dokumentenreader, Source-Viewer und PDF-Viewer bei 1280 px und 375 px prüfen.
 
-Stand 2026-12-10: 15 Playwright-E2E-Tests grün, `mvn -Pfrontend clean verify` grün,
+Stand 2026-12-10: 16 Playwright-E2E-Tests grün, `mvn -Pfrontend clean verify` grün,
 Installer-Suite 76/76 grün, Release-Tarball mit React-Bundle gebaut.
