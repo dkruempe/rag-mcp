@@ -93,6 +93,9 @@ public class SearchService {
     private final java.util.concurrent.atomic.LongAdder coalescedSearches =
             new java.util.concurrent.atomic.LongAdder();
     private final AnswerabilityGate answerabilityGate;
+    private volatile RankingProfileResolver rankingProfiles;
+    private final java.util.concurrent.atomic.AtomicLong rankingRevision =
+            new java.util.concurrent.atomic.AtomicLong();
     /** Test hook: deterministic result timestamps without sleeping. */
     private volatile Clock clock = Clock.systemUTC();
 
@@ -109,6 +112,21 @@ public class SearchService {
         this.properties = properties;
         this.answerabilityGate = new AnswerabilityGate(new Answerability(), properties);
         this.resultCache = new SearchResultCache(properties.getSearch().getResultCacheSize());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRankingProfiles(RankingProfileResolver resolver) {
+        this.rankingProfiles = resolver;
+    }
+
+    @org.springframework.context.event.EventListener
+    void onRankingProfileChanged(RankingProfileChangedEvent event) {
+        rankingRevision.incrementAndGet();
+        resultCache.clear();
+    }
+
+    private EffectiveProductProfile effectiveProfile(String product) {
+        return rankingProfiles == null ? null : rankingProfiles.resolve(product);
     }
 
     /** Test hook: replace the classpath model without touching search wiring. */
@@ -151,7 +169,7 @@ public class SearchService {
         TimingCollector timings = new TimingCollector();
         long resolveStart = System.nanoTime();
         SearchRequest scoped = resolveAutoScope(original);
-        TableIntent.Decision tableIntent = tableIntentDecision(scoped.query());
+        TableIntent.Decision tableIntent = tableIntentDecision(scoped.query(), scoped.product());
         SearchRequest request = resolveAutoMode(scoped, tableIntent);
         timings.resolveNanos = System.nanoTime() - resolveStart;
         metrics.searchStage("resolve", request.mode(), original.mode(), timings.resolveNanos);
@@ -178,7 +196,7 @@ public class SearchService {
                         request.expand()));
                 SearchRequest correctedEffective = expandedRequest(correctedRequest);
                 TableIntent.Decision correctedIntent =
-                        tableIntentDecision(correctedRequest.query());
+                        tableIntentDecision(correctedRequest.query(), correctedRequest.product());
                 Retrieval correctedRetrieval = retrieve(correctedRequest, correctedEffective,
                         ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start, deep,
                         timings, correctedRequest.mode(), correctedIntent);
@@ -305,8 +323,9 @@ public class SearchService {
         // generation is read once; a refresh during retrieval can only cause an
         // extra miss, never a stale hit.
         long generation = index.generation();
-        SearchResultCache.Key key =
-                SearchResultCache.key(effective, request.query(), german, generation);
+        long rankingRevision = this.rankingRevision.get();
+        SearchResultCache.Key key = SearchResultCache.key(effective, request.query(), german,
+                generation, rankingRevision);
         SearchResultCache.Cached cached = resultCache.getEntry(key, generation);
         if (cached != null) {
             timings.cacheHit = true;
@@ -384,7 +403,7 @@ public class SearchService {
             metrics.searchStage("embed", request.mode(), requestedMode, embedNanos);
             long luceneStart = System.nanoTime();
             boolean tableActive = TableBranchPolicy.evaluate(request, tableIntent,
-                    queryVector != null, properties).active();
+                    queryVector != null, properties, effectiveProfile(request.product())).active();
             SearchOutcome outcome = tableActive
                     ? index.search(effective, queryVector, tableIntent)
                     : index.search(effective, queryVector);
@@ -393,14 +412,19 @@ public class SearchService {
             timings.addLucene(luceneNanos);
             metrics.searchStage("lucene", request.mode(), requestedMode, luceneNanos);
             // Opt-in passage cascade. `deep` forces it for one request; the
-            // product-wide flag and its trigger keep it off for everyone else.
-            // The harness that measured support@1 0.505 scores the caller's
-            // query, so the raw query is passed through instead of the
-            // glossary-expanded one.
+            // product-wide flag, the product profile and its trigger keep it
+            // off for everyone else. The harness that measured support@1 0.505
+            // scores the caller's query, so the raw query is passed through
+            // instead of the glossary-expanded one.
+            EffectiveProductProfile profile = effectiveProfile(request.product());
+            boolean passageEnabled = profile != null
+                    && profile.profile().getPassageRerankEnabled() != null
+                    ? profile.profile().getPassageRerankEnabled()
+                    : properties.getSearch().getPassageRerank().isEnabled();
             boolean passageReranked = false;
             if ("hybrid".equals(outcome.mode())
-                    && (deep || (properties.getSearch().getPassageRerank().isEnabled()
-                            && passageReranker.appliesTo(request.product())
+                    && (deep || (passageEnabled
+                            && passageReranker.appliesTo(request.product(), profile)
                             && passageReranker.shouldRerank(outcome.hits())))) {
                 long passageStart = System.nanoTime();
                 List<SearchHit> before = outcome.hits();
@@ -424,8 +448,12 @@ public class SearchService {
             // the dominant latency tail, so it is skipped for German queries.
             if ("hybrid".equals(outcome.mode()) && !german) {
                 long crossStart = System.nanoTime();
+                List<io.github.dkruempe.kb.domain.SearchHit> rerankedHits = profile == null
+                        ? reranker.rerank(effective.query(), request.product(), outcome.hits())
+                        : reranker.rerank(effective.query(), request.product(), outcome.hits(),
+                                profile);
                 outcome = new SearchOutcome(
-                        reranker.rerank(effective.query(), request.product(), outcome.hits()),
+                        rerankedHits,
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
                         outcome.evidence(), outcome.vectorScores(), outcome.stages());
                 long crossNanos = System.nanoTime() - crossStart;
@@ -443,8 +471,8 @@ public class SearchService {
             // generation.
             if (outcome.mode().equalsIgnoreCase(resolvedMode(effective.mode()))
                     && (!deep || passageReranked)) {
-                resultCache.put(effective, request.query(), german, generation, outcome,
-                        passageReranked);
+                resultCache.put(effective, request.query(), german, generation,
+                        this.rankingRevision.get(), outcome, passageReranked);
                 metrics.searchCache("put");
             }
             return new Retrieval(outcome, passageReranked);
@@ -542,7 +570,7 @@ public class SearchService {
             return request;
         }
         boolean tableActive = TableBranchPolicy.evaluate(request, tableIntent,
-                embeddings.available(), properties).active();
+                embeddings.available(), properties, effectiveProfile(request.product())).active();
         String resolved = tableActive || IdentifierExtractor.extractQuery(request.query()).isEmpty()
                 ? "hybrid"
                 : "keyword";
@@ -551,8 +579,13 @@ public class SearchService {
                 request.version(), request.expand());
     }
 
-    private TableIntent.Decision tableIntentDecision(String query) {
-        if (!properties.getSearch().isTableBranchEnabled()) {
+    private TableIntent.Decision tableIntentDecision(String query, String product) {
+        EffectiveProductProfile effective = effectiveProfile(product);
+        boolean enabled = effective != null
+                && effective.profile().getTableBranchEnabled() != null
+                ? effective.profile().getTableBranchEnabled()
+                : properties.getSearch().isTableBranchEnabled();
+        if (!enabled) {
             return new TableIntent.Decision(false, false);
         }
         TableIntent.Signal signal = TableIntent.prefilter(query);

@@ -17,6 +17,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/admin\/backups/, "Admin backups"],
   [/^\/admin\/import/, "Admin import"],
   [/^\/admin\/evals/, "Evaluation Lab"],
+  [/^\/admin\/ranking/, "Ranking"],
   [/^\/admin\/settings/, "Admin settings"],
   [/^\/admin/, "Admin"],
 ];

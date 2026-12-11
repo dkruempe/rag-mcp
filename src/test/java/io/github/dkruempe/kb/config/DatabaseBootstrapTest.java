@@ -168,6 +168,47 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void migratesV8ToV9WithRankingProfileTableAndIndex() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE ranking_profile");
+            downgradeSchemaVersion(statement, 8);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(tableExists(dataSource, "RANKING_PROFILE")).isTrue();
+        assertThat(indexExists(dataSource, "RANKING_PROFILE", "IX_RANKING_PROFILE_UPDATED"))
+                .isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO ranking_profile
+                        (product, profile_json, rev, updated_at, updated_by)
+                    VALUES ('db2', '{"version":1}', 1, CURRENT_TIMESTAMP, 'admin')
+                    """);
+        }
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT COUNT(*) FROM ranking_profile")) {
+            rs.next();
+            assertThat(rs.getInt(1)).isEqualTo(1);
+        }
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet versions = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            versions.next();
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+            assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
     void migratesV5ToV6WithMetricSnapshotTableAndIndex() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

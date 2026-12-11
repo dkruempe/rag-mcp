@@ -462,6 +462,68 @@ export interface EvalReport {
   [key: string]: unknown;
 }
 
+export interface RankingAnchorRule {
+  when?: string[];
+  whenAny?: string[];
+  unless?: string[];
+  text?: string;
+  term?: boolean;
+  titleBoost?: number;
+  headingBoost?: number;
+}
+
+export interface RankingCanonicalRule {
+  when?: string[];
+  whenAny?: string[];
+  unless?: string[];
+  append?: string;
+}
+
+export interface RankingProfilePayload {
+  version?: number;
+  label?: string | null;
+  bm25Operator?: "AND" | "OR" | null;
+  rrfBm25Weight?: number | null;
+  rrfVectorWeight?: number | null;
+  maxChunksPerDoc?: number | null;
+  tableBranchEnabled?: boolean | null;
+  tableBranchWeight?: number | null;
+  tableBoost?: number | null;
+  tableBoostQueryTerms?: string[] | null;
+  headingTokenRerank?: boolean | null;
+  headingVectorBoost?: number | null;
+  mmrLambda?: number | null;
+  crossEncoderEnabled?: boolean | null;
+  crossEncoderTopN?: number | null;
+  passageRerankEnabled?: boolean | null;
+  docAuthorityBoost?: number | null;
+  navigationPenalty?: number | null;
+  appendixPenalty?: number | null;
+  anchors?: RankingAnchorRule[] | null;
+  canonicalRules?: RankingCanonicalRule[] | null;
+}
+
+export interface RankingProductView {
+  product: string;
+  label: string | null;
+  documents: number;
+  questions: number;
+  sets: string[];
+  fromYaml: boolean;
+  fromDatabase: boolean;
+  rev: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  override: RankingProfilePayload | null;
+  effective: RankingProfilePayload;
+}
+
+export interface RankingView {
+  products: RankingProductView[];
+  parseErrors: string[];
+  coverageError: string | null;
+}
+
 export interface SettingsData {
   dbUrl: string;
   indexPath: string;

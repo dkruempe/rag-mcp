@@ -20,6 +20,7 @@ Dated artifacts are kept in German as the original engineering log; they are not
 | Datei | Ziel | Status | Exit-Kriterium |
 |---|---|---|---|
 | [2026-12-09-react-ui-migration.md](2026-12-09-react-ui-migration.md) | Vollständige React-Ablösung der HTML-Oberfläche | teilweise umgesetzt | alle UI-Routen React, Legacy-Renderer entfernt, Eval-Set-Editor |
+| [2026-12-10-product-ranking-profiles.md](2026-12-10-product-ranking-profiles.md) | Ranking pro Produkt in der GUI bearbeiten (AND/OR, Fusion, Phasen-Schalter) | Welle 1–5 umgesetzt | DB-Profile, Hot-Reload, GUI, Eval-Messung, keine Default-Änderung |
 
 | [OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) | Suche messbar verbessern, ohne Default-Regression | Dauerläufer | kein Exit; Nordstern-Metriken in der Datei |
 | [2026-10-28-search-hardening.md](2026-10-28-search-hardening.md) | Suche/MCP nach externer Bewertung härten | offen | Befunde abgearbeitet oder verworfen |

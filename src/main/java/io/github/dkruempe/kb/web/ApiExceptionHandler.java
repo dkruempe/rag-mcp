@@ -23,6 +23,13 @@ public class ApiExceptionHandler {
                         "The request could not be processed.")));
     }
 
+    @ExceptionHandler(io.github.dkruempe.kb.store.RankingProfileConflictException.class)
+    public ResponseEntity<ApiError> rankingConflict(
+            io.github.dkruempe.kb.store.RankingProfileConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError("ranking_conflict", exception.getMessage()));
+    }
+
     @ExceptionHandler(AdminJobConflictException.class)
     public ResponseEntity<ApiError> conflict(AdminJobConflictException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

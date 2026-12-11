@@ -9,6 +9,8 @@ import type {
   EvalSet,
   ImportBundle,
   ImportData,
+  RankingProfilePayload,
+  RankingView,
   SettingsData,
   SourceRecord,
   SourceSummary,
@@ -97,6 +99,26 @@ export function fetchAdminDocuments(
 
 export function setDocumentEnabled(id: number, enabled: boolean): Promise<AdminJob> {
   return apiPost<AdminJob>(`/api/admin/documents/${id}/${enabled ? "enable" : "disable"}`);
+}
+
+export function fetchRanking(signal?: AbortSignal): Promise<RankingView> {
+  return apiGet<RankingView>("/api/admin/ranking", { signal });
+}
+
+export function saveRankingProfile(
+  product: string,
+  profile: RankingProfilePayload,
+  expectedRev: number,
+): Promise<RankingView> {
+  return apiPost<RankingView>("/api/admin/ranking/profiles", {
+    product,
+    profileJson: JSON.stringify(profile),
+    expectedRev,
+  });
+}
+
+export function resetRankingProfile(product: string): Promise<RankingView> {
+  return apiPost<RankingView>("/api/admin/ranking/profiles/reset", { product });
 }
 
 export function fetchSettings(signal?: AbortSignal): Promise<SettingsData> {

@@ -52,6 +52,22 @@ public class PassageReranker {
 
     /** False when the configured product scope does not include {@code product}. */
     public boolean appliesTo(String product) {
+        return appliesToScope(product);
+    }
+
+    /**
+     * Effective scope for one request: a product profile can enable or disable
+     * the cascade without touching the global products/enabled flags.
+     */
+    public boolean appliesTo(String product,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        if (effective != null && effective.profile().getPassageRerankEnabled() != null) {
+            return effective.profile().getPassageRerankEnabled();
+        }
+        return appliesTo(product);
+    }
+
+    private boolean appliesToScope(String product) {
         List<String> products = config.getProducts();
         boolean scoped = false;
         for (String configured : products == null ? List.<String>of() : products) {

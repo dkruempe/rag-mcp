@@ -2134,6 +2134,34 @@ public class KbProperties {
         private Integer maxChunksPerDoc;
         private List<AnchorRule> anchors = new ArrayList<>();
         private List<ProductCanonicalRule> canonicalRules = new ArrayList<>();
+        /** Null inherits {@code kb.search.rrf-vector-weight}. */
+        private Double rrfVectorWeight;
+        /** Null inherits {@code kb.search.table-branch-enabled}. */
+        private Boolean tableBranchEnabled;
+        /** Null inherits {@code kb.search.table-branch-weight}; 0 disables the branch. */
+        private Double tableBranchWeight;
+        /** Null inherits {@code kb.search.table-boost}; only applies to this product. */
+        private Double tableBoost;
+        /** Optional intent gate for the product-specific table boost. */
+        private List<String> tableBoostQueryTerms = new ArrayList<>();
+        /** Null inherits the IBM heading-token rerank (always on today). */
+        private Boolean headingTokenRerank;
+        /** Null inherits {@code kb.search.heading-vector-boost}; 0 disables it. */
+        private Double headingVectorBoost;
+        /** Null inherits {@code kb.search.mmr-lambda}; 1.0 disables diversity. */
+        private Double mmrLambda;
+        /** Null inherits {@code kb.rerank.enabled}. */
+        private Boolean crossEncoderEnabled;
+        /** Null inherits {@code kb.rerank.top-n}. */
+        private Integer crossEncoderTopN;
+        /** Null inherits {@code kb.search.passage-rerank.enabled}. */
+        private Boolean passageRerankEnabled;
+        /** Null inherits {@code kb.search.doc-authority-boost}. */
+        private Double docAuthorityBoost;
+        /** Null inherits {@code kb.search.navigation-penalty}. */
+        private Double navigationPenalty;
+        /** Null inherits {@code kb.search.appendix-penalty}. */
+        private Double appendixPenalty;
 
         public String getLabel() {
             return label;
@@ -2198,6 +2226,173 @@ public class KbProperties {
 
         public void setCanonicalRules(List<ProductCanonicalRule> canonicalRules) {
             this.canonicalRules = canonicalRules == null ? new ArrayList<>() : canonicalRules;
+        }
+
+        public Double getRrfVectorWeight() {
+            return rrfVectorWeight;
+        }
+
+        public void setRrfVectorWeight(Double rrfVectorWeight) {
+            this.rrfVectorWeight = nonNegative("rrf-vector-weight", rrfVectorWeight);
+        }
+
+        public Boolean getTableBranchEnabled() {
+            return tableBranchEnabled;
+        }
+
+        public void setTableBranchEnabled(Boolean tableBranchEnabled) {
+            this.tableBranchEnabled = tableBranchEnabled;
+        }
+
+        public Double getTableBranchWeight() {
+            return tableBranchWeight;
+        }
+
+        public void setTableBranchWeight(Double tableBranchWeight) {
+            this.tableBranchWeight = nonNegative("table-branch-weight", tableBranchWeight);
+        }
+
+        public Double getTableBoost() {
+            return tableBoost;
+        }
+
+        public void setTableBoost(Double tableBoost) {
+            this.tableBoost = nonNegative("table-boost", tableBoost);
+        }
+
+        public List<String> getTableBoostQueryTerms() {
+            return tableBoostQueryTerms;
+        }
+
+        public void setTableBoostQueryTerms(List<String> tableBoostQueryTerms) {
+            this.tableBoostQueryTerms = copyList(tableBoostQueryTerms);
+        }
+
+        public Boolean getHeadingTokenRerank() {
+            return headingTokenRerank;
+        }
+
+        public void setHeadingTokenRerank(Boolean headingTokenRerank) {
+            this.headingTokenRerank = headingTokenRerank;
+        }
+
+        public Double getHeadingVectorBoost() {
+            return headingVectorBoost;
+        }
+
+        public void setHeadingVectorBoost(Double headingVectorBoost) {
+            this.headingVectorBoost = nonNegative("heading-vector-boost", headingVectorBoost);
+        }
+
+        public Double getMmrLambda() {
+            return mmrLambda;
+        }
+
+        public void setMmrLambda(Double mmrLambda) {
+            if (mmrLambda != null && (mmrLambda < 0.0 || mmrLambda > 1.0)) {
+                throw new IllegalArgumentException(
+                        "kb.products.*.mmr-lambda must be between 0 and 1, got: " + mmrLambda);
+            }
+            this.mmrLambda = mmrLambda;
+        }
+
+        public Boolean getCrossEncoderEnabled() {
+            return crossEncoderEnabled;
+        }
+
+        public void setCrossEncoderEnabled(Boolean crossEncoderEnabled) {
+            this.crossEncoderEnabled = crossEncoderEnabled;
+        }
+
+        public Integer getCrossEncoderTopN() {
+            return crossEncoderTopN;
+        }
+
+        public void setCrossEncoderTopN(Integer crossEncoderTopN) {
+            if (crossEncoderTopN != null && (crossEncoderTopN < 1 || crossEncoderTopN > 50)) {
+                throw new IllegalArgumentException(
+                        "kb.products.*.cross-encoder-top-n must be 1..50, got: "
+                                + crossEncoderTopN);
+            }
+            this.crossEncoderTopN = crossEncoderTopN;
+        }
+
+        public Boolean getPassageRerankEnabled() {
+            return passageRerankEnabled;
+        }
+
+        public void setPassageRerankEnabled(Boolean passageRerankEnabled) {
+            this.passageRerankEnabled = passageRerankEnabled;
+        }
+
+        public Double getDocAuthorityBoost() {
+            return docAuthorityBoost;
+        }
+
+        public void setDocAuthorityBoost(Double docAuthorityBoost) {
+            this.docAuthorityBoost = nonNegative("doc-authority-boost", docAuthorityBoost);
+        }
+
+        public Double getNavigationPenalty() {
+            return navigationPenalty;
+        }
+
+        public void setNavigationPenalty(Double navigationPenalty) {
+            this.navigationPenalty = inUnitInterval("navigation-penalty", navigationPenalty);
+        }
+
+        public Double getAppendixPenalty() {
+            return appendixPenalty;
+        }
+
+        public void setAppendixPenalty(Double appendixPenalty) {
+            this.appendixPenalty = inUnitInterval("appendix-penalty", appendixPenalty);
+        }
+
+        /** Deep copy so a resolved profile can be merged without touching YAML state. */
+        public ProductProfile copy() {
+            ProductProfile copy = new ProductProfile();
+            copy.label = label;
+            copy.bm25Operator = bm25Operator;
+            copy.rrfBm25Weight = rrfBm25Weight;
+            copy.maxChunksPerDoc = maxChunksPerDoc;
+            copy.anchors = new ArrayList<>(anchors);
+            copy.canonicalRules = new ArrayList<>(canonicalRules);
+            copy.rrfVectorWeight = rrfVectorWeight;
+            copy.tableBranchEnabled = tableBranchEnabled;
+            copy.tableBranchWeight = tableBranchWeight;
+            copy.tableBoost = tableBoost;
+            copy.tableBoostQueryTerms = new ArrayList<>(tableBoostQueryTerms);
+            copy.headingTokenRerank = headingTokenRerank;
+            copy.headingVectorBoost = headingVectorBoost;
+            copy.mmrLambda = mmrLambda;
+            copy.crossEncoderEnabled = crossEncoderEnabled;
+            copy.crossEncoderTopN = crossEncoderTopN;
+            copy.passageRerankEnabled = passageRerankEnabled;
+            copy.docAuthorityBoost = docAuthorityBoost;
+            copy.navigationPenalty = navigationPenalty;
+            copy.appendixPenalty = appendixPenalty;
+            return copy;
+        }
+
+        private static Double nonNegative(String field, Double value) {
+            if (value != null && value < 0.0) {
+                throw new IllegalArgumentException(
+                        "kb.products.*." + field + " must be >= 0, got: " + value);
+            }
+            return value;
+        }
+
+        private static Double inUnitInterval(String field, Double value) {
+            if (value != null && (value < 0.0 || value > 1.0)) {
+                throw new IllegalArgumentException(
+                        "kb.products.*." + field + " must be between 0 and 1, got: " + value);
+            }
+            return value;
+        }
+
+        private static List<String> copyList(List<String> values) {
+            return values == null ? new ArrayList<>() : new ArrayList<>(values);
         }
     }
 

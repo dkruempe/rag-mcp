@@ -22,7 +22,10 @@ const GROUPS = [
   },
   {
     label: "Quality",
-    items: [{ to: "/admin/evals", label: "Evaluation Lab", end: false }],
+    items: [
+      { to: "/admin/evals", label: "Evaluation Lab", end: false },
+      { to: "/admin/ranking", label: "Ranking", end: false },
+    ],
   },
   {
     label: "System",

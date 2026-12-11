@@ -174,6 +174,7 @@ public class QueryExpander {
 
     private final TermAliasRepository repository;
     private final KbProperties properties;
+    private volatile RankingProfileResolver rankingProfiles;
     private volatile List<AliasPattern> cache;
     /** Monotonic load timestamp; volatile so a refresh is visible to readers. */
     private volatile long loadedAtNanos;
@@ -181,6 +182,11 @@ public class QueryExpander {
     public QueryExpander(TermAliasRepository repository, KbProperties properties) {
         this.repository = repository;
         this.properties = properties;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRankingProfiles(RankingProfileResolver resolver) {
+        this.rankingProfiles = resolver;
     }
 
     public String expand(String query, String product) {
@@ -240,8 +246,10 @@ public class QueryExpander {
 
         // Configured rules are the data-driven counterpart of CANONICAL_RULES:
         // same trigger/forbidden semantics, but per product in YAML.
-        for (KbProperties.ProductCanonicalRule rule
-                : ProductProfiles.canonicalRules(properties, product)) {
+        List<KbProperties.ProductCanonicalRule> configuredRules = rankingProfiles == null
+                ? ProductProfiles.canonicalRules(properties, product)
+                : ProductProfiles.canonicalRules(rankingProfiles.resolve(product).profile());
+        for (KbProperties.ProductCanonicalRule rule : configuredRules) {
             if (added.size() >= maxTerms) {
                 break;
             }

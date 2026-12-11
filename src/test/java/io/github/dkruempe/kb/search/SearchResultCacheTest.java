@@ -28,6 +28,20 @@ class SearchResultCacheTest {
     }
 
     @Test
+    void aRankingRevisionMakesEveryOlderEntryAMiss() {
+        SearchResultCache cache = new SearchResultCache(4);
+        SearchOutcome stale = outcome(1L);
+        SearchOutcome fresh = outcome(2L);
+        cache.put(request("a", 5, 0), "a", false, 1L, 0L, stale);
+
+        assertThat(cache.get(request("a", 5, 0), "a", false, 1L, 0L)).isSameAs(stale);
+        assertThat(cache.get(request("a", 5, 0), "a", false, 1L, 1L)).isNull();
+
+        cache.put(request("a", 5, 0), "a", false, 1L, 1L, fresh);
+        assertThat(cache.get(request("a", 5, 0), "a", false, 1L, 1L)).isSameAs(fresh);
+    }
+
+    @Test
     void sameEffectiveRequestWithADifferentRawQueryIsAMiss() {
         SearchResultCache cache = new SearchResultCache(4);
         // Both raw phrasings expand to the same effective request; the passage

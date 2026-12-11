@@ -226,6 +226,8 @@ class AdminSecurityIntegrationTest {
                 "/admin/import/some-id/pending",
                 "/admin/import/some-id/delete",
                 "/admin/evals",
+                "/api/admin/ranking/profiles",
+                "/api/admin/ranking/profiles/reset",
                 "/admin/logout")) {
             mvc.perform(post(path).with(user("admin").roles("ADMIN")))
                     .andExpect(status().isForbidden());

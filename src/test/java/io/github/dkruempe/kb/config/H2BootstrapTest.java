@@ -34,7 +34,7 @@ class H2BootstrapTest {
         assertThat(tableNames(dataSource)).contains(
                 "SOURCE", "DOCUMENT", "SECTION", "CHUNK", "EMBEDDING", "INDEX_STATE",
                 "QUERY_LOG", "TERM_ALIAS", "SKIPPED_ITEM", "ADMIN_JOB", "SCHEMA_VERSION",
-                "DOCUMENT_ASSET", "METRIC_SNAPSHOT",
+                "DOCUMENT_ASSET", "METRIC_SNAPSHOT", "RANKING_PROFILE",
                 "BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_JOB_EXECUTION_CONTEXT",
                 "BATCH_JOB_EXECUTION_PARAMS", "BATCH_STEP_EXECUTION",
                 "BATCH_STEP_EXECUTION_CONTEXT");

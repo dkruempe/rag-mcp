@@ -186,6 +186,17 @@ CREATE TABLE metric_snapshot (
 );
 CREATE INDEX ix_metric_snapshot_lookup ON metric_snapshot (source, metric, captured_at);
 
+-- Admin-managed per-product ranking profiles (v9). profile_json is a sparse
+-- override; missing fields inherit the YAML/global defaults.
+CREATE TABLE ranking_profile (
+  product       VARCHAR(64) NOT NULL PRIMARY KEY,
+  profile_json  CLOB NOT NULL,
+  rev           BIGINT NOT NULL,
+  updated_at    TIMESTAMP NOT NULL,
+  updated_by    VARCHAR(128) NOT NULL
+);
+CREATE INDEX ix_ranking_profile_updated ON ranking_profile (updated_at);
+
 -- Applied schema version. DatabaseBootstrap migrates older databases and fails fast on newer ones.
 CREATE TABLE schema_version (
   version       INT NOT NULL PRIMARY KEY,

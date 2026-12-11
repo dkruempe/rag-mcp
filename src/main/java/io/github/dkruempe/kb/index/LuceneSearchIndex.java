@@ -118,6 +118,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private final int commitIntervalDocs;
     private final int vectorDim;
     private final LuceneBoostPolicy boostPolicy;
+    private volatile io.github.dkruempe.kb.search.RankingProfileResolver rankingProfiles;
 
     private Directory directory;
     private IndexWriter writer;
@@ -129,6 +130,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      */
     private final AtomicLong generation = new AtomicLong();
     private volatile boolean vectorFallbackLogged;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRankingProfiles(io.github.dkruempe.kb.search.RankingProfileResolver resolver) {
+        this.rankingProfiles = resolver;
+    }
 
     public LuceneSearchIndex(KbProperties properties) {
         this.properties = properties;
@@ -216,7 +222,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             io.github.dkruempe.kb.search.TableIntent.Decision tableIntent) throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
         try {
-            LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties);
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective =
+                    rankingProfiles == null ? null : rankingProfiles.resolve(request.product());
+            LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties, effective);
             boolean vectorUsable = queryVector != null && queryVector.length == vectorDim;
             String mode = effectiveMode(request.mode(), vectorUsable);
             String requestedMode = request.mode() == null
@@ -271,7 +279,14 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      * override wins, otherwise the built-in product default applies.
      */
     QueryParser.Operator operatorFor(SearchRequest request) {
-        return ProductProfiles.operator(properties, request.product())
+        return operatorFor(request, null);
+    }
+
+    private QueryParser.Operator operatorFor(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        return (effective == null
+                ? ProductProfiles.operator(properties, request.product())
+                : ProductProfiles.operator(effective.profile()))
                 .orElseGet(() -> bm25Operator(request));
     }
 
@@ -294,7 +309,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      */
     private Bm25Hits bm25Search(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
-        QueryParser.Operator primary = operatorFor(request);
+        QueryParser.Operator primary = operatorFor(request, queries.effectiveProfile());
         QueryParser.Operator fallback = primary == QueryParser.Operator.AND
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
@@ -326,7 +341,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private SearchOutcome keywordOnly(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
         Bm25Hits bm25 = bm25Search(searcher, request, queries);
-        ReachableHits reachable = bm25Reachable(searcher, request, bm25.query(), bm25.topDocs());
+        ReachableHits reachable = bm25Reachable(searcher, request, bm25.query(), bm25.topDocs(), queries.effectiveProfile());
         return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                 bm25.topDocs().totalHits.value(), "keyword", reachable.evidence(), Map.of(),
                 new SearchStages(ranks(searcher, bm25.topDocs()), Map.of(), Map.of(), Map.of(),
@@ -361,7 +376,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 continue;
             }
             long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
-            if (capReached(perDocument, docId, request)) {
+            if (capReached(perDocument, docId, request, queries.effectiveProfile())) {
                 continue;
             }
             reachableOrder.add(new RankedDoc(doc, scoreDoc, rank));
@@ -408,7 +423,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             vector = searcher.search(knn, vectorK);
         }
         if (vector.scoreDocs.length == 0) {
-            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
+            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25, queries.effectiveProfile());
             return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                     bm25.totalHits.value(), "keyword", reachable.evidence(), Map.of(),
                     new SearchStages(ranks(searcher, bm25), Map.of(), Map.of(), Map.of(),
@@ -467,7 +482,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             // The lexical-overlap gate removed every vector candidate. There is
             // no semantic evidence left to fuse, so answer with BM25 instead of
             // an empty hybrid result.
-            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
+            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25, queries.effectiveProfile());
             return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                     bm25.totalHits.value(), "keyword", reachable.evidence(), Map.of(),
                     new SearchStages(ranks(searcher, bm25), Map.of(), Map.of(), Map.of(),
@@ -481,7 +496,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         java.util.List<Long> tableOrder = new ArrayList<>();
         Map<Long, Integer> tableRanks = new HashMap<>();
         TableBranchPolicy tablePolicy = TableBranchPolicy.evaluate(
-                request, tableIntent, queryVector != null, properties);
+                request, tableIntent, queryVector != null, properties,
+                queries.effectiveProfile());
         if (tablePolicy.active()) {
             TopDocs tableDocs = searcher.search(queries.tableBranch(request),
                     Math.max(1, properties.getSearch().getTableBranchTopK()));
@@ -532,9 +548,14 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // never receive, so "Spring Batch" could rank a z/OS batch chapter
         // above the Spring Batch section. Restrict them to explicit IBM scope.
         boolean ibmScope = LuceneQueryFactory.isIbmProduct(request.product());
+        io.github.dkruempe.kb.search.EffectiveProductProfile effective =
+                queries.effectiveProfile();
+        boolean headingTokens = effective == null
+                || effective.profile().getHeadingTokenRerank() == null
+                || effective.profile().getHeadingTokenRerank();
         // Query tokenisation, stemming and identifier detection are the same for
         // every candidate; do them once, not ~93 times.
-        HeadingTokenRerank.QueryContext headingQuery = ibmScope
+        HeadingTokenRerank.QueryContext headingQuery = ibmScope && headingTokens
                 ? HeadingTokenRerank.prepareQuery(request.query(), !identifiers.isEmpty())
                 : null;
         // Heading signal: exact cosine between the query and the stored heading
@@ -547,7 +568,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         boolean tableHeadingOff = tableBranchActive
                 && (tableIntent.explicitTable() || tableCoverage >= 0.5
                         || (tableCoverage >= 0.33 && tableQueryTokens <= 4));
-        if (ibmScope && headingBranchEnabled() && identifiers.isEmpty() && !tableHeadingOff) {
+        if (ibmScope && headingBranchEnabled(effective) && identifiers.isEmpty()
+                && !tableHeadingOff) {
             Map<Long, Double> scores = new HashMap<>();
             for (Map.Entry<Long, Candidate> entry : byChunkId.entrySet()) {
                 if (!isIbmProduct(entry.getValue().document().get(LuceneFields.PRODUCT))) {
@@ -575,15 +597,17 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         int rrfK = Math.max(1, properties.getSearch().getRrfK());
         Map<Long, Double> fused = tableBranchActive
                 ? RrfFusion.fuse(bm25Order, vectorOrder, tableOrder, rrfK,
-                        bm25Weight(request), vectorWeight(request), tablePolicy.weight())
+                        bm25Weight(request, effective), vectorWeight(request, effective),
+                        tablePolicy.weight())
                 : RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
-                        bm25Weight(request), vectorWeight(request));
+                        bm25Weight(request, effective), vectorWeight(request, effective));
         // RRF only sees ranks, so an IBM section whose heading repeats the
         // question can lose to prose. Lift by heading token overlap before MMR;
         // scores only grow, so the candidate set and the per-doc cap are intact.
         Map<Long, Double> reranked = new LinkedHashMap<>(fused.size());
         Map<Long, Double> headingScores = headingSimilarity;
-        boolean applyHeadingBoost = ibmScope && !headingScores.isEmpty() && headingWeight() > 0.0;
+        boolean applyHeadingBoost = ibmScope && !headingScores.isEmpty()
+                && headingWeight(effective) > 0.0;
         // Heading similarity is only trustworthy within one document: across
         // manuals the manual title dominates the embedding, within a manual the
         // heading path separates sibling sections. Normalising per document
@@ -625,14 +649,14 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 if (range != null && range[1] > range[0] && similarity > 0.0) {
                     normalized = (similarity - range[0]) / (range[1] - range[0]);
                 }
-                score *= 1.0 + headingWeight() * normalized;
+                score *= 1.0 + headingWeight(effective) * normalized;
             }
             reranked.put(entry.getKey(), score);
         }
         boostPolicy.apply(reranked, chunkId -> {
             Candidate candidate = byChunkId.get(chunkId);
             return candidate == null ? null : candidate.document();
-        }, request.query());
+        }, request.query(), effective);
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(reranked.size());
         for (Map.Entry<Long, Double> entry : reranked.entrySet()) {
@@ -649,8 +673,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // N of the full run. total_matches still reports the full reachable
         // order, counted exactly (bounded by MAX_RESULTS) instead of selecting
         // up to 200 chunks. Only the requested window gets snippets.
-        double mmrLambda = properties.getSearch().getMmrLambda();
-        int maxChunksPerDoc = maxChunksPerDoc(request);
+        double mmrLambda = effective != null && effective.profile().getMmrLambda() != null
+                ? effective.profile().getMmrLambda()
+                : properties.getSearch().getMmrLambda();
+        int maxChunksPerDoc = maxChunksPerDoc(request, queries.effectiveProfile());
         int selectionLimit = Math.max(request.retrievalSize(), EVIDENCE_WINDOW);
         MmrDiversifier.Selection selection = MmrDiversifier.selectWithReachable(
                 mmrCandidates, mmrLambda, maxChunksPerDoc, selectionLimit);
@@ -685,7 +711,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      * only extracts snippets for the requested window.
      */
     private ReachableHits bm25Reachable(IndexSearcher searcher, SearchRequest request, Query query,
-            TopDocs topDocs) throws IOException {
+            TopDocs topDocs, io.github.dkruempe.kb.search.EffectiveProductProfile effective)
+            throws IOException {
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         StoredFields storedFields = searcher.storedFields();
@@ -702,7 +729,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             }
             Document doc = storedFields.document(scoreDoc.doc);
             long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
-            if (capReached(perDocument, docId, request)) {
+            if (capReached(perDocument, docId, request, effective)) {
                 continue;
             }
             reachableOrder.add(new RankedDoc(doc, scoreDoc, rank));
@@ -719,9 +746,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         return new ReachableHits(hits, reachableOrder.size(), evidence(headBodies(reachableOrder)));
     }
 
-    private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request) {
+    private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
         int seen = perDocument.getOrDefault(docId, 0);
-        if (seen >= Math.max(1, maxChunksPerDoc(request))) {
+        if (seen >= Math.max(1, maxChunksPerDoc(request, effective))) {
             return true;
         }
         perDocument.put(docId, seen + 1);
@@ -841,15 +869,19 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     }
 
     /** Profile cap first, then the per-product map, then the global default. */
-    private int maxChunksPerDoc(SearchRequest request) {
-        Integer profileValue = ProductProfiles.maxChunksPerDoc(properties, request.product());
+    private int maxChunksPerDoc(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        Integer profileValue = effective == null
+                ? ProductProfiles.maxChunksPerDoc(properties, request.product())
+                : ProductProfiles.maxChunksPerDoc(effective.profile());
         return profileValue != null
                 ? profileValue
                 : properties.getSearch().maxChunksPerDoc(request.product());
     }
 
-    private double bm25Weight(SearchRequest request) {
-        return SearchWeights.bm25Weight(request, properties);
+    private double bm25Weight(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        return SearchWeights.bm25Weight(request, properties, effective);
     }
 
     /**
@@ -858,15 +890,20 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      * filter that neighbourhood disappears, so the vector branch keeps its full
      * weight there and is damped only when no product constrains the query.
      */
-    private double vectorWeight(SearchRequest request) {
+    private double vectorWeight(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        if (effective != null && effective.profile().getRrfVectorWeight() != null) {
+            return effective.profile().getRrfVectorWeight();
+        }
         if (request.product() == null || request.product().isBlank()) {
             return properties.getSearch().getRrfVectorWeightUnscoped();
         }
         return properties.getSearch().getRrfVectorWeight();
     }
 
-    private boolean headingBranchEnabled() {
-        return headingWeight() > 0.0;
+    private boolean headingBranchEnabled(
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        return headingWeight(effective) > 0.0;
     }
 
     /**
@@ -877,7 +914,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         return product != null && IBM_PRODUCTS.contains(product.toLowerCase(Locale.ROOT));
     }
 
-    private double headingWeight() {
+    private double headingWeight(
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        if (effective != null && effective.profile().getHeadingVectorBoost() != null) {
+            return effective.profile().getHeadingVectorBoost();
+        }
         return properties.getSearch().getHeadingVectorBoost();
     }
 

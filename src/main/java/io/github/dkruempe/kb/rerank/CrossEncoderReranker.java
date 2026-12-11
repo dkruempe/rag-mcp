@@ -42,13 +42,38 @@ public class CrossEncoderReranker {
         return !disabled && config.isEnabled() && model.available();
     }
 
+    /** Model usability independent of the global enable switch. */
+    public boolean modelAvailable() {
+        return !disabled && model.available();
+    }
+
+    /**
+     * Effective enable switch for one request: a product profile may enable or
+     * disable the cross-encoder without touching the global config.
+     */
+    public boolean enabledFor(String product,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        if (!modelAvailable()) {
+            return false;
+        }
+        if (effective != null && effective.profile().getCrossEncoderEnabled() != null) {
+            return effective.profile().getCrossEncoderEnabled();
+        }
+        return isRerankProduct(product) && config.isEnabled();
+    }
+
     /**
      * True when this product is configured for reranking and the model is
      * usable. Evaluation harnesses use it to refuse a contaminated baseline
      * instead of silently measuring an already-reranked order.
      */
     public boolean appliesTo(String product) {
-        return isRerankProduct(product) && available();
+        return appliesTo(product, null);
+    }
+
+    public boolean appliesTo(String product,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        return enabledFor(product, effective);
     }
 
     /**
@@ -58,8 +83,17 @@ public class CrossEncoderReranker {
      * outside Java's control and are covered by the guardrails and crash logs.
      */
     public OnnxSelfTestState.Result warmUp() {
-        if (!available()) {
-            return OnnxSelfTestState.Result.skipped("rerank disabled or model unavailable");
+        return warmUp(false);
+    }
+
+    /**
+     * @param force warm the model even when the global enable switch is off,
+     *     because a product profile enables it
+     */
+    public OnnxSelfTestState.Result warmUp(boolean force) {
+        if (!(force ? modelAvailable() : available())) {
+            return OnnxSelfTestState.Result.skipped(
+                    force ? "rerank model unavailable" : "rerank disabled or model unavailable");
         }
         long start = System.nanoTime();
         try {
@@ -90,10 +124,19 @@ public class CrossEncoderReranker {
      * clients see a bounded relevance value consistent with the new order.
      */
     public List<SearchHit> rerank(String query, String product, List<SearchHit> hits) {
-        if (hits.size() < 2 || !isRerankProduct(product) || !available()) {
+        return rerank(query, product, hits, null);
+    }
+
+    public List<SearchHit> rerank(String query, String product, List<SearchHit> hits,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        if (hits.size() < 2 || !enabledFor(product, effective)) {
             return hits;
         }
-        int topN = Math.min(Math.max(1, config.getTopN()), hits.size());
+        int configuredTopN = effective != null
+                && effective.profile().getCrossEncoderTopN() != null
+                ? effective.profile().getCrossEncoderTopN()
+                : config.getTopN();
+        int topN = Math.min(Math.max(1, configuredTopN), hits.size());
         List<String> passages = new ArrayList<>(topN);
         for (int i = 0; i < topN; i++) {
             SearchHit hit = hits.get(i);

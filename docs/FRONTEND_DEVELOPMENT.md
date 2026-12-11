@@ -102,6 +102,7 @@ tokens in `frontend/src/styles/tokens.css`.
 | `GET/POST` | `/api/admin/import...` | upload, list, pending, delete |
 | `GET/POST` | `/api/admin/evals...` | files (with `runnable`), runs, per-product coverage, start, report JSON/text, create/delete eval sets |
 | `GET` | `/api/admin/settings` | read-only runtime and ranking settings |
+| `GET/POST` | `/api/admin/ranking...` | per-product ranking profiles, effective values, save and reset |
 
 All errors use `{ "error": "...", "message": "..." }`; server stack traces are never sent
 to the browser.
@@ -166,6 +167,7 @@ The Playwright suite covers:
   delete);
 - the live dashboard quality card fed by the progress stream;
 - the per-product coverage table and selecting a set for the launcher;
+- editing and resetting a per-product ranking profile on `/admin/ranking`;
 - structured source options that survive a save and keep unknown JSON keys;
 - the "Open source at line" link on a search hit;
 - admin actions with `crypto.randomUUID` removed, reproducing a plain-HTTP LAN
@@ -173,7 +175,7 @@ The Playwright suite covers:
 - starting an evaluation from the form, including the default `questions.yaml` selection;
 - WCAG 2.2 AA axe checks in real Chromium.
 
-The suite has 19 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
+The suite has 20 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
 isolated `KB_HOME` and never touches `./data`.
 
 Use Playwright MCP for exploratory checks: navigate, read console/network, take screenshots
@@ -257,9 +259,9 @@ not blocked by stats or job queries.
 - **Quality gates** are shown in the report for orientation. Release enforcement stays in
   `scripts/eval-gate.sh` (baseline comparison, corpus fingerprint, exit codes); the UI does
   not duplicate that policy.
-- **Ranking settings** are read-only. RRF weights, table boost, rerank products and the
-  table branch come from `application.yml`/environment and a restart; there is no per-document
-  override. The Evaluation Lab links to Admin → Settings where the active values are shown.
+- **Global ranking settings** on Admin → Settings are read-only. Per-product overrides are
+  editable on Admin → Ranking and apply without a restart; there is still no per-document
+  override. The Evaluation Lab links to both pages.
 - **Retrieval-profile experiments** are not a backend feature; the lab compares existing
   evaluation reports, it does not invent a second evaluation engine.
 - **PDF extraction quality** (table-section, term and target rates) is shown in the report

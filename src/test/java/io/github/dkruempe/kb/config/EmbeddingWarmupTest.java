@@ -49,12 +49,13 @@ class EmbeddingWarmupTest {
         when(embeddings.available()).thenReturn(true);
         when(embeddings.selfTest()).thenReturn(OnnxSelfTestState.Result.passed(2L));
         when(reranker.available()).thenReturn(true);
-        when(reranker.warmUp()).thenReturn(OnnxSelfTestState.Result.passed(3L));
+        when(reranker.modelAvailable()).thenReturn(true);
+        when(reranker.warmUp(false)).thenReturn(OnnxSelfTestState.Result.passed(3L));
         properties.getRerank().setEnabled(true);
 
         new EmbeddingWarmup(embeddings, reranker, properties, selfTest).warmUp();
 
-        verify(reranker, times(1)).warmUp();
+        verify(reranker, times(1)).warmUp(false);
         assertThat(selfTest.rerank().status()).isEqualTo(OnnxSelfTestState.PASSED);
     }
 

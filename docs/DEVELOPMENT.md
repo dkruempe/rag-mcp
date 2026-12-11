@@ -191,7 +191,7 @@ packaged by `-Pfrontend`; see [FRONTEND_DEVELOPMENT.md](FRONTEND_DEVELOPMENT.md)
 ## Schema-Migration
 
 `DatabaseBootstrap` owns an ordered, append-only list of `MigrationStep`s; the last step
-is `CURRENT_SCHEMA_VERSION` (**8**). Each step is an idempotent additive action and runs on
+is `CURRENT_SCHEMA_VERSION` (**9**). Each step is an idempotent additive action and runs on
 every start, which heals a migration interrupted by a crash. Every version that has not
 been seen yet is inserted into `schema_version` exactly once, so the table is a real
 history instead of a single high-water mark. A stored version **newer** than the binary
@@ -199,7 +199,8 @@ fails fast.
 
 Steps: 1 initial schema/skipped items, 2 chunk page ranges + backfill, 3 admin jobs,
 4 query-log answerability columns, 5 source locators/presentation/document assets,
-6 metric snapshots, 7 asset descriptions, 8 per-stage query-log timings.
+6 metric snapshots, 7 asset descriptions, 8 per-stage query-log timings,
+9 per-product ranking profiles (`ranking_profile`).
 
 No chunk hash change, no re-embedding. After the migration run `--kb.mode=rebuild-index`
 so that the Lucene stored fields contain the pages. The new source lines, presentations

@@ -78,12 +78,13 @@ After that:
 `raw/`, `logs/`, `backup/`, `models/`, three demo HTML pages and a commented
 `application.yml`.
 
-An existing database is brought to **schema 8** automatically and idempotently at startup:
+An existing database is brought to **schema 9** automatically and idempotently at startup:
 additive, idempotent steps add missing tables and columns — `admin_job`, `skipped_item`,
 the answerability columns in `query_log`,
 `chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` including
-`description` for diagram text and `metric_snapshot`; missing page ranges are backfilled from
-`section`. `schema_version` then records 8. Chunk hashes
+`description` for diagram text, `metric_snapshot` and `ranking_profile` for per-product
+ranking overrides; missing page ranges are backfilled from `section`. `schema_version`
+then records 9. Chunk hashes
 and embeddings stay unchanged; for the display in the Lucene index run
 `--kb.mode=rebuild-index` afterwards. Source lines, presentation, assets and diagram text
 are created while parsing and need `--kb.full-rescan=true` once for existing documents.
@@ -692,6 +693,26 @@ kb:
   behält die Defaults (AND, 1.0, 2 Chunks).
 - Die eingebauten Profile `maven` und `docker` in `application.yml` sind die gemessene
   Referenz; weitere Produkte bleiben vorerst im Code.
+
+### Ranking pro Produkt in der Admin-Oberfläche
+
+`Admin → Ranking` zeigt für jedes Produkt die effektiven Werte und die Herkunft
+(`GLOBAL`, `YAML`, `DB`). Ein gespeichertes Profil ist ein **sparse Override**: nur die
+gesetzten Felder überschreiben YAML/global, fehlende Felder erben weiter. Die Änderung
+wirkt beim nächsten Suchrequest ohne Neustart; ein `Reset` löscht die DB-Zeile.
+
+Editierbar sind unter anderem:
+
+- `bm25Operator` (AND/OR), RRF-BM25-/Vektor-Gewicht, Chunk-Cap;
+- Table-Branch (an/aus/Gewicht), Table-Boost und dessen Query-Terme;
+- Heading-Token-/Vektor-Rerank, MMR-Lambda, Cross-Encoder (an/Top-N), Passage-Rerank;
+- Doc-Authority, Navigation-/Appendix-Penalty;
+- Anker und Canonical Rules.
+
+`tableBoost > 0` und ein aktiver Table-Branch werden zusammen abgelehnt (sie würden
+stacken). Profil-JSON mit unbekannten Feldern wird ebenfalls abgelehnt. Die Profilzeilen
+liegen in Derby (`ranking_profile`, Schema 9) und werden mit dem Backup gesichert.
+Die globale Konfiguration auf `Admin → Settings` bleibt read-only.
 
 Full reference: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md).
 

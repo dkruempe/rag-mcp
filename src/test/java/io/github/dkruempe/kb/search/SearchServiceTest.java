@@ -1161,6 +1161,23 @@ class SearchServiceTest {
     }
 
     @Test
+    void rankingProfileChangeInvalidatesTheCachedOutcome() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(910L, 42L, 1.0, "alpha passage")), 1, 1, "keyword"));
+        SearchService service = serviceWith(index, expander(), new KbProperties());
+
+        service.search(request("alpha", 5, 0, null));
+        service.search(request("alpha", 5, 0, null));
+        verify(index, times(1)).search(any(SearchRequest.class), any());
+
+        service.onRankingProfileChanged(new RankingProfileChangedEvent("db2"));
+        service.search(request("alpha", 5, 0, null));
+
+        verify(index, times(2)).search(any(SearchRequest.class), any());
+    }
+
+    @Test
     void cachedResultStillWritesQueryLogAndReturnsAFreshTimestamp() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(

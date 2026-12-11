@@ -80,6 +80,33 @@ class TableBranchPolicyTest {
     }
 
     @Test
+    void productProfileCanEnableDisableAndOverrideTheBranch() {
+        EffectiveProductProfile enable = profile(true, 2.5, null);
+        properties.getSearch().setTableBranchEnabled(false);
+        TableBranchPolicy enabled = TableBranchPolicy.evaluate(request("db2"), decision(true),
+                true, properties, enable);
+        assertThat(enabled.active()).isTrue();
+        assertThat(enabled.weight()).isEqualTo(2.5);
+
+        EffectiveProductProfile disable = profile(false, null, null);
+        properties.getSearch().setTableBranchEnabled(true);
+        assertThat(TableBranchPolicy.evaluate(request("db2"), decision(true), true, properties,
+                disable).active()).isFalse();
+
+        EffectiveProductProfile boost = profile(true, null, 4.0);
+        assertThat(TableBranchPolicy.evaluate(request("db2"), decision(true), true, properties,
+                boost).active()).isFalse();
+    }
+
+    private static EffectiveProductProfile profile(boolean enabled, Double weight, Double boost) {
+        KbProperties.ProductProfile profile = new KbProperties.ProductProfile();
+        profile.setTableBranchEnabled(enabled);
+        profile.setTableBranchWeight(weight);
+        profile.setTableBoost(boost);
+        return new EffectiveProductProfile("db2", null, "db2", profile);
+    }
+
+    @Test
     void unscopedZeroOnlyDisablesUnscopedWhenDeriving() {
         properties.getSearch().setTableBranchEnabled(true);
         properties.getSearch().setTableBranchWeightUnscoped(0.0);

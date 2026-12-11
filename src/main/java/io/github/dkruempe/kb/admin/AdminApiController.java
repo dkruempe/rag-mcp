@@ -51,13 +51,14 @@ public class AdminApiController {
     private final SourceRepository sourceRepository;
     private final KbProperties properties;
     private final AdminAudit audit;
+    private final AdminRankingService ranking;
 
     public AdminApiController(AdminJobService jobs, RuntimeStatusService runtimeStatus,
             AdminBackupService backups, AdminEvalService evals,
             AdminEvalSetService evalSets, AdminSourceService sources,
             AdminDocumentService documents, AdminImportService imports,
             StatusSnapshotService snapshots, SourceRepository sourceRepository,
-            KbProperties properties, AdminAudit audit) {
+            KbProperties properties, AdminAudit audit, AdminRankingService ranking) {
         this.jobs = jobs;
         this.runtimeStatus = runtimeStatus;
         this.backups = backups;
@@ -70,6 +71,7 @@ public class AdminApiController {
         this.sourceRepository = sourceRepository;
         this.properties = properties;
         this.audit = audit;
+        this.ranking = ranking;
     }
 
     @GetMapping("/overview")
@@ -204,6 +206,27 @@ public class AdminApiController {
     @PostMapping("/documents/{id}/disable")
     public AdminJob disableDocument(@PathVariable long id, Authentication authentication) {
         return documents.setEnabled(id, false, user(authentication));
+    }
+
+    @GetMapping("/ranking")
+    public AdminRankingService.RankingView ranking() {
+        return ranking.view();
+    }
+
+    @PostMapping("/ranking/profiles")
+    public AdminRankingService.RankingView saveRanking(
+            @RequestBody AdminRankingService.SaveRequest request,
+            Authentication authentication) {
+        return ranking.save(request, user(authentication));
+    }
+
+    @PostMapping("/ranking/profiles/reset")
+    public AdminRankingService.RankingView resetRanking(
+            @RequestBody ResetRankingRequest request, Authentication authentication) {
+        return ranking.reset(request.product(), user(authentication));
+    }
+
+    public record ResetRankingRequest(String product) {
     }
 
     @GetMapping("/settings")

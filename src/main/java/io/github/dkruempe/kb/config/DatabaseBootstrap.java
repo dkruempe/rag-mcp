@@ -35,7 +35,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 8;
+    public static final int CURRENT_SCHEMA_VERSION = 9;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -159,7 +159,9 @@ public class DatabaseBootstrap implements InitializingBean {
                 new MigrationStep(7, "document asset descriptions",
                         this::ensureDocumentAssetDescription),
                 new MigrationStep(8, "query log stage timings",
-                        this::ensureQueryLogTimingColumns));
+                        this::ensureQueryLogTimingColumns),
+                new MigrationStep(9, "per-product ranking profiles",
+                        this::ensureRankingProfileTable));
     }
 
     /** One additive, idempotent schema step. */
@@ -416,6 +418,37 @@ public class DatabaseBootstrap implements InitializingBean {
                 statement.executeUpdate("""
                         CREATE INDEX ix_metric_snapshot_lookup
                             ON metric_snapshot (source, metric, captured_at)
+                        """);
+            }
+        }
+    }
+
+    /**
+     * Additive v9 table for admin-managed per-product ranking profiles. Fresh
+     * databases get it from {@code db/schema.sql}; older databases get the table
+     * and its lookup index here.
+     */
+    private void ensureRankingProfileTable(Connection connection) throws SQLException {
+        if (!tableExists(connection, "RANKING_PROFILE")) {
+            log.info("Creating ranking_profile table");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE TABLE ranking_profile (
+                          product       VARCHAR(64) NOT NULL PRIMARY KEY,
+                          profile_json  CLOB NOT NULL,
+                          rev           BIGINT NOT NULL,
+                          updated_at    TIMESTAMP NOT NULL,
+                          updated_by    VARCHAR(128) NOT NULL
+                        )
+                        """);
+            }
+        }
+        if (!indexExists(connection, "RANKING_PROFILE", "IX_RANKING_PROFILE_UPDATED")) {
+            log.info("Creating ranking_profile updated index");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE INDEX ix_ranking_profile_updated
+                            ON ranking_profile (updated_at)
                         """);
             }
         }

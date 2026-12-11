@@ -388,3 +388,26 @@ test("source advanced options edit structured fields and keep unknown keys", asy
   await page.getByText("Raw JSON configuration").click();
   await expect(page.getByLabel("Configuration JSON")).toHaveValue(/customKey/);
 });
+
+test("admin edits and resets a per-product ranking profile", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/ranking");
+  await expect(page.getByRole("heading", { name: "Ranking", level: 1 })).toBeVisible();
+
+  const row = page.getByRole("row", { name: /^maven/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("YAML")).toBeVisible();
+  await row.getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog", { name: /Ranking profile: maven/ });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("BM25 operator").selectOption("OR");
+  await dialog.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Ranking profile saved.")).toBeVisible();
+  await expect(row.getByText("DB")).toBeVisible();
+
+  await row.getByRole("button", { name: "Reset" }).click();
+  const confirm = page.getByRole("dialog", { name: "Reset ranking profile?" });
+  await confirm.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByText("Ranking profile reset.")).toBeVisible();
+  await expect(row.getByText("YAML")).toBeVisible();
+});
