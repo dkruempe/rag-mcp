@@ -25,6 +25,7 @@ const GROUPS = [
     items: [
       { to: "/admin/evals", label: "Evaluation Lab", end: false },
       { to: "/admin/ranking", label: "Ranking", end: false },
+      { to: "/admin/optimizer", label: "Optimizer", end: false },
     ],
   },
   {

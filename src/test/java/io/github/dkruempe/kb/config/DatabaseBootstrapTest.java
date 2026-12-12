@@ -168,6 +168,36 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void migratesV9ToV10WithOptimizerTablesAndIndexes() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE optimizer_candidate");
+            statement.executeUpdate("DROP TABLE optimizer_run");
+            statement.executeUpdate("DROP TABLE optimizer_policy");
+            downgradeSchemaVersion(statement, 9);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(tableExists(dataSource, "OPTIMIZER_POLICY")).isTrue();
+        assertThat(tableExists(dataSource, "OPTIMIZER_RUN")).isTrue();
+        assertThat(tableExists(dataSource, "OPTIMIZER_CANDIDATE")).isTrue();
+        assertThat(indexExists(dataSource, "OPTIMIZER_RUN", "IX_OPTIMIZER_RUN_PRODUCT")).isTrue();
+        assertThat(indexExists(dataSource, "OPTIMIZER_CANDIDATE",
+                "IX_OPTIMIZER_CANDIDATE_RUN")).isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet versions = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            versions.next();
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+            assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
     void migratesV8ToV9WithRankingProfileTableAndIndex() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

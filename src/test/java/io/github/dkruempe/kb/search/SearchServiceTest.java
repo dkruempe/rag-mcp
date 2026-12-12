@@ -1161,6 +1161,31 @@ class SearchServiceTest {
     }
 
     @Test
+    void optimizerOverrideBypassesCacheAndQueryLog() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(911L, 42L, 1.0, "alpha passage")), 1, 1, "keyword"));
+        when(index.search(any(SearchRequest.class), any(), any(), any())).thenReturn(
+                new SearchOutcome(List.of(hit(911L, 42L, 1.0, "alpha passage")), 1, 1,
+                        "keyword"));
+        QueryLogRepository queryLog = mock(QueryLogRepository.class);
+        QueryExpander expander = expander();
+        when(expander.expand(anyString(), any(), any())).thenAnswer(
+                invocation -> invocation.getArgument(0));
+        SearchService service = new SearchService(index, mock(EmbeddingService.class),
+                expander, mock(CrossEncoderReranker.class), mock(PassageReranker.class),
+                queryLog, mock(KbMetrics.class), new KbProperties());
+        EffectiveProductProfile profile = new EffectiveProductProfile("demo", null, "demo",
+                new KbProperties.ProductProfile());
+
+        service.search(request("alpha", 5, 0, null), profile, false, false);
+        service.search(request("alpha", 5, 0, null), profile, false, false);
+
+        verify(index, times(2)).search(any(SearchRequest.class), any(), any(), any());
+        verify(queryLog, never()).log(any(QueryLogEntry.class));
+    }
+
+    @Test
     void rankingProfileChangeInvalidatesTheCachedOutcome() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(

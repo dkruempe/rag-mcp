@@ -86,7 +86,8 @@ public class AdminJobService {
             AdminJobType.PREFLIGHT, Set.of("source", "limit"),
             AdminJobType.PREVIEW, Set.of("source", "limit", "previewChunks"),
             AdminJobType.SOURCE_TEST, Set.of("source", "limit", "previewChunks"),
-            AdminJobType.DOCUMENT_STATUS, Set.of("document", "enabled"));
+            AdminJobType.DOCUMENT_STATUS, Set.of("document", "enabled"),
+            AdminJobType.OPTIMIZE, Set.of("runId"));
     /**
      * Hard cap per value. Four keys at 256 chars stay below params_json's
      * VARCHAR(4000) limit even after JSON escaping; real values (source name,
@@ -108,6 +109,10 @@ public class AdminJobService {
     private final JobExplorer jobExplorer;
     private final ObjectProvider<JobOperator> jobOperator;
     private final KbProperties properties;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<RankingOptimizer> optimizerProvider;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private MaintenanceGuard maintenanceGuard;
     private final ObjectMapper mapper = new ObjectMapper();
 
     private final ExecutorService executor;
@@ -310,6 +315,7 @@ public class AdminJobService {
                 case RETRY_FAILED -> runRetryFailed(state, params);
                 case PREFLIGHT, PREVIEW, SOURCE_TEST -> runPreflight(state, params);
                 case DOCUMENT_STATUS -> runDocumentStatus(state, params);
+                case OPTIMIZE -> runOptimize(state, params);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -445,6 +451,32 @@ public class AdminJobService {
         int reset = documents.resetFailed(sourceId);
         int resolved = skippedItems.markResolved(sourceId);
         state.completed(reset + " document(s) reset, " + resolved + " skipped item(s) resolved");
+    }
+
+    private void runOptimize(JobState state, Map<String, String> params) throws IOException {
+        String runId = params.get("runId");
+        if (runId == null || runId.isBlank()) {
+            throw new IllegalArgumentException("runId is required");
+        }
+        RankingOptimizer optimizer = optimizerProvider == null
+                ? null : optimizerProvider.getIfAvailable();
+        try {
+            if (optimizer == null) {
+                throw new IllegalStateException("Optimizer is not available");
+            }
+            optimizer.run(runId, (completed, total, message) -> {
+                state.message(message);
+                state.progress(completed, total, "candidates");
+            }, state::hasCancelRequested);
+            state.completed("Optimization finished");
+        } catch (RuntimeException | IOException e) {
+            optimizer.fail(runId, "Optimizer failed: " + e.getMessage());
+            throw e;
+        } finally {
+            if (maintenanceGuard != null) {
+                maintenanceGuard.finishOptimization();
+            }
+        }
     }
 
     private void runPreflight(JobState state, Map<String, String> params) {

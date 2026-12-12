@@ -9,6 +9,9 @@ import type {
   EvalSet,
   ImportBundle,
   ImportData,
+  OptimizerPolicyRecord,
+  OptimizerRun,
+  OptimizerRunView,
   RankingProfilePayload,
   RankingView,
   SettingsData,
@@ -99,6 +102,64 @@ export function fetchAdminDocuments(
 
 export function setDocumentEnabled(id: number, enabled: boolean): Promise<AdminJob> {
   return apiPost<AdminJob>(`/api/admin/documents/${id}/${enabled ? "enable" : "disable"}`);
+}
+
+export function fetchOptimizerPolicies(signal?: AbortSignal): Promise<OptimizerPolicyRecord[]> {
+  return apiGet<OptimizerPolicyRecord[]>("/api/admin/optimizer/policies", { signal });
+}
+
+export function fetchOptimizerRuns(signal?: AbortSignal): Promise<OptimizerRun[]> {
+  return apiGet<OptimizerRun[]>("/api/admin/optimizer/runs", { signal });
+}
+
+export function fetchOptimizerRun(id: string, signal?: AbortSignal): Promise<OptimizerRunView> {
+  return apiGet<OptimizerRunView>(`/api/admin/optimizer/runs/${encodeURIComponent(id)}`, {
+    signal,
+  });
+}
+
+export function startOptimizer(request: {
+  product: string;
+  evalFile: string;
+  policy: string;
+  mode: string;
+  topK: number;
+}): Promise<OptimizerRun> {
+  return apiPost<OptimizerRun>("/api/admin/ranking/optimize", request);
+}
+
+export function applyOptimizerCandidate(
+  runId: string,
+  candidateId: number,
+  expectedRev: number,
+): Promise<OptimizerRun> {
+  return apiPost<OptimizerRun>(`/api/admin/optimizer/runs/${encodeURIComponent(runId)}/apply`, {
+    candidateId,
+    expectedRev,
+  });
+}
+
+export function discardOptimizerRun(runId: string): Promise<OptimizerRun> {
+  return apiPost<OptimizerRun>(
+    `/api/admin/optimizer/runs/${encodeURIComponent(runId)}/discard`,
+    {},
+  );
+}
+
+export function saveOptimizerPolicy(
+  name: string,
+  policyJson: string,
+  expectedRev: number,
+): Promise<OptimizerPolicyRecord> {
+  return apiPost<OptimizerPolicyRecord>("/api/admin/optimizer/policies", {
+    name,
+    policyJson,
+    expectedRev,
+  });
+}
+
+export function resetOptimizerPolicy(name: string): Promise<{ deleted: boolean }> {
+  return apiPost<{ deleted: boolean }>("/api/admin/optimizer/policies/reset", { name });
 }
 
 export function fetchRanking(signal?: AbortSignal): Promise<RankingView> {

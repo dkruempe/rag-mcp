@@ -145,7 +145,17 @@ public class SearchService {
     }
 
     public SearchResult search(SearchRequest original) {
-        return execute(original, false).result();
+        return execute(original, false, RunOptions.DEFAULT).result();
+    }
+
+    /**
+     * Evaluation/optimizer entry point: explicit profile override, no query-log
+     * write and no live metrics pollution.
+     */
+    public SearchResult search(SearchRequest original, EffectiveProductProfile override,
+            boolean recordQuery, boolean recordMetrics) {
+        return execute(original, false, new RunOptions(override, recordQuery, recordMetrics))
+                .result();
     }
 
     /**
@@ -154,13 +164,31 @@ public class SearchService {
      * this so positives and negatives are measured by identical code.
      */
     public SearchExplanation explain(SearchRequest original) {
-        Execution execution = execute(original, true);
+        return explain(original, null, true, true);
+    }
+
+    public SearchExplanation explain(SearchRequest original, EffectiveProductProfile override,
+            boolean recordQuery, boolean recordMetrics) {
+        Execution execution = execute(original, true,
+                new RunOptions(override, recordQuery, recordMetrics));
         return new SearchExplanation(execution.result(), execution.v1(), execution.v2(),
                 execution.mixed(), execution.strict(), execution.features(),
                 execution.calibratedProbability(), execution.method(), execution.stages());
     }
 
-    private Execution execute(SearchRequest original, boolean explain) {
+    private record RunOptions(EffectiveProductProfile override, boolean recordQuery,
+            boolean recordMetrics) {
+        private static final RunOptions DEFAULT = new RunOptions(null, true, true);
+    }
+
+    private void stage(RunOptions options, String stage, String mode, String requestedMode,
+            long nanos) {
+        if (options.recordMetrics()) {
+            metrics.searchStage(stage, mode, requestedMode, nanos);
+        }
+    }
+
+    private Execution execute(SearchRequest original, boolean explain, RunOptions options) {
         // auto is a caller-facing convenience, not an index mode: an exact
         // identifier wants BM25 (the identifier field is what makes it exact),
         // a natural-language question wants the hybrid branch. Resolving here
@@ -169,19 +197,23 @@ public class SearchService {
         TimingCollector timings = new TimingCollector();
         long resolveStart = System.nanoTime();
         SearchRequest scoped = resolveAutoScope(original);
-        TableIntent.Decision tableIntent = tableIntentDecision(scoped.query(), scoped.product());
-        SearchRequest request = resolveAutoMode(scoped, tableIntent);
+        EffectiveProductProfile profile = options.override != null
+                ? options.override
+                : effectiveProfile(scoped.product());
+        TableIntent.Decision tableIntent = tableIntentDecision(scoped.query(), scoped.product(),
+                profile);
+        SearchRequest request = resolveAutoMode(scoped, tableIntent, profile);
         timings.resolveNanos = System.nanoTime() - resolveStart;
-        metrics.searchStage("resolve", request.mode(), original.mode(), timings.resolveNanos);
+        stage(options, "resolve", request.mode(), original.mode(), timings.resolveNanos);
         long start = System.nanoTime();
         long expandStart = System.nanoTime();
-        SearchRequest effective = expandedRequest(request);
+        SearchRequest effective = expandedRequest(request, profile);
         timings.addExpand(System.nanoTime() - expandStart);
-        metrics.searchStage("expand", request.mode(), original.mode(), timings.expandNanos);
+        stage(options, "expand", request.mode(), original.mode(), timings.expandNanos);
         boolean german = ZeroHitDiagnosis.looksGerman(request.query());
         boolean deep = isDeep(request.mode());
         Retrieval retrieval = retrieve(request, effective, german, start, deep, timings,
-                original.mode(), tableIntent);
+                original.mode(), tableIntent, profile, options);
         SearchOutcome outcome = retrieval.outcome();
         boolean passageReranked = retrieval.passageReranked();
         if (properties.getSearch().isAutoCorrect()
@@ -194,12 +226,17 @@ public class SearchService {
                         request.mode(), request.product(), request.lang(), request.licenseTag(),
                         request.maxSnippetTokens(), request.offset(), request.version(),
                         request.expand()));
-                SearchRequest correctedEffective = expandedRequest(correctedRequest);
+                EffectiveProductProfile correctedProfile = options.override != null
+                        ? options.override : effectiveProfile(correctedRequest.product());
+                SearchRequest correctedEffective = expandedRequest(correctedRequest,
+                        correctedProfile);
                 TableIntent.Decision correctedIntent =
-                        tableIntentDecision(correctedRequest.query(), correctedRequest.product());
+                        tableIntentDecision(correctedRequest.query(), correctedRequest.product(),
+                                correctedProfile);
                 Retrieval correctedRetrieval = retrieve(correctedRequest, correctedEffective,
                         ZeroHitDiagnosis.looksGerman(correctedRequest.query()), start, deep,
-                        timings, correctedRequest.mode(), correctedIntent);
+                        timings, correctedRequest.mode(), correctedIntent, correctedProfile,
+                        options);
                 if (correctionHelps(outcome, correctedRetrieval.outcome(),
                         corrected.get().terms())) {
                     log.info("Auto-corrected query to \"{}\"", corrected.get().query());
@@ -258,25 +295,29 @@ public class SearchService {
         double reportedConfidence = gateResult.reportedConfidence();
         String confidenceBasis = gateResult.confidenceBasis();
         timings.addAnswerability(System.nanoTime() - answerStart);
-        metrics.searchStage("answerability", request.mode(), original.mode(),
+        stage(options, "answerability", request.mode(), original.mode(),
                 timings.answerabilityNanos);
         long elapsedNanos = System.nanoTime() - start;
         long latencyMs = elapsedNanos / 1_000_000;
-        metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
+        if (options.recordMetrics()) {
+            metrics.search(outcome.mode(), "ok", elapsedNanos, returned);
+        }
         Long topDocId = page.isEmpty() ? null : page.get(0).docId();
         Long topChunkId = page.isEmpty() ? null : page.get(0).chunkId();
         Double topScore = page.isEmpty() ? null : page.get(0).score();
         SearchTimings persistedTimings = timings.toTimings(elapsedNanos);
         long logStart = System.nanoTime();
-        try {
-            queryLog.log(new QueryLogEntry(request.query(), outcome.mode(), topDocId, returned,
-                    (int) latencyMs, request.product(), verdict.answerable(),
-                    reportedConfidence, method, topChunkId, effective.query(), topScore,
-                    request.mode(), persistedTimings));
-        } catch (RuntimeException e) {
-            log.warn("Could not write query log: {}", e.getMessage());
+        if (options.recordQuery()) {
+            try {
+                queryLog.log(new QueryLogEntry(request.query(), outcome.mode(), topDocId, returned,
+                        (int) latencyMs, request.product(), verdict.answerable(),
+                        reportedConfidence, method, topChunkId, effective.query(), topScore,
+                        request.mode(), persistedTimings));
+            } catch (RuntimeException e) {
+                log.warn("Could not write query log: {}", e.getMessage());
+            }
         }
-        metrics.searchStage("log_write", request.mode(), original.mode(),
+        stage(options, "log_write", request.mode(), original.mode(),
                 System.nanoTime() - logStart);
         long resultStart = System.nanoTime();
         SearchResult result = new SearchResult(
@@ -298,7 +339,7 @@ public class SearchService {
                 coverageV1,
                 confidenceBasis,
                 persistedTimings);
-        metrics.searchStage("result_build", request.mode(), original.mode(),
+        stage(options, "result_build", request.mode(), original.mode(),
                 System.nanoTime() - resultStart);
         return new Execution(result, v1, v2, mixed, strict, features,
                 calibratedProbability, method, outcome.stages());
@@ -316,7 +357,13 @@ public class SearchService {
      */
     private Retrieval retrieve(SearchRequest request, SearchRequest effective, boolean german,
             long start, boolean deep, TimingCollector timings, String requestedMode,
-            TableIntent.Decision tableIntent) {
+            TableIntent.Decision tableIntent, EffectiveProductProfile profile,
+            RunOptions options) {
+        if (options.override() != null) {
+            // Candidate evaluation: never read or write the live cache/coalescer.
+            return retrieveUncached(request, effective, german, start, deep, index.generation(),
+                    timings, requestedMode, tableIntent, profile, options);
+        }
         // The key is the post-expansion request plus everything else that
         // changes retrieval output. The raw pre-expansion query is part of it
         // because the passage reranker scores with the caller's phrasing. The
@@ -335,7 +382,7 @@ public class SearchService {
         if (!resultCache.enabled()) {
             timings.cacheHit = null;
             return retrieveUncached(request, effective, german, start, deep, generation, timings,
-                    requestedMode, tableIntent);
+                    requestedMode, tableIntent, profile, options);
         }
         timings.cacheHit = false;
         metrics.searchCache("miss");
@@ -351,7 +398,7 @@ public class SearchService {
         try {
             Retrieval computed =
                     retrieveUncached(request, effective, german, start, deep, generation,
-                            timings, requestedMode, tableIntent);
+                            timings, requestedMode, tableIntent, profile, options);
             mine.complete(computed);
             return computed;
         } catch (RuntimeException | Error e) {
@@ -392,7 +439,8 @@ public class SearchService {
 
     private Retrieval retrieveUncached(SearchRequest request, SearchRequest effective,
             boolean german, long start, boolean deep, long generation, TimingCollector timings,
-            String requestedMode, TableIntent.Decision tableIntent) {
+            String requestedMode, TableIntent.Decision tableIntent,
+            EffectiveProductProfile profile, RunOptions options) {
         try {
             long embedStart = System.nanoTime();
             float[] queryVector = needsVector(request.mode())
@@ -400,23 +448,22 @@ public class SearchService {
                     : null;
             long embedNanos = System.nanoTime() - embedStart;
             timings.addEmbedding(embedNanos);
-            metrics.searchStage("embed", request.mode(), requestedMode, embedNanos);
+            stage(options, "embed", request.mode(), requestedMode, embedNanos);
             long luceneStart = System.nanoTime();
             boolean tableActive = TableBranchPolicy.evaluate(request, tableIntent,
-                    queryVector != null, properties, effectiveProfile(request.product())).active();
-            SearchOutcome outcome = tableActive
-                    ? index.search(effective, queryVector, tableIntent)
+                    queryVector != null, properties, profile).active();
+            SearchOutcome outcome = tableActive || options.override() != null
+                    ? index.search(effective, queryVector, tableIntent, options.override())
                     : index.search(effective, queryVector);
             outcome = withTableIntent(outcome, tableIntent);
             long luceneNanos = System.nanoTime() - luceneStart;
             timings.addLucene(luceneNanos);
-            metrics.searchStage("lucene", request.mode(), requestedMode, luceneNanos);
+            stage(options, "lucene", request.mode(), requestedMode, luceneNanos);
             // Opt-in passage cascade. `deep` forces it for one request; the
             // product-wide flag, the product profile and its trigger keep it
             // off for everyone else. The harness that measured support@1 0.505
             // scores the caller's query, so the raw query is passed through
             // instead of the glossary-expanded one.
-            EffectiveProductProfile profile = effectiveProfile(request.product());
             boolean passageEnabled = profile != null
                     && profile.profile().getPassageRerankEnabled() != null
                     ? profile.profile().getPassageRerankEnabled()
@@ -436,8 +483,7 @@ public class SearchService {
                 passageReranked = !sameChunkOrder(before, reranked);
                 long passageNanos = System.nanoTime() - passageStart;
                 timings.addPassageRerank(passageNanos);
-                metrics.searchStage("passage_rerank", request.mode(), requestedMode,
-                        passageNanos);
+                stage(options, "passage_rerank", request.mode(), requestedMode, passageNanos);
                 outcome = new SearchOutcome(
                         reranked,
                         outcome.totalMatches(), outcome.candidateMatches(), outcome.mode(),
@@ -458,8 +504,7 @@ public class SearchService {
                         outcome.evidence(), outcome.vectorScores(), outcome.stages());
                 long crossNanos = System.nanoTime() - crossStart;
                 timings.addCrossEncoder(crossNanos);
-                metrics.searchStage("cross_encoder", request.mode(), requestedMode,
-                        crossNanos);
+                stage(options, "cross_encoder", request.mode(), requestedMode, crossNanos);
             }
             // A request that asked for hybrid/vector/deep but silently degraded
             // to keyword (missing or transiently failing query vector) must not
@@ -471,13 +516,17 @@ public class SearchService {
             // generation.
             if (outcome.mode().equalsIgnoreCase(resolvedMode(effective.mode()))
                     && (!deep || passageReranked)) {
-                resultCache.put(effective, request.query(), german, generation,
-                        this.rankingRevision.get(), outcome, passageReranked);
+                if (options.override() == null) {
+                    resultCache.put(effective, request.query(), german, generation,
+                            this.rankingRevision.get(), outcome, passageReranked);
+                }
                 metrics.searchCache("put");
             }
             return new Retrieval(outcome, passageReranked);
         } catch (IOException e) {
-            metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
+            if (options.recordMetrics()) {
+                metrics.search(request.mode(), "error", System.nanoTime() - start, 0);
+            }
             if (e.getCause() instanceof org.apache.lucene.queryparser.classic.ParseException) {
                 throw new SearchException(SearchException.INVALID_QUERY,
                         "The query could not be parsed as a search expression.", e);
@@ -500,8 +549,15 @@ public class SearchService {
     }
 
     private SearchRequest expandedRequest(SearchRequest request) {
+        return expandedRequest(request, null);
+    }
+
+    private SearchRequest expandedRequest(SearchRequest request,
+            EffectiveProductProfile profile) {
         String expanded = request.expand()
-                ? expander.expand(request.query(), request.product())
+                ? profile == null
+                        ? expander.expand(request.query(), request.product())
+                        : expander.expand(request.query(), request.product(), profile)
                 : request.query();
         return expanded.equals(request.query())
                 ? request
@@ -565,12 +621,18 @@ public class SearchService {
      * {@code hybrid} otherwise. Every explicit mode is passed through untouched.
      */
     private SearchRequest resolveAutoMode(SearchRequest request, TableIntent.Decision tableIntent) {
+        return resolveAutoMode(request, tableIntent, null);
+    }
+
+    private SearchRequest resolveAutoMode(SearchRequest request, TableIntent.Decision tableIntent,
+            EffectiveProductProfile profile) {
         String mode = request.mode();
         if (mode == null || !MODE_AUTO.equals(mode.strip().toLowerCase(Locale.ROOT))) {
             return request;
         }
         boolean tableActive = TableBranchPolicy.evaluate(request, tableIntent,
-                embeddings.available(), properties, effectiveProfile(request.product())).active();
+                embeddings.available(), properties,
+                profile != null ? profile : effectiveProfile(request.product())).active();
         String resolved = tableActive || IdentifierExtractor.extractQuery(request.query()).isEmpty()
                 ? "hybrid"
                 : "keyword";
@@ -580,7 +642,12 @@ public class SearchService {
     }
 
     private TableIntent.Decision tableIntentDecision(String query, String product) {
-        EffectiveProductProfile effective = effectiveProfile(product);
+        return tableIntentDecision(query, product, null);
+    }
+
+    private TableIntent.Decision tableIntentDecision(String query, String product,
+            EffectiveProductProfile override) {
+        EffectiveProductProfile effective = override != null ? override : effectiveProfile(product);
         boolean enabled = effective != null
                 && effective.profile().getTableBranchEnabled() != null
                 ? effective.profile().getTableBranchEnabled()

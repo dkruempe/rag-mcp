@@ -49,6 +49,17 @@ public interface SearchIndex extends AutoCloseable {
         return search(request, queryVector);
     }
 
+    /**
+     * Evaluation/optimizer variant: use an explicit effective profile instead
+     * of the live resolver. The default keeps test doubles working.
+     */
+    default SearchOutcome search(SearchRequest request, float[] queryVector,
+            io.github.dkruempe.kb.search.TableIntent.Decision tableIntent,
+            io.github.dkruempe.kb.search.EffectiveProductProfile override)
+            throws IOException {
+        return search(request, queryVector, tableIntent);
+    }
+
     IndexStats stats() throws IOException;
 
     /**

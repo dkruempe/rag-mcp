@@ -174,7 +174,7 @@ not `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby--
 | `skipped_item` | Failed documents with reason and retry counter |
 | `admin_job` | Web-triggered admin jobs, status, progress and history |
 | `metric_snapshot` | Persisted status/metric values (`source`, `scope`, `metric`, `value`, `text_value`, `attributes`); dashboard/status read the last run, future sources (JUnit, HomeAssistant) write the same model |
-| `schema_version` | Schema version (currently 9), idempotent v1→v9 migration with backfill, additive `query_log` columns (incl. stage timings), v5 source lines/`presentation`/`document_asset`, v6 `metric_snapshot`, v7 diagram texts (`document_asset.description`), v8 query-log stage timings and v9 per-product ranking profiles (`ranking_profile`), fail-fast only on a newer version |
+| `schema_version` | Schema version (currently 10), idempotent v1→v10 migration with backfill, additive `query_log` columns (incl. stage timings), v5 source lines/`presentation`/`document_asset`, v6 `metric_snapshot`, v7 diagram texts (`document_asset.description`), v8 query-log stage timings and v9 per-product ranking profiles (`ranking_profile`) and v10 optimizer policies/runs/candidates, fail-fast only on a newer version |
 
 Full schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 

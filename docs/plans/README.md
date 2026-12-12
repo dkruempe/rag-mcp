@@ -21,6 +21,7 @@ Dated artifacts are kept in German as the original engineering log; they are not
 |---|---|---|---|
 | [2026-12-09-react-ui-migration.md](2026-12-09-react-ui-migration.md) | Vollständige React-Ablösung der HTML-Oberfläche | teilweise umgesetzt | alle UI-Routen React, Legacy-Renderer entfernt, Eval-Set-Editor |
 | [2026-12-10-product-ranking-profiles.md](2026-12-10-product-ranking-profiles.md) | Ranking pro Produkt in der GUI bearbeiten (AND/OR, Fusion, Phasen-Schalter) | Welle 1–5 umgesetzt | DB-Profile, Hot-Reload, GUI, Eval-Messung, keine Default-Änderung |
+| [2026-12-12-ranking-optimizer-assistant.md](2026-12-12-ranking-optimizer-assistant.md) | Lokaler Ranking-Optimierer mit Policy, Statistik-Graphen und manueller Freigabe | Welle 1–5 umgesetzt (Override, Policy/Schema v10, Kern, Job/API, UI, echter E2E-Lauf); Live-Messung/Baselines offen | Policy + Per-Request-Override, Läufe/Kandidaten, Charts, Apply nur nach Bestätigung |
 
 | [OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) | Suche messbar verbessern, ohne Default-Regression | Dauerläufer | kein Exit; Nordstern-Metriken in der Datei |
 | [2026-10-28-search-hardening.md](2026-10-28-search-hardening.md) | Suche/MCP nach externer Bewertung härten | offen | Befunde abgearbeitet oder verworfen |

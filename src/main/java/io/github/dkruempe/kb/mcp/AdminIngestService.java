@@ -72,6 +72,14 @@ public class AdminIngestService {
         this.properties = properties;
     }
 
+    private volatile io.github.dkruempe.kb.admin.MaintenanceGuard maintenanceGuard;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMaintenanceGuard(
+            io.github.dkruempe.kb.admin.MaintenanceGuard maintenanceGuard) {
+        this.maintenanceGuard = maintenanceGuard;
+    }
+
     public boolean isEnabled() {
         return properties.getAdmin().isEnabled();
     }
@@ -86,6 +94,10 @@ public class AdminIngestService {
     public synchronized IngestLaunch launch(String source, boolean fullRescan, String remoteAddress) {
         if (!isEnabled()) {
             throw new AdminIngestException("admin disabled: kb_ingest is not available");
+        }
+        if (maintenanceGuard != null && maintenanceGuard.isOptimizationRunning()) {
+            throw new AdminIngestException(
+                    "A ranking optimization is running; kb_ingest is temporarily unavailable.");
         }
         String normalizedSource = source;
         try {

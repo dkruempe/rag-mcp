@@ -62,6 +62,12 @@ const AdminEvalsPage = lazy(() =>
 const AdminRankingPage = lazy(() =>
   import("../features/admin/AdminRankingPage").then((m) => ({ default: m.AdminRankingPage })),
 );
+const AdminOptimizerPage = lazy(() =>
+  import("../features/admin/AdminOptimizerPage").then((m) => ({ default: m.AdminOptimizerPage })),
+);
+const OptimizerRunPage = lazy(() =>
+  import("../features/admin/OptimizerRunPage").then((m) => ({ default: m.OptimizerRunPage })),
+);
 const AdminSettingsPage = lazy(() =>
   import("../features/admin/AdminSettingsPage").then((m) => ({ default: m.AdminSettingsPage })),
 );
@@ -123,6 +129,11 @@ export function App() {
                 <Route path="/admin/import" element={adminPage(<AdminImportPage />)} />
                 <Route path="/admin/evals" element={adminPage(<AdminEvalsPage />)} />
                 <Route path="/admin/ranking" element={adminPage(<AdminRankingPage />)} />
+                <Route path="/admin/optimizer" element={adminPage(<AdminOptimizerPage />)} />
+                <Route
+                  path="/admin/optimizer/runs/:runId"
+                  element={adminPage(<OptimizerRunPage />)}
+                />
                 <Route path="/admin/settings" element={adminPage(<AdminSettingsPage />)} />
 
                 <Route path="/ui/*" element={<Navigate to="/" replace />} />

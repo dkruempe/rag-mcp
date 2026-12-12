@@ -524,6 +524,69 @@ export interface RankingView {
   coverageError: string | null;
 }
 
+export interface OptimizerPolicyRecord {
+  name: string;
+  policyJson: string;
+  rev: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  builtIn: boolean;
+}
+
+export interface OptimizerRun {
+  id: string;
+  product: string;
+  evalFile: string;
+  policyJson: string;
+  baselineJson: string | null;
+  baselineRankingRev: number;
+  baselineProfileJson: string | null;
+  yamlProfileHash: string | null;
+  status: string;
+  jobId: string | null;
+  corpusFingerprint: string | null;
+  createdBy: string;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  recommendationCandidateId: number | null;
+  appliedCandidateId: number | null;
+  appliedAt: string | null;
+  appliedBy: string | null;
+  appliedRev: number | null;
+  appliedFingerprint: string | null;
+  discardedAt: string | null;
+  rev: number;
+}
+
+export interface OptimizerCandidate {
+  id: number;
+  runId: string;
+  seq: number;
+  stage: string;
+  profileJson: string;
+  metricsJson: string | null;
+  feasible: boolean;
+  score: number;
+  note: string | null;
+  capturedAt: string;
+}
+
+export interface OptimizerRunView {
+  run: OptimizerRun;
+  candidates: OptimizerCandidate[];
+}
+
+export interface OptimizerCandidateMetrics {
+  recallAtK?: number;
+  mrrAtK?: number;
+  strictMrrAtK?: number;
+  p50LatencyMs?: number;
+  p95LatencyMs?: number;
+  totalQuestions?: number;
+  validQuestions?: number;
+}
+
 export interface SettingsData {
   dbUrl: string;
   indexPath: string;

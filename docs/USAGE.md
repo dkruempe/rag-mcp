@@ -78,12 +78,12 @@ After that:
 `raw/`, `logs/`, `backup/`, `models/`, three demo HTML pages and a commented
 `application.yml`.
 
-An existing database is brought to **schema 9** automatically and idempotently at startup:
+An existing database is brought to **schema 10** automatically and idempotently at startup:
 additive, idempotent steps add missing tables and columns — `admin_job`, `skipped_item`,
 the answerability columns in `query_log`,
 `chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` including
-`description` for diagram text, `metric_snapshot` and `ranking_profile` for per-product
-ranking overrides; missing page ranges are backfilled from `section`. `schema_version`
+`description` for diagram text, `metric_snapshot`, `ranking_profile` for per-product
+ranking overrides and the optimizer history tables; missing page ranges are backfilled from `section`. `schema_version`
 then records 9. Chunk hashes
 and embeddings stay unchanged; for the display in the Lucene index run
 `--kb.mode=rebuild-index` afterwards. Source lines, presentation, assets and diagram text

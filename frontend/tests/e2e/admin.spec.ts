@@ -411,3 +411,135 @@ test("admin edits and resets a per-product ranking profile", async ({ page }) =>
   await expect(page.getByText("Ranking profile reset.")).toBeVisible();
   await expect(row.getByText("YAML")).toBeVisible();
 });
+
+test("optimizer page shows the default policy and requires a product", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/optimizer");
+  await expect(page.getByRole("heading", { name: "Ranking optimizer", level: 1 })).toBeVisible();
+  const row = page.getByRole("row", { name: /default/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("BUILT-IN")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start optimization" })).toBeDisabled();
+  await row.getByRole("button", { name: "Edit JSON" }).click();
+  await expect(page.getByRole("textbox", { name: "Policy JSON" })).toHaveValue(/maxMrrDrop/);
+});
+
+test("optimizer runs on a small product and applies the recommendation", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const sourceName = `opt-source-${Date.now()}`;
+  await mutate(page, "/api/admin/sources", {
+    id: null,
+    kind: "DOC_DIR",
+    name: sourceName,
+    baseUri: fixtureDir,
+    licenseTag: "TEST",
+    product: "e2e-opt",
+    version: "1",
+    lang: "en",
+    recursive: true,
+    configJson: "{}",
+    enabled: true,
+  });
+  const source = await page.evaluate(async (name) => {
+    const response = await fetch("/api/admin/sources");
+    const rows = (await response.json()) as Array<{ id: number; name: string }>;
+    return rows.find((row) => row.name === name);
+  }, sourceName);
+  expect(source?.id).toBeGreaterThan(0);
+
+  const ingest = await mutate<{ id: string }>(page, `/api/admin/sources/${source?.id}/ingest`, {
+    fullRescan: false,
+  });
+  const ingestDone = await waitForJob(page, ingest.id);
+  expect(ingestDone.status).toBe("COMPLETED");
+
+  const questions = Array.from({ length: 60 }, (_, index) => {
+    const suffix = Math.random().toString(36).slice(2, 10);
+    return `  - id: opt-${index + 1}-${suffix}\n    question: "What is orion-vector-42?"\n    category: en-natural\n    source: ${sourceName}\n    product: e2e-opt\n    external_id: guide.md\n`;
+  }).join("");
+  await mutate(page, "/api/admin/evals/sets", {
+    name: "e2e-opt-questions.yaml",
+    content: `version: 1\nquestions:\n${questions}`,
+  });
+
+  const policy = {
+    version: 1,
+    quality: {
+      maxRecallDrop: 1.0,
+      maxMrrDrop: 1.0,
+      maxStrictMrrDrop: 1.0,
+      minQuestionsPerSplit: 10,
+      exploratoryBelow: 20,
+      allowSmallSets: true,
+    },
+    answerability: {
+      enabled: false,
+      maxFpr: 1.0,
+      minTpr: 0.0,
+      rule: "strict",
+      probeFile: "answerability-negatives.yaml",
+    },
+    performance: {
+      maxP95RegressionPct: 1.0,
+      p95FloorMs: 100000.0,
+      rerankP95FloorMs: 100000.0,
+      latencyRepeats: 1,
+    },
+    objective: { qualityWeight: 0.7, latencyWeight: 0.3, qualityMetric: "mrr" },
+    budget: {
+      screenCandidates: 2,
+      fullCandidates: 1,
+      validateCandidates: 1,
+      maxRuntimeMinutes: 5,
+      splitSeed: 42,
+    },
+    scope: { allowedKnobs: ["bm25Operator"] },
+    safety: { requireManualApply: true, requireCorpusFingerprint: true },
+  };
+  await mutate(page, "/api/admin/optimizer/policies", {
+    name: "e2e-opt-policy",
+    policyJson: JSON.stringify(policy),
+    expectedRev: 0,
+  });
+
+  const run = await mutate<{
+    id: string;
+    baselineRankingRev: number;
+  }>(page, "/api/admin/ranking/optimize", {
+    product: "e2e-opt",
+    evalFile: "e2e-opt-questions.yaml",
+    policy: "e2e-opt-policy",
+    mode: "keyword",
+    topK: 5,
+  });
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(async (id) => {
+          const response = await fetch(`/api/admin/optimizer/runs/${id}`);
+          const body = (await response.json()) as { run: { status: string } };
+          return body.run.status;
+        }, run.id),
+      { timeout: 120_000, intervals: [1_000] },
+    )
+    .toMatch(/COMPLETED|FAILED/);
+
+  const view = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/admin/optimizer/runs/${id}`);
+    return (await response.json()) as {
+      run: { status: string; recommendationCandidateId: number | null; baselineRankingRev: number };
+      candidates: Array<{ id: number; feasible: boolean }>;
+    };
+  }, run.id);
+  expect(view.run.status).toBe("COMPLETED");
+  expect(view.run.recommendationCandidateId).not.toBeNull();
+
+  await mutate(page, `/api/admin/optimizer/runs/${run.id}/apply`, {
+    candidateId: view.run.recommendationCandidateId,
+    expectedRev: view.run.baselineRankingRev,
+  });
+  await page.goto("/admin/ranking");
+  const row = page.getByRole("row", { name: /^e2e-opt/ });
+  await expect(row.getByText("DB")).toBeVisible();
+});

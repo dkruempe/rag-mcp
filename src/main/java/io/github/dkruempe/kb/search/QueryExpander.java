@@ -190,6 +190,11 @@ public class QueryExpander {
     }
 
     public String expand(String query, String product) {
+        return expand(query, product, null);
+    }
+
+    public String expand(String query, String product,
+            io.github.dkruempe.kb.search.EffectiveProductProfile override) {
         if (query == null || query.isBlank() || !properties.getSearch().isGlossaryEnabled()) {
             return query;
         }
@@ -246,9 +251,15 @@ public class QueryExpander {
 
         // Configured rules are the data-driven counterpart of CANONICAL_RULES:
         // same trigger/forbidden semantics, but per product in YAML.
-        List<KbProperties.ProductCanonicalRule> configuredRules = rankingProfiles == null
-                ? ProductProfiles.canonicalRules(properties, product)
-                : ProductProfiles.canonicalRules(rankingProfiles.resolve(product).profile());
+        List<KbProperties.ProductCanonicalRule> configuredRules;
+        if (override != null) {
+            configuredRules = ProductProfiles.canonicalRules(override.profile());
+        } else if (rankingProfiles == null) {
+            configuredRules = ProductProfiles.canonicalRules(properties, product);
+        } else {
+            configuredRules = ProductProfiles.canonicalRules(
+                    rankingProfiles.resolve(product).profile());
+        }
         for (KbProperties.ProductCanonicalRule rule : configuredRules) {
             if (added.size() >= maxTerms) {
                 break;

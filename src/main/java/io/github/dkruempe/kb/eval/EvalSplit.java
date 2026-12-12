@@ -13,16 +13,16 @@ import java.util.Locale;
  * same half, and {@code tune} plus {@code validate} are disjoint and together
  * cover every question.
  */
-final class EvalSplit {
+public final class EvalSplit {
 
-    static final String OFF = "off";
-    static final String TUNE = "tune";
-    static final String VALIDATE = "validate";
+    public static final String OFF = "off";
+    public static final String TUNE = "tune";
+    public static final String VALIDATE = "validate";
 
     private EvalSplit() {
     }
 
-    static List<EvalQuestion> filter(List<EvalQuestion> questions, String split, long seed) {
+    public static List<EvalQuestion> filter(List<EvalQuestion> questions, String split, long seed) {
         String normalized = split == null ? OFF : split.strip().toLowerCase(Locale.ROOT);
         return switch (normalized) {
             case OFF, "" -> questions;
@@ -37,7 +37,7 @@ final class EvalSplit {
         };
     }
 
-    static boolean isTune(String id, long seed) {
+    public static boolean isTune(String id, long seed) {
         byte[] digest = digest(seed + ":" + id);
         return (digest[0] & 1) == 0;
     }

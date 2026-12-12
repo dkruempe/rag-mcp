@@ -220,10 +220,18 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     @Override
     public SearchOutcome search(SearchRequest request, float[] queryVector,
             io.github.dkruempe.kb.search.TableIntent.Decision tableIntent) throws IOException {
+        return search(request, queryVector, tableIntent, null);
+    }
+
+    @Override
+    public SearchOutcome search(SearchRequest request, float[] queryVector,
+            io.github.dkruempe.kb.search.TableIntent.Decision tableIntent,
+            io.github.dkruempe.kb.search.EffectiveProductProfile override) throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
         try {
-            io.github.dkruempe.kb.search.EffectiveProductProfile effective =
-                    rankingProfiles == null ? null : rankingProfiles.resolve(request.product());
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective = override != null
+                    ? override
+                    : rankingProfiles == null ? null : rankingProfiles.resolve(request.product());
             LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties, effective);
             boolean vectorUsable = queryVector != null && queryVector.length == vectorDim;
             String mode = effectiveMode(request.mode(), vectorUsable);

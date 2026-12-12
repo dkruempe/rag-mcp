@@ -421,10 +421,10 @@ independently of the backend.
 
 ## Schema-Upgrade
 
-`schema_version` is at **9**. `DatabaseBootstrap` keeps an ordered, append-only list of
+`schema_version` is at **10**. `DatabaseBootstrap` keeps an ordered, append-only list of
 idempotent `MigrationStep`s (initial schema, chunk page ranges + backfill, admin jobs,
 query-log answerability columns, source locators/presentation/document assets, metric
-snapshots, asset descriptions, query-log stage timings, per-product ranking profiles). Every step runs on every start,
+snapshots, asset descriptions, query-log stage timings, per-product ranking profiles, optimizer policies/runs/candidates). Every step runs on every start,
 which heals an interrupted migration; each version that has not been recorded is inserted
 exactly once. The binary aborts **fail-fast** when the stored version is newer.
 

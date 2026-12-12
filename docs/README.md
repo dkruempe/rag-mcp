@@ -102,7 +102,7 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
 - Ingestion: Git, HTML/PDF directories, Confluence Data Center/Server, IBM Docs,
   IBM PDF manuals (`ibm-hlasm` with `product: hlasm`, MVS assembler services as
   `product: zos`/3.2), PUBLIC_WEB (sitemap) and Home Assistant.
-- Persistence: Derby is the default (schema 9); H2 2.5.252 is optional via `KB_DB_URL`,
+- Persistence: Derby is the default (schema 10); H2 2.5.252 is optional via `KB_DB_URL`,
   without automatic Derby→H2 migration.
 - Search: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, heading-vector rerank,
   product anchors; cross-encoder active by default only for `spring-batch`; off for IBM.

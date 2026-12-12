@@ -103,6 +103,8 @@ tokens in `frontend/src/styles/tokens.css`.
 | `GET/POST` | `/api/admin/evals...` | files (with `runnable`), runs, per-product coverage, start, report JSON/text, create/delete eval sets |
 | `GET` | `/api/admin/settings` | read-only runtime and ranking settings |
 | `GET/POST` | `/api/admin/ranking...` | per-product ranking profiles, effective values, save and reset |
+| `GET/POST` | `/api/admin/optimizer...` | optimizer policies, runs, candidates, apply and discard |
+| `POST` | `/api/admin/ranking/optimize` | start a bounded optimizer run |
 
 All errors use `{ "error": "...", "message": "..." }`; server stack traces are never sent
 to the browser.
@@ -168,6 +170,8 @@ The Playwright suite covers:
 - the live dashboard quality card fed by the progress stream;
 - the per-product coverage table and selecting a set for the launcher;
 - editing and resetting a per-product ranking profile on `/admin/ranking`;
+- the optimizer page with the built-in policy, start guard and policy JSON editor;
+- a real bounded optimizer run on a fixture product, including apply of the recommendation;
 - structured source options that survive a save and keep unknown JSON keys;
 - the "Open source at line" link on a search hit;
 - admin actions with `crypto.randomUUID` removed, reproducing a plain-HTTP LAN
@@ -175,7 +179,7 @@ The Playwright suite covers:
 - starting an evaluation from the form, including the default `questions.yaml` selection;
 - WCAG 2.2 AA axe checks in real Chromium.
 
-The suite has 20 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
+The suite has 22 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
 isolated `KB_HOME` and never touches `./data`.
 
 Use Playwright MCP for exploratory checks: navigate, read console/network, take screenshots
@@ -262,6 +266,10 @@ not blocked by stats or job queries.
 - **Global ranking settings** on Admin → Settings are read-only. Per-product overrides are
   editable on Admin → Ranking and apply without a restart; there is still no per-document
   override. The Evaluation Lab links to both pages.
+- **Optimizer:** Admin → Optimizer starts a bounded, deterministic run against a structured
+  policy. The run page shows MRR-vs-p95 charts, candidate tables and a manual Apply/Discard;
+  without confirmation nothing changes. Products need enough questions per split (see the
+  plan); the UI shows the available products.
 - **Retrieval-profile experiments** are not a backend feature; the lab compares existing
   evaluation reports, it does not invent a second evaluation engine.
 - **PDF extraction quality** (table-section, term and target rates) is shown in the report

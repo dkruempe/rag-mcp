@@ -52,13 +52,15 @@ public class AdminApiController {
     private final KbProperties properties;
     private final AdminAudit audit;
     private final AdminRankingService ranking;
+    private final AdminOptimizerService optimizer;
 
     public AdminApiController(AdminJobService jobs, RuntimeStatusService runtimeStatus,
             AdminBackupService backups, AdminEvalService evals,
             AdminEvalSetService evalSets, AdminSourceService sources,
             AdminDocumentService documents, AdminImportService imports,
             StatusSnapshotService snapshots, SourceRepository sourceRepository,
-            KbProperties properties, AdminAudit audit, AdminRankingService ranking) {
+            KbProperties properties, AdminAudit audit, AdminRankingService ranking,
+            AdminOptimizerService optimizer) {
         this.jobs = jobs;
         this.runtimeStatus = runtimeStatus;
         this.backups = backups;
@@ -72,6 +74,7 @@ public class AdminApiController {
         this.properties = properties;
         this.audit = audit;
         this.ranking = ranking;
+        this.optimizer = optimizer;
     }
 
     @GetMapping("/overview")
@@ -227,6 +230,61 @@ public class AdminApiController {
     }
 
     public record ResetRankingRequest(String product) {
+    }
+
+    @GetMapping("/optimizer/policies")
+    public java.util.List<AdminOptimizerService.PolicyView> policies() {
+        return optimizer.policies();
+    }
+
+    @PostMapping("/optimizer/policies")
+    public io.github.dkruempe.kb.store.OptimizerPolicyRecord savePolicy(
+            @RequestBody AdminOptimizerService.PolicySaveRequest request,
+            Authentication authentication) {
+        return optimizer.savePolicy(request, user(authentication));
+    }
+
+    @PostMapping("/optimizer/policies/reset")
+    public Map<String, Boolean> resetPolicy(@RequestBody ResetPolicyRequest request,
+            Authentication authentication) {
+        return Map.of("deleted", optimizer.resetPolicy(request.name(), user(authentication)));
+    }
+
+    public record ResetPolicyRequest(String name) {
+    }
+
+    @PostMapping("/ranking/optimize")
+    public io.github.dkruempe.kb.store.OptimizerRunRecord startOptimizer(
+            @RequestBody AdminOptimizerService.StartRequest request,
+            Authentication authentication) {
+        return optimizer.start(request, user(authentication));
+    }
+
+    @GetMapping("/optimizer/runs")
+    public java.util.List<io.github.dkruempe.kb.store.OptimizerRunRecord> optimizerRuns() {
+        return optimizer.runs();
+    }
+
+    @GetMapping("/optimizer/runs/{id}")
+    public OptimizerRunView optimizerRun(@PathVariable String id) {
+        return new OptimizerRunView(optimizer.run(id), optimizer.candidates(id));
+    }
+
+    public record OptimizerRunView(io.github.dkruempe.kb.store.OptimizerRunRecord run,
+            java.util.List<io.github.dkruempe.kb.store.OptimizerCandidateRecord> candidates) {
+    }
+
+    @PostMapping("/optimizer/runs/{id}/apply")
+    public io.github.dkruempe.kb.store.OptimizerRunRecord applyOptimizer(
+            @PathVariable String id, @RequestBody AdminOptimizerService.ApplyRequest request,
+            Authentication authentication) {
+        return optimizer.apply(id, request, user(authentication));
+    }
+
+    @PostMapping("/optimizer/runs/{id}/discard")
+    public io.github.dkruempe.kb.store.OptimizerRunRecord discardOptimizer(
+            @PathVariable String id, Authentication authentication) {
+        return optimizer.discard(id, user(authentication));
     }
 
     @GetMapping("/settings")
