@@ -338,7 +338,8 @@ public class SearchService {
                 passageReranked,
                 coverageV1,
                 confidenceBasis,
-                persistedTimings);
+                persistedTimings,
+                gateResult.status());
         stage(options, "result_build", request.mode(), original.mode(),
                 System.nanoTime() - resultStart);
         return new Execution(result, v1, v2, mixed, strict, features,

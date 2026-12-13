@@ -58,7 +58,7 @@ import java.util.regex.Pattern;
  *       shallower level, never less than {@code pageFrom}.</li>
  * </ul>
  */
-final class PdfOutlineParser {
+public final class PdfOutlineParser {
 
     /** Outline depth is capped at the level range of {@link NormSection}. */
     static final int MAX_LEVEL = 6;
@@ -91,7 +91,7 @@ final class PdfOutlineParser {
     }
 
     /** One usable outline entry in document order. */
-    record OutlineEntry(int level, String title, int page) {
+    public record OutlineEntry(int level, String title, int page) {
     }
 
     /**
@@ -100,7 +100,7 @@ final class PdfOutlineParser {
      * @return entries with a normalized title and a 1-based page number; empty
      *         if the PDF has no outline or none of its entries resolves
      */
-    static List<OutlineEntry> readEntries(PDDocument pdf) {
+    public static List<OutlineEntry> readEntries(PDDocument pdf) {
         if (pdf == null) {
             return List.of();
         }
@@ -361,7 +361,7 @@ final class PdfOutlineParser {
      * @param pageBlocks normalized blocks per page, index 0 = page 1; empty
      *                   lists mark scanned or unusable pages
      */
-    static List<NormSection> toSections(
+    public static List<NormSection> toSections(
             List<OutlineEntry> entries,
             String documentTitle,
             int pageCount,

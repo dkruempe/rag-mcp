@@ -95,10 +95,32 @@ public final class Answerability {
      */
     public static final String REASON_ENTITY_ABSENT = "entity_absent";
     /**
+     * The question consists only of generic syntax words ({@code SELECT * FROM
+     * table}) or function words. Such a query does not identify an answerable
+     * topic even when common words occur in many passages; term coverage alone
+     * would score it highly. The fix is a more specific question, not a better
+     * passage.
+     */
+    public static final String REASON_TOO_GENERIC = "query_too_generic";
+    /**
      * The query has hits, but the requested page starts past the last one. No
      * filter or relevance judgement applies; lowering the offset is the fix.
      */
     public static final String REASON_OFFSET_EXHAUSTED = "offset_exhausted";
+
+    /**
+     * Words that appear in a SQL statement or in SQL syntax diagrams. A question
+     * made up only of these words (plus function words removed by
+     * {@link #contentTokens}) names no entity, product or error to answer.
+     */
+    private static final Set<String> SQL_SYNTAX_WORDS = Set.of(
+            "select", "from", "where", "table", "tables", "insert", "into", "values",
+            "value", "update", "set", "delete", "join", "inner", "left", "right", "outer",
+            "full", "cross", "on", "group", "order", "having", "limit", "offset", "union",
+            "all", "distinct", "create", "alter", "drop", "truncate", "index", "view",
+            "procedure", "function", "trigger", "begin", "commit", "rollback", "grant",
+            "revoke", "with", "case", "then", "else", "end", "exists", "like", "between",
+            "primary", "foreign", "references", "constraint", "column", "row", "rows");
 
     /** Weight of the top hit in {@code confidence}; the rest is window coverage. */
     private static final double TOP1_WEIGHT = 0.6;
@@ -248,6 +270,12 @@ public final class Answerability {
         if (queryTokens.isEmpty() && technicalTokens.isEmpty()) {
             return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_LOW_COVERAGE);
         }
+        if (isGenericQuery(query)) {
+            // A statement made only of syntax words has no answerable topic.
+            // Reporting high term coverage here is exactly the contradiction
+            // users see when a refusal says "confidence 100 %".
+            return new Verdict(false, 0.0, 0.0, 0.0, false, REASON_TOO_GENERIC);
+        }
         int tokenCount = queryTokens.size() + technicalTokens.size();
         double coverageTop1 = topHitText != null
                 ? coverage(queryTokens, technicalTokens, topHitText)
@@ -315,6 +343,9 @@ public final class Answerability {
     public Verdict evaluateRanked(String query, List<SearchHit> hits, String topHitText,
             String windowText, double thresholdOverride, TermStats stats, Verdict v1) {
         Objects.requireNonNull(v1, "v1");
+        if (REASON_TOO_GENERIC.equals(v1.reason())) {
+            return v1;
+        }
         if (stats == null || !stats.available() || hits == null || hits.isEmpty()) {
             return v1;
         }
@@ -440,7 +471,7 @@ public final class Answerability {
     public Verdict evaluateMixed(String query, List<SearchHit> hits, String topHitText,
             String windowText, double thresholdOverride, Verdict v1) {
         Objects.requireNonNull(v1, "v1");
-        if (hits == null || hits.isEmpty()) {
+        if (REASON_TOO_GENERIC.equals(v1.reason()) || hits == null || hits.isEmpty()) {
             return v1;
         }
         String top1 = topHitText != null
@@ -674,6 +705,24 @@ public final class Answerability {
             return threshold;
         }
         return ZeroHitDiagnosis.looksGerman(query) ? DEFAULT_THRESHOLD_GERMAN : threshold;
+    }
+
+    /**
+     * True when every content token belongs to SQL syntax or generic document
+     * vocabulary. The check is deliberately narrow: one real entity (product,
+     * command, code, key) is enough to make the question specific.
+     */
+    public static boolean isGenericQuery(String query) {
+        Set<String> tokens = contentTokens(query);
+        if (tokens.isEmpty()) {
+            return false;
+        }
+        for (String token : tokens) {
+            if (!SQL_SYNTAX_WORDS.contains(token)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Fraction of query tokens that occur anywhere in the text. */

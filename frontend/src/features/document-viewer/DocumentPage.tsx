@@ -1,24 +1,62 @@
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { fetchDocument } from "../../api/public";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { fetchDocument, fetchPdfOutline } from "../../api/public";
 import { useApi } from "../../hooks/useApi";
-import { documentReaderUrl } from "../../utils/format";
+import { useAnnounce } from "../../app/LiveRegion";
+import { documentReaderUrl, formatNumber } from "../../utils/format";
 import { Callout, ErrorState, LoadingState, StatusBadge } from "../../components/ui";
 import { ChunkBody } from "../../components/tables/ChunkBody";
 import { CopyButton } from "../../components/feedback/CopyButton";
 
+const INITIAL_FIGURES = 24;
+const INITIAL_BOOKMARKS = 60;
+
+function pageFromPath(path: string): number | null {
+  const match = /\/page-(\d+)(?:\/|$)/.exec(path);
+  return match ? Number(match[1]) : null;
+}
+
 export function DocumentPage() {
   const { docId = "" } = useParams();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const section = params.get("section") ?? "";
   const chunk = params.get("chunk") ?? "";
   const lines = params.get("lines") ?? "";
   const key = `document:${docId}:${section}:${chunk}:${lines}`;
-  const document = useApi(key, (signal) => fetchDocument(docId, { section, chunk, lines }, signal));
+  const documentState = useApi(key, (signal) =>
+    fetchDocument(docId, { section, chunk, lines }, signal),
+  );
+  const pdfOutline = useApi(`pdf-outline:${docId}`, (signal) => fetchPdfOutline(docId, signal));
+  const [assetLimit, setAssetLimit] = useState(INITIAL_FIGURES);
+  const [bookmarkExpanded, setBookmarkExpanded] = useState(false);
+  const announce = useAnnounce();
 
-  if (document.loading && !document.data) {
+  const data = documentState.data;
+  const selected = data?.selectedChunkId ?? null;
+
+  useEffect(() => {
+    if (selected == null) {
+      return;
+    }
+    const element = document.getElementById(`chunk-${selected}`);
+    if (element) {
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      announce(`Cited passage ${selected} highlighted.`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scroll once per loaded document page
+  }, [selected, data?.document.id]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset view state for a new section
+    setAssetLimit(INITIAL_FIGURES);
+    setBookmarkExpanded(false);
+  }, [docId, section]);
+
+  if (documentState.loading && !documentState.data) {
     return <LoadingState label="Loading document…" />;
   }
-  if (document.error || !document.data) {
+  if (documentState.error || !documentState.data) {
     return (
       <ErrorState
         title="Document unavailable"
@@ -28,14 +66,24 @@ export function DocumentPage() {
           </Link>
         }
       >
-        {document.error ?? "The document was not found."}
+        {documentState.error ?? "The document was not found."}
       </ErrorState>
     );
   }
 
-  const data = document.data;
-  const selected = data.selectedChunkId;
-  const assets = data.assets;
+  const view = documentState.data;
+  const assets = [...view.assets].sort((left, right) => {
+    const leftPage = pageFromPath(left.logicalPath) ?? 0;
+    const rightPage = pageFromPath(right.logicalPath) ?? 0;
+    return leftPage - rightPage;
+  });
+  const visibleAssets = assets.slice(0, assetLimit);
+  const bookmarks = pdfOutline.data?.entries ?? [];
+  const visibleBookmarks = bookmarkExpanded
+    ? bookmarks
+    : bookmarks.slice(0, INITIAL_BOOKMARKS);
+  const historyIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+  const canGoBack = typeof window !== "undefined" && historyIndex > 0;
 
   function selectSection(ordinal: number) {
     const next = new URLSearchParams(params);
@@ -51,26 +99,41 @@ export function DocumentPage() {
         <div className="result-doc-header">
           <div>
             <p className="eyebrow">
-              Document <code>{data.document.id}</code> ·{" "}
-              {data.document.product || "unknown product"}
+              Document <code>{view.document.id}</code> ·{" "}
+              {view.document.product || "unknown product"}
             </p>
-            <h1>{data.document.title || `Document ${data.document.id}`}</h1>
-            <p className="doc-byline">{data.document.uri || "no URI recorded"}</p>
+            <h1>{view.document.title || `Document ${view.document.id}`}</h1>
+            <p className="doc-byline">{view.document.uri || "no URI recorded"}</p>
             <div className="hit-meta">
-              <StatusBadge status={data.document.status} />
-              {data.document.lang && <span>{data.document.lang}</span>}
-              {data.document.licenseTag && <span>{data.document.licenseTag}</span>}
-              <span>{data.sections.length} loaded sections</span>
-              <span>{data.maxTokens} token budget</span>
+              <StatusBadge status={view.document.status} />
+              {view.document.lang && <span>{view.document.lang}</span>}
+              {view.document.licenseTag && <span>{view.document.licenseTag}</span>}
+              <span>{formatNumber(view.sections.length)} loaded sections</span>
+              {view.pdf.available && view.pdf.pageCount && (
+                <span>{formatNumber(view.pdf.pageCount)} PDF pages</span>
+              )}
             </div>
           </div>
           <div className="result-doc-actions">
-            {data.pdf.available && (
+            {canGoBack && (
+              <button
+                className="button ghost"
+                type="button"
+                onClick={() => void navigate(-1)}
+                aria-label="Back to the previous page"
+              >
+                Back
+              </button>
+            )}
+            <Link className="button secondary" to="/search">
+              Back to search
+            </Link>
+            {view.pdf.available && (
               <Link className="button secondary" to={`/document/${docId}/pdf/view`}>
                 Open PDF viewer
               </Link>
             )}
-            {data.pdf.available && (
+            {view.pdf.available && (
               <a
                 className="button ghost"
                 href={`/document/${docId}/pdf`}
@@ -80,7 +143,7 @@ export function DocumentPage() {
                 Full PDF
               </a>
             )}
-            {data.source.available && (
+            {view.source.available && (
               <Link className="button secondary" to={`/document/${docId}/source`}>
                 Original source
               </Link>
@@ -90,20 +153,88 @@ export function DocumentPage() {
             </Link>
           </div>
         </div>
+        <details className="tech-details">
+          <summary>Document details</summary>
+          <dl className="tech-list">
+            <div>
+              <dt>Document ID</dt>
+              <dd>{view.document.id}</dd>
+            </div>
+            <div>
+              <dt>Product version</dt>
+              <dd>{view.document.productVersion || "–"}</dd>
+            </div>
+            <div>
+              <dt>MIME type</dt>
+              <dd>{view.document.mime || "–"}</dd>
+            </div>
+            <div>
+              <dt>Token budget per section</dt>
+              <dd>{formatNumber(view.maxTokens)}</dd>
+            </div>
+            <div>
+              <dt>URI</dt>
+              <dd>{view.document.uri || "–"}</dd>
+            </div>
+          </dl>
+        </details>
       </header>
 
       <div className="doc-layout">
         <aside className="outline-card" aria-label="Document outline">
-          <h2>Outline</h2>
-          {data.outline.length === 0 ? (
+          {view.pdf.available && (
+            <section className="pdf-bookmarks" aria-labelledby="pdf-bookmarks-title">
+              <h2 id="pdf-bookmarks-title">PDF bookmarks</h2>
+              {bookmarks.length === 0 ? (
+                <p className="field-hint">
+                  {pdfOutline.data?.available
+                    ? "The source PDF has no bookmarks. Use the page viewer to jump by page."
+                    : "Bookmarks are unavailable for this PDF."}
+                </p>
+              ) : (
+                <>
+                  <p className="field-hint">
+                    From the original PDF, in document order. Opens the page-wise viewer.
+                  </p>
+                  <ul className="outline-list bookmark-list">
+                    {visibleBookmarks.map((entry, index) => (
+                      <li key={`${entry.page}-${index}-${entry.title}`}>
+                        <Link
+                          className={`outline-link bookmark-level-${Math.min(6, Math.max(1, entry.level))}`}
+                          to={`/document/${docId}/pdf/view?page=${entry.page}`}
+                        >
+                          <span className="bookmark-title">{entry.title}</span>{" "}
+                          <span className="bookmark-page">p. {entry.page}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {bookmarks.length > INITIAL_BOOKMARKS && (
+                    <button
+                      className="button-link"
+                      type="button"
+                      onClick={() => setBookmarkExpanded((value) => !value)}
+                    >
+                      {bookmarkExpanded
+                        ? "Show fewer bookmarks"
+                        : `Show all ${formatNumber(bookmarks.length)} bookmarks`}
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          <h2>Loaded sections</h2>
+          {view.outline.length === 0 ? (
             <p className="field-hint">This document has no sections.</p>
           ) : (
             <ul className="outline-list">
-              {data.outline.map((detail) => (
+              {view.outline.map((detail) => (
                 <li key={detail.section.id}>
                   <button
                     type="button"
-                    className={`outline-link${data.selectedSection === detail.section.ordinal ? " is-active" : ""}`}
+                    className={`outline-link${view.selectedSection === detail.section.ordinal ? " is-active" : ""}`}
                     onClick={() => selectSection(detail.section.ordinal)}
                   >
                     {detail.section.headingPath || `Section ${detail.section.ordinal}`}
@@ -115,21 +246,21 @@ export function DocumentPage() {
         </aside>
 
         <div className="stack">
-          {data.sections.length === 0 && data.standaloneChunk && (
-            <article className="section-card">
+          {view.sections.length === 0 && view.standaloneChunk && (
+            <article className="section-card" id={`chunk-${view.standaloneChunk.id}`}>
               <div className="chunk-meta">
-                <span className="rank-chip">chunk {data.standaloneChunk.id}</span>
+                <span className="rank-chip">chunk {view.standaloneChunk.id}</span>
                 <span className="mono">
-                  L{data.standaloneChunk.lineStart}–L{data.standaloneChunk.lineEnd}
+                  L{view.standaloneChunk.lineStart}–L{view.standaloneChunk.lineEnd}
                 </span>
               </div>
               <ChunkBody
-                html={data.standaloneChunk.presentation}
-                text={data.standaloneChunk.text}
+                html={view.standaloneChunk.presentation}
+                text={view.standaloneChunk.text}
               />
             </article>
           )}
-          {data.sections.map((detail) => (
+          {view.sections.map((detail) => (
             <section className="section-card" key={detail.section.id}>
               <div className="section-head">
                 <div>
@@ -169,9 +300,9 @@ export function DocumentPage() {
                         </span>
                       )}
                       <span>{chunk.kind}</span>
-                      <span>{chunk.tokenCount} tokens</span>
+                      <span>{formatNumber(chunk.tokenCount)} tokens</span>
                       <CopyButton
-                        text={`[${data.document.id}:L${chunk.lineStart}-L${chunk.lineEnd}]`}
+                        text={`[${view.document.id}:L${chunk.lineStart}-L${chunk.lineEnd}]`}
                       />
                     </div>
                     <ChunkBody html={chunk.presentation} text={chunk.text} />
@@ -182,32 +313,73 @@ export function DocumentPage() {
           ))}
 
           {assets.length > 0 && (
-            <section className="section-card">
-              <h2>Figures</h2>
+            <details className="section-card figures-card">
+              <summary>
+                <h2>Figures ({formatNumber(assets.length)})</h2>
+                <p className="field-hint">
+                  Extracted from the PDF. Images load lazily; expand to inspect them.
+                </p>
+              </summary>
               <div className="asset-grid">
-                {assets.map((asset) => (
-                  <figure className="asset-figure" key={asset.logicalPath}>
-                    <img
-                      src={`/document/${data.document.id}/asset?path=${encodeURIComponent(asset.logicalPath)}`}
-                      alt={asset.description || asset.logicalPath}
-                      loading="lazy"
-                    />
-                    <figcaption>{asset.description || asset.logicalPath}</figcaption>
-                  </figure>
-                ))}
+                {visibleAssets.map((asset) => {
+                  const page = pageFromPath(asset.logicalPath);
+                  const description = asset.description || asset.logicalPath;
+                  return (
+                    <figure className="asset-figure" key={asset.logicalPath}>
+                      <img
+                        src={`/document/${view.document.id}/asset?path=${encodeURIComponent(asset.logicalPath)}`}
+                        alt={description}
+                        loading="lazy"
+                      />
+                      <figcaption>
+                        {page ? (
+                          <Link to={`/document/${view.document.id}/pdf/view?page=${page}`}>
+                            Page {page}
+                          </Link>
+                        ) : (
+                          asset.logicalPath
+                        )}
+                        {asset.description ? ` · ${asset.description}` : ""}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
               </div>
-            </section>
+              {assetLimit < assets.length && (
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => setAssetLimit((value) => value + INITIAL_FIGURES)}
+                >
+                  Show {Math.min(INITIAL_FIGURES, assets.length - assetLimit)} more figures (
+                  {formatNumber(assets.length - assetLimit)} remaining)
+                </button>
+              )}
+            </details>
           )}
 
-          {data.sections.length === 0 && !data.standaloneChunk && (
+          {view.sections.length === 0 && !view.standaloneChunk && (
             <Callout tone="info" title="Nothing loaded">
-              This document has no readable sections. Try opening the original PDF or source.
+              This document has no readable sections.
+              {view.pdf.available && (
+                <>
+                  {" "}
+                  <Link to={`/document/${docId}/pdf/view`}>Open the PDF viewer</Link> to read the
+                  original pages.
+                </>
+              )}
+              {view.source.available && (
+                <>
+                  {" "}
+                  <Link to={`/document/${docId}/source`}>Open the original source</Link>.
+                </>
+              )}
             </Callout>
           )}
 
           <p className="field-hint">
             Citation links use <code>[doc:lines]</code>. Use{" "}
-            <Link to={documentReaderUrl(data.document.id, { chunk: selected ?? undefined })}>
+            <Link to={documentReaderUrl(view.document.id, { chunk: selected ?? undefined })}>
               this document
             </Link>{" "}
             as the canonical location.

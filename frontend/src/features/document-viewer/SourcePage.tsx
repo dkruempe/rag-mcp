@@ -62,6 +62,12 @@ export function SourcePage() {
     setParams(next);
   }
 
+  function goToWindow(line: number) {
+    const next = new URLSearchParams();
+    next.set("line", String(Math.max(1, Math.min(data.totalLines, line))));
+    setParams(next);
+  }
+
   return (
     <div className="stack">
       <header className="card">
@@ -99,6 +105,7 @@ export function SourcePage() {
               name="line"
               min={1}
               max={Math.max(1, data.totalLines)}
+              key={`${data.start}-${focusLine}`}
               defaultValue={focusLine}
             />
           </label>
@@ -106,8 +113,27 @@ export function SourcePage() {
             Go
           </button>
         </form>
+        <div className="cluster">
+          <button
+            className="button secondary"
+            type="button"
+            onClick={() => goToWindow(data.start - 200)}
+            disabled={data.start <= 1}
+          >
+            Previous 200 lines
+          </button>
+          <button
+            className="button secondary"
+            type="button"
+            onClick={() => goToWindow(data.end + 1)}
+            disabled={!data.truncated}
+          >
+            Next 200 lines
+          </button>
+        </div>
         <span className="source-hint">
-          Line links use <code>#L&lt;n&gt;</code>.
+          Line links use <code>#L&lt;n&gt;</code>. Window: lines {data.start}–{data.end} of{" "}
+          {data.totalLines}.
         </span>
       </div>
 

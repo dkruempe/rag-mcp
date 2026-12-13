@@ -6,7 +6,9 @@ import { AdminShell } from "../components/layout/AdminShell";
 import { LoadingState, ToastProvider } from "../components/ui";
 import { AuthProvider } from "./AuthProvider";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { LiveRegionProvider } from "./LiveRegion";
 import { NotFoundPage } from "./NotFoundPage";
+import { RouteEffects } from "./RouteEffects";
 import { RequireAdmin } from "./RequireAdmin";
 import { TitleManager } from "./TitleManager";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
@@ -28,6 +30,9 @@ const PdfViewerPage = lazy(() =>
 );
 const StatusPage = lazy(() =>
   import("../features/status/StatusPage").then((m) => ({ default: m.StatusPage })),
+);
+const HelpPage = lazy(() =>
+  import("../features/help/HelpPage").then((m) => ({ default: m.HelpPage })),
 );
 const AdminLoginPage = lazy(() =>
   import("../features/auth/AdminLoginPage").then((m) => ({ default: m.AdminLoginPage })),
@@ -101,9 +106,11 @@ export function App() {
     <ErrorBoundary>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter>
-            <TitleManager />
-            <Suspense fallback={<LoadingState label="Loading page…" />}>
+          <LiveRegionProvider>
+            <BrowserRouter>
+              <TitleManager />
+              <RouteEffects />
+              <Suspense fallback={<LoadingState label="Loading page…" />}>
               <Routes>
                 <Route path="/" element={publicPage(<DashboardPage />)} />
                 <Route path="/dashboard" element={<Navigate to="/" replace />} />
@@ -113,6 +120,7 @@ export function App() {
                 <Route path="/document/:docId/source" element={publicPage(<SourcePage />)} />
                 <Route path="/document/:docId/pdf/view" element={<PdfViewerRoute />} />
                 <Route path="/status" element={publicPage(<StatusPage />)} />
+                <Route path="/help" element={publicPage(<HelpPage />)} />
 
                 <Route path="/admin/login" element={publicPage(<AdminLoginPage />)} />
                 <Route path="/admin" element={adminPage(<AdminOverviewPage />)} />
@@ -138,9 +146,10 @@ export function App() {
 
                 <Route path="/ui/*" element={<Navigate to="/" replace />} />
                 <Route path="*" element={publicPage(<NotFoundPage />)} />
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </LiveRegionProvider>
         </ToastProvider>
       </AuthProvider>
     </ErrorBoundary>

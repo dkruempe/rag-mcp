@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { cancelJob, fetchJob, fetchJobs, retryJob } from "../../api/admin";
 import { useApi } from "../../hooks/useApi";
@@ -18,6 +19,30 @@ export function AdminJobsPage() {
   const jobs = useApi("admin:jobs", fetchJobs);
   const running = jobs.data?.some((job) => job.running) ?? false;
   usePolling(running, jobs.reload);
+  const [type, setType] = useState("");
+  const [status, setStatus] = useState("");
+  const [filter, setFilter] = useState("");
+
+  const types = useMemo(
+    () => Array.from(new Set((jobs.data ?? []).map((job) => job.type))).sort(),
+    [jobs.data],
+  );
+  const statuses = useMemo(
+    () => Array.from(new Set((jobs.data ?? []).map((job) => job.status))).sort(),
+    [jobs.data],
+  );
+  const visible = (jobs.data ?? []).filter((job) => {
+    if (type && job.type !== type) {
+      return false;
+    }
+    if (status && job.status !== status) {
+      return false;
+    }
+    const term = filter.trim().toLowerCase();
+    return term
+      ? `${job.id} ${job.message} ${job.type}`.toLowerCase().includes(term)
+      : true;
+  });
 
   return (
     <div className="stack">
@@ -40,9 +65,60 @@ export function AdminJobsPage() {
       {jobs.data && jobs.data.length === 0 && (
         <EmptyState title="No admin jobs yet">Start one from the admin overview.</EmptyState>
       )}
+      <Callout tone="info" title="Two job histories">
+        This page lists jobs started from the admin console and the optimizer. Ingestion runs
+        recorded by the batch pipeline appear on the <Link to="/">dashboard</Link>; a unified list is
+        not implemented yet.
+      </Callout>
       {jobs.data && jobs.data.length > 0 && (
+        <div className="filter-toolbar" aria-label="Job filters">
+          <label className="field">
+            <span className="field-label">Type</span>
+            <select className="control" value={type} onChange={(event) => setType(event.target.value)}>
+              <option value="">Any type</option>
+              {types.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">Status</span>
+            <select
+              className="control"
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+            >
+              <option value="">Any status</option>
+              {statuses.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">Filter</span>
+            <input
+              className="control"
+              type="search"
+              value={filter}
+              placeholder="ID, message or type"
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </label>
+          <p className="field-hint">
+            {visible.length} of {jobs.data.length} jobs
+          </p>
+        </div>
+      )}
+      {jobs.data && jobs.data.length > 0 && visible.length === 0 && (
+        <EmptyState title="No job matches these filters">Clear the filters to see all jobs.</EmptyState>
+      )}
+      {visible.length > 0 && (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table responsive-table">
             <caption className="visually-hidden">Admin jobs</caption>
             <thead>
               <tr>
@@ -55,19 +131,21 @@ export function AdminJobsPage() {
               </tr>
             </thead>
             <tbody>
-              {jobs.data.map((job) => (
+              {visible.map((job) => (
                 <tr key={job.id}>
-                  <td>
+                  <td data-label="Type">
                     <Link to={`/admin/jobs/${job.id}`}>{job.type}</Link>
                     <span className="cell-sub mono">{job.id}</span>
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <StatusBadge status={job.status} tone={jobTone(job.status)} />
                   </td>
-                  <td>{job.total > 0 ? `${job.processed}/${job.total} (${job.percent}%)` : "–"}</td>
-                  <td>{formatDate(job.startedAt)}</td>
-                  <td>{job.message}</td>
-                  <td>
+                  <td data-label="Progress">
+                    {job.total > 0 ? `${job.processed}/${job.total} (${job.percent}%)` : "–"}
+                  </td>
+                  <td data-label="Started">{formatDate(job.startedAt)}</td>
+                  <td data-label="Message">{job.message}</td>
+                  <td data-label="Action">
                     <Link className="button-link" to={`/admin/jobs/${job.id}`}>
                       Details
                     </Link>
@@ -208,8 +286,9 @@ export function AdminJobPage() {
       </details>
       {data.status === "FAILED" && (
         <Callout tone="danger" title="Job failed">
-          Open the detail and KB_HOME/logs/kb.log, fix the cause, then run it again. Do not restart
-          serve while an index or embedding step is still active.
+          Read the message above, fix the cause, then run the job again. If the problem is not
+          visible here, open <Link to="/status">System diagnostics</Link>; operators can inspect the
+          server log. Do not restart serve while an index or embedding step is still active.
         </Callout>
       )}
     </div>

@@ -59,14 +59,16 @@ public final class AnswerabilityGate {
             Answerability.Verdict offset = Answerability.offsetExhausted();
             return new Result(offset, offset, null, null, null, null, null,
                     Answerability.METHOD_V1, offset.confidence(),
-                    SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE, offset.confidence());
+                    SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE, offset.confidence(),
+                    SearchResult.STATUS_OFFSET_EXHAUSTED);
         }
         if (input.page().isEmpty()) {
             Answerability.Verdict empty = answerability.evaluate(
                     input.query(), input.page(), null, null);
             return new Result(empty, empty, null, null, null, null, null,
                     Answerability.METHOD_V1, empty.confidence(),
-                    SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE, empty.confidence());
+                    SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE, empty.confidence(),
+                    statusOf(empty));
         }
         return evaluatePage(input, rule);
     }
@@ -181,7 +183,8 @@ public final class AnswerabilityGate {
         // answerability_method. A question that names exactly one product must not
         // be answered by a hit from another product, however well the terms
         // overlap. Ambiguous queries and empty pages keep their verdict.
-        if (!Answerability.REASON_OFFSET_EXHAUSTED.equals(verdict.reason())) {
+        if (!Answerability.REASON_OFFSET_EXHAUSTED.equals(verdict.reason())
+                && !Answerability.REASON_TOO_GENERIC.equals(verdict.reason())) {
             List<String> detected = ProductScope.detectProducts(input.query());
             if (detected.size() == 1) {
                 String topProduct = ProductScope.normalize(input.page().get(0).product());
@@ -192,22 +195,22 @@ public final class AnswerabilityGate {
             }
         }
 
-        // The decision stays on the existing gate; only the reported headline
-        // confidence gets the IDF view. An off-corpus question whose only match is
-        // a frequent word ("capital" in every manual) falls well below the
-        // unweighted 0.5 without changing answerable. When statistics or the
-        // feature row are unavailable, the v1 scalar remains and the basis says so.
-        // coverageV1 is always the old 0.6*top1 + 0.4*top5 scalar.
+        // The reported scalar must be the score the decision was based on. An
+        // earlier version replaced it with an IDF view for display, which made a
+        // refusal based on zero coverage report 100 % and made a positive German
+        // verdict (v1 0.48 against a 0.40 threshold) display 0.22. The verdict's
+        // own confidence keeps the number, the threshold and the answerability
+        // sentence consistent. coverageV1 stays available for diagnostics.
         double coverageV1 = v1.confidence();
         double reportedConfidence = verdict.confidence();
-        String confidenceBasis = SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE;
-        if ("strict".equals(rule) && stats.available() && features != null) {
-            reportedConfidence = Math.max(0.0, Math.min(1.0,
-                    0.6 * features.idfCoverageTop1() + 0.4 * features.idfCoverageTop5()));
-            confidenceBasis = SearchResult.CONFIDENCE_BASIS_IDF;
+        String confidenceBasis = verdict.identifierAnchored()
+                ? SearchResult.CONFIDENCE_BASIS_IDENTIFIER
+                : SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE;
+        if (calibratedProbability != null) {
+            confidenceBasis = SearchResult.CONFIDENCE_BASIS_CALIBRATED;
         }
         return new Result(verdict, v1, v2, mixed, strict, features, calibratedProbability,
-                method, reportedConfidence, confidenceBasis, coverageV1);
+                method, reportedConfidence, confidenceBasis, coverageV1, statusOf(verdict));
     }
 
     /** Title, heading and snippet of the reachable head, for exact-entity checks. */
@@ -264,7 +267,29 @@ public final class AnswerabilityGate {
             Answerability.Verdict v2, Answerability.Verdict mixed,
             Answerability.Verdict strict, AnswerabilityFeatures features,
             Double calibratedProbability, String method, double reportedConfidence,
-            String confidenceBasis, double coverageV1) {
+            String confidenceBasis, double coverageV1, String status) {
+    }
+
+    /** Maps the gate verdict to the stable UI/API status. */
+    static String statusOf(Answerability.Verdict verdict) {
+        if (verdict == null) {
+            return SearchResult.STATUS_INSUFFICIENT_EVIDENCE;
+        }
+        if (verdict.answerable()) {
+            return SearchResult.STATUS_ANSWERABLE;
+        }
+        return switch (verdict.reason()) {
+            case Answerability.REASON_NO_MATCH -> SearchResult.STATUS_NO_MATCH;
+            case Answerability.REASON_TOO_GENERIC -> SearchResult.STATUS_TOO_GENERIC;
+            case Answerability.REASON_OFFSET_EXHAUSTED -> SearchResult.STATUS_OFFSET_EXHAUSTED;
+            // Retrieval returns nearest neighbours even when none of them share
+            // a query term. Zero coverage is "no relevant hit", not "weak hit".
+            case Answerability.REASON_LOW_COVERAGE ->
+                    verdict.confidence() <= 0.0
+                            ? SearchResult.STATUS_NO_MATCH
+                            : SearchResult.STATUS_INSUFFICIENT_EVIDENCE;
+            default -> SearchResult.STATUS_INSUFFICIENT_EVIDENCE;
+        };
     }
 
     /** Token set helper used by the service for statistics lookups. */

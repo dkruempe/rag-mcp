@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { deleteImport, fetchImports, markImportPending, uploadImport } from "../../api/admin";
 import { useApi } from "../../hooks/useApi";
+import { Link } from "react-router-dom";
 import { formatBytes, formatDate } from "../../utils/format";
 import {
   Button,
@@ -70,6 +71,17 @@ export function AdminImportPage() {
         title="Import"
         lead="Upload a backup bundle, review the manifest, then mark it pending for the next restart."
       />
+      <Callout tone="warning" title="Import replaces the current database">
+        A bundle contains a Derby database, raw originals and a manifest with checksums. Marking a
+        bundle pending does nothing until the process restarts; the current database is copied to
+        a pre-restore folder first. Create a fresh backup before importing:
+        <Link to="/admin/backups"> open Backups</Link>. Only <code>.zip</code> bundles produced by
+        this application are accepted.
+      </Callout>
+      <Callout tone="info" title="What is checked">
+        Upload verifies the ZIP, the manifest and the schema version. A bundle from a different
+        schema version is refused instead of being partially applied.
+      </Callout>
       {imports.data && !imports.data.targetSupportsDerbyImport && (
         <Callout tone="warning" title="Derby target required">
           This instance uses H2 or an unknown database. The import pipeline only swaps Derby
@@ -85,7 +97,8 @@ export function AdminImportPage() {
         <div>
           <h2>Upload a backup bundle</h2>
           <p className="card-subtitle">
-            Maximum size {imports.data ? formatBytes(imports.data.maxBytes) : "–"}.
+            ZIP only. Maximum size {imports.data ? formatBytes(imports.data.maxBytes) : "–"}. The
+            manifest is shown before you mark the bundle pending.
           </p>
         </div>
         <input
@@ -120,7 +133,7 @@ export function AdminImportPage() {
       )}
       {imports.data && imports.data.bundles.length > 0 && (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table responsive-table">
             <caption className="visually-hidden">Uploaded imports</caption>
             <thead>
               <tr>
@@ -135,19 +148,19 @@ export function AdminImportPage() {
             <tbody>
               {imports.data.bundles.map((bundle) => (
                 <tr key={bundle.id}>
-                  <td>
+                  <td data-label="Bundle">
                     {bundle.originalName}
                     <span className="cell-sub mono">{bundle.id}</span>
                   </td>
-                  <td>{formatBytes(bundle.bytes)}</td>
-                  <td>{formatDate(bundle.uploadedAt)}</td>
-                  <td>
+                  <td data-label="Size">{formatBytes(bundle.bytes)}</td>
+                  <td data-label="Uploaded">{formatDate(bundle.uploadedAt)}</td>
+                  <td data-label="State">
                     <StatusBadge
                       status={bundle.status}
                       tone={bundle.status === "PENDING" ? "warning" : "neutral"}
                     />
                   </td>
-                  <td>
+                  <td data-label="Manifest">
                     {bundle.manifest ? (
                       <span className="field-hint">
                         {bundle.manifest.dbProduct ?? "unknown"} · schema{" "}
@@ -157,7 +170,7 @@ export function AdminImportPage() {
                       "–"
                     )}
                   </td>
-                  <td>
+                  <td data-label="Action">
                     <div className="cluster">
                       <button
                         className="button-link"

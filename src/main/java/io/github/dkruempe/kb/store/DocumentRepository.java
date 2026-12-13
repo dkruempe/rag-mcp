@@ -80,9 +80,21 @@ public interface DocumentRepository {
     List<DocumentSummary> findSummaries(String sourceName, List<String> products, String lang,
             DocumentStatus status, int limit, int offset);
 
+    /**
+     * Same listing with an optional title/URI text filter and an explicit sort.
+     * {@code titleQuery} is a case-insensitive substring; {@code sort} is one of
+     * {@code title_asc} (default), {@code title_desc} or {@code chunks_desc}.
+     */
+    List<DocumentSummary> findSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status, String titleQuery, String sort, int limit, int offset);
+
     /** Count matching the filters of {@link #findSummaries} without paging. */
     long countSummaries(String sourceName, List<String> products, String lang,
             DocumentStatus status);
+
+    /** Same count with the optional title/URI text filter. */
+    long countSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status, String titleQuery);
 
     List<Long> findPendingIds();
 

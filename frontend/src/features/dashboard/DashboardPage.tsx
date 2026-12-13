@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchDashboard } from "../../api/public";
 import { useApi } from "../../hooks/useApi";
@@ -24,6 +25,7 @@ import { PageHeader } from "../../components/layout/PageHeader";
 export function DashboardPage() {
   const dashboard = useApi("dashboard", fetchDashboard);
   const live = useProgressStream();
+  const [sourceFilter, setSourceFilter] = useState("");
 
   if (dashboard.loading && !dashboard.data) {
     return <LoadingState label="Loading the knowledge base overview…" />;
@@ -46,13 +48,24 @@ export function DashboardPage() {
   const { status, stats, jobs, capturedAt, stale, adminEnabled } = dashboard.data;
   const progress = live.progress ?? dashboard.data.progress;
   const running = progress?.running ?? false;
+  const activeDocuments = stats?.sources.reduce((sum, source) => sum + source.documentCount, 0) ?? 0;
+  const visibleSources =
+    stats?.sources.filter((source) =>
+      sourceFilter.trim()
+        ? source.name.toLowerCase().includes(sourceFilter.trim().toLowerCase())
+        : true,
+    ) ?? [];
 
   return (
     <div className="stack">
       <PageHeader
         eyebrow="Dashboard"
         title="Knowledge base overview"
-        lead="Documents, index freshness and recent ingestion at a glance. Search and reading are read-only; maintenance runs in the admin console."
+        lead={
+          adminEnabled
+            ? "Documents, index freshness and recent ingestion at a glance. Search and reading are read-only; maintenance runs in the admin console."
+            : "Documents, index freshness and recent ingestion at a glance. Search and reading are read-only on this instance."
+        }
         actions={
           <>
             <Link className="button primary" to="/search">
@@ -93,7 +106,11 @@ export function DashboardPage() {
       {progress && progress.status !== "IDLE" && (
         <Card
           title={running ? "Ingest in progress" : "Last ingest"}
-          description={`${progress.phase} · ${running ? "updates automatically" : "last recorded run"}`}
+          description={`${progress.phase} · ${
+            running
+              ? "updates automatically"
+              : `last recorded run${progress.source ? ` for ${progress.source}` : ""}`
+          }`}
           actions={<StatusBadge status={progress.status} />}
         >
           <div className="stack-sm">
@@ -108,6 +125,12 @@ export function DashboardPage() {
             </div>
             <progress className="progress" value={progress.percent} max={100} />
             <p className="metric-hint">{progress.message || "No message."}</p>
+            {stats && progress.total > 0 && progress.total !== stats.chunks && (
+              <p className="metric-hint">
+                This counter belongs to the run, not to the corpus. The corpus has{" "}
+                {formatNumber(stats.chunks)} active chunks.
+              </p>
+            )}
           </div>
         </Card>
       )}
@@ -117,7 +140,11 @@ export function DashboardPage() {
           <MetricCard
             label="Documents"
             value={formatNumber(stats.documents)}
-            hint="Stored in Derby"
+            hint={
+              activeDocuments > 0 && activeDocuments !== stats.documents
+                ? `${formatNumber(activeDocuments)} with active documents`
+                : "Stored in Derby"
+            }
           />
           <MetricCard
             label="Active chunks"
@@ -133,11 +160,6 @@ export function DashboardPage() {
             label="Embedding"
             value={stats.embeddingAvailable ? "enabled" : "keyword fallback"}
             hint={stats.embeddingModel}
-          />
-          <MetricCard
-            label="Failed documents"
-            value={formatNumber(stats.failedDocuments)}
-            hint="Needs attention"
           />
           <MetricCard
             label="Queries"
@@ -207,7 +229,11 @@ export function DashboardPage() {
 
       <Card
         title="Recent ingestion runs"
-        description="Newest first. Open the admin jobs page for full detail."
+        description={
+          adminEnabled
+            ? "Newest first. Open the admin jobs page for full detail."
+            : "Newest first. Each row is the last recorded result of an ingest job."
+        }
         actions={
           adminEnabled ? (
             <Link className="button secondary" to="/admin/jobs">
@@ -218,11 +244,13 @@ export function DashboardPage() {
       >
         {jobs.length === 0 ? (
           <EmptyState title="No ingest runs recorded">
-            Start an ingest from the admin console when you have configured a source.
+            {adminEnabled
+              ? "Start an ingest from the admin console when you have configured a source."
+              : "No ingest has run yet on this instance."}
           </EmptyState>
         ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table responsive-table">
               <caption className="visually-hidden">Recent ingestion runs</caption>
               <thead>
                 <tr>
@@ -236,13 +264,13 @@ export function DashboardPage() {
               <tbody>
                 {jobs.map((job) => (
                   <tr key={job.id ?? `${job.startedAt}-${job.status}`}>
-                    <td className="mono">{job.id ?? "–"}</td>
-                    <td>
+                    <td className="mono" data-label="Run">{job.id ?? "–"}</td>
+                    <td data-label="Status">
                       <StatusBadge status={job.status} tone={jobTone(job.status)} />
                     </td>
-                    <td>{formatDate(job.startedAt)}</td>
-                    <td>{job.duration ?? "–"}</td>
-                    <td>{job.exitCode ?? "–"}</td>
+                    <td data-label="Started">{formatDate(job.startedAt)}</td>
+                    <td data-label="Duration">{job.duration ?? "–"}</td>
+                    <td data-label="Exit">{job.exitCode ?? "–"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -252,9 +280,27 @@ export function DashboardPage() {
       </Card>
 
       {stats?.sources && stats.sources.length > 0 && (
-        <Card title="Sources" description="Configured ingest sources and document counts.">
+        <Card
+          title="Sources"
+          description="Configured ingest sources and document counts. Filter by source name."
+          actions={
+            <label className="field source-filter">
+              <span className="visually-hidden">Filter sources</span>
+              <input
+                className="control"
+                type="search"
+                value={sourceFilter}
+                placeholder="Filter sources"
+                onChange={(event) => setSourceFilter(event.target.value)}
+              />
+            </label>
+          }
+        >
+          {visibleSources.length === 0 ? (
+            <p className="field-hint">No source name matches “{sourceFilter}”.</p>
+          ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table responsive-table">
               <caption className="visually-hidden">Configured sources</caption>
               <thead>
                 <tr>
@@ -262,20 +308,23 @@ export function DashboardPage() {
                   <th scope="col">Kind</th>
                   <th scope="col">Documents</th>
                   <th scope="col">Last sync</th>
+                  <th scope="col">Age</th>
                 </tr>
               </thead>
               <tbody>
-                {stats.sources.map((source) => (
+                {visibleSources.map((source) => (
                   <tr key={source.id}>
-                    <td>{source.name}</td>
-                    <td>{source.kind}</td>
-                    <td>{formatNumber(source.documentCount)}</td>
-                    <td>{formatDate(source.lastSyncAt)}</td>
+                    <td data-label="Name">{source.name}</td>
+                    <td data-label="Kind">{source.kind}</td>
+                    <td data-label="Documents">{formatNumber(source.documentCount)}</td>
+                    <td data-label="Last sync">{formatDate(source.lastSyncAt)}</td>
+                    <td data-label="Age">{source.lastSyncAt ? formatAge(source.lastSyncAt) : "–"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          )}
         </Card>
       )}
     </div>

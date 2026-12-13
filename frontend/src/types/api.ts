@@ -155,6 +155,9 @@ export interface SearchResult {
   passageReranked: boolean;
   coverageV1: number;
   confidenceBasis: string;
+  /** Stable decision: answerable | no_match | insufficient_evidence |
+      query_too_generic | offset_exhausted. */
+  answerabilityStatus: string;
 }
 
 export interface SearchData {
@@ -179,6 +182,7 @@ export interface DocumentSummary {
 export interface DocumentsData {
   documents: DocumentSummary[];
   total: number;
+  storedTotal: number;
   page: number;
   pageSize: number;
   options: SearchFilterOptions;
@@ -186,6 +190,8 @@ export interface DocumentsData {
   product: string | null;
   lang: string | null;
   source: string | null;
+  query: string | null;
+  sort: string | null;
 }
 
 export interface DocumentRecord {
@@ -279,6 +285,18 @@ export interface SourceData {
 export interface PdfData {
   available: boolean;
   pageCount: number | null;
+}
+
+export interface PdfOutlineEntry {
+  level: number;
+  title: string;
+  page: number;
+}
+
+export interface PdfOutlineData {
+  available: boolean;
+  pageCount: number | null;
+  entries: PdfOutlineEntry[];
 }
 
 export interface AdminJob {

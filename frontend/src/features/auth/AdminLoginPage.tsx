@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
 import { Button, Callout, Card, TextField } from "../../components/ui";
 
@@ -48,7 +48,9 @@ export function AdminLoginPage() {
         <h1>Sign in</h1>
         {!session?.adminEnabled && (
           <Callout tone="warning" title="Admin is disabled">
-            Set <code>KB_ADMIN_ENABLED=true</code> and a password to use the admin console.
+            This instance runs without an admin console. Searching and reading are still
+            available. Operators can enable it with <code>KB_ADMIN_ENABLED=true</code> and a
+            password.
           </Callout>
         )}
         {error && (
@@ -56,6 +58,7 @@ export function AdminLoginPage() {
             {error}
           </Callout>
         )}
+        {session?.adminEnabled && (
         <form
           className="stack"
           onSubmit={(event) => {
@@ -80,12 +83,16 @@ export function AdminLoginPage() {
             onChange={(event) => setPassword(event.target.value)}
             required
           />
-          <Button type="submit" variant="primary" loading={busy} disabled={!session?.adminEnabled}>
+          <Button type="submit" variant="primary" loading={busy}>
             Sign in
           </Button>
         </form>
+        )}
         <p className="field-hint">
           Session authentication and CSRF remain server-side. Repeated failures are rate-limited.
+        </p>
+        <p>
+          <Link to="/">Back to the knowledge base</Link>
         </p>
       </Card>
     </div>

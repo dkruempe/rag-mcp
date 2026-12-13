@@ -69,12 +69,14 @@ public class SearchPageController {
             @RequestParam(name = "product", required = false) String product,
             @RequestParam(name = "lang", required = false) String lang,
             @RequestParam(name = "license_tag", required = false) String licenseTag,
-            @RequestParam(name = "top_k", required = false) String topK) {
+            @RequestParam(name = "top_k", required = false) String topK,
+            @RequestParam(name = "offset", required = false) String offset) {
         String requestedMode = normalizeMode(mode);
         String requestedProduct = blankToNull(product);
         String requestedLang = blankToNull(lang);
         String requestedLicense = blankToNull(licenseTag);
         int requestedTopK = parseTopK(topK);
+        int requestedOffset = parseOffset(offset);
         String query = q == null ? "" : q;
         SearchFilterOptions options = filterOptions();
         if (query.isBlank()) {
@@ -82,7 +84,7 @@ public class SearchPageController {
         }
         SearchResult result = searchService.search(new SearchRequest(query, requestedTopK,
                 requestedMode, requestedProduct, requestedLang, requestedLicense,
-                DEFAULT_SNIPPET_TOKENS));
+                DEFAULT_SNIPPET_TOKENS, requestedOffset, null));
         return new SearchApiView(result, options, presentations(result), diagrams(result));
     }
 
@@ -99,12 +101,14 @@ public class SearchPageController {
             @RequestParam(name = "product", required = false) String product,
             @RequestParam(name = "lang", required = false) String lang,
             @RequestParam(name = "license_tag", required = false) String licenseTag,
-            @RequestParam(name = "top_k", required = false) String topK) {
+            @RequestParam(name = "top_k", required = false) String topK,
+            @RequestParam(name = "offset", required = false) String offset) {
         String requestedMode = normalizeMode(mode);
         String requestedProduct = blankToNull(product);
         String requestedLang = blankToNull(lang);
         String requestedLicense = blankToNull(licenseTag);
         int requestedTopK = parseTopK(topK);
+        int requestedOffset = parseOffset(offset);
         String query = q == null ? "" : q;
         SearchFilterOptions options = filterOptions();
 
@@ -117,7 +121,8 @@ public class SearchPageController {
         String error = null;
         try {
             result = searchService.search(new SearchRequest(query, requestedTopK, requestedMode,
-                    requestedProduct, requestedLang, requestedLicense, DEFAULT_SNIPPET_TOKENS));
+                    requestedProduct, requestedLang, requestedLicense, DEFAULT_SNIPPET_TOKENS,
+                    requestedOffset, null));
         } catch (RuntimeException e) {
             // Do not echo internal exception text into the public read-only page.
             log.warn("Search page request failed", e);
@@ -208,6 +213,18 @@ public class SearchPageController {
             return Math.max(1, Math.min(MAX_TOP_K, Integer.parseInt(raw.strip())));
         } catch (NumberFormatException e) {
             return DEFAULT_TOP_K;
+        }
+    }
+
+    /** Paging offset; clamped to the same bounded window as the MCP tool. */
+    private static int parseOffset(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Math.min(SearchRequest.MAX_OFFSET, Integer.parseInt(raw.strip())));
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 

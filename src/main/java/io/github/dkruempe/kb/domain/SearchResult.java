@@ -39,7 +39,8 @@ public record SearchResult(
         boolean passageReranked,
         double coverageV1,
         String confidenceBasis,
-        @JsonIgnore SearchTimings timings) {
+        @JsonIgnore SearchTimings timings,
+        String answerabilityStatus) {
 
     /** Reason used by constructors that predate the answerability gate. */
     public static final String UNSPECIFIED_REASON = "unspecified";
@@ -56,7 +57,7 @@ public record SearchResult(
         this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
                 retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
                 answerabilityMethod, passageReranked, coverageV1, confidenceBasis,
-                SearchTimings.EMPTY);
+                SearchTimings.EMPTY, null);
     }
 
     /** Method used by constructors that predate the method field. */
@@ -67,6 +68,37 @@ public record SearchResult(
 
     /** Basis of the reported {@code confidence}: IDF-weighted evidence coverage. */
     public static final String CONFIDENCE_BASIS_IDF = "idf_coverage";
+
+    /** Basis of the reported {@code confidence}: an exact identifier anchored the verdict. */
+    public static final String CONFIDENCE_BASIS_IDENTIFIER = "identifier_anchor";
+
+    /** Basis of the reported {@code confidence}: a calibrated probability model. */
+    public static final String CONFIDENCE_BASIS_CALIBRATED = "calibrated_probability";
+
+    /** Relevant evidence was found and the gate considers it sufficient. */
+    public static final String STATUS_ANSWERABLE = "answerable";
+    /** The corpus has no matching passage for the question. */
+    public static final String STATUS_NO_MATCH = "no_match";
+    /** Passages were found, but they do not support a reliable answer. */
+    public static final String STATUS_INSUFFICIENT_EVIDENCE = "insufficient_evidence";
+    /** The question is too generic (syntax words only) to identify a topic. */
+    public static final String STATUS_TOO_GENERIC = "query_too_generic";
+    /** The requested page is past the last reachable match. */
+    public static final String STATUS_OFFSET_EXHAUSTED = "offset_exhausted";
+
+    /**
+     * Compatibility constructor for callers that predate the explicit
+     * answerability status: the status is derived from the verdict.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason, String answerabilityMethod, boolean passageReranked,
+            double coverageV1, String confidenceBasis, SearchTimings timings) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                answerabilityMethod, passageReranked, coverageV1, confidenceBasis, timings, null);
+    }
 
     /**
      * Compatibility constructor for callers that predate {@code coverageV1} and
@@ -164,5 +196,12 @@ public record SearchResult(
                 ? CONFIDENCE_BASIS_TERM_COVERAGE
                 : confidenceBasis;
         timings = timings == null ? SearchTimings.EMPTY : timings;
+        if (answerabilityStatus == null || answerabilityStatus.isBlank()) {
+            answerabilityStatus = answerable
+                    ? STATUS_ANSWERABLE
+                    : "no_match".equals(answerabilityReason)
+                            ? STATUS_NO_MATCH
+                            : STATUS_INSUFFICIENT_EVIDENCE;
+        }
     }
 }

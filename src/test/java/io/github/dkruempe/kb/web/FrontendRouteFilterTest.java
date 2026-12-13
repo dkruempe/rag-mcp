@@ -31,6 +31,7 @@ class FrontendRouteFilterTest {
     void recognisesReactRoutesAndKeepsTechnicalEndpointsOut() {
         assertThat(FrontendRouteFilter.isUiRoute("/")).isTrue();
         assertThat(FrontendRouteFilter.isUiRoute("/search")).isTrue();
+        assertThat(FrontendRouteFilter.isUiRoute("/help")).isTrue();
         assertThat(FrontendRouteFilter.isUiRoute("/admin")).isTrue();
         assertThat(FrontendRouteFilter.isUiRoute("/admin/sources/1")).isTrue();
         assertThat(FrontendRouteFilter.isUiRoute("/document/113")).isTrue();
@@ -43,6 +44,37 @@ class FrontendRouteFilterTest {
         assertThat(FrontendRouteFilter.isUiRoute("/document/113/pdf/page/1")).isFalse();
         assertThat(FrontendRouteFilter.isUiRoute("/document/113/asset")).isFalse();
         assertThat(FrontendRouteFilter.isUiRoute("/document/113/source/raw")).isFalse();
+    }
+
+
+    @Test
+    void fallsBackToTheSpaForUnknownExtensionlessRoutes() {
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/does-not-exist")).isTrue();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/admin/unknown")).isTrue();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/document/1/unknown")).isTrue();
+
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/api/unknown")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/mcp")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/actuator/health")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/ui/assets/app.js")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/favicon.ico")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/document/1/pdf")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/document/1/pdf/page/2")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/document/1/pdf/page/2/image")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/document/1/source/raw")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/document/1/asset")).isFalse();
+    }
+
+    @Test
+    void unknownRouteRendersTheSpaWithA404Status() throws Exception {
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new IndexProbeController())
+                .addFilters(new FrontendRouteFilter(new ClassPathResource("static/assets/app.css")))
+                .build();
+
+        MvcResult result = mockMvc.perform(get("/does-not-exist")).andReturn();
+
+        assertThat(result.getResponse().getForwardedUrl()).isEqualTo("/ui/index.html");
+        assertThat(result.getResponse().getStatus()).isEqualTo(404);
     }
 
     @Test

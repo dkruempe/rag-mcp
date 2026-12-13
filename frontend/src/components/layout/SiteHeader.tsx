@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
 import { useTheme } from "../../hooks/useTheme";
 
@@ -15,6 +15,36 @@ export function SiteHeader() {
   const { session } = useAuth();
   const { theme, toggle } = useTheme();
   const adminEnabled = session?.adminEnabled ?? false;
+  const location = useLocation();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close the panel on navigation
+    setOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      navRef.current?.querySelector<HTMLAnchorElement>("a")?.focus();
+    }
+  }, [open]);
+
+  const nextTheme = theme === "system" ? "dark" : theme === "dark" ? "light" : "system";
 
   return (
     <header className="site-header">
@@ -28,7 +58,12 @@ export function SiteHeader() {
             <span className="brand-tag">local knowledge base</span>
           </span>
         </NavLink>
-        <nav id="site-nav" className={`site-nav${open ? " is-open" : ""}`} aria-label="Main">
+        <nav
+          id="site-nav"
+          ref={navRef}
+          className={`site-nav${open ? " is-open" : ""}`}
+          aria-label="Main"
+        >
           {NAV.map((item) => (
             <NavLink
               key={item.to}
@@ -55,16 +90,18 @@ export function SiteHeader() {
             className="icon-button"
             type="button"
             onClick={toggle}
-            aria-label={`Switch theme (current: ${theme})`}
-            title="Switch color theme"
+            aria-label={`Switch color theme (current: ${theme}, next: ${nextTheme})`}
+            title={`Theme: ${theme}. Switch to ${nextTheme}.`}
           >
             <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
           </button>
           <button
+            ref={toggleRef}
             className="nav-toggle"
             type="button"
             aria-expanded={open}
             aria-controls="site-nav"
+            aria-label={open ? "Close navigation" : "Open navigation"}
             onClick={() => setOpen((value) => !value)}
           >
             <span className="nav-toggle-box" aria-hidden="true" />

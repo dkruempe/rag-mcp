@@ -186,7 +186,10 @@ class SearchServiceTest {
     }
 
     @Test
-    void strictRuleReportsIdfConfidenceAndKeepsTheV1Scalar() throws Exception {
+    void strictRuleReportsTheScoreTheDecisionWasBasedOn() throws Exception {
+        // Regression for the audit contradiction: the displayed scalar must be
+        // the one compared to the threshold. Replacing it with an IDF view made
+        // refusals show 100 % and positive German verdicts show 22 %.
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
                 List.of(hit(920L, 42L, 1.0, "The capital city of the country.")),
@@ -199,9 +202,9 @@ class SearchServiceTest {
         SearchResult result = service.search(request("What is the capital of France?", 5, 0, null));
 
         assertThat(result.answerable()).isFalse();
-        assertThat(result.confidence()).isLessThan(0.5);
-        assertThat(result.coverageV1()).isGreaterThanOrEqualTo(0.5);
-        assertThat(result.confidenceBasis()).isEqualTo(SearchResult.CONFIDENCE_BASIS_IDF);
+        assertThat(result.confidence()).isEqualTo(result.coverageV1());
+        assertThat(result.confidenceBasis())
+                .isEqualTo(SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE);
 
         when(index.termStats(org.mockito.ArgumentMatchers.anyCollection()))
                 .thenReturn(SearchIndex.TermStats.UNAVAILABLE);
@@ -214,7 +217,7 @@ class SearchServiceTest {
     }
 
     @Test
-    void answerableResultCanHaveConfidenceBelowTheGateThreshold() throws Exception {
+    void answerableResultsMeetTheThresholdTheyWereJudgedAgainst() throws Exception {
         SearchIndex index = mock(SearchIndex.class);
         when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
                 List.of(hit(921L, 42L, 1.0, "alpha beta passage")), 1, "keyword"));
@@ -223,12 +226,13 @@ class SearchServiceTest {
                         java.util.Map.of("alpha", 500, "beta", 500)));
         SearchService service = service(index, expander());
 
-        SearchResult result = service.search(request("alpha beta gamma", 5, 0, null));
+        SearchResult result = service.search(request("alpha beta", 5, 0, null));
 
         assertThat(result.answerable()).isTrue();
-        assertThat(result.confidence()).isLessThan(Answerability.DEFAULT_THRESHOLD);
-        assertThat(result.coverageV1()).isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
-        assertThat(result.confidenceBasis()).isEqualTo(SearchResult.CONFIDENCE_BASIS_IDF);
+        assertThat(result.confidence()).isGreaterThanOrEqualTo(Answerability.DEFAULT_THRESHOLD);
+        assertThat(result.confidence()).isEqualTo(result.coverageV1());
+        assertThat(result.confidenceBasis())
+                .isEqualTo(SearchResult.CONFIDENCE_BASIS_TERM_COVERAGE);
     }
 
     @Test
@@ -317,7 +321,8 @@ class SearchServiceTest {
         assertThat(result.hits().get(0).score()).isEqualTo(1.0);
         assertThat(result.answerable()).isFalse();
         assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_LOW_COVERAGE);
-        assertThat(result.confidence()).isLessThan(Answerability.DEFAULT_THRESHOLD);
+        assertThat(result.answerabilityStatus()).isEqualTo(SearchResult.STATUS_NO_MATCH);
+        assertThat(result.confidence()).isZero();
     }
 
     @Test
@@ -405,6 +410,48 @@ class SearchServiceTest {
                 assertThat(narrow.answerabilityReason()).isEqualTo(wide.answerabilityReason());
             }
         }
+    }
+
+
+    @Test
+    void sqlStatementIsTooGeneralAndNeverReportsHighConfidence() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(hit(901L, 42L, 1.0,
+                        "SELECT retrieves rows from a table; FROM names the table.")),
+                1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("SELECT * FROM table", 5, 0, null));
+
+        assertThat(result.answerable()).isFalse();
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_TOO_GENERIC);
+        assertThat(result.answerabilityStatus()).isEqualTo(SearchResult.STATUS_TOO_GENERIC);
+        // The contradiction from the audit: a refusal must not advertise 100 %.
+        assertThat(result.confidence()).isZero();
+        assertThat(result.coverageV1()).isZero();
+    }
+
+    @Test
+    void germanQuestionWithCorrectTopHitIsAnswerable() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        QueryExpander expander = mock(QueryExpander.class);
+        when(expander.expand(anyString(), any())).thenReturn("start DB2 subsystem");
+        when(index.search(any(SearchRequest.class), any())).thenReturn(new SearchOutcome(
+                List.of(productHit(902L, "db2-luw",
+                        "The db2start command starts the DB2 subsystem.")),
+                1, "keyword"));
+        SearchService service = service(index, expander);
+        SearchRequest request = new SearchRequest(
+                "Wie starte ich ein DB2-Subsystem?", 5, "keyword", "db2-luw", null, null, 200);
+
+        SearchResult result = service.search(request);
+
+        assertThat(result.answerable()).isTrue();
+        assertThat(result.answerabilityStatus()).isEqualTo(SearchResult.STATUS_ANSWERABLE);
+        assertThat(result.answerabilityReason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        assertThat(result.confidence()).isGreaterThanOrEqualTo(
+                Answerability.DEFAULT_THRESHOLD_GERMAN);
     }
 
     @Test

@@ -65,9 +65,22 @@ export function AdminBackupsPage() {
           Create one before an update or destructive maintenance.
         </EmptyState>
       )}
+      <section className="card" aria-labelledby="restore-title">
+        <h2 id="restore-title">Restore and retention</h2>
+        <p>
+          Restore is deliberately not a browser action: stop the server, then run the restore CLI
+          against this bundle. A pre-restore copy of the current database and raw files is written
+          first; rebuild the Lucene index afterwards.
+        </p>
+        <pre className="admin-detail">java -jar kb.jar --kb.mode=restore --kb.restore-from=backup/&lt;name&gt;</pre>
+        <p className="field-hint">
+          No automatic deletion is configured. Backups stay under <code>KB_HOME/backup</code> until
+          an operator removes them, so monitor free disk space.
+        </p>
+      </section>
       {backups.data && backups.data.length > 0 && (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table responsive-table">
             <caption className="visually-hidden">Backups</caption>
             <thead>
               <tr>
@@ -81,16 +94,16 @@ export function AdminBackupsPage() {
             <tbody>
               {backups.data.map((backup) => (
                 <tr key={backup.name}>
-                  <td className="mono">{backup.name}</td>
-                  <td>{formatDate(backup.modified)}</td>
-                  <td>{formatBytes(backup.bytes)}</td>
-                  <td>
+                  <td className="mono" data-label="Name">{backup.name}</td>
+                  <td data-label="Modified">{formatDate(backup.modified)}</td>
+                  <td data-label="Size">{formatBytes(backup.bytes)}</td>
+                  <td data-label="State">
                     <StatusBadge
                       status={backup.valid ? "VALID" : "INCOMPLETE"}
                       tone={backup.valid ? "success" : "danger"}
                     />
                   </td>
-                  <td>
+                  <td data-label="Action">
                     <button
                       className="button-link"
                       type="button"

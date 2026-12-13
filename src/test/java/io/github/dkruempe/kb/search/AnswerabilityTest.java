@@ -105,6 +105,44 @@ class AnswerabilityTest {
                         true, Answerability.REASON_CONFIDENT, 0.9, 1.0));
     }
 
+
+    @Test
+    void sqlStatementMadeOfSyntaxWordsIsTooGeneric() {
+        // The audit case: "SELECT * FROM table" appears in every SQL manual, so
+        // term coverage is 1.0 even though the question names no topic. The old
+        // verdict reported "no reliable answer" with "confidence 100 %".
+        List<SearchHit> hits = List.of(hit(1L, "PostgreSQL 19: SELECT",
+                "PostgreSQL > SQL Commands > SELECT",
+                "SELECT retrieves rows from a table. The FROM clause names the table."));
+
+        Answerability.Verdict verdict = GATE.evaluate("SELECT * FROM table", hits);
+
+        assertThat(verdict.answerable()).isFalse();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_TOO_GENERIC);
+        assertThat(verdict.confidence()).isZero();
+        assertThat(Answerability.isGenericQuery("SELECT * FROM table")).isTrue();
+        assertThat(Answerability.isGenericQuery("How do I select a row from a Db2 table?")).isFalse();
+    }
+
+    @Test
+    void germanQuestionWithTheCorrectEnglishPassageIsAnswerable() {
+        // The second audit case: the expansion used to keep the German verb
+        // ("starte") next to English evidence, depressing coverage below the
+        // German threshold even though the top hit is the right command.
+        List<SearchHit> hits = List.of(hit(1L, "IBM Db2 V11.5: Command Reference",
+                "Db2 > Chapter 7. System commands > db2start - Start Db2",
+                "The db2start command launches the Db2 database product installation and "
+                        + "starts the subsystem."));
+
+        Answerability.Verdict verdict = GATE.evaluate(
+                "start DB2 subsystem", hits, null, null, Answerability.DEFAULT_THRESHOLD_GERMAN);
+
+        assertThat(verdict.answerable()).isTrue();
+        assertThat(verdict.reason()).isEqualTo(Answerability.REASON_CONFIDENT);
+        assertThat(verdict.confidence()).isGreaterThanOrEqualTo(
+                Answerability.DEFAULT_THRESHOLD_GERMAN);
+    }
+
     @Test
     void emptyHitsYieldNoMatchWithoutTokenWork() {
         Answerability.Verdict verdict = GATE.evaluate("", List.of());

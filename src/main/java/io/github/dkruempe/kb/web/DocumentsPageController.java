@@ -25,7 +25,9 @@ import org.springframework.web.bind.annotation.ResponseBody;
 public class DocumentsPageController {
 
     static final int PAGE_SIZE = 25;
-    static final int MAX_PAGE = 400;
+    /** Upper bound that keeps {@code (page - 1) * PAGE_SIZE} inside an int. */
+    static final int MAX_PAGE = 1_000_000;
+    static final int MAX_TITLE_QUERY_LENGTH = 200;
 
     private final DocumentRepository documents;
     private final SourceRepository sources;
@@ -45,33 +47,64 @@ public class DocumentsPageController {
             @RequestParam(name = "product", required = false) String product,
             @RequestParam(name = "lang", required = false) String lang,
             @RequestParam(name = "source", required = false) String source,
+            @RequestParam(name = "q", required = false) String titleQuery,
+            @RequestParam(name = "sort", required = false) String sort,
             @RequestParam(name = "page", required = false) String page) {
         String selectedProduct = blankToNull(product);
         String selectedLang = blankToNull(lang);
         String selectedSource = blankToNull(source);
+        String query = normalizeQuery(titleQuery);
+        String order = sort == null ? null : sort.strip();
         int requestedPage = parsePage(page);
         List<String> productValues = ProductScope.filterValues(selectedProduct);
         long total;
+        long storedTotal;
         List<DocumentSummary> rows;
         try {
-            total = documents.countSummaries(selectedSource, productValues, selectedLang,
-                    DocumentStatus.ACTIVE);
+            total = count(selectedSource, productValues, selectedLang, DocumentStatus.ACTIVE, query);
+            storedTotal = count(selectedSource, productValues, selectedLang, null, query);
             int offset = (requestedPage - 1) * PAGE_SIZE;
             rows = total > 0 && offset < total
-                    ? documents.findSummaries(selectedSource, productValues, selectedLang,
-                            DocumentStatus.ACTIVE, PAGE_SIZE, offset)
+                    ? find(selectedSource, productValues, selectedLang, DocumentStatus.ACTIVE,
+                            query, order, PAGE_SIZE, offset)
                     : List.of();
         } catch (RuntimeException e) {
             throw new IllegalStateException("The document list is unavailable.", e);
         }
-        return new DocumentsView(rows, total, requestedPage, PAGE_SIZE, options(),
-                sourceOptions(), selectedProduct, selectedLang, selectedSource);
+        return new DocumentsView(rows, total, storedTotal, requestedPage, PAGE_SIZE, options(),
+                sourceOptions(), selectedProduct, selectedLang, selectedSource, query, order);
     }
 
     /** JSON shape consumed by the React document list. */
-    public record DocumentsView(List<DocumentSummary> documents, long total, int page,
-            int pageSize, SearchFilterOptions options, List<SourceSummary> sources,
-            String product, String lang, String source) {
+    public record DocumentsView(List<DocumentSummary> documents, long total, long storedTotal,
+            int page, int pageSize, SearchFilterOptions options, List<SourceSummary> sources,
+            String product, String lang, String source, String query, String sort) {
+    }
+
+    private long count(String source, List<String> products, String lang, DocumentStatus status,
+            String query) {
+        return query == null
+                ? documents.countSummaries(source, products, lang, status)
+                : documents.countSummaries(source, products, lang, status, query);
+    }
+
+    private List<DocumentSummary> find(String source, List<String> products, String lang,
+            DocumentStatus status, String query, String sort, int limit, int offset) {
+        boolean defaultOrder = sort == null || sort.isBlank() || "title_asc".equals(sort.strip());
+        if (query == null && defaultOrder) {
+            return documents.findSummaries(source, products, lang, status, limit, offset);
+        }
+        return documents.findSummaries(source, products, lang, status, query, sort, limit, offset);
+    }
+
+    private static String normalizeQuery(String raw) {
+        String value = blankToNull(raw);
+        if (value == null) {
+            return null;
+        }
+        return value.length() > MAX_TITLE_QUERY_LENGTH
+                ? value.substring(0, MAX_TITLE_QUERY_LENGTH)
+                : value;
     }
 
     @GetMapping(value = "/documents", produces = MediaType.TEXT_HTML_VALUE)
@@ -80,6 +113,8 @@ public class DocumentsPageController {
             @RequestParam(name = "product", required = false) String product,
             @RequestParam(name = "lang", required = false) String lang,
             @RequestParam(name = "source", required = false) String source,
+            @RequestParam(name = "q", required = false) String titleQuery,
+            @RequestParam(name = "sort", required = false) String sort,
             @RequestParam(name = "page", required = false) String page) {
         String selectedProduct = blankToNull(product);
         String selectedLang = blankToNull(lang);

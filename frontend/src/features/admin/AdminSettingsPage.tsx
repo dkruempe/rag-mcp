@@ -23,10 +23,22 @@ export function AdminSettingsPage() {
         title="Active configuration"
         items={[
           { label: "Version", value: settings.data.version },
-          { label: "Database URL", value: <code>{settings.data.dbUrl}</code> },
-          { label: "Index path", value: <code>{settings.data.indexPath}</code> },
+          {
+            label: "Database URL",
+            value: <code>{settings.data.dbUrl}</code>,
+            hint: "System of record. Relative paths are resolved against KB_HOME.",
+          },
+          {
+            label: "Index path",
+            value: <code>{settings.data.indexPath}</code>,
+            hint: "Lucene index derived from the database; rebuildable at any time.",
+          },
           { label: "Embedding model", value: settings.data.embeddingModel },
-          { label: "Admin enabled", value: settings.data.adminEnabled ? "yes" : "no" },
+          {
+            label: "Admin enabled",
+            value: settings.data.adminEnabled ? "yes" : "no",
+            hint: "Set by KB_ADMIN_ENABLED and requires a password.",
+          },
           { label: "MCP path", value: <code>{settings.data.mcpPath}</code> },
           { label: "MCP transport", value: settings.data.mcpTransport },
         ]}
@@ -41,9 +53,21 @@ export function AdminSettingsPage() {
               ? settings.data.rerankProducts.join(", ")
               : "none",
           },
-          { label: "RRF BM25 weight", value: String(settings.data.rrfBm25Weight) },
-          { label: "RRF vector weight", value: String(settings.data.rrfVectorWeight) },
-          { label: "Table boost", value: String(settings.data.tableBoost) },
+          {
+            label: "RRF BM25 weight",
+            value: String(settings.data.rrfBm25Weight),
+            hint: "Fusion weight of the lexical branch; higher favours exact words.",
+          },
+          {
+            label: "RRF vector weight",
+            value: String(settings.data.rrfVectorWeight),
+            hint: "Fusion weight of the embedding branch; higher favours paraphrases.",
+          },
+          {
+            label: "Table boost",
+            value: String(settings.data.tableBoost),
+            hint: "Score multiplier for table-shaped chunks; 0 disables the boost.",
+          },
           {
             label: "Table boost products",
             value: settings.data.tableBoostProducts.length
@@ -53,6 +77,7 @@ export function AdminSettingsPage() {
           {
             label: "Table branch",
             value: settings.data.tableBranchEnabled ? "enabled" : "off",
+            hint: "Adds a dedicated lookup branch for table-heavy questions.",
           },
         ]}
       />

@@ -205,8 +205,17 @@ in the page-wise viewer; the complete PDF stays reachable under `/document/{docI
 
 ## Answerability
 
-`kb_search` returns `answerable`, `confidence` and `answerability_reason`
-(`no_match`, `identifier_match`, `confident`, `low_coverage`, `offset_exhausted`).
+`kb_search` returns `answerable`, `confidence`, `answerability_reason` and the
+stable `answerability_status` (`answerable`, `no_match`, `insufficient_evidence`,
+`query_too_generic`, `offset_exhausted`). Reasons additionally include
+`identifier_absent`, `entity_absent`, `product_mismatch` and
+`query_too_generic`; a refusal whose evidence shares no query term reports
+`no_match`, not `insufficient_evidence`.
+The `confidence` scalar is the score the decision was actually compared
+against. It is **not** replaced by an IDF view for display: doing that made a
+refusal with zero coverage report 100 % and a positive German verdict 48 %
+report 22 %. `coverage_v1` remains available separately.
+
 The verdict is a property of the **query plus the evidence of the first five
 reachable hits**, independent of `top_k` and `offset`. Only a page that is
 empty solely because of `offset` returns `answerable=false`, `confidence=0` and the

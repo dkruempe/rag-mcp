@@ -28,7 +28,7 @@ const require = createRequire(import.meta.url);
 const axePath = require.resolve("axe-core/axe.min.js");
 const axeSource = readFileSync(axePath, "utf8");
 
-for (const path of ["/", "/search", "/admin/login"] as const) {
+for (const path of ["/", "/search", "/documents", "/status", "/help", "/admin/login"] as const) {
   test(`${path} has no WCAG 2.2 AA axe violations`, async ({ page }) => {
     await page.route("**/__axe.min.js", (route) =>
       route.fulfill({ status: 200, contentType: "application/javascript", body: axeSource }),

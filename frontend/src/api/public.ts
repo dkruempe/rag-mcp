@@ -5,6 +5,7 @@ import type {
   DocumentsData,
   IngestProgress,
   PdfData,
+  PdfOutlineData,
   SearchData,
   SourceData,
   StatusData,
@@ -40,6 +41,7 @@ export interface SearchQuery {
   lang: string;
   licenseTag: string;
   topK: number;
+  offset: number;
 }
 
 export function fetchSearch(query: SearchQuery, signal?: AbortSignal): Promise<SearchData> {
@@ -50,12 +52,20 @@ export function fetchSearch(query: SearchQuery, signal?: AbortSignal): Promise<S
     lang: query.lang,
     license_tag: query.licenseTag,
     top_k: query.topK,
+    offset: query.offset,
   })}`;
   return apiGet<SearchData>(path, { signal });
 }
 
 export function fetchDocuments(
-  query: { product?: string; lang?: string; source?: string; page?: number },
+  query: {
+    product?: string;
+    lang?: string;
+    source?: string;
+    q?: string;
+    sort?: string;
+    page?: number;
+  },
   signal?: AbortSignal,
 ): Promise<DocumentsData> {
   return apiGet<DocumentsData>(`/api/documents${params(query)}`, { signal });
@@ -89,4 +99,14 @@ export function fetchSource(
 
 export function fetchPdfInfo(docId: string, signal?: AbortSignal): Promise<PdfData> {
   return apiGet<PdfData>(`/api/documents/${encodeURIComponent(docId)}/pdf`, { signal });
+}
+
+export function fetchPdfOutline(
+  docId: string,
+  signal?: AbortSignal,
+): Promise<PdfOutlineData> {
+  return apiGet<PdfOutlineData>(`/api/documents/${encodeURIComponent(docId)}/pdf/outline`, {
+    ttlMs: 60_000,
+    signal,
+  });
 }

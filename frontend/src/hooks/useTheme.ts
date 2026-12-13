@@ -22,11 +22,13 @@ export function useTheme() {
   }, [theme]);
 
   const toggle = useCallback(() => {
+    // Three states: the automatic mode must stay reachable after the first
+    // click (system -> dark -> light -> system).
     setTheme((current) => {
       if (current === "system") {
         return "dark";
       }
-      return current === "dark" ? "light" : "dark";
+      return current === "dark" ? "light" : "system";
     });
   }, []);
 

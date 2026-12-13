@@ -87,11 +87,12 @@ tokens in `frontend/src/styles/tokens.css`.
 | `GET` | `/api/dashboard` | public dashboard status, stats, jobs, progress |
 | `GET` | `/api/dashboard/progress/stream` | server-sent ingest progress (`text/event-stream`, one event per second) |
 | `GET` | `/api/status` | status/stats snapshot |
-| `GET` | `/api/search` | search result + filters + presentation HTML |
-| `GET` | `/api/documents` | paged active-document list |
+| `GET` | `/api/search` | search result + filters + presentation HTML; supports `offset` |
+| `GET` | `/api/documents` | paged active-document list; `q` (title/URI), `sort`, filters |
 | `GET` | `/api/documents/{id}` | reader sections/chunks/assets/PDF metadata |
 | `GET` | `/api/documents/{id}/source` | source line window |
 | `GET` | `/api/documents/{id}/pdf` | PDF availability and page count |
+| `GET` | `/api/documents/{id}/pdf/outline` | bookmarks from the source PDF (lazy, cached) |
 | `GET` | `/api/csrf` | CSRF token |
 | `GET` | `/api/auth/session` | current session |
 | `POST` | `/api/auth/logout` | invalidate session |

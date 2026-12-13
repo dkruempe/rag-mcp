@@ -9,6 +9,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/document\/[^/]+\/pdf\/view/, "PDF viewer"],
   [/^\/document\//, "Document"],
   [/^\/status/, "Status"],
+  [/^\/help/, "Help"],
   [/^\/admin\/login/, "Admin sign in"],
   [/^\/admin\/jobs\//, "Admin job"],
   [/^\/admin\/jobs/, "Admin jobs"],
@@ -24,11 +25,13 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/admin/, "Admin"],
 ];
 
+const NOT_FOUND_TITLE = "Page not found · kb";
+
 export function TitleManager() {
   const { pathname } = useLocation();
   useEffect(() => {
     const match = TITLES.find(([pattern]) => pattern.test(pathname));
-    document.title = match ? `${match[1]} · kb` : "kb · local knowledge base";
+    document.title = match ? `${match[1]} · kb` : NOT_FOUND_TITLE;
   }, [pathname]);
   return null;
 }

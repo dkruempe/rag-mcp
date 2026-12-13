@@ -22,7 +22,7 @@ export function KeyValueList({
   items,
   title,
 }: {
-  items: Array<{ label: ReactNode; value: ReactNode }>;
+  items: Array<{ label: ReactNode; value: ReactNode; hint?: ReactNode }>;
   title?: string;
 }) {
   return (
@@ -32,7 +32,10 @@ export function KeyValueList({
         {items.map((item, index) => (
           <div key={index} className="key-value-row">
             <dt>{item.label}</dt>
-            <dd>{item.value}</dd>
+            <dd>
+              {item.value}
+              {item.hint && <span className="cell-sub">{item.hint}</span>}
+            </dd>
           </div>
         ))}
       </dl>

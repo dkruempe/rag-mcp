@@ -18,6 +18,7 @@ import io.github.dkruempe.kb.search.DocumentService.SectionDetail;
 import io.github.dkruempe.kb.store.ChunkRepository;
 import io.github.dkruempe.kb.store.DocumentAssetRepository;
 import io.github.dkruempe.kb.store.DocumentRepository;
+import io.github.dkruempe.kb.web.pdf.PdfPageService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,14 +44,17 @@ public class DocumentApiController {
     private final ChunkRepository chunks;
     private final DocumentAssetRepository assets;
     private final BlobStore blobs;
+    private final PdfPageService pdfPages;
 
     public DocumentApiController(DocumentService documents, DocumentRepository documentRepository,
-            ChunkRepository chunks, DocumentAssetRepository assets, BlobStore blobs) {
+            ChunkRepository chunks, DocumentAssetRepository assets, BlobStore blobs,
+            PdfPageService pdfPages) {
         this.documents = documents;
         this.documentRepository = documentRepository;
         this.chunks = chunks;
         this.assets = assets;
         this.blobs = blobs;
+        this.pdfPages = pdfPages;
     }
 
     @GetMapping(value = "/api/documents/{docId}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -119,6 +123,27 @@ public class DocumentApiController {
         return pdfInfo(docId, document);
     }
 
+    /**
+     * Bookmarks from the source PDF. Parsed lazily and cached, so documents
+     * ingested before the named-destination resolver still expose navigation.
+     */
+    @GetMapping(value = "/api/documents/{docId}/pdf/outline",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public PdfOutlineView pdfOutline(@PathVariable("docId") long docId) {
+        DocumentRecord document = documentRepository.findById(docId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Unknown document"));
+        if (!DocumentPageRenderer.hasOriginalPdf(document) || pdfPages == null) {
+            return new PdfOutlineView(false, null, List.of());
+        }
+        try {
+            PdfPageService.Outline outline = pdfPages.outline(docId);
+            return new PdfOutlineView(true, outline.pageCount(), outline.entries());
+        } catch (PdfPageService.PdfPageNotFoundException e) {
+            return new PdfOutlineView(false, null, List.of());
+        }
+    }
+
     @GetMapping(value = "/api/documents/{docId}/source", produces = MediaType.APPLICATION_JSON_VALUE)
     public SourceView source(@PathVariable("docId") long docId,
             @RequestParam(name = "start", required = false) Integer start,
@@ -152,9 +177,13 @@ public class DocumentApiController {
     }
 
     private PdfInfo pdfInfo(long docId, DocumentRecord document) {
+        boolean available = DocumentPageRenderer.hasOriginalPdf(document);
+        Integer actual = available && pdfPages != null ? pdfPages.pageCount(docId) : null;
+        if (actual != null && actual > 0) {
+            return new PdfInfo(true, actual);
+        }
         Integer max = chunks == null ? null : chunks.maxPageByDocId(docId);
-        return new PdfInfo(DocumentPageRenderer.hasOriginalPdf(document),
-                max == null || max < 1 ? null : max);
+        return new PdfInfo(available, max == null || max < 1 ? null : max);
     }
 
     private List<DocumentAsset> assetsFor(long docId) {
@@ -203,6 +232,11 @@ public class DocumentApiController {
     }
 
     public record PdfInfo(boolean available, Integer pageCount) {
+    }
+
+    /** Outline of the original PDF; empty when the source has no bookmarks. */
+    public record PdfOutlineView(boolean available, Integer pageCount,
+            List<io.github.dkruempe.kb.ingest.parse.PdfOutlineParser.OutlineEntry> entries) {
     }
 
     public record SourceInfo(boolean available, Integer lineCount) {

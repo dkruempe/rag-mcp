@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
@@ -37,6 +38,7 @@ const GROUPS = [
 export function AdminShell({ children }: { children: ReactNode }) {
   const { session, logout } = useAuth();
   const navigate = useNavigate();
+  const [navOpen, setNavOpen] = useState(false);
 
   function signOut() {
     void logout().then(() => navigate("/admin/login", { replace: true }));
@@ -48,9 +50,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="main" className="page-main">
+      <main id="main" className="page-main" tabIndex={-1}>
         <div className="admin-shell">
-          <aside className="admin-sidebar" aria-label="Admin navigation">
+          <aside
+            className={`admin-sidebar${navOpen ? " is-open" : ""}`}
+            aria-label="Admin navigation"
+          >
+            <button
+              className="admin-nav-toggle"
+              type="button"
+              aria-expanded={navOpen}
+              aria-controls="admin-sidebar-body"
+              onClick={() => setNavOpen((value) => !value)}
+            >
+              {navOpen ? "Hide admin menu" : "Show admin menu"}
+            </button>
+            <div className="admin-sidebar-body" id="admin-sidebar-body">
             <div>
               <p className="eyebrow">Administration</p>
               <p className="admin-sidebar-title">Admin console</p>
@@ -85,6 +100,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <a className="button-link" href="/">
                 Back to knowledge base
               </a>
+            </div>
             </div>
           </aside>
           <div className="admin-content">{children}</div>

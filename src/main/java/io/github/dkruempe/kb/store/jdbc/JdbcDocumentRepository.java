@@ -276,6 +276,13 @@ public class JdbcDocumentRepository implements DocumentRepository {
     @Override
     public List<DocumentSummary> findSummaries(String sourceName, List<String> products,
             String lang, DocumentStatus status, int limit, int offset) {
+        return findSummaries(sourceName, products, lang, status, null, null, limit, offset);
+    }
+
+    @Override
+    public List<DocumentSummary> findSummaries(String sourceName, List<String> products,
+            String lang, DocumentStatus status, String titleQuery, String sort, int limit,
+            int offset) {
         StringBuilder sql = new StringBuilder("""
                 SELECT d.id, d.title, d.uri, d.product, d.product_ver, d.lang, d.status,
                        s.name AS source_name, COUNT(c.id) AS chunk_count
@@ -285,9 +292,9 @@ public class JdbcDocumentRepository implements DocumentRepository {
                 WHERE 1 = 1
                 """);
         Map<String, Object> params = new LinkedHashMap<>();
-        appendSummaryFilters(sql, params, sourceName, products, lang, status);
+        appendSummaryFilters(sql, params, sourceName, products, lang, status, titleQuery);
         sql.append(" GROUP BY d.id, d.title, d.uri, d.product, d.product_ver, d.lang, d.status, ")
-                .append("s.name ORDER BY d.title ASC, d.id ASC OFFSET ")
+                .append("s.name ORDER BY ").append(summaryOrder(sort)).append(" OFFSET ")
                 .append(Math.max(0, Math.min(5000, offset)))
                 .append(" ROWS FETCH NEXT ")
                 .append(Math.max(1, Math.min(50, limit)))
@@ -313,13 +320,19 @@ public class JdbcDocumentRepository implements DocumentRepository {
     @Override
     public long countSummaries(String sourceName, List<String> products, String lang,
             DocumentStatus status) {
+        return countSummaries(sourceName, products, lang, status, null);
+    }
+
+    @Override
+    public long countSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status, String titleQuery) {
         StringBuilder sql = new StringBuilder("""
                 SELECT COUNT(*) FROM document d
                 JOIN source s ON s.id = d.source_id
                 WHERE 1 = 1
                 """);
         Map<String, Object> params = new LinkedHashMap<>();
-        appendSummaryFilters(sql, params, sourceName, products, lang, status);
+        appendSummaryFilters(sql, params, sourceName, products, lang, status, titleQuery);
 
         var statement = jdbc.sql(sql.toString());
         for (Map.Entry<String, Object> param : params.entrySet()) {
@@ -329,13 +342,26 @@ public class JdbcDocumentRepository implements DocumentRepository {
         return count == null ? 0 : count;
     }
 
+    /** Whitelisted ORDER BY fragments; never interpolate caller text. */
+    private static String summaryOrder(String sort) {
+        if (sort == null) {
+            return "d.title ASC, d.id ASC";
+        }
+        return switch (sort.strip().toLowerCase(java.util.Locale.ROOT)) {
+            case "title_desc" -> "d.title DESC, d.id DESC";
+            case "chunks_desc" -> "chunk_count DESC, d.title ASC, d.id ASC";
+            default -> "d.title ASC, d.id ASC";
+        };
+    }
+
     /**
      * Shared WHERE fragments for {@link #findSummaries} and
      * {@link #countSummaries}. Product values are bound one by one so the SQL
      * stays portable between Derby and H2.
      */
     private static void appendSummaryFilters(StringBuilder sql, Map<String, Object> params,
-            String sourceName, List<String> products, String lang, DocumentStatus status) {
+            String sourceName, List<String> products, String lang, DocumentStatus status,
+            String titleQuery) {
         if (sourceName != null && !sourceName.isBlank()) {
             sql.append(" AND LOWER(s.name) = LOWER(:sourceName)");
             params.put("sourceName", sourceName.strip());
@@ -362,6 +388,11 @@ public class JdbcDocumentRepository implements DocumentRepository {
         if (status != null) {
             sql.append(" AND d.status = :status");
             params.put("status", status.name());
+        }
+        if (titleQuery != null && !titleQuery.isBlank()) {
+            sql.append(" AND (LOWER(d.title) LIKE :titleQuery")
+                    .append(" OR LOWER(d.uri) LIKE :titleQuery)");
+            params.put("titleQuery", "%" + titleQuery.strip().toLowerCase(java.util.Locale.ROOT) + "%");
         }
     }
 
