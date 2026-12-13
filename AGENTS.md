@@ -16,7 +16,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1855 tests
+mvn -B -ntp test                    # full suite; currently 1897 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -27,6 +27,10 @@ bash scripts/kb-verify-restore.sh <bundle>  # restore drill (temp home)
 scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation hints
 ```
 
+- `python3 ~/.config/opencode/skills/quality-gates/scripts/quality-check.py fast|standard|full` (or `/quality
+  fast|standard|full`) is the global quality entry point; it detects this repository. `fast` compiles and typechecks;
+  `standard` runs the Maven verify/PMD gate, docs checks, test-count gate, and frontend check; `full` adds eval
+  fixtures, ShellCheck/Actionlint when installed, and E2E when `RUN_E2E=1`.
 - Run from the repo root. Eval/config paths are filesystem-relative.
 - Real-PDF and ONNX tests are skipped when `data/ibm` or model files are absent; no test
   needs network.
@@ -58,7 +62,10 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
   tests need (`data/models`); the nightly workflow caches them.
 - `scripts/mcp-contract.sh` starts an isolated demo server and performs the real
   `initialize`/`tools/list` handshake. `scripts/mcp-probe.py` is the dependency-free
-  probe; `docs/MCP-TOOLS.md` is the directory/M8ven contract.
+  probe; `docs/MCP-TOOLS.md` is the directory/M8ven contract. The default surface is six
+  tools; `KB_ADMIN_INGEST_ENABLED` adds the ingest pair, `KB_ADMIN_EVAL_ENABLED` adds the
+  read-only `kb_eval_sets`/`kb_eval_questions`, and `KB_ADMIN_EVAL_WRITE_ENABLED` plus a
+  non-empty `KB_MCP_TOKEN` adds `kb_eval_question_add` (eleven with ingest).
 - `install/tests/run.sh` builds local releases, serves them through `file://`, and covers
   fresh/idempotent install, checksum refusal, old Java, unsupported OS, backup, update and
   uninstall. It needs `target/kb.jar` but no network and no root.
@@ -312,7 +319,12 @@ rerun `--kb.mode=rebuild-index` (embeddings resume from the cache), then
 - Eval reports carry a corpus fingerprint; `scripts/eval-gate.sh` refuses to compare
   different corpora (exit 2) unless `--allow-corpus-drift` is passed.
 - Eval sets exist identically in `src/main/resources/eval/` and
-  `src/test/resources/eval/`. Update both when changing gold questions.
+  `src/test/resources/eval/`. Update both when changing gold questions. The twelve
+  `questions-*-coverage.yaml` sets are additive coverage-only sets (20 questions, 10 tune /
+  10 validate) so every product is optimizer-eligible; `EvalSetCoverageTest` enforces
+  that, and `EvalQuestionResolvabilityAuditTest` (`-Dkb.audit.eval=true`, live `./data`)
+  checks target resolution. Existing benchmark sets and their published metrics are
+  unchanged.
 - CLI eval takes a filesystem path and defaults to
   `src/test/resources/eval/questions.yaml`; default mode is `keyword`, so pass
   `--kb.eval.mode=hybrid` for the documented metrics.

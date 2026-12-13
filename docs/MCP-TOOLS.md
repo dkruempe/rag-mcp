@@ -1,17 +1,19 @@
 ---
 status: active
-updated: 2026-12-07
+updated: 2026-12-13
 supersedes: []
 ---
 
 # MCP tool surface
 
-`kb` exposes a small, read-only MCP surface over Streamable HTTP. This page is the
+`kb` exposes a small MCP surface over Streamable HTTP; the default is read-only. This page is the
 human-readable contract used for MCP directories, M8ven/Tool Trust and the live
 contract test. The running server is the source of truth; this table must stay in
 sync with `KbToolCatalog`. `kb_search`, `kb_stats` and `kb_health` are read-only but
 not byte-idempotent (timings, cache state, `checked_at`), so their
-`idempotentHint` is `false`; the others return a stable payload.
+`idempotentHint` is `false`; the others return a stable payload. The default surface is
+six tools. Two opt-in admin groups can extend it: runtime ingest (two tools) and eval
+inspection/writes (three tools).
 
 ## Transport and endpoint
 
@@ -56,6 +58,63 @@ state-changing tools appear:
 `kb_ingest` is not part of the public/demo surface. Keep it disabled on any endpoint
 that is reachable from the internet.
 
+## Admin eval surface (opt-in)
+
+`kb.admin.enabled=true` and `kb.admin.eval-enabled=true` add two read-only eval tools:
+
+| Tool | Purpose | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
+|---|---|---:|---:|---:|---:|
+| `kb_eval_sets` | list eval YAML files and per-product tune/validate coverage | true | false | true | false |
+| `kb_eval_questions` | return one set's questions, targets and coverage | true | false | true | false |
+
+`kb.admin.eval-write-enabled=true` additionally requires a non-empty `KB_MCP_TOKEN` and
+adds one write tool:
+
+| Tool | Purpose | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
+|---|---|---:|---:|---:|---:|
+| `kb_eval_question_add` | append one validated gold question to a home eval set | false | false | false | false |
+
+Flags:
+
+| Property | Env variable | Default | Effect |
+|---|---|---|---|
+| `kb.admin.enabled` | `KB_ADMIN_ENABLED` | `false` | admin subsystem prerequisite |
+| `kb.admin.eval-enabled` | `KB_ADMIN_EVAL_ENABLED` | `false` | exposes `kb_eval_sets`/`kb_eval_questions` |
+| `kb.admin.eval-write-enabled` | `KB_ADMIN_EVAL_WRITE_ENABLED` | `false` | exposes `kb_eval_question_add` (also needs the token) |
+| `kb.mcp.token` | `KB_MCP_TOKEN` | empty | required for the write tool; never log it |
+
+Resulting surfaces: six tools by default, eight with ingest, eight with eval reads, nine
+with eval reads plus writes, and eleven with both ingest and eval writes. The default
+contract remains six tools.
+
+Agent workflow:
+
+1. `kb_eval_sets` — find a set and its product coverage (tune/validate, `eligible`,
+   `exploratory`, `reason`).
+2. `kb_list_documents` / `kb_get_document` — confirm the source and the exact
+   `external_id` or title before adding a question.
+3. `kb_eval_questions` — inspect existing questions and their targets; pass `product` to
+   filter (`db2` covers both platforms).
+4. `kb_eval_question_add` — append one question to `KB_HOME/eval/<file>`. The target must
+   resolve to exactly one active document, the id must be unused, and every add is
+   audited. `product` is stored as given and is not cross-checked against the target
+   document's product; pass the document's own product (confirm it with `kb_get_document`)
+   so the question stays retrievable under that filter.
+
+Bundled classpath sets are always read-only, even when a home copy exists; create a new
+set name for additions. For reads, a home file shadows a dev file, which shadows the
+bundled classpath file. `dev` means `src/test/resources/eval` relative to the process
+working directory; a packaged jar/install only sees Home and bundled sets. There is no
+delete or repair tool: removing or rewriting
+questions stays an admin/filesystem operation. The twelve bundled
+`questions-*-coverage.yaml` sets (20 questions each, 10 tune / 10 validate) close the
+products that had no eligible split; every product now has an optimizer-eligible set. They
+are coverage-only and do not replace the measured benchmark sets.
+
+`mcp-tools.json` marks these tools with `"surface": "admin-eval"`. `scripts/mcp-contract.sh`
+still verifies the default six-tool surface; the admin-eval tools are covered by
+`AdminEvalToolsTest` and the manifest filter test.
+
 The HTTP transport is stateless: `initialize` and `tools/list` can be separate POSTs
 without an `Mcp-Session-Id`. Directory scanners commonly work this way. The stdio
 transport keeps one in-memory session per process.
@@ -85,10 +144,10 @@ scripts/mcp-probe.py --url http://127.0.0.1:8080/mcp \
   --token "$(rag-mcp config token)" --output target/mcp-tools.json
 ```
 
-`mcp-tools.json` in the repository root is a machine-readable mirror of all eight
-tools (default and admin) with all four hints as explicit booleans. It exists for
-scanners that cannot resolve the Java SDK builders; `scripts/mcp-contract.sh` fails
-when the default surface and the manifest disagree. It is not part of the MCP
+`mcp-tools.json` in the repository root is a machine-readable mirror of all eleven
+tools (default, admin ingest and admin eval) with all four hints as explicit booleans. It
+exists for scanners that cannot resolve the Java SDK builders; `scripts/mcp-contract.sh`
+fails when the default surface and the manifest disagree. It is not part of the MCP
 protocol and is never served by the running process.
 
 ## M8ven / directory checklist

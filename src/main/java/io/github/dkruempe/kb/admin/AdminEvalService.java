@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /** Eval set allowlist and recent report summaries for the admin UI. */
 @Service
@@ -58,10 +59,11 @@ public class AdminEvalService {
             long p95Ms) {
     }
 
-    private static final String BUNDLED_PATTERN = "classpath*:eval/*.yaml";
+    private static final String BUNDLED_PATTERN = "classpath*:eval/*.y*ml";
     private static final List<String> FALLBACK_BUNDLED = List.of("questions.yaml",
             "questions-ibm.yaml", "questions-ibm-chunking.yaml",
             "questions-spring-batch.yaml", "questions-home-assistant.yaml");
+    private static final Pattern SAFE_SET_NAME = Pattern.compile("[A-Za-z0-9._-]+\\.ya?ml");
 
     private final AdminJobService jobs;
     private final DocumentRepository documents;
@@ -101,7 +103,8 @@ public class AdminEvalService {
             List<String> names = new ArrayList<>();
             for (Resource resource : resources) {
                 String name = resource.getFilename();
-                if (name != null && name.endsWith(".yaml") && !names.contains(name)) {
+                if (name != null && (name.endsWith(".yaml") || name.endsWith(".yml"))
+                        && !names.contains(name)) {
                     names.add(name);
                 }
             }
@@ -199,6 +202,30 @@ public class AdminEvalService {
         throw new IllegalArgumentException("Unknown eval set: " + name);
     }
 
+    /**
+     * Validated read access to one eval set (Home, then Dev, then Bundled).
+     *
+     * <p>The name is rejected before it reaches any path or classpath lookup so
+     * that a caller-supplied value can never traverse out of the eval
+     * directories. Bundled sets are resolved in place and never copied to
+     * {@code KB_HOME}; the admin MCP read tools rely on that.
+     *
+     * @throws IllegalArgumentException when the name is not a plain
+     *     {@code *.yaml}/{@code *.yml} file name
+     * @throws IOException when a matching file cannot be read
+     */
+    public EvalQuestionSet questions(String name) throws IOException {
+        if (name == null || !SAFE_SET_NAME.matcher(name.strip()).matches()) {
+            throw new IllegalArgumentException(
+                    "Eval set name must match [A-Za-z0-9._-]+.yaml");
+        }
+        String safe = name.strip();
+        if (safe.contains("/") || safe.contains("\\") || safe.contains("..")) {
+            throw new IllegalArgumentException("Invalid eval set name: " + name);
+        }
+        return loadQuestions(safe);
+    }
+
     public List<EvalRun> runs() throws IOException {
         if (!Files.isDirectory(homeEval)) {
             return List.of();
@@ -287,7 +314,8 @@ public class AdminEvalService {
         try (var stream = Files.list(directory)) {
             for (Path path : stream.toList()) {
                 String name = path.getFileName().toString();
-                if (Files.isRegularFile(path) && name.endsWith(".yaml")
+                if (Files.isRegularFile(path)
+                        && (name.endsWith(".yaml") || name.endsWith(".yml"))
                         && result.stream().noneMatch(item -> item.name().equals(name))) {
                     result.add(new EvalFile(name, isRunnable(path)));
                 }

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-12
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -463,6 +463,9 @@ configuration. In stdio mode stdout remains JSON-RPC only.
 | `kb_health` | READY/DEGRADED/DOWN with reasons and next step, incl. embedding consistency |
 | `kb_ingest` | admin ingestion in `serve` mode, only with `kb.admin.enabled=true` and `kb.admin.ingest-enabled=true` |
 | `kb_ingest_status` | admin, read-only: status/timings/counters of an ingestion run |
+| `kb_eval_sets` | admin, read-only: eval files plus per-product tune/validate coverage |
+| `kb_eval_questions` | admin, read-only: questions, targets and coverage of one eval set |
+| `kb_eval_question_add` | admin write: append one validated question to a home eval set |
 
 Every hit contains a citation `[doc_id:Lx-Ly]`, the chunk ID (`id`) and for PDFs
 `pages` (`from`/`to` or `null`). Lookup queries with an active table branch additionally
@@ -625,6 +628,8 @@ The most important values:
 | `kb.mcp.allow-unauthenticated` | `false` | explicit opt-out from the non-loopback startup guard |
 | `kb.admin.enabled` | `false` | enables `/admin` and the admin jobs; the MCP ingest tools need `kb.admin.ingest-enabled` as well |
 | `kb.admin.ingest-enabled` | `false` | `KB_ADMIN_INGEST_ENABLED`; exposes `kb_ingest`/`kb_ingest_status` over MCP, effective only together with `kb.admin.enabled` |
+| `kb.admin.eval-enabled` | `false` | `KB_ADMIN_EVAL_ENABLED`; exposes the read-only `kb_eval_sets`/`kb_eval_questions`, effective only together with `kb.admin.enabled` |
+| `kb.admin.eval-write-enabled` | `false` | `KB_ADMIN_EVAL_WRITE_ENABLED`; exposes `kb_eval_question_add`, additionally needs a non-empty `KB_MCP_TOKEN` |
 | `kb.admin.user` | `admin` | admin login |
 | `kb.admin.password` / `password-hash` | empty | password or BCrypt hash; required when admin is enabled |
 | `KB_SESSION_TIMEOUT` | `60m` | admin session timeout |
@@ -759,6 +764,46 @@ the same tune/validate split as the run:
 When a product has no negative probes or no positive rows, the answerability gate is shown
 as an advisory in the candidate note (`not measured (0 probes)` /
 `not measured (0 positive rows)`); a missing or unreadable probe file still fails the run.
+
+### Eval sets for agents and the optimizer
+
+Twelve additive coverage sets close the optimizer gaps for the products that had no eligible split:
+
+`questions-{clean-code,db2-zos,docker,gradle,hlasm,home-assistant,junit,kubernetes,maven,postgresql,spring-batch,typescript}-coverage.yaml`
+
+Each has 20 questions (exactly 10 tune / 10 validate) and is present in both
+`src/main/resources/eval/` and `src/test/resources/eval/`. Every product now has at least
+one optimizer-eligible set (`>=10` tune and `>=10` validate): the twelve new sets cover the
+products that had none, while `cics`, `cobol`, `db2-luw`, `spring-boot` and `zos` continue
+to be covered by the older benchmark sets (`db2` is an alias for the two db2 products).
+Under the default `quality.exploratoryBelow=20` they are
+`EXPLORATORY` but eligible.
+Existing benchmark sets and their published metrics are unchanged. The single-document
+products (`clean-code`, `db2-zos`) are coverage-only/degenerate: they make the product
+optimizable, not a quality benchmark.
+
+Agents reach these sets through three opt-in MCP tools:
+
+- `kb_eval_sets` (read) lists files and per-product coverage.
+- `kb_eval_questions` (read) returns one set's questions and targets.
+- `kb_eval_question_add` (write) appends one validated question to `KB_HOME/eval`.
+
+Enable reads with `KB_ADMIN_ENABLED=true` and `KB_ADMIN_EVAL_ENABLED=true`; the write tool
+additionally needs `KB_ADMIN_EVAL_WRITE_ENABLED=true` and a non-empty `KB_MCP_TOKEN`.
+Bundled classpath sets are read-only; a home file with the same name shadows dev/bundled
+for reads, and writes always go to the home set. `dev` means `src/test/resources/eval`
+relative to the process working directory; a packaged jar/install only sees Home and
+bundled sets. There is no delete or repair tool.
+
+Checks:
+
+```bash
+mvn -B -ntp -Dtest=EvalSetCoverageTest test
+mvn -B -ntp -Dtest=EvalQuestionResolvabilityAuditTest -Dkb.audit.eval=true test
+```
+
+The audit is opt-in, reads the live `./data` Derby store and must run with `serve`
+stopped so the Derby file lock is released (AUTO_SERVER uses its own port).
 
 Full reference: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md).
 

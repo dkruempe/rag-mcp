@@ -96,6 +96,7 @@ public class KbToolCatalog {
     private final DocumentRepository documents;
     private final RuntimeStatusService runtimeStatus;
     private final Optional<AdminIngestService> adminIngest;
+    private final Optional<AdminEvalTools> adminEval;
     private final KbProperties properties;
     private final KbMetrics metrics;
     private final KbReadCache readCache;
@@ -103,7 +104,8 @@ public class KbToolCatalog {
     public KbToolCatalog(SearchService searchService, DocumentService documentService,
             StatsService statsService, SourceRepository sources, DocumentRepository documents,
             RuntimeStatusService runtimeStatus, Optional<AdminIngestService> adminIngest,
-            KbProperties properties, KbMetrics metrics, KbReadCache readCache) {
+            Optional<AdminEvalTools> adminEval, KbProperties properties, KbMetrics metrics,
+            KbReadCache readCache) {
         this.searchService = searchService;
         this.documentService = documentService;
         this.statsService = statsService;
@@ -111,16 +113,18 @@ public class KbToolCatalog {
         this.documents = documents;
         this.runtimeStatus = runtimeStatus;
         this.adminIngest = adminIngest;
+        this.adminEval = adminEval;
         this.properties = properties;
         this.metrics = metrics;
         this.readCache = readCache;
     }
 
     /**
-     * The ingest pair is the only state-changing part of this surface. It needs
-     * both switches: {@code kb.admin.enabled} for the admin subsystem and
-     * {@code kb.admin.ingest-enabled} for remote ingestion. Read-only tools are
-     * independent of both.
+     * The ingest pair is gated by both switches: {@code kb.admin.enabled} for
+     * the admin subsystem and {@code kb.admin.ingest-enabled} for remote
+     * ingestion. Read-only tools are independent of both. The admin-eval
+     * surface is appended separately; {@link AdminEvalTools} gates its own
+     * read and write flags.
      */
     private boolean ingestToolsEnabled() {
         return properties.getAdmin().isEnabled() && properties.getAdmin().isIngestEnabled();
@@ -138,6 +142,10 @@ public class KbToolCatalog {
                     .map(this::ingestStatusTool)
                     .ifPresent(tools::add);
         }
+        // AdminEvalTools gates its own read/write surface; admin-eval tools are
+        // appended regardless and return an empty list when their flags are off.
+        adminEval.map(AdminEvalTools::toolSpecifications).orElse(List.of())
+                .forEach(tools::add);
         return tools.stream().map(this::timed).toList();
     }
 
@@ -1411,7 +1419,7 @@ public class KbToolCatalog {
         return String.format(java.util.Locale.ROOT, "%.3f", factor);
     }
 
-    static double dedupFactor(long coveredChunks, long embeddedVectors) {
+    private static double dedupFactor(long coveredChunks, long embeddedVectors) {
         if (embeddedVectors <= 0) {
             return coveredChunks <= 0 ? 1.0 : (double) coveredChunks;
         }
@@ -1646,7 +1654,7 @@ public class KbToolCatalog {
      * the returned page mixes them, say so rather than letting the caller read
      * the z/OS catalogue and the LUW manual as one answer.
      */
-    static boolean platformAmbiguous(SearchRequest request, SearchResult result) {
+    private static boolean platformAmbiguous(SearchRequest request, SearchResult result) {
         if (!ProductScope.isDb2Alias(request.product()) || result.hits().isEmpty()) {
             return false;
         }
@@ -1999,7 +2007,7 @@ public class KbToolCatalog {
      * Parses {@code L10889-L10896} / {@code 10889-10896} into a line range.
      * Returns null when absent, {@link #INVALID_LINES} when malformed or empty.
      */
-    static Integer[] parseLines(String value) {
+    private static Integer[] parseLines(String value) {
         if (value == null || value.isBlank()) {
             return null; // NOPMD - absent is not the same as malformed (INVALID_LINES)
         }
@@ -2021,7 +2029,7 @@ public class KbToolCatalog {
         return new Integer[] {start, end};
     }
 
-    private static McpSchema.CallToolResult success(String text, Map<String, Object> structured) {
+    static McpSchema.CallToolResult success(String text, Map<String, Object> structured) {
         return McpSchema.CallToolResult.builder()
                 .textContent(List.of(text))
                 .structuredContent(structured)
@@ -2039,7 +2047,7 @@ public class KbToolCatalog {
                 + "'. The corpus is English-only; use lang=en or omit the filter.");
     }
 
-    private static McpSchema.CallToolResult error(String message) {
+    static McpSchema.CallToolResult error(String message) {
         return error(INVALID_ARGUMENT, message);
     }
 
@@ -2047,7 +2055,7 @@ public class KbToolCatalog {
      * Structured tool error: the human message stays the text content, the code
      * lets clients branch without parsing it.
      */
-    private static McpSchema.CallToolResult error(String code, String message) {
+    static McpSchema.CallToolResult error(String code, String message) {
         Map<String, Object> structured = new LinkedHashMap<>();
         structured.put("code", code);
         structured.put("message", message);
@@ -2063,7 +2071,7 @@ public class KbToolCatalog {
      * content carries a stable {@code error} code plus the detail a client needs
      * to retry (for example the valid section range).
      */
-    private static McpSchema.CallToolResult error(String code, String message,
+    static McpSchema.CallToolResult error(String code, String message,
             Map<String, Object> details) {
         Map<String, Object> structured = new LinkedHashMap<>();
         structured.put("error", code);
@@ -2076,11 +2084,11 @@ public class KbToolCatalog {
                 .build();
     }
 
-    private static Map<String, Object> arguments(McpSchema.CallToolRequest request) {
+    static Map<String, Object> arguments(McpSchema.CallToolRequest request) {
         return request.arguments() == null ? Map.of() : request.arguments();
     }
 
-    private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
+    static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("properties", properties);
@@ -2089,14 +2097,14 @@ public class KbToolCatalog {
         return schema;
     }
 
-    private static Map<String, Object> property(String type, String description) {
+    static Map<String, Object> property(String type, String description) {
         Map<String, Object> property = new LinkedHashMap<>();
         property.put("type", type);
         property.put("description", description);
         return property;
     }
 
-    private static Map<String, Object> property(String type, String description, int min, int max, int defaultValue) {
+    static Map<String, Object> property(String type, String description, int min, int max, int defaultValue) {
         Map<String, Object> property = property(type, description);
         property.put("minimum", min);
         property.put("maximum", max);
@@ -2129,7 +2137,7 @@ public class KbToolCatalog {
         }
     }
 
-    private static String stringArg(Map<String, Object> args, String key) {
+    static String stringArg(Map<String, Object> args, String key) {
         Object value = args.get(key);
         return value == null ? null : value.toString();
     }

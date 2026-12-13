@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: typescript-coverage-01
+    question: "What does TypeScript for Functional Programmers cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for Functional Programmers.md"
+  - id: typescript-coverage-02
+    question: "What does TypeScript for JavaScript Programmers cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for JS Programmers.md"
+  - id: typescript-coverage-03
+    question: "What does TypeScript for Java/C# Programmers cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for OOPers.md"
+  - id: typescript-coverage-04
+    question: "What does TypeScript for the New Programmer cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for the New Programmer.md"
+  - id: typescript-coverage-05
+    question: "What does The Basics cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Basics.md"
+  - id: typescript-coverage-06
+    question: "What does Classes cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Classes.md"
+  - id: typescript-coverage-07
+    question: "What does Everyday Types cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Everyday Types.md"
+  - id: typescript-coverage-08
+    question: "What does Modules cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Modules.md"
+  - id: typescript-coverage-09
+    question: "What does More on Functions cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/More on Functions.md"
+  - id: typescript-coverage-10
+    question: "What does Narrowing cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Narrowing.md"
+  - id: typescript-coverage-11
+    question: "What does Object Types cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Object Types.md"
+  - id: typescript-coverage-12
+    question: "What does The TypeScript Handbook cover?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/The Handbook.md"
+  - id: typescript-coverage-13
+    question: "How does TypeScript for Functional Programmers work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for Functional Programmers.md"
+  - id: typescript-coverage-14
+    question: "How does TypeScript for JavaScript Programmers work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for JS Programmers.md"
+  - id: typescript-coverage-15
+    question: "How does TypeScript for Java/C# Programmers work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for OOPers.md"
+  - id: typescript-coverage-16
+    question: "How does TypeScript for the New Programmer work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/get-started/TS for the New Programmer.md"
+  - id: typescript-coverage-17
+    question: "How does The Basics work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Basics.md"
+  - id: typescript-coverage-18
+    question: "How does Classes work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Classes.md"
+  - id: typescript-coverage-20
+    question: "How does Everyday Types work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Everyday Types.md"
+  - id: typescript-coverage-21
+    question: "How does Modules work?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Modules.md"

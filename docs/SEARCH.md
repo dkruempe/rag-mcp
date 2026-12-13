@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -561,6 +561,13 @@ confirmed: all 14 `external_id`s were checked on 2026-11-09 against
 `home-assistant/home-assistant.io` checkout (branch `current`), 14/14 are
 present. The admin whitelist (`AdminEvalService`) lists `questions-home-assistant.yaml`
 as a bundled eval set.
+
+The twelve `questions-*-coverage.yaml` sets (`clean-code`, `db2-zos`, `docker`, `gradle`,
+`hlasm`, `home-assistant`, `junit`, `kubernetes`, `maven`, `postgresql`, `spring-batch`,
+`typescript`) are **coverage-only, not re-measured**: 20 questions each, exactly 10 tune /
+10 validate, so every product (including the `db2` alias) is optimizer-eligible. They do
+not replace the benchmark sets above and do not change any recall/MRR value in this
+document.
 
 **First HA baseline** (2026-11-10, hybrid, top 10, branch `current`, commit
 `f7e0841f1ce2c7139a29abc4bf681d5a9bddd04e`, corpus 25 462 chunks / 3 608 documents):

@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: spring-batch-coverage-01
+    question: "What does List of ItemReaders and ItemWriters cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/appendix.adoc"
+  - id: spring-batch-coverage-02
+    question: "What does Common Batch Patterns cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/common-patterns.adoc"
+  - id: spring-batch-coverage-03
+    question: "What does The Domain Language of Batch cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/domain.adoc"
+  - id: spring-batch-coverage-04
+    question: "What does Frequently Asked Questions cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/faq.adoc"
+  - id: spring-batch-coverage-05
+    question: "What does Glossary cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/glossary.adoc"
+  - id: spring-batch-coverage-06
+    question: "What does Overview cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/index.adoc"
+  - id: spring-batch-coverage-07
+    question: "What does Configuring and Running a Job cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job.adoc"
+  - id: spring-batch-coverage-08
+    question: "What does Advanced Metadata Usage cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job/advanced-meta-data.adoc"
+  - id: spring-batch-coverage-09
+    question: "What does Batch infrastructure Configuration cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job/configuring-infrastructure.adoc"
+  - id: spring-batch-coverage-10
+    question: "What does Configuring a Job cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job/configuring-job.adoc"
+  - id: spring-batch-coverage-11
+    question: "What does Configuring a JobOperator cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job/configuring-operator.adoc"
+  - id: spring-batch-coverage-12
+    question: "What does Configuring a JobRepository cover?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job/configuring-repository.adoc"
+  - id: spring-batch-coverage-13
+    question: "How does List of ItemReaders and ItemWriters work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/appendix.adoc"
+  - id: spring-batch-coverage-14
+    question: "How does Common Batch Patterns work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/common-patterns.adoc"
+  - id: spring-batch-coverage-15
+    question: "How does The Domain Language of Batch work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/domain.adoc"
+  - id: spring-batch-coverage-16
+    question: "How does Frequently Asked Questions work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/faq.adoc"
+  - id: spring-batch-coverage-17
+    question: "How does Glossary work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/glossary.adoc"
+  - id: spring-batch-coverage-21
+    question: "How does Overview work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/index.adoc"
+  - id: spring-batch-coverage-24
+    question: "How does Configuring and Running a Job work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job.adoc"
+  - id: spring-batch-coverage-25
+    question: "How does Advanced Metadata Usage work?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "spring-batch-docs/modules/ROOT/pages/job/advanced-meta-data.adoc"

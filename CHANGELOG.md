@@ -29,9 +29,16 @@ All notable changes to this project are documented here. The format follows
   derived nDCG/error/citation/term rates and PDF extraction metrics in the report view.
 - Ingest wizard steps for source test, chunk preview and ingest start; source lists show
   the document count per source.
-- `mcp-tools.json` at the repository root mirrors all eight MCP tools with all four
+- `mcp-tools.json` at the repository root mirrors all eleven MCP tools with all four
   hints as explicit booleans. Scanners with a limited Java reader (M8ven) can read it
   without running the SDK builders; `scripts/mcp-contract.sh` fails on drift.
+- Opt-in MCP eval surface: `kb_eval_sets` and `kb_eval_questions` (read-only) plus
+  `kb_eval_question_add` (write), gated by `kb.admin.enabled` + `kb.admin.eval-enabled`
+  (reads) and `kb.admin.eval-write-enabled` + a non-empty `KB_MCP_TOKEN` (write). The
+  default surface stays six tools; admin ingest and eval can raise it to eleven. Twelve
+  additive `questions-*-coverage.yaml` sets (20 questions, 10 tune / 10 validate) make
+  every product optimizer-eligible, including the `db2` alias; existing benchmark sets and
+  their published metrics are unchanged.
 - Optional OAuth 2.1 authorization server for MCP directory clients
   (`KB_MCP_OAUTH_ENABLED=true`): discovery metadata, authorization-code flow with PKCE
   `S256`, refresh-token rotation, dynamic client registration and a throttled operator

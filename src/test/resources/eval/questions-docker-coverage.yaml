@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: docker-coverage-01
+    question: "What does Build dependent images | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/dependent-images/"
+  - id: docker-coverage-02
+    question: "What does Configure pre-defined environment variables in Docker Compose | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/environment-variables/envvars/"
+  - id: docker-coverage-03
+    question: "What does Use Compose Watch | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/file-watch/"
+  - id: docker-coverage-04
+    question: "What does Using lifecycle hooks with Compose | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/lifecycle/"
+  - id: docker-coverage-05
+    question: "What does Extend your Compose file | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/multiple-compose-files/extends/"
+  - id: docker-coverage-06
+    question: "What does Include | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/multiple-compose-files/include/"
+  - id: docker-coverage-07
+    question: "What does Package and deploy Docker Compose applications as OCI artifacts | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/oci-artifact/"
+  - id: docker-coverage-08
+    question: "What does Using profiles with Compose | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/profiles/"
+  - id: docker-coverage-09
+    question: "What does Use provider services | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/provider-services/"
+  - id: docker-coverage-10
+    question: "What does Trust model for Compose files | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/trust-model/"
+  - id: docker-coverage-11
+    question: "What does Install Docker Engine on AlmaLinux | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/engine/install/almalinux/"
+  - id: docker-coverage-12
+    question: "What does Install Docker Engine on Oracle Linux | Docker Docs cover?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/engine/install/oraclelinux/"
+  - id: docker-coverage-13
+    question: "How does Build dependent images | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/dependent-images/"
+  - id: docker-coverage-14
+    question: "How does Configure pre-defined environment variables in Docker Compose | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/environment-variables/envvars/"
+  - id: docker-coverage-15
+    question: "How does Use Compose Watch | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/file-watch/"
+  - id: docker-coverage-16
+    question: "How does Using lifecycle hooks with Compose | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/lifecycle/"
+  - id: docker-coverage-20
+    question: "How does Extend your Compose file | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/multiple-compose-files/extends/"
+  - id: docker-coverage-23
+    question: "How does Include | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/multiple-compose-files/include/"
+  - id: docker-coverage-25
+    question: "How does Package and deploy Docker Compose applications as OCI artifacts | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/oci-artifact/"
+  - id: docker-coverage-26
+    question: "How does Using profiles with Compose | Docker Docs work?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "/compose/how-tos/profiles/"

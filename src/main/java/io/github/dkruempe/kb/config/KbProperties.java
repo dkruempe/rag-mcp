@@ -1666,6 +1666,18 @@ public class KbProperties {
          * admin web UI only needs {@link #enabled}.
          */
         private boolean ingestEnabled;
+        /**
+         * Third, narrower switch for the read-only MCP eval tools.
+         * {@code kb_eval_sets} and {@code kb_eval_questions} need both this
+         * flag and {@link #enabled}.
+         */
+        private boolean evalEnabled;
+        /**
+         * Fourth switch for the write MCP eval tool. {@code kb_eval_question_add}
+         * needs {@link #enabled}, {@link #evalEnabled}, this flag and a
+         * non-blank {@code kb.mcp.token}.
+         */
+        private boolean evalWriteEnabled;
         private String user = "admin";
         private String password;
         private String passwordHash;
@@ -1686,6 +1698,22 @@ public class KbProperties {
 
         public void setIngestEnabled(boolean ingestEnabled) {
             this.ingestEnabled = ingestEnabled;
+        }
+
+        public boolean isEvalEnabled() {
+            return evalEnabled;
+        }
+
+        public void setEvalEnabled(boolean evalEnabled) {
+            this.evalEnabled = evalEnabled;
+        }
+
+        public boolean isEvalWriteEnabled() {
+            return evalWriteEnabled;
+        }
+
+        public void setEvalWriteEnabled(boolean evalWriteEnabled) {
+            this.evalWriteEnabled = evalWriteEnabled;
         }
 
         public String getUser() {

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-09
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -106,8 +106,9 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
   without automatic Derby→H2 migration.
 - Search: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, heading-vector rerank,
   product anchors; cross-encoder active by default only for `spring-batch`; off for IBM.
-- MCP: six read-only tools plus guarded `kb_ingest`/`kb_ingest_status`; runtime ingestion
-  in the `serve` JVM, disabled by default.
+- MCP: six read-only tools plus guarded `kb_ingest`/`kb_ingest_status` and opt-in
+  `kb_eval_sets`/`kb_eval_questions`/`kb_eval_question_add`; runtime ingestion and eval
+  writes are disabled by default.
 - UI: website with dashboard as landing page, status, search and document reader;
   shared responsive shell with local CSS/JS, light/dark theme and mobile navigation.
   A React/TypeScript application serves all UI routes; the production jar includes it with

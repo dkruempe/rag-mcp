@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-09
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -80,6 +80,8 @@ constant-time and the token is never logged.
 | `KB_ADMIN_PASSWORD_HASH` | empty | BCrypt hash; preferred |
 | `KB_ADMIN_PASSWORD` | empty | Plaintext password; encoded at startup, reported by `doctor` |
 | `KB_ADMIN_INGEST_ENABLED` | `false` | Exposes `kb_ingest` in the serving JVM |
+| `KB_ADMIN_EVAL_ENABLED` | `false` | Exposes read-only `kb_eval_sets`/`kb_eval_questions` |
+| `KB_ADMIN_EVAL_WRITE_ENABLED` | `false` | Exposes `kb_eval_question_add`; also needs `KB_MCP_TOKEN` |
 | `KB_SESSION_TIMEOUT` | `60m` | Admin session lifetime |
 
 Enabling admin without a credential is a startup error. CSRF stays enabled; the admin

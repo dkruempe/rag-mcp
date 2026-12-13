@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: kubernetes-coverage-01
+    question: "What does PodGroup Scheduling cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/podgroup-scheduling/"
+  - id: kubernetes-coverage-02
+    question: "What does Resource Bin Packing cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/resource-bin-packing/"
+  - id: kubernetes-coverage-03
+    question: "What does Running multiple schedulers cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/running-multiple-schedulers/"
+  - id: kubernetes-coverage-04
+    question: "What does Scheduler Performance Tuning cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/scheduler-perf-tuning/"
+  - id: kubernetes-coverage-05
+    question: "What does Scheduling Framework cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/scheduling-framework/"
+  - id: kubernetes-coverage-06
+    question: "What does Taints and Tolerations cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/taint-and-toleration/"
+  - id: kubernetes-coverage-07
+    question: "What does Topology-Aware Workload Scheduling cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/topology-aware-scheduling/"
+  - id: kubernetes-coverage-08
+    question: "What does Pod Topology Spread Constraints cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+  - id: kubernetes-coverage-09
+    question: "What does Workload-Aware Preemption cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/workload-aware-preemption/"
+  - id: kubernetes-coverage-10
+    question: "What does Security cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/security/"
+  - id: kubernetes-coverage-11
+    question: "What does Kubernetes API Server Bypass Risks cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/security/api-server-bypass-risks/"
+  - id: kubernetes-coverage-12
+    question: "What does Application Security Checklist cover?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/security/application-security-checklist/"
+  - id: kubernetes-coverage-13
+    question: "How does PodGroup Scheduling work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/podgroup-scheduling/"
+  - id: kubernetes-coverage-14
+    question: "How does Resource Bin Packing work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/resource-bin-packing/"
+  - id: kubernetes-coverage-15
+    question: "How does Running multiple schedulers work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/running-multiple-schedulers/"
+  - id: kubernetes-coverage-17
+    question: "How does Scheduler Performance Tuning work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/scheduler-perf-tuning/"
+  - id: kubernetes-coverage-18
+    question: "How does Scheduling Framework work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/scheduling-framework/"
+  - id: kubernetes-coverage-19
+    question: "How does Taints and Tolerations work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/taint-and-toleration/"
+  - id: kubernetes-coverage-21
+    question: "How does Topology-Aware Workload Scheduling work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/topology-aware-scheduling/"
+  - id: kubernetes-coverage-22
+    question: "How does Pod Topology Spread Constraints work?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "/docs/concepts/scheduling-eviction/topology-spread-constraints/"

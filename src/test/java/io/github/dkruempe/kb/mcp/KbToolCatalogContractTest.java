@@ -128,7 +128,8 @@ class KbToolCatalogContractTest {
                 3L, List.of("5.6")));
 
         catalog = new KbToolCatalog(searchService, documentService, statsService,
-                sourceRepository, documentRepository, runtimeStatus, Optional.empty(), properties,
+                sourceRepository, documentRepository, runtimeStatus, Optional.empty(),
+                Optional.empty(), properties,
                 new KbMetrics(new SimpleMeterRegistry()),
                 new KbReadCache(statsService, runtimeStatus, mock(IndexStateRepository.class),
                         documentRepository, properties));
@@ -1434,7 +1435,7 @@ class KbToolCatalogContractTest {
                 12, 2, 1, 4, 3));
         KbToolCatalog adminCatalog = new KbToolCatalog(searchService, documentService,
                 statsService, sourceRepository, documentRepository,
-                mock(RuntimeStatusService.class), Optional.of(admin), properties,
+                mock(RuntimeStatusService.class), Optional.of(admin), Optional.empty(), properties,
                 new KbMetrics(new SimpleMeterRegistry()),
                 new KbReadCache(statsService, mock(RuntimeStatusService.class),
                         mock(IndexStateRepository.class), documentRepository, properties));

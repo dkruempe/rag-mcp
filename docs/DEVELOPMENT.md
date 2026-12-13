@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-09
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -244,6 +244,24 @@ migration, newer-version refusal), `H2BootstrapTest`, `JdbcChunkRepositoryTest`,
 9. **Full rescan.** Parser/chunker changes change chunk text and hashes: existing
    sources need `--kb.full-rescan=true`; `rebuild-index` does not re-parse.
 
+Eval authoring through MCP: with `KB_ADMIN_EVAL_ENABLED=true` (and
+`KB_ADMIN_EVAL_WRITE_ENABLED=true` plus `KB_MCP_TOKEN` for writes), an agent can list sets
+and coverage with `kb_eval_sets`, inspect targets with `kb_eval_questions`, and append one
+validated question with `kb_eval_question_add`. The write path accepts only a safe
+`*.yaml` name under `KB_HOME/eval`, rejects bundled classpath names, requires a known
+source, an unused id and exactly one active document, and preserves existing comments. The
+twelve `questions-*-coverage.yaml` sets are the additive 10/10 coverage baseline;
+`EvalSetCoverageTest` enforces that every product stays optimizer-eligible, and the opt-in
+`EvalQuestionResolvabilityAuditTest` checks live target resolution:
+
+```bash
+mvn -B -ntp -Dtest=EvalSetCoverageTest test
+mvn -B -ntp -Dtest=EvalQuestionResolvabilityAuditTest -Dkb.audit.eval=true test
+```
+
+The audit reads `./data`, so stop `serve` first so the Derby file lock is released
+(AUTO_SERVER uses its own port).
+
 Shared HTTP helpers (body limit, `Retry-After`, origin comparison, URL redaction) belong
 in `ingest/connector/HttpSupport` rather than in the individual connector. Public output
 shows URLs only through `UrlRedaction.safe` (dashboard, `kb_list_sources`/`kb_stats`); in
@@ -413,7 +431,7 @@ run `rebuild-index`.
 | Index | `LuceneSearchIndexTest`, heading rerank, fallbacks, page fields in the hit |
 | Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, digest |
 | MCP | tool handler, contract tests (`pages` present/`null`), citation resolution |
-| Eval | loader, metrics, hit matcher, live eval; `questions-ibm-chunking.yaml` covers the categories table/code/error/multi-page/syntax/heading |
+| Eval | loader, metrics, hit matcher, live eval; `questions-ibm-chunking.yaml` covers the categories table/code/error/multi-page/syntax/heading; `EvalSetCoverageTest` keeps every product optimizer-eligible through the 12 coverage sets; opt-in `EvalQuestionResolvabilityAuditTest` (`-Dkb.audit.eval=true`) checks live target resolution |
 | UI | MockMvc for dashboard/status/search/document, source viewer (`DocumentSourceControllerTest`), assets (`DocumentAssetControllerTest`), shared shell (`PageChrome`), static assets, routes, escaping |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest` |
 | Backup | `BackupBundleTest`: manifest/checksum/tamper detection, restore replaces DB+raw, pre-restore copy, verify does not touch the home |

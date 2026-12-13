@@ -10,26 +10,19 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
-import java.util.stream.Collectors;
 
 import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.DatabaseBootstrap;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.domain.ChunkKind;
 import io.github.dkruempe.kb.domain.ChunkRecord;
-import io.github.dkruempe.kb.domain.DocumentRecord;
-import io.github.dkruempe.kb.domain.DocumentStatus;
 import io.github.dkruempe.kb.domain.IndexState;
 import io.github.dkruempe.kb.domain.SearchHit;
 import io.github.dkruempe.kb.domain.SearchRequest;
 import io.github.dkruempe.kb.domain.SearchResult;
 import io.github.dkruempe.kb.domain.SectionRecord;
-import io.github.dkruempe.kb.domain.SourceRecord;
 import io.github.dkruempe.kb.search.DocumentService;
 import io.github.dkruempe.kb.search.EffectiveProductProfile;
 import io.github.dkruempe.kb.search.SearchService;
@@ -61,7 +54,6 @@ public class EvalRunner {
     private static final Logger log = LoggerFactory.getLogger(EvalRunner.class);
 
     private final EvalSetLoader loader;
-    private final SourceRepository sources;
     private final DocumentRepository documents;
     private final ChunkRepository chunks;
     private final SearchService searchService;
@@ -70,6 +62,7 @@ public class EvalRunner {
     private final AnswerabilityProbeLoader probeLoader;
     private final IndexStateRepository indexState;
     private final SectionRepository sections;
+    private final EvalTargetResolver targetResolver;
     private volatile List<QuestionDiagnostic> lastDiagnostics = List.of();
     private volatile List<Map<String, Object>> lastTableDiagnostics = List.of();
     private volatile List<Map<String, Object>> lastCapture = List.of();
@@ -83,7 +76,6 @@ public class EvalRunner {
             KbProperties properties, AnswerabilityProbeLoader probeLoader,
             IndexStateRepository indexState, SectionRepository sections) {
         this.loader = loader;
-        this.sources = sources;
         this.documents = documents;
         this.chunks = chunks;
         this.searchService = searchService;
@@ -92,6 +84,7 @@ public class EvalRunner {
         this.probeLoader = probeLoader;
         this.indexState = indexState;
         this.sections = sections;
+        this.targetResolver = new EvalTargetResolver(sources, documents);
     }
 
     /** Receives the number of finished questions after each one. */
@@ -208,7 +201,7 @@ public class EvalRunner {
         }
         EvalReport.CorpusFingerprint fingerprint = fingerprint();
 
-        Map<String, Resolution> resolutions = new HashMap<>();
+        Map<String, EvalTargetResolver.Resolution> resolutions = new HashMap<>();
         for (EvalQuestion question : questions) {
             resolutions.computeIfAbsent(resolutionKey(question), key -> resolve(question));
         }
@@ -275,7 +268,7 @@ public class EvalRunner {
         }
 
         for (EvalQuestion question : questions) {
-            Resolution resolution = resolutions.computeIfAbsent(
+            EvalTargetResolver.Resolution resolution = resolutions.computeIfAbsent(
                     resolutionKey(question), key -> resolve(question));
             if (!resolution.valid()) {
                 results.add(invalid(question, resolution.reason()));
@@ -917,7 +910,7 @@ public class EvalRunner {
      * {@link #run} without re-implementing it.
      */
     Set<Long> resolveDocIds(EvalQuestion question) {
-        Resolution resolution = resolve(question);
+        EvalTargetResolver.Resolution resolution = resolve(question);
         return resolution.valid() ? resolution.docIds() : Set.of();
     }
 
@@ -953,7 +946,7 @@ public class EvalRunner {
         }
     }
 
-    private TableGold tableGold(EvalQuestion question, Resolution resolution) {
+    private TableGold tableGold(EvalQuestion question, EvalTargetResolver.Resolution resolution) {
         if (!resolution.valid()) {
             return TableGold.none();
         }
@@ -1018,84 +1011,8 @@ public class EvalRunner {
                 question.mustContainTerms());
     }
 
-    private Resolution resolve(EvalQuestion question) {
-        Optional<SourceRecord> source = sources.findByName(question.source());
-        if (source.isEmpty()) {
-            return Resolution.invalid("unknown source '" + question.source() + "'");
-        }
-        if (question.externalId() != null) {
-            Optional<DocumentRecord> document = documents.findBySourceAndExternalId(
-                    source.get().id(), question.externalId());
-            if (document.isEmpty()) {
-                return resolveBySuffix(question, source.get());
-            }
-            if (document.get().status() != DocumentStatus.ACTIVE) {
-                return Resolution.invalid("expected document is " + document.get().status()
-                        + ": " + question.externalId());
-            }
-            return Resolution.valid(Set.of(document.get().id()));
-        }
-
-        Pattern pattern;
-        try {
-            pattern = Pattern.compile(question.titleRegex(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-        } catch (PatternSyntaxException e) {
-            return Resolution.invalid("invalid title_regex: " + e.getDescription());
-        }
-        Set<Long> ids = documents.findActiveBySource(source.get().id()).stream()
-                .filter(document -> document.title() != null && pattern.matcher(document.title()).find())
-                .map(DocumentRecord::id)
-                .collect(Collectors.toUnmodifiableSet());
-        if (ids.isEmpty()) {
-            return Resolution.invalid("title_regex matched no active document in source '"
-                    + question.source() + "': " + question.titleRegex());
-        }
-        return Resolution.valid(ids);
-    }
-
-    /**
-     * The stored external id of a Git source is repository-relative, so it
-     * contains the configured {@code subdir}. Gold sets should not depend on
-     * that layout: if the exact id is missing, accept a unique path-suffix
-     * match. Ambiguous suffixes are reported instead of guessed.
-     */
-    private Resolution resolveBySuffix(EvalQuestion question, SourceRecord source) {
-        String suffix = normalizePath(question.externalId());
-        List<DocumentRecord> matches = documents.findActiveBySource(source.id()).stream()
-                .filter(document -> pathMatches(document.externalId(), suffix))
-                .toList();
-        if (matches.isEmpty()) {
-            return Resolution.invalid("external_id not found in source '"
-                    + question.source() + "': " + question.externalId());
-        }
-        if (matches.size() > 1) {
-            return Resolution.invalid("ambiguous external_id suffix in source '"
-                    + question.source() + "': " + question.externalId()
-                    + " matches " + matches.size() + " documents");
-        }
-        return Resolution.valid(Set.of(matches.get(0).id()));
-    }
-
-    private static boolean pathMatches(String storedId, String suffix) {
-        if (storedId == null || suffix.isEmpty()) {
-            return false;
-        }
-        String stored = normalizePath(storedId);
-        return stored.equals(suffix) || stored.endsWith("/" + suffix);
-    }
-
-    private static String normalizePath(String value) {
-        if (value == null) {
-            return "";
-        }
-        String normalized = value.replace('\\', '/').strip();
-        while (normalized.startsWith("./")) {
-            normalized = normalized.substring(2);
-        }
-        while (normalized.startsWith("/")) {
-            normalized = normalized.substring(1);
-        }
-        return normalized;
+    private EvalTargetResolver.Resolution resolve(EvalQuestion question) {
+        return targetResolver.resolve(question, false);
     }
 
     private static List<EvalReport.CategoryMetrics> categoryMetrics(
@@ -1128,20 +1045,5 @@ public class EvalRunner {
         return question.source() + '\u0000'
                 + (question.externalId() == null ? "" : question.externalId()) + '\u0000'
                 + (question.titleRegex() == null ? "" : question.titleRegex());
-    }
-
-    private record Resolution(Set<Long> docIds, String reason) {
-
-        static Resolution valid(Set<Long> docIds) {
-            return new Resolution(docIds, null);
-        }
-
-        static Resolution invalid(String reason) {
-            return new Resolution(Set.of(), reason);
-        }
-
-        boolean valid() {
-            return reason == null;
-        }
     }
 }

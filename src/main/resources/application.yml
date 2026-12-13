@@ -322,6 +322,13 @@ kb:
     # advertised only when this AND admin.enabled are true. The /admin UI is
     # unaffected. Keep false on shared MCP instances; ingest on a dedicated host.
     ingest-enabled: ${KB_ADMIN_INGEST_ENABLED:false}
+    # Third switch for the read-only MCP eval tools: kb_eval_sets and
+    # kb_eval_questions are advertised only when this AND admin.enabled are true.
+    eval-enabled: ${KB_ADMIN_EVAL_ENABLED:false}
+    # Fourth switch for kb_eval_question_add: it needs eval-enabled AND a
+    # non-empty KB_MCP_TOKEN, because a token-less loopback instance must not
+    # expose a write path.
+    eval-write-enabled: ${KB_ADMIN_EVAL_WRITE_ENABLED:false}
     user: ${KB_ADMIN_USER:admin}
     password: ${KB_ADMIN_PASSWORD:}
     password-hash: ${KB_ADMIN_PASSWORD_HASH:}

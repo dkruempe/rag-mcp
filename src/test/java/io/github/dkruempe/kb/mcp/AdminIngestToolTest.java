@@ -255,6 +255,11 @@ class AdminIngestToolTest {
                 .readTree(Files.readAllBytes(Path.of("mcp-tools.json")));
         Map<String, JsonNode> byName = new HashMap<>();
         for (JsonNode tool : manifest.path("tools")) {
+            // The admin-eval surface is owned by AdminEvalToolsTest; this
+            // catalog is the admin+ingest surface only.
+            if ("admin-eval".equals(tool.path("surface").asText())) {
+                continue;
+            }
             byName.put(tool.path("name").asText(), tool.path("annotations"));
         }
 
@@ -346,7 +351,7 @@ class AdminIngestToolTest {
         return new KbToolCatalog(mock(SearchService.class), mock(DocumentService.class),
                 mock(StatsService.class), mock(SourceRepository.class),
                 mock(DocumentRepository.class), mock(RuntimeStatusService.class), adminIngest,
-                properties, new KbMetrics(new SimpleMeterRegistry()),
+                Optional.empty(), properties, new KbMetrics(new SimpleMeterRegistry()),
                 new KbReadCache(mock(StatsService.class), mock(RuntimeStatusService.class),
                         mock(IndexStateRepository.class), mock(io.github.dkruempe.kb.store.DocumentRepository.class),
                         properties));

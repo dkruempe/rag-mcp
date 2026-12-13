@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: clean-code-coverage-01
+    question: "What does clean-code cover?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-02
+    question: "How does clean-code work?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-03
+    question: "What is described in clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-04
+    question: "Which concepts are explained in clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-05
+    question: "Explain the topic clean-code."
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-06
+    question: "What are the key ideas in clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-07
+    question: "Which sections make up clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-08
+    question: "What is the purpose of clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-09
+    question: "Summarize the main points of clean-code."
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-10
+    question: "What can I learn from clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-11
+    question: "Which topics are covered by clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-12
+    question: "How is the subject introduced in clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-13
+    question: "What does clean-code explain in detail?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-15
+    question: "Which guidance does clean-code provide?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-23
+    question: "What is the focus of clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-30
+    question: "Which terms are defined in clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-32
+    question: "How would you describe clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-33
+    question: "What background does clean-code give?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-37
+    question: "Which examples appear in clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+  - id: clean-code-coverage-40
+    question: "What should a reader know about clean-code?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"

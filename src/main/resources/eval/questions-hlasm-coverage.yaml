@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: hlasm-coverage-01
+    question: "What does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 General Information cover?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmg1025_pdf.pdf"
+  - id: hlasm-coverage-02
+    question: "How does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 General Information work?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmg1025_pdf.pdf"
+  - id: hlasm-coverage-03
+    question: "What is described in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 General Information?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmg1025_pdf.pdf"
+  - id: hlasm-coverage-04
+    question: "Which concepts are explained in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 General Information?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmg1025_pdf.pdf"
+  - id: hlasm-coverage-05
+    question: "Explain the topic High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 General Information."
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmg1025_pdf.pdf"
+  - id: hlasm-coverage-06
+    question: "What does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide cover?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmp1024_pdf.pdf"
+  - id: hlasm-coverage-07
+    question: "How does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide work?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmp1024_pdf.pdf"
+  - id: hlasm-coverage-08
+    question: "What is described in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmp1024_pdf.pdf"
+  - id: hlasm-coverage-09
+    question: "Which concepts are explained in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmp1024_pdf.pdf"
+  - id: hlasm-coverage-10
+    question: "Explain the topic High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Programmer's Guide."
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmp1024_pdf.pdf"
+  - id: hlasm-coverage-11
+    question: "What does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Language Reference cover?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmr1024_pdf.pdf"
+  - id: hlasm-coverage-12
+    question: "How does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Language Reference work?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmr1024_pdf.pdf"
+  - id: hlasm-coverage-13
+    question: "What is described in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Language Reference?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmr1024_pdf.pdf"
+  - id: hlasm-coverage-14
+    question: "Which concepts are explained in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Language Reference?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmr1024_pdf.pdf"
+  - id: hlasm-coverage-15
+    question: "Explain the topic High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Language Reference."
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmr1024_pdf.pdf"
+  - id: hlasm-coverage-18
+    question: "What does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Toolkit Feature User's Guide cover?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmtug25_pdf.pdf"
+  - id: hlasm-coverage-23
+    question: "How does High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Toolkit Feature User's Guide work?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmtug25_pdf.pdf"
+  - id: hlasm-coverage-26
+    question: "What is described in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Toolkit Feature User's Guide?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmtug25_pdf.pdf"
+  - id: hlasm-coverage-27
+    question: "Which concepts are explained in High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Toolkit Feature User's Guide?"
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmtug25_pdf.pdf"
+  - id: hlasm-coverage-34
+    question: "Explain the topic High Level Assembler for z/OS & z/VM & z/VSE: HLASM V1R6 Toolkit Feature User's Guide."
+    category: en-natural
+    source: "ibm-hlasm"
+    product: "hlasm"
+    external_id: "asmtug25_pdf.pdf"

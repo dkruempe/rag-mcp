@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-07
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -274,22 +274,32 @@ Procedure, rollback and limits: [SYNC.md](SYNC.md).
 ## Runtime ingestion
 
 New content in the running `serve` process arrives through the MCP tool `kb_ingest`.
-Two switches control this; **both** must be `true`, otherwise `kb_ingest` and
-`kb_ingest_status` are missing from `tools/list` and cannot be called:
+`kb_ingest` needs `kb.admin.enabled` and `kb.admin.ingest-enabled`; **both** must be
+`true`, otherwise `kb_ingest` and `kb_ingest_status` are missing from `tools/list` and
+cannot be called. The two eval flags in the same table are independent of ingestion:
 
 | Property | Env variable | Default | Effect |
 |---|---|---|---|
 | `kb.admin.enabled` | `KB_ADMIN_ENABLED` | `false` | admin subsystem: `/admin`, admin jobs, ingest service in the `serve` JVM |
 | `kb.admin.ingest-enabled` | `KB_ADMIN_INGEST_ENABLED` | `false` | additionally exposes `kb_ingest`/`kb_ingest_status` through MCP |
+| `kb.admin.eval-enabled` | `KB_ADMIN_EVAL_ENABLED` | `false` | additionally exposes the read-only `kb_eval_sets`/`kb_eval_questions` |
+| `kb.admin.eval-write-enabled` | `KB_ADMIN_EVAL_WRITE_ENABLED` | `false` | additionally exposes `kb_eval_question_add`; needs a non-empty `KB_MCP_TOKEN` |
 
 - **Shared deployments** (for example `kb.example.org`) set `KB_ADMIN_INGEST_ENABLED=false`.
   The MCP server then offers only the six read-only tools (`kb_search`,
   `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`).
+  The bundled `docker-compose.yml` enables `KB_ADMIN_EVAL_ENABLED` by default; shared
+  instances set it to `false` like the ingest flag, and the write tool additionally
+  needs `KB_ADMIN_EVAL_WRITE_ENABLED=true` plus a non-empty `KB_MCP_TOKEN`.
+- **Eval tools are separate:** `KB_ADMIN_EVAL_ENABLED=true` adds the read-only
+  `kb_eval_sets`/`kb_eval_questions`; `KB_ADMIN_EVAL_WRITE_ENABLED=true` adds
+  `kb_eval_question_add` only when `KB_MCP_TOKEN` is non-empty. Keep the write flag off on
+  shared instances; writes go to `KB_HOME/eval` and are audited.
 - **Ingestion only on the dedicated admin host:** there `KB_ADMIN_ENABLED=true` and
   `KB_ADMIN_INGEST_ENABLED=true` (eight tools). A full rescan blocks the index for
   several minutes and must not be triggerable by arbitrary MCP clients.
-- The admin UI (`/admin`) still depends only on `kb.admin.enabled`; the new flag
-  affects only the MCP tools.
+- The admin UI (`/admin`) still depends only on `kb.admin.enabled`; the new flags
+  affect only the MCP tools.
 - Prerequisites for a run: an MCP client against `http://127.0.0.1:8080/mcp` and,
   with `KB_MCP_TOKEN` set, the bearer token.
 - The job runs in the same JVM, asynchronously and serialized; start/end/errors are in the

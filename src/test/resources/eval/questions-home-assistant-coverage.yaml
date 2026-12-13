@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: home-assistant-coverage-01
+    question: "What does Setting up presence detection cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/getting-started/presence-detection.markdown"
+  - id: home-assistant-coverage-02
+    question: "What does Get help with Home Assistant cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/index.markdown"
+  - id: home-assistant-coverage-03
+    question: "What does Reporting issues cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/reporting_issues.markdown"
+  - id: home-assistant-coverage-04
+    question: "What does Talking points cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/talking-points.markdown"
+  - id: home-assistant-coverage-05
+    question: "What does Trivia cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/trivia.markdown"
+  - id: home-assistant-coverage-06
+    question: "What does Alternative cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/alternative.markdown"
+  - id: home-assistant-coverage-07
+    question: "What does Generic x86-64 cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/generic-x86-64.markdown"
+  - id: home-assistant-coverage-08
+    question: "What does Linux cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/linux.markdown"
+  - id: home-assistant-coverage-09
+    question: "What does macOS cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/macos.markdown"
+  - id: home-assistant-coverage-10
+    question: "What does ODROID cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/odroid.markdown"
+  - id: home-assistant-coverage-11
+    question: "What does Home Assistant Container on Raspberry Pi cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/raspberrypi-other.markdown"
+  - id: home-assistant-coverage-12
+    question: "What does Raspberry Pi cover?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/raspberrypi.markdown"
+  - id: home-assistant-coverage-13
+    question: "How does Setting up presence detection work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/getting-started/presence-detection.markdown"
+  - id: home-assistant-coverage-14
+    question: "How does Get help with Home Assistant work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/index.markdown"
+  - id: home-assistant-coverage-15
+    question: "How does Reporting issues work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/reporting_issues.markdown"
+  - id: home-assistant-coverage-21
+    question: "How does Talking points work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/talking-points.markdown"
+  - id: home-assistant-coverage-24
+    question: "How does Trivia work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/help/trivia.markdown"
+  - id: home-assistant-coverage-25
+    question: "How does Alternative work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/alternative.markdown"
+  - id: home-assistant-coverage-26
+    question: "How does Generic x86-64 work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/generic-x86-64.markdown"
+  - id: home-assistant-coverage-27
+    question: "How does Linux work?"
+    category: en-natural
+    source: "home-assistant-docs"
+    product: "home-assistant"
+    external_id: "source/installation/linux.markdown"

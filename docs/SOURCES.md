@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-07
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -87,6 +87,12 @@ Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/gradle.yml`](../examples/gradle.yml); gold sets:
 `questions-docker.yaml`, `questions-postgresql.yaml`, `questions-kubernetes.yaml`,
 `questions-gradle.yaml`.
+
+The twelve `questions-*-coverage.yaml` sets (`clean-code`, `db2-zos`, `docker`, `gradle`,
+`hlasm`, `home-assistant`, `junit`, `kubernetes`, `maven`, `postgresql`, `spring-batch`,
+`typescript`) are **coverage-only, not re-measured**: 20 questions each (10 tune / 10
+validate) to make every product optimizer-eligible. They do not replace the measured
+benchmark sets above and do not change any published recall/MRR value.
 
 ### What the first measurement showed
 

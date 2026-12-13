@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.eval.EvalQuestionSet;
 import io.github.dkruempe.kb.eval.EvalSetLoader;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,11 @@ public class AdminEvalSetService {
         this.root = Path.of(properties.getHome()).toAbsolutePath().normalize().resolve("eval");
     }
 
+    /** Runtime-local eval directory ({@code KB_HOME/eval}); may not exist yet. */
+    public Path directory() {
+        return root;
+    }
+
     public List<EvalSet> list() throws IOException {
         if (!Files.isDirectory(root)) {
             return List.of();
@@ -55,7 +61,7 @@ public class AdminEvalSetService {
         }
     }
 
-    public EvalSet save(String name, String content) throws IOException {
+    public synchronized EvalSet save(String name, String content) throws IOException {
         if (name == null || !SAFE_NAME.matcher(name.strip()).matches()) {
             throw new IllegalArgumentException("Eval set name must match [A-Za-z0-9._-]+.yaml");
         }
@@ -85,6 +91,58 @@ public class AdminEvalSetService {
             Files.deleteIfExists(temp);
         }
         return new EvalSet(target.getFileName().toString(), Files.readString(target));
+    }
+
+    /**
+     * Appends one already-indented question block to a home set under the
+     * service lock, so concurrent admin-UI saves and agent appends serialize.
+     * A missing file starts a fresh set; an existing file must parse and must
+     * not already contain {@code id}.
+     *
+     * @throws IllegalArgumentException when the name, the existing content or
+     *     the duplicate id is invalid
+     */
+    public synchronized EvalSet append(String name, String id, String block) throws IOException {
+        if (name == null || !SAFE_NAME.matcher(name.strip()).matches()) {
+            throw new IllegalArgumentException("Eval set name must match [A-Za-z0-9._-]+.yaml");
+        }
+        if (block == null || block.isBlank()) {
+            throw new IllegalArgumentException("Eval set content must not be empty");
+        }
+        Files.createDirectories(root);
+        Path target = root.resolve(name.strip()).normalize();
+        if (!target.getParent().equals(root)) {
+            throw new IllegalArgumentException("Invalid eval set path");
+        }
+        String content;
+        if (Files.isRegularFile(target)) {
+            EvalQuestionSet existing;
+            try {
+                existing = loader.load(target);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException(
+                        e.getMessage() == null ? "Invalid eval set" : e.getMessage(), e);
+            }
+            boolean duplicate = id != null && existing.questions().stream()
+                    .anyMatch(question -> question.id().equals(id));
+            if (duplicate) {
+                throw new IllegalArgumentException(
+                        "Question id already exists in " + target.getFileName() + ": " + id);
+            }
+            content = Files.readString(target);
+        } else {
+            content = "version: 1\nquestions:\n";
+        }
+        return save(target.getFileName().toString(), appendBlock(content, block));
+    }
+
+    private static String appendBlock(String content, String block) {
+        StringBuilder out = new StringBuilder(content);
+        if (!content.endsWith("\n")) {
+            out.append('\n');
+        }
+        out.append(block);
+        return out.toString();
     }
 
     public void delete(String name) throws IOException {
