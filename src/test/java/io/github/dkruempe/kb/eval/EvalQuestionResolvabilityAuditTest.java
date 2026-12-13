@@ -28,7 +28,13 @@ class EvalQuestionResolvabilityAuditTest {
 
     private static final Path EVAL_DIR = Path.of("src/test/resources/eval");
 
-    private static final List<String> COVERAGE_SETS = List.of(
+    /**
+     * Coverage sets plus the canonical per-product sets that were extended to a
+     * 10/10 tune/validate split on 2026-12-13. Together they carry every gold
+     * question the optimizer can select for a product outside the IBM and
+     * Spring Boot benchmarks.
+     */
+    private static final List<String> AUDITED_SETS = List.of(
             "questions-clean-code-coverage.yaml",
             "questions-db2-zos-coverage.yaml",
             "questions-docker-coverage.yaml",
@@ -40,10 +46,20 @@ class EvalQuestionResolvabilityAuditTest {
             "questions-maven-coverage.yaml",
             "questions-postgresql-coverage.yaml",
             "questions-spring-batch-coverage.yaml",
-            "questions-typescript-coverage.yaml");
+            "questions-typescript-coverage.yaml",
+            "questions-clean-code.yaml",
+            "questions-docker.yaml",
+            "questions-gradle.yaml",
+            "questions-home-assistant.yaml",
+            "questions-junit.yaml",
+            "questions-kubernetes.yaml",
+            "questions-maven.yaml",
+            "questions-postgresql.yaml",
+            "questions-spring-batch.yaml",
+            "questions-typescript.yaml");
 
     @Test
-    void everyCoverageQuestionResolvesToOneActiveDocument() {
+    void everyAuditedQuestionResolvesToOneActiveDocument() {
         // Spring Boot's embedded-Database defaults connect as "sa"; the checked-in
         // ./data store was created that way, so its tables live in the SA schema.
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
@@ -56,7 +72,7 @@ class EvalQuestionResolvabilityAuditTest {
 
         List<String> failures = new ArrayList<>();
         int checked = 0;
-        for (String name : COVERAGE_SETS) {
+        for (String name : AUDITED_SETS) {
             EvalQuestionSet set = loader.load(EVAL_DIR.resolve(name));
             for (EvalQuestion question : set.questions()) {
                 checked++;
@@ -68,7 +84,7 @@ class EvalQuestionResolvabilityAuditTest {
         }
 
         assertThat(failures)
-                .as("resolvable coverage questions (checked %d)", checked)
+                .as("resolvable audit questions (checked %d)", checked)
                 .isEmpty();
     }
 }

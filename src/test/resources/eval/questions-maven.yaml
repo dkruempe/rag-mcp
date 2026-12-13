@@ -115,3 +115,75 @@ questions:
     external_id: guides/getting-started/maven-in-five-minutes.html
     heading_contains: "Minutes"
     must_contain_terms: ["mvn"]
+
+  - id: maven-super-pom
+    question: "What is the Super POM and which configuration does it provide?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/introduction/introduction-to-the-pom.html"
+    heading_contains: "Super POM"
+    must_contain_terms: ["Super POM"]
+
+  - id: maven-project-inheritance
+    question: "How does project inheritance work in a Maven POM?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/introduction/introduction-to-the-pom.html"
+    heading_contains: "Project Inheritance"
+    must_contain_terms: ["parent"]
+
+  - id: maven-reactor
+    question: "How do I build several modules together with the reactor?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/mini/guide-multiple-modules.html"
+    heading_contains: "The Reactor"
+    must_contain_terms: ["reactor"]
+
+  - id: maven-mirror
+    question: "How do I configure a mirror for a repository in settings.xml?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/mini/guide-mirror-settings.html"
+    heading_contains: "Using Mirrors for Repositories"
+    must_contain_terms: ["mirror"]
+
+  - id: maven-optional-dependency
+    question: "How do I mark a dependency as optional so it is not transitive?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/introduction/introduction-to-optional-and-excludes-dependencies.html"
+    heading_contains: "Optional Dependencies"
+    must_contain_terms: ["optional"]
+
+  - id: maven-filtering-resources
+    question: "How do I filter resource files and replace properties during the build?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/mini/guide-filtering-resources.html"
+    heading_contains: "Guide to Filtering Resources"
+    must_contain_terms: ["filtering"]
+
+  - id: maven-toolchain-jdk
+    question: "How do I build with a specific JDK using toolchains?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/mini/guide-using-toolchains.html"
+    heading_contains: "Guide to Using Toolchains"
+    must_contain_terms: ["toolchain"]
+
+  - id: maven-reproducible-build
+    question: "How do I configure Maven for reproducible builds?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "guides/mini/guide-reproducible-builds.html"
+    heading_contains: "How do I configure my Maven build?"
+    must_contain_terms: ["reproducible"]

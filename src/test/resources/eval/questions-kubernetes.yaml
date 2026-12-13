@@ -124,3 +124,66 @@ questions:
     external_id: docs/concepts/scheduling-eviction/assign-pod-node/
     heading_contains: "Assigning Pods to Nodes"
     must_contain_terms: ["nodeSelector"]
+
+  - id: k8s-statefulset-3
+    question: "When should I use a StatefulSet instead of a Deployment?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "docs/concepts/workloads/controllers/statefulset/"
+    heading_contains: "StatefulSets"
+    must_contain_terms: ["StatefulSet"]
+
+  - id: k8s-daemonset-6
+    question: "How does a DaemonSet run a Pod on every node?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "docs/concepts/workloads/controllers/daemonset/"
+    heading_contains: "DaemonSet"
+    must_contain_terms: ["DaemonSet"]
+
+  - id: k8s-job-2
+    question: "How do I run a task to completion with a Job?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "docs/concepts/workloads/controllers/job/"
+    heading_contains: "Writing a Job spec"
+    must_contain_terms: ["completions"]
+
+  - id: k8s-cronjob-3
+    question: "How do I schedule a Job to run periodically with a CronJob?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "docs/concepts/workloads/controllers/cron-jobs/"
+    heading_contains: "CronJob"
+    must_contain_terms: ["schedule"]
+
+  - id: k8s-ingress-4
+    question: "How does an Ingress route external traffic to Services?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "docs/concepts/services-networking/ingress/"
+    heading_contains: "What is Ingress?"
+    must_contain_terms: ["Ingress"]
+
+  - id: k8s-volumes
+    question: "Which volume types can a Pod use, such as emptyDir, hostPath and configMap?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "docs/concepts/storage/volumes/"
+    heading_contains: "Types of volumes"
+    must_contain_terms: ["emptyDir"]
+
+  - id: k8s-service-accounts
+    question: "What is a service account used for in Kubernetes?"
+    category: en-natural
+    source: "kubernetes"
+    product: "kubernetes"
+    external_id: "docs/concepts/security/service-accounts/"
+    heading_contains: "Service Accounts"
+    must_contain_terms: ["ServiceAccount"]

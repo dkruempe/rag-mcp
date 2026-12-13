@@ -134,3 +134,57 @@ questions:
     external_id: clean-code.pdf
     heading_contains: "Smells and Heuristics"
     must_contain_terms: ["smells"]
+
+  - id: cc-avoid-disinformation
+    question: "Why does a name that carries disinformation hurt readability?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+    heading_contains: "Avoid Disinformation"
+    must_contain_terms: ["disinformation"]
+
+  - id: cc-meaningful-distinctions
+    question: "How do I keep names that mean different things distinguishable?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+    heading_contains: "Make Meaningful Distinctions"
+    must_contain_terms: ["distinctions"]
+
+  - id: cc-function-arguments
+    question: "How many arguments should a function have?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+    heading_contains: "Function Arguments"
+    must_contain_terms: ["arguments"]
+
+  - id: cc-law-of-demeter
+    question: "What does the Law of Demeter say about a method talking to objects?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+    heading_contains: "The Law of Demeter"
+    must_contain_terms: ["Demeter"]
+
+  - id: cc-unchecked-exceptions
+    question: "Why should I use unchecked exceptions instead of checked ones?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+    heading_contains: "Use Unchecked Exceptions"
+    must_contain_terms: ["unchecked"]
+
+  - id: cc-one-assert-3
+    question: "How many assertions should a single unit test contain?"
+    category: en-natural
+    source: "clean-code"
+    product: "clean-code"
+    external_id: "clean-code.pdf"
+    heading_contains: "One Assert per Test"
+    must_contain_terms: ["assert"]

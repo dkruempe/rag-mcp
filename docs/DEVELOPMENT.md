@@ -250,9 +250,11 @@ and coverage with `kb_eval_sets`, inspect targets with `kb_eval_questions`, and 
 validated question with `kb_eval_question_add`. The write path accepts only a safe
 `*.yaml` name under `KB_HOME/eval`, rejects bundled classpath names, requires a known
 source, an unused id and exactly one active document, and preserves existing comments. The
-twelve `questions-*-coverage.yaml` sets are the additive 10/10 coverage baseline;
-`EvalSetCoverageTest` enforces that every product stays optimizer-eligible, and the opt-in
-`EvalQuestionResolvabilityAuditTest` checks live target resolution:
+twelve `questions-*-coverage.yaml` sets are the additive 10/10 coverage baseline; the
+canonical per-product sets (`questions-docker.yaml`, `questions-junit.yaml`, …) were
+extended to the same 10/10 split on 2026-12-13. `EvalSetCoverageTest` enforces that every
+product stays optimizer-eligible, and the opt-in `EvalQuestionResolvabilityAuditTest`
+checks live target resolution for both set families:
 
 ```bash
 mvn -B -ntp -Dtest=EvalSetCoverageTest test

@@ -546,21 +546,26 @@ The gold set lives in
 (29 structure questions for tables, code, errors, multi-page sections, syntax and headings)
 as well as
 [`questions-spring-batch.yaml`](../src/test/resources/eval/questions-spring-batch.yaml)
-(22 questions about the Spring Batch 6.0 reference).
+(23 questions about the Spring Batch 6.0 reference; one validate question was added on
+2026-12-13 to reach the optimizer's 10/10 split).
 
 Spring Batch 6.0, hybrid, top 10: recall **1,000**, MRR **0,854**, p95 **152 ms**.
+These values were measured on the 22-question set; the 23-question set was re-measured on
+2026-12-13 (recall 1.000, MRR 0.965, see `docs/SOURCES.md`).
 With cross-encoder rerank (`kb.rerank.enabled=true`, top 10): MRR **0,938**, p95 **778 ms**.
 The default uses the reranker only for `spring-batch` and only on the top N
 (`top-n=5`, p95 284 ms); the top-10 measurement is the full-rerank comparison.
 
 In addition there is the set
 [`questions-home-assistant.yaml`](../src/test/resources/eval/questions-home-assistant.yaml)
-(14 questions about integrations, docs, dashboards, templates and actions). The gold paths are
-confirmed: all 14 `external_id`s were checked on 2026-11-09 against
+(20 questions about integrations, docs, dashboards, templates, automations and the Tile
+card). The gold paths are
+confirmed: all 14 original `external_id`s were checked on 2026-11-09 against
 `git ls-tree -r --name-only HEAD -- source` of the real
 `home-assistant/home-assistant.io` checkout (branch `current`), 14/14 are
-present. The admin whitelist (`AdminEvalService`) lists `questions-home-assistant.yaml`
-as a bundled eval set.
+present; the six paths added on 2026-12-13 were checked against the live corpus (top-10
+hit and exactly one active target document). The admin whitelist (`AdminEvalService`) lists
+`questions-home-assistant.yaml` as a bundled eval set.
 
 The twelve `questions-*-coverage.yaml` sets (`clean-code`, `db2-zos`, `docker`, `gradle`,
 `hlasm`, `home-assistant`, `junit`, `kubernetes`, `maven`, `postgresql`, `spring-batch`,
@@ -568,6 +573,15 @@ The twelve `questions-*-coverage.yaml` sets (`clean-code`, `db2-zos`, `docker`, 
 10 validate, so every product (including the `db2` alias) is optimizer-eligible. They do
 not replace the benchmark sets above and do not change any recall/MRR value in this
 document.
+
+On 2026-12-13 the canonical per-product sets were also extended to a 10/10 split by
+appending 52 curated questions (clean-code 6, docker 3, gradle 7, home-assistant 6,
+junit 8, kubernetes 7, maven 8, postgresql 1, spring-batch 1, typescript 5). Every new
+question was checked against the live corpus: its target document is a top-10 hybrid hit
+under the section heading, contains the declared terms, and resolves to exactly one active
+document (`EvalQuestionResolvabilityAuditTest`). The per-product rows in the
+`docs/SOURCES.md` table were re-measured afterwards; the dated Spring Batch and
+home-assistant baselines in this document keep their earlier measurements.
 
 **First HA baseline** (2026-11-10, hybrid, top 10, branch `current`, commit
 `f7e0841f1ce2c7139a29abc4bf681d5a9bddd04e`, corpus 25 462 chunks / 3 608 documents):

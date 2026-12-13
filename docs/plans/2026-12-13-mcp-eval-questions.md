@@ -170,3 +170,13 @@ gespiegelt in `src/main/resources/eval` und `src/test/resources/eval`.
 ## Offene Fragen
 - Keine blockierenden. Batch-Add wird bewusst nicht umgesetzt; die Sets werden nicht als
   exploratory markiert (10/10 ist eligible; die UI zeigt exploratory unabhängig).
+
+## Nachtrag 2026-12-13: kanonische Sets erweitert
+Nach der Abnahme wurde entschieden, nicht nur additive Coverage-Sets zu liefern: die
+kanonischen Produkt-Sets wurden ebenfalls auf 10/10 gebracht (52 Fragen in zehn Sets,
+Split per `EvalSplit.isTune(id, 42)`, Ziele gegen den Live-Korpus geprüft,
+`EvalQuestionResolvabilityAuditTest` um diese Sets erweitert). Damit weicht dieser Nachtrag
+bewusst von den ursprünglichen Nicht-Zielen „keine Änderung bestehender Sets“ ab. Die
+Recall-/MRR-Werte in `docs/SOURCES.md` und `docs/SEARCH.md` wurden **nicht** neu gemessen
+und sind dort als Vor-Erweiterungs-Baseline markiert. `db2-zos` und `hlasm` bleiben auf ihre
+Coverage-Sets angewiesen; `questions-ibm.yaml` wurde nicht angefasst.

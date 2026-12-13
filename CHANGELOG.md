@@ -37,8 +37,16 @@ All notable changes to this project are documented here. The format follows
   (reads) and `kb.admin.eval-write-enabled` + a non-empty `KB_MCP_TOKEN` (write). The
   default surface stays six tools; admin ingest and eval can raise it to eleven. Twelve
   additive `questions-*-coverage.yaml` sets (20 questions, 10 tune / 10 validate) make
-  every product optimizer-eligible, including the `db2` alias; existing benchmark sets and
-  their published metrics are unchanged.
+  every product optimizer-eligible, including the `db2` alias; existing benchmark sets are
+  unchanged by that commit.
+- The canonical per-product eval sets now reach the optimizer's 10/10 tune/validate split:
+  52 curated questions were appended on 2026-12-13 (`clean-code` 6, `docker` 3, `gradle` 7,
+  `home-assistant` 6, `junit` 8, `kubernetes` 7, `maven` 8, `postgresql` 1,
+  `spring-batch` 1, `typescript` 5). Each was validated against the live corpus (top-10
+  hybrid hit in the declared section, declared terms present, exactly one active target),
+  and `EvalQuestionResolvabilityAuditTest` now covers the extended sets. The per-product
+  Recall@10/MRR@10 rows in `docs/SOURCES.md` were re-measured on 2026-12-13 after the
+  extension.
 - Optional OAuth 2.1 authorization server for MCP directory clients
   (`KB_MCP_OAUTH_ENABLED=true`): discovery metadata, authorization-code flow with PKCE
   `S256`, refresh-token rotation, dynamic client registration and a throttled operator

@@ -160,3 +160,30 @@ questions:
     external_id: engine/install/
     heading_contains: "Install"
     must_contain_terms: ["Docker Engine"]
+
+  - id: docker-resource-constraints-2
+    question: "How do I limit the CPU and memory a container can use?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "engine/containers/resource_constraints/"
+    heading_contains: "Resource constraints"
+    must_contain_terms: ["memory"]
+
+  - id: docker-logging-driver-2
+    question: "How do I configure the logging driver for the Docker daemon?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "engine/logging/configure/"
+    heading_contains: "Configure the default logging driver"
+    must_contain_terms: ["log-driver"]
+
+  - id: docker-compose-profiles
+    question: "How do I start only specific services with Compose profiles?"
+    category: en-natural
+    source: "docker-docs"
+    product: "docker"
+    external_id: "compose/how-tos/profiles/"
+    heading_contains: "Start specific profiles"
+    must_contain_terms: ["profiles"]

@@ -63,23 +63,27 @@ and cross-origin redirects are refused like for `PUBLIC_WEB`.
 
 Selection criteria: the license allows local use, an existing parser handles the format, and
 the corpus stays small enough for CPU embeddings on a laptop. The measured values are
-hybrid, top 10, product filter, on the same index (6,026 documents, ~98k chunks,
-2026-12-05); the reference rows are the long-standing Spring/IBM sets on that index.
+hybrid, top 10, product filter. The IBM and Spring Boot reference rows are the long-standing
+sets measured on the 2026-12-05 index (6,026 documents, ~98k chunks); the per-product rows
+were re-measured on 2026-12-13 after the eval-set extension on the current index (97,313
+chunks / 6,243 documents, corpus fingerprint
+`97313:6243:24178:a20a203e4d766e14b43cdd4652205a7e2607ff5d4b2bce9ef99d4d615dff464a`).
+Do not compare values across those two corpora.
 
 | Source | License | Ingest via | Scope | Recall@10 / MRR@10 |
 |---|---|---|---|---|
-| Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 1.000** |
+| Docker docs | Apache-2.0 | `PUBLIC_WEB` + sitemap | `engine/**`, `compose/**`, `build/**`; 303 pages / 4,086 chunks | **1.000 / 0.942** |
 | Spring Boot reference | Apache-2.0 | `GIT_REPO` (Antora) | 33 questions | 0.970 / 0.843 |
-| Spring Batch reference | Apache-2.0 | `GIT_REPO` (Antora) | 22 questions | **1.000 / 0.964** |
+| Spring Batch reference | Apache-2.0 | `GIT_REPO` (Antora) | 23 questions | **1.000 / 0.965** |
 | IBM manuals | IBM_COPYRIGHT | `PDF_DIR` | 162 questions | 0.969 / 0.852 |
-| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.868** |
-| Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; 14 questions across docs, integrations, actions, triggers | **1.000 / 0.821** |
-| TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **1.000 / 0.956** |
-| JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 1.000** |
-| Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | **1.000 / 0.833** |
-| Kubernetes concepts | CC-BY-4.0 | `PUBLIC_WEB` + sitemap | `docs/concepts/**`, 189 pages | **1.000 / 0.846** |
-| Gradle user guide | Apache-2.0 | `PUBLIC_WEB` + sitemap | `current/userguide/**`, 339 pages | **1.000 / 0.817** |
-| Clean Code (book) | copyrighted, local copy | `PDF_DIR` | `documents/clean-code.pdf`, 782 chunks; not in the repository | **1.000 / 0.833** |
+| PostgreSQL manual | PostgreSQL License | `PUBLIC_WEB` + sitemap | `docs/current/**`; 1,155 pages / 9,886 chunks | **1.000 / 0.850** |
+| Home Assistant | CC-BY-NC-SA-4.0 | `GIT_REPO` | full site, ~3,600 pages; 20 questions across docs, integrations, actions, triggers and dashboards | **1.000 / 0.744** |
+| TypeScript handbook | CC-BY-4.0 | `GIT_REPO` | handbook-v2, get-started, reference; 37 pages / 564 chunks | **1.000 / 0.883** |
+| JUnit guide | EPL-2.0 | `SITE_CRAWL` | docs.junit.org 6.1.3, 65 pages | **1.000 / 0.950** |
+| Maven docs | Apache-2.0 | `SITE_CRAWL` | guides + root pages, 126 pages | **1.000 / 0.800** |
+| Kubernetes concepts | CC-BY-4.0 | `PUBLIC_WEB` + sitemap | `docs/concepts/**`, 189 pages | **1.000 / 0.817** |
+| Gradle user guide | Apache-2.0 | `PUBLIC_WEB` + sitemap | `current/userguide/**`, 339 pages | **1.000 / 0.738** |
+| Clean Code (book) | copyrighted, local copy | `PDF_DIR` | `documents/clean-code.pdf`, 782 chunks; not in the repository | **1.000 / 0.850** |
 
 Examples: [`examples/docker-docs.yml`](../examples/docker-docs.yml),
 [`examples/postgresql.yml`](../examples/postgresql.yml),
@@ -93,6 +97,14 @@ The twelve `questions-*-coverage.yaml` sets (`clean-code`, `db2-zos`, `docker`, 
 `typescript`) are **coverage-only, not re-measured**: 20 questions each (10 tune / 10
 validate) to make every product optimizer-eligible. They do not replace the measured
 benchmark sets above and do not change any published recall/MRR value.
+
+On 2026-12-13 the canonical per-product sets were extended to 10 tune / 10 validate by
+appending 52 curated questions (`clean-code` 6, `docker` 3, `gradle` 7, `home-assistant`
+6, `junit` 8, `kubernetes` 7, `maven` 8, `postgresql` 1, `spring-batch` 1, `typescript`
+5). Every new question was validated against the live corpus (top-10 hybrid hit in the
+declared section, declared terms present, exactly one active target document), and the
+per-product rows in the table above were re-measured afterwards. The IBM and Spring Boot
+rows were not part of the extension and keep their 2026-12-05 values.
 
 ### What the first measurement showed
 

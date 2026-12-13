@@ -142,3 +142,48 @@ questions:
     external_id: packages/documentation/copy/en/get-started/TS for JS Programmers.md
     heading_contains: "JavaScript Programmers"
     must_contain_terms: ["JavaScript"]
+
+  - id: ts-everyday-union
+    question: "How do I define a union type from several primitive types?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Everyday Types.md"
+    heading_contains: "Union Types"
+    must_contain_terms: ["union"]
+
+  - id: ts-generic-constraints
+    question: "How do I constrain a generic type parameter with extends?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Type Manipulation/Generics.md"
+    heading_contains: "Generic Constraints"
+    must_contain_terms: ["extends"]
+
+  - id: ts-keyof-operator
+    question: "What does the keyof type operator do?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Type Manipulation/Keyof Type Operator.md"
+    heading_contains: "keyof"
+    must_contain_terms: ["keyof"]
+
+  - id: ts-conditional-infer
+    question: "How do I infer a type inside a conditional type?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Type Manipulation/Conditional Types.md"
+    heading_contains: "Inferring Within Conditional Types"
+    must_contain_terms: ["infer"]
+
+  - id: ts-mapped-types-2
+    question: "How do I create a mapped type from the keys of another type?"
+    category: en-natural
+    source: "typescript-handbook"
+    product: "typescript"
+    external_id: "packages/documentation/copy/en/handbook-v2/Type Manipulation/Mapped Types.md"
+    heading_contains: "Mapped Types"
+    must_contain_terms: ["keyof"]

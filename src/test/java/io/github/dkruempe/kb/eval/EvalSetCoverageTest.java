@@ -52,6 +52,24 @@ class EvalSetCoverageTest {
             "questions-spring-batch-coverage.yaml",
             "questions-typescript-coverage.yaml");
 
+    /**
+     * Canonical per-product sets that were extended to a 10/10 split on
+     * 2026-12-13. The coverage sets already keep every product eligible; this
+     * map additionally guards the names the optimizer UI lists under the product
+     * name, so a future edit cannot silently drop one back below the floor.
+     */
+    private static final Map<String, String> CANONICAL_SETS = Map.ofEntries(
+            Map.entry("questions-clean-code.yaml", "clean-code"),
+            Map.entry("questions-docker.yaml", "docker"),
+            Map.entry("questions-gradle.yaml", "gradle"),
+            Map.entry("questions-home-assistant.yaml", "home-assistant"),
+            Map.entry("questions-junit.yaml", "junit"),
+            Map.entry("questions-kubernetes.yaml", "kubernetes"),
+            Map.entry("questions-maven.yaml", "maven"),
+            Map.entry("questions-postgresql.yaml", "postgresql"),
+            Map.entry("questions-spring-batch.yaml", "spring-batch"),
+            Map.entry("questions-typescript.yaml", "typescript"));
+
     @Test
     void everyProductHasAnEligibleQuestionSet() throws IOException {
         Map<String, EvalQuestionSet> sets = loadBundledQuestionSets();
@@ -80,6 +98,23 @@ class EvalSetCoverageTest {
                 .as("products without an eligible set (tune>=10, validate>=10). "
                         + "Loaded sets: %s. Eligible sets: %s", sets.keySet(), coverage)
                 .isEmpty();
+    }
+
+    @Test
+    void canonicalProductSetsAreOptimizerEligible() throws IOException {
+        Map<String, EvalQuestionSet> sets = loadBundledQuestionSets();
+        RankingOptimizationPolicy policy = RankingOptimizationPolicy.defaults();
+
+        for (Map.Entry<String, String> entry : CANONICAL_SETS.entrySet()) {
+            EvalQuestionSet set = sets.get(entry.getKey());
+            assertThat(set).as(entry.getKey()).isNotNull();
+            OptimizerEligibility.Coverage coverage = OptimizerEligibility.evaluate(
+                    set.questions(), entry.getValue(), policy);
+            assertThat(coverage.eligible())
+                    .as("%s must stay optimizer-eligible for %s: %s",
+                            entry.getKey(), entry.getValue(), coverage.reason())
+                    .isTrue();
+        }
     }
 
     @Test

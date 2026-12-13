@@ -1,12 +1,15 @@
 # Home Assistant evaluation set with validated gold paths.
 #
-# All 14 external_id paths were verified on 2026-11-09 against
+# The original 14 external_id paths were verified on 2026-11-09 against
 # `git ls-tree -r --name-only HEAD -- source` of the
-# home-assistant/home-assistant.io checkout on branch `current`. The admin
-# whitelist lists this file as a bundled eval set. Metrics and the baseline are
-# still pending: they require a real corpus eval (preflight/batch + kb.eval
-# against an ingested home-assistant-docs source), so treat this set as gold
-# only, not as measured quality.
+# home-assistant/home-assistant.io checkout on branch `current`. Six automation
+# and dashboard questions were added on 2026-12-13 to reach the optimizer's
+# 10/10 tune/validate split; their paths were checked against the live corpus
+# (top-10 hit and exactly one active target document). The admin whitelist lists
+# this file as a bundled eval set. Metrics and the baseline are still pending:
+# they require a real corpus eval (preflight/batch + kb.eval against an
+# ingested home-assistant-docs source), so treat this set as gold only, not as
+# measured quality.
 version: 1
 questions:
 - id: ha-mqtt-broker-setup
@@ -116,3 +119,63 @@ questions:
   external_id: source/_faq/do-i-need-yaml.markdown
   must_contain_terms:
   - YAML
+
+- id: ha-automation-conditions
+  question: How do automation conditions decide whether the actions run?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation/condition.markdown
+  heading_contains: Conditions check the current state
+  must_contain_terms:
+  - condition
+
+- id: ha-automation-triggers
+  question: What are automation triggers in Home Assistant?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation/trigger.markdown
+  heading_contains: Automation triggers
+  must_contain_terms:
+  - trigger
+
+- id: ha-automation-actions-2
+  question: What are the parts of an action in an automation?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation/action.markdown
+  heading_contains: Parts of an action
+  must_contain_terms:
+  - action
+
+- id: ha-automation-modes
+  question: What do the automation modes single, restart, queued and parallel mean?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation/modes.markdown
+  heading_contains: The modes
+  must_contain_terms:
+  - queued
+
+- id: ha-automation-targets
+  question: Which types of targets can an automation act on?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_docs/automation/targets.markdown
+  heading_contains: Types of targets
+  must_contain_terms:
+  - target
+
+- id: ha-tile-card
+  question: Which options does the Tile card offer on a dashboard?
+  category: en-natural
+  source: home-assistant-docs
+  product: home-assistant
+  external_id: source/_dashboards/tile.markdown
+  heading_contains: Tile card
+  must_contain_terms:
+  - tile

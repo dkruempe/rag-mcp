@@ -124,3 +124,66 @@ questions:
     external_id: current/userguide/plugins_intermediate.html
     heading_contains: "Applying Plugins"
     must_contain_terms: ["plugins"]
+
+  - id: gradle-java-plugin-layout
+    question: "Where do the Java plugin sources and tests belong in the project layout?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "current/userguide/java_plugin.html"
+    heading_contains: "Project layout"
+    must_contain_terms: ["src/main/java"]
+
+  - id: gradle-toolchains
+    question: "How do I configure Java toolchains for a project?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "current/userguide/toolchains.html"
+    heading_contains: "Toolchains for projects"
+    must_contain_terms: ["toolchain"]
+
+  - id: gradle-repositories-public
+    question: "How do I declare a public repository for dependencies?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "current/userguide/declaring_repositories.html"
+    heading_contains: "Declaring a public repository"
+    must_contain_terms: ["mavenCentral"]
+
+  - id: gradle-dependency-constraints
+    question: "How do I add a version constraint for a transitive dependency?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "current/userguide/dependency_constraints.html"
+    heading_contains: "Declaring Dependency Constraints"
+    must_contain_terms: ["constraints"]
+
+  - id: gradle-cli-execute-tasks-3
+    question: "Which command-line options can I pass when executing a Gradle task?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "current/userguide/command_line_interface_basics.html"
+    heading_contains: "Task options"
+    must_contain_terms: ["--"]
+
+  - id: gradle-configuration-cache-enable
+    question: "How do I enable the configuration cache for a build?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "current/userguide/configuration_cache_enabling.html"
+    heading_contains: "Enabling the Configuration Cache"
+    must_contain_terms: ["configuration-cache"]
+
+  - id: gradle-log-level-2
+    question: "How do I set the Gradle log level for a build?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "current/userguide/logging.html"
+    heading_contains: "Choosing and setting a log level"
+    must_contain_terms: ["--info"]

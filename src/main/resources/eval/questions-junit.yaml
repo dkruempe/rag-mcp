@@ -115,3 +115,75 @@ questions:
     external_id: migrating-from-junit4.html
     heading_contains: "JUnit 4"
     must_contain_terms: ["JUnit 4"]
+
+  - id: junit-test-templates-4
+    question: "How do I define a test template that runs several times?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "writing-tests/test-templates.html"
+    heading_contains: "Test Templates"
+    must_contain_terms: ["TestTemplate"]
+
+  - id: junit-repeated-tests
+    question: "How do I run the same test several times with a repeated test?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "writing-tests/repeated-tests.html"
+    heading_contains: "Repeated Tests"
+    must_contain_terms: ["RepeatedTest"]
+
+  - id: junit-timeouts
+    question: "How do I fail a test that runs longer than a timeout?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "writing-tests/timeouts.html"
+    heading_contains: "Timeouts"
+    must_contain_terms: ["Timeout"]
+
+  - id: junit-constructor-injection
+    question: "How do I inject dependencies into a test constructor?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "writing-tests/dependency-injection-for-constructors-and-methods.html"
+    heading_contains: "Dependency Injection for Constructors and Methods"
+    must_contain_terms: ["ParameterResolver"]
+
+  - id: junit-assumptions-5
+    question: "How do I skip a test when an assumption does not hold?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "writing-tests/assumptions.html"
+    heading_contains: "Assumptions"
+    must_contain_terms: ["assumeTrue"]
+
+  - id: junit-execution-order
+    question: "How do I control the order in which test methods run?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "writing-tests/test-execution-order.html"
+    heading_contains: "Method Order"
+    must_contain_terms: ["TestMethodOrder"]
+
+  - id: junit-test-interfaces
+    question: "How do I write default test methods in a test interface?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "writing-tests/test-interfaces-and-default-methods.html"
+    heading_contains: "Test Interfaces and Default Methods"
+    must_contain_terms: ["default"]
+
+  - id: junit-capture-output
+    question: "How do I capture standard output in a test?"
+    category: en-natural
+    source: "junit"
+    product: "junit"
+    external_id: "running-tests/capturing-standard-output-error.html"
+    heading_contains: "Capturing Standard Output/Error"
+    must_contain_terms: ["capture"]
