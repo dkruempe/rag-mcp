@@ -1,19 +1,23 @@
 package io.github.dkruempe.kb.admin;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.config.RankingOptimizationPolicy;
 import io.github.dkruempe.kb.config.RankingOptimizationPolicyCodec;
 import io.github.dkruempe.kb.config.RankingProfileCodec;
 import io.github.dkruempe.kb.config.RankingProfilePayload;
+import io.github.dkruempe.kb.eval.EvalQuestionSet;
 import io.github.dkruempe.kb.eval.EvalRunner;
+import io.github.dkruempe.kb.eval.EvalSetLoader;
 import io.github.dkruempe.kb.store.OptimizerCandidateRecord;
 import io.github.dkruempe.kb.store.OptimizerConflictException;
 import io.github.dkruempe.kb.store.OptimizerPolicyRecord;
@@ -46,6 +50,16 @@ public class AdminOptimizerService {
             String updatedBy, boolean builtIn) {
     }
 
+    /**
+     * One run plus the context the UI needs: candidates, the recomputed
+     * product coverage, whether the run was exploratory, and the failed job's
+     * message when the run failed asynchronously.
+     */
+    public record OptimizerRunView(OptimizerRunRecord run,
+            List<OptimizerCandidateRecord> candidates, OptimizerEligibility.Coverage coverage,
+            boolean exploratory, String failureMessage) {
+    }
+
     private final OptimizerRepository runs;
     private final RankingProfileRepository profiles;
     private final RankingOptimizationPolicyCodec policyCodec;
@@ -53,15 +67,18 @@ public class AdminOptimizerService {
     private final AdminRankingService ranking;
     private final AdminJobService jobs;
     private final EvalFileResolver evalFiles;
+    private final EvalSetLoader loader;
     private final EvalRunner evals;
     private final MaintenanceGuard guard;
     private final AdminAudit audit;
     private final ObjectMapper json = JsonMapper.builder().build();
+    private final Map<String, OptimizerEligibility.Coverage> coverageCache =
+            new ConcurrentHashMap<>();
 
     public AdminOptimizerService(OptimizerRepository runs, RankingProfileRepository profiles,
             RankingOptimizationPolicyCodec policyCodec, RankingProfileCodec profileCodec,
             AdminRankingService ranking, AdminJobService jobs, EvalFileResolver evalFiles,
-            EvalRunner evals, MaintenanceGuard guard, AdminAudit audit) {
+            EvalSetLoader loader, EvalRunner evals, MaintenanceGuard guard, AdminAudit audit) {
         this.runs = runs;
         this.profiles = profiles;
         this.policyCodec = policyCodec;
@@ -69,6 +86,7 @@ public class AdminOptimizerService {
         this.ranking = ranking;
         this.jobs = jobs;
         this.evalFiles = evalFiles;
+        this.loader = loader;
         this.evals = evals;
         this.guard = guard;
         this.audit = audit;
@@ -109,8 +127,21 @@ public class AdminOptimizerService {
         }
         String evalFile = request.evalFile() == null || request.evalFile().isBlank()
                 ? "questions.yaml" : request.evalFile().strip();
-        evalFiles.resolve(evalFile);
+        Path file = evalFiles.resolve(evalFile);
+        EvalQuestionSet set;
+        try {
+            set = loader.load(file);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Invalid eval set: " + e.getMessage(), e);
+        }
         RankingOptimizationPolicy policy = loadPolicy(request.policy());
+        OptimizerEligibility.Coverage coverage =
+                OptimizerEligibility.evaluate(set.questions(), product, policy);
+        if (!coverage.eligible()) {
+            throw new IllegalArgumentException("Product '" + product
+                    + "' is not optimizable with eval set '" + evalFile + "': "
+                    + coverage.reason());
+        }
         String id = UUID.randomUUID().toString();
         Instant now = Instant.now();
         OptimizerRunRecord run = new OptimizerRunRecord(id, product, evalFile,
@@ -153,6 +184,58 @@ public class AdminOptimizerService {
         return runs.candidates(id);
     }
 
+    /** Per-product tune/validate coverage of one eval set for the optimizer. */
+    public List<OptimizerEligibility.Coverage> coverage(String evalFile, String policyName) {
+        String file = evalFile == null || evalFile.isBlank() ? "questions.yaml"
+                : evalFile.strip();
+        Path path = evalFiles.resolve(file);
+        EvalQuestionSet set;
+        try {
+            set = loader.load(path);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Invalid eval set: " + e.getMessage(), e);
+        }
+        return OptimizerEligibility.coverage(set, loadPolicy(policyName));
+    }
+
+    public OptimizerRunView view(String id) {
+        OptimizerRunRecord run = run(id);
+        List<OptimizerCandidateRecord> candidates = candidates(id);
+        OptimizerEligibility.Coverage coverage = coverageCache.get(run.id());
+        if (coverage == null) {
+            coverage = computeCoverage(run);
+            if (coverage != null) {
+                coverageCache.put(run.id(), coverage);
+            }
+        }
+        boolean exploratory = coverage != null && coverage.exploratory();
+        String failureMessage = null;
+        if ("FAILED".equals(run.status()) && run.jobId() != null) {
+            try {
+                AdminJob job = jobs.get(run.jobId());
+                if (job != null) {
+                    failureMessage = job.message() != null && !job.message().isBlank()
+                            ? job.message() : job.detail();
+                }
+            } catch (RuntimeException e) {
+                failureMessage = null;
+            }
+        }
+        return new OptimizerRunView(run, candidates, coverage, exploratory, failureMessage);
+    }
+
+    private OptimizerEligibility.Coverage computeCoverage(OptimizerRunRecord run) {
+        try {
+            String file = run.evalFile() == null || run.evalFile().isBlank()
+                    ? "questions.yaml" : run.evalFile().strip();
+            EvalQuestionSet set = loader.load(evalFiles.resolve(file));
+            RankingOptimizationPolicy policy = policyCodec.parse(run.policyJson());
+            return OptimizerEligibility.evaluate(set.questions(), run.product(), policy);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     public OptimizerRunRecord apply(String runId, ApplyRequest request, String user) {
         OptimizerRunRecord run = run(runId);
         if (run.discardedAt() != null || run.appliedAt() != null) {
@@ -162,6 +245,15 @@ public class AdminOptimizerService {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown candidate"));
         if (!run.id().equals(candidate.runId())) {
             throw new IllegalArgumentException("Candidate does not belong to this run");
+        }
+        if (!candidate.feasible()) {
+            throw new OptimizerConflictException("Only a feasible candidate can be applied");
+        }
+        if ("BASELINE".equals(candidate.stage())) {
+            throw new OptimizerConflictException("The baseline candidate cannot be applied");
+        }
+        if (!"VALIDATE".equals(candidate.stage())) {
+            throw new OptimizerConflictException("Only a validated finalist can be applied");
         }
         long currentRev = profiles.find(run.product()).map(RankingProfileRecord::rev).orElse(0L);
         if (currentRev != request.expectedRev() || currentRev != run.baselineRankingRev()) {
@@ -216,10 +308,11 @@ public class AdminOptimizerService {
     }
 
     private void fail(OptimizerRunRecord run, String message) {
+        Instant startedAt = run.startedAt() == null ? Instant.now() : run.startedAt();
         OptimizerRunRecord failed = new OptimizerRunRecord(run.id(), run.product(), run.evalFile(),
                 run.policyJson(), run.baselineJson(), run.baselineRankingRev(),
                 run.baselineProfileJson(), run.yamlProfileHash(), "FAILED", run.jobId(),
-                run.corpusFingerprint(), run.createdBy(), run.createdAt(), run.startedAt(),
+                run.corpusFingerprint(), run.createdBy(), run.createdAt(), startedAt,
                 Instant.now(), run.recommendationCandidateId(), run.appliedCandidateId(),
                 run.appliedAt(), run.appliedBy(), run.appliedRev(), run.appliedFingerprint(),
                 run.discardedAt(), run.rev() + 1);

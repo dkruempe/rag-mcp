@@ -2,20 +2,27 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   fetchEvals,
+  fetchOptimizerCoverage,
   fetchOptimizerPolicies,
   fetchOptimizerRuns,
-  fetchRanking,
   saveOptimizerPolicy,
   startOptimizer,
 } from "../../api/admin";
 import { useApi } from "../../hooks/useApi";
 import { formatDate } from "../../utils/format";
-import { Button, Card, ErrorState, LoadingState, StatusBadge, useToast } from "../../components/ui";
+import {
+  Button,
+  Callout,
+  Card,
+  ErrorState,
+  LoadingState,
+  StatusBadge,
+  useToast,
+} from "../../components/ui";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { SelectField } from "../../components/forms/Controls";
 
 export function AdminOptimizerPage() {
-  const ranking = useApi("admin:ranking", fetchRanking);
   const evals = useApi("admin:evals", fetchEvals);
   const policies = useApi("admin:optimizer-policies", fetchOptimizerPolicies);
   const runs = useApi("admin:optimizer-runs", fetchOptimizerRuns);
@@ -30,25 +37,16 @@ export function AdminOptimizerPage() {
   const [policyName, setPolicyName] = useState("custom");
   const [policyRev, setPolicyRev] = useState(0);
   const [savingPolicy, setSavingPolicy] = useState(false);
+  const coverage = useApi(`admin:optimizer-coverage:${evalFile}|${policy}`, (signal) =>
+    evalFile ? fetchOptimizerCoverage(evalFile, policy, signal) : Promise.resolve([]),
+  );
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  if (ranking.loading && !ranking.data) {
-    return <LoadingState label="Loading optimizer…" />;
-  }
-  if (ranking.error || !ranking.data) {
-    return (
-      <ErrorState
-        title="Optimizer unavailable"
-        action={<Button onClick={ranking.reload}>Retry</Button>}
-      >
-        {ranking.error}
-      </ErrorState>
-    );
-  }
-
-  const products = ranking.data.products;
+  const coverageRows = coverage.data ?? [];
+  const selectedCoverage = coverageRows.find((row) => row.product === product) ?? null;
   const files = evals.data?.files.filter((file) => file.runnable).map((file) => file.name) ?? [];
+  const canStart = Boolean(product && evalFile && selectedCoverage?.eligible && !busy);
 
   async function start() {
     setBusy(true);
@@ -80,6 +78,7 @@ export function AdminOptimizerPage() {
       showToast("Policy saved.", "success");
       setEditingPolicy(null);
       policies.reload();
+      coverage.reload();
     } catch (cause) {
       showToast(cause instanceof Error ? cause.message : "Policy save failed.", "danger");
     } finally {
@@ -114,18 +113,26 @@ export function AdminOptimizerPage() {
             label="Product"
             value={product}
             onChange={(event) => setProduct(event.target.value)}
+            hint={evalFile ? undefined : "Select an eval set first."}
             options={[
               { value: "", label: "Choose a product" },
-              ...products.map((row) => ({
+              ...coverageRows.map((row) => ({
                 value: row.product,
-                label: `${row.product} (${row.questions} questions)`,
+                label: `${row.product} — ${row.tune}/${row.validate} tune/validate${
+                  row.exploratory ? " (exploratory)" : ""
+                }${row.eligible ? "" : " (blocked)"}`,
+                disabled: !row.eligible,
               })),
             ]}
           />
           <SelectField
             label="Eval set"
             value={evalFile}
-            onChange={(event) => setEvalFile(event.target.value)}
+            onChange={(event) => {
+              setEvalFile(event.target.value);
+              setProduct("");
+              setError(null);
+            }}
             options={[
               { value: "", label: "Choose an eval set" },
               ...files.map((name) => ({ value: name, label: name })),
@@ -164,14 +171,75 @@ export function AdminOptimizerPage() {
             <Button
               variant="primary"
               loading={busy}
-              disabled={!product || !evalFile}
+              disabled={!canStart}
               onClick={() => void start()}
             >
               Start optimization
             </Button>
           </div>
         </div>
+        {selectedCoverage && !selectedCoverage.eligible && (
+          <Callout tone="warning" title="Product not optimizable">
+            {selectedCoverage.reason ??
+              "This product does not have enough tune/validate questions in the selected eval set."}
+          </Callout>
+        )}
       </Card>
+
+      {evalFile && (
+        <Card
+          title="Coverage"
+          description="Tune/validate questions per product in the selected eval set."
+        >
+          {coverage.loading ? (
+            <LoadingState label="Loading coverage…" />
+          ) : coverage.error ? (
+            <ErrorState
+              title="Coverage unavailable"
+              action={<Button onClick={coverage.reload}>Retry</Button>}
+            >
+              {coverage.error}
+            </ErrorState>
+          ) : coverageRows.length === 0 ? (
+            <p className="field-hint">This eval set has no product-scoped questions.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table responsive-table optimizer-coverage">
+                <caption className="visually-hidden">Optimizer coverage for {evalFile}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Tune</th>
+                    <th scope="col">Validate</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {coverageRows.map((row) => (
+                    <tr key={row.product}>
+                      <td className="mono" data-label="Product">
+                        {row.product}
+                      </td>
+                      <td data-label="Tune">{row.tune}</td>
+                      <td data-label="Validate">{row.validate}</td>
+                      <td data-label="Status">
+                        <StatusBadge
+                          status={
+                            row.eligible ? (row.exploratory ? "EXPLORATORY" : "READY") : "BLOCKED"
+                          }
+                          tone={row.eligible ? (row.exploratory ? "warning" : "success") : "danger"}
+                        />
+                      </td>
+                      <td data-label="Reason">{row.reason ?? "–"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card
         title="Policies"
@@ -229,7 +297,7 @@ export function AdminOptimizerPage() {
           <p className="field-hint">No optimizer runs yet.</p>
         ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table responsive-table">
               <caption className="visually-hidden">Optimizer runs</caption>
               <thead>
                 <tr>
@@ -243,13 +311,15 @@ export function AdminOptimizerPage() {
               <tbody>
                 {(runs.data ?? []).map((run) => (
                   <tr key={run.id}>
-                    <td className="mono">{run.id}</td>
-                    <td>{run.product}</td>
-                    <td>
+                    <td className="mono" data-label="Run">
+                      {run.id}
+                    </td>
+                    <td data-label="Product">{run.product}</td>
+                    <td data-label="Status">
                       <StatusBadge status={run.status} />
                     </td>
-                    <td>{formatDate(run.createdAt)}</td>
-                    <td>
+                    <td data-label="Created">{formatDate(run.createdAt)}</td>
+                    <td data-label="Open">
                       <Link className="button-link" to={`/admin/optimizer/runs/${run.id}`}>
                         Details
                       </Link>

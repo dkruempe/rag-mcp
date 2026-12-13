@@ -16,7 +16,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1812 tests
+mvn -B -ntp test                    # full suite; currently 1855 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -384,6 +384,19 @@ Rules:
    otherwise the checker fails. Add the row in the same commit as the file.
 7. **Verify with `scripts/check-docs.sh`** before committing (`exit 0` and the
    `docs check OK` line). CI runs the same script.
+
+## Knowledge base
+
+Use the local `kb.intern` corpus for documented product behavior before answering from memory. Load the
+`kb-intern` skill for the workflow.
+
+- Relevant products: `spring-boot` (4.0), `spring-batch` (6.0), `maven`, `junit`, `postgresql`, `docker`,
+  `kubernetes`, and `typescript`.
+- Query in English, pass the product filter, check `answerable`, and resolve every citation with
+  `kb_get_document` before citing `[doc_id:Lx-Ly]`.
+- The KB documents the product; this repository's POM, source, CI, and test output win for project state. Check the
+  hit version against the POM before applying version-specific advice.
+- The full active catalog is `~/.config/opencode/docs/kb-intern-catalog.md`.
 
 ## Repository map
 

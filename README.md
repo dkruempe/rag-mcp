@@ -229,8 +229,24 @@ answerability gate and a release gate against a stored baseline. Numbers and met
 OpenCode:
 
 ```jsonc
-{ "mcp": { "kb": { "type": "remote", "url": "http://127.0.0.1:8080/mcp" } } }
+{
+  "mcp": {
+    "servers": {
+      "kb": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:KB_MCP_TOKEN}"
+        }
+      }
+    }
+  }
+}
 ```
+
+The project-level `.opencode/opencode.json` declares the same endpoint as a disabled
+`kb.local` entry; set `KB_MCP_TOKEN` and remove `disabled` to use it.
 
 A standard server exposes six read-only tools (`kb_search`, `kb_get_document`,
 `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`), all with explicit
@@ -282,7 +298,7 @@ mvn -B -ntp verify     # tests, PMD gate
 mvn -B -ntp package    # target/kb.jar
 ```
 
-1812 tests, in-memory Derby and H2, no network required.
+1855 tests, in-memory Derby and H2, no network required.
 
 Project structure, architecture decisions and extension points:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Checks and conventions:

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-09
+updated: 2026-12-12
 supersedes: []
 ---
 
@@ -409,10 +409,25 @@ is not enough. Old rows stay `NULL`, and the UI renders them via the shared
 ```jsonc
 {
   "mcp": {
-    "kb": { "type": "remote", "url": "http://127.0.0.1:8080/mcp" }
+    "servers": {
+      "kb": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:KB_MCP_TOKEN}"
+        }
+      }
+    }
   }
 }
 ```
+
+When `kb.mcp.token` is set, `KB_MCP_TOKEN` must be set in the environment OpenCode starts
+from and match it; on loopback with no token, the empty bearer is accepted. The
+project-level `.opencode/opencode.json` in this repository declares the same server as
+`kb.local` with `"disabled": true`; set `KB_MCP_TOKEN` and remove `disabled` to connect.
+Use either that entry or the `kb` entry above, not both.
 
 **Claude Desktop** (stdio fallback):
 
@@ -432,8 +447,9 @@ is not enough. Old rows stay `NULL`, and the UI renders them via the shared
 }
 ```
 
-`--kb.mode=connect` prints both snippets with resolved host/port/token; it writes no
-client configuration. In stdio mode stdout remains JSON-RPC only.
+`--kb.mode=connect` prints both snippets with resolved host/port/token; its OpenCode output
+uses the V2 `mcp.servers` layout, matching the block above. It writes no client
+configuration. In stdio mode stdout remains JSON-RPC only.
 
 ## MCP-Tools
 
@@ -711,8 +727,38 @@ Editierbar sind unter anderem:
 
 `tableBoost > 0` und ein aktiver Table-Branch werden zusammen abgelehnt (sie würden
 stacken). Profil-JSON mit unbekannten Feldern wird ebenfalls abgelehnt. Die Profilzeilen
-liegen in Derby (`ranking_profile`, Schema 9) und werden mit dem Backup gesichert.
+liegen in Derby (`ranking_profile`, Schema 10) und werden mit dem Backup gesichert.
 Die globale Konfiguration auf `Admin → Settings` bleibt read-only.
+
+### Which products can be optimized
+
+The optimizer evaluates one product per run against the selected eval set. Eligibility uses
+the same tune/validate split as the run:
+
+- Default: at least **10 questions per split** (`quality.minQuestionsPerSplit`, default 10).
+- `quality.allowSmallSets=true` lowers the floor by two, to **8–9 per split** for the
+  default policy (the floor is `max(1, minQuestionsPerSplit - 2)`).
+- A split below `quality.exploratoryBelow` (default 20) is marked `EXPLORATORY`, including
+  8–9 with `allowSmallSets=true`. The recommendation is still manual; nothing is applied
+  automatically.
+- `quality.minScoreGain` (default 0.005) is the minimum improvement over the baseline
+  full-tune score. If no feasible candidate clears it, the run completes without a
+  recommendation.
+- Apply accepts only a feasible `VALIDATE` finalist; the `BASELINE`, `SCREEN` and `FULL`
+  rows are not applicable via the API.
+- Table knobs (`tableBranchEnabled`, `tableBranchWeight`, `tableBoost`,
+  `tableBoostQueryTerms`) are not screened when the baseline eval has no table targets
+  (`table.targetTotal == 0` in both the tune and validate reports); table gold with zero
+  baseline hits keeps the knobs screened.
+- `GET /api/admin/optimizer/coverage?evalFile=&policy=` returns one row per product with
+  `tune`, `validate`, `eligible`, `exploratory` and a `reason`. The UI shows this as a
+  Coverage table and disables Start for a `BLOCKED` product.
+- `POST /api/admin/ranking/optimize` re-checks eligibility and rejects an ineligible
+  product synchronously with the tune/validate counts; no run and no job is created.
+
+When a product has no negative probes or no positive rows, the answerability gate is shown
+as an advisory in the candidate note (`not measured (0 probes)` /
+`not measured (0 positive rows)`); a missing or unreadable probe file still fails the run.
 
 Full reference: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md).
 

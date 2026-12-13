@@ -62,6 +62,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Ranking optimizer: eligibility is now a synchronous preflight. A new
+  `GET /api/admin/optimizer/coverage?evalFile=&policy=` returns tune/validate counts per
+  product, `POST /api/admin/ranking/optimize` rejects an ineligible product with HTTP 400
+  instead of queueing a job that fails later, and the UI disables Start from the coverage
+  table. `allowSmallSets` (8–9 per split) and `exploratoryBelow` are honoured, the baseline
+  is checked against the table and answerability gates, strict/v1 answerability uses the
+  validate split, and a FAILED run shows the job's failure message plus actionable
+  rejection reasons instead of "No feasible recommendation". When a product has no negative
+  probes or no positive rows, the answerability gate is reported as
+  `not measured (0 probes)` / `not measured (0 positive rows)` instead of silently passing.
+  A recommendation must now beat the baseline full-tune score by `quality.minScoreGain`
+  (default 0.005); table knobs are skipped when the baseline eval has no table targets;
+  legacy policies without `quality.minScoreGain` keep parsing with the default; and a run
+  that fails before `RUNNING` still records `startedAt`. Table evidence is based on table
+  targets (`table.targetTotal`), not successful hits; `answerability.rule` accepts
+  `strict`, `v1`, `v2`, `mixed` and `calibrated` (non-strict values use the v1 counts for
+  compatibility); the `BASELINE` candidate carries the full-tune score; and a table-only
+  policy with no table targets fails fast with "No screenable knobs ...". `apply` is
+  restricted to a feasible `VALIDATE` finalist, the validate budget selects feasible
+  finalists first, and the run view caches the coverage per run.
 - The admin job JSON now includes `percent` and `running`, so the React job monitor renders
   real progress and stops polling when a job finishes.
 - The dashboard progress stream and `/api/dashboard/progress` also serialize `percent` and

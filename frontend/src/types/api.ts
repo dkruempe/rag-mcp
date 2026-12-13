@@ -572,9 +572,22 @@ export interface OptimizerCandidate {
   capturedAt: string;
 }
 
+export interface OptimizerCoverage {
+  product: string;
+  total: number;
+  tune: number;
+  validate: number;
+  eligible: boolean;
+  exploratory: boolean;
+  reason: string | null;
+}
+
 export interface OptimizerRunView {
   run: OptimizerRun;
   candidates: OptimizerCandidate[];
+  coverage: OptimizerCoverage | null;
+  exploratory: boolean;
+  failureMessage: string | null;
 }
 
 export interface OptimizerCandidateMetrics {

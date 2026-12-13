@@ -9,6 +9,7 @@ import type {
   EvalSet,
   ImportBundle,
   ImportData,
+  OptimizerCoverage,
   OptimizerPolicyRecord,
   OptimizerRun,
   OptimizerRunView,
@@ -116,6 +117,15 @@ export function fetchOptimizerRun(id: string, signal?: AbortSignal): Promise<Opt
   return apiGet<OptimizerRunView>(`/api/admin/optimizer/runs/${encodeURIComponent(id)}`, {
     signal,
   });
+}
+
+export function fetchOptimizerCoverage(
+  evalFile: string,
+  policy: string,
+  signal?: AbortSignal,
+): Promise<OptimizerCoverage[]> {
+  const params = new URLSearchParams({ evalFile, policy });
+  return apiGet<OptimizerCoverage[]>(`/api/admin/optimizer/coverage?${params}`, { signal });
 }
 
 export function startOptimizer(request: {

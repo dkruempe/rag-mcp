@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-12
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -478,3 +478,22 @@ Neue Route `/admin/ranking/optimize` (oder Tab auf `/admin/ranking`):
 3. Sollen Anker/Canonical Rules später durch ein separates, regelbasiertes Verfahren
    vorgeschlagen werden? (Nicht Teil dieses Plans.)
 4. Sollen Läufe automatisch nachts laufen? (Nicht Teil dieses Plans; manueller Start.)
+
+## Nachtrag 2026-12-13: Eligibility, Gates und Empfehlungsqualität
+
+**Gefundene Lücke.** Die erste Umsetzung prüfte die Mindestfragen nur im asynchronen Job. Ein Lauf für `kubernetes` mit einem 4/9-Split startete scheinbar erfolgreich und scheiterte erst als Job; die Run-Ansicht zeigte danach „No feasible recommendation“ statt der Ursache. Coverage-API, `allowSmallSets`/`exploratory`, Baseline-Gates sowie die Tabellen- und Holdout-Feasibility fehlten im ausgelieferten Pfad.
+
+**Umgesetzt (Stand 2026-12-13).**
+- `OptimizerEligibility` + `GET /api/admin/optimizer/coverage`; `POST /api/admin/ranking/optimize` lehnt ein nicht optimierbares Produkt synchron mit HTTP 400 ab, bevor ein Lauf/Job entsteht.
+- `allowSmallSets` (8–9) und `exploratoryBelow` (10–19) umgesetzt; die UI zeigt Tune/Validate, READY/EXPLORATORY/BLOCKED und deaktiviert Start.
+- Baseline-Gates für Tabelle und Answerability auf Tune **und** Validate; `strict`/`v1` (weitere Gate-Namen für Alt-Policies akzeptiert, v1-Zahlen), leere Nenner als Advisory.
+- Tabellen-Evidenz über `targetTotal` (nicht Treffer); positive Tabellenwerte zuerst; Tabellen-only ohne Tabellen-Gold bricht mit „No screenable knobs“ ab.
+- `quality.minScoreGain` (Default 0.005) und der Baseline-Full-Tune-Score verhindern neutrale Empfehlungen; alte Policies ohne das Feld parsen mit 0.005.
+- VALIDATE kombiniert Tune- und Holdout-Feasibility; der Score bleibt der Tune-Score; `apply` akzeptiert nur einen feasible VALIDATE-Finalisten.
+- `BASELINE`-Kandidat auf der 8-Fragen-Latenzstichprobe (Chart-Baseline); `startedAt`/`finishedAt` gesetzt; Coverage pro Lauf gecacht.
+- UI: FAILED zeigt die echte Job-Meldung; Holdout-Metriken und Full-Tune-Score getrennt; No-Recommendation zeigt besten feasible Finalisten vs. Schwelle; mobile Karten für Coverage/History/Chart/Candidates.
+- Tests: Java **1855**, Playwright **23**; voller Pipeline-Test mit gemocktem EvalRunner, Eligibility-/Gate-/Apply-/Cache-Tests, E2E-Coverage-/FAILED-/Apply-Szenarien.
+
+**Verifikation.** `mvn -B -ntp verify` → 1855 Tests, 0 Failures/Errors, 11 skipped, BUILD SUCCESS, PMD-Gate grün; `check-test-count`/`check-docs`/`check-anchors`/`check-eval-fixtures` grün; echter `cics`-Default-Lauf `COMPLETED` mit Empfehlung `rrfVectorWeight=0.5` (Score gleich FULL, Tabellen-Gate bei positiven Tabellen-Kandidaten ausgelöst).
+
+**Review-Status.** Code-Review final LGTM. Ein formeller `plan-critic`-PASS wurde für diesen Nachtrag nicht erteilt; die Ursprungsplanung hatte keinen PASS. Die vier finalen Low-Hinweise (Apply-API auf VALIDATE begrenzt, Validate feasible-first, Service-`fail`-Test, Coverage-Cache) sind umgesetzt.

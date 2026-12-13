@@ -657,6 +657,27 @@ public class EvalRunner {
         return lastAnswerability;
     }
 
+    /**
+     * Positive counts judged by the strict gate of the most recent gold run.
+     * Uses only {@code positive()} rows, so {@code truePositiveRate()} is the
+     * strict true-positive rate. {@code fallback} is already applied by
+     * {@link AnswerabilitySample#strictAnswerable()}.
+     */
+    public AnswerabilityCounts lastStrictAnswerability() {
+        int rows = 0;
+        int strictAnswerable = 0;
+        for (AnswerabilitySample sample : lastPositiveSamples) {
+            if (!sample.positive()) {
+                continue;
+            }
+            rows++;
+            if (sample.strictAnswerable()) {
+                strictAnswerable++;
+            }
+        }
+        return new AnswerabilityCounts(rows, strictAnswerable, rows, strictAnswerable);
+    }
+
     /** Labelled negative rows from the most recent {@link #runNegatives} call. */
     public java.util.List<AnswerabilitySample> lastNegativeSamples() {
         return lastNegativeSamples;
@@ -668,6 +689,7 @@ public class EvalRunner {
         AnswerabilityProbeSet probeSet = probeLoader.load(probeFile);
         int total = 0;
         int rejected = 0;
+        int strictRejected = 0;
         List<String> falsePositives = new ArrayList<>();
         for (AnswerabilityProbe probe : probeSet.probes()) {
             if (product != null && !product.isBlank()
@@ -686,14 +708,30 @@ public class EvalRunner {
             } else {
                 rejected++;
             }
+            // Same strict -> mixed -> v1 fallback as AnswerabilitySample.strictAnswerable().
+            io.github.dkruempe.kb.search.Answerability.Verdict strict =
+                    explanation.strict() != null
+                            ? explanation.strict()
+                            : explanation.mixed() != null ? explanation.mixed()
+                                    : explanation.v1();
+            if (!strict.answerable()) {
+                strictRejected++;
+            }
         }
-        return new NegativeCounts(total, rejected, List.copyOf(falsePositives));
+        return new NegativeCounts(total, rejected, strictRejected,
+                List.copyOf(falsePositives));
     }
 
     /** Negative counts without calibration or file output. */
-    public record NegativeCounts(int total, int rejected, List<String> falsePositives) {
+    public record NegativeCounts(int total, int rejected, int strictRejected,
+            List<String> falsePositives) {
         public double falsePositiveRate() {
             return total == 0 ? 0.0 : (double) falsePositives.size() / total;
+        }
+
+        /** False-positive rate of the strict gate, using the configured gate as fallback. */
+        public double strictFalsePositiveRate() {
+            return total == 0 ? 0.0 : (double) (total - strictRejected) / total;
         }
     }
 

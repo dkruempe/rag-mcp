@@ -229,6 +229,7 @@ class AdminSecurityIntegrationTest {
                 "/api/admin/ranking/profiles",
                 "/api/admin/ranking/profiles/reset",
                 "/api/admin/ranking/optimize",
+                "/api/admin/optimizer/coverage",
                 "/api/admin/optimizer/policies",
                 "/api/admin/optimizer/policies/reset",
                 "/api/admin/optimizer/runs/run-1/apply",

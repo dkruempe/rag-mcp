@@ -25,7 +25,7 @@ export function OptimizerRunPage() {
   const [discard, setDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
   const { showToast } = useToast();
-  usePolling(run.data?.run.status === "RUNNING", run.reload);
+  usePolling(run.data?.run.status === "RUNNING" || run.data?.run.status === "QUEUED", run.reload);
 
   if (run.loading && !run.data) {
     return <LoadingState label="Loading optimizer run…" />;
@@ -33,10 +33,29 @@ export function OptimizerRunPage() {
   if (run.error || !run.data) {
     return <ErrorState title="Optimizer run unavailable">{run.error}</ErrorState>;
   }
-  const { run: record, candidates } = run.data;
-  const baseline = metrics(record.baselineJson);
+  const { run: record, candidates, coverage, exploratory, failureMessage } = run.data;
+  const baselineCandidate = candidates.find((candidate) => candidate.stage === "BASELINE");
+  const baseline = metrics(baselineCandidate?.metricsJson ?? record.baselineJson);
+  const baselineMetrics = baselineCandidate ? metrics(baselineCandidate.metricsJson) : null;
+  const sampleSize = baselineMetrics?.totalQuestions;
+  const sampleLabel = sampleSize
+    ? `the fixed ${sampleSize}-question latency sample`
+    : "the fixed latency sample";
   const recommended =
     candidates.find((candidate) => candidate.id === record.recommendationCandidateId) ?? null;
+  const chartCandidates = candidates.filter((candidate) => candidate.stage === "SCREEN");
+  const recommendedScreen = chartCandidates.find(
+    (candidate) => candidate.profileJson === recommended?.profileJson,
+  );
+  const baselineScore = baselineCandidate?.score ?? null;
+  const minScoreGain = policyMinScoreGain(record.policyJson);
+  const bestFeasible =
+    candidates
+      .filter((candidate) => candidate.stage === "VALIDATE" && candidate.feasible)
+      .sort((left, right) => right.score - left.score)[0] ?? null;
+  const gateRejected = candidates
+    .filter((candidate) => candidate.stage === "VALIDATE" && !candidate.feasible)
+    .slice(0, 3);
 
   async function apply() {
     if (applyId == null) {
@@ -84,6 +103,12 @@ export function OptimizerRunPage() {
           <p className="card-subtitle">
             Basis-Rev {record.baselineRankingRev} · Policy {record.policyJson.length} bytes
           </p>
+          {coverage && (
+            <p className="card-subtitle">
+              Tune {coverage.tune} · Validate {coverage.validate}
+              {exploratory ? " · Exploratory" : ""}
+            </p>
+          )}
         </div>
         <div className="status-facts">
           <StatusBadge status={record.status} />
@@ -92,21 +117,35 @@ export function OptimizerRunPage() {
         </div>
       </section>
 
+      {record.status === "QUEUED" && (
+        <Callout tone="info" title="Baseline evaluation queued">
+          The baseline is evaluated before candidates; this can take a minute.
+        </Callout>
+      )}
       {record.status === "RUNNING" && (
         <Callout tone="info" title="Optimization running">
           Candidates are evaluated sequentially; this can take a few minutes.
         </Callout>
       )}
-      {record.status === "FAILED" && (
-        <Callout tone="danger" title="Run failed">
-          Check the job detail and server log for the cause.
+      {exploratory && (
+        <Callout tone="info" title="Exploratory run">
+          Fewer than the policy's exploratory threshold of questions per split. A recommendation is
+          still manual; no profile is applied automatically.
         </Callout>
       )}
 
-      {recommended ? (
+      {record.status === "FAILED" ? (
+        <Callout tone="danger" title="Run failed" live>
+          {failureMessage ?? "The job failed. Open the job detail for the complete message."}
+        </Callout>
+      ) : recommended ? (
         <Card
           title="Recommendation"
-          description="Only feasible candidates are recommended. Apply remains a manual action."
+          description={
+            exploratory
+              ? "Only feasible candidates are recommended. Apply remains a manual action. Exploratory run: fewer than the policy's exploratory threshold of questions per split; no profile is applied automatically."
+              : "Only feasible candidates are recommended. Apply remains a manual action."
+          }
           actions={
             !record.appliedAt && !record.discardedAt ? (
               <Button variant="primary" onClick={() => setApplyId(recommended.id)}>
@@ -116,37 +155,58 @@ export function OptimizerRunPage() {
           }
         >
           <div className="metric-grid">
-            <MetricCard label="Recall" value={formatPercent(metric(recommended, "recallAtK"))} />
-            <MetricCard label="MRR" value={formatPercent(metric(recommended, "mrrAtK"))} />
             <MetricCard
-              label="Strict MRR"
+              label="Holdout recall"
+              value={formatPercent(metric(recommended, "recallAtK"))}
+            />
+            <MetricCard label="Holdout MRR" value={formatPercent(metric(recommended, "mrrAtK"))} />
+            <MetricCard
+              label="Holdout strict MRR"
               value={formatPercent(metric(recommended, "strictMrrAtK"))}
             />
             <MetricCard
-              label="p95"
+              label="Holdout p95"
               value={`${formatNumber(metric(recommended, "p95LatencyMs"))} ms`}
             />
-            <MetricCard label="Score" value={formatPercent(recommended.score)} />
+            <MetricCard label="Score (full tune)" value={formatPercent(recommended.score)} />
           </div>
           <details>
             <summary>Profile delta</summary>
             <pre className="admin-detail">{recommended.profileJson}</pre>
           </details>
         </Card>
-      ) : (
+      ) : record.status === "COMPLETED" ? (
         <Callout tone="warning" title="No feasible recommendation">
-          All candidates violated at least one policy bound. Nothing will be applied.
+          <p>No candidate met the policy gates and the minimum score gain. Nothing was applied.</p>
+          {bestFeasible && baselineScore != null && (
+            <p>
+              Best feasible finalist: {formatPercent(bestFeasible.score)}; required:{" "}
+              {formatPercent(baselineScore + minScoreGain)} (baseline {formatPercent(baselineScore)}{" "}
+              + gain {formatPercent(minScoreGain)}).
+            </p>
+          )}
+          {gateRejected.length > 0 && (
+            <ul>
+              {gateRejected.map((candidate) => (
+                <li key={candidate.id}>{candidate.note ?? "No note recorded."}</li>
+              ))}
+            </ul>
+          )}
         </Callout>
-      )}
+      ) : null}
 
-      {baseline && candidates.some((candidate) => metrics(candidate.metricsJson)) && (
+      {baseline && chartCandidates.some((candidate) => metrics(candidate.metricsJson)) && (
         <Card
           title="Quality vs. latency"
-          description="MRR (higher is better) against p95 (lower is better)."
+          description={`Screen candidates on ${sampleLabel}; the recommendation is validated on the holdout and shown above.`}
         >
-          <Scatter candidates={candidates} baseline={baseline} recommendedId={recommended?.id} />
+          <Scatter
+            candidates={chartCandidates}
+            baseline={baseline}
+            recommendedId={recommendedScreen?.id}
+          />
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table responsive-table">
               <caption className="visually-hidden">Candidate metrics</caption>
               <thead>
                 <tr>
@@ -163,12 +223,14 @@ export function OptimizerRunPage() {
                   const m = metrics(candidate.metricsJson);
                   return (
                     <tr key={candidate.id}>
-                      <td>{candidate.stage}</td>
-                      <td>{formatPercent(m?.recallAtK)}</td>
-                      <td>{formatPercent(m?.mrrAtK)}</td>
-                      <td>{m?.p95LatencyMs != null ? `${m.p95LatencyMs} ms` : "–"}</td>
-                      <td>{candidate.feasible ? "yes" : "no"}</td>
-                      <td>{formatPercent(candidate.score)}</td>
+                      <td data-label="Stage">{candidate.stage}</td>
+                      <td data-label="Recall">{formatPercent(m?.recallAtK)}</td>
+                      <td data-label="MRR">{formatPercent(m?.mrrAtK)}</td>
+                      <td data-label="p95">
+                        {m?.p95LatencyMs != null ? `${m.p95LatencyMs} ms` : "–"}
+                      </td>
+                      <td data-label="Feasible">{candidate.feasible ? "yes" : "no"}</td>
+                      <td data-label="Score">{formatPercent(candidate.score)}</td>
                     </tr>
                   );
                 })}
@@ -180,7 +242,7 @@ export function OptimizerRunPage() {
 
       <Card title="Candidates" description="Every persisted stage, including rejected candidates.">
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table responsive-table">
             <caption className="visually-hidden">Optimizer candidates</caption>
             <thead>
               <tr>
@@ -195,12 +257,12 @@ export function OptimizerRunPage() {
             <tbody>
               {candidates.map((candidate) => (
                 <tr key={candidate.id}>
-                  <td>{candidate.seq}</td>
-                  <td>{candidate.stage}</td>
-                  <td>{formatPercent(candidate.score)}</td>
-                  <td>{candidate.feasible ? "yes" : "no"}</td>
-                  <td>{candidate.note ?? "–"}</td>
-                  <td>
+                  <td data-label="#">{candidate.seq}</td>
+                  <td data-label="Stage">{candidate.stage}</td>
+                  <td data-label="Score">{formatPercent(candidate.score)}</td>
+                  <td data-label="Feasible">{candidate.feasible ? "yes" : "no"}</td>
+                  <td data-label="Note">{candidate.note ?? "–"}</td>
+                  <td data-label="Action">
                     {candidate.id === record.recommendationCandidateId &&
                     !record.appliedAt &&
                     !record.discardedAt ? (
@@ -270,6 +332,32 @@ function metrics(value: string | null | undefined): OptimizerCandidateMetrics | 
 function metric(candidate: OptimizerCandidate, key: keyof OptimizerCandidateMetrics): number {
   const value = metrics(candidate.metricsJson)?.[key];
   return typeof value === "number" ? value : 0;
+}
+
+/**
+ * Reads the policy's minimum score gain from its JSON. Parsing failures fall
+ * back to 0 so a malformed snapshot never hides the callout; a present
+ * `quality` object without the field uses the backend default of 0.005.
+ */
+function policyMinScoreGain(value: string | null | undefined): number {
+  if (!value) {
+    return 0;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return 0;
+  }
+  if (typeof parsed !== "object" || parsed === null || !("quality" in parsed)) {
+    return 0;
+  }
+  const quality = (parsed as { quality?: unknown }).quality;
+  if (typeof quality !== "object" || quality === null) {
+    return 0;
+  }
+  const gain = (quality as { minScoreGain?: unknown }).minScoreGain;
+  return typeof gain === "number" ? gain : 0.005;
 }
 
 function Scatter({

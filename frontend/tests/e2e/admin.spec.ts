@@ -472,6 +472,7 @@ test("optimizer runs on a small product and applies the recommendation", async (
       minQuestionsPerSplit: 10,
       exploratoryBelow: 20,
       allowSmallSets: true,
+      minScoreGain: 0.0,
     },
     answerability: {
       enabled: false,
@@ -529,17 +530,137 @@ test("optimizer runs on a small product and applies the recommendation", async (
     const response = await fetch(`/api/admin/optimizer/runs/${id}`);
     return (await response.json()) as {
       run: { status: string; recommendationCandidateId: number | null; baselineRankingRev: number };
-      candidates: Array<{ id: number; feasible: boolean }>;
+      candidates: Array<{ id: number; stage: string; feasible: boolean; score: number }>;
     };
   }, run.id);
   expect(view.run.status).toBe("COMPLETED");
-  expect(view.run.recommendationCandidateId).not.toBeNull();
+
+  // The 60 identical questions over one document saturate baseline MRR at 1.0,
+  // so a recommendation that needs a strict score gain depends on sub-millisecond
+  // latency noise (minScoreGain: 0.0). This test covers the apply path; the
+  // selector is covered by the real run and RankingOptimizerRunTest. Fall back
+  // to the best feasible finalist when no strictly better recommendation exists.
+  const applyCandidateId =
+    view.run.recommendationCandidateId ??
+    [...view.candidates]
+      .filter((candidate) => candidate.feasible && candidate.stage === "VALIDATE")
+      .sort((left, right) => right.score - left.score)[0]?.id ??
+    null;
+  expect(applyCandidateId).not.toBeNull();
+  if (applyCandidateId == null) {
+    throw new Error("optimizer run produced no applicable candidate");
+  }
+
+  await page.goto(`/admin/optimizer/runs/${run.id}`);
+  const candidateTable = page.getByRole("table", { name: "Optimizer candidates" });
+  await expect(candidateTable.getByRole("row", { name: /BASELINE/ })).toBeVisible();
 
   await mutate(page, `/api/admin/optimizer/runs/${run.id}/apply`, {
-    candidateId: view.run.recommendationCandidateId,
+    candidateId: applyCandidateId,
     expectedRev: view.run.baselineRankingRev,
   });
   await page.goto("/admin/ranking");
   const row = page.getByRole("row", { name: /^e2e-opt/ });
   await expect(row.getByText("DB")).toBeVisible();
+
+  const failingPolicy = {
+    version: 1,
+    quality: {
+      maxRecallDrop: 1.0,
+      maxMrrDrop: 1.0,
+      maxStrictMrrDrop: 1.0,
+      minQuestionsPerSplit: 10,
+      exploratoryBelow: 20,
+      allowSmallSets: true,
+    },
+    answerability: {
+      enabled: true,
+      maxFpr: 0.1,
+      minTpr: 0.9,
+      rule: "strict",
+      probeFile: "does-not-exist.yaml",
+    },
+    performance: {
+      maxP95RegressionPct: 1.0,
+      p95FloorMs: 100000.0,
+      rerankP95FloorMs: 100000.0,
+      latencyRepeats: 1,
+    },
+    objective: { qualityWeight: 0.7, latencyWeight: 0.3, qualityMetric: "mrr" },
+    budget: {
+      screenCandidates: 1,
+      fullCandidates: 1,
+      validateCandidates: 1,
+      maxRuntimeMinutes: 5,
+      splitSeed: 42,
+    },
+    scope: { allowedKnobs: ["bm25Operator"] },
+    safety: { requireManualApply: true, requireCorpusFingerprint: true },
+  };
+  await mutate(page, "/api/admin/optimizer/policies", {
+    name: "e2e-opt-answerability-fail",
+    policyJson: JSON.stringify(failingPolicy),
+    expectedRev: 0,
+  });
+  const failedRun = await mutate<{ id: string }>(page, "/api/admin/ranking/optimize", {
+    product: "e2e-opt",
+    evalFile: "e2e-opt-questions.yaml",
+    policy: "e2e-opt-answerability-fail",
+    mode: "keyword",
+    topK: 5,
+  });
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(async (id) => {
+          const response = await fetch(`/api/admin/optimizer/runs/${id}`);
+          const body = (await response.json()) as { run: { status: string } };
+          return body.run.status;
+        }, failedRun.id),
+      { timeout: 120_000, intervals: [1_000] },
+    )
+    .toBe("FAILED");
+
+  await page.goto(`/admin/optimizer/runs/${failedRun.id}`);
+  await expect(page.getByRole("heading", { name: "Run failed", level: 2 })).toBeVisible();
+  await expect(page.getByText(/Baseline fails the policy gates/)).toBeVisible();
+  await expect(page.getByText("No feasible recommendation")).toBeHidden();
+});
+
+test("optimizer coverage blocks a product with too few questions", async ({ page }) => {
+  await login(page);
+  const questions = Array.from({ length: 9 }, (_, index) => {
+    const suffix = Math.random().toString(36).slice(2, 10);
+    return `  - id: small-${index + 1}-${suffix}\n    question: "What is orion-vector-42?"\n    category: en-natural\n    source: e2e-opt-small\n    product: e2e-opt-small\n    external_id: guide.md\n`;
+  }).join("");
+  await mutate(page, "/api/admin/evals/sets", {
+    name: "e2e-opt-small.yaml",
+    content: `version: 1\nquestions:\n${questions}`,
+  });
+
+  const coverage = await page.evaluate(async () => {
+    const response = await fetch(
+      "/api/admin/optimizer/coverage?evalFile=e2e-opt-small.yaml&policy=default",
+    );
+    return (await response.json()) as Array<{
+      product: string;
+      tune: number;
+      validate: number;
+      eligible: boolean;
+      reason: string | null;
+    }>;
+  });
+  const small = coverage.find((row) => row.product === "e2e-opt-small");
+  expect(small).toBeDefined();
+  expect(small?.eligible).toBe(false);
+  expect((small?.tune ?? 0) + (small?.validate ?? 0)).toBe(9);
+  expect(small?.reason).toContain("requires at least 10");
+
+  await page.goto("/admin/optimizer");
+  await page.getByLabel("Eval set").selectOption("e2e-opt-small.yaml");
+  const option = page.locator('option[value="e2e-opt-small"]');
+  await expect(option).toBeDisabled();
+  await expect(page.getByRole("row", { name: /e2e-opt-small/ })).toContainText("BLOCKED");
+  await expect(page.getByText(/requires at least 10/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start optimization" })).toBeDisabled();
 });

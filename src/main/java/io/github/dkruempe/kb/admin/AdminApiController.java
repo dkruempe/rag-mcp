@@ -265,13 +265,16 @@ public class AdminApiController {
         return optimizer.runs();
     }
 
-    @GetMapping("/optimizer/runs/{id}")
-    public OptimizerRunView optimizerRun(@PathVariable String id) {
-        return new OptimizerRunView(optimizer.run(id), optimizer.candidates(id));
+    @GetMapping("/optimizer/coverage")
+    public java.util.List<OptimizerEligibility.Coverage> optimizerCoverage(
+            @RequestParam(defaultValue = "questions.yaml") String evalFile,
+            @RequestParam(defaultValue = "default") String policy) {
+        return optimizer.coverage(evalFile, policy);
     }
 
-    public record OptimizerRunView(io.github.dkruempe.kb.store.OptimizerRunRecord run,
-            java.util.List<io.github.dkruempe.kb.store.OptimizerCandidateRecord> candidates) {
+    @GetMapping("/optimizer/runs/{id}")
+    public AdminOptimizerService.OptimizerRunView optimizerRun(@PathVariable String id) {
+        return optimizer.view(id);
     }
 
     @PostMapping("/optimizer/runs/{id}/apply")

@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-09
+updated: 2026-12-12
 supersedes: []
 ---
 
@@ -103,7 +103,7 @@ tokens in `frontend/src/styles/tokens.css`.
 | `GET/POST` | `/api/admin/evals...` | files (with `runnable`), runs, per-product coverage, start, report JSON/text, create/delete eval sets |
 | `GET` | `/api/admin/settings` | read-only runtime and ranking settings |
 | `GET/POST` | `/api/admin/ranking...` | per-product ranking profiles, effective values, save and reset |
-| `GET/POST` | `/api/admin/optimizer...` | optimizer policies, runs, candidates, apply and discard |
+| `GET/POST` | `/api/admin/optimizer...` | optimizer policies, per-product coverage, runs, candidates, apply and discard |
 | `POST` | `/api/admin/ranking/optimize` | start a bounded optimizer run |
 
 All errors use `{ "error": "...", "message": "..." }`; server stack traces are never sent
@@ -171,7 +171,10 @@ The Playwright suite covers:
 - the per-product coverage table and selecting a set for the launcher;
 - editing and resetting a per-product ranking profile on `/admin/ranking`;
 - the optimizer page with the built-in policy, start guard and policy JSON editor;
-- a real bounded optimizer run on a fixture product, including apply of the recommendation;
+- optimizer coverage that blocks a product with too few tune/validate questions, showing the
+  counts and reason from `/api/admin/optimizer/coverage`;
+- a real bounded optimizer run on a fixture product, including apply of the recommendation
+  and a FAILED run that shows the job's failure message;
 - structured source options that survive a save and keep unknown JSON keys;
 - the "Open source at line" link on a search hit;
 - admin actions with `crypto.randomUUID` removed, reproducing a plain-HTTP LAN
@@ -179,7 +182,7 @@ The Playwright suite covers:
 - starting an evaluation from the form, including the default `questions.yaml` selection;
 - WCAG 2.2 AA axe checks in real Chromium.
 
-The suite has 22 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
+The suite has 23 Playwright tests and runs against a packaged `target/kb.jar`; it uses an
 isolated `KB_HOME` and never touches `./data`.
 
 Use Playwright MCP for exploratory checks: navigate, read console/network, take screenshots
@@ -267,9 +270,20 @@ not blocked by stats or job queries.
   editable on Admin → Ranking and apply without a restart; there is still no per-document
   override. The Evaluation Lab links to both pages.
 - **Optimizer:** Admin → Optimizer starts a bounded, deterministic run against a structured
-  policy. The run page shows MRR-vs-p95 charts, candidate tables and a manual Apply/Discard;
-  without confirmation nothing changes. Products need enough questions per split (see the
-  plan); the UI shows the available products.
+  policy. The product picker is driven by the selected eval set's
+  `GET /api/admin/optimizer/coverage` rows: each product shows its tune/validate counts and
+  a `READY`, `EXPLORATORY` or `BLOCKED` status. Start stays disabled for an ineligible
+  product, and `POST /api/admin/ranking/optimize` rejects it synchronously with HTTP 400
+  before any run or job is created. A `FAILED` run shows the job's failure message (for
+  example a baseline gate rejection) instead of the "No feasible recommendation" card. The
+  run page shows MRR-vs-p95 charts, candidate tables and a manual Apply/Discard; without
+  confirmation nothing changes. Products need enough questions per split (see
+  [USAGE.md](USAGE.md)). The coverage, history, chart-metric and candidate tables collapse
+  to cards at 375 px; the no-recommendation text covers both policy-gate failures and a
+  score gain below `quality.minScoreGain`. The recommendation card labels holdout recall,
+  MRR, strict MRR and p95 separately from `Score (full tune)`; the no-recommendation
+  callout shows the best feasible finalist against the required baseline +
+  `quality.minScoreGain` threshold.
 - **Retrieval-profile experiments** are not a backend feature; the lab compares existing
   evaluation reports, it does not invent a second evaluation engine.
 - **PDF extraction quality** (table-section, term and target rates) is shown in the report

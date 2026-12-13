@@ -14,6 +14,7 @@ class RankingOptimizationPolicyCodecTest {
         RankingOptimizationPolicy policy = RankingOptimizationPolicy.defaults();
 
         assertThat(policy.quality().maxMrrDrop()).isEqualTo(0.02);
+        assertThat(policy.quality().minScoreGain()).isEqualTo(0.005);
         assertThat(policy.answerability().enabled()).isTrue();
         assertThat(policy.answerability().rule()).isEqualTo("strict");
         assertThat(policy.performance().p95FloorMs()).isEqualTo(150.0);
@@ -30,8 +31,54 @@ class RankingOptimizationPolicyCodecTest {
                 RankingOptimizationPolicy.defaults()));
 
         assertThat(policy.quality().maxMrrDrop()).isEqualTo(0.02);
+        assertThat(policy.quality().minScoreGain()).isEqualTo(0.005);
         assertThat(policy.quality().minQuestionsPerSplit()).isEqualTo(10);
         assertThat(policy.performance().latencyRepeats()).isEqualTo(3);
+    }
+
+    @Test
+    void oldPolicyWithoutMinScoreGainDefaultsToFiveThousandths() {
+        String json = codec.write(RankingOptimizationPolicy.defaults());
+        assertThat(json).contains("\"minScoreGain\":0.005");
+        String withoutField = json.replace("\"minScoreGain\":0.005,", "")
+                .replace(",\"minScoreGain\":0.005", "");
+        assertThat(withoutField).doesNotContain("minScoreGain");
+
+        RankingOptimizationPolicy parsed = codec.parse(withoutField);
+
+        assertThat(parsed.quality().minScoreGain()).isEqualTo(0.005);
+    }
+
+    @Test
+    void e2eStylePolicyWithoutMinScoreGainParses() {
+        RankingOptimizationPolicy parsed = codec.parse("""
+                {"version":1,
+                 "quality":{"maxRecallDrop":1.0,"maxMrrDrop":1.0,"maxStrictMrrDrop":1.0,
+                            "minQuestionsPerSplit":10,"exploratoryBelow":20,
+                            "allowSmallSets":true},
+                 "answerability":{"enabled":false,"maxFpr":1.0,"minTpr":0.0,"rule":"strict",
+                                  "probeFile":"answerability-negatives.yaml"},
+                 "performance":{"maxP95RegressionPct":1.0,"p95FloorMs":100000.0,
+                                "rerankP95FloorMs":100000.0,"latencyRepeats":1},
+                 "objective":{"qualityWeight":0.7,"latencyWeight":0.3,"qualityMetric":"mrr"},
+                 "budget":{"screenCandidates":2,"fullCandidates":1,"validateCandidates":1,
+                           "maxRuntimeMinutes":5,"splitSeed":42},
+                 "scope":{"allowedKnobs":["mmrLambda"]},
+                 "safety":{"requireManualApply":true,"requireCorpusFingerprint":true}}
+                """);
+
+        assertThat(parsed.quality().minScoreGain()).isEqualTo(0.005);
+    }
+
+    @Test
+    void mixedAnswerabilityRuleParsesAndRoundTrips() {
+        String json = codec.write(RankingOptimizationPolicy.defaults())
+                .replace("\"rule\":\"strict\"", "\"rule\":\"mixed\"");
+
+        RankingOptimizationPolicy parsed = codec.parse(json);
+
+        assertThat(parsed.answerability().rule()).isEqualTo("mixed");
+        assertThat(codec.write(parsed)).contains("\"rule\":\"mixed\"");
     }
 
     @Test

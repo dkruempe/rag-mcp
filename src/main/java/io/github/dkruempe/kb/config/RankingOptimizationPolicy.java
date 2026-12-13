@@ -1,6 +1,7 @@
 package io.github.dkruempe.kb.config;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -55,15 +56,26 @@ public record RankingOptimizationPolicy(
     }
 
     public record Quality(double maxRecallDrop, double maxMrrDrop, double maxStrictMrrDrop,
-            int minQuestionsPerSplit, int exploratoryBelow, boolean allowSmallSets) {
+            int minQuestionsPerSplit, int exploratoryBelow, boolean allowSmallSets,
+            Double minScoreGain) {
+
+        /**
+         * Legacy policies (and hand-written JSON) predate {@code minScoreGain};
+         * a missing field must keep parsing instead of failing on upgrade.
+         */
+        public Quality {
+            minScoreGain = minScoreGain == null ? 0.005 : minScoreGain;
+        }
+
         public static Quality defaults() {
-            return new Quality(0.02, 0.02, 0.02, 10, 20, false);
+            return new Quality(0.02, 0.02, 0.02, 10, 20, false, 0.005);
         }
 
         void validate() {
             fraction("maxRecallDrop", maxRecallDrop);
             fraction("maxMrrDrop", maxMrrDrop);
             fraction("maxStrictMrrDrop", maxStrictMrrDrop);
+            fraction("quality.minScoreGain", minScoreGain);
             if (minQuestionsPerSplit < 1) {
                 throw new IllegalArgumentException("minQuestionsPerSplit must be >= 1");
             }
@@ -74,8 +86,21 @@ public record RankingOptimizationPolicy(
         }
     }
 
+    /**
+     * Answerability gate settings. {@code rule} accepts the gate names the
+     * search service supports: {@code strict}, {@code v1}, {@code v2},
+     * {@code mixed} and {@code calibrated}. The optimizer measures
+     * {@code strict} with the strict rows and every other value with the v1
+     * positive counts and the default negative false-positive rate.
+     */
     public record Answerability(boolean enabled, double maxFpr, double minTpr, String rule,
             String probeFile) {
+
+        /** Normalizes case and surrounding whitespace so the gate name is canonical. */
+        public Answerability {
+            rule = rule == null ? null : rule.strip().toLowerCase(Locale.ROOT);
+        }
+
         public static Answerability defaults() {
             return new Answerability(true, 0.10, 0.90, "strict",
                     "answerability-negatives.yaml");
@@ -86,6 +111,11 @@ public record RankingOptimizationPolicy(
             fraction("answerability.minTpr", minTpr);
             if (rule == null || rule.isBlank()) {
                 throw new IllegalArgumentException("answerability.rule is required");
+            }
+            if (!"strict".equals(rule) && !"v1".equals(rule) && !"v2".equals(rule)
+                    && !"mixed".equals(rule) && !"calibrated".equals(rule)) {
+                throw new IllegalArgumentException(
+                        "answerability.rule must be one of: strict, v1, v2, mixed, calibrated");
             }
             if (enabled && (probeFile == null || probeFile.isBlank())) {
                 throw new IllegalArgumentException("answerability.probeFile is required");
