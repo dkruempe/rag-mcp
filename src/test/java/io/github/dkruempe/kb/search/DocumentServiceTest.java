@@ -399,13 +399,14 @@ class DocumentServiceTest {
         assertThatThrownBy(() -> service.read(1L, 999, null, null, null, 2000, true))
                 .isInstanceOf(DocumentService.UnknownSectionException.class)
                 .hasMessageContaining("Unknown section ordinal 999")
-                .hasMessageContaining("valid range 0..1")
+                .hasMessageContaining("valid range 1..2")
                 .satisfies(error -> {
                     DocumentService.UnknownSectionException unknown =
                             (DocumentService.UnknownSectionException) error;
                     assertThat(unknown.requestedOrdinal()).isEqualTo(999);
                     assertThat(unknown.totalSections()).isEqualTo(2);
                     assertThat(unknown.docId()).isEqualTo(1L);
+                    assertThat(unknown.availableOrdinals()).containsExactly(1, 2);
                 });
         assertThatThrownBy(() -> service.read(1L, -1, null, null, null, 2000, true))
                 .isInstanceOf(DocumentService.UnknownSectionException.class);
@@ -699,6 +700,38 @@ class DocumentServiceTest {
                         .isEqualTo(101L));
         assertThatThrownBy(() -> service.readForTool(1L, null, 999L, null, null, 2000, true))
                 .isInstanceOf(DocumentService.UnknownChunkException.class);
+    }
+
+    @Test
+    void sectionContextListsTheOrderedSectionRemainderAndAdjacentSections() {
+        SectionRecord first = new SectionRecord(10, 1, null, 0, 1, "Intro", "intro", 1, 2);
+        SectionRecord second = new SectionRecord(11, 1, null, 1, 1, "Transactions", "tx", 3, 9);
+        SectionRecord third = new SectionRecord(12, 1, null, 2, 1, "Limits", "limits", 10, 12);
+        List<ChunkRecord> documentChunks = List.of(
+                chunk(101L, 1L, 10L, 1, "intro", 1, 2),
+                chunk(102L, 1L, 11L, 2, "first tx", 3, 4),
+                chunk(103L, 1L, 11L, 3, "second tx", 5, 6),
+                chunk(104L, 1L, 11L, 4, "third tx", 7, 8),
+                chunk(105L, 1L, 12L, 5, "limits", 10, 12));
+        when(sections.findByDocId(1L)).thenReturn(List.of(first, second, third));
+        when(chunks.findByDocId(1L)).thenReturn(documentChunks);
+
+        DocumentService.SectionContext context =
+                service.sectionContext(1L, 1, List.of(102L), 10);
+
+        assertThat(context.alsoIn()).containsExactly(103L, 104L);
+        assertThat(context.sectionChunkCount()).isEqualTo(3);
+        assertThat(context.neighbours())
+                .extracting(DocumentService.NeighbourSection::ordinal)
+                .containsExactly(0, 2);
+    }
+
+    @Test
+    void sectionContextOfAnUnknownSectionIsEmpty() {
+        when(sections.findByDocId(1L)).thenReturn(List.of(
+                new SectionRecord(10, 1, null, 0, 1, "Intro", "intro", 1, 2)));
+
+        assertThat(service.sectionContext(1L, 9, List.of(), 10).alsoIn()).isEmpty();
     }
 
     private static DocumentRecord document(long id) {

@@ -70,6 +70,8 @@ public class ModeRunner {
     private final BatchProgressServer progressServer;
     private final SuspiciousTextLint textLint;
     private final LoadTestRunner loadTest;
+    private io.github.dkruempe.kb.ops.RetentionService retentionService;
+    private io.github.dkruempe.kb.answer.AnswerReviewService answerReviewService;
     private final CountDownLatch stopLatch = new CountDownLatch(1);
 
     public ModeRunner(JobLauncher jobLauncher, @Qualifier("ingestJob") Job ingestJob,
@@ -103,6 +105,18 @@ public class ModeRunner {
         this.loadTest = loadTest;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRetentionService(
+            io.github.dkruempe.kb.ops.RetentionService retentionService) {
+        this.retentionService = retentionService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAnswerReviewService(
+            io.github.dkruempe.kb.answer.AnswerReviewService answerReviewService) {
+        this.answerReviewService = answerReviewService;
+    }
+
     public int run(String mode) {
         try {
             return switch (mode) {
@@ -122,6 +136,8 @@ public class ModeRunner {
                 case "preview" -> runPreflight(true);
                 case "load-test" -> runLoadTest();
                 case "duplicate-report" -> runDuplicateReport();
+                case "retention" -> runRetention();
+                case "answer-eval" -> runAnswerReview();
                 // KbApplication dispatches these before Spring so they work while a
                 // serve process holds the lock; the cases keep the mode contract in
                 // one place and serve direct callers/tests.
@@ -193,22 +209,119 @@ public class ModeRunner {
      */
     private int runDuplicateReport() throws Exception {
         List<DuplicateTitleGroup> groups = documents.findDuplicateTitleGroups();
+        List<io.github.dkruempe.kb.domain.DuplicateContentGroup> contentGroups =
+                documents.findDuplicateContentGroups();
         Path target = Path.of(properties.getHome(), "eval", "duplicate-report.md")
                 .toAbsolutePath().normalize();
         Files.createDirectories(target.getParent());
-        Files.writeString(target,
-                DuplicateReport.render(groups, Instant.now(), properties.getHome()));
+        Files.writeString(target, DuplicateReport.render(groups, contentGroups, Instant.now(),
+                properties.getHome()));
         DuplicateReport.Summary summary = DuplicateReport.summarize(groups);
+        DuplicateReport.ActionSummary contentActions = DuplicateReport.summarizeContentActions(
+                DuplicateReport.planContent(contentGroups));
         System.out.println("duplicate-report: " + summary.groups() + " group(s), "
                 + summary.documents() + " document(s), "
                 + summary.identicalPairs() + " identical-content pair(s), "
-                + summary.differentPairs() + " different-content pair(s)");
+                + summary.differentPairs() + " different-content pair(s), "
+                + contentGroups.size() + " exact-content group(s)");
+        System.out.println("duplicate-report: review plan drops " + contentActions.drop()
+                + " exact-duplicate document(s), estimates -"
+                + contentActions.removableChunks() + " chunk(s)");
         System.out.println("duplicate-report: written to " + target);
         log.info("Duplicate report: {} group(s), {} document(s), {} identical pair(s), "
-                        + "{} different pair(s), written to {}",
+                        + "{} different pair(s), {} exact-content group(s), written to {}",
                 summary.groups(), summary.documents(), summary.identicalPairs(),
-                summary.differentPairs(), target);
+                summary.differentPairs(), contentGroups.size(), target);
         return 0;
+    }
+
+    /**
+     * Dry run unless {@code kb.retention.apply=true}. Prints the full plan
+     * first so an operator sees every candidate, the guard verdict and the
+     * backup state before any deletion can happen.
+     */
+    private int runRetention() {
+        if (retentionService == null) {
+            log.error("Retention service is not available in this context");
+            return 1;
+        }
+        io.github.dkruempe.kb.ops.RetentionService.Plan plan = retentionService.plan();
+        boolean applyRequested = properties.getRetention().isApply();
+        System.out.println("retention: mode=" + (applyRequested ? "apply" : "dry-run"));
+        System.out.println("retention: query_log checked=" + plan.queryLogRows()
+                + " deletable=" + plan.queryLogCandidates()
+                + " not_due=" + plan.queryLogNotDue()
+                + " cutoff=" + plan.queryLogCutoff());
+        System.out.println("retention: raw checked=" + plan.rawFiles()
+                + " deletable=" + plan.rawCandidates()
+                + " not_due=" + plan.rawNotDue()
+                + " protected_files=" + plan.rawProtectedFiles()
+                + " referenced_paths=" + plan.rawReferenced()
+                + " referenced_missing=" + plan.rawReferencedMissing()
+                + " skipped=" + plan.rawSkipped()
+                + " deletable_bytes=" + plan.rawCandidateBytes()
+                + (plan.rawWalkTruncated() ? " walk_truncated=true" : "")
+                + " cutoff=" + plan.rawCutoff());
+        System.out.println("retention: backup root=" + plan.backup().root()
+                + " available=" + plan.backup().available()
+                + " bundles=" + plan.backup().bundles()
+                + " unreadable=" + plan.backup().unreadable()
+                + " ageDays=" + plan.backup().ageDays()
+                + " stale=" + plan.backup().stale()
+                + (plan.backup().problem() == null ? "" : " problem=" + plan.backup().problem()));
+        plan.rawSample().forEach(path -> System.out.println("retention: candidate raw/" + path));
+        System.out.println("retention: guards active_job=" + plan.activeJob()
+                + " apply_blocked=" + plan.blocked()
+                + (plan.reasons().isEmpty() ? "" : " reasons=" + String.join("; ", plan.reasons())));
+        if (plan.blocked() && !plan.backup().available()
+                && properties.getRetention().isRequireBackup()) {
+            System.out.println("retention: backup hint: point KB_BACKUP_ROOT at the backup "
+                    + "directory or create a verified bundle under " + plan.backup().root());
+        }
+        if (!applyRequested) {
+            System.out.println("retention: no changes made (dry run); set kb.retention.apply=true "
+                    + "(or KB_RETENTION_APPLY=true) to delete");
+            return 0;
+        }
+        io.github.dkruempe.kb.ops.RetentionService.Result result = retentionService.apply(false);
+        System.out.println("retention: applied=" + result.applied() + " blocked="
+                + result.blocked() + " deletedQueryLogRows="
+                + result.deletedQueryLogRows() + " deletedRawFiles="
+                + result.deletedRawFiles() + " freedBytes=" + result.freedBytes());
+        if (result.applied()) {
+            log.info("Retention applied: {} query_log rows, {} raw files, {} bytes",
+                    result.deletedQueryLogRows(), result.deletedRawFiles(), result.freedBytes());
+            return 0;
+        }
+        return 1;
+    }
+
+    /**
+     * Builds the independent answer-review package. Refuses to run without a
+     * reachable local provider: an offline run would produce no evidence about
+     * answer quality and must not look like a measurement.
+     */
+    private int runAnswerReview() throws Exception {
+        if (answerReviewService == null) {
+            log.error("Answer review is not available in this context");
+            return 1;
+        }
+        try {
+            io.github.dkruempe.kb.answer.AnswerReviewService.Package review =
+                    answerReviewService.run();
+            System.out.println("answer-eval: provider=" + review.provider() + " model="
+                    + review.model() + " questions=" + review.questions() + " answerable="
+                    + review.answerable() + " abstained=" + review.abstained());
+            System.out.println("answer-eval: wrote " + review.jsonl() + " and "
+                    + review.markdown());
+            return 0;
+        } catch (IllegalStateException e) {
+            System.err.println("answer-eval: " + e.getMessage());
+            System.err.println("answer-eval: start a local Ollama (see "
+                    + "docs/ANSWER-SYNTHESIS.md) and set KB_ANSWER_PROVIDER=ollama; "
+                    + "kb_answer stays disabled until the review passes the gates.");
+            return 2;
+        }
     }
 
     private int runPiSample() throws Exception {

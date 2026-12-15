@@ -27,6 +27,17 @@ class CatalogStructureTest {
     }
 
     @Test
+    void filtersThePrefaceMatterThatUsedToReachComparisonTopFive() {
+        for (String heading : List.of("About this information", "Glossary",
+                "Related publications", "How to send your comments", "Safety notices")) {
+            NormSection section = new NormSection(1, heading, null, null, null,
+                    List.of(), null, null);
+            assertThat(CatalogStructure.isBoilerplate("db2", section, "Manual > " + heading))
+                    .as(heading).isTrue();
+        }
+    }
+
+    @Test
     void detectsTableOfContentsSectionsWithoutASpecialHeading() {
         NormSection section = new NormSection(1, "Overview", null, null, null, List.of(
                 new NormBlock.Prose(". Intro ........ 1"),

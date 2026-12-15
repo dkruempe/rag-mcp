@@ -6,7 +6,9 @@ test("URL filters populate the form and survive Apply", async ({ page }) => {
     void route.fulfill({ json: searchPayload(0) });
   });
   await page.goto("/search?q=db2start&product=db2-luw", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: "The knowledge base can answer this" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "The knowledge base can answer this" }),
+  ).toBeVisible();
   await expect(page.locator('select[name="product"]')).toHaveValue("db2-luw");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/product=db2-luw/);

@@ -35,7 +35,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 10;
+    public static final int CURRENT_SCHEMA_VERSION = 11;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -163,7 +163,12 @@ public class DatabaseBootstrap implements InitializingBean {
                 new MigrationStep(9, "per-product ranking profiles",
                         this::ensureRankingProfileTable),
                 new MigrationStep(10, "optimizer policies, runs and candidates",
-                        this::ensureOptimizerTables));
+                        this::ensureOptimizerTables),
+                new MigrationStep(11, "persisted PDF page count and outline",
+                        connection -> {
+                            ensureDocumentPageCount(connection);
+                            ensureDocumentOutlineTable(connection);
+                        }));
     }
 
     /** One additive, idempotent schema step. */
@@ -256,6 +261,37 @@ public class DatabaseBootstrap implements InitializingBean {
     }
 
     /** Additive v1 table for databases whose schema was created before versioning. */
+    /** Additive v11: physical page count for paginated documents. */
+    private void ensureDocumentPageCount(Connection connection) throws SQLException {
+        if (columnExists(connection, "DOCUMENT", "PAGE_COUNT")) {
+            return;
+        }
+        log.info("Adding document.page_count");
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE document ADD COLUMN page_count INT");
+        }
+    }
+
+    /** Additive v11: persisted bookmark tree; rows are replaced per document. */
+    private void ensureDocumentOutlineTable(Connection connection) throws SQLException {
+        if (tableExists(connection, "DOCUMENT_OUTLINE")) {
+            return;
+        }
+        log.info("Creating document_outline table");
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    CREATE TABLE document_outline (
+                      doc_id     BIGINT NOT NULL REFERENCES document(id),
+                      ordinal    INT NOT NULL,
+                      level      INT NOT NULL,
+                      title      VARCHAR(512) NOT NULL,
+                      page       INT,
+                      CONSTRAINT pk_document_outline PRIMARY KEY (doc_id, ordinal)
+                    )
+                    """);
+        }
+    }
+
     private void ensureSkippedItemTable(Connection connection) throws SQLException {
         if (tableExists(connection, "SKIPPED_ITEM")) {
             return;

@@ -92,11 +92,15 @@ export function AdminSourcesPage() {
               onChange={(event) => setFilter(event.target.value)}
             />
           </label>
-          <p className="field-hint">{visible.length} of {sources.data.length} sources</p>
+          <p className="field-hint">
+            {visible.length} of {sources.data.length} sources
+          </p>
         </div>
       )}
       {sources.data && sources.data.length > 0 && visible.length === 0 && (
-        <EmptyState title={`No source matches “${filter}”`}>Clear the filter to see all sources.</EmptyState>
+        <EmptyState title={`No source matches “${filter}”`}>
+          Clear the filter to see all sources.
+        </EmptyState>
       )}
       {sources.data && visible.length > 0 && (
         <div className="table-wrap">

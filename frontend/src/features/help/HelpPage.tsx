@@ -56,14 +56,21 @@ export function HelpPage() {
         }
       />
 
-      <Card title="The core workflow" description="Question → evidence → citation → original source.">
+      <Card
+        title="The core workflow"
+        description="Question → evidence → citation → original source."
+      >
         <ol className="link-list">
-          <li>Ask a normal question in English when possible; English ranks best in this corpus.</li>
+          <li>
+            Ask a normal question in English when possible; English ranks best in this corpus.
+          </li>
           <li>
             Read the answerability banner. A negative verdict means the passages are weak evidence,
             not necessarily that the words are absent.
           </li>
-          <li>Open a cited passage to see the highlighted chunk with its section and line range.</li>
+          <li>
+            Open a cited passage to see the highlighted chunk with its section and line range.
+          </li>
           <li>
             Use <strong>Copy citation</strong> or the <code>[doc:lines]</code> link to refer to the
             exact location. PDF sources also offer the page-wise original.
@@ -76,8 +83,14 @@ export function HelpPage() {
           <li>Use product filters when a term exists in several manuals.</li>
           <li>Use keyword mode for exact commands, error codes and identifiers.</li>
           <li>Use deep mode when precision matters more than response time.</li>
-          <li>German questions are expanded with a technical glossary; the expansion is shown under Query transparency.</li>
-          <li>Very general statements such as “SELECT * FROM table” are reported as too general instead of being answered from common words.</li>
+          <li>
+            German questions are expanded with a technical glossary; the expansion is shown under
+            Query transparency.
+          </li>
+          <li>
+            Very general statements such as “SELECT * FROM table” are reported as too general
+            instead of being answered from common words.
+          </li>
         </ul>
       </Card>
 

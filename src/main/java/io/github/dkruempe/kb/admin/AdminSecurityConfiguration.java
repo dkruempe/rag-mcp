@@ -55,6 +55,7 @@ public class AdminSecurityConfiguration {
         String[] exempt = csrfExemptPaths(properties);
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login", "/assets/**", "/actuator/health",
+                                "/live", "/ready",
                                 "/", "/dashboard", "/status", "/search", "/document/**",
                                 "/api/dashboard/**", "/api/csrf", "/api/auth/**",
                                 "/ui", "/ui/**").permitAll()

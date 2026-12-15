@@ -79,9 +79,7 @@ export function DocumentPage() {
   });
   const visibleAssets = assets.slice(0, assetLimit);
   const bookmarks = pdfOutline.data?.entries ?? [];
-  const visibleBookmarks = bookmarkExpanded
-    ? bookmarks
-    : bookmarks.slice(0, INITIAL_BOOKMARKS);
+  const visibleBookmarks = bookmarkExpanded ? bookmarks : bookmarks.slice(0, INITIAL_BOOKMARKS);
   const historyIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0;
   const canGoBack = typeof window !== "undefined" && historyIndex > 0;
 

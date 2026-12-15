@@ -28,6 +28,7 @@ CREATE TABLE document (
   etag          VARCHAR(256),
   last_modified VARCHAR(64),
   raw_path      VARCHAR(1000),
+  page_count    INT,
   rev           BIGINT       NOT NULL,
   status        VARCHAR(16)  NOT NULL,
   fetched_at    TIMESTAMP    NOT NULL,
@@ -246,6 +247,17 @@ CREATE TABLE optimizer_candidate (
   captured_at   TIMESTAMP NOT NULL
 );
 CREATE INDEX ix_optimizer_candidate_run ON optimizer_candidate (run_id, seq);
+
+-- Persisted PDF bookmarks (schema v11). Ordinal is document order, level is the
+-- nesting depth; page is the 1-based resolved target page, null when unresolved.
+CREATE TABLE document_outline (
+  doc_id        BIGINT NOT NULL REFERENCES document(id),
+  ordinal       INT NOT NULL,
+  level         INT NOT NULL,
+  title         VARCHAR(512) NOT NULL,
+  page          INT,
+  CONSTRAINT pk_document_outline PRIMARY KEY (doc_id, ordinal)
+);
 
 -- Applied schema version. DatabaseBootstrap migrates older databases and fails fast on newer ones.
 CREATE TABLE schema_version (

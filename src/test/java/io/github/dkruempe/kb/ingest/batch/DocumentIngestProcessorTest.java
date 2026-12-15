@@ -163,6 +163,57 @@ class DocumentIngestProcessorTest {
     }
 
     @Test
+    void pdfIngestCarriesThePageCountAndTheResolvedOutline() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        byte[] pdf = pdfWithOutline(false);
+        connector.result = new RawDocument(pdf, "application/pdf", "file:///a.pdf",
+                null, null, null);
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        ConnectorRegistry connectors = new ConnectorRegistry(List.of(connector));
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(sources, documents,
+                connectors,
+                new ParserRegistry(List.of(
+                        new io.github.dkruempe.kb.ingest.parse.PdfDocumentParser())),
+                new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()));
+        when(blobs.store(any(), any())).thenReturn("raw/pdf");
+
+        IngestOutcome outcome = processor.process(pdfDocument());
+
+        assertThat(outcome).isInstanceOf(ChangedDocument.class);
+        ChangedDocument changed = (ChangedDocument) outcome;
+        assertThat(changed.pageInfo()).isNotNull();
+        assertThat(changed.pageInfo().pageCount()).isEqualTo(2);
+        assertThat(changed.pageInfo().outline()).singleElement().satisfies(entry -> {
+            assertThat(entry.title()).isEqualTo("Chapter 1");
+            assertThat(entry.level()).isEqualTo(1);
+            assertThat(entry.page()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void aBrokenOutlineStillPersistsThePageCount() throws Exception {
+        FakeConnector connector = new FakeConnector();
+        connector.result = new RawDocument(pdfWithOutline(true), "application/pdf",
+                "file:///a.pdf", null, null, null);
+        when(sources.findById(1L)).thenReturn(Optional.of(new SourceRecord(1L,
+                SourceKind.HTML_DIR, "fixture", "file:///", "TEST", "{}", true, null)));
+        ConnectorRegistry connectors = new ConnectorRegistry(List.of(connector));
+        DocumentIngestProcessor processor = new DocumentIngestProcessor(sources, documents,
+                connectors,
+                new ParserRegistry(List.of(
+                        new io.github.dkruempe.kb.ingest.parse.PdfDocumentParser())),
+                new StructureAwareChunker(null), blobs, new SourceConfigCodec(new ObjectMapper()));
+        when(blobs.store(any(), any())).thenReturn("raw/pdf");
+
+        ChangedDocument changed = (ChangedDocument) processor.process(pdfDocument());
+
+        assertThat(changed.pageInfo()).isNotNull();
+        assertThat(changed.pageInfo().pageCount()).isEqualTo(2);
+        assertThat(changed.pageInfo().outline()).isEmpty();
+    }
+
+    @Test
     void changedContentCarriesHttpValidators() throws Exception {
         FakeConnector connector = new FakeConnector();
         connector.result = new RawDocument("new".getBytes(), "text/html", "file:///a.html",
@@ -413,6 +464,57 @@ class DocumentIngestProcessorTest {
         return new NormDoc("a.html", "file:///a.html", "a", "demo", null, "en", "TEST",
                 "text/html", List.of(new NormSection(1, "Intro", null, null, null,
                         List.of(new NormBlock.Prose("Hello world.")))));
+    }
+
+    private static byte[] pdfWithOutline(boolean brokenDestination) throws IOException {
+        try (PDDocument pdf = new PDDocument()) {
+            org.apache.pdfbox.pdmodel.font.PDType1Font font =
+                    new org.apache.pdfbox.pdmodel.font.PDType1Font(
+                            org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA);
+            List<PDPage> pages = new java.util.ArrayList<>();
+            for (int index = 0; index < 2; index++) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                pdf.addPage(page);
+                pages.add(page);
+                try (PDPageContentStream content = new PDPageContentStream(pdf, page)) {
+                    content.beginText();
+                    content.setFont(font, 11);
+                    content.newLineAtOffset(50, 760);
+                    content.showText("Page " + (index + 1) + " contains enough text for the "
+                            + "parser to treat this as a text page with real content. "
+                            + "Alpha bravo charlie delta echo foxtrot golf hotel india.");
+                    content.endText();
+                }
+            }
+            org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline
+                    .PDDocumentOutline outline =
+                    new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline
+                            .PDDocumentOutline();
+            pdf.getDocumentCatalog().setDocumentOutline(outline);
+            org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem item =
+                    new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline
+                            .PDOutlineItem();
+            item.setTitle("Chapter 1");
+            org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination
+                    .PDPageFitDestination destination =
+                    new org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination
+                            .PDPageFitDestination();
+            if (!brokenDestination) {
+                destination.setPage(pages.get(0));
+            }
+            item.setDestination(destination);
+            outline.addLast(item);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            pdf.save(bytes);
+            return bytes.toByteArray();
+        }
+    }
+
+    private static DocumentRecord pdfDocument() {
+        Instant now = Instant.parse("2026-10-24T00:00:00Z");
+        return new DocumentRecord(1L, 1L, "a.pdf", "file:///a.pdf", "a", "demo", null, "en",
+                "application/pdf", "TEST", "oldhash", null, null, "raw/a", 1L,
+                DocumentStatus.PENDING, now, now);
     }
 
     private static DocumentRecord document(String contentHash) {

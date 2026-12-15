@@ -29,7 +29,9 @@ public record SearchFilterOptions(
     static final Map<String, String> PRODUCT_LABELS = Map.ofEntries(
             Map.entry("db2", "Db2"),
             Map.entry("db2-luw", "Db2 LUW"),
-            Map.entry("db2-zos", "Db2 for z/OS"),
+            // One codes manual only: the label must not promise general Db2
+            // for z/OS coverage.
+            Map.entry("db2-zos", "Db2 for z/OS (codes only)"),
             Map.entry("cics", "CICS"),
             Map.entry("cobol", "COBOL"),
             Map.entry("hlasm", "HLASM"),

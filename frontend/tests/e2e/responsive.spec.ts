@@ -37,7 +37,10 @@ test("every public mask reflows without horizontal overflow", async ({ page }) =
         await expect(toggle).toBeHidden();
       }
       const themeBox = await theme.boundingBox();
-      expect(themeBox?.x ?? 0, `${name} at ${width}px keeps the theme control visible`).toBeGreaterThanOrEqual(0);
+      expect(
+        themeBox?.x ?? 0,
+        `${name} at ${width}px keeps the theme control visible`,
+      ).toBeGreaterThanOrEqual(0);
       expect((themeBox?.x ?? 0) + (themeBox?.width ?? 0)).toBeLessThanOrEqual(width + 1);
     }
   }
@@ -93,7 +96,10 @@ test("the skip link is the first focus target and navigation moves focus", async
   await page.goto("/search", { waitUntil: "networkidle" });
   await page.keyboard.press("Tab");
   await expect(page.locator(".skip-link")).toBeFocused();
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Status" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Status" })
+    .click();
   await expect(page).toHaveURL(/\/status$/);
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main");
 });

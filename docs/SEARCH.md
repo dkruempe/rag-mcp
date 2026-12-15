@@ -392,6 +392,15 @@ is IDF-weighted in the strict path (`confidence_basis=idf_coverage`),
   `hybrid`, `keyword`, `vector`, `deep`
 - `max_snippet_tokens`: 40–1000 (default 300)
 
+**Db2 for z/OS coverage is codes-only.** The `db2-zos` product contains exactly one
+document, the *Db2 12 for z/OS: Codes* manual. Administration, SQL reference,
+performance, security and installation guides for Db2 for z/OS are **not** in this
+corpus. The filter label says `Db2 for z/OS (codes only)`, and `kb_search` adds
+`coverage.scope=codes_only` to a response whose effective product is `db2-zos`.
+A z/OS question outside the error-code catalogue is not answerable from this product;
+use `product=db2-luw` for LUW documentation and `product=zos` for z/OS system
+programming. Adding more Db2 for z/OS manuals is a source/licensing decision.
+
 **Db2 platform alias.** `db2-luw` (Db2 V11.5 LUW) and `db2-zos` (Db2 12 for z/OS)
 are separate products; an exact filter returns only the respective platform.
 `product=db2` stays valid as a compatibility alias and filters on
@@ -451,8 +460,9 @@ change.
   this one request. `requested_mode` echoes the requested mode (`auto`, `deep`),
   `mode` shows the resolved mode; `passage_reranked` says whether the cascade actually
   reordered the candidates.
-- **Language filter:** `lang` filters the **document** language. An empty hit with
-  `lang=de` states that explicitly, because the corpus is English.
+- **Language filter:** `lang` filters the **document** language. Only `en` is
+  indexed; any other value returns a structured `unsupported_language` error with
+  `details.supported: ["en"]` instead of an empty page or a localized schema failure.
 - **Self-description:** Every hit carries `chunk_kind` and `section_ordinal`; at
   root level there are `snippets_are_excerpts: true`, `answerability_method` and
   `index_generation`/`indexed_at` (from `kb_stats`). `snippet` is always an excerpt,
@@ -701,12 +711,19 @@ local development corpus, **not** on the 2026-11-01 or round-4 corpus:
 
 | Condition | Value |
 |---|---|
-| Corpus | 6 243 documents, 97 307 chunks, 63 798 sections |
-| Fingerprint | `97307:6243:23752:14b535329df821e9ad90efa83163965555220a146a48ab0d921e5100e63043a8` |
-| Index | generation 459, 97 307 indexed chunks, schema 8 |
+| Active corpus (2026-12-13) | 6 243 documents, 97 313 chunks, 63 798 sections |
+| Active fingerprint | `97313:6243:24178:a20a203e4d766e14b43cdd4652205a7e2607ff5d4b2bce9ef99d4d615dff464a` |
+| Active index | generation 548, 97 313 indexed chunks, schema 10 |
+| Measurement snapshot below | 6 243 documents, 97 307 chunks, 63 798 sections |
+| Snapshot fingerprint | `97307:6243:23752:14b535329df821e9ad90efa83163965555220a146a48ab0d921e5100e63043a8` |
+| Snapshot index | generation 459, 97 307 indexed chunks, schema 8 |
 | Code | working tree on commit `a12095a` |
 | Models | `multilingual-e5-base` + `mmarco-mMiniLMv2-L12-H384-v1` (spring-batch rerank) |
 | Command | `--kb.mode=eval --kb.eval.mode=hybrid --kb.eval.top-k=10` (warmup excluded) |
+
+> **Not comparable:** the metric rows in this snapshot were measured on the older
+> 97 307-chunk corpus. The active corpus has a different fingerprint; re-measure
+> before comparing numbers across the two.
 
 | Set | Questions | Recall@10 | MRR@10 | p95 |
 |---|---|---|---|---|
@@ -1256,10 +1273,10 @@ Stage percentiles are **not additive**; every stage has its own population
 (initialize, tools/list, tools/call, 401), not GET SSE streams. After a restart
 the ring values are gone; the stage columns in `query_log` remain.
 
-`query_log` has **no** automatic retention implementation in this state;
-the 20 000 rows are a recency window, not a random sample. The docs flags under
-`--kb.retention.query-log-*` are currently not present in the code and must not be assumed
-to work.
+`query_log` can be pruned explicitly with `--kb.mode=retention` (dry-run by default,
+`kb.retention.query-log-days`, `grace-days`, `max-delete-fraction` and backup/active-job
+guards; see [OPERATIONS.md](OPERATIONS.md#retention-and-garbage-collection)). The 20 000
+rows used for metrics remain a recency window, not a random sample.
 
 ## Cross-encoder IBM: input format experiment (2026-10-30)
 
@@ -1391,15 +1408,117 @@ TPR 81,1 %, the 10:1 cost target stays at 37,7 %. `strict` keeps the TPR of
 lowers the FPR from 15,7 % to 1,0 %. It needs no
 additional retrieval call, no model and no cross-encoder; the
 term statistics are already computed for `v2`/`calibrated`. The three
-remaining false positives (`off-en-47`, `off-en-90`, `nm-zos-09`) are
-near-miss edge cases; `nm-sb-15` was replaced by an
-invented suffix variant after the revalidation. The probe check
-(`-Dkb.verify.probes=true`) reports 300/300 `valid`; the three replaced probes
-(`nm-sb-09`, `nm-sb-15`, `nm-sb-47`) are recorded with a reason in the plan. The
-holdout/shadow part from
-[2026-11-05-answerability-strict.md](plans/2026-11-05-answerability-strict.md)
-remains open; the 300 probes are regression protection, not an independent
-test set.
+remaining false positives are gate errors (a plausible top passage that does not
+answer the question), not in-corpus mislabels; the anchor verification
+(`-Dkb.verify.probes=true`) reports **303/303** probes with zero anchor matches.
+The set has 303 probes (130 off-corpus, 170 near-miss, 3 wrong-product; 40
+German). Per-kind, per-language and per-product FPR with Wilson 95 % intervals
+are in `answerability.json` (`byKind`, `byLang`, `byProduct`,
+`falsePositiveRateCI`). Measured 2026-12-14 on the active corpus: FPR **2.31 %**
+(CI 1.12–4.69 %), TPR **93.63 %** (CI 88.67–96.5 %), support@1 0.926,
+support@5 0.936.
+
+The frozen per-product holdout is under
+`src/main/resources/eval/holdout/` (240 questions, 15 per product where the
+curated source set has enough; `db2`, `db2-zos` and `spring-boot` are below 15
+and recorded as a data gap). Its SHA-256 manifest is guarded by
+`scripts/check-holdout.sh` and `HoldoutFreezeTest`; the generator is
+`scripts/build-holdout.py` with seed `20261214`, which the optimizer does not
+use.
+
+### Unscoped product prior and heading rerank
+
+The unscoped path was measured with two candidate levers (2026-12-14, IBM 162
+and the mixed 20-question set, same fingerprint):
+
+| Variant | IBM 162 unscoped | Mixed 20 unscoped |
+|---|---|---|
+| Baseline | 0.747 / 0.565 | 0.900 / 0.800 |
+| Candidate-head product prior (1.15) | 0.735 / 0.545 | not run |
+| Candidate-head prior, strict (1.10/8/3.0) | 0.741 / 0.555 | not run |
+| IBM heading rerank, all unscoped | **0.858 / 0.713** | 0.900 / 0.729 |
+| IBM heading rerank, IBM-signal gate | 0.747 / 0.569 | 0.900 / 0.800 |
+
+The candidate-head prior is not a reliable product signal and is disabled
+(`weight=0`). The broad heading rerank lifts IBM but costs mixed MRR; the safe
+gate leaves IBM effectively unchanged. Both levers therefore default to off.
+
+### Product evidence from term document frequency (2026-12-14)
+
+`ProductEvidence` replaces the candidate head with corpus statistics. For every
+query content term it compares the within-product rate with the corpus-wide rate
+(a smoothed likelihood ratio) and weights that lift by the term's global IDF, so
+`SQLCODE` decides the product while `table` contributes almost nothing. Scores
+are normalized; the largest corpus has no structural advantage. Only a
+`CLEAR` majority (raw score ≥ 0.20, coverage ≥ 0.45, margin ≥ 1.6 over the
+runner-up) scopes the search. Weak, ambiguous and conflicting evidence stays unscoped; an
+explicit product is never overridden, a disagreement is reported as a conflict.
+The two Db2 platforms merge into the `db2` alias when their combined evidence is
+strongest. Statistics are one posting-list intersection per term/product, cached
+per Lucene generation, so ingest and `rebuild-index` invalidate them
+automatically.
+
+Measured on the frozen 240-question holdout (`ignore-product=true`, hybrid,
+top-10) before the default was changed; the gate was "recall and MRR both ≥
+baseline and no product segment regresses":
+
+| Set | Recall@10 | MRR@10 |
+|---|---:|---:|
+| Holdout, off | 0.700 | 0.524 |
+| Holdout, on | **0.758** | **0.603** |
+| IBM 162 unscoped | 0.747 → **0.784** | 0.565 → **0.626** |
+| Mixed 20 unscoped | 0.900 → **0.950** | 0.800 → **0.850** |
+| Spring Boot 33 unscoped | 0.818 → **0.879** | 0.656 → **0.712** |
+| Spring Batch 23 unscoped | 0.826 → **0.957** | 0.743 → **0.922** |
+| IBM chunking 29 unscoped | 0.862 → 0.862 | 0.759 → **0.776** |
+| German 35 unscoped | 0.657 → 0.657 | 0.493 → 0.493 |
+| Cross-product 8 unscoped | 0.750 → 0.750 | 0.363 → 0.363 |
+
+No product segment in the holdout lost recall or MRR; nine improved. The
+scoped IBM path stays at 0.969/0.852 because an explicit product skips the
+evidence layer.
+
+A later correctness fix in the same round analyzes identifier tokens with the
+body analyzer before the per-product count (`-803`, `spring.config.import`,
+umlauts/ß). It leaves the holdout unchanged at **0.758/0.603**, raises IBM
+unscoped to **0.790/0.632**, and costs one Spring Boot rank position
+(`0.879/0.697`); Mixed, Spring Batch, IBM chunking, German, Cross-product and
+scoped IBM are unchanged. The detailed trade-off and decision matrix are in
+`audit/remediation/final-acceptance/03_optimization_results.md`. `kb.search.product-evidence-enabled` defaults to `true`; the
+`diagnostics=true` response exposes the decision and the top five product
+scores.
+
+Since 2026-12-14 the unscoped WEAK/AMBIGUOUS path applies a soft evidence boost
+(`kb.search.evidence-soft-boost-weight=0.50`, `evidence-soft-boost-top-n=2`):
+candidates of the top-N evidence products are multiplied by
+`1 + weight * normalizedScore`, without filtering. Measured on the same
+fingerprint: IBM 162 unscoped 0.790/0.632 → **0.802/0.651**, Mixed MRR
+0.850 → 0.888, German MRR 0.493 → 0.507; the frozen holdout 0.758/0.603 →
+**0.767/0.618**. Spring Boot keeps recall 0.879 and loses 0.018 MRR (two rank
+swaps). Setting the weight to 0 disables the boost. Experimental switches for
+heading/title evidence and leaf-only heading rerank default off (not adopted).
+
+### Multi-query retrieval (opt-in, off)
+
+`kb.search.multi-query-enabled` runs targeted variants — an identifier-only
+keyword list and one scoped list per named product — and fuses them with RRF.
+Every hit carries `matched_variant`, `matched_variants`, `variant_ranks` and
+`multi_variant`; the original top hit is anchored in the fused head. It is
+**off by default** because the measurement on the dev sets was neutral to
+negative:
+
+| Set (unscoped hybrid) | Single query | Multi-query |
+|---|---|---|
+| IBM 162 | 0.747 / 0.565 | 0.735 / 0.550 |
+| Spring Boot 33 | 0.818 / 0.656 | 0.818 / 0.624 |
+| Spring Batch 23 | 0.826 / 0.743 | 0.826 / 0.743 |
+| IBM chunking 29 | 0.862 / 0.759 | 0.862 / 0.759 |
+| German 35 | 0.657 / 0.493 | 0.657 / 0.474 |
+
+The cause is structural: the variants duplicate the same candidate set, and any
+additional RRF contribution can outrank the original's rank-1 chunk. The
+implementation stays available (`max-variants`, provenance) for a future variant
+that changes the candidate set rather than its order; it is not a default.
 
 `scripts/answerability-gate.sh <run-dir> [baseline-dir]` checks FPR ≤ 10 % and
 TPR ≥ 90 % on the `answerability.json` of an eval run (exit 2 on violation,

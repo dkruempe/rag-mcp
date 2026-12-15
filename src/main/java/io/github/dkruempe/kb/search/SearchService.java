@@ -216,6 +216,36 @@ public class SearchService {
                 original.mode(), tableIntent, profile, options);
         SearchOutcome outcome = retrieval.outcome();
         boolean passageReranked = retrieval.passageReranked();
+        // Auto-scope is a guess. When the guessed product has no evidence at
+        // all, fall back to the unscoped retrieval instead of returning an
+        // empty page: a strong term such as SQLCODE must not hide a small
+        // corpus that simply does not carry the guessed product.
+        boolean autoScoped = (original.product() == null || original.product().isBlank())
+                && request.product() != null && !request.product().isBlank()
+                && options.override() == null;
+        if (autoScoped && outcome.hits().isEmpty()) {
+            SearchRequest fallback = new SearchRequest(original.query(), request.topK(),
+                    request.mode(), null, original.lang(), original.licenseTag(),
+                    original.maxSnippetTokens(), request.offset(), original.version(),
+                    original.expand());
+            EffectiveProductProfile fallbackProfile = effectiveProfile(null);
+            TableIntent.Decision fallbackIntent = tableIntentDecision(fallback.query(), null,
+                    fallbackProfile);
+            SearchRequest fallbackRequest = resolveAutoMode(fallback, fallbackIntent,
+                    fallbackProfile);
+            SearchRequest fallbackEffective = expandedRequest(fallbackRequest, fallbackProfile);
+            Retrieval fallbackRetrieval = retrieve(fallbackRequest, fallbackEffective, german,
+                    start, deep, timings, original.mode(), fallbackIntent, fallbackProfile,
+                    options);
+            if (!fallbackRetrieval.outcome().hits().isEmpty()) {
+                request = fallbackRequest;
+                effective = fallbackEffective;
+                tableIntent = fallbackIntent;
+                profile = fallbackProfile;
+                outcome = fallbackRetrieval.outcome();
+                passageReranked = fallbackRetrieval.passageReranked();
+            }
+        }
         if (properties.getSearch().isAutoCorrect()
                 && IdentifierExtractor.extractQuery(request.query()).isEmpty()
                 && hasUnknownToken(request.query())) {
@@ -251,6 +281,10 @@ public class SearchService {
                             corrected.get().query());
                 }
             }
+        }
+        if (properties.getSearch().isMultiQueryEnabled()) {
+            outcome = multiQuery(request, effective, outcome, start, deep, timings,
+                    original.mode(), tableIntent, profile, options);
         }
         String expanded = effective.query();
         // The index returns up to retrievalSize() ranked candidates; paging is a
@@ -339,11 +373,78 @@ public class SearchService {
                 coverageV1,
                 confidenceBasis,
                 persistedTimings,
-                gateResult.status());
+                gateResult.status(),
+                request.product(),
+                request.version());
         stage(options, "result_build", request.mode(), original.mode(),
                 System.nanoTime() - resultStart);
         return new Execution(result, v1, v2, mixed, strict, features,
                 calibratedProbability, method, outcome.stages());
+    }
+
+    /**
+     * Runs the planned query variants and fuses them with the original result.
+     * Every variant goes through the same retrieval path (including profile,
+     * table intent and rerank), so a variant can never use a different
+     * ranking than the primary request. A failing variant is skipped: adding
+     * evidence must never turn a working search into an error.
+     */
+    private SearchOutcome multiQuery(SearchRequest request, SearchRequest effective,
+            SearchOutcome original, long start, boolean deep, TimingCollector timings,
+            String requestedMode, TableIntent.Decision tableIntent,
+            EffectiveProductProfile profile, RunOptions options) {
+        QueryPlanner.Plan plan = QueryPlanner.plan(request.query());
+        List<MultiQueryPlanner.Variant> variants = MultiQueryPlanner.variants(
+                request.query(), plan, request.product(), request.mode(),
+                properties.getSearch().getMultiQueryMaxVariants());
+        if (variants.isEmpty()) {
+            return original;
+        }
+        List<MultiQueryFusion.VariantResult> results = new java.util.ArrayList<>();
+        results.add(new MultiQueryFusion.VariantResult(MultiQueryPlanner.ORIGINAL,
+                original.hits(), MultiQueryFusion.ORIGINAL_WEIGHT));
+        for (MultiQueryPlanner.Variant variant : variants) {
+            try {
+                SearchRequest variantRequest = new SearchRequest(
+                        variant.query(), request.topK(),
+                        variant.mode() == null ? request.mode() : variant.mode(),
+                        variant.product() == null ? request.product() : variant.product(),
+                        request.lang(), request.licenseTag(), request.maxSnippetTokens(), 0,
+                        request.version(), request.expand());
+                EffectiveProductProfile variantProfile = options.override() != null
+                        ? options.override : effectiveProfile(variantRequest.product());
+                TableIntent.Decision variantIntent = tableIntentDecision(
+                        variantRequest.query(), variantRequest.product(), variantProfile);
+                SearchRequest variantAuto = resolveAutoMode(variantRequest, variantIntent,
+                        variantProfile);
+                SearchRequest variantEffective = expandedRequest(variantAuto, variantProfile);
+                Retrieval retrieval = retrieve(variantAuto, variantEffective,
+                        ZeroHitDiagnosis.looksGerman(variantAuto.query()), start, false,
+                        timings, requestedMode, variantIntent, variantProfile, options);
+                results.add(new MultiQueryFusion.VariantResult(variant.id(),
+                        retrieval.outcome().hits(),
+                        MultiQueryFusion.weightFor(variant.id())));
+                if (options.recordMetrics()) {
+                    metrics.multiQueryVariant(variant.id());
+                }
+            } catch (RuntimeException e) {
+                log.debug("Query variant '{}' failed, keeping the primary result: {}",
+                        variant.id(), e.getMessage());
+            }
+        }
+        int maxChunksPerDoc = profile != null
+                && profile.profile() != null
+                && profile.profile().getMaxChunksPerDoc() != null
+                ? profile.profile().getMaxChunksPerDoc()
+                : properties.getSearch().maxChunksPerDoc(request.product());
+        MultiQueryFusion.Merged merged = MultiQueryFusion.fuse(results,
+                properties.getSearch().getRrfK(), request.retrievalSize(), maxChunksPerDoc);
+        log.debug("Multi-query fused {} variants: {} unique candidates, {} duplicates, "
+                        + "anchor_inserted={}", merged.variants(), merged.uniqueCandidates(),
+                merged.duplicatesRemoved(), merged.anchorInserted());
+        return new SearchOutcome(merged.hits(), merged.totalMatches(), merged.uniqueCandidates(),
+                original.mode(), original.evidence(), original.vectorScores(),
+                original.stages());
     }
 
     /**
@@ -684,14 +785,69 @@ public class SearchService {
             return request;
         }
         List<String> detected = ProductScope.detectProducts(request.query());
-        if (detected.size() != 1) {
+        if (detected.size() > 1) {
             return request;
         }
-        String product = detected.get(0);
-        log.info("Auto-scoped search to product={}", product);
+        String product = null;
+        if (detected.size() == 1) {
+            product = detected.get(0);
+        } else if (properties.getSearch().isProductEvidenceEnabled()) {
+            // No product named: only a clear statistical majority may scope.
+            // Weak, ambiguous or conflicting evidence keeps the unscoped path.
+            ProductEvidence.Decision decision = productEvidence(request.query(), null);
+            if (decision.scoped()) {
+                product = decision.product();
+            }
+        }
+        if (product == null) {
+            return request;
+        }
+        log.debug("Auto-scoped search to product={}", product);
         return new SearchRequest(request.query(), request.topK(), request.mode(), product,
                 request.lang(), request.licenseTag(), request.maxSnippetTokens(), request.offset(),
                 request.version(), request.expand());
+    }
+
+    /**
+     * Variants the multi-query layer would run for this request. Empty when
+     * multi-query is disabled; the caller always runs the original query, so a
+     * client additionally sees {@code original} in the response.
+     */
+    public List<MultiQueryPlanner.Variant> plannedVariants(String query, String product,
+            String mode) {
+        if (!properties.getSearch().isMultiQueryEnabled()) {
+            return List.of();
+        }
+        return MultiQueryPlanner.variants(query, QueryPlanner.plan(query), product, mode,
+                properties.getSearch().getMultiQueryMaxVariants());
+    }
+
+    /**
+     * Per-product term statistics for a query, as a deterministic decision.
+     * Index statistics are cached by generation inside the index; a failure
+     * degrades to {@link ProductEvidence.Strength#NONE} and never fails the
+     * search.
+     */
+    public ProductEvidence.Decision productEvidence(String query, String explicitProduct) {
+        List<String> tokens = new java.util.ArrayList<>(Answerability.contentTokens(query));
+        ProductEvidence.Config config = new ProductEvidence.Config(
+                properties.getSearch().getProductEvidenceMinScore(),
+                properties.getSearch().getProductEvidenceClearMargin(),
+                properties.getSearch().getProductEvidenceAmbiguousMargin(),
+                properties.getSearch().getProductEvidenceMinCoverage(),
+                properties.getSearch().getProductEvidenceSmoothingDocs(),
+                properties.getSearch().getProductEvidenceMaxDocFreqRatio());
+        try {
+            double headingWeight = properties.getSearch().getProductEvidenceHeadingWeight();
+            SearchIndex.ProductTermStats stats = headingWeight > 0.0
+                    ? index.productTermStats(tokens, true)
+                    : index.productTermStats(tokens);
+            return ProductEvidence.analyze(explicitProduct, tokens, stats, config, headingWeight);
+        } catch (IOException | RuntimeException e) {
+            log.debug("Product evidence unavailable: {}", e.getMessage());
+            return new ProductEvidence.Decision(ProductEvidence.Strength.NONE, null, List.of(),
+                    ProductScope.normalize(explicitProduct), "statistics_unavailable");
+        }
     }
 
     /**

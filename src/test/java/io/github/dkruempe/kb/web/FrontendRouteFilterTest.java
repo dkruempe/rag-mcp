@@ -56,6 +56,8 @@ class FrontendRouteFilterTest {
         assertThat(FrontendRouteFilter.isFallbackUiPath("/api/unknown")).isFalse();
         assertThat(FrontendRouteFilter.isFallbackUiPath("/mcp")).isFalse();
         assertThat(FrontendRouteFilter.isFallbackUiPath("/actuator/health")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/live")).isFalse();
+        assertThat(FrontendRouteFilter.isFallbackUiPath("/ready")).isFalse();
         assertThat(FrontendRouteFilter.isFallbackUiPath("/ui/assets/app.js")).isFalse();
         assertThat(FrontendRouteFilter.isFallbackUiPath("/favicon.ico")).isFalse();
         assertThat(FrontendRouteFilter.isFallbackUiPath("/document/1/pdf")).isFalse();

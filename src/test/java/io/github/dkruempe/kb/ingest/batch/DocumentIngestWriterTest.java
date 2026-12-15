@@ -32,6 +32,36 @@ import org.springframework.batch.infrastructure.item.Chunk;
 class DocumentIngestWriterTest {
 
     @Test
+    void persistsPageCountAndOutlineWhenTheParserSuppliedThem() throws Exception {
+        DocumentRepository documents = mock(DocumentRepository.class);
+        SectionRepository sections = mock(SectionRepository.class);
+        ChunkRepository chunks = mock(ChunkRepository.class);
+        when(documents.nextRev()).thenReturn(2L);
+        when(sections.insert(any())).thenReturn(500L);
+        io.github.dkruempe.kb.domain.norm.NormDoc normDoc = new io.github.dkruempe.kb.domain.norm
+                .NormDoc("pdf", "https://example.test/pdf", "PDF", "db2", "12", "en",
+                        "TEST", "application/pdf", List.of(
+                                proseSection(1, "Chapter", "alpha body")));
+        List<ChunkDraft> drafts = List.of(new ChunkDraft(0, 0, "alpha body", 3,
+                ChunkKind.PROSE, "PDF > Chapter", 1, 1, 1, 1));
+        io.github.dkruempe.kb.domain.DocumentPageInfo pageInfo =
+                new io.github.dkruempe.kb.domain.DocumentPageInfo(42,
+                        List.of(new io.github.dkruempe.kb.domain.DocumentOutlineEntry(0, 1,
+                                "Chapter", 3)));
+        ChangedDocument changed = new ChangedDocument(document(), "hash", "application/pdf",
+                "raw/x", null, null, normDoc, drafts, List.of(), pageInfo);
+
+        new DocumentIngestWriter(documents, sections, chunks, 0L)
+                .write(new Chunk<>(List.of(changed)));
+
+        verify(documents).updatePageInfo(org.mockito.ArgumentMatchers.eq(7L),
+                org.mockito.ArgumentMatchers.eq(42),
+                org.mockito.ArgumentMatchers.argThat(outline -> outline.size() == 1
+                        && outline.get(0).title().equals("Chapter")
+                        && outline.get(0).page() == 3));
+    }
+
+    @Test
     void doesNotPersistSectionsWithoutChunks() throws Exception {
         DocumentRepository documents = mock(DocumentRepository.class);
         SectionRepository sections = mock(SectionRepository.class);

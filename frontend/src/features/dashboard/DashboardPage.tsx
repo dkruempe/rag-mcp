@@ -45,10 +45,23 @@ export function DashboardPage() {
     );
   }
 
-  const { status, stats, jobs, capturedAt, stale, adminEnabled } = dashboard.data;
+  const {
+    status,
+    stats,
+    jobs,
+    capturedAt,
+    stale,
+    adminEnabled,
+    backup,
+    health,
+    retention,
+    failedJobs,
+    runningJobs,
+  } = dashboard.data;
   const progress = live.progress ?? dashboard.data.progress;
   const running = progress?.running ?? false;
-  const activeDocuments = stats?.sources.reduce((sum, source) => sum + source.documentCount, 0) ?? 0;
+  const activeDocuments =
+    stats?.sources.reduce((sum, source) => sum + source.documentCount, 0) ?? 0;
   const visibleSources =
     stats?.sources.filter((source) =>
       sourceFilter.trim()
@@ -102,6 +115,85 @@ export function DashboardPage() {
           <span>Checked {formatDate(capturedAt)}</span>
         </div>
       </section>
+
+      {(backup || health || retention) && (
+        <Card
+          title="Operations"
+          description="Backup freshness, readiness and the retention plan. Retention only runs when it is explicitly enabled."
+        >
+          <div className="metric-grid">
+            {health && (
+              <MetricCard
+                label="Readiness"
+                value={health.ready ? "Ready" : status.status}
+                hint={
+                  health.ready ? "Live endpoint answers; store and index agree." : health.nextStep
+                }
+              />
+            )}
+            {backup && (
+              <MetricCard
+                label="Latest backup"
+                value={
+                  backup.available
+                    ? backup.ageDays == null
+                      ? "Unknown age"
+                      : `${backup.ageDays} days old`
+                    : "Missing"
+                }
+                hint={
+                  backup.available
+                    ? `${backup.bundles} verified bundle${backup.bundles === 1 ? "" : "s"}${
+                        backup.newest ? ` · ${backup.newest}` : ""
+                      }`
+                    : (backup.problem ?? "No manifest backup bundle.")
+                }
+              />
+            )}
+            {retention && (
+              <MetricCard
+                label="Retention"
+                value={retention.blocked ? "Blocked" : retention.dryRun ? "Dry run" : "Enabled"}
+                hint={`${formatNumber(retention.queryLogCandidates)} of ${formatNumber(
+                  retention.queryLogRows,
+                )} log rows and ${formatNumber(retention.rawCandidates)} of ${formatNumber(
+                  retention.rawFiles,
+                )} raw files would expire.${
+                  retention.blocked ? ` Blocked: ${retention.reasons.join(" · ")}` : ""
+                }`}
+              />
+            )}
+            <MetricCard
+              label="Active jobs"
+              value={formatNumber(runningJobs.length)}
+              hint={
+                failedJobs.length > 0
+                  ? `${failedJobs.length} recent failure${failedJobs.length === 1 ? "" : "s"}`
+                  : "No recent failures."
+              }
+            />
+          </div>
+          {backup?.stale && (
+            <Callout tone="warning" title="Backup is older than seven days">
+              Run the backup and a verified restore drill before the next corpus change. A bundle
+              without a manifest cannot be restored and is not counted.
+            </Callout>
+          )}
+          {failedJobs.length > 0 && (
+            <div className="stack-sm">
+              <h3>Recent failed jobs</h3>
+              <ul>
+                {failedJobs.map((job) => (
+                  <li key={job.id}>
+                    <strong>{job.type}</strong> · {formatDate(job.startedAt ?? job.createdAt)} ·{" "}
+                    {job.message ?? job.status}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
 
       {progress && progress.status !== "IDLE" && (
         <Card
@@ -264,7 +356,9 @@ export function DashboardPage() {
               <tbody>
                 {jobs.map((job) => (
                   <tr key={job.id ?? `${job.startedAt}-${job.status}`}>
-                    <td className="mono" data-label="Run">{job.id ?? "–"}</td>
+                    <td className="mono" data-label="Run">
+                      {job.id ?? "–"}
+                    </td>
                     <td data-label="Status">
                       <StatusBadge status={job.status} tone={jobTone(job.status)} />
                     </td>
@@ -299,31 +393,33 @@ export function DashboardPage() {
           {visibleSources.length === 0 ? (
             <p className="field-hint">No source name matches “{sourceFilter}”.</p>
           ) : (
-          <div className="table-wrap">
-            <table className="data-table responsive-table">
-              <caption className="visually-hidden">Configured sources</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Kind</th>
-                  <th scope="col">Documents</th>
-                  <th scope="col">Last sync</th>
-                  <th scope="col">Age</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleSources.map((source) => (
-                  <tr key={source.id}>
-                    <td data-label="Name">{source.name}</td>
-                    <td data-label="Kind">{source.kind}</td>
-                    <td data-label="Documents">{formatNumber(source.documentCount)}</td>
-                    <td data-label="Last sync">{formatDate(source.lastSyncAt)}</td>
-                    <td data-label="Age">{source.lastSyncAt ? formatAge(source.lastSyncAt) : "–"}</td>
+            <div className="table-wrap">
+              <table className="data-table responsive-table">
+                <caption className="visually-hidden">Configured sources</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col">Documents</th>
+                    <th scope="col">Last sync</th>
+                    <th scope="col">Age</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {visibleSources.map((source) => (
+                    <tr key={source.id}>
+                      <td data-label="Name">{source.name}</td>
+                      <td data-label="Kind">{source.kind}</td>
+                      <td data-label="Documents">{formatNumber(source.documentCount)}</td>
+                      <td data-label="Last sync">{formatDate(source.lastSyncAt)}</td>
+                      <td data-label="Age">
+                        {source.lastSyncAt ? formatAge(source.lastSyncAt) : "–"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       )}

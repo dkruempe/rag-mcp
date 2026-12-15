@@ -33,6 +33,44 @@ An empty token is accepted only on loopback. A non-loopback bind without a token
 refused at startup unless `kb.mcp.allow-unauthenticated=true` is set explicitly (only
 for a trusted reverse proxy or a deliberately public, read-only demo).
 
+### Optional answer tool
+
+`kb_answer` is registered **only** when `kb.answer.provider` is not `none` and the
+provider is available (for example `ollama` with `KB_ANSWER_MODEL` set). The default
+six-tool surface is unchanged without it. The tool returns a generated answer only
+after the deterministic verifier accepts every sentence: a citation must resolve to a
+supplied chunk and every number/identifier must occur in that chunk. Otherwise the
+result is an explicit `insufficient=true` abstention with the evidence attached.
+Provider failures fall back to evidence; document text is treated as data, not
+instructions.
+
+### Query plan and evidence clusters
+
+`kb_search` accepts `planner=true|false` (default true) and `clusters=true|false`
+(default false). The planner returns a deterministic `plan` (language, products,
+Db2 platform, intents, entities, sub-questions, ambiguities) without an LLM.
+`clusters=true` groups hits by document/section, reports lexical `support`, `also_in`
+and a metadata `conflict` marker when the same heading exists for different
+products/versions; it never decides which side is right. Clusters are opt-in because
+they add payload. Additive fields: `conflicts[]` (metadata + value/version/product
+conflicts with `entity`, `value`, `other_values`, `context`, `resolved=false`),
+`follow_ups[]` (`action` + `text`) next to the string `suggestions`,
+`multi_product_complete`/`missing_sub_questions`, `coverage` for `db2-zos`
+(`scope=codes_only`) and, with `diagnostics=true`, `product_evidence` (strength,
+product, top scores).
+
+With `kb.search.multi-query-enabled=true`, `kb_search` additionally returns
+`query_variants` at the root and, per hit, `matched_variant`, `matched_variants`,
+`variant_ranks` and `multi_variant`. The feature is off by default (measured
+neutral-to-negative).
+
+### Backpressure
+
+POST `/mcp` is bounded by `kb.concurrency.max-in-flight` plus
+`kb.concurrency.queue-capacity` (default 8 + 32). Over capacity returns HTTP
+**429** with `Retry-After: 1` and a JSON error instead of growing an unbounded
+queue. Read-only tools and the deterministic search path are unchanged.
+
 ## Tools (default surface)
 
 Admin ingest is disabled by default, so a standard server exposes exactly these six
@@ -46,6 +84,40 @@ tools:
 | `kb_list_sources` | List sources and products | true | false | true | false |
 | `kb_stats` | Corpus, index and embedding statistics | true | false | false | false |
 | `kb_health` | READY/DEGRADED/DOWN with reasons and next step | true | false | false | false |
+
+### Search response contract
+
+`kb_search` defaults to an agent-sized payload: `format=structured` (only a compact
+summary in `content[]`), `profile=brief` (no score/provenance fields per hit),
+`include_highlights=false` and `diagnostics=false`. `format=text` returns only the
+rendered text, `format=both` the legacy text+structured payload; `profile=full` adds
+scores, branch ranks and score notes; `diagnostics=true` adds stage timings, index
+generation/build provenance and `candidate_matches`.
+
+Every search response carries:
+
+- `answerability_status`: `answerable`, `no_match`, `insufficient_evidence`,
+  `query_too_generic` or `offset_exhausted` (the stable branch key; `answerable` stays).
+- `effective_product` / `effective_version`: the scope retrieval actually applied,
+  including auto-scope. `filters` remains the caller's **requested** scope.
+- `platform_ambiguous`: true when the effective scope or the returned hits mix Db2 LUW
+  and Db2 for z/OS.
+- `hits[]` in brief still carry `id`/`chunk_id`, `doc_id`, `title`, `product`,
+  `version`, `snippet`, `heading_path`, `chunk_kind`, `section_ordinal`, `lines`,
+  `pages` and `citation`.
+
+`kb_get_document` reports `section_overview` (ordinal, level, heading_path, chunk
+count, `empty`) and `available_section_ordinals`; an unknown ordinal names the stored
+ordinals instead of a misleading dense range. `kb_list_sources` carries a `products`
+list per source. `kb_stats` defaults to `detail=brief`; `detail=full` keeps the full
+operational view.
+
+### Error envelope
+
+Every tool error uses one envelope: `error` (stable code), `code` (alias for older
+clients), `message`, and `details` (also flattened at the root for compatibility).
+Non-English `lang` values return `unsupported_language` with
+`details.supported: ["en"]`; they are validated by the server, not by the JSON schema.
 
 With both `kb.admin.enabled=true` and `kb.admin.ingest-enabled=true`, two additional
 state-changing tools appear:

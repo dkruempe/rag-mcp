@@ -48,9 +48,8 @@ export function AdminLoginPage() {
         <h1>Sign in</h1>
         {!session?.adminEnabled && (
           <Callout tone="warning" title="Admin is disabled">
-            This instance runs without an admin console. Searching and reading are still
-            available. Operators can enable it with <code>KB_ADMIN_ENABLED=true</code> and a
-            password.
+            This instance runs without an admin console. Searching and reading are still available.
+            Operators can enable it with <code>KB_ADMIN_ENABLED=true</code> and a password.
           </Callout>
         )}
         {error && (
@@ -59,34 +58,34 @@ export function AdminLoginPage() {
           </Callout>
         )}
         {session?.adminEnabled && (
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            void submit(event);
-          }}
-        >
-          <TextField
-            label="Username"
-            name="username"
-            autoComplete="username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            required
-            autoFocus
-          />
-          <TextField
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-          <Button type="submit" variant="primary" loading={busy}>
-            Sign in
-          </Button>
-        </form>
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              void submit(event);
+            }}
+          >
+            <TextField
+              label="Username"
+              name="username"
+              autoComplete="username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              required
+              autoFocus
+            />
+            <TextField
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+            <Button type="submit" variant="primary" loading={busy}>
+              Sign in
+            </Button>
+          </form>
         )}
         <p className="field-hint">
           Session authentication and CSRF remain server-side. Repeated failures are rate-limited.

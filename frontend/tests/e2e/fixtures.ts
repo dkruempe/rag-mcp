@@ -42,7 +42,8 @@ export function searchPayload(
   options: { answerable?: boolean; total?: number; hits?: SearchHit[] } = {},
 ): SearchData {
   const total = options.total ?? 22;
-  const hits = options.hits ?? Array.from({ length: Math.min(8, total) }, (_, i) => hit(offset + i));
+  const hits =
+    options.hits ?? Array.from({ length: Math.min(8, total) }, (_, i) => hit(offset + i));
   const answerable = options.answerable ?? true;
   return {
     result: {

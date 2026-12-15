@@ -133,15 +133,41 @@ public class DocumentApiController {
         DocumentRecord document = documentRepository.findById(docId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Unknown document"));
+        io.github.dkruempe.kb.store.DocumentRepository.PageInfo stored =
+                documentRepository.findPageInfo(docId);
+        // A document ingested with schema v11 carries its page count and
+        // outline, including the explicit "PDF without bookmarks" case
+        // (pageCount set, entries empty). Prefer it so the reader never opens a
+        // large PDF just to show navigation. Only documents from before the
+        // migration (both values NULL/empty) fall back to a live parse.
+        if (stored.pageCount() != null || !stored.outline().isEmpty()) {
+            return storedOutline(stored);
+        }
         if (!DocumentPageRenderer.hasOriginalPdf(document) || pdfPages == null) {
-            return new PdfOutlineView(false, null, List.of());
+            return storedOutline(stored);
         }
         try {
             PdfPageService.Outline outline = pdfPages.outline(docId);
+            if (outline == null) {
+                return storedOutline(stored);
+            }
             return new PdfOutlineView(true, outline.pageCount(), outline.entries());
         } catch (PdfPageService.PdfPageNotFoundException e) {
+            return storedOutline(stored);
+        }
+    }
+
+    /** Persisted bookmarks in the API shape; unavailable when nothing was stored. */
+    private static PdfOutlineView storedOutline(
+            io.github.dkruempe.kb.store.DocumentRepository.PageInfo stored) {
+        if (stored.outline().isEmpty() && stored.pageCount() == null) {
             return new PdfOutlineView(false, null, List.of());
         }
+        return new PdfOutlineView(true, stored.pageCount(), stored.outline().stream()
+                .map(entry -> new io.github.dkruempe.kb.ingest.parse.PdfOutlineParser
+                        .OutlineEntry(entry.level(), entry.title(),
+                                entry.page() == null ? 0 : entry.page()))
+                .toList());
     }
 
     @GetMapping(value = "/api/documents/{docId}/source", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -178,6 +204,11 @@ public class DocumentApiController {
 
     private PdfInfo pdfInfo(long docId, DocumentRecord document) {
         boolean available = DocumentPageRenderer.hasOriginalPdf(document);
+        // Persisted at ingest; no PDF parse for the common case.
+        Integer stored = documentRepository.findPageInfo(docId).pageCount();
+        if (stored != null && stored > 0) {
+            return new PdfInfo(true, stored);
+        }
         Integer actual = available && pdfPages != null ? pdfPages.pageCount(docId) : null;
         if (actual != null && actual > 0) {
             return new PdfInfo(true, actual);

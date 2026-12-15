@@ -9,6 +9,7 @@ import type {
   EvalSet,
   ImportBundle,
   ImportData,
+  JobHistoryData,
   OptimizerCoverage,
   OptimizerPolicyRecord,
   OptimizerRun,
@@ -27,6 +28,27 @@ export function fetchOverview(signal?: AbortSignal): Promise<AdminOverview> {
 
 export function fetchJobs(signal?: AbortSignal): Promise<AdminJob[]> {
   return apiGet<AdminJob[]>("/api/admin/jobs", { signal });
+}
+
+export function fetchJobHistory(
+  query: { limit?: number; offset?: number; status?: string; type?: string },
+  signal?: AbortSignal,
+): Promise<JobHistoryData> {
+  const params = new URLSearchParams();
+  if (query.limit != null) {
+    params.set("limit", String(query.limit));
+  }
+  if (query.offset != null) {
+    params.set("offset", String(query.offset));
+  }
+  if (query.status) {
+    params.set("status", query.status);
+  }
+  if (query.type) {
+    params.set("type", query.type);
+  }
+  const suffix = params.toString() ? `?${params}` : "";
+  return apiGet<JobHistoryData>(`/api/admin/jobs/history${suffix}`, { signal });
 }
 
 export function fetchJob(id: string, signal?: AbortSignal): Promise<AdminJob> {

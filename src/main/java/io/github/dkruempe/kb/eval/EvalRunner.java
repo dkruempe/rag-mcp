@@ -733,6 +733,7 @@ public class EvalRunner {
         int rejected = 0;
         List<String> falsePositives = new ArrayList<>();
         List<AnswerabilitySample> negatives = new ArrayList<>();
+        List<ProbeOutcome> outcomes = new ArrayList<>();
         for (AnswerabilityProbe probe : probeSet.probes()) {
             SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
                     probe.question(), 5, "auto", probe.product(), null, null, 300));
@@ -743,6 +744,8 @@ public class EvalRunner {
             } else {
                 rejected++;
             }
+            outcomes.add(new ProbeOutcome(probe.id(), probe.kind().slug(), probe.lang(),
+                    probe.product(), result.answerable()));
             negatives.add(new AnswerabilitySample(probe.id(), false,
                     explanation.v1(), explanation.v2(), explanation.mixed(),
                     explanation.strict(), explanation.features()));
@@ -777,7 +780,7 @@ public class EvalRunner {
         NegativeReport report = new NegativeReport(probeSet.probes().size(), rejected,
                 List.copyOf(falsePositives), lastAnswerability, List.copyOf(rules),
                 training == null ? "" : AnswerabilityAudit.cvTable(training), audit,
-                threshold, calibrationNote);
+                threshold, calibrationNote, List.copyOf(outcomes));
         writeAnswerabilityJson(report);
         return report;
     }
@@ -800,6 +803,16 @@ public class EvalRunner {
         root.put("truePositiveRate", report.truePositiveRate());
         root.put("calibratedThreshold", report.calibratedThreshold());
         root.put("rules", report.rules());
+        int falsePositives = report.total() - report.rejected();
+        root.put("falsePositiveRateCI", wilson(falsePositives, report.total()));
+        root.put("truePositiveRateCI", wilson(report.positives().withHitAnswerable(),
+                report.positives().withHit()));
+        root.put("byKind", stratification(report.outcomes(), ProbeOutcome::kind));
+        root.put("byLang", stratification(report.outcomes(), ProbeOutcome::lang));
+        root.put("byProduct", stratification(report.outcomes(), ProbeOutcome::product));
+        root.put("supportAt1", report.positives().positives() == 0 ? 0.0
+                : (double) report.positives().answerable() / report.positives().positives());
+        root.put("supportAt5", report.truePositiveRate());
         try {
             java.nio.file.Files.createDirectories(outputDir());
             ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
@@ -819,6 +832,60 @@ public class EvalRunner {
     }
 
     /**
+     * Wilson 95 % interval for a binomial rate. A small probe set must not be
+     * reported as a point estimate: the interval makes the uncertainty visible.
+     */
+    private static Map<String, Object> wilson(int successes, int n) {
+        Map<String, Object> interval = new java.util.LinkedHashMap<>();
+        interval.put("successes", successes);
+        interval.put("n", n);
+        if (n <= 0) {
+            interval.put("rate", 0.0);
+            interval.put("lower", 0.0);
+            interval.put("upper", 1.0);
+            return interval;
+        }
+        double p = successes / (double) n;
+        double z = 1.96;
+        double denominator = 1.0 + z * z / n;
+        double center = (p + z * z / (2.0 * n)) / denominator;
+        double margin = z * Math.sqrt(p * (1.0 - p) / n + z * z / (4.0 * n * n))
+                / denominator;
+        interval.put("rate", round4(p));
+        interval.put("lower", round4(Math.max(0.0, center - margin)));
+        interval.put("upper", round4(Math.min(1.0, center + margin)));
+        return interval;
+    }
+
+    private static Map<String, Object> stratification(List<ProbeOutcome> outcomes,
+            java.util.function.Function<ProbeOutcome, String> key) {
+        Map<String, int[]> counts = new java.util.TreeMap<>();
+        for (ProbeOutcome outcome : outcomes) {
+            String value = key.apply(outcome);
+            String bucket = value == null || value.isBlank() ? "unscoped" : value;
+            int[] row = counts.computeIfAbsent(bucket, ignored -> new int[2]);
+            row[0]++;
+            if (outcome.answerable()) {
+                row[1]++;
+            }
+        }
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        counts.forEach((bucket, row) -> {
+            Map<String, Object> entry = new java.util.LinkedHashMap<>();
+            entry.put("probes", row[0]);
+            entry.put("falsePositives", row[1]);
+            entry.put("fpr", round4(row[1] / (double) row[0]));
+            entry.put("ci", wilson(row[1], row[0]));
+            result.put(bucket, entry);
+        });
+        return result;
+    }
+
+    private static double round4(double value) {
+        return Math.round(value * 10_000.0) / 10_000.0;
+    }
+
+    /**
      * @param total          probes evaluated
      * @param rejected       probes the configured gate correctly called unanswerable
      * @param falsePositives human-readable id, confidence and top title
@@ -829,12 +896,28 @@ public class EvalRunner {
     public record NegativeReport(int total, int rejected, List<String> falsePositives,
             AnswerabilityCounts positives, List<AnswerabilityCalibrator.RuleMetrics> rules,
             String cvTable, String auditMarkdown, double calibratedThreshold,
-            String calibrationNote) {
+            String calibrationNote, List<ProbeOutcome> outcomes) {
 
         /** Compatibility shape for callers that only consume the configured gate. */
         public NegativeReport(int total, int rejected, List<String> falsePositives,
                 AnswerabilityCounts positives) {
-            this(total, rejected, falsePositives, positives, List.of(), "", "", 0.0, null);
+            this(total, rejected, falsePositives, positives, List.of(), "", "", 0.0, null,
+                    List.of());
+        }
+
+        /** Compatibility shape before per-probe outcomes were exported. */
+        public NegativeReport(int total, int rejected, List<String> falsePositives,
+                AnswerabilityCounts positives, List<AnswerabilityCalibrator.RuleMetrics> rules,
+                String cvTable, String auditMarkdown, double calibratedThreshold,
+                String calibrationNote) {
+            this(total, rejected, falsePositives, positives, rules, cvTable, auditMarkdown,
+                    calibratedThreshold, calibrationNote, List.of());
+        }
+
+        public NegativeReport {
+            falsePositives = falsePositives == null ? List.of() : List.copyOf(falsePositives);
+            rules = rules == null ? List.of() : List.copyOf(rules);
+            outcomes = outcomes == null ? List.of() : List.copyOf(outcomes);
         }
 
         public double falsePositiveRate() {
@@ -846,6 +929,15 @@ public class EvalRunner {
                     ? 0.0
                     : (double) positives.withHitAnswerable() / positives.withHit();
         }
+    }
+
+    /**
+     * One negative probe's verdict, enough to stratify FPR by kind, language and
+     * product without re-reading the probe file. {@code answerable=true} is a
+     * false positive (the gate should have refused).
+     */
+    public record ProbeOutcome(String id, String kind, String lang, String product,
+            boolean answerable) {
     }
 
     private String renderDiagnostics() {

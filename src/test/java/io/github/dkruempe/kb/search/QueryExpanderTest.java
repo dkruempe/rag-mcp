@@ -400,7 +400,7 @@ class QueryExpanderTest {
     /** Alias rows from seed-term-alias.sql that the regression questions rely on. */
     private static final List<TermAlias> OPERATOR_ALIASES = List.of(
             new TermAlias("tabelle", "table", null),
-            new TermAlias("gesperrt", "locked", null),
+            new TermAlias("gesperrt", "lock", null),
             new TermAlias("sperre", "lock", null),
             new TermAlias("sperren", "lock", null),
             new TermAlias("verriegelung", "lock", null),
@@ -429,7 +429,7 @@ class QueryExpanderTest {
         return Stream.of(
                 Arguments.of("Wie sperre ich eine Tabelle?", List.of("table", "lock")),
                 Arguments.of("Warum ist die Tabelle gesperrt, was tun?",
-                        List.of("table", "locked")),
+                        List.of("table", "lock")),
                 Arguments.of("Wie erhöhe ich den Speicher für den Bufferpool?",
                         List.of("memory", "buffer pool")),
                 Arguments.of("Wie lese ich eine Spalte aus einer Zeile?",

@@ -1619,12 +1619,25 @@ pre {
   margin-block-start: var(--space-3);
 }
 
-.bookmark-level-1 { padding-inline-start: var(--space-2); font-weight: 650; }
-.bookmark-level-2 { padding-inline-start: calc(var(--space-2) + 0.75rem); }
-.bookmark-level-3 { padding-inline-start: calc(var(--space-2) + 1.5rem); }
-.bookmark-level-4 { padding-inline-start: calc(var(--space-2) + 2.25rem); }
-.bookmark-level-5 { padding-inline-start: calc(var(--space-2) + 3rem); }
-.bookmark-level-6 { padding-inline-start: calc(var(--space-2) + 3.75rem); }
+.bookmark-level-1 {
+  padding-inline-start: var(--space-2);
+  font-weight: 650;
+}
+.bookmark-level-2 {
+  padding-inline-start: calc(var(--space-2) + 0.75rem);
+}
+.bookmark-level-3 {
+  padding-inline-start: calc(var(--space-2) + 1.5rem);
+}
+.bookmark-level-4 {
+  padding-inline-start: calc(var(--space-2) + 2.25rem);
+}
+.bookmark-level-5 {
+  padding-inline-start: calc(var(--space-2) + 3rem);
+}
+.bookmark-level-6 {
+  padding-inline-start: calc(var(--space-2) + 3.75rem);
+}
 
 .pdf-page-form {
   display: flex;

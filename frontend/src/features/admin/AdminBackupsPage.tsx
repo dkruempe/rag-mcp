@@ -72,7 +72,9 @@ export function AdminBackupsPage() {
           against this bundle. A pre-restore copy of the current database and raw files is written
           first; rebuild the Lucene index afterwards.
         </p>
-        <pre className="admin-detail">java -jar kb.jar --kb.mode=restore --kb.restore-from=backup/&lt;name&gt;</pre>
+        <pre className="admin-detail">
+          java -jar kb.jar --kb.mode=restore --kb.restore-from=backup/&lt;name&gt;
+        </pre>
         <p className="field-hint">
           No automatic deletion is configured. Backups stay under <code>KB_HOME/backup</code> until
           an operator removes them, so monitor free disk space.
@@ -94,7 +96,9 @@ export function AdminBackupsPage() {
             <tbody>
               {backups.data.map((backup) => (
                 <tr key={backup.name}>
-                  <td className="mono" data-label="Name">{backup.name}</td>
+                  <td className="mono" data-label="Name">
+                    {backup.name}
+                  </td>
                   <td data-label="Modified">{formatDate(backup.modified)}</td>
                   <td data-label="Size">{formatBytes(backup.bytes)}</td>
                   <td data-label="State">

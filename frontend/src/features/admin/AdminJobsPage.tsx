@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { cancelJob, fetchJob, fetchJobs, retryJob } from "../../api/admin";
+import { cancelJob, fetchJob, fetchJobHistory, retryJob } from "../../api/admin";
 import { useApi } from "../../hooks/useApi";
 import { usePolling } from "../../hooks/usePolling";
 import { formatDate, formatDuration, jobTone } from "../../utils/format";
@@ -13,36 +13,44 @@ import {
   StatusBadge,
   useToast,
 } from "../../components/ui";
+import { Pagination } from "../../components/navigation/Pagination";
 import { PageHeader } from "../../components/layout/PageHeader";
 
+const PAGE_SIZE = 25;
+
 export function AdminJobsPage() {
-  const jobs = useApi("admin:jobs", fetchJobs);
-  const running = jobs.data?.some((job) => job.running) ?? false;
-  usePolling(running, jobs.reload);
   const [type, setType] = useState("");
   const [status, setStatus] = useState("");
   const [filter, setFilter] = useState("");
+  const [offset, setOffset] = useState(0);
+  const history = useApi(`admin:jobs-history:${type}:${status}:${offset}`, (signal) =>
+    fetchJobHistory({ limit: PAGE_SIZE, offset, status, type }, signal),
+  );
+  const running =
+    history.data?.items.some((job) => job.status === "running" || job.status === "queued") ?? false;
+  usePolling(running, history.reload);
+  const items = history.data?.items ?? [];
+  const types = history.data?.types ?? [];
+  const statuses = history.data?.statuses ?? [];
 
-  const types = useMemo(
-    () => Array.from(new Set((jobs.data ?? []).map((job) => job.type))).sort(),
-    [jobs.data],
+  const term = filter.trim().toLowerCase();
+  const visible = items.filter((job) =>
+    term
+      ? `${job.id} ${job.message ?? ""} ${job.type} ${job.detail ?? ""}`
+          .toLowerCase()
+          .includes(term)
+      : true,
   );
-  const statuses = useMemo(
-    () => Array.from(new Set((jobs.data ?? []).map((job) => job.status))).sort(),
-    [jobs.data],
-  );
-  const visible = (jobs.data ?? []).filter((job) => {
-    if (type && job.type !== type) {
-      return false;
-    }
-    if (status && job.status !== status) {
-      return false;
-    }
-    const term = filter.trim().toLowerCase();
-    return term
-      ? `${job.id} ${job.message} ${job.type}`.toLowerCase().includes(term)
-      : true;
-  });
+
+  function changeType(next: string) {
+    setType(next);
+    setOffset(0);
+  }
+
+  function changeStatus(next: string) {
+    setStatus(next);
+    setOffset(0);
+  }
 
   return (
     <div className="stack">
@@ -56,25 +64,31 @@ export function AdminJobsPage() {
           </Link>
         }
       />
-      {jobs.loading && !jobs.data && <LoadingState label="Loading jobs…" />}
-      {jobs.error && (
-        <ErrorState title="Jobs unavailable" action={<Button onClick={jobs.reload}>Retry</Button>}>
-          {jobs.error}
+      {history.loading && !history.data && <LoadingState label="Loading jobs…" />}
+      {history.error && (
+        <ErrorState
+          title="Jobs unavailable"
+          action={<Button onClick={history.reload}>Retry</Button>}
+        >
+          {history.error}
         </ErrorState>
       )}
-      {jobs.data && jobs.data.length === 0 && (
-        <EmptyState title="No admin jobs yet">Start one from the admin overview.</EmptyState>
-      )}
-      <Callout tone="info" title="Two job histories">
-        This page lists jobs started from the admin console and the optimizer. Ingestion runs
-        recorded by the batch pipeline appear on the <Link to="/">dashboard</Link>; a unified list is
-        not implemented yet.
+      <Callout tone="info" title="Unified job history">
+        Admin jobs and Spring Batch ingestion runs are merged into one newest-first list. Only admin
+        jobs can be opened, retried or cancelled from here.
       </Callout>
-      {jobs.data && jobs.data.length > 0 && (
+      {history.data && history.data.total === 0 && (
+        <EmptyState title="No jobs yet">Start a job from the admin overview.</EmptyState>
+      )}
+      {history.data && history.data.total > 0 && (
         <div className="filter-toolbar" aria-label="Job filters">
           <label className="field">
             <span className="field-label">Type</span>
-            <select className="control" value={type} onChange={(event) => setType(event.target.value)}>
+            <select
+              className="control"
+              value={type}
+              onChange={(event) => changeType(event.target.value)}
+            >
               <option value="">Any type</option>
               {types.map((value) => (
                 <option key={value} value={value}>
@@ -88,7 +102,7 @@ export function AdminJobsPage() {
             <select
               className="control"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => changeStatus(event.target.value)}
             >
               <option value="">Any status</option>
               {statuses.map((value) => (
@@ -99,7 +113,7 @@ export function AdminJobsPage() {
             </select>
           </label>
           <label className="field">
-            <span className="field-label">Filter</span>
+            <span className="field-label">Filter page</span>
             <input
               className="control"
               type="search"
@@ -109,52 +123,79 @@ export function AdminJobsPage() {
             />
           </label>
           <p className="field-hint">
-            {visible.length} of {jobs.data.length} jobs
+            {visible.length} of {items.length} on this page · {history.data.total} total
           </p>
         </div>
       )}
-      {jobs.data && jobs.data.length > 0 && visible.length === 0 && (
-        <EmptyState title="No job matches these filters">Clear the filters to see all jobs.</EmptyState>
+      {visible.length === 0 && history.data && history.data.total > 0 && (
+        <EmptyState title="No job matches these filters">
+          Clear the page filter or change type/status.
+        </EmptyState>
       )}
-      {visible.length > 0 && (
-        <div className="table-wrap">
-          <table className="data-table responsive-table">
-            <caption className="visually-hidden">Admin jobs</caption>
-            <thead>
-              <tr>
-                <th scope="col">Type</th>
-                <th scope="col">Status</th>
-                <th scope="col">Progress</th>
-                <th scope="col">Started</th>
-                <th scope="col">Message</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((job) => (
-                <tr key={job.id}>
-                  <td data-label="Type">
-                    <Link to={`/admin/jobs/${job.id}`}>{job.type}</Link>
-                    <span className="cell-sub mono">{job.id}</span>
-                  </td>
-                  <td data-label="Status">
-                    <StatusBadge status={job.status} tone={jobTone(job.status)} />
-                  </td>
-                  <td data-label="Progress">
-                    {job.total > 0 ? `${job.processed}/${job.total} (${job.percent}%)` : "–"}
-                  </td>
-                  <td data-label="Started">{formatDate(job.startedAt)}</td>
-                  <td data-label="Message">{job.message}</td>
-                  <td data-label="Action">
-                    <Link className="button-link" to={`/admin/jobs/${job.id}`}>
-                      Details
-                    </Link>
-                  </td>
+      {visible.length > 0 && history.data && (
+        <>
+          <div className="table-wrap">
+            <table className="data-table responsive-table">
+              <caption className="visually-hidden">Unified job history</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Source</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Progress</th>
+                  <th scope="col">Started</th>
+                  <th scope="col">Message</th>
+                  <th scope="col">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {visible.map((job) => (
+                  <tr key={job.id}>
+                    <td data-label="Source">
+                      <span className="cell-sub mono">{job.source}</span>
+                    </td>
+                    <td data-label="Type">
+                      {job.source === "admin" ? (
+                        <Link to={`/admin/jobs/${job.id}`}>{job.type}</Link>
+                      ) : (
+                        <span>{job.type}</span>
+                      )}
+                      <span className="cell-sub mono">{job.id}</span>
+                    </td>
+                    <td data-label="Status">
+                      <StatusBadge status={job.status.toUpperCase()} tone={jobTone(job.status)} />
+                    </td>
+                    <td data-label="Progress">
+                      {job.total > 0
+                        ? `${job.processed}/${job.total} (${job.percent}%)`
+                        : job.percent > 0 && job.percent < 100
+                          ? `${job.percent}%`
+                          : "–"}
+                    </td>
+                    <td data-label="Started">{formatDate(job.startedAt ?? job.createdAt)}</td>
+                    <td data-label="Message">{job.message ?? job.detail ?? "–"}</td>
+                    <td data-label="Action">
+                      {job.source === "admin" ? (
+                        <Link className="button-link" to={`/admin/jobs/${job.id}`}>
+                          Details
+                        </Link>
+                      ) : (
+                        <span className="field-hint">Batch metadata</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={Math.floor(offset / PAGE_SIZE) + 1}
+            pageSize={PAGE_SIZE}
+            total={history.data.total}
+            unit="jobs"
+            onPage={(page) => setOffset((page - 1) * PAGE_SIZE)}
+          />
+        </>
       )}
     </div>
   );

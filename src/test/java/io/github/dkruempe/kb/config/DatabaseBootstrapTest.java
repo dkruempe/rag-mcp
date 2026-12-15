@@ -88,6 +88,35 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void migratesV10ToV11WithPageCountAndOutlineTable() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        long docId = insertDocument(dataSource, "pdf-topic");
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE document_outline");
+            statement.executeUpdate("ALTER TABLE document DROP COLUMN page_count");
+            downgradeSchemaVersion(statement, 10);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(columnExists(dataSource, "DOCUMENT", "PAGE_COUNT")).isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE document SET page_count = 42 WHERE id = " + docId);
+            statement.executeUpdate("INSERT INTO document_outline "
+                    + "(doc_id, ordinal, level, title, page) VALUES ("
+                    + docId + ", 0, 1, 'Chapter', 3)");
+            try (ResultSet rs = statement.executeQuery(
+                    "SELECT page_count FROM document WHERE id = " + docId)) {
+                rs.next();
+                assertThat(rs.getInt(1)).isEqualTo(42);
+            }
+        }
+    }
+
+    @Test
     void migratesV4ToV5WithSourceColumnsPresentationAndAssetTable() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();

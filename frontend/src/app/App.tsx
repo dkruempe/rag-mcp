@@ -111,41 +111,41 @@ export function App() {
               <TitleManager />
               <RouteEffects />
               <Suspense fallback={<LoadingState label="Loading page…" />}>
-              <Routes>
-                <Route path="/" element={publicPage(<DashboardPage />)} />
-                <Route path="/dashboard" element={<Navigate to="/" replace />} />
-                <Route path="/search" element={publicPage(<SearchPage />)} />
-                <Route path="/documents" element={publicPage(<DocumentsPage />)} />
-                <Route path="/document/:docId" element={publicPage(<DocumentPage />)} />
-                <Route path="/document/:docId/source" element={publicPage(<SourcePage />)} />
-                <Route path="/document/:docId/pdf/view" element={<PdfViewerRoute />} />
-                <Route path="/status" element={publicPage(<StatusPage />)} />
-                <Route path="/help" element={publicPage(<HelpPage />)} />
+                <Routes>
+                  <Route path="/" element={publicPage(<DashboardPage />)} />
+                  <Route path="/dashboard" element={<Navigate to="/" replace />} />
+                  <Route path="/search" element={publicPage(<SearchPage />)} />
+                  <Route path="/documents" element={publicPage(<DocumentsPage />)} />
+                  <Route path="/document/:docId" element={publicPage(<DocumentPage />)} />
+                  <Route path="/document/:docId/source" element={publicPage(<SourcePage />)} />
+                  <Route path="/document/:docId/pdf/view" element={<PdfViewerRoute />} />
+                  <Route path="/status" element={publicPage(<StatusPage />)} />
+                  <Route path="/help" element={publicPage(<HelpPage />)} />
 
-                <Route path="/admin/login" element={publicPage(<AdminLoginPage />)} />
-                <Route path="/admin" element={adminPage(<AdminOverviewPage />)} />
-                <Route path="/admin/jobs" element={adminPage(<AdminJobsPage />)} />
-                <Route path="/admin/jobs/:jobId" element={adminPage(<AdminJobPage />)} />
-                <Route path="/admin/sources" element={adminPage(<AdminSourcesPage />)} />
-                <Route path="/admin/sources/new" element={adminPage(<AdminSourceFormPage />)} />
-                <Route
-                  path="/admin/sources/:sourceId"
-                  element={adminPage(<AdminSourceFormPage />)}
-                />
-                <Route path="/admin/documents" element={adminPage(<AdminDocumentsPage />)} />
-                <Route path="/admin/backups" element={adminPage(<AdminBackupsPage />)} />
-                <Route path="/admin/import" element={adminPage(<AdminImportPage />)} />
-                <Route path="/admin/evals" element={adminPage(<AdminEvalsPage />)} />
-                <Route path="/admin/ranking" element={adminPage(<AdminRankingPage />)} />
-                <Route path="/admin/optimizer" element={adminPage(<AdminOptimizerPage />)} />
-                <Route
-                  path="/admin/optimizer/runs/:runId"
-                  element={adminPage(<OptimizerRunPage />)}
-                />
-                <Route path="/admin/settings" element={adminPage(<AdminSettingsPage />)} />
+                  <Route path="/admin/login" element={publicPage(<AdminLoginPage />)} />
+                  <Route path="/admin" element={adminPage(<AdminOverviewPage />)} />
+                  <Route path="/admin/jobs" element={adminPage(<AdminJobsPage />)} />
+                  <Route path="/admin/jobs/:jobId" element={adminPage(<AdminJobPage />)} />
+                  <Route path="/admin/sources" element={adminPage(<AdminSourcesPage />)} />
+                  <Route path="/admin/sources/new" element={adminPage(<AdminSourceFormPage />)} />
+                  <Route
+                    path="/admin/sources/:sourceId"
+                    element={adminPage(<AdminSourceFormPage />)}
+                  />
+                  <Route path="/admin/documents" element={adminPage(<AdminDocumentsPage />)} />
+                  <Route path="/admin/backups" element={adminPage(<AdminBackupsPage />)} />
+                  <Route path="/admin/import" element={adminPage(<AdminImportPage />)} />
+                  <Route path="/admin/evals" element={adminPage(<AdminEvalsPage />)} />
+                  <Route path="/admin/ranking" element={adminPage(<AdminRankingPage />)} />
+                  <Route path="/admin/optimizer" element={adminPage(<AdminOptimizerPage />)} />
+                  <Route
+                    path="/admin/optimizer/runs/:runId"
+                    element={adminPage(<OptimizerRunPage />)}
+                  />
+                  <Route path="/admin/settings" element={adminPage(<AdminSettingsPage />)} />
 
-                <Route path="/ui/*" element={<Navigate to="/" replace />} />
-                <Route path="*" element={publicPage(<NotFoundPage />)} />
+                  <Route path="/ui/*" element={<Navigate to="/" replace />} />
+                  <Route path="*" element={publicPage(<NotFoundPage />)} />
                 </Routes>
               </Suspense>
             </BrowserRouter>

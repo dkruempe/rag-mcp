@@ -33,9 +33,7 @@ test("admin masks reflow without horizontal overflow", async ({ page }) => {
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       }));
-      expect(metrics.scrollWidth, `${name} at ${width}px`).toBeLessThanOrEqual(
-        metrics.clientWidth,
-      );
+      expect(metrics.scrollWidth, `${name} at ${width}px`).toBeLessThanOrEqual(metrics.clientWidth);
       if (width < 860) {
         await expect(page.locator(".nav-toggle"), `${name} at ${width}px`).toBeVisible();
       }

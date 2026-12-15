@@ -151,19 +151,28 @@ class KbToolCatalogContractTest {
         assertThat(description)
                 .contains("Snippets are verbatim excerpts, not the chunk")
                 .contains("Do not judge parser quality")
-                .contains("kb_get_document with")
-                .contains("comparable within one `score_kind`")
-                .contains("RRF values are ~1/(60+rank)")
-                .contains("`score` is the final value after heading/identifier/table boosts")
-                .contains("`score_raw` is the fusion value")
-                .contains("`score_boost = score / score_raw`")
-                .contains("`coverage_v1`", "`confidence_basis`", "`evidence_confidence`");
+                .contains("kb_get_document with the")
+                .contains("answerability_status")
+                .contains("offset=next_offset")
+                .contains("English-only");
+        Map<String, Object> properties = asMap(spec("kb_search").tool().inputSchema()
+                .get("properties"));
+        assertThat(asMap(properties.get("profile")))
+                .containsEntry("default", "brief");
+        assertThat(asMap(properties.get("format")))
+                .containsEntry("default", "structured");
+        assertThat(asMap(properties.get("include_highlights")))
+                .containsEntry("default", false);
+        assertThat(asMap(properties.get("diagnostics")))
+                .containsEntry("default", false);
     }
 
     @Test
     void searchContractHasRequiredFieldsCitationLinesAndHighlightSpans() {
         McpSchema.CallToolResult result = call("kb_search",
-                Map.of("query", "LOCK TABLE", "mode", "keyword", "top_k", 5));
+                Map.of("query", "LOCK TABLE", "mode", "keyword", "top_k", 5,
+                        "profile", "full", "diagnostics", true, "include_highlights", true,
+                        "format", "both"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -257,7 +266,7 @@ class KbToolCatalogContractTest {
 
         McpSchema.CallToolResult result = call("kb_search",
                 Map.of("query", "How do I configure TLS termination for a Kubernetes ingress?",
-                        "mode", "keyword"));
+                        "mode", "keyword", "format", "both"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -285,7 +294,7 @@ class KbToolCatalogContractTest {
 
         McpSchema.CallToolResult result = call("kb_search", Map.of(
                 "query", "How do I externalize configuration with profiles?",
-                "mode", "hybrid", "product", "spring-boot"));
+                "mode", "hybrid", "product", "spring-boot", "profile", "full"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -469,7 +478,7 @@ class KbToolCatalogContractTest {
                 "term_coverage_mixed", true));
 
         McpSchema.CallToolResult result = call("kb_search", Map.of(
-                "query", "LOCK TABLE", "mode", "deep"));
+                "query", "LOCK TABLE", "mode", "deep", "profile", "full"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -489,7 +498,7 @@ class KbToolCatalogContractTest {
 
         McpSchema.CallToolResult result = call("kb_search", Map.of(
                 "query", "SQLCODE -803", "product", "db2", "lang", "en",
-                "license_tag", "ibm_internal"));
+                "license_tag", "ibm_internal", "profile", "full"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -688,7 +697,7 @@ class KbToolCatalogContractTest {
                 Instant.parse("2026-10-24T10:00:00Z"), 1));
 
         Map<String, Object> structured = structured(call("kb_search",
-                Map.of("query", "LOCK TABLE", "mode", "hybrid")));
+                Map.of("query", "LOCK TABLE", "mode", "hybrid", "profile", "full")));
         Map<String, Object> hit = asMap(((List<?>) structured.get("hits")).get(0));
 
         assertThat(hit).containsEntry("keyword_rank", 2).containsEntry("vector_rank", null);
@@ -704,7 +713,7 @@ class KbToolCatalogContractTest {
                 Instant.parse("2026-10-24T10:00:00Z"), 1));
 
         Map<String, Object> structured = structured(call("kb_search",
-                Map.of("query", "LOCK TABLE", "mode", "hybrid")));
+                Map.of("query", "LOCK TABLE", "mode", "hybrid", "profile", "full")));
         Map<String, Object> hit = asMap(((List<?>) structured.get("hits")).get(0));
 
         assertThat(structured).containsEntry("score_note",
@@ -724,7 +733,7 @@ class KbToolCatalogContractTest {
         String longQuery = "x".repeat(2400);
 
         Map<String, Object> structured = structured(call("kb_search",
-                Map.of("query", longQuery, "mode", "keyword")));
+                Map.of("query", longQuery, "mode", "keyword", "profile", "full")));
 
         assertThat((String) structured.get("query")).hasSize(SearchRequest.MAX_QUERY_LENGTH);
         assertThat((String) structured.get("original_query")).hasSize(SearchRequest.MAX_QUERY_LENGTH);
@@ -783,7 +792,7 @@ class KbToolCatalogContractTest {
 
         McpSchema.CallToolResult result = call("kb_search", Map.of(
                 "query", "LOCK TABLE", "mode", "keyword", "top_k", 1, "offset", 20,
-                "version", "11.5"));
+                "version", "11.5", "format", "both"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -801,7 +810,8 @@ class KbToolCatalogContractTest {
                 0, "vector", Instant.parse("2026-10-24T10:00:00Z"), 7));
 
         Map<String, Object> structured = structured(call("kb_search",
-                Map.of("query", "LOCK TABLE", "mode", "vector")));
+                Map.of("query", "LOCK TABLE", "mode", "vector", "profile", "full",
+                        "diagnostics", true)));
         Map<String, Object> first = asMap(((List<?>) structured.get("hits")).get(0));
 
         assertThat(structured).containsEntry("candidate_matches", 7L);
@@ -815,7 +825,7 @@ class KbToolCatalogContractTest {
                 0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"), 3));
 
         Map<String, Object> hybrid = structured(call("kb_search",
-                Map.of("query", "LOCK TABLE", "mode", "hybrid")));
+                Map.of("query", "LOCK TABLE", "mode", "hybrid", "profile", "full")));
         Map<String, Object> hybridHit = asMap(((List<?>) hybrid.get("hits")).get(0));
 
         assertThat(hybridHit).containsEntry("score_kind", "rrf")
@@ -829,7 +839,8 @@ class KbToolCatalogContractTest {
                 500, 1, true, 180, "keyword", Instant.parse("2026-10-24T10:00:00Z")));
 
         McpSchema.CallToolResult result = call("kb_search", Map.of(
-                "query", "LOCK TABLE", "mode", "keyword", "top_k", 1, "offset", 180));
+                "query", "LOCK TABLE", "mode", "keyword", "top_k", 1, "offset", 180,
+                "format", "both"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -1369,7 +1380,7 @@ class KbToolCatalogContractTest {
         when(statsService.answerabilityFillRate())
                 .thenReturn(new QueryLogRepository.AnswerabilityFillRate(42, 30, 0.7143));
 
-        McpSchema.CallToolResult result = call("kb_stats", Map.of());
+        McpSchema.CallToolResult result = call("kb_stats", Map.of("detail", "full"));
 
         assertThat(result.isError()).isFalse();
         Map<String, Object> structured = structured(result);
@@ -1686,6 +1697,258 @@ class KbToolCatalogContractTest {
         assertThat(call("kb_list_documents", Map.of("offset", -1)).isError()).isTrue();
         assertThat(call("kb_list_documents", Map.of("offset", 5001)).isError()).isTrue();
         assertThat(call("kb_list_documents", Map.of("status", "bogus")).isError()).isTrue();
+    }
+
+    @Test
+    void searchResponseAlwaysCarriesStatusAndEffectiveScope() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", List.of(hit(101L, 42L, 42, 58, SNIPPET)),
+                1, 1, false, 0, "keyword", Instant.parse("2026-10-24T10:00:00Z"),
+                1, 0.5, true, "confident", "term_coverage_v1", false,
+                0.5, "term_coverage_v1",
+                io.github.dkruempe.kb.domain.SearchTimings.EMPTY, "answerable",
+                "db2-luw", "11.5"));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "keyword")));
+
+        assertThat(structured).containsEntry("answerability_status", "answerable")
+                .containsEntry("effective_product", "db2-luw")
+                .containsEntry("effective_version", "11.5");
+    }
+
+    @Test
+    void everyToolErrorUsesTheSameEnvelope() {
+        when(searchService.search(any())).thenThrow(new SearchException(
+                SearchException.INVALID_QUERY, "The query could not be parsed."));
+
+        Map<String, Object> invalid = structured(call("kb_search",
+                Map.of("query", "job OR AND NOT")));
+        assertThat(invalid).containsKeys("error", "code", "message", "details")
+                .containsEntry("error", "invalid_query")
+                .containsEntry("code", "invalid_query");
+
+        when(documentService.readForTool(eq(42L), eq(999), any(), any(), any(), anyInt(),
+                anyBoolean()))
+                .thenThrow(new DocumentService.UnknownSectionException(42L, 999, 3,
+                        List.of(6, 8, 9)));
+
+        Map<String, Object> section = structured(call("kb_get_document",
+                Map.of("doc_id", 42, "section_ordinal", 999)));
+        assertThat(section).containsKeys("error", "code", "message", "details")
+                .containsEntry("error", "unknown_section")
+                .containsEntry("code", "unknown_section");
+        assertThat((List<Integer>) asMap(section.get("details"))
+                .get("available_section_ordinals")).containsExactly(6, 8, 9);
+        assertThat(asMap(section.get("valid_section_range")))
+                .containsEntry("min", 6).containsEntry("max", 9);
+    }
+
+    @Test
+    void unsupportedLanguageIsAStructuredErrorNotASchemaFailure() {
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "Spring Boot server.port", "lang", "de")));
+
+        assertThat(structured).containsEntry("error", "unsupported_language")
+                .containsEntry("code", "unsupported_language");
+        assertThat((List<String>) asMap(structured.get("details")).get("supported"))
+                .containsExactly("en");
+    }
+
+    @Test
+    void getDocumentListsAllSectionsAndTheirOrdinals() {
+        DocumentService.DocumentRead detail = documentRead();
+        DocumentService.DocumentRead withOverview = new DocumentService.DocumentRead(
+                detail.document(), detail.sections(), false, null, 2, 1, 1,
+                null, List.of(), null,
+                List.of(new DocumentService.SectionInfo(6, 2, "Intro", 1, false),
+                        new DocumentService.SectionInfo(8, 2, "Usage", 0, true)));
+        when(documentService.readForTool(eq(42L), any(), any(), any(), any(), anyInt(),
+                anyBoolean())).thenReturn(java.util.Optional.of(withOverview));
+
+        Map<String, Object> structured = structured(call("kb_get_document",
+                Map.of("doc_id", 42)));
+
+        assertThat((List<Integer>) structured.get("available_section_ordinals"))
+                .containsExactly(6, 8);
+        assertThat(asMap(structured.get("valid_section_range")))
+                .containsEntry("min", 6).containsEntry("max", 8);
+        assertThat(structured).containsEntry("section_overview_truncated", false);
+        assertThat((List<?>) structured.get("section_overview")).hasSize(2);
+    }
+
+    @Test
+    void listSourcesReportsTheProductsOfEachSource() {
+        when(documentRepository.findProductsBySource()).thenReturn(Map.of(
+                1L, List.of("db2-luw", "cics")));
+
+        Map<String, Object> page = structured(call("kb_list_sources", Map.of()));
+        Map<String, Map<String, Object>> byName = sources(page).stream()
+                .map(KbToolCatalogContractTest::asMap)
+                .collect(Collectors.toMap(source -> (String) source.get("name"),
+                        source -> source));
+
+        assertThat((List<String>) byName.get("Alpha").get("products"))
+                .containsExactly("db2-luw", "cics");
+        assertThat((List<String>) byName.get("beta").get("products")).isEmpty();
+    }
+
+    @Test
+    void defaultSearchPayloadStaysInsideTheAgentBudget() throws Exception {
+        List<SearchHit> hits = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            hits.add(hitWithProduct(100L + i, 42L, 42, 58,
+                    SNIPPET.repeat(8), "db2-luw"));
+        }
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "LOCK TABLE", "LOCK TABLE", hits, 8, 8, false, 0, "keyword",
+                Instant.parse("2026-10-24T10:00:00Z")));
+
+        McpSchema.CallToolResult result = call("kb_search",
+                Map.of("query", "LOCK TABLE", "mode", "keyword", "top_k", 8));
+        String json = tools.jackson.databind.json.JsonMapper.builder().build()
+                .writeValueAsString(structured(result));
+        int chars = json.length()
+                + ((McpSchema.TextContent) result.content().get(0)).text().length();
+
+        assertThat(chars).as("brief top_k=8 payload").isLessThanOrEqualTo(6500);
+    }
+
+    @Test
+    void toolListStaysInsideTheContextBudget() throws Exception {
+        String json = tools.jackson.databind.json.JsonMapper.builder().build()
+                .writeValueAsString(catalog.toolSpecifications().stream()
+                        .map(McpServerFeatures.SyncToolSpecification::tool).toList());
+        assertThat(json.length()).as("tools/list payload").isLessThanOrEqualTo(6000);
+    }
+
+    @Test
+    void multiProductQuestionExposesScopedSubQuestionsInsteadOfARefusal() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "Spring Batch writes to a Db2 table", "Spring Batch writes to a Db2 table",
+                List.of(), 0, 0, false, 0, "hybrid",
+                Instant.parse("2026-10-24T10:00:00Z"), 0, 0.0, false, "entity_absent"));
+        when(searchService.search(any(), isNull(), eq(false), eq(false))).thenAnswer(invocation -> {
+            SearchRequest request = invocation.getArgument(0);
+            return new SearchResult(request.query(), request.query(),
+                    List.of(hitWithProduct(300L, 42L, 1, 2, SNIPPET, request.product())),
+                    1, 1, false, 0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"),
+                    1, 0.7, true, "confident");
+        });
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "Spring Batch writes to a Db2 table")));
+
+        assertThat(structured).containsEntry("multi_product", true)
+                .containsEntry("answerable", true)
+                .containsEntry("sub_questions_covered", 2L)
+                .containsEntry("answerability_status", "partial_evidence")
+                .containsEntry("answerability_reason", "multi_product_partial");
+        List<?> subQuestions = (List<?>) structured.get("sub_questions");
+        assertThat(subQuestions).hasSize(2);
+        assertThat(subQuestions.stream().map(sub -> asMap(sub).get("product")).toList())
+                .containsExactly("spring-batch", "db2");
+        assertThat(((List<?>) asMap(subQuestions.get(0)).get("hits"))).isNotEmpty();
+    }
+
+    @Test
+    void searchExposesTheDeterministicPlanAndCanDisableIt() {
+        when(searchService.search(any())).thenReturn(
+                emptyResult("How do I lock a table in Db2?"));
+
+        Map<String, Object> planned = structured(call("kb_search",
+                Map.of("query", "How do I lock a table in Db2?")));
+        Map<String, Object> plan = asMap(planned.get("plan"));
+        assertThat(plan).containsEntry("language", "en")
+                .containsEntry("db2_platform", "db2-luw")
+                .containsEntry("comparison", false);
+        assertThat((List<String>) plan.get("products")).containsExactly("db2");
+        assertThat((List<String>) plan.get("intents")).contains("howto");
+
+        Map<String, Object> unplanned = structured(call("kb_search",
+                Map.of("query", "How do I lock a table in Db2?", "planner", false)));
+        assertThat(unplanned).doesNotContainKey("plan");
+    }
+
+    @Test
+    void clustersGroupHitsAndMarkMetadataConflictsWithoutDeciding() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "SQLCODE -911", "SQLCODE -911",
+                List.of(hitWithProduct(201L, 42L, 42, 58, SNIPPET, "db2-luw"),
+                        hitWithProduct(202L, 43L, 7, 9, SNIPPET, "db2-zos")),
+                2, 2, false, "keyword", Instant.parse("2026-10-24T10:00:00Z")));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "SQLCODE -911", "clusters", true)));
+
+        List<?> clusters = (List<?>) structured.get("clusters");
+        assertThat(clusters).hasSize(2);
+        for (Object value : clusters) {
+            Map<String, Object> cluster = asMap(value);
+            assertThat(cluster).containsKeys("key", "doc_id", "chunk_ids", "also_in",
+                    "best_citation", "support", "conflict");
+            assertThat(asMap(cluster.get("conflict"))).containsEntry("type", "metadata");
+        }
+    }
+
+    @Test
+    void db2ZosResponseIsMarkedCodesOnly() {
+        when(searchService.search(any())).thenReturn(new SearchResult(
+                "SQLCODE -803", "SQLCODE -803",
+                List.of(hitWithProduct(201L, 42L, 42, 58, SNIPPET, "db2-zos")),
+                1, 1, false, 0, "hybrid", Instant.parse("2026-10-24T10:00:00Z"), 1, 0.9,
+                true, "confident", "v1", false, 0.0, "v1", null, "answerable", "db2-zos", "12"));
+
+        Map<String, Object> structured = structured(call("kb_search",
+                Map.of("query", "SQLCODE -803", "product", "db2-zos")));
+
+        assertThat(asMap(structured.get("coverage")))
+                .containsEntry("scope", "codes_only");
+    }
+
+    @Test
+    void answerToolIsOnlyRegisteredWithAnAvailableProvider() {
+        io.github.dkruempe.kb.answer.AnswerService service =
+                mock(io.github.dkruempe.kb.answer.AnswerService.class);
+        when(service.available()).thenReturn(true);
+        when(service.answer(any(), anyInt(), any())).thenReturn(
+                new io.github.dkruempe.kb.answer.AnswerResult(true, false,
+                        "Use LOCK TABLE [42:L42-L58].",
+                        List.of("[42:L42-L58]"),
+                        new io.github.dkruempe.kb.answer.AnswerVerifier.Verification(
+                                true, 1.0, List.of(), List.of()),
+                        "fake", "fake-model", 3,
+                        List.of(new io.github.dkruempe.kb.answer.Evidence(
+                                101, 42, "LOCK TABLE", "[42:L42-L58]", "LOCK TABLE text"))));
+        KbToolCatalog withAnswer = new KbToolCatalog(searchService, documentService,
+                statsService, sourceRepository, documentRepository, runtimeStatus,
+                Optional.empty(), Optional.empty(), properties,
+                new KbMetrics(new SimpleMeterRegistry()),
+                new KbReadCache(statsService, runtimeStatus, mock(IndexStateRepository.class),
+                        documentRepository, properties),
+                Optional.of(service));
+
+        List<McpServerFeatures.SyncToolSpecification> specs = withAnswer.toolSpecifications();
+        assertThat(specs).extracting(spec -> spec.tool().name()).contains("kb_answer");
+        McpServerFeatures.SyncToolSpecification answer = specs.stream()
+                .filter(spec -> spec.tool().name().equals("kb_answer"))
+                .findFirst().orElseThrow();
+
+        McpSchema.CallToolResult result = answer.callHandler().apply(null,
+                new McpSchema.CallToolRequest("kb_answer",
+                        Map.of("question", "How do I lock a table?"), null));
+
+        assertThat(result.isError()).isFalse();
+        Map<String, Object> structured = structured(result);
+        assertThat(structured).containsEntry("answerable", true)
+                .containsEntry("insufficient", false)
+                .containsEntry("provider", "fake");
+        assertThat(asMap(structured.get("verification")))
+                .containsEntry("passed", true)
+                .containsEntry("citation_precision", 1.0);
+        assertThat((List<?>) structured.get("evidence")).hasSize(1);
+        assertThat(((McpSchema.TextContent) result.content().get(0)).text())
+                .contains("Use LOCK TABLE").contains("[42:L42-L58]");
     }
 
     private McpSchema.CallToolResult call(String name, Map<String, Object> arguments) {

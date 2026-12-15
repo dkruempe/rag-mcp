@@ -13,7 +13,11 @@ INSERT INTO term_alias (term_de, term_en, product) SELECT 'programmatisch', 'pro
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'platzhalter', 'placeholder', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='platzhalter' AND term_en='placeholder' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'sperren', 'lock', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='sperren' AND term_en='lock' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'sperre', 'lock', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='sperre' AND term_en='lock' AND product IS NULL);
-INSERT INTO term_alias (term_de, term_en, product) SELECT 'gesperrt', 'locked', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='gesperrt' AND term_en='locked' AND product IS NULL);
+-- 2026-12-13: `gesperrt` must expand to the noun/verb "lock" (LOCK TABLE,
+-- lock waits), not the adjective "locked". Remove the old global seed so
+-- existing databases converge on the corrected alias.
+DELETE FROM term_alias WHERE term_de='gesperrt' AND term_en='locked' AND product IS NULL;
+INSERT INTO term_alias (term_de, term_en, product) SELECT 'gesperrt', 'lock', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='gesperrt' AND term_en='lock' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'tabelle', 'table', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='tabelle' AND term_en='table' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'tabellen', 'tables', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='tabellen' AND term_en='tables' AND product IS NULL);
 INSERT INTO term_alias (term_de, term_en, product) SELECT 'spalte', 'column', CAST(NULL AS VARCHAR(64)) FROM (VALUES (0)) AS dummy(x) WHERE NOT EXISTS (SELECT 1 FROM term_alias WHERE term_de='spalte' AND term_en='column' AND product IS NULL);

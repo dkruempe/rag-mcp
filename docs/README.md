@@ -53,6 +53,7 @@ README of its folder.
 | [SYNC.md](SYNC.md) | Dev→prod sync via backup bundle, admin upload, offline swap, rollback | Operations |
 | [LATENCY.md](LATENCY.md) | Latency measurements per corpus and mode | Development |
 | [ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md) | Label rules for answerability gold | Quality |
+| [ANSWER-SYNTHESIS.md](ANSWER-SYNTHESIS.md) | Optional local answer synthesis, review harness and release gate | Operations, quality |
 
 ## Decisions, plans, archive
 

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -61,6 +62,26 @@ class DashboardPageControllerTest {
                         new StatusSnapshotService(runtimeStatus, statsService, 60_000L),
                         jobExplorerProvider, progress, new io.github.dkruempe.kb.config.KbProperties()))
                 .build();
+    }
+
+    @Test
+    void theJsonDashboardAlwaysCarriesHealthAndBackupState() throws Exception {
+        when(runtimeStatus.status(false)).thenReturn(new RuntimeStatus(
+                RuntimeStatus.Status.READY, List.of(), "No action required.", Map.of()));
+        when(statsService.stats(any())).thenReturn(null);
+        when(jobExplorer.getJobInstances(eq("ingestJob"), anyInt(), anyInt()))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.health.live").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.health.ready").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.health.status").value("READY"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.backup").exists())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.backup.available").value(false))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.retention").exists())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.failedJobs").isArray())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.runningJobs").isArray());
     }
 
     @Test

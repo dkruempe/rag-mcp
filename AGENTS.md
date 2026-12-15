@@ -16,7 +16,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1904 tests
+mvn -B -ntp test                    # full suite; currently 2041 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -127,12 +127,14 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
 - Lucene is derived and rebuildable with `--kb.mode=rebuild-index`; it is not a source
   of truth.
 - `doctor`, `rebuild-index` and a completed `batch` prune orphaned embedding-cache rows;
-  `kb_health` reports `orphaned_embeddings` (expected 0 afterwards). `doctor` also reports
-  retention; raw-GC and `query_log` deletion are dry-run unless the corresponding
-  `--kb.retention.*-dry-run=false` flag is set.
+  `kb_health` reports `orphaned_embeddings` (expected 0 afterwards). Retention is
+  implemented as `--kb.mode=retention`: dry-run by default (`kb.retention.apply=false`),
+  grace period, reference/backup/active-job/fraction guards and an audit JSONL; it never
+  deletes a referenced blob or a backup. A productive apply stays an explicit operator
+  decision.
 - The ingest scheduler is opt-in via `kb.ingest.schedule.cron` (empty = off). It never sets
   `full-rescan=true` and skips while another admin/ingest job is active.
-- Schema version is 10; `DatabaseBootstrap` keeps an ordered list of idempotent
+- Schema version is 11; `DatabaseBootstrap` keeps an ordered list of idempotent
   `MigrationStep`s and records every applied version exactly once in `schema_version`.
   Add a step at the end and bump `CURRENT_SCHEMA_VERSION`; never edit an existing step.
   `metric_snapshot` stores persisted dashboard/status values. Do not add per-source tables
@@ -303,10 +305,11 @@ rerun `--kb.mode=rebuild-index` (embeddings resume from the cache), then
   questions must come back `answerable=false`. Do not replace it with a score threshold:
   BM25, RRF and Lucene's `(1+cos)/2` are not comparable. The verdict is page-bound:
   an empty page past the last hit is `offset_exhausted`, never `answerable=true`.
-- Gate quality is measured, not assumed: `eval/answerability-negatives.yaml` (100
+- Gate quality is measured, not assumed: `eval/answerability-negatives.yaml` (303
   probes) plus `--kb.eval.negatives=<file>` reports FPR and TPR in the same eval
-  run. `--kb.search.answerability-v2=true` is an opt-in precision mode; it does
-  not meet the 5 %/90 % target yet, so v1 stays the default.
+  run. `kb.search.answerability-rule=strict` is the default; v1/v2/mixed/calibrated
+  remain selectable, and `--kb.search.answerability-v2=true` is an opt-in precision
+  mode.
 - Queries should be English: the corpus is English and free-form German ranks
   measurably worse (MRR 0.68 vs 0.86). The glossary expands common German terms,
   and `kb_search` tells callers to translate before searching.

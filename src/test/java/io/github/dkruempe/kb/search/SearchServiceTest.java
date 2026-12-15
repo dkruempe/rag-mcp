@@ -846,7 +846,9 @@ class SearchServiceTest {
     void neverAutoCorrectsIdentifierQueries() throws Exception {
         SearchIndex index = mock(SearchIndex.class, withSettings().extraInterfaces(TermVocabulary.class));
         when(index.search(any(SearchRequest.class), any()))
-                .thenReturn(new SearchOutcome(List.of(), 0, "keyword"));
+                .thenReturn(new SearchOutcome(
+                        List.of(hit(814L, 42L, 1.0, "SQLCODE -803 duplicate key")),
+                        1, "keyword"));
         KbProperties properties = new KbProperties();
         properties.getSearch().setAutoCorrect(true);
         SearchService service = serviceWith(index, expander(), properties);
@@ -900,8 +902,8 @@ class SearchServiceTest {
                 request("how do i size the buffer pool", 5, 0, null, "auto"));
 
         ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
-        verify(index).search(captured.capture(), any());
-        assertThat(captured.getValue().mode()).isEqualTo("hybrid");
+        verify(index, org.mockito.Mockito.atLeastOnce()).search(captured.capture(), any());
+        assertThat(captured.getAllValues().get(0).mode()).isEqualTo("hybrid");
         assertThat(result.mode()).isEqualTo("hybrid");
     }
 
@@ -915,8 +917,8 @@ class SearchServiceTest {
         service.search(request("SQLCODE -803", 5, 0, null, "hybrid"));
 
         ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
-        verify(index).search(captured.capture(), any());
-        assertThat(captured.getValue().mode()).isEqualTo("hybrid");
+        verify(index, org.mockito.Mockito.atLeastOnce()).search(captured.capture(), any());
+        assertThat(captured.getAllValues().get(0).mode()).isEqualTo("hybrid");
     }
 
     @Test
@@ -929,8 +931,8 @@ class SearchServiceTest {
         service.search(request("How do I lock a table in Db2?", 5, 0, null));
 
         ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
-        verify(index).search(captured.capture(), any());
-        assertThat(captured.getValue().product()).isEqualTo("db2");
+        verify(index, org.mockito.Mockito.atLeastOnce()).search(captured.capture(), any());
+        assertThat(captured.getAllValues().get(0).product()).isEqualTo("db2");
     }
 
     @Test
@@ -962,8 +964,8 @@ class SearchServiceTest {
         service.search(request("How do I lock a table in Db2?", 5, 0, null));
 
         ArgumentCaptor<SearchRequest> captured = ArgumentCaptor.forClass(SearchRequest.class);
-        verify(index).search(captured.capture(), any());
-        assertThat(captured.getValue().product()).isEqualTo("db2");
+        verify(index, org.mockito.Mockito.atLeastOnce()).search(captured.capture(), any());
+        assertThat(captured.getAllValues().get(0).product()).isEqualTo("db2");
         // The product is set before expansion, so scoped aliases can fire.
         verify(expander).expand("How do I lock a table in Db2?", "db2");
     }
@@ -1416,6 +1418,49 @@ class SearchServiceTest {
 
         verify(index, times(2)).search(any(SearchRequest.class), any());
         assertThat(recovered.hits()).extracting(SearchHit::chunkId).containsExactly(906L);
+    }
+
+    @Test
+    void multiQueryFusionRunsPlannedVariantsAndExposesProvenance() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(
+                        hit(1L, 10L, 2.0, "SQLCODE -803 duplicate key"),
+                        hit(2L, 20L, 1.0, "SQLCODE explanation")), 2, "keyword"));
+        KbProperties properties = new KbProperties();
+        properties.getSearch().setMultiQueryEnabled(true);
+        SearchService service = serviceWith(index, expander(), properties);
+
+        SearchResult result = service.search(new SearchRequest(
+                "What does SQLCODE -803 mean in CICS?", 5, "keyword", null, null, null, 200,
+                0, null));
+
+        assertThat(result.hits()).isNotEmpty();
+        assertThat(result.hits().get(0).variantProvenance()).isNotNull();
+        assertThat(result.hits().get(0).variantProvenance().variants())
+                .contains(MultiQueryPlanner.ORIGINAL);
+        // Original, identifier-only and stopword-stripped variants ran; the
+        // product variant is deduplicated because auto-scope already applied it.
+        ArgumentCaptor<SearchRequest> requests = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(index, org.mockito.Mockito.atLeast(3)).search(requests.capture(), any());
+        assertThat(requests.getAllValues())
+                .anySatisfy(request -> {
+                    assertThat(request.query()).contains("-803");
+                    assertThat(request.query()).doesNotContain("What");
+                });
+    }
+
+    @Test
+    void multiQueryIsOffByDefault() throws Exception {
+        SearchIndex index = mock(SearchIndex.class);
+        when(index.search(any(SearchRequest.class), any()))
+                .thenReturn(new SearchOutcome(List.of(hit(1L, 10L, 2.0, "alpha")), 1, "keyword"));
+        SearchService service = service(index, expander());
+
+        SearchResult result = service.search(request("What does SQLCODE -803 mean?", 5, 0, null));
+
+        assertThat(result.hits().get(0).variantProvenance()).isNull();
+        verify(index, times(1)).search(any(SearchRequest.class), any());
     }
 
     private SearchService service(LuceneSearchIndex index) {

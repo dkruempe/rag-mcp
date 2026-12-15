@@ -1,0 +1,476 @@
+# 50-question human review set for optional answer synthesis.
+#
+# Sampled deterministically (first five questions of ten existing gold sets) so
+# the review package has a stable, reproducible 50-answer population across
+# products. This set is not a tuning target and is separate from the frozen
+# retrieval holdout. Run with --kb.mode=answer-eval (review-file default).
+# The copy under src/test/resources/eval must stay byte-identical.
+version: 1
+questions:
+- id: ar-db2-lock-table
+  question: How do I lock a table explicitly?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  title_regex: .*SQL Reference.*
+  heading_contains: LOCK TABLE
+  must_contain_terms:
+  - LOCK TABLE
+- id: ar-db2-sqlcode-803
+  question: What does SQLCODE -803 mean?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  title_regex: .*Codes.*
+  heading_contains: Error
+  must_contain_terms:
+  - -803
+  - INVALID
+- id: ar-db2-sqlcode-911-luw
+  question: What does SQLCODE -911 mean when a transaction waits for a lock?
+  category: identifier
+  source: ibm-db2
+  product: db2-luw
+  external_id: db2_perf_tune_115.pdf
+  heading_contains: Lock management
+  must_contain_terms:
+  - -911
+- id: ar-db2-sqlcode-911-zos
+  question: What does SQLCODE -911 mean in Db2 for z/OS?
+  category: identifier
+  source: ibm-zos
+  product: db2-zos
+  external_id: db2z_12_codesbook.pdf
+  heading_contains: Error
+  must_contain_terms:
+  - -911
+- id: ar-db2-merge
+  question: How do I merge rows into a table?
+  category: en-natural
+  source: ibm-db2
+  product: db2-luw
+  title_regex: .*SQL Reference.*
+  heading_contains: MERGE
+  must_contain_terms:
+  - MERGE
+- id: ar-config-import
+  question: How do I load an extra configuration file with spring.config.import?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/external-config.adoc
+  heading_contains: Importing Additional Data
+  must_contain_terms:
+  - spring.config.import
+- id: ar-profiles-active
+  question: Which property activates a profile (spring.profiles.active)?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/profiles.adoc
+  heading_contains: Adding Active Profiles
+  must_contain_terms:
+  - spring.profiles.active
+- id: ar-lazy-init
+  question: What does spring.main.lazy-initialization do?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/spring-application.adoc
+  heading_contains: Lazy Initialization
+  must_contain_terms:
+  - spring.main.lazy-initialization
+- id: ar-logging-group
+  question: How do I define a logging.group for several packages?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: features/logging.adoc
+  heading_contains: Log Groups
+  must_contain_terms:
+  - logging.group
+- id: ar-cache-caffeine
+  question: How do I use Caffeine as the cache provider?
+  category: identifier
+  source: spring-boot-docs
+  product: spring-boot
+  external_id: io/caching.adoc
+  heading_contains: Caffeine
+  must_contain_terms:
+  - Caffeine
+- id: ar-sb-chunk-model
+  question: How does chunk-oriented processing work in Spring Batch?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: step/chunk-oriented-processing.adoc
+  heading_contains: Chunk-oriented Processing
+  must_contain_terms:
+  - commit interval
+  - ItemWriter
+- id: ar-sb-chunk-model-de
+  question: Wie funktioniert die chunk-orientierte Verarbeitung in Spring Batch?
+  category: de-paraphrase
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: step/chunk-oriented-processing.adoc
+  heading_contains: Chunk-oriented Processing
+  must_contain_terms:
+  - commit interval
+- id: ar-sb-commit-interval
+  question: How does the commit interval control chunk processing?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: step/chunk-oriented-processing/commit-interval.adoc
+  heading_contains: The Commit Interval
+  must_contain_terms:
+  - commit interval
+- id: ar-sb-job-execution
+  question: What is the difference between a JobExecution and a StepExecution?
+  category: en-natural
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: domain.adoc
+  heading_contains: JobExecution
+  must_contain_terms:
+  - JobExecution
+- id: ar-sb-execution-context
+  question: What is stored in the ExecutionContext?
+  category: identifier
+  source: spring-batch-docs
+  product: spring-batch
+  external_id: domain.adoc
+  heading_contains: ExecutionContext
+  must_contain_terms:
+  - ExecutionContext
+- id: ar-pg-lock-exclusive
+  question: How do I lock a table in exclusive mode so other sessions cannot write
+    to it?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: docs/current/sql-lock.html
+  heading_contains: LOCK
+  must_contain_terms:
+  - ACCESS EXCLUSIVE
+  - LOCK TABLE
+- id: ar-pg-lock-exclusive-de
+  question: Wie sperre ich eine Tabelle exklusiv, damit andere Sitzungen nicht schreiben
+    können?
+  category: de-paraphrase
+  source: postgresql
+  product: postgresql
+  external_id: docs/current/sql-lock.html
+  heading_contains: LOCK
+  must_contain_terms:
+  - ACCESS EXCLUSIVE
+- id: ar-pg-explain-plan
+  question: How do I see the execution plan of a query?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: docs/current/sql-explain.html
+  heading_contains: EXPLAIN
+  must_contain_terms:
+  - EXPLAIN
+  - ANALYZE
+- id: ar-pg-explain-plan-de
+  question: Wie sehe ich den Ausführungsplan einer Abfrage?
+  category: de-paraphrase
+  source: postgresql
+  product: postgresql
+  external_id: docs/current/sql-explain.html
+  heading_contains: EXPLAIN
+  must_contain_terms:
+  - EXPLAIN
+- id: ar-pg-vacuum-full
+  question: How do I reclaim disk space from dead rows after many deletes?
+  category: en-natural
+  source: postgresql
+  product: postgresql
+  external_id: docs/current/sql-vacuum.html
+  heading_contains: VACUUM
+  must_contain_terms:
+  - VACUUM FULL
+  - dead row
+- id: ar-docker-install-engine
+  question: How do I install Docker Engine on a Linux server?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: engine/install/
+  heading_contains: Install
+  must_contain_terms:
+  - Docker Engine
+  - install
+- id: ar-docker-install-ubuntu
+  question: Which commands install Docker Engine on Ubuntu?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: engine/install/ubuntu/
+  heading_contains: Ubuntu
+  must_contain_terms:
+  - Ubuntu
+  - apt
+- id: ar-docker-network-drivers
+  question: Which network drivers does Docker provide and when do I use overlay?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: engine/network/drivers/
+  heading_contains: Network drivers
+  must_contain_terms:
+  - bridge
+  - overlay
+- id: ar-docker-publish-ports
+  question: How do I publish a container port to the host?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: engine/network/port-publishing/
+  heading_contains: Port publishing
+  must_contain_terms:
+  - publish
+  - port
+- id: ar-docker-volumes
+  question: How do I create and mount a named volume?
+  category: en-natural
+  source: docker-docs
+  product: docker
+  external_id: engine/storage/volumes/
+  heading_contains: Volumes
+  must_contain_terms:
+  - volume
+  - docker volume create
+- id: ar-k8s-pods
+  question: What is a Pod in Kubernetes?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: docs/concepts/workloads/pods/
+  heading_contains: Pods
+  must_contain_terms:
+  - Pod
+- id: ar-k8s-pods-de
+  question: Was ist ein Pod in Kubernetes?
+  category: de-paraphrase
+  source: kubernetes
+  product: kubernetes
+  external_id: docs/concepts/workloads/pods/
+  heading_contains: Pods
+  must_contain_terms:
+  - Pod
+- id: ar-k8s-deployment
+  question: How do I roll out a new version with a Deployment?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: docs/concepts/workloads/controllers/deployment/
+  heading_contains: Deployments
+  must_contain_terms:
+  - Deployment
+- id: ar-k8s-service
+  question: How does a Service expose a set of Pods?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: docs/concepts/services-networking/service/
+  heading_contains: Service
+  must_contain_terms:
+  - Service
+- id: ar-k8s-configmap
+  question: How do I pass configuration to a container with a ConfigMap?
+  category: en-natural
+  source: kubernetes
+  product: kubernetes
+  external_id: docs/concepts/configuration/configmap/
+  heading_contains: ConfigMap
+  must_contain_terms:
+  - ConfigMap
+- id: ar-maven-pom
+  question: What is the POM and which elements does it contain?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: pom.html
+  heading_contains: POM
+  must_contain_terms:
+  - project
+- id: ar-maven-lifecycle
+  question: Which phases does the Maven build lifecycle have?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: guides/introduction/introduction-to-the-lifecycle.html
+  heading_contains: Lifecycle
+  must_contain_terms:
+  - compile
+  - package
+- id: ar-maven-lifecycle-de
+  question: Was sind die Phasen im Maven-Lifecycle?
+  category: de-paraphrase
+  source: maven
+  product: maven
+  external_id: guides/introduction/introduction-to-the-lifecycle.html
+  heading_contains: Lifecycle
+  must_contain_terms:
+  - phase
+- id: ar-maven-dependencies
+  question: How do I declare a dependency with a version?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: guides/introduction/introduction-to-dependency-mechanism.html
+  heading_contains: Dependency
+  must_contain_terms:
+  - dependency
+- id: ar-maven-scopes
+  question: What does the test scope mean for a dependency?
+  category: en-natural
+  source: maven
+  product: maven
+  external_id: guides/introduction/introduction-to-dependency-mechanism.html
+  heading_contains: Dependency
+  must_contain_terms:
+  - scope
+  - test
+- id: ar-gradle-wrapper
+  question: How do I use the Gradle Wrapper in a project?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: current/userguide/gradle_wrapper.html
+  heading_contains: Wrapper
+  must_contain_terms:
+  - gradlew
+- id: ar-gradle-wrapper-de
+  question: Wie funktioniert der Gradle Wrapper?
+  category: de-paraphrase
+  source: gradle
+  product: gradle
+  external_id: current/userguide/gradle_wrapper.html
+  heading_contains: Wrapper
+  must_contain_terms:
+  - gradlew
+- id: ar-gradle-lifecycle
+  question: Which phases does the Gradle build lifecycle have?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: current/userguide/build_lifecycle.html
+  heading_contains: Build Lifecycle
+  must_contain_terms:
+  - initialization
+  - configuration
+- id: ar-gradle-tasks
+  question: How do I define and run a task?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: current/userguide/writing_tasks_intermediate.html
+  heading_contains: Creating and Registering Tasks
+  must_contain_terms:
+  - task
+- id: ar-gradle-dependencies
+  question: How do I declare dependencies for my project?
+  category: en-natural
+  source: gradle
+  product: gradle
+  external_id: current/userguide/declaring_dependencies.html
+  heading_contains: Declaring dependencies
+  must_contain_terms:
+  - dependencies
+- id: ar-ts-object-types
+  question: How do I describe the shape of an object with a type or interface?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Object Types.md
+  heading_contains: Object Types
+  must_contain_terms:
+  - interface
+- id: ar-ts-narrowing
+  question: How does narrowing work for union types?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Narrowing.md
+  heading_contains: Narrowing
+  must_contain_terms:
+  - narrowing
+- id: ar-ts-narrowing-de
+  question: Wie funktioniert Type Narrowing bei Union-Typen?
+  category: de-paraphrase
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Narrowing.md
+  heading_contains: Narrowing
+  must_contain_terms:
+  - narrowing
+- id: ar-ts-generics
+  question: How do I write a generic function that keeps the argument type?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/More on Functions.md
+  heading_contains: More on Functions
+  must_contain_terms:
+  - generic
+- id: ar-ts-classes
+  question: How do classes and inheritance work in TypeScript?
+  category: en-natural
+  source: typescript-handbook
+  product: typescript
+  external_id: packages/documentation/copy/en/handbook-v2/Classes.md
+  heading_contains: Classes
+  must_contain_terms:
+  - class
+- id: ar-junit-annotations
+  question: Which annotations mark a test method or a lifecycle callback?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: writing-tests/annotations.html
+  heading_contains: Annotations
+  must_contain_terms:
+  - '@Test'
+  - '@BeforeEach'
+- id: ar-junit-assertions
+  question: How do I write assertions for expected values and exceptions?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: writing-tests/assertions.html
+  heading_contains: Assertions
+  must_contain_terms:
+  - assertEquals
+  - assertThrows
+- id: ar-junit-assertions-de
+  question: Wie schreibe ich Assertions in JUnit?
+  category: de-paraphrase
+  source: junit
+  product: junit
+  external_id: writing-tests/assertions.html
+  heading_contains: Assertions
+  must_contain_terms:
+  - assert
+- id: ar-junit-lifecycle
+  question: When are test instances created and destroyed?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: writing-tests/test-instance-lifecycle.html
+  heading_contains: lifecycle
+  must_contain_terms:
+  - lifecycle
+- id: ar-junit-parameterized
+  question: How do I run the same test with different arguments?
+  category: en-natural
+  source: junit
+  product: junit
+  external_id: writing-tests/parameterized-classes-and-tests.html
+  heading_contains: Parameterized
+  must_contain_terms:
+  - '@ParameterizedTest'

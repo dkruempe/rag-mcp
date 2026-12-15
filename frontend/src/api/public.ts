@@ -101,10 +101,7 @@ export function fetchPdfInfo(docId: string, signal?: AbortSignal): Promise<PdfDa
   return apiGet<PdfData>(`/api/documents/${encodeURIComponent(docId)}/pdf`, { signal });
 }
 
-export function fetchPdfOutline(
-  docId: string,
-  signal?: AbortSignal,
-): Promise<PdfOutlineData> {
+export function fetchPdfOutline(docId: string, signal?: AbortSignal): Promise<PdfOutlineData> {
   return apiGet<PdfOutlineData>(`/api/documents/${encodeURIComponent(docId)}/pdf/outline`, {
     ttlMs: 60_000,
     signal,

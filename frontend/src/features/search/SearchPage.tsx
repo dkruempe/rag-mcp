@@ -5,13 +5,7 @@ import type { SearchHit, SearchResult } from "../../types/api";
 import { useApi } from "../../hooks/useApi";
 import { useAnnounce } from "../../app/LiveRegion";
 import { citation, documentReaderUrl, formatNumber, formatPercent } from "../../utils/format";
-import {
-  Callout,
-  Card,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from "../../components/ui";
+import { Callout, Card, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import { ChunkBody } from "../../components/tables/ChunkBody";
 import { CopyButton } from "../../components/feedback/CopyButton";
 import { PageHeader } from "../../components/layout/PageHeader";
@@ -210,8 +204,7 @@ export function SearchPage() {
     setParams(next);
   }
 
-  const optionList = (kind: "products" | "languages" | "licenseTags") =>
-    data?.options[kind] ?? [];
+  const optionList = (kind: "products" | "languages" | "licenseTags") => data?.options[kind] ?? [];
 
   const unknownProduct =
     values.product &&
@@ -260,8 +253,8 @@ export function SearchPage() {
           </button>
         </div>
         <p className="field-hint">
-          English questions rank best. German questions are expanded with a technical glossary;
-          the expansion is shown under Query transparency after the search.
+          English questions rank best. German questions are expanded with a technical glossary; the
+          expansion is shown under Query transparency after the search.
         </p>
         <div className="filter-toolbar">
           <label className="field">
@@ -344,9 +337,7 @@ export function SearchPage() {
               value={form.topK}
               aria-invalid={formError != null && topKFrom(form.topK) == null}
               aria-describedby="search-form-error"
-              onChange={(event) =>
-                setForm((current) => ({ ...current, topK: event.target.value }))
-              }
+              onChange={(event) => setForm((current) => ({ ...current, topK: event.target.value }))}
             />
           </label>
           <div className="filter-toolbar-actions">
@@ -439,8 +430,8 @@ export function SearchPage() {
               </p>
               {result.answerable && (
                 <p className="answerability-note">
-                  Confidence describes the evidence, not a generated answer. Read the cited
-                  passages before relying on them.
+                  Confidence describes the evidence, not a generated answer. Read the cited passages
+                  before relying on them.
                 </p>
               )}
             </div>
@@ -501,8 +492,8 @@ export function SearchPage() {
 
           {status === "offset_exhausted" && result.hits.length === 0 && (
             <Callout tone="info" title="You are past the last match">
-              The query has {formatNumber(result.totalMatches)} matches, but page {requestedPage}{" "}
-              is empty. Use the paging controls to go back.
+              The query has {formatNumber(result.totalMatches)} matches, but page {requestedPage} is
+              empty. Use the paging controls to go back.
             </Callout>
           )}
 
@@ -514,108 +505,106 @@ export function SearchPage() {
             </Callout>
           )}
 
-          {grouped.length === 0 ? (
-            status !== "offset_exhausted" && (
-              <EmptyState title={`No matches for “${result.query}”`}>
-                Try broader wording, another product, or keyword mode.{" "}
-                <Link to="/documents">Browse all documents</Link>.
-              </EmptyState>
-            )
-          ) : (
-            grouped.map(([docId, group]) => (
-              <article className="result-doc" key={docId}>
-                <div className="result-doc-header">
-                  <div>
-                    <p className="eyebrow">Document {docId}</p>
-                    <h2>{group.title}</h2>
-                  </div>
-                  <div className="result-doc-actions">
-                    <Link className="button secondary" to={documentReaderUrl(docId)}>
-                      Open document
-                    </Link>
-                  </div>
-                </div>
-                {group.hits.map((hit) => (
-                  <article
-                    className={`result-hit${result.answerable ? "" : " is-weak"}`}
-                    key={hit.chunkId}
-                  >
-                    <div className="hit-meta">
-                      <span className="rank-chip">chunk {hit.chunkId}</span>
-                      {hit.headingPath && <span>{hit.headingPath}</span>}
-                      <span className="mono">
-                        L{hit.lineStart}–L{hit.lineEnd}
-                      </span>
-                      {hit.pageFrom && (
-                        <span>
-                          page {hit.pageFrom}
-                          {hit.pageTo && hit.pageTo !== hit.pageFrom ? `–${hit.pageTo}` : ""}
-                        </span>
-                      )}
-                      <span>{hit.chunkKind}</span>
+          {grouped.length === 0
+            ? status !== "offset_exhausted" && (
+                <EmptyState title={`No matches for “${result.query}”`}>
+                  Try broader wording, another product, or keyword mode.{" "}
+                  <Link to="/documents">Browse all documents</Link>.
+                </EmptyState>
+              )
+            : grouped.map(([docId, group]) => (
+                <article className="result-doc" key={docId}>
+                  <div className="result-doc-header">
+                    <div>
+                      <p className="eyebrow">Document {docId}</p>
+                      <h2>{group.title}</h2>
                     </div>
-                    <ChunkBody
-                      html={data?.presentations[String(hit.chunkId)] ?? null}
-                      text={hit.snippet}
-                    />
-                    <div className="cluster">
-                      <Link
-                        className="button ghost"
-                        to={documentReaderUrl(docId, {
-                          chunk: hit.chunkId,
-                          lines: `L${hit.lineStart}-L${hit.lineEnd}`,
-                        })}
-                      >
-                        Open cited passage
+                    <div className="result-doc-actions">
+                      <Link className="button secondary" to={documentReaderUrl(docId)}>
+                        Open document
                       </Link>
-                      <CopyButton text={citation(hit)} />
-                      {hit.pageFrom != null && (
-                        <a
-                          className="button ghost"
-                          href={`/document/${docId}/pdf/view?page=${hit.pageFrom}`}
-                          target="_blank"
-                          rel="noopener"
-                        >
-                          Open PDF page {hit.pageFrom}
-                        </a>
-                      )}
-                      {hit.sourceLineStart != null && (
-                        <a
-                          className="button ghost"
-                          href={`/document/${docId}/source?line=${hit.sourceLineStart}#L${hit.sourceLineStart}`}
-                          target="_blank"
-                          rel="noopener"
-                        >
-                          Open source at line {hit.sourceLineStart}
-                        </a>
-                      )}
                     </div>
-                    <details className="tech-details">
-                      <summary>Ranking details</summary>
-                      <dl className="tech-list">
-                        <div>
-                          <dt>BM25 rank</dt>
-                          <dd>{hit.keywordRank ?? "–"}</dd>
-                        </div>
-                        <div>
-                          <dt>Vector rank</dt>
-                          <dd>{hit.vectorRank ?? "–"}</dd>
-                        </div>
-                        <div>
-                          <dt>Fusion score</dt>
-                          <dd>{hit.score.toFixed(3)}</dd>
-                        </div>
-                        <div>
-                          <dt>Section ordinal</dt>
-                          <dd>{hit.sectionOrdinal ?? "–"}</dd>
-                        </div>
-                      </dl>
-                    </details>
-                  </article>
-                ))}
-              </article>
-            ))
-          )}
+                  </div>
+                  {group.hits.map((hit) => (
+                    <article
+                      className={`result-hit${result.answerable ? "" : " is-weak"}`}
+                      key={hit.chunkId}
+                    >
+                      <div className="hit-meta">
+                        <span className="rank-chip">chunk {hit.chunkId}</span>
+                        {hit.headingPath && <span>{hit.headingPath}</span>}
+                        <span className="mono">
+                          L{hit.lineStart}–L{hit.lineEnd}
+                        </span>
+                        {hit.pageFrom && (
+                          <span>
+                            page {hit.pageFrom}
+                            {hit.pageTo && hit.pageTo !== hit.pageFrom ? `–${hit.pageTo}` : ""}
+                          </span>
+                        )}
+                        <span>{hit.chunkKind}</span>
+                      </div>
+                      <ChunkBody
+                        html={data?.presentations[String(hit.chunkId)] ?? null}
+                        text={hit.snippet}
+                      />
+                      <div className="cluster">
+                        <Link
+                          className="button ghost"
+                          to={documentReaderUrl(docId, {
+                            chunk: hit.chunkId,
+                            lines: `L${hit.lineStart}-L${hit.lineEnd}`,
+                          })}
+                        >
+                          Open cited passage
+                        </Link>
+                        <CopyButton text={citation(hit)} />
+                        {hit.pageFrom != null && (
+                          <a
+                            className="button ghost"
+                            href={`/document/${docId}/pdf/view?page=${hit.pageFrom}`}
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            Open PDF page {hit.pageFrom}
+                          </a>
+                        )}
+                        {hit.sourceLineStart != null && (
+                          <a
+                            className="button ghost"
+                            href={`/document/${docId}/source?line=${hit.sourceLineStart}#L${hit.sourceLineStart}`}
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            Open source at line {hit.sourceLineStart}
+                          </a>
+                        )}
+                      </div>
+                      <details className="tech-details">
+                        <summary>Ranking details</summary>
+                        <dl className="tech-list">
+                          <div>
+                            <dt>BM25 rank</dt>
+                            <dd>{hit.keywordRank ?? "–"}</dd>
+                          </div>
+                          <div>
+                            <dt>Vector rank</dt>
+                            <dd>{hit.vectorRank ?? "–"}</dd>
+                          </div>
+                          <div>
+                            <dt>Fusion score</dt>
+                            <dd>{hit.score.toFixed(3)}</dd>
+                          </div>
+                          <div>
+                            <dt>Section ordinal</dt>
+                            <dd>{hit.sectionOrdinal ?? "–"}</dd>
+                          </div>
+                        </dl>
+                      </details>
+                    </article>
+                  ))}
+                </article>
+              ))}
 
           {pagedTotal > pageSize && (
             <Pagination

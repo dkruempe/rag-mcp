@@ -488,13 +488,31 @@ public class JdbcDocumentRepository implements DocumentRepository {
     }
 
     @Override
+    public Map<Long, List<String>> findProductsBySource() {
+        Map<Long, List<String>> products = new LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT DISTINCT source_id, product FROM document
+                WHERE status = 'ACTIVE' AND product IS NOT NULL AND TRIM(product) <> ''
+                ORDER BY source_id, product
+                """)
+                .query((rs, rowNum) -> Map.entry(
+                        rs.getLong("source_id"), rs.getString("product")))
+                .list()
+                .forEach(entry -> products
+                        .computeIfAbsent(entry.getKey(), key -> new ArrayList<>())
+                        .add(entry.getValue()));
+        return products;
+    }
+
+    @Override
     public List<DuplicateTitleGroup> findDuplicateTitleGroups() {
         // The correlated subqueries keep this a single statement that stays
         // portable between Derby and H2: chunk count plus the first chunk in
         // ordinal order. CHAR padding is stripped in Java because Derby returns
         // chunk_hash padded.
         List<DuplicateRow> rows = jdbc.sql("""
-                SELECT d.id, d.title, s.name AS source_name, d.product_ver, d.uri,
+                SELECT d.id, d.title, s.name AS source_name, d.product_ver, d.uri, d.product,
+                       d.content_hash,
                        LOWER(TRIM(d.title)) AS normalized_title,
                        (SELECT COUNT(*) FROM chunk c WHERE c.doc_id = d.id) AS chunk_count,
                        (SELECT c.chunk_hash FROM chunk c
@@ -518,6 +536,8 @@ public class JdbcDocumentRepository implements DocumentRepository {
                         rs.getString("uri"),
                         rs.getLong("chunk_count"),
                         trimToNull(rs.getString("first_chunk_hash")),
+                        rs.getString("product"),
+                        rs.getString("content_hash"),
                         rs.getString("normalized_title")))
                 .list();
 
@@ -526,10 +546,119 @@ public class JdbcDocumentRepository implements DocumentRepository {
             grouped.computeIfAbsent(row.normalizedTitle(), key -> new ArrayList<>())
                     .add(new DuplicateDocument(row.id(), row.title(), row.source(),
                             row.productVersion(), row.uri(), row.chunkCount(),
-                            row.firstChunkHash()));
+                            row.firstChunkHash(), row.product(), row.contentHash()));
         }
         return grouped.entrySet().stream()
                 .map(entry -> new DuplicateTitleGroup(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    @Override
+    public void updatePageInfo(long docId, Integer pageCount,
+            java.util.List<io.github.dkruempe.kb.domain.DocumentOutlineEntry> outline) {
+        jdbc.sql("UPDATE document SET page_count = :pageCount WHERE id = :id")
+                .param("pageCount", pageCount, Types.INTEGER)
+                .param("id", docId)
+                .update();
+        jdbc.sql("DELETE FROM document_outline WHERE doc_id = :id")
+                .param("id", docId)
+                .update();
+        if (outline == null) {
+            return;
+        }
+        for (io.github.dkruempe.kb.domain.DocumentOutlineEntry entry : outline) {
+            jdbc.sql("""
+                    INSERT INTO document_outline (doc_id, ordinal, level, title, page)
+                    VALUES (:docId, :ordinal, :level, :title, :page)
+                    """)
+                    .param("docId", docId)
+                    .param("ordinal", entry.ordinal())
+                    .param("level", entry.level())
+                    .param("title", entry.title(), Types.VARCHAR)
+                    .param("page", entry.page(), Types.INTEGER)
+                    .update();
+        }
+    }
+
+    @Override
+    public PageInfo findPageInfo(long docId) {
+        Integer pageCount = jdbc.sql("SELECT page_count FROM document WHERE id = :id")
+                .param("id", docId)
+                .query(Integer.class)
+                .optional()
+                .orElse(null);
+        java.util.List<io.github.dkruempe.kb.domain.DocumentOutlineEntry> outline =
+                jdbc.sql("""
+                        SELECT ordinal, level, title, page FROM document_outline
+                        WHERE doc_id = :id ORDER BY ordinal ASC
+                        """)
+                        .param("id", docId)
+                        .query((rs, rowNum) -> new io.github.dkruempe.kb.domain
+                                .DocumentOutlineEntry(
+                                        rs.getInt("ordinal"),
+                                        rs.getInt("level"),
+                                        rs.getString("title"),
+                                        (Integer) rs.getObject("page")))
+                        .list();
+        return new PageInfo(pageCount, outline);
+    }
+
+    @Override
+    public java.util.Set<String> referencedRawPaths() {
+        return jdbc.sql("""
+                SELECT DISTINCT raw_path FROM document WHERE raw_path IS NOT NULL
+                """)
+                .query(String.class)
+                .list().stream()
+                .filter(path -> path != null && !path.isBlank())
+                .map(path -> path.replace('\\', '/'))
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    @Override
+    public List<io.github.dkruempe.kb.domain.DuplicateContentGroup>
+            findDuplicateContentGroups() {
+        List<DuplicateRow> rows = jdbc.sql("""
+                SELECT d.id, d.title, s.name AS source_name, d.product_ver, d.uri, d.product,
+                       d.content_hash,
+                       (SELECT COUNT(*) FROM chunk c WHERE c.doc_id = d.id) AS chunk_count,
+                       (SELECT c.chunk_hash FROM chunk c
+                        WHERE c.doc_id = d.id
+                        ORDER BY c.ordinal ASC FETCH FIRST 1 ROWS ONLY) AS first_chunk_hash
+                FROM document d
+                JOIN source s ON s.id = d.source_id
+                WHERE d.status = 'ACTIVE'
+                  AND d.content_hash IS NOT NULL
+                  AND d.content_hash IN (
+                      SELECT content_hash FROM document
+                      WHERE status = 'ACTIVE' AND content_hash IS NOT NULL
+                      GROUP BY content_hash
+                      HAVING COUNT(*) > 1)
+                ORDER BY d.content_hash ASC, d.id ASC
+                """)
+                .query((rs, rowNum) -> new DuplicateRow(
+                        rs.getLong("id"),
+                        rs.getString("title"),
+                        rs.getString("source_name"),
+                        rs.getString("product_ver"),
+                        rs.getString("uri"),
+                        rs.getLong("chunk_count"),
+                        trimToNull(rs.getString("first_chunk_hash")),
+                        rs.getString("product"),
+                        rs.getString("content_hash"),
+                        rs.getString("content_hash")))
+                .list();
+        Map<String, List<io.github.dkruempe.kb.domain.DuplicateDocument>> grouped =
+                new LinkedHashMap<>();
+        for (DuplicateRow row : rows) {
+            grouped.computeIfAbsent(row.contentHash(), key -> new ArrayList<>())
+                    .add(new io.github.dkruempe.kb.domain.DuplicateDocument(row.id(), row.title(),
+                            row.source(), row.productVersion(), row.uri(), row.chunkCount(),
+                            row.firstChunkHash(), row.product(), row.contentHash()));
+        }
+        return grouped.entrySet().stream()
+                .map(entry -> new io.github.dkruempe.kb.domain.DuplicateContentGroup(
+                        entry.getKey(), entry.getValue()))
                 .toList();
     }
 
@@ -542,7 +671,8 @@ public class JdbcDocumentRepository implements DocumentRepository {
     }
 
     private record DuplicateRow(long id, String title, String source, String productVersion,
-            String uri, long chunkCount, String firstChunkHash, String normalizedTitle) {
+            String uri, long chunkCount, String firstChunkHash, String product,
+            String contentHash, String normalizedTitle) {
     }
 
     @Override

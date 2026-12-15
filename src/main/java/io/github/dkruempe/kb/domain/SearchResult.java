@@ -40,10 +40,28 @@ public record SearchResult(
         double coverageV1,
         String confidenceBasis,
         @JsonIgnore SearchTimings timings,
-        String answerabilityStatus) {
+        String answerabilityStatus,
+        String effectiveProduct,
+        String effectiveVersion) {
 
     /** Reason used by constructors that predate the answerability gate. */
     public static final String UNSPECIFIED_REASON = "unspecified";
+
+    /**
+     * Compatibility constructor for callers that predate the explicit effective
+     * scope: the request product/version were also the effective ones.
+     */
+    public SearchResult(String query, String expandedQuery, List<SearchHit> hits,
+            long totalMatches, int returned, boolean truncated, int offset, String mode,
+            Instant retrievedAt, long candidateMatches, double confidence, boolean answerable,
+            String answerabilityReason, String answerabilityMethod, boolean passageReranked,
+            double coverageV1, String confidenceBasis, SearchTimings timings,
+            String answerabilityStatus) {
+        this(query, expandedQuery, hits, totalMatches, returned, truncated, offset, mode,
+                retrievedAt, candidateMatches, confidence, answerable, answerabilityReason,
+                answerabilityMethod, passageReranked, coverageV1, confidenceBasis, timings,
+                answerabilityStatus, null, null);
+    }
 
     /**
      * Compatibility constructor for callers that predate {@link SearchTimings}.
@@ -203,5 +221,9 @@ public record SearchResult(
                             ? STATUS_NO_MATCH
                             : STATUS_INSUFFICIENT_EVIDENCE;
         }
+        effectiveProduct = effectiveProduct == null || effectiveProduct.isBlank()
+                ? null : effectiveProduct.strip();
+        effectiveVersion = effectiveVersion == null || effectiveVersion.isBlank()
+                ? null : effectiveVersion.strip();
     }
 }

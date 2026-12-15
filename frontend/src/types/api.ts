@@ -78,6 +78,55 @@ export interface JobRun {
   exitCode: string | null;
 }
 
+export interface DashboardBackup {
+  available: boolean;
+  newest: string | null;
+  ageDays: number | null;
+  stale: boolean;
+  bundles: number;
+  problem: string | null;
+}
+
+export interface DashboardHealth {
+  live: boolean;
+  ready: boolean;
+  status: string;
+  nextStep: string;
+}
+
+export interface DashboardRetention {
+  configured: boolean;
+  dryRun: boolean;
+  queryLogRows: number;
+  queryLogCandidates: number;
+  queryLogNotDue: number;
+  rawFiles: number;
+  rawCandidates: number;
+  rawNotDue: number;
+  rawProtectedFiles: number;
+  rawReferencedPaths: number;
+  rawReferencedMissing: number;
+  blocked: boolean;
+  reasons: string[];
+}
+
+export interface DashboardJob {
+  id: string;
+  source: string;
+  type: string;
+  status: string;
+  createdAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
+  processed: number;
+  total: number;
+  percent: number;
+  unit: string;
+  message: string | null;
+  detail: string | null;
+}
+
 export interface DashboardData {
   status: RuntimeStatus;
   stats: KbStats | null;
@@ -88,6 +137,11 @@ export interface DashboardData {
   adminEnabled: boolean;
   capturedAt: string | null;
   stale: boolean;
+  backup: DashboardBackup | null;
+  health: DashboardHealth | null;
+  retention: DashboardRetention | null;
+  failedJobs: DashboardJob[];
+  runningJobs: DashboardJob[];
 }
 
 export interface StatusData {
@@ -297,6 +351,34 @@ export interface PdfOutlineData {
   available: boolean;
   pageCount: number | null;
   entries: PdfOutlineEntry[];
+}
+
+export interface JobHistoryItem {
+  id: string;
+  source: "admin" | "batch";
+  type: string;
+  status: string;
+  createdAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
+  processed: number;
+  total: number;
+  percent: number;
+  unit: string;
+  message: string | null;
+  detail: string | null;
+  executionId: number | null;
+  retryOf: string | null;
+}
+
+export interface JobHistoryData {
+  items: JobHistoryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  statuses: string[];
+  types: string[];
 }
 
 export interface AdminJob {

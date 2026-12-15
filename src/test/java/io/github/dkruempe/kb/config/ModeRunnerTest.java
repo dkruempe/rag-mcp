@@ -155,6 +155,7 @@ class ModeRunnerTest {
 
     @Test
     void doctorPrunesTheEmbeddingCache() {
+        properties.getDoctor().setTextLintEnabled(true);
         when(runtimeStatus.status()).thenReturn(new RuntimeStatus(RuntimeStatus.Status.READY,
                 List.of(), "none", Map.of()));
         when(textLint.scan(anyInt(), anyInt()))

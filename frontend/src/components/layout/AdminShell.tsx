@@ -66,41 +66,43 @@ export function AdminShell({ children }: { children: ReactNode }) {
               {navOpen ? "Hide admin menu" : "Show admin menu"}
             </button>
             <div className="admin-sidebar-body" id="admin-sidebar-body">
-            <div>
-              <p className="eyebrow">Administration</p>
-              <p className="admin-sidebar-title">Admin console</p>
-              <p className="admin-sidebar-note">
-                Mutating actions are audited and run one at a time.
-              </p>
-            </div>
-            <nav className="admin-nav" aria-label="Admin sections">
-              {GROUPS.map((group) => (
-                <div key={group.label}>
-                  <p className="admin-nav-group">{group.label}</p>
-                  {group.items.map((item) => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      className={({ isActive }) => `admin-nav-link${isActive ? " is-active" : ""}`}
-                    >
-                      {item.label}
-                    </NavLink>
-                  ))}
-                </div>
-              ))}
-            </nav>
-            <div className="admin-sidebar-foot">
-              <span>
-                Signed in as <strong>{session?.user ?? "admin"}</strong>
-              </span>
-              <button className="button-link" type="button" onClick={signOut}>
-                Sign out
-              </button>
-              <a className="button-link" href="/">
-                Back to knowledge base
-              </a>
-            </div>
+              <div>
+                <p className="eyebrow">Administration</p>
+                <p className="admin-sidebar-title">Admin console</p>
+                <p className="admin-sidebar-note">
+                  Mutating actions are audited and run one at a time.
+                </p>
+              </div>
+              <nav className="admin-nav" aria-label="Admin sections">
+                {GROUPS.map((group) => (
+                  <div key={group.label}>
+                    <p className="admin-nav-group">{group.label}</p>
+                    {group.items.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end}
+                        className={({ isActive }) =>
+                          `admin-nav-link${isActive ? " is-active" : ""}`
+                        }
+                      >
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                ))}
+              </nav>
+              <div className="admin-sidebar-foot">
+                <span>
+                  Signed in as <strong>{session?.user ?? "admin"}</strong>
+                </span>
+                <button className="button-link" type="button" onClick={signOut}>
+                  Sign out
+                </button>
+                <a className="button-link" href="/">
+                  Back to knowledge base
+                </a>
+              </div>
             </div>
           </aside>
           <div className="admin-content">{children}</div>

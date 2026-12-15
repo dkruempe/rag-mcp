@@ -524,6 +524,9 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 | `batch` | `--kb.mode=batch --kb.source=<name>` | one ingestion run, digest at the end |
 | `rebuild-index` | `--kb.mode=rebuild-index` | rebuild Lucene from Derby, atomic swap |
 | `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | full backup (database + raw originals + manifest); daemon stopped |
+| `retention` | `--kb.mode=retention` | dry-run plan for expired `query_log` rows and unreferenced raw blobs; apply only with `KB_RETENTION_APPLY=true` |
+| `duplicate-report` | `--kb.mode=duplicate-report` | read-only duplicate/boilerplate report with a keep/drop/disable/investigate review plan |
+| `answer-eval` | `--kb.mode=answer-eval` | 50-answer review package; refuses without a reachable local provider |
 | `verify-backup` | `--kb.mode=verify-backup --kb.restore-from=<dir|zip>` | checksum/schema verification, no lock |
 | `restore` | `--kb.mode=restore --kb.restore-from=<dir|zip>` | restore database + raw after a pre-restore copy; daemon stopped |
 | `export` | `--kb.mode=export [--kb.export-file=<zip>]` | portable ZIP bundle for the admin import |
@@ -574,45 +577,16 @@ a reason.
 
 ## Retention and garbage collection
 
-> **Status 2026-11-08:** The `--kb.retention.*` flags are in this build
-> **not implemented**. `doctor` currently reports no raw GC/query-log
-> retention, and the following commands are the target picture, not current
-> behaviour. Only `metric_snapshot` has a retention. See
-> [SEARCH.md](SEARCH.md#online-metrics).
+`--kb.mode=retention` is implemented and dry-run by default (`kb.retention.apply=false`).
+It reports a complete breakdown for `query_log` rows (`checked`, `deletable`, `not_due`)
+and for `raw/` files (`checked`, `deletable`, `not_due`, `protected_files`,
+`referenced_paths`, `referenced_missing`, `skipped`), plus the inspected backup root and
+all guards. A destructive run needs a usable manifest backup under `kb.backup-root` /
+`${KB_HOME}/backup`, stays below the fraction guard, and is blocked by an active job.
+See [OPERATIONS.md](OPERATIONS.md#retention-and-garbage-collection).
 
-`--kb.mode=doctor` additionally reports how much space `$KB_HOME/raw` occupies and how old the
-oldest `query_log` rows are. Both deletion paths are **dry run** by default;
-`doctor` thus stays read-only as long as no flag is explicitly set to `false`.
-
-| Flag | Default | Meaning |
-|---|---|---|
-| `--kb.retention.raw-dry-run` | `true` | `false` really deletes unreferenced raw blobs |
-| `--kb.retention.raw-grace-hours` | `24` | younger blobs are never deletion candidates; `0` disables the grace period |
-| `--kb.retention.query-log-dry-run` | `true` | `false` really deletes old `query_log` rows |
-| `--kb.retention.query-log-days` | `180` | retention window; `0` disables query-log retention |
-
-The raw GC compares `document.raw_path` of **all** statuses (including `DELETED`/`DISABLED`) and
-`document_asset.blob_path` with the files under `raw/`. It deletes only regular files,
-follows no symlinks and refuses deletion when the document table is empty. The
-report names `scanned`, `referenced`, `orphaned`, `grace_skipped`, `deleted` (files
-and bytes each) as well as missing references.
-
-```bash
-# report only, delete nothing (default)
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor
-
-# apply the raw GC, keep reporting the query log only
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
-  --kb.retention.raw-dry-run=false
-
-# apply both, keep 90 days of query history
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
-  --kb.retention.raw-dry-run=false --kb.retention.query-log-dry-run=false \
-  --kb.retention.query-log-days=90
-```
-
-The query-log retention deletes whole rows and writes no replacement history. `kb_stats`
-and the online percentiles then describe only the retained window.
+`$KB_HOME/raw` contains content-addressed originals; backups protect them and retention
+only removes unreferenced blobs older than the configured age plus grace period.
 
 ## Configuration
 
@@ -732,7 +706,7 @@ Editierbar sind unter anderem:
 
 `tableBoost > 0` und ein aktiver Table-Branch werden zusammen abgelehnt (sie würden
 stacken). Profil-JSON mit unbekannten Feldern wird ebenfalls abgelehnt. Die Profilzeilen
-liegen in Derby (`ranking_profile`, Schema 10) und werden mit dem Backup gesichert.
+liegen in Derby (`ranking_profile`, Schema 11) und werden mit dem Backup gesichert.
 Die globale Konfiguration auf `Admin → Settings` bleibt read-only.
 
 ### Which products can be optimized

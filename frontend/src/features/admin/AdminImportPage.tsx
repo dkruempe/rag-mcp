@@ -73,8 +73,8 @@ export function AdminImportPage() {
       />
       <Callout tone="warning" title="Import replaces the current database">
         A bundle contains a Derby database, raw originals and a manifest with checksums. Marking a
-        bundle pending does nothing until the process restarts; the current database is copied to
-        a pre-restore folder first. Create a fresh backup before importing:
+        bundle pending does nothing until the process restarts; the current database is copied to a
+        pre-restore folder first. Create a fresh backup before importing:
         <Link to="/admin/backups"> open Backups</Link>. Only <code>.zip</code> bundles produced by
         this application are accepted.
       </Callout>

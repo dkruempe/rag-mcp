@@ -278,6 +278,22 @@ class HeadingTokenRerankTest {
         return (double) content.size() / contentSize;
     }
 
+    @Test
+    void leafOnlyModeComparesTheClosestHeadingSegment() {
+        HeadingTokenRerank.QueryContext context =
+                HeadingTokenRerank.prepareQuery("How do I initialize?");
+        String leafMatch = "COBOL Guide > Data > INITIALIZE";
+        String ancestorOnly = "INITIALIZE Guide > Data > OTHER";
+
+        assertThat(HeadingTokenRerank.leafHeading(leafMatch)).isEqualTo("INITIALIZE");
+        assertThat(HeadingTokenRerank.adjust(0.5, "cobol", context, leafMatch, true, 1.0, true))
+                .isGreaterThan(0.5);
+        assertThat(HeadingTokenRerank.adjust(0.5, "cobol", context, ancestorOnly, true, 1.0, true))
+                .isEqualTo(0.5);
+        assertThat(HeadingTokenRerank.adjust(0.5, "cobol", context, leafMatch, true, 0.0, true))
+                .isEqualTo(0.5);
+    }
+
     private static double referenceAdjust(double fusedScore, String product, String query,
             String headingPath, boolean identifierBoost) {
         if (!HeadingTokenRerank.appliesTo(product)

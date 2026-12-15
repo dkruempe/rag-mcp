@@ -67,6 +67,67 @@ class LuceneSearchIndexTest {
     }
 
     @Test
+    void productTermStatsPartitionsTheGlobalDocumentFrequencyByProduct() throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(1L, 1L, "Manual", "Manual > Lock", "LOCK TABLE locks a table",
+                            "db2-luw", 1, 2),
+                    chunk(2L, 2L, "Manual", "Manual > Lock", "LOCK TABLE in Db2 for z/OS",
+                            "db2-zos", 1, 2),
+                    chunk(3L, 3L, "Guide", "Guide > Lock", "A lock protects a row",
+                            "postgresql", 1, 2)));
+            index.commitAndRefresh();
+
+            SearchIndex.ProductTermStats stats =
+                    index.productTermStats(List.of("LOCK", "TABLE", "z/os"));
+            assertThat(stats.available()).isTrue();
+            assertThat(stats.docCount()).isEqualTo(3);
+            assertThat(stats.docs("db2-luw")).isEqualTo(1);
+            assertThat(stats.docs("db2-zos")).isEqualTo(1);
+            assertThat(stats.docs("postgresql")).isEqualTo(1);
+            assertThat(stats.df("db2-luw", "lock")).isEqualTo(1);
+            assertThat(stats.df("db2-zos", "lock")).isEqualTo(1);
+            assertThat(stats.df("postgresql", "lock")).isEqualTo(1);
+            // The product field partitions the token: the counts must add up to
+            // the global body frequency.
+            int global = index.termStats(List.of("lock")).df("lock");
+            int perProduct = stats.productDocCount().keySet().stream()
+                    .mapToInt(product -> stats.df(product, "lock")).sum();
+            assertThat(perProduct).isEqualTo(global);
+
+            // A new searcher generation invalidates the per-product cache.
+            index.indexChunks(List.of(chunk(4L, 4L, "Manual", "Manual > Lock",
+                    "LOCK TABLE again", "cics", 1, 2)));
+            index.commitAndRefresh();
+            SearchIndex.ProductTermStats refreshed =
+                    index.productTermStats(List.of("lock"));
+            assertThat(refreshed.docCount()).isEqualTo(4);
+            assertThat(refreshed.df("cics", "lock")).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void productTermStatsAnalyzesIdentifierTokensInsteadOfLookingUpRawPunctuation()
+            throws Exception {
+        try (LuceneSearchIndex index = index()) {
+            index.indexChunks(List.of(
+                    chunk(1L, 1L, "Codes", "Codes > Error", "SQLCODE -803 means duplicate",
+                            "db2-zos", 1, 2),
+                    chunk(2L, 2L, "Config", "Config > Import",
+                            "Use spring.config.import to load a file", "spring-boot", 1, 2)));
+            index.commitAndRefresh();
+
+            SearchIndex.ProductTermStats stats =
+                    index.productTermStats(List.of("-803", "spring.config.import"));
+
+            assertThat(stats.df("db2-zos", "-803")).isEqualTo(1);
+            assertThat(stats.df("spring-boot", "-803")).isZero();
+            assertThat(stats.df("spring-boot", "spring.config.import")).isEqualTo(1);
+            assertThat(stats.df("db2-zos", "spring.config.import")).isZero();
+        }
+    }
+
+    @Test
     void generationAdvancesOnlyWhenANewSearcherIsPublished() throws Exception {
         try (LuceneSearchIndex index = index()) {
             long initial = index.generation();

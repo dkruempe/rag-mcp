@@ -72,6 +72,86 @@ public interface SearchIndex extends AutoCloseable {
     }
 
     /**
+     * Per-product document frequency of query tokens: the evidence base for
+     * product detection on unscoped queries. Every chunk carries exactly one
+     * product, so the per-product counts of a token sum to its global
+     * document frequency. Implementations without cheap access return
+     * {@link ProductTermStats#UNAVAILABLE} and callers keep the unscoped path.
+     */
+    default ProductTermStats productTermStats(java.util.Collection<String> tokens)
+            throws IOException {
+        return ProductTermStats.UNAVAILABLE;
+    }
+
+    /**
+     * Optional variant that also counts title/heading occurrences when
+     * {@code includeHeading} is true. Implementations that cannot answer
+     * cheaply fall back to the body-only statistics.
+     */
+    default ProductTermStats productTermStats(java.util.Collection<String> tokens,
+            boolean includeHeading) throws IOException {
+        return productTermStats(tokens);
+    }
+
+    /**
+     * @param docCount          chunks in the index
+     * @param productDocCount   product value to number of chunks, for every
+     *                          product in the index
+     * @param docFreqByProduct  folded token to {@code product -> document
+     *                          frequency}; only the requested tokens are
+     *                          present, a missing product means frequency 0
+     * @param headingDfByProduct same shape, counted in title + heading_path;
+     *                          empty when heading statistics were not requested
+     */
+    record ProductTermStats(int docCount, java.util.Map<String, Integer> productDocCount,
+            java.util.Map<String, java.util.Map<String, Integer>> docFreqByProduct,
+            java.util.Map<String, java.util.Map<String, Integer>> headingDfByProduct) {
+
+        public static final ProductTermStats UNAVAILABLE =
+                new ProductTermStats(0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
+
+        public ProductTermStats(int docCount, java.util.Map<String, Integer> productDocCount,
+                java.util.Map<String, java.util.Map<String, Integer>> docFreqByProduct) {
+            this(docCount, productDocCount, docFreqByProduct, java.util.Map.of());
+        }
+
+        public ProductTermStats {
+            productDocCount = productDocCount == null
+                    ? java.util.Map.of() : java.util.Map.copyOf(productDocCount);
+            docFreqByProduct = docFreqByProduct == null
+                    ? java.util.Map.of() : java.util.Map.copyOf(docFreqByProduct);
+            headingDfByProduct = headingDfByProduct == null
+                    ? java.util.Map.of() : java.util.Map.copyOf(headingDfByProduct);
+        }
+
+        public boolean available() {
+            return docCount > 0 && !productDocCount.isEmpty() && !docFreqByProduct.isEmpty();
+        }
+
+        public boolean hasHeadingStats() {
+            return !headingDfByProduct.isEmpty();
+        }
+
+        public int docs(String product) {
+            return productDocCount.getOrDefault(product, 0);
+        }
+
+        /** Document frequency of {@code token} in {@code product}, 0 when unknown. */
+        public int df(String product, String token) {
+            java.util.Map<String, Integer> perProduct =
+                    token == null ? null : docFreqByProduct.get(token);
+            return perProduct == null ? 0 : perProduct.getOrDefault(product, 0);
+        }
+
+        /** Title/heading document frequency of {@code token}, 0 when unknown. */
+        public int headingDf(String product, String token) {
+            java.util.Map<String, Integer> perProduct =
+                    token == null ? null : headingDfByProduct.get(token);
+            return perProduct == null ? 0 : perProduct.getOrDefault(product, 0);
+        }
+    }
+
+    /**
      * Sampled ANN self-recall: takes indexed chunk vectors, uses each as a KNN
      * query and counts how often the sampled chunk is among its own top-3
      * neighbours. Embedding coverage counts vectors; this measures whether the

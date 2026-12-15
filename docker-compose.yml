@@ -65,12 +65,14 @@ services:
       # /documents/... as baseUri; see documents/README.md.
       - ./documents:/documents:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/live"]
       interval: 30s
       timeout: 5s
       start_period: 120s
       retries: 5
     restart: unless-stopped
+    # Graceful drain is bounded by spring.lifecycle.timeout-per-shutdown-phase
+    # (default 20 s); keep Docker's grace period above it.
     stop_grace_period: 30s
 
 volumes:

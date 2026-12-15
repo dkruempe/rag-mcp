@@ -208,15 +208,36 @@ final class HeadingTokenRerank {
      */
     static double adjust(double fusedScore, String product, QueryContext context,
             String headingPath, boolean identifierBoost) {
+        return adjust(fusedScore, product, context, headingPath, identifierBoost,
+                OVERLAP_COEFFICIENT, false);
+    }
+
+    /**
+     * @param coefficient boost coefficient; {@code 1.0} is the historical
+     *                    {@code 1 + overlap} formula, {@code <= 0} disables it
+     * @param leafOnly    when true, only the closest (last) heading segment is
+     *                    compared, ignoring manual title and ancestor sections
+     */
+    static double adjust(double fusedScore, String product, QueryContext context,
+            String headingPath, boolean identifierBoost, double coefficient, boolean leafOnly) {
         if (!appliesTo(product)
-                || (identifierBoost && context.identifierQuery)) {
+                || (identifierBoost && context.identifierQuery)
+                || !(coefficient > 0.0)) {
             // Identifier queries are already anchored by the exact-match field;
             // heading overlap must not reshuffle them.
             return fusedScore;
         }
-        double overlap = overlap(context, headingPath);
+        double overlap = overlap(context, leafOnly ? leafHeading(headingPath) : headingPath);
         return overlap <= 0.0
                 ? fusedScore
-                : fusedScore * (1.0 + OVERLAP_COEFFICIENT * overlap);
+                : fusedScore * (1.0 + coefficient * overlap);
+    }
+
+    static String leafHeading(String headingPath) {
+        if (headingPath == null) {
+            return null;
+        }
+        int separator = headingPath.lastIndexOf(" > ");
+        return separator < 0 ? headingPath : headingPath.substring(separator + 3).strip();
     }
 }

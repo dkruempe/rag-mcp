@@ -53,6 +53,13 @@ public class AdminApiController {
     private final AdminAudit audit;
     private final AdminRankingService ranking;
     private final AdminOptimizerService optimizer;
+    private io.github.dkruempe.kb.ops.JobHistoryService jobHistory;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setJobHistoryService(
+            io.github.dkruempe.kb.ops.JobHistoryService jobHistory) {
+        this.jobHistory = jobHistory;
+    }
 
     public AdminApiController(AdminJobService jobs, RuntimeStatusService runtimeStatus,
             AdminBackupService backups, AdminEvalService evals,
@@ -102,6 +109,23 @@ public class AdminApiController {
     @GetMapping("/jobs")
     public List<AdminJob> jobs() {
         return jobs.recent();
+    }
+
+    /**
+     * Unified read-only history: admin jobs plus their linked Spring Batch
+     * executions, paged, sorted newest first, filterable by status and type.
+     */
+    @GetMapping("/jobs/history")
+    public io.github.dkruempe.kb.ops.JobHistoryService.History jobHistory(
+            @RequestParam(defaultValue = "50") int limit,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String type) {
+        if (jobHistory == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "job history is not available in this context");
+        }
+        return jobHistory.history(limit, offset, status, type);
     }
 
     @GetMapping("/jobs/{id}")

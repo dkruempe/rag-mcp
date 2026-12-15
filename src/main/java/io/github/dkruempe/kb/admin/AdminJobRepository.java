@@ -105,7 +105,7 @@ public class AdminJobRepository {
 
     public List<AdminJob> findRecent(int limit) {
         return jdbc.sql("SELECT * FROM admin_job ORDER BY created_at DESC FETCH FIRST "
-                        + Math.max(1, Math.min(100, limit)) + " ROWS ONLY")
+                        + Math.max(1, Math.min(200, limit)) + " ROWS ONLY")
                 .query(MAPPER)
                 .list();
     }

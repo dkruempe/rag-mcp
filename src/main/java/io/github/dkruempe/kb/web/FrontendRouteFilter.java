@@ -135,6 +135,7 @@ public class FrontendRouteFilter extends OncePerRequestFilter {
                 || path.equals("/mcp") || path.startsWith("/mcp/")
                 || path.equals("/oauth") || path.startsWith("/oauth/")
                 || path.equals("/actuator") || path.startsWith("/actuator/")
+                || path.equals("/live") || path.equals("/ready")
                 || path.startsWith("/assets/") || path.startsWith("/ui/assets/")
                 || path.equals("/error") || path.startsWith("/error/")
                 || path.equals("/login") || path.equals("/logout")

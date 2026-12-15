@@ -74,6 +74,18 @@ public class KbMetrics {
                 .record(nanos, TimeUnit.NANOSECONDS);
     }
 
+    /**
+     * One executed multi-query variant. Kept out of {@code SEARCH_LATENCY} so
+     * the reported search latency stays one timer per caller request.
+     */
+    public void multiQueryVariant(String variant) {
+        Counter.builder("kb.search.variants")
+                .description("Executed multi-query retrieval variants")
+                .tag("variant", tag(variant))
+                .register(registry)
+                .increment();
+    }
+
     /** Result-cache event: hit, miss, coalesced or put. */
     public void searchCache(String event) {
         Counter.builder(SEARCH_CACHE)

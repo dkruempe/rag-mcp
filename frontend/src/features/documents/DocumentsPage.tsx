@@ -5,13 +5,7 @@ import { useApi } from "../../hooks/useApi";
 import { useAnnounce } from "../../app/LiveRegion";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { documentReaderUrl, formatNumber } from "../../utils/format";
-import {
-  Callout,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  StatusBadge,
-} from "../../components/ui";
+import { Callout, EmptyState, ErrorState, LoadingState, StatusBadge } from "../../components/ui";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { Pagination } from "../../components/navigation/Pagination";
 
@@ -173,7 +167,11 @@ export function DocumentsPage() {
         </label>
         <label className="field">
           <span className="field-label">Sort</span>
-          <select className="control" value={sort} onChange={(event) => update("sort", event.target.value)}>
+          <select
+            className="control"
+            value={sort}
+            onChange={(event) => update("sort", event.target.value)}
+          >
             {SORTS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -207,11 +205,7 @@ export function DocumentsPage() {
           The current filters match {formatNumber(documents.data.total)} active documents, which is
           {pages === 1 ? " one page" : ` ${pages} pages`}. The requested page is beyond the end.
           <div className="cluster">
-            <button
-              className="button secondary"
-              type="button"
-              onClick={() => updatePage(pages)}
-            >
+            <button className="button secondary" type="button" onClick={() => updatePage(pages)}>
               Go to the last page
             </button>
             <button className="button ghost" type="button" onClick={() => updatePage(1)}>
@@ -279,9 +273,7 @@ export function DocumentsPage() {
                     <td data-label="Language">{document.lang || "–"}</td>
                     <td data-label="Chunks">
                       {formatNumber(document.chunks)}
-                      {document.chunks === 0 && (
-                        <StatusBadge status="NO TEXT" tone="warning" />
-                      )}
+                      {document.chunks === 0 && <StatusBadge status="NO TEXT" tone="warning" />}
                     </td>
                     <td data-label="Source">{document.source || "–"}</td>
                     <td data-label="Status">

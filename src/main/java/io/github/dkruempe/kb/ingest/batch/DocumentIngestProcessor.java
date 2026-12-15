@@ -179,8 +179,36 @@ public class DocumentIngestProcessor implements ItemProcessor<DocumentRecord, In
             pdfAssets.addAll(extractPdfDiagrams(document.id(), raw.content()));
             capturedAssets = List.copyOf(pdfAssets);
         }
+        io.github.dkruempe.kb.domain.DocumentPageInfo pageInfo = isPdf(raw, candidate)
+                ? pdfPageInfo(raw.content()) : null;
         return new ChangedDocument(document, contentHash, raw.mime(), rawPath, raw.etag(),
-                raw.lastModified(), normDoc, chunks, capturedAssets);
+                raw.lastModified(), normDoc, chunks, capturedAssets, pageInfo);
+    }
+
+    /**
+     * Persisted page structure for a PDF: page count plus resolved bookmarks.
+     * The parser already read the same file for text; this second open is
+     * small compared to layout extraction and only runs for changed documents.
+     * A broken PDF must not fail ingest, so any failure yields null and the
+     * API falls back to parsing or the chunk page range.
+     */
+    private io.github.dkruempe.kb.domain.DocumentPageInfo pdfPageInfo(byte[] content) {
+        try (org.apache.pdfbox.pdmodel.PDDocument pdf =
+                org.apache.pdfbox.Loader.loadPDF(content)) {
+            int pageCount = pdf.getNumberOfPages();
+            List<io.github.dkruempe.kb.ingest.parse.PdfOutlineParser.OutlineEntry> entries =
+                    io.github.dkruempe.kb.ingest.parse.PdfOutlineParser.readEntries(pdf);
+            List<io.github.dkruempe.kb.domain.DocumentOutlineEntry> outline = new ArrayList<>();
+            int ordinal = 0;
+            for (var entry : entries) {
+                outline.add(new io.github.dkruempe.kb.domain.DocumentOutlineEntry(ordinal++,
+                        entry.level(), entry.title(), entry.page()));
+            }
+            return new io.github.dkruempe.kb.domain.DocumentPageInfo(pageCount, outline);
+        } catch (Exception e) {
+            log.warn("Cannot read page structure for {}: {}", content.length, e.getMessage());
+            return null;
+        }
     }
 
     /**

@@ -1,5 +1,8 @@
 package io.github.dkruempe.kb.domain;
 
+import java.util.List;
+import java.util.Map;
+
 public record SearchHit(
         long chunkId,
         long docId,
@@ -44,7 +47,72 @@ public record SearchHit(
         /** 1-based last line in the original source file; null when unknown. */
         Integer sourceLineEnd,
         /** 1-based rank in the table-only branch; null when that branch did not run/return it. */
-        Integer tableRank) {
+        Integer tableRank,
+        /**
+         * Multi-query provenance: which query variants returned this chunk and
+         * at what rank. Null for the single-query path and for rows built by
+         * callers that predate multi-query retrieval.
+         */
+        VariantProvenance variantProvenance) {
+
+    /**
+     * Which query variants found this chunk.
+     *
+     * @param variants  variant ids in execution order ({@code original},
+     *                  {@code identifier}, {@code normalized}, {@code product:cics})
+     * @param ranks     1-based rank per variant id
+     * @param agreement true when more than one variant found the chunk
+     */
+    public record VariantProvenance(List<String> variants, Map<String, Integer> ranks,
+            boolean agreement) {
+
+        public VariantProvenance {
+            variants = variants == null ? List.of() : List.copyOf(variants);
+            ranks = ranks == null ? Map.of() : Map.copyOf(ranks);
+        }
+
+        /**
+         * The variant that ranked the chunk highest; ties keep execution order
+         * so the answer is deterministic. Iterating {@link #ranks()} directly
+         * would be wrong: an immutable map has no defined iteration order.
+         */
+        public String matchedVariant() {
+            String best = null;
+            int bestRank = Integer.MAX_VALUE;
+            for (String variant : variants) {
+                Integer rank = ranks.get(variant);
+                if (rank != null && rank < bestRank) {
+                    bestRank = rank;
+                    best = variant;
+                }
+            }
+            return best;
+        }
+    }
+
+    /** Copy with a fused score and multi-query provenance, keeping every other field. */
+    public SearchHit withFusion(double fusedScore, VariantProvenance provenance) {
+        return new SearchHit(chunkId, docId, title, uri, product, productVersion, sourceKind,
+                licenseTag, lang, headingPath, fusedScore, snippet, lineStart, lineEnd, pageFrom,
+                pageTo, keywordRank, vectorRank, chunkKind, sectionOrdinal, fusedScore, 1.0,
+                sourceLineStart, sourceLineEnd, tableRank, provenance);
+    }
+
+    /**
+     * Compatibility constructor for the pre-multi-query canonical shape: no
+     * variant provenance.
+     */
+    public SearchHit(long chunkId, long docId, String title, String uri, String product,
+            String productVersion, String sourceKind, String licenseTag, String lang,
+            String headingPath, double score, String snippet, int lineStart, int lineEnd,
+            Integer pageFrom, Integer pageTo, Integer keywordRank, Integer vectorRank,
+            String chunkKind, Integer sectionOrdinal, Double rawScore, double scoreBoost,
+            Integer sourceLineStart, Integer sourceLineEnd, Integer tableRank) {
+        this(chunkId, docId, title, uri, product, productVersion, sourceKind, licenseTag, lang,
+                headingPath, score, snippet, lineStart, lineEnd, pageFrom, pageTo, keywordRank,
+                vectorRank, chunkKind, sectionOrdinal, rawScore, scoreBoost, sourceLineStart,
+                sourceLineEnd, tableRank, null);
+    }
 
     /**
      * Compatibility constructor for the pre-table-branch canonical shape.

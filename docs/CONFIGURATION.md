@@ -95,11 +95,19 @@ baseline and per-product tuning live in [SEARCH.md](SEARCH.md). Frequently chang
 | Key | Default | Meaning |
 |---|---|---|
 | `kb.search.mode` | `hybrid` | `keyword`, `vector`, `hybrid`, `deep` per request |
-| `kb.search.answerability-rule` | `v1` | `v1`, `v2`, `mixed`, `strict`, `calibrated` |
+| `kb.search.answerability-rule` | `strict` | `v1`, `v2`, `mixed`, `strict`, `calibrated` |
 | `kb.search.result-cache-size` | see YAML | Cached retrieval results per index generation |
 | `kb.search.rerank-products` | `[spring-batch]` | Products with cross-encoder rerank |
 | `kb.search.passage-rerank.enabled` | false | Heavier passage cascade (`deep` forces it) |
 | `kb.search.auto-scope` | true | Apply a single product named by the query |
+| `kb.search.product-evidence-enabled` | true | Infer an unnamed product from per-product term document frequency (only a clear majority scopes; holdout 0.758/0.603) |
+| `kb.search.multi-query-enabled` | false | Run targeted query variants (identifier, product-scoped) and fuse them with RRF; measured neutral-to-negative, so opt-in |
+| `db2-zos` coverage | codes only | The product holds the Db2 12 for z/OS Codes manual; the label and `coverage` field say so |
+| `kb.search.unscoped-product-prior-weight` | `0.0` | Lift a dominant product in the unscoped candidate head (off after measurement) |
+| `kb.search.unscoped-heading-rerank` | false | Apply the IBM heading rerank unscoped (off: broad use regressed the mixed set) |
+| `kb.answer.provider` | `none` | `none` or `ollama`; only a configured provider exposes `kb_answer` |
+| `kb.answer.model` / `endpoint` / `timeout-seconds` | empty / `http://127.0.0.1:11434` / `30` | Local provider settings; no cloud default |
+| `kb.concurrency.max-in-flight` / `queue-capacity` | `8` / `32` | Bounded POST `/mcp`; over capacity returns HTTP 429 |
 
 ## Sources and ingestion
 

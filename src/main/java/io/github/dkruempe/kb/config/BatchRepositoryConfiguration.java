@@ -41,7 +41,7 @@ class BatchRepositoryConfiguration {
         // H2 implements the Batch 6 incrementers as sequences, Derby as tables.
         // Check both object types; only a truly legacy database has neither.
         if (!hasIncrementer(dataSource, "BATCH_JOB_INSTANCE_SEQ")
-                && hasIncrementer(dataSource, "JOB_SEQ")) {
+                && hasIncrementer(dataSource, "BATCH_JOB_SEQ")) {
             factory.setJobInstanceIncrementerName("JOB_SEQ");
             factory.setJobExecutionIncrementerName("JOB_EXECUTION_SEQ");
             factory.setStepExecutionIncrementerName("STEP_EXECUTION_SEQ");

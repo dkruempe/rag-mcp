@@ -4,9 +4,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+
+import io.github.dkruempe.kb.ops.BackupStatus;
 
 
 /**
@@ -45,7 +48,60 @@ public final class ConfigDiagnostics {
         inspectAdmin(properties, findings);
         inspectHome(properties, findings);
         inspectDatabase(properties, findings);
+        inspectBackups(properties, findings);
         return List.copyOf(findings);
+    }
+
+    /**
+     * Backup age is a first-class operational signal: a corpus without a recent
+     * verified full bundle is one disk failure away from losing the raw PDFs.
+     * Only bundles with a manifest count; legacy directories without one are
+     * reported as unusable instead of being mistaken for a backup.
+     */
+    private static void inspectBackups(KbProperties properties, List<Finding> findings) {
+        String home = properties.getHome();
+        if (home == null || home.isBlank()) {
+            return;
+        }
+        BackupStatus.Status status = BackupStatus.inspect(home, properties.getBackupRoot(),
+                java.time.Clock.systemUTC());
+        if (!status.available()) {
+            Path root = status.root();
+            if (!Files.isDirectory(root)) {
+                findings.add(new Finding(Severity.WARN, "backup-missing",
+                        "No backup directory at " + root + ".",
+                        "Run scripts/kb-backup.sh (or --kb.mode=backup) and keep the bundle "
+                                + "outside the data directory."));
+            } else {
+                findings.add(new Finding(Severity.WARN, "backup-missing",
+                        "No usable backup bundle under " + root
+                                + (status.unreadable() > 0
+                                        ? " (" + status.unreadable() + " unreadable)." : "."),
+                        "Create and verify a full backup; a legacy directory without "
+                                + "manifest.json cannot be restored."));
+            }
+            return;
+        }
+        if (status.createdAt() == null || status.ageDays() == null) {
+            findings.add(new Finding(Severity.INFO, "backup-undated",
+                    status.bundles() + " manifest bundle(s) under " + status.root()
+                            + " but none carries a readable createdAt.",
+                    "Re-create the bundle with the current version."));
+            return;
+        }
+        long ageDays = status.ageDays();
+        if (ageDays > BackupStatus.STALE_AFTER_DAYS) {
+            findings.add(new Finding(Severity.WARN, "backup-stale",
+                    "Latest manifest backup is " + ageDays + " days old ("
+                            + status.createdAt() + ").",
+                    "Run scripts/kb-backup.sh and scripts/kb-verify-restore.sh; keep the "
+                            + "bundle outside the data directory."));
+        } else {
+            findings.add(new Finding(Severity.INFO, "backup-current",
+                    "Latest manifest backup is " + ageDays + " day(s) old ("
+                            + status.createdAt() + ").",
+                    null));
+        }
     }
 
     private static void inspectMcp(KbProperties properties, List<Finding> findings) {
