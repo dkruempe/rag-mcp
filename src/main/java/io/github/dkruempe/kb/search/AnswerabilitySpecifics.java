@@ -51,13 +51,13 @@ public final class AnswerabilitySpecifics {
     }
 
     private static final Pattern DOTTED = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])[A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z0-9_-]+)+"
+            "(?<![\\p{L}\\p{N}])[A-Za-z][A-Za-z0-9_-]*+(?:\\.[A-Za-z0-9_-]++)++"
                     + "(?![\\p{L}\\p{N}])");
     private static final Pattern UNDERSCORE = Pattern.compile(
-            "(?<![\\p{L}\\p{N}_])_*[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+"
+            "(?<![\\p{L}\\p{N}_])_*+[A-Za-z0-9]++(?:_[A-Za-z0-9]++)++"
                     + "(?![\\p{L}\\p{N}_])");
     private static final Pattern ASSIGNMENT = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])[A-Za-z][A-Za-z0-9_.-]*=[A-Za-z0-9_.-]+"
+            "(?<![\\p{L}\\p{N}])[A-Za-z][A-Za-z0-9_.-]*+=[A-Za-z0-9_.-]++"
                     + "(?![\\p{L}\\p{N}])");
     private static final Pattern CODE = Pattern.compile(
             "(?<![\\p{L}\\p{N}])[A-Za-z]{2,10}-\\d{1,5}(?![\\p{L}\\p{N}])");
@@ -67,7 +67,7 @@ public final class AnswerabilitySpecifics {
             "(?<![\\p{L}\\p{N}])[a-z][a-z0-9]*+[A-Z][A-Za-z0-9]*+"
                     + "(?![\\p{L}\\p{N}])");
     private static final Pattern PROPER = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])[A-Z][A-Za-z0-9]{2,}(?![\\p{L}\\p{N}])");
+            "(?<![\\p{L}\\p{N}])[A-Z][A-Za-z0-9]{2,}+(?![\\p{L}\\p{N}])");
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}_]+");
 
     private static final Set<String> COMMAND_OPENERS = Set.of("exec", "cemt", "ceda", "cedc");

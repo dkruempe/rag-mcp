@@ -52,7 +52,7 @@ test("admin navigation is collapsed on phones and can be opened", async ({ brows
   await page.goto("/admin/jobs", { waitUntil: "load" });
   const toggle = page.getByRole("button", { name: "Show admin menu" });
   await expect(toggle).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Jobs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jobs", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Evaluation Lab" })).toBeHidden();
   await toggle.click();
   await expect(page.getByRole("link", { name: "Evaluation Lab" })).toBeVisible();

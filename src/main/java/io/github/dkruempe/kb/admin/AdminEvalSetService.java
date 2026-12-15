@@ -72,10 +72,7 @@ public class AdminEvalSetService {
             throw new IllegalArgumentException("Eval set is larger than 2 MiB");
         }
         Files.createDirectories(root);
-        Path target = root.resolve(name.strip()).normalize();
-        if (!target.getParent().equals(root)) {
-            throw new IllegalArgumentException("Invalid eval set path");
-        }
+        Path target = resolveSafe(name);
         Path temp = Files.createTempFile(root, ".eval-", ".yaml");
         try {
             Files.writeString(temp, content);
@@ -110,10 +107,7 @@ public class AdminEvalSetService {
             throw new IllegalArgumentException("Eval set content must not be empty");
         }
         Files.createDirectories(root);
-        Path target = root.resolve(name.strip()).normalize();
-        if (!target.getParent().equals(root)) {
-            throw new IllegalArgumentException("Invalid eval set path");
-        }
+        Path target = resolveSafe(name);
         String content;
         if (Files.isRegularFile(target)) {
             EvalQuestionSet existing;
@@ -149,12 +143,23 @@ public class AdminEvalSetService {
         if (name == null || !SAFE_NAME.matcher(name.strip()).matches()) {
             throw new IllegalArgumentException("Invalid eval set name");
         }
-        Path target = root.resolve(name.strip()).normalize();
-        if (!target.getParent().equals(root)) {
-            throw new IllegalArgumentException("Invalid eval set path");
-        }
+        Path target = resolveSafe(name);
         if (!Files.deleteIfExists(target)) {
             throw new IllegalArgumentException("Eval set not found: " + name);
         }
+    }
+
+    private Path resolveSafe(String name) {
+        String clean = name == null ? "" : name.strip();
+        if (!SAFE_NAME.matcher(clean).matches() || clean.contains("..")) {
+            throw new IllegalArgumentException("Invalid eval set name");
+        }
+        Path base = root.toAbsolutePath().normalize();
+        Path target = base.resolve(clean).normalize();
+        if (!target.startsWith(base) || target.equals(base)
+                || !base.equals(target.getParent())) {
+            throw new IllegalArgumentException("Invalid eval set path");
+        }
+        return target;
     }
 }

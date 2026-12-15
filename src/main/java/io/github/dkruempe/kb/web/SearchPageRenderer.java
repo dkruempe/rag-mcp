@@ -140,7 +140,8 @@ public final class SearchPageRenderer {
                 .append(topK).append("\">\n</label>\n")
                 .append("<div class=\"filter-toolbar-actions\">\n")
                 .append("<button class=\"btn btn-sm\" type=\"submit\">Apply filters</button>\n")
-                .append("<a class=\"filter-reset\" href=\"").append(resetHref(query))
+                .append("<a class=\"filter-reset\" href=\"")
+                .append(PageChrome.escape(resetHref(query)))
                 .append("\">Reset filters</a>\n")
                 .append("</div>\n")
                 .append("</div>\n")
@@ -202,7 +203,8 @@ public final class SearchPageRenderer {
         for (String chip : chips) {
             html.append(chip);
         }
-        html.append("<a class=\"filter-chip\" href=\"").append(resetHref(query))
+        html.append("<a class=\"filter-chip\" href=\"")
+                .append(PageChrome.escape(resetHref(query)))
                 .append("\">Clear all <span class=\"filter-chip-remove\" aria-hidden=\"true\">")
                 .append("&times;</span><span class=\"visually-hidden\"> filters</span></a>\n")
                 .append("</div>\n");
@@ -210,7 +212,8 @@ public final class SearchPageRenderer {
     }
 
     private static String chip(String label, String href) {
-        return "<a class=\"filter-chip\" href=\"" + href + "\">" + PageChrome.escape(label)
+        return "<a class=\"filter-chip\" href=\"" + PageChrome.escape(href) + "\">"
+                + PageChrome.escape(label)
                 + " <span class=\"filter-chip-remove\" aria-hidden=\"true\">&times;</span></a>\n";
     }
 
@@ -220,19 +223,19 @@ public final class SearchPageRenderer {
         String separator = "?";
         if (query != null && !query.isBlank()) {
             href.append(separator).append("q=").append(encode(query));
-            separator = "&amp;";
+            separator = "&";
         }
         if (product != null && !product.isBlank()) {
             href.append(separator).append("product=").append(encode(product));
-            separator = "&amp;";
+            separator = "&";
         }
         if (lang != null && !lang.isBlank()) {
             href.append(separator).append("lang=").append(encode(lang));
-            separator = "&amp;";
+            separator = "&";
         }
         if (licenseTag != null && !licenseTag.isBlank()) {
             href.append(separator).append("license_tag=").append(encode(licenseTag));
-            separator = "&amp;";
+            separator = "&";
         }
         if (mode != null && !mode.isBlank()) {
             href.append(separator).append("mode=").append(encode(mode));

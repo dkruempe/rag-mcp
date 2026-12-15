@@ -585,9 +585,20 @@ public final class Answerability {
             boolean allCaps = raw.length() >= 2
                     && raw.equals(raw.toUpperCase(Locale.ROOT))
                     && raw.chars().anyMatch(Character::isLetter);
-            boolean camel = raw.matches(".*[a-z][A-Z].*");
+            boolean camel = hasLowerThenUpper(raw);
             boolean coded = raw.chars().anyMatch(c -> Character.isDigit(c) || c == '_' || c == '.');
             if (allCaps || camel || coded) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True at the first lowercase letter directly followed by an uppercase one. */
+    private static boolean hasLowerThenUpper(String value) {
+        for (int i = 1; i < value.length(); i++) {
+            if (Character.isLowerCase(value.charAt(i - 1))
+                    && Character.isUpperCase(value.charAt(i))) {
                 return true;
             }
         }

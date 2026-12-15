@@ -55,16 +55,6 @@ public final class TableIntent {
             "^(?:how (?:do|does|can|is)|why|what does|what is the difference)\\b",
             Pattern.CASE_INSENSITIVE);
 
-    /** All-caps word with at least five letters: INTERCOM, READCFG, VARBINARY. */
-    private static final Pattern ALL_CAPS = Pattern.compile("\\b[A-Z]{5,}\\b");
-
-    /** Underscore or letter+digit code shapes: SQLF_KTN_CPUSPEED, SC31. */
-    private static final Pattern CODE_SHAPE = Pattern.compile(
-            "\\b[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\\b"
-                    + "|\\b[A-Z]{2,}[0-9][A-Za-z0-9-]*\\b");
-
-    private static final Pattern QUOTED = Pattern.compile("\"[^\"]{2,}\"|'[^']{2,}'");
-
     private TableIntent() {
     }
 
@@ -103,20 +93,12 @@ public final class TableIntent {
                 }
             }
         }
-        boolean identifier = !IdentifierExtractor.extractQuery(query == null ? "" : query).isEmpty();
+        String raw = query == null ? "" : query;
+        boolean identifier = !IdentifierExtractor.extractQuery(raw).isEmpty();
         List<String> tokens = new ArrayList<>();
-        Matcher caps = ALL_CAPS.matcher(query == null ? "" : query);
-        while (caps.find()) {
-            tokens.add(caps.group());
-        }
-        Matcher codes = CODE_SHAPE.matcher(query == null ? "" : query);
-        while (codes.find()) {
-            tokens.add(codes.group());
-        }
-        Matcher quoted = QUOTED.matcher(query == null ? "" : query);
-        while (quoted.find()) {
-            tokens.add(quoted.group());
-        }
+        collectAllCaps(raw, tokens);
+        collectCodeShapes(raw, tokens);
+        collectQuoted(raw, tokens);
         String stripped = query == null ? "" : query.strip();
         boolean lookupShape = LOOKUP_SHAPE.matcher(stripped).find()
                 && !NOT_LOOKUP_SHAPE.matcher(stripped).find();
@@ -170,6 +152,126 @@ public final class TableIntent {
                 lookup(signal, stats, maxDocFreqRatio),
                 stats != null && stats.available() && !signal.candidateTokens().isEmpty(),
                 signal.explicitTable());
+    }
+
+    /** All-caps word with at least five letters: INTERCOM, READCFG, VARBINARY. */
+    private static void collectAllCaps(String query, List<String> tokens) {
+        int start = -1;
+        for (int i = 0; i <= query.length(); i++) {
+            boolean caps = i < query.length()
+                    && query.charAt(i) >= 'A' && query.charAt(i) <= 'Z';
+            if (caps) {
+                if (start < 0) {
+                    start = i;
+                }
+            } else {
+                if (start >= 0 && i - start >= 5
+                        && (start == 0 || !isWordChar(query.charAt(start - 1)))
+                        && (i == query.length() || !isWordChar(query.charAt(i)))) {
+                    tokens.add(query.substring(start, i));
+                }
+                start = -1;
+            }
+        }
+    }
+
+    /** Underscore or letter+digit code shapes: SQLF_KTN_CPUSPEED, SC31. */
+    private static void collectCodeShapes(String query, List<String> tokens) {
+        int i = 0;
+        while (i < query.length()) {
+            if (!isWordChar(query.charAt(i))) {
+                i++;
+                continue;
+            }
+            int start = i;
+            while (i < query.length() && isWordChar(query.charAt(i))) {
+                i++;
+            }
+            String word = query.substring(start, i);
+            if (isUnderscoreCode(word)) {
+                tokens.add(word);
+            }
+        }
+        i = 0;
+        while (i < query.length()) {
+            if (!isCodeTailChar(query.charAt(i))) {
+                i++;
+                continue;
+            }
+            int start = i;
+            while (i < query.length() && isCodeTailChar(query.charAt(i))) {
+                i++;
+            }
+            int end = i;
+            while (end > start && query.charAt(end - 1) == '-') {
+                end--;
+            }
+            String candidate = query.substring(start, end);
+            if (!candidate.isEmpty() && isUpperCode(candidate)
+                    && (start == 0 || !isWordChar(query.charAt(start - 1)))) {
+                tokens.add(candidate);
+            }
+        }
+    }
+
+    private static boolean isUnderscoreCode(String word) {
+        int first = word.indexOf('_');
+        if (first <= 0 || first >= word.length() - 1) {
+            return false;
+        }
+        boolean letter = false;
+        for (int i = 0; i < word.length(); i++) {
+            char c = word.charAt(i);
+            if (c != '_' && !(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z')
+                    && !(c >= '0' && c <= '9')) {
+                return false;
+            }
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+                letter = true;
+            }
+        }
+        return letter;
+    }
+
+    private static boolean isUpperCode(String value) {
+        int i = 0;
+        while (i < value.length() && value.charAt(i) >= 'A' && value.charAt(i) <= 'Z') {
+            i++;
+        }
+        if (i < 2 || i >= value.length() || value.charAt(i) < '0' || value.charAt(i) > '9') {
+            return false;
+        }
+        for (int j = i + 1; j < value.length(); j++) {
+            char c = value.charAt(j);
+            if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z')
+                    && !(c >= '0' && c <= '9') && c != '-') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void collectQuoted(String query, List<String> tokens) {
+        for (int i = 0; i < query.length(); i++) {
+            char quote = query.charAt(i);
+            if (quote != '"' && quote != '\'') {
+                continue;
+            }
+            int end = query.indexOf(quote, i + 1);
+            if (end >= i + 3) {
+                tokens.add(query.substring(i, end + 1));
+                i = end;
+            }
+        }
+    }
+
+    private static boolean isWordChar(char c) {
+        return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+                || (c >= '0' && c <= '9');
+    }
+
+    private static boolean isCodeTailChar(char c) {
+        return isWordChar(c) || c == '-';
     }
 
     private static List<String> words(String value) {

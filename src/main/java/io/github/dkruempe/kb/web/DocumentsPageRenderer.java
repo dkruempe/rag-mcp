@@ -193,7 +193,8 @@ public final class DocumentsPageRenderer {
     }
 
     private static String chip(String label, String href) {
-        return "<a class=\"filter-chip\" href=\"" + href + "\">" + PageChrome.escape(label)
+        return "<a class=\"filter-chip\" href=\"" + PageChrome.escape(href) + "\">"
+                + PageChrome.escape(label)
                 + " <span class=\"filter-chip-remove\" aria-hidden=\"true\">&times;</span></a>\n";
     }
 
@@ -210,7 +211,8 @@ public final class DocumentsPageRenderer {
         html.append("<div class=\"empty-state\"><p>Page ").append(page)
                 .append(" is past the end of the result set.</p><p class=\"empty-actions\">")
                 .append("<a class=\"btn btn-primary\" href=\"")
-                .append(href(1, product, lang, source)).append("\">Back to the first page</a>")
+                .append(PageChrome.escape(href(1, product, lang, source)))
+                .append("\">Back to the first page</a>")
                 .append("</p></div>\n");
     }
 
@@ -253,7 +255,8 @@ public final class DocumentsPageRenderer {
         html.append("<nav class=\"pagination\" aria-label=\"Document pages\">\n");
         if (page > 1) {
             html.append("<a class=\"btn btn-sm\" href=\"")
-                    .append(href(page - 1, product, lang, source)).append("\">&larr; Previous</a>");
+                    .append(PageChrome.escape(href(page - 1, product, lang, source)))
+                    .append("\">&larr; Previous</a>");
         } else {
             html.append("<span class=\"btn btn-sm is-disabled\" aria-disabled=\"true\">")
                     .append("&larr; Previous</span>");
@@ -262,7 +265,8 @@ public final class DocumentsPageRenderer {
                 .append(totalPages).append("</span>");
         if (page < totalPages) {
             html.append("<a class=\"btn btn-sm\" href=\"")
-                    .append(href(page + 1, product, lang, source)).append("\">Next &rarr;</a>");
+                    .append(PageChrome.escape(href(page + 1, product, lang, source)))
+                    .append("\">Next &rarr;</a>");
         } else {
             html.append("<span class=\"btn btn-sm is-disabled\" aria-disabled=\"true\">")
                     .append("Next &rarr;</span>");
@@ -284,15 +288,15 @@ public final class DocumentsPageRenderer {
         String separator = "?";
         if (product != null && !product.isBlank()) {
             href.append(separator).append("product=").append(encode(product));
-            separator = "&amp;";
+            separator = "&";
         }
         if (lang != null && !lang.isBlank()) {
             href.append(separator).append("lang=").append(encode(lang));
-            separator = "&amp;";
+            separator = "&";
         }
         if (source != null && !source.isBlank()) {
             href.append(separator).append("source=").append(encode(source));
-            separator = "&amp;";
+            separator = "&";
         }
         if (page > 1) {
             href.append(separator).append("page=").append(page);
