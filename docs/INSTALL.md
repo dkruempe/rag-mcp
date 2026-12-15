@@ -6,7 +6,7 @@ supersedes: []
 
 # Installation
 
-`kb`/`rag-mcp` runs as a single JVM on one Linux or macOS host. The installer keeps
+`kb`/`rag-mcp` runs as a single JVM on one Linux, macOS or Windows host. The installer keeps
 program files, configuration, data and logs separate, verifies every download against a
 published SHA-256 and never overwrites an existing knowledge base.
 
@@ -16,35 +16,57 @@ published SHA-256 and never overwrites an existing knowledge base.
 |---|---|---|
 | Linux x86_64 / arm64 | supported | `install.sh`, systemd user unit |
 | macOS x86_64 / arm64 | supported | `install.sh`, LaunchAgent |
+| Windows 10/11 x64 | supported | `install.ps1`, background process or logon task |
+| Windows arm64 | best effort, untested | `install.ps1` (the jar is portable) |
 | Homebrew (macOS/Linuxbrew) | supported from v0.2.0 | `Formula/rag-mcp.rb` published with each release |
-| Windows | not supported natively | use Docker or WSL2; the jar itself is portable |
 
-The jar is architecture-independent; the checks exist to fail early on an untested
-platform instead of leaving a half-working installation.
+Windows CI runs on the current `windows-latest` image (x64) under Windows PowerShell
+5.1 and PowerShell 7. The jar is architecture-independent; the checks exist to fail early
+on an untested platform instead of leaving a half-working installation.
 
 ## Requirements
 
 - **Java 21** (JRE is enough) on `PATH` or in `JAVA_HOME`.
-- `curl` or `wget`, `tar`, and a SHA-256 tool (`sha256sum`, `shasum` or `openssl`).
+- Linux/macOS: `curl` or `wget`, `tar`, and a SHA-256 tool (`sha256sum`, `shasum` or
+  `openssl`).
+- Windows: PowerShell 5.1 or newer (inbox), `Invoke-WebRequest`, `Expand-Archive`,
+  `Get-FileHash` and `icacls` (all inbox).
 - About 1 GB free disk for the program and an empty demo home; real manuals need more.
-- No root for a per-user installation. Root is only required for `--system`.
+- No root/admin for a per-user installation. Root is only required for `--system`.
 
 If Java is missing or too old, the installer prints the command for the detected package
 manager. With `--install-java` it runs that command (using `sudo` when needed).
 
 ## One-line install (recommended)
 
+Linux and macOS:
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.sh | bash
 ```
 
-The script resolves the newest **stable GitHub release that contains the installer
-assets** (never the development branch), downloads `kb-<version>.tar.gz`, verifies its
-checksum and installs it under your home directory. v0.1.0 only published a jar and is
-skipped automatically. It then initialises a demo home, generates an MCP bearer token and starts the
-service.
+Windows (PowerShell 5.1 or 7):
 
-Default layout:
+```powershell
+irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 | iex
+```
+
+From `cmd.exe`:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 | iex"
+```
+
+The Windows installer needs no extra tools: `Invoke-WebRequest`, `Get-FileHash` and
+`Expand-Archive` ship with Windows 10/11 (`curl.exe` and 7-Zip are not required).
+
+The script resolves the newest **stable GitHub release that contains the installer
+assets** (never the development branch), downloads `kb-<version>.tar.gz` (or
+`kb-<version>.zip` on Windows), verifies its checksum and installs it under your home
+directory. v0.1.0 only published a jar and is skipped automatically. It then initialises
+a demo home, generates an MCP bearer token and starts the service.
+
+Default layout (Linux/macOS):
 
 | Purpose | Path |
 |---|---|
@@ -53,6 +75,16 @@ Default layout:
 | Data (`KB_HOME`: Derby/H2, Lucene, raw originals, backups) | `~/.local/share/rag-mcp/data` |
 | Logs | `~/.local/state/rag-mcp/logs` |
 | Launcher | `~/.local/bin/rag-mcp` |
+
+Default layout (Windows, see [Windows](#windows)):
+
+| Purpose | Path |
+|---|---|
+| Program (versioned, `current.txt`) | `%LOCALAPPDATA%\rag-mcp` |
+| Configuration (`application.yml`, `install.env`, token) | `%APPDATA%\rag-mcp` |
+| Data (`KB_HOME`) | `%LOCALAPPDATA%\rag-mcp\data` |
+| Logs | `%LOCALAPPDATA%\rag-mcp\logs` |
+| Launcher (`rag-mcp.cmd`) | `%LOCALAPPDATA%\rag-mcp\bin` |
 
 All directories are created with owner-only permissions; the token and `install.env`
 are `0600` (system install: `application.yml` and `install.env` are `0640 root:rag-mcp`,
@@ -68,12 +100,18 @@ curl -fsSL https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/insta
   | bash -s -- --version 0.2.0
 ```
 
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1))) -Version 0.2.0
+```
+
 The release assets are:
 
 | Asset | Purpose |
 |---|---|
-| `kb-<version>.tar.gz` | `kb.jar`, `bin/rag-mcp`, `LICENSE`, `NOTICE`, `share/install.sh` |
+| `kb-<version>.tar.gz` | `kb.jar`, `bin/rag-mcp`, `bin/rag-mcp.ps1`, `bin/rag-mcp.cmd`, `share/install.sh`, `share/install.ps1`, `LICENSE`, `NOTICE` |
 | `kb-<version>.tar.gz.sha256` | checksum verified by the installer |
+| `kb-<version>.zip` | the same payload for the Windows installer |
+| `kb-<version>.zip.sha256` | checksum verified by the Windows installer |
 | `kb.jar`, `kb.jar.sha256` | plain jar for custom deployments |
 | `rag-mcp.rb` | Homebrew formula for this release |
 
@@ -131,6 +169,60 @@ rag-mcp stop         # launchctl bootout
 
 macOS ships no `sha256sum`; the installer uses `shasum -a 256` automatically. Java 21 can
 be installed with `brew install --cask temurin@21` (or `--install-java`).
+
+## Windows
+
+Windows uses the same release content as Linux/macOS, unpacked from
+`kb-<version>.zip`. The program lives in versioned directories and `current.txt`
+points at the active one (Windows symlinks need developer mode or admin rights, so a
+plain pointer file replaces the `current` symlink).
+
+```powershell
+irm https://raw.githubusercontent.com/dkruempe/rag-mcp/main/install/install.ps1 | iex
+rag-mcp status
+rag-mcp doctor
+```
+
+The installer writes a launcher (`rag-mcp.cmd` plus `rag-mcp.ps1`) into
+`%LOCALAPPDATA%\rag-mcp\bin`, adds that directory to the **user** `PATH` (idempotent;
+`-NoPath` skips it, `uninstall` removes the entry), generates the MCP token, initialises
+the demo home and starts the service. Options mirror the Bash installer: `-Version`, `-Prefix`, `-Config`,
+`-Data`, `-Logs`, `-Bin`, `-Host`, `-Port`, `-Service`, `-NoStart`, `-InstallJava`,
+`-NoPath`, `-DryRun`. The environment variables `RAG_MCP_VERSION`,
+`RAG_MCP_BASE_URL`, `RAG_MCP_REPO`, `RAG_MCP_SHA256`, `JAVA_HOME` and `JAVA_OPTS` work
+the same way.
+
+```powershell
+rag-mcp update --version 0.3.0   # full pre-update backup, doctor check, rollback
+rag-mcp ingest                   # stop serve, ingest, restart
+rag-mcp backup D:\backup\kb-2026-12-08
+rag-mcp uninstall                # keeps data and configuration
+rag-mcp uninstall --purge --yes  # deletes data/config/logs (asks for DELETE without --yes)
+```
+
+By default the service is a **background process without a console window** and a pid
+file under `<data>\run` — the Windows equivalent of the Bash fallback when
+systemd/launchd is missing. `-Service` additionally registers a per-user **Task Scheduler**
+logon task (`LeastPrivilege`, action `rag-mcp.ps1 __serve`); `start`, `stop`, `status`
+and `uninstall` manage it. The task is never created implicitly.
+
+Permissions: configuration, data and log directories are created with inheritance
+disabled and an ACL for the current user and `SYSTEM` only (the Windows counterpart of
+`0700`); `application.yml`, `install.env`, `mcp.env` and the token are owner-only.
+
+**Stopping is a hard termination.** Windows has no SIGTERM for a background process, so
+`rag-mcp stop` terminates the recorded JVM (`taskkill /T /F`) after waiting for it. The
+JVM shutdown hooks do not run. Derby recovers from the transaction log and Lucene commits
+atomically, but do not stop `serve` or the container while an ingest, `rebuild-index` or
+`eval` run is active. After a forced stop during an indexing or embedding run, execute
+`rag-mcp ingest` (or the jar with `--kb.mode=rebuild-index`) and then `rag-mcp doctor`.
+
+Windows limits: arm64 is untested (best effort), there is no MSI/MSIX package and no
+`sc.exe` service, and paths are subject to the classic 260-character limit — keep
+`-Prefix`/`-Data` short. Execution policy may block `.ps1` files; `rag-mcp.cmd`, the
+`irm | iex` one-liner and `-ExecutionPolicy Bypass` in the shim cover the default
+configurations. If a machine policy overrides that, run
+`Get-Content install.ps1 -Raw | powershell -NoProfile -` instead.
 
 ## Homebrew
 
@@ -201,5 +293,6 @@ rag-mcp version
 ```
 
 Common failures and their fixes are in [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The
-installer is tested on Linux and macOS in CI, including repeated installs, wrong
-checksums, updates, backups and uninstall with and without data removal.
+installer is tested on Linux and macOS (including system-wide installation) and on
+Windows (PowerShell 5.1 and 7) in CI, including repeated installs, wrong checksums,
+updates, backups and uninstall with and without data removal.
