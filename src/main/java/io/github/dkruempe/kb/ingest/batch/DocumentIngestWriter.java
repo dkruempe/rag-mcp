@@ -123,6 +123,10 @@ public class DocumentIngestWriter implements ItemWriter<IngestOutcome>, StepExec
                 rev,
                 now);
 
+        if (changed.pageInfo() != null) {
+            documents.updatePageInfo(docId, changed.pageInfo().pageCount(),
+                    changed.pageInfo().outline());
+        }
         chunks.deleteByDocId(docId);
         sections.deleteByDocId(docId);
         if (assets != null) {

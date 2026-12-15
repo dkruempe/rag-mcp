@@ -27,8 +27,8 @@ import org.springframework.web.util.HtmlUtils;
  *       {@code /assets/app.css} and deferred {@code /assets/app.js}.</li>
  *   <li>{@link #header(String)} renders the brand, primary navigation, theme
  *       toggle and mobile navigation button. Pass the active key:
- *       {@code "dashboard"}, {@code "status"}, {@code "search"}, or
- *       {@code ""}/{@code null} for none.</li>
+ *       {@code "dashboard"}, {@code "status"}, {@code "search"},
+ *       {@code "documents"}, or {@code ""}/{@code null} for none.</li>
  *   <li>{@link #footer()} renders the small read-only footer and closes no tags.</li>
  *   <li>{@link #escape(String)} escapes every dynamic value. {@link #badge(String)}
  *       and {@link #metricCard(String, String, String)} escape their own
@@ -43,8 +43,9 @@ public final class PageChrome {
 
     private static final List<NavItem> NAV_ITEMS = List.of(
             new NavItem("dashboard", "Dashboard", "/dashboard"),
-            new NavItem("status", "Status", "/status"),
-            new NavItem("search", "Search", "/search"));
+            new NavItem("search", "Search", "/search"),
+            new NavItem("documents", "Documents", "/documents"),
+            new NavItem("status", "Status", "/status"));
 
     private PageChrome() {
     }
@@ -154,8 +155,9 @@ public final class PageChrome {
                 <p class="footer-brand"><span class="brand-mark brand-mark-sm" aria-hidden="true">kb</span><span>kb &middot; local knowledge base</span></p>
                 <nav class="footer-nav" aria-label="Footer">
                 <a href="/dashboard">Dashboard</a>
-                <a href="/status">Status</a>
                 <a href="/search">Search</a>
+                <a href="/documents">Documents</a>
+                <a href="/status">Status</a>
                 <a href="/actuator/health">Health</a>
                 </nav>
                 <p class="footer-note">Read-only, server-rendered view. Refresh the page to re-check runtime state.</p>
@@ -173,6 +175,87 @@ public final class PageChrome {
      */
     public static String escape(String value) {
         return HtmlUtils.htmlEscape(value == null ? "" : value);
+    }
+
+    /**
+     * Renders a compact breadcrumb trail. The last entry is plain text; earlier
+     * entries link to their {@code href}. A {@code null} href renders a plain
+     * label. No {@code aria-current} is emitted so pages that intentionally have
+     * no active primary navigation (the document reader) stay consistent.
+     *
+     * @param items ordered trail; empty input renders an empty string
+     * @return trusted HTML for a {@code <nav class="breadcrumbs">}
+     */
+    public static String breadcrumbs(List<Breadcrumb> items) {
+        if (items == null || items.isEmpty()) {
+            return "";
+        }
+        StringBuilder html = new StringBuilder(256);
+        html.append("<nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\">\n");
+        for (int i = 0; i < items.size(); i++) {
+            Breadcrumb item = items.get(i);
+            if (i > 0) {
+                html.append("<span class=\"breadcrumb-sep\" aria-hidden=\"true\">/</span>");
+            }
+            if (item.href() != null && !item.href().isBlank()) {
+                html.append("<a href=\"").append(escape(item.href())).append("\">")
+                        .append(escape(item.label())).append("</a>");
+            } else {
+                html.append("<span class=\"breadcrumb-current\">")
+                        .append(escape(item.label())).append("</span>");
+            }
+        }
+        html.append("</nav>\n");
+        return html.toString();
+    }
+
+    /**
+     * Renders an inline notice. Both title and message are escaped and the tone
+     * selects the existing callout styles; ambiguous tones fall back to info.
+     *
+     * @param tone    {@code success}, {@code warning}, {@code danger} or
+     *                {@code info} (default)
+     * @param title   optional short heading; omitted when blank
+     * @param message message body
+     * @param live    true for {@code role="status"}, false for a static note
+     * @return trusted HTML for the notice, or an empty string when blank
+     */
+    public static String notice(String tone, String title, String message, boolean live) {
+        if (message == null || message.isBlank()) {
+            return "";
+        }
+        String css = switch (tone == null ? "" : tone.strip().toLowerCase(Locale.ROOT)) {
+            case "success" -> "callout-success";
+            case "warning" -> "callout-warning";
+            case "danger", "error" -> "callout-danger";
+            default -> "callout-info";
+        };
+        StringBuilder html = new StringBuilder(384);
+        html.append("<section class=\"callout ").append(css).append("\" role=\"")
+                .append(live ? "status" : "note").append("\">\n")
+                .append("<span class=\"callout-icon\" aria-hidden=\"true\">")
+                .append(switch (css) {
+                    case "callout-success" -> "&#10003;";
+                    case "callout-warning" -> "!";
+                    case "callout-danger" -> "&times;";
+                    default -> "i";
+                })
+                .append("</span>\n<div class=\"callout-body\">\n");
+        if (title != null && !title.isBlank()) {
+            html.append("<h2>").append(escape(title)).append("</h2>\n");
+        }
+        html.append("<p>").append(escape(message)).append("</p>\n</div>\n</section>\n");
+        return html.toString();
+    }
+
+    /**
+     * A breadcrumb entry. {@code href == null} renders the current, non-linked
+     * position.
+     */
+    public record Breadcrumb(String label, String href) {
+        public Breadcrumb(String label) {
+            this(label, null);
+        }
     }
 
     /**

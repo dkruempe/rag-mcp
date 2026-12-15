@@ -1,0 +1,51 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "playwright": {
+        "type": "local",
+        "command": [
+          "bash",
+          "scripts/playwright-mcp.sh",
+          "--headless",
+          "--isolated",
+          "--console-level",
+          "error"
+        ],
+        "cwd": ".",
+        "timeout": {
+          "startup": 120000
+        }
+      },
+      "playwright-headed": {
+        "type": "local",
+        "command": [
+          "bash",
+          "scripts/playwright-mcp.sh",
+          "--isolated",
+          "--console-level",
+          "error"
+        ],
+        "cwd": ".",
+        "disabled": true,
+        "timeout": {
+          "startup": 120000
+        }
+      },
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "oauth": false
+      },
+      "kb.local": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:KB_MCP_TOKEN}"
+        },
+        "disabled": true
+      }
+    }
+  }
+}

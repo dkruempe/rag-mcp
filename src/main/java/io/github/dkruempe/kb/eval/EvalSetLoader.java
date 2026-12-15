@@ -2,6 +2,8 @@ package io.github.dkruempe.kb.eval;
 
 import tools.jackson.core.JacksonException;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,6 +45,16 @@ public class EvalSetLoader {
             throw new EvalException("Cannot read evaluation file " + file + ": " + e.getMessage(), e);
         }
         return withGeneratedIds(raw);
+    }
+
+    /** Loads a classpath resource or any other stream; used by the admin coverage view. */
+    public EvalQuestionSet load(InputStream input, String label) {
+        try (input) {
+            return withGeneratedIds(mapper.readValue(input, EvalQuestionSet.class));
+        } catch (IOException | JacksonException e) {
+            throw new EvalException("Cannot read evaluation file " + label + ": "
+                    + e.getMessage(), e);
+        }
     }
 
     private static EvalQuestionSet withGeneratedIds(EvalQuestionSet raw) {

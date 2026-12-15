@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -78,12 +78,13 @@ After that:
 `raw/`, `logs/`, `backup/`, `models/`, three demo HTML pages and a commented
 `application.yml`.
 
-An existing database is brought to **schema 8** automatically and idempotently at startup:
+An existing database is brought to **schema 10** automatically and idempotently at startup:
 additive, idempotent steps add missing tables and columns — `admin_job`, `skipped_item`,
 the answerability columns in `query_log`,
 `chunk.source_line_start`/`source_line_end`/`presentation`, `document_asset` including
-`description` for diagram text and `metric_snapshot`; missing page ranges are backfilled from
-`section`. `schema_version` then records 8. Chunk hashes
+`description` for diagram text, `metric_snapshot`, `ranking_profile` for per-product
+ranking overrides and the optimizer history tables; missing page ranges are backfilled from `section`. `schema_version`
+then records 9. Chunk hashes
 and embeddings stay unchanged; for the display in the Lucene index run
 `--kb.mode=rebuild-index` afterwards. Source lines, presentation, assets and diagram text
 are created while parsing and need `--kb.full-rescan=true` once for existing documents.
@@ -330,10 +331,9 @@ java -jar target/kb.jar
   - `?full=1`: full view without site header/footer; `?full=0` leads back
 - Original PDF: `/document/108/pdf` (full PDF for printing, zoom or download)
 
-All pages use a shared responsive shell with local `/assets/app.css` and
-`/assets/app.js`, light/dark theme, sticky header and mobile navigation. The website is
-read-only, HTML-escaped, without external fonts/CDN and without POST; the JavaScript is only
-progressive enhancement (theme, mobile navigation, copy buttons).
+All pages are React routes served from the same Spring Boot process. They share a responsive
+shell, light/dark theme, sticky header and mobile navigation. Public pages are read-only;
+admin mutations use the session/CSRF-protected JSON API. No external fonts or CDN are used.
 
 The shell is prepared as an iOS web app: `apple-mobile-web-app-*` meta tags,
 `/assets/manifest.webmanifest`, a 180×180 Apple touch icon and PNG/SVG favicons.
@@ -409,10 +409,25 @@ is not enough. Old rows stay `NULL`, and the UI renders them via the shared
 ```jsonc
 {
   "mcp": {
-    "kb": { "type": "remote", "url": "http://127.0.0.1:8080/mcp" }
+    "servers": {
+      "kb": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:KB_MCP_TOKEN}"
+        }
+      }
+    }
   }
 }
 ```
+
+When `kb.mcp.token` is set, `KB_MCP_TOKEN` must be set in the environment OpenCode starts
+from and match it; on loopback with no token, the empty bearer is accepted. The
+project-level `.opencode/opencode.json` in this repository declares the same server as
+`kb.local` with `"disabled": true`; set `KB_MCP_TOKEN` and remove `disabled` to connect.
+Use either that entry or the `kb` entry above, not both.
 
 **Claude Desktop** (stdio fallback):
 
@@ -432,8 +447,9 @@ is not enough. Old rows stay `NULL`, and the UI renders them via the shared
 }
 ```
 
-`--kb.mode=connect` prints both snippets with resolved host/port/token; it writes no
-client configuration. In stdio mode stdout remains JSON-RPC only.
+`--kb.mode=connect` prints both snippets with resolved host/port/token; its OpenCode output
+uses the V2 `mcp.servers` layout, matching the block above. It writes no client
+configuration. In stdio mode stdout remains JSON-RPC only.
 
 ## MCP-Tools
 
@@ -447,6 +463,9 @@ client configuration. In stdio mode stdout remains JSON-RPC only.
 | `kb_health` | READY/DEGRADED/DOWN with reasons and next step, incl. embedding consistency |
 | `kb_ingest` | admin ingestion in `serve` mode, only with `kb.admin.enabled=true` and `kb.admin.ingest-enabled=true` |
 | `kb_ingest_status` | admin, read-only: status/timings/counters of an ingestion run |
+| `kb_eval_sets` | admin, read-only: eval files plus per-product tune/validate coverage |
+| `kb_eval_questions` | admin, read-only: questions, targets and coverage of one eval set |
+| `kb_eval_question_add` | admin write: append one validated question to a home eval set |
 
 Every hit contains a citation `[doc_id:Lx-Ly]`, the chunk ID (`id`) and for PDFs
 `pages` (`from`/`to` or `null`). Lookup queries with an active table branch additionally
@@ -505,6 +524,9 @@ Details: [SEARCH.md](SEARCH.md), [PLAN.md §8](../PLAN.md#8-mcp-server).
 | `batch` | `--kb.mode=batch --kb.source=<name>` | one ingestion run, digest at the end |
 | `rebuild-index` | `--kb.mode=rebuild-index` | rebuild Lucene from Derby, atomic swap |
 | `backup` | `--kb.mode=backup --kb.backup-dir=/backup/kb` | full backup (database + raw originals + manifest); daemon stopped |
+| `retention` | `--kb.mode=retention` | dry-run plan for expired `query_log` rows and unreferenced raw blobs; apply only with `KB_RETENTION_APPLY=true` |
+| `duplicate-report` | `--kb.mode=duplicate-report` | read-only duplicate/boilerplate report with a keep/drop/disable/investigate review plan |
+| `answer-eval` | `--kb.mode=answer-eval` | 50-answer review package; refuses without a reachable local provider |
 | `verify-backup` | `--kb.mode=verify-backup --kb.restore-from=<dir|zip>` | checksum/schema verification, no lock |
 | `restore` | `--kb.mode=restore --kb.restore-from=<dir|zip>` | restore database + raw after a pre-restore copy; daemon stopped |
 | `export` | `--kb.mode=export [--kb.export-file=<zip>]` | portable ZIP bundle for the admin import |
@@ -555,45 +577,16 @@ a reason.
 
 ## Retention and garbage collection
 
-> **Status 2026-11-08:** The `--kb.retention.*` flags are in this build
-> **not implemented**. `doctor` currently reports no raw GC/query-log
-> retention, and the following commands are the target picture, not current
-> behaviour. Only `metric_snapshot` has a retention. See
-> [SEARCH.md](SEARCH.md#online-metrics).
+`--kb.mode=retention` is implemented and dry-run by default (`kb.retention.apply=false`).
+It reports a complete breakdown for `query_log` rows (`checked`, `deletable`, `not_due`)
+and for `raw/` files (`checked`, `deletable`, `not_due`, `protected_files`,
+`referenced_paths`, `referenced_missing`, `skipped`), plus the inspected backup root and
+all guards. A destructive run needs a usable manifest backup under `kb.backup-root` /
+`${KB_HOME}/backup`, stays below the fraction guard, and is blocked by an active job.
+See [OPERATIONS.md](OPERATIONS.md#retention-and-garbage-collection).
 
-`--kb.mode=doctor` additionally reports how much space `$KB_HOME/raw` occupies and how old the
-oldest `query_log` rows are. Both deletion paths are **dry run** by default;
-`doctor` thus stays read-only as long as no flag is explicitly set to `false`.
-
-| Flag | Default | Meaning |
-|---|---|---|
-| `--kb.retention.raw-dry-run` | `true` | `false` really deletes unreferenced raw blobs |
-| `--kb.retention.raw-grace-hours` | `24` | younger blobs are never deletion candidates; `0` disables the grace period |
-| `--kb.retention.query-log-dry-run` | `true` | `false` really deletes old `query_log` rows |
-| `--kb.retention.query-log-days` | `180` | retention window; `0` disables query-log retention |
-
-The raw GC compares `document.raw_path` of **all** statuses (including `DELETED`/`DISABLED`) and
-`document_asset.blob_path` with the files under `raw/`. It deletes only regular files,
-follows no symlinks and refuses deletion when the document table is empty. The
-report names `scanned`, `referenced`, `orphaned`, `grace_skipped`, `deleted` (files
-and bytes each) as well as missing references.
-
-```bash
-# report only, delete nothing (default)
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor
-
-# apply the raw GC, keep reporting the query log only
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
-  --kb.retention.raw-dry-run=false
-
-# apply both, keep 90 days of query history
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
-  --kb.retention.raw-dry-run=false --kb.retention.query-log-dry-run=false \
-  --kb.retention.query-log-days=90
-```
-
-The query-log retention deletes whole rows and writes no replacement history. `kb_stats`
-and the online percentiles then describe only the retained window.
+`$KB_HOME/raw` contains content-addressed originals; backups protect them and retention
+only removes unreferenced blobs older than the configured age plus grace period.
 
 ## Configuration
 
@@ -609,6 +602,8 @@ The most important values:
 | `kb.mcp.allow-unauthenticated` | `false` | explicit opt-out from the non-loopback startup guard |
 | `kb.admin.enabled` | `false` | enables `/admin` and the admin jobs; the MCP ingest tools need `kb.admin.ingest-enabled` as well |
 | `kb.admin.ingest-enabled` | `false` | `KB_ADMIN_INGEST_ENABLED`; exposes `kb_ingest`/`kb_ingest_status` over MCP, effective only together with `kb.admin.enabled` |
+| `kb.admin.eval-enabled` | `false` | `KB_ADMIN_EVAL_ENABLED`; exposes the read-only `kb_eval_sets`/`kb_eval_questions`, effective only together with `kb.admin.enabled` |
+| `kb.admin.eval-write-enabled` | `false` | `KB_ADMIN_EVAL_WRITE_ENABLED`; exposes `kb_eval_question_add`, additionally needs a non-empty `KB_MCP_TOKEN` |
 | `kb.admin.user` | `admin` | admin login |
 | `kb.admin.password` / `password-hash` | empty | password or BCrypt hash; required when admin is enabled |
 | `KB_SESSION_TIMEOUT` | `60m` | admin session timeout |
@@ -693,6 +688,96 @@ kb:
   behält die Defaults (AND, 1.0, 2 Chunks).
 - Die eingebauten Profile `maven` und `docker` in `application.yml` sind die gemessene
   Referenz; weitere Produkte bleiben vorerst im Code.
+
+### Ranking pro Produkt in der Admin-Oberfläche
+
+`Admin → Ranking` zeigt für jedes Produkt die effektiven Werte und die Herkunft
+(`GLOBAL`, `YAML`, `DB`). Ein gespeichertes Profil ist ein **sparse Override**: nur die
+gesetzten Felder überschreiben YAML/global, fehlende Felder erben weiter. Die Änderung
+wirkt beim nächsten Suchrequest ohne Neustart; ein `Reset` löscht die DB-Zeile.
+
+Editierbar sind unter anderem:
+
+- `bm25Operator` (AND/OR), RRF-BM25-/Vektor-Gewicht, Chunk-Cap;
+- Table-Branch (an/aus/Gewicht), Table-Boost und dessen Query-Terme;
+- Heading-Token-/Vektor-Rerank, MMR-Lambda, Cross-Encoder (an/Top-N), Passage-Rerank;
+- Doc-Authority, Navigation-/Appendix-Penalty;
+- Anker und Canonical Rules.
+
+`tableBoost > 0` und ein aktiver Table-Branch werden zusammen abgelehnt (sie würden
+stacken). Profil-JSON mit unbekannten Feldern wird ebenfalls abgelehnt. Die Profilzeilen
+liegen in Derby (`ranking_profile`, Schema 11) und werden mit dem Backup gesichert.
+Die globale Konfiguration auf `Admin → Settings` bleibt read-only.
+
+### Which products can be optimized
+
+The optimizer evaluates one product per run against the selected eval set. Eligibility uses
+the same tune/validate split as the run:
+
+- Default: at least **10 questions per split** (`quality.minQuestionsPerSplit`, default 10).
+- `quality.allowSmallSets=true` lowers the floor by two, to **8–9 per split** for the
+  default policy (the floor is `max(1, minQuestionsPerSplit - 2)`).
+- A split below `quality.exploratoryBelow` (default 20) is marked `EXPLORATORY`, including
+  8–9 with `allowSmallSets=true`. The recommendation is still manual; nothing is applied
+  automatically.
+- `quality.minScoreGain` (default 0.005) is the minimum improvement over the baseline
+  full-tune score. If no feasible candidate clears it, the run completes without a
+  recommendation.
+- Apply accepts only a feasible `VALIDATE` finalist; the `BASELINE`, `SCREEN` and `FULL`
+  rows are not applicable via the API.
+- Table knobs (`tableBranchEnabled`, `tableBranchWeight`, `tableBoost`,
+  `tableBoostQueryTerms`) are not screened when the baseline eval has no table targets
+  (`table.targetTotal == 0` in both the tune and validate reports); table gold with zero
+  baseline hits keeps the knobs screened.
+- `GET /api/admin/optimizer/coverage?evalFile=&policy=` returns one row per product with
+  `tune`, `validate`, `eligible`, `exploratory` and a `reason`. The UI shows this as a
+  Coverage table and disables Start for a `BLOCKED` product.
+- `POST /api/admin/ranking/optimize` re-checks eligibility and rejects an ineligible
+  product synchronously with the tune/validate counts; no run and no job is created.
+
+When a product has no negative probes or no positive rows, the answerability gate is shown
+as an advisory in the candidate note (`not measured (0 probes)` /
+`not measured (0 positive rows)`); a missing or unreadable probe file still fails the run.
+
+### Eval sets for agents and the optimizer
+
+Twelve additive coverage sets close the optimizer gaps for the products that had no eligible split:
+
+`questions-{clean-code,db2-zos,docker,gradle,hlasm,home-assistant,junit,kubernetes,maven,postgresql,spring-batch,typescript}-coverage.yaml`
+
+Each has 20 questions (exactly 10 tune / 10 validate) and is present in both
+`src/main/resources/eval/` and `src/test/resources/eval/`. Every product now has at least
+one optimizer-eligible set (`>=10` tune and `>=10` validate): the twelve new sets cover the
+products that had none, while `cics`, `cobol`, `db2-luw`, `spring-boot` and `zos` continue
+to be covered by the older benchmark sets (`db2` is an alias for the two db2 products).
+Under the default `quality.exploratoryBelow=20` they are
+`EXPLORATORY` but eligible.
+Existing benchmark sets and their published metrics are unchanged. The single-document
+products (`clean-code`, `db2-zos`) are coverage-only/degenerate: they make the product
+optimizable, not a quality benchmark.
+
+Agents reach these sets through three opt-in MCP tools:
+
+- `kb_eval_sets` (read) lists files and per-product coverage.
+- `kb_eval_questions` (read) returns one set's questions and targets.
+- `kb_eval_question_add` (write) appends one validated question to `KB_HOME/eval`.
+
+Enable reads with `KB_ADMIN_ENABLED=true` and `KB_ADMIN_EVAL_ENABLED=true`; the write tool
+additionally needs `KB_ADMIN_EVAL_WRITE_ENABLED=true` and a non-empty `KB_MCP_TOKEN`.
+Bundled classpath sets are read-only; a home file with the same name shadows dev/bundled
+for reads, and writes always go to the home set. `dev` means `src/test/resources/eval`
+relative to the process working directory; a packaged jar/install only sees Home and
+bundled sets. There is no delete or repair tool.
+
+Checks:
+
+```bash
+mvn -B -ntp -Dtest=EvalSetCoverageTest test
+mvn -B -ntp -Dtest=EvalQuestionResolvabilityAuditTest -Dkb.audit.eval=true test
+```
+
+The audit is opt-in, reads the live `./data` Derby store and must run with `serve`
+stopped so the Derby file lock is released (AUTO_SERVER uses its own port).
 
 Full reference: [PLAN.md §9](../PLAN.md#9-konfiguration), [SEARCH.md](SEARCH.md).
 

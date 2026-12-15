@@ -114,12 +114,23 @@ final class LuceneQueryFactory {
     private final KbProperties properties;
     private final KbProperties.Search config;
     private final boolean identifierBoost;
+    private final io.github.dkruempe.kb.search.EffectiveProductProfile effectiveProfile;
 
     LuceneQueryFactory(Analyzer analyzer, KbProperties properties) {
+        this(analyzer, properties, null);
+    }
+
+    LuceneQueryFactory(Analyzer analyzer, KbProperties properties,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effectiveProfile) {
         this.analyzer = analyzer;
         this.properties = properties;
         this.config = properties.getSearch();
         this.identifierBoost = config.isIdentifierBoost();
+        this.effectiveProfile = effectiveProfile;
+    }
+
+    io.github.dkruempe.kb.search.EffectiveProductProfile effectiveProfile() {
+        return effectiveProfile;
     }
 
     Query build(SearchRequest request, QueryParser.Operator operator) throws IOException {
@@ -686,7 +697,9 @@ final class LuceneQueryFactory {
      */
     private void applyConfiguredAnchors(BooleanQuery.Builder query, SearchRequest request)
             throws IOException {
-        KbProperties.ProductProfile profile = ProductProfiles.find(properties, request.product());
+        KbProperties.ProductProfile profile = effectiveProfile == null
+                ? ProductProfiles.find(properties, request.product())
+                : effectiveProfile.profile();
         if (profile == null || profile.getAnchors().isEmpty()) {
             return;
         }

@@ -1,0 +1,69 @@
+id,category,baseline_rank,a_rank,status,matched_title,top1_title,expected
+db2-lock-table,en-natural,0,0,MISS,,PostgreSQL: Documentation: 19: LOCK,title ~ /.*SQL Reference.*/
+db2-sqlcode-911-luw,identifier,4,4,RANK_LOSS,IBM Db2 V11.5: Performance Tuning,Db2 12 for z/OS: Codes (Last updated: 2026-03-31),db2_perf_tune_115.pdf
+db2-merge,en-natural,0,0,MISS,,PostgreSQL: Documentation: 19: MERGE,title ~ /.*SQL Reference.*/
+cics-channels-link-xctl,identifier,3,3,RANK_LOSS,CICS TS for z/OS: Developing CICS Applications,CICS TS for z/OS: Developing CICS Applications,application-programming_pdf.pdf
+cics-getmain-shared,identifier,2,2,RANK_LOSS,CICS TS for z/OS: Developing CICS Applications,CICS TS for z/OS: Developing CICS Applications,application-programming_pdf.pdf
+cics-link-commarea-migrate,identifier,2,2,RANK_LOSS,CICS TS for z/OS: Developing CICS Applications,CICS TS for z/OS: Developing CICS Applications,application-programming_pdf.pdf
+cics-abend-handling,en-natural,8,8,RANK_LOSS,CICS TS for z/OS: Developing CICS Applications,CICS TS for z/OS: Developing CICS Applications,application-programming_pdf.pdf
+cics-async-start-retrieve,en-natural,0,8,RANK_LOSS,CICS TS for z/OS: Intercommunication Guide,PostgreSQL: Documentation: 19: START TRANSACTION,intercommunication_pdf.pdf
+cics-define-file,en-natural,0,0,MISS,,CICS TS for z/OS: Configuring CICS,resource-reference_pdf.pdf
+cics-ceda-install,en-natural,3,3,RANK_LOSS,CICS TS for z/OS: Resource Reference,CICS TS for z/OS: Resource Reference,resource-reference_pdf.pdf
+cics-db2-attachment-tuning,en-natural,3,3,RANK_LOSS,CICS TS for z/OS: Performance Guide,Introduction to CICS Transaction Server and the Ecosystem,performance_pdf.pdf
+cics-file-security-check,en-natural,6,6,RANK_LOSS,CICS TS for z/OS: RACF Security Guide,Architect's Guide to IBM CICS on System z,security-guide_pdf.pdf
+cics-de-data-conversion,de-paraphrase,5,5,RANK_LOSS,CICS TS for z/OS: Intercommunication Guide,CICS TS for z/OS: Developing CICS Applications,intercommunication_pdf.pdf
+cics-de-tdqueue,de-paraphrase,7,7,RANK_LOSS,CICS TS for z/OS: Resource Reference,CICS TS for z/OS: Configuring CICS,resource-reference_pdf.pdf
+cics-de-racf,de-paraphrase,0,0,MISS,,CICS TS for z/OS: RACF Security Guide,security-guide_pdf.pdf
+cobol-ident-initialize,identifier,2,2,RANK_LOSS,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,title ~ /.*(Language Reference|Programming Guide).*/
+cobol-ident-evaluate,identifier,0,0,MISS,,Choose,cobol_language_reference.pdf
+cobol-ident-sort,identifier,0,0,MISS,,Sort a list: sort,cobol_language_reference.pdf
+cobol-ident-call,identifier,3,2,RANK_LOSS,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference,PostgreSQL: Documentation: 19: 17.3. Building and Installation with Autoconf and Make,cobol_language_reference.pdf
+cobol-nat-elementary-moves,en-natural,4,4,RANK_LOSS,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,title ~ /.*(Language Reference|Programming Guide).*/
+cobol-nat-nested-if,en-natural,0,0,MISS,,Test if in sequence: in,title ~ /.*(Language Reference|Programming Guide).*/
+cobol-nat-binary-search,en-natural,0,0,MISS,,PostgreSQL: Documentation: 19: 63.3. Index Scanning,title ~ /.*(Language Reference|Programming Guide).*/
+cobol-nat-picture-editing,en-natural,4,4,RANK_LOSS,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,cobol_language_reference.pdf
+cobol-nat-figurative-constants,en-natural,2,2,RANK_LOSS,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,cobol_language_reference.pdf
+cobol-nat-declaratives,en-natural,0,0,MISS,,clean-code,title ~ /.*(Language Reference|Programming Guide).*/
+cobol-nat-inline-perform,en-natural,0,0,MISS,,clean-code,cobol_programming_guide.pdf
+cobol-nat-changing-case,en-natural,8,8,RANK_LOSS,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,title ~ /.*(Language Reference|Programming Guide).*/
+cobol-nat-relational-comparison,en-natural,3,3,RANK_LOSS,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Language Reference,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,cobol_language_reference.pdf
+cobol-nat-vsam-close,en-natural,0,0,MISS,,Blind is closed,cobol_programming_guide.pdf
+cobol-nat-vsam-add-record,en-natural,0,0,MISS,,Enterprise COBOL for z/OS: Enterprise COBOL for z/OS 6.4 Programming Guide,cobol_programming_guide.pdf
+cobol-nat-nested-programs,en-natural,0,0,MISS,,z/OS: z/OS MVS Assembler Services Guide,cobol_programming_guide.pdf
+cobol-de-redefines,de-paraphrase,0,0,MISS,,CICS TS for z/OS: Developing CICS Applications,cobol_language_reference.pdf
+cobol-de-move,de-paraphrase,0,0,MISS,,Project Team,cobol_language_reference.pdf
+cobol-de-share-data,de-paraphrase,0,0,MISS,,CICS TS for z/OS: Developing CICS Applications,cobol_programming_guide.pdf
+db2-sql-truncate,en-natural,0,0,MISS,,PostgreSQL: Documentation: 19: DROP TABLE,db2_sql_reference_115.pdf
+db2-sql-create-index,en-natural,0,0,MISS,,PostgreSQL: Documentation: 19: CREATE INDEX,db2_sql_reference_115.pdf
+db2-sql-savepoint,en-natural,0,0,MISS,,Do I need to know how to code to use Home Assistant?,db2_sql_reference_115.pdf
+db2-sql-explain,en-natural,0,0,MISS,,IBM Db2 V11.5: Performance Tuning,db2_sql_reference_115.pdf
+db2-sql-create-sequence,en-natural,0,0,MISS,,PostgreSQL: Documentation: 19: CREATE SEQUENCE,db2_sql_reference_115.pdf
+db2-sql-json-value,en-natural,3,3,RANK_LOSS,IBM Db2 V11.5: SQL Reference,PostgreSQL: Documentation: 19: 9.17. JSON Functions and Operators,db2_sql_reference_115.pdf
+db2-sql-listagg,de-paraphrase,0,0,MISS,,nina,db2_sql_reference_115.pdf
+db2-sql-rename,en-natural,5,0,MISS,,PostgreSQL: Documentation: 19: ALTER INDEX,db2_sql_reference_115.pdf
+db2-cfg-locktimeout,identifier,5,5,RANK_LOSS,IBM Db2 V11.5: Configuration Parameters,IBM Db2 V11.5: Built-In Routines and Views,db2_config_param_115.pdf
+db2-cmd-restore,en-natural,0,0,MISS,,IBM Db2 V11.5: Data Recovery and High Availability,db2_commands_115.pdf
+db2-cmd-reorg-table,en-natural,0,0,MISS,,IBM Db2 V11.5: Performance Tuning,db2_commands_115.pdf
+db2-cmd-runstats,identifier,2,2,RANK_LOSS,IBM Db2 V11.5: Command Reference,IBM Db2 V11.5: Performance Tuning,db2_commands_115.pdf
+db2-cmd-load,de-paraphrase,0,4,RANK_LOSS,IBM Db2 V11.5: Command Reference,IBM Db2 V11.5: Data Recovery and High Availability,db2_commands_115.pdf
+db2-ha-hadr,en-natural,0,0,MISS,,IBM Db2 V11.5: Data Recovery and High Availability,db2_data_recov_ha_115.pdf
+db2-ha-history-status,en-natural,3,3,RANK_LOSS,IBM Db2 V11.5: Data Recovery and High Availability,IBM Db2 V11.5: Data Recovery and High Availability,db2_data_recov_ha_115.pdf
+db2-sec-lbac-policies,identifier,0,0,MISS,,IBM Db2 11.5: Database Security Guide,db2_sec_guide_115.pdf
+db2-sec-trusted-context,en-natural,1,2,RANK_LOSS,IBM Db2 11.5: Database Security Guide,Db2 12 for z/OS: Codes (Last updated: 2026-03-31),db2_sec_guide_115.pdf
+db2-plsql-exception,de-paraphrase,2,2,RANK_LOSS,IBM Db2 V11.5: SQL Procedural Languages (PL/SQL) Support,IBM Db2 V11.5: SQL Procedural Languages (PL/SQL) Support,db2_sql_procedural_lang_115.pdf
+db2-plsql-cursor,en-natural,0,0,MISS,,IBM Db2 V11.5: SQL Procedural Languages (PL/SQL) Support,db2_sql_procedural_lang_115.pdf
+zos-jcl-disp,identifier,0,0,MISS,,Introduction to the New Mainframe: z/OS Basics,zos_basics.pdf
+zos-lpa,identifier,4,3,RANK_LOSS,Introduction to the New Mainframe: z/OS Basics,CICS TS for z/OS: Performance Guide,title ~ /.*(ABCs of z/OS System Programming Volume 1|z/OS Basics).*/
+zos-uss-access-acl,identifier,2,2,RANK_LOSS,ABCs of z/OS System Programming Volume 9,ABCs of z/OS System Programming Volume 9,zos_abcs_vol9.pdf
+zos-vsam,en-natural,3,9,RANK_LOSS,Introduction to the New Mainframe: z/OS Basics,Introduction to CICS Transaction Server and the Ecosystem,zos_basics.pdf
+zos-vtoc,en-natural,2,2,RANK_LOSS,Introduction to the New Mainframe: z/OS Basics,Introduction to the New Mainframe: z/OS Basics,zos_basics.pdf
+zos-load-library,en-natural,0,0,MISS,,z/OS: z/OS MVS Assembler Services Guide,zos_basics.pdf
+zos-object-deck,en-natural,4,10,RANK_LOSS,Introduction to the New Mainframe: z/OS Basics,Migrating Builds From Apache Ant,zos_basics.pdf
+zos-cf-encryption,en-natural,5,7,RANK_LOSS,ABCs of z/OS System Programming Volume 1,CICS TS for z/OS: Configuring CICS,zos_abcs_vol1.pdf
+zos-dataset-encryption,en-natural,3,3,RANK_LOSS,ABCs of z/OS System Programming Volume 1,ABCs of z/OS System Programming Volume 1,zos_abcs_vol1.pdf
+zos-data-spaces,en-natural,6,6,RANK_LOSS,ABCs of z/OS System Programming Volume 1,Introduction to the New Mainframe: z/OS Basics,zos_abcs_vol1.pdf
+zos-binder-message-exit,en-natural,0,0,MISS,,Introduction to the New Mainframe: z/OS Basics,zos_program_management_advanced.pdf
+zos-binder-exit-registers,en-natural,2,2,RANK_LOSS,z/OS: z/OS MVS Program Management: Advanced Facilities,CICS TS for z/OS: Developing CICS Applications,zos_program_management_advanced.pdf
+zos-dataset-naming-de,de-paraphrase,0,0,MISS,,Introduction to the New Mainframe: z/OS Basics,zos_basics.pdf
+zos-dat-de,de-paraphrase,6,6,RANK_LOSS,ABCs of z/OS System Programming Volume 1,Print IM All-Link database,zos_abcs_vol1.pdf
+zos-zfs-mount-de,de-paraphrase,2,2,RANK_LOSS,ABCs of z/OS System Programming Volume 9,ABCs of z/OS System Programming Volume 9,zos_abcs_vol9.pdf

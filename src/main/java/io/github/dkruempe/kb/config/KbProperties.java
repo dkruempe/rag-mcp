@@ -20,8 +20,10 @@ public class KbProperties {
     private String source;
     private boolean fullRescan;
     private String backupDir;
+    private String backupRoot;
     private String exportFile;
     private Db db = new Db();
+    private Retention retention = new Retention();
     private Index index = new Index();
     private Search search = new Search();
     private Ingest ingest = new Ingest();
@@ -36,6 +38,8 @@ public class KbProperties {
     private Progress progress = new Progress();
     private Doctor doctor = new Doctor();
     private Health health = new Health();
+    private Answer answer = new Answer();
+    private Concurrency concurrency = new Concurrency();
     private List<SourceDefinition> sources = new ArrayList<>();
     /**
      * Optional per-product search profile. Built-in products work without an
@@ -100,6 +104,14 @@ public class KbProperties {
         this.backupDir = backupDir;
     }
 
+    public String getBackupRoot() {
+        return backupRoot;
+    }
+
+    public void setBackupRoot(String backupRoot) {
+        this.backupRoot = backupRoot;
+    }
+
     public String getExportFile() {
         return exportFile;
     }
@@ -114,6 +126,78 @@ public class KbProperties {
 
     public void setDb(Db db) {
         this.db = db;
+    }
+
+    public Retention getRetention() {
+        return retention;
+    }
+
+    public void setRetention(Retention retention) {
+        this.retention = retention == null ? new Retention() : retention;
+    }
+
+    /**
+     * Safe retention policy for query log rows and unreferenced raw blobs.
+     * {@code apply=false} is the default: every run is a dry run unless an
+     * operator explicitly opts in. The grace period is added to both ages, and
+     * the fraction guard blocks a run that would delete more than
+     * {@code max-delete-fraction} of a table/file set.
+     */
+    public static class Retention {
+        private boolean apply;
+        private int queryLogDays = 90;
+        private int rawDays = 180;
+        private int graceDays = 7;
+        private double maxDeleteFraction = 0.5;
+        private boolean requireBackup = true;
+
+        public boolean isApply() {
+            return apply;
+        }
+
+        public void setApply(boolean apply) {
+            this.apply = apply;
+        }
+
+        public int getQueryLogDays() {
+            return queryLogDays;
+        }
+
+        public void setQueryLogDays(int queryLogDays) {
+            this.queryLogDays = Math.max(0, queryLogDays);
+        }
+
+        public int getRawDays() {
+            return rawDays;
+        }
+
+        public void setRawDays(int rawDays) {
+            this.rawDays = Math.max(0, rawDays);
+        }
+
+        public int getGraceDays() {
+            return graceDays;
+        }
+
+        public void setGraceDays(int graceDays) {
+            this.graceDays = Math.max(0, graceDays);
+        }
+
+        public double getMaxDeleteFraction() {
+            return maxDeleteFraction;
+        }
+
+        public void setMaxDeleteFraction(double maxDeleteFraction) {
+            this.maxDeleteFraction = Math.min(1.0, Math.max(0.0, maxDeleteFraction));
+        }
+
+        public boolean isRequireBackup() {
+            return requireBackup;
+        }
+
+        public void setRequireBackup(boolean requireBackup) {
+            this.requireBackup = requireBackup;
+        }
     }
 
     public Index getIndex() {
@@ -222,6 +306,14 @@ public class KbProperties {
 
     public Health getHealth() {
         return health;
+    }
+
+    public Answer getAnswer() {
+        return answer;
+    }
+
+    public Concurrency getConcurrency() {
+        return concurrency;
     }
 
     public void setHealth(Health health) {
@@ -434,7 +526,25 @@ public class KbProperties {
          * branch is damped instead of trusted equally.
          */
         private double rrfVectorWeightUnscoped = 0.4;
+        /**
+         * Hybrid, unscoped only: when one product clearly dominates the fused
+         * candidate head, multiply that product's scores by this weight. The
+         * prior never filters; it only reorders the existing candidates. Zero
+         * (default) disables it until a corpus measurement justifies it.
+         */
+        private double unscopedProductPriorWeight = 0.0;
+        /** Minimum number of dominant-product candidates in the head. */
+        private int unscopedProductPriorMinHits = 5;
+        /** Dominant count must be at least this multiple of the runner-up. */
+        private double unscopedProductPriorMargin = 2.0;
         private double headingVectorBoost = 14.0;
+        /**
+         * Hybrid, unscoped only: apply the IBM heading token/vector rerank to
+         * IBM candidates in the unscoped path. Off by default until the mixed
+         * corpus measurement proves it does not let an IBM batch chapter
+         * outrank a Spring page.
+         */
+        private boolean unscopedHeadingRerank = false;
         /**
          * Hybrid only: multiplies the fused score by a title-derived document
          * authority level ({@code 1 + boost * (level - 0.7)}). Zero (default)
@@ -536,6 +646,58 @@ public class KbProperties {
          */
         private boolean autoScope = true;
         /**
+         * Infer a product from per-product term document frequency when the
+         * query names none. Only a clear statistical majority scopes the
+         * search; weak, ambiguous or conflicting evidence stays unscoped.
+         * Measured on the 240-question holdout: recall@10 0.700→0.758,
+         * MRR@10 0.524→0.603, no product segment lost. Enabled by default.
+         */
+        private boolean productEvidenceEnabled = true;
+        /** Minimum weighted term evidence before a product may be scoped. */
+        private double productEvidenceMinScore = 0.20;
+        /** Best product must beat the runner-up by this factor to be clear. */
+        private double productEvidenceClearMargin = 1.60;
+        /** A runner-up within this factor of the best makes the evidence ambiguous. */
+        private double productEvidenceAmbiguousMargin = 1.25;
+        /** Share of informative query terms the chosen product must contain. */
+        private double productEvidenceMinCoverage = 0.45;
+        /** Pseudo-document prior that damps tiny product corpora. */
+        private double productEvidenceSmoothingDocs = 20.0;
+        /** Terms above this corpus share carry no product signal. */
+        private double productEvidenceMaxDocFreqRatio = 0.30;
+        /**
+         * Experimental: blend title/heading term statistics into the product
+         * evidence with this weight (0 = body statistics only, the default).
+         */
+        private double productEvidenceHeadingWeight = 0.0;
+        /**
+         * Unscoped soft boost for the top evidence products when evidence is
+         * WEAK/AMBIGUOUS. Measured 2026-12-14: weight 0.50 with top-2 improves
+         * IBM unscoped 0.790/0.632 -> 0.802/0.651 and holdout 0.758/0.603 ->
+         * 0.767/0.618; 0 disables it.
+         */
+        private double evidenceSoftBoostWeight = 0.50;
+        private int evidenceSoftBoostTopN = 2;
+        /**
+         * IBM heading-token rerank coefficient. 1.0 is the measured default
+         * ({@code fused * (1 + overlap)}); 0 disables the token boost.
+         */
+        private double headingTokenBoost = 1.0;
+        /**
+         * Experimental: use only the leaf heading segment (closest section)
+         * instead of the whole heading path for the token overlap.
+         */
+        private boolean headingTokenLeafOnly = false;
+        /**
+         * Opt-in multi-query retrieval: run targeted variants (identifier,
+         * product-scoped, stopword-stripped) and fuse them with reciprocal rank
+         * fusion. The original query always runs and its best hit is anchored
+         * in the fused head. Off by default until measured.
+         */
+        private boolean multiQueryEnabled = false;
+        /** Extra variants besides the original; 0 disables the planner. */
+        private int multiQueryMaxVariants = 3;
+        /**
          * Opt-in: when the query contains a content token the index vocabulary
          * does not know and names no technical identifier, try one spelling
          * correction and retry once. Default off until it has been measured.
@@ -612,6 +774,30 @@ public class KbProperties {
             this.rrfVectorWeightUnscoped = rrfVectorWeightUnscoped;
         }
 
+        public double getUnscopedProductPriorWeight() {
+            return unscopedProductPriorWeight;
+        }
+
+        public void setUnscopedProductPriorWeight(double unscopedProductPriorWeight) {
+            this.unscopedProductPriorWeight = unscopedProductPriorWeight;
+        }
+
+        public int getUnscopedProductPriorMinHits() {
+            return unscopedProductPriorMinHits;
+        }
+
+        public void setUnscopedProductPriorMinHits(int unscopedProductPriorMinHits) {
+            this.unscopedProductPriorMinHits = unscopedProductPriorMinHits;
+        }
+
+        public double getUnscopedProductPriorMargin() {
+            return unscopedProductPriorMargin;
+        }
+
+        public void setUnscopedProductPriorMargin(double unscopedProductPriorMargin) {
+            this.unscopedProductPriorMargin = unscopedProductPriorMargin;
+        }
+
         /**
          * Multiplier for the semantic heading-vector rerank of IBM candidates.
          * Zero disables the signal (BM25 + body KNN only). Measured optimum on
@@ -619,6 +805,14 @@ public class KbProperties {
          */
         public double getHeadingVectorBoost() {
             return headingVectorBoost;
+        }
+
+        public boolean isUnscopedHeadingRerank() {
+            return unscopedHeadingRerank;
+        }
+
+        public void setUnscopedHeadingRerank(boolean unscopedHeadingRerank) {
+            this.unscopedHeadingRerank = unscopedHeadingRerank;
         }
 
         public void setHeadingVectorBoost(double headingVectorBoost) {
@@ -924,6 +1118,120 @@ public class KbProperties {
         public void setAutoScope(boolean autoScope) {
             this.autoScope = autoScope;
         }
+
+        public boolean isProductEvidenceEnabled() {
+            return productEvidenceEnabled;
+        }
+
+        public void setProductEvidenceEnabled(boolean productEvidenceEnabled) {
+            this.productEvidenceEnabled = productEvidenceEnabled;
+        }
+
+        public double getProductEvidenceMinScore() {
+            return productEvidenceMinScore;
+        }
+
+        public void setProductEvidenceMinScore(double productEvidenceMinScore) {
+            this.productEvidenceMinScore = productEvidenceMinScore;
+        }
+
+        public double getProductEvidenceClearMargin() {
+            return productEvidenceClearMargin;
+        }
+
+        public void setProductEvidenceClearMargin(double productEvidenceClearMargin) {
+            this.productEvidenceClearMargin = productEvidenceClearMargin;
+        }
+
+        public double getProductEvidenceAmbiguousMargin() {
+            return productEvidenceAmbiguousMargin;
+        }
+
+        public void setProductEvidenceAmbiguousMargin(double value) {
+            this.productEvidenceAmbiguousMargin = value;
+        }
+
+        public double getProductEvidenceMinCoverage() {
+            return productEvidenceMinCoverage;
+        }
+
+        public void setProductEvidenceMinCoverage(double productEvidenceMinCoverage) {
+            this.productEvidenceMinCoverage = productEvidenceMinCoverage;
+        }
+
+        public double getProductEvidenceSmoothingDocs() {
+            return productEvidenceSmoothingDocs;
+        }
+
+        public void setProductEvidenceSmoothingDocs(double productEvidenceSmoothingDocs) {
+            this.productEvidenceSmoothingDocs = productEvidenceSmoothingDocs;
+        }
+
+        public double getProductEvidenceMaxDocFreqRatio() {
+            return productEvidenceMaxDocFreqRatio;
+        }
+
+        public void setProductEvidenceMaxDocFreqRatio(double value) {
+            this.productEvidenceMaxDocFreqRatio = value;
+        }
+
+        public double getProductEvidenceHeadingWeight() {
+            return productEvidenceHeadingWeight;
+        }
+
+        public void setProductEvidenceHeadingWeight(double productEvidenceHeadingWeight) {
+            this.productEvidenceHeadingWeight = productEvidenceHeadingWeight;
+        }
+
+        public double getEvidenceSoftBoostWeight() {
+            return evidenceSoftBoostWeight;
+        }
+
+        public void setEvidenceSoftBoostWeight(double evidenceSoftBoostWeight) {
+            this.evidenceSoftBoostWeight = evidenceSoftBoostWeight;
+        }
+
+        public int getEvidenceSoftBoostTopN() {
+            return evidenceSoftBoostTopN;
+        }
+
+        public void setEvidenceSoftBoostTopN(int evidenceSoftBoostTopN) {
+            this.evidenceSoftBoostTopN = Math.max(1, evidenceSoftBoostTopN);
+        }
+
+        public double getHeadingTokenBoost() {
+            return headingTokenBoost;
+        }
+
+        public void setHeadingTokenBoost(double headingTokenBoost) {
+            this.headingTokenBoost = headingTokenBoost;
+        }
+
+        public boolean isHeadingTokenLeafOnly() {
+            return headingTokenLeafOnly;
+        }
+
+        public void setHeadingTokenLeafOnly(boolean headingTokenLeafOnly) {
+            this.headingTokenLeafOnly = headingTokenLeafOnly;
+        }
+
+        public boolean isMultiQueryEnabled() {
+            return multiQueryEnabled;
+        }
+
+        public void setMultiQueryEnabled(boolean multiQueryEnabled) {
+            this.multiQueryEnabled = multiQueryEnabled;
+        }
+
+        public int getMultiQueryMaxVariants() {
+            return multiQueryMaxVariants;
+        }
+
+        public void setMultiQueryMaxVariants(int multiQueryMaxVariants) {
+            this.multiQueryMaxVariants = Math.max(0, multiQueryMaxVariants);
+        }
+
+
 
         public int getGlossaryRefreshSeconds() {
             return glossaryRefreshSeconds;
@@ -1666,6 +1974,18 @@ public class KbProperties {
          * admin web UI only needs {@link #enabled}.
          */
         private boolean ingestEnabled;
+        /**
+         * Third, narrower switch for the read-only MCP eval tools.
+         * {@code kb_eval_sets} and {@code kb_eval_questions} need both this
+         * flag and {@link #enabled}.
+         */
+        private boolean evalEnabled;
+        /**
+         * Fourth switch for the write MCP eval tool. {@code kb_eval_question_add}
+         * needs {@link #enabled}, {@link #evalEnabled}, this flag and a
+         * non-blank {@code kb.mcp.token}.
+         */
+        private boolean evalWriteEnabled;
         private String user = "admin";
         private String password;
         private String passwordHash;
@@ -1686,6 +2006,22 @@ public class KbProperties {
 
         public void setIngestEnabled(boolean ingestEnabled) {
             this.ingestEnabled = ingestEnabled;
+        }
+
+        public boolean isEvalEnabled() {
+            return evalEnabled;
+        }
+
+        public void setEvalEnabled(boolean evalEnabled) {
+            this.evalEnabled = evalEnabled;
+        }
+
+        public boolean isEvalWriteEnabled() {
+            return evalWriteEnabled;
+        }
+
+        public void setEvalWriteEnabled(boolean evalWriteEnabled) {
+            this.evalWriteEnabled = evalWriteEnabled;
         }
 
         public String getUser() {
@@ -1993,8 +2329,120 @@ public class KbProperties {
      * Read-only text lint shown by {@code --kb.mode=doctor}. It scans the chunk
      * table for parser damage such as column fusion; it never writes.
      */
+    /**
+     * Optional answer synthesis. {@code provider=none} keeps the tool surface
+     * at the deterministic evidence tools; only a configured provider makes
+     * {@code kb_answer} available, and the verifier still has the last word.
+     */
+    public static class Answer {
+        private String provider = "none";
+        private String model = "";
+        private String endpoint = "http://127.0.0.1:11434";
+        private int timeoutSeconds = 30;
+        private int maxTokens = 800;
+        /** Question set for the answer review package ({@code --kb.mode=answer-eval}). */
+        private String reviewFile = "eval/questions-answer-review.yaml";
+        private int reviewLimit = 50;
+        /** Output directory; empty means {@code $KB_HOME/eval/answer-review}. */
+        private String reviewDir = "";
+
+        public String getReviewFile() {
+            return reviewFile;
+        }
+
+        public void setReviewFile(String reviewFile) {
+            this.reviewFile = reviewFile;
+        }
+
+        public int getReviewLimit() {
+            return reviewLimit;
+        }
+
+        public void setReviewLimit(int reviewLimit) {
+            this.reviewLimit = Math.max(1, Math.min(200, reviewLimit));
+        }
+
+        public String getReviewDir() {
+            return reviewDir;
+        }
+
+        public void setReviewDir(String reviewDir) {
+            this.reviewDir = reviewDir;
+        }
+
+        public String getProvider() {
+            return provider;
+        }
+
+        public void setProvider(String provider) {
+            this.provider = provider;
+        }
+
+        public String getModel() {
+            return model;
+        }
+
+        public void setModel(String model) {
+            this.model = model;
+        }
+
+        public String getEndpoint() {
+            return endpoint;
+        }
+
+        public void setEndpoint(String endpoint) {
+            this.endpoint = endpoint;
+        }
+
+        public int getTimeoutSeconds() {
+            return timeoutSeconds;
+        }
+
+        public void setTimeoutSeconds(int timeoutSeconds) {
+            this.timeoutSeconds = Math.max(1, Math.min(300, timeoutSeconds));
+        }
+
+        public int getMaxTokens() {
+            return maxTokens;
+        }
+
+        public void setMaxTokens(int maxTokens) {
+            this.maxTokens = Math.max(64, Math.min(8192, maxTokens));
+        }
+    }
+
+    /**
+     * Hard backpressure for agent fan-out. The permit bounds in-flight plus
+     * queued MCP requests; over capacity is rejected with HTTP 429 instead of
+     * growing an unbounded executor queue.
+     */
+    public static class Concurrency {
+        private int maxInFlight = 8;
+        private int queueCapacity = 32;
+
+        public int getMaxInFlight() {
+            return maxInFlight;
+        }
+
+        public void setMaxInFlight(int maxInFlight) {
+            this.maxInFlight = Math.max(1, Math.min(256, maxInFlight));
+        }
+
+        public int getQueueCapacity() {
+            return queueCapacity;
+        }
+
+        public void setQueueCapacity(int queueCapacity) {
+            this.queueCapacity = Math.max(0, Math.min(4096, queueCapacity));
+        }
+
+        public int permits() {
+            return maxInFlight + queueCapacity;
+        }
+    }
+
     public static class Doctor {
-        private boolean textLintEnabled = true;
+        private boolean textLintEnabled = false;
         private int textLintExamples = 3;
         private int textLintMaxChunks = 50_000;
 
@@ -2134,6 +2582,34 @@ public class KbProperties {
         private Integer maxChunksPerDoc;
         private List<AnchorRule> anchors = new ArrayList<>();
         private List<ProductCanonicalRule> canonicalRules = new ArrayList<>();
+        /** Null inherits {@code kb.search.rrf-vector-weight}. */
+        private Double rrfVectorWeight;
+        /** Null inherits {@code kb.search.table-branch-enabled}. */
+        private Boolean tableBranchEnabled;
+        /** Null inherits {@code kb.search.table-branch-weight}; 0 disables the branch. */
+        private Double tableBranchWeight;
+        /** Null inherits {@code kb.search.table-boost}; only applies to this product. */
+        private Double tableBoost;
+        /** Optional intent gate for the product-specific table boost. */
+        private List<String> tableBoostQueryTerms = new ArrayList<>();
+        /** Null inherits the IBM heading-token rerank (always on today). */
+        private Boolean headingTokenRerank;
+        /** Null inherits {@code kb.search.heading-vector-boost}; 0 disables it. */
+        private Double headingVectorBoost;
+        /** Null inherits {@code kb.search.mmr-lambda}; 1.0 disables diversity. */
+        private Double mmrLambda;
+        /** Null inherits {@code kb.rerank.enabled}. */
+        private Boolean crossEncoderEnabled;
+        /** Null inherits {@code kb.rerank.top-n}. */
+        private Integer crossEncoderTopN;
+        /** Null inherits {@code kb.search.passage-rerank.enabled}. */
+        private Boolean passageRerankEnabled;
+        /** Null inherits {@code kb.search.doc-authority-boost}. */
+        private Double docAuthorityBoost;
+        /** Null inherits {@code kb.search.navigation-penalty}. */
+        private Double navigationPenalty;
+        /** Null inherits {@code kb.search.appendix-penalty}. */
+        private Double appendixPenalty;
 
         public String getLabel() {
             return label;
@@ -2198,6 +2674,173 @@ public class KbProperties {
 
         public void setCanonicalRules(List<ProductCanonicalRule> canonicalRules) {
             this.canonicalRules = canonicalRules == null ? new ArrayList<>() : canonicalRules;
+        }
+
+        public Double getRrfVectorWeight() {
+            return rrfVectorWeight;
+        }
+
+        public void setRrfVectorWeight(Double rrfVectorWeight) {
+            this.rrfVectorWeight = nonNegative("rrf-vector-weight", rrfVectorWeight);
+        }
+
+        public Boolean getTableBranchEnabled() {
+            return tableBranchEnabled;
+        }
+
+        public void setTableBranchEnabled(Boolean tableBranchEnabled) {
+            this.tableBranchEnabled = tableBranchEnabled;
+        }
+
+        public Double getTableBranchWeight() {
+            return tableBranchWeight;
+        }
+
+        public void setTableBranchWeight(Double tableBranchWeight) {
+            this.tableBranchWeight = nonNegative("table-branch-weight", tableBranchWeight);
+        }
+
+        public Double getTableBoost() {
+            return tableBoost;
+        }
+
+        public void setTableBoost(Double tableBoost) {
+            this.tableBoost = nonNegative("table-boost", tableBoost);
+        }
+
+        public List<String> getTableBoostQueryTerms() {
+            return tableBoostQueryTerms;
+        }
+
+        public void setTableBoostQueryTerms(List<String> tableBoostQueryTerms) {
+            this.tableBoostQueryTerms = copyList(tableBoostQueryTerms);
+        }
+
+        public Boolean getHeadingTokenRerank() {
+            return headingTokenRerank;
+        }
+
+        public void setHeadingTokenRerank(Boolean headingTokenRerank) {
+            this.headingTokenRerank = headingTokenRerank;
+        }
+
+        public Double getHeadingVectorBoost() {
+            return headingVectorBoost;
+        }
+
+        public void setHeadingVectorBoost(Double headingVectorBoost) {
+            this.headingVectorBoost = nonNegative("heading-vector-boost", headingVectorBoost);
+        }
+
+        public Double getMmrLambda() {
+            return mmrLambda;
+        }
+
+        public void setMmrLambda(Double mmrLambda) {
+            if (mmrLambda != null && (mmrLambda < 0.0 || mmrLambda > 1.0)) {
+                throw new IllegalArgumentException(
+                        "kb.products.*.mmr-lambda must be between 0 and 1, got: " + mmrLambda);
+            }
+            this.mmrLambda = mmrLambda;
+        }
+
+        public Boolean getCrossEncoderEnabled() {
+            return crossEncoderEnabled;
+        }
+
+        public void setCrossEncoderEnabled(Boolean crossEncoderEnabled) {
+            this.crossEncoderEnabled = crossEncoderEnabled;
+        }
+
+        public Integer getCrossEncoderTopN() {
+            return crossEncoderTopN;
+        }
+
+        public void setCrossEncoderTopN(Integer crossEncoderTopN) {
+            if (crossEncoderTopN != null && (crossEncoderTopN < 1 || crossEncoderTopN > 50)) {
+                throw new IllegalArgumentException(
+                        "kb.products.*.cross-encoder-top-n must be 1..50, got: "
+                                + crossEncoderTopN);
+            }
+            this.crossEncoderTopN = crossEncoderTopN;
+        }
+
+        public Boolean getPassageRerankEnabled() {
+            return passageRerankEnabled;
+        }
+
+        public void setPassageRerankEnabled(Boolean passageRerankEnabled) {
+            this.passageRerankEnabled = passageRerankEnabled;
+        }
+
+        public Double getDocAuthorityBoost() {
+            return docAuthorityBoost;
+        }
+
+        public void setDocAuthorityBoost(Double docAuthorityBoost) {
+            this.docAuthorityBoost = nonNegative("doc-authority-boost", docAuthorityBoost);
+        }
+
+        public Double getNavigationPenalty() {
+            return navigationPenalty;
+        }
+
+        public void setNavigationPenalty(Double navigationPenalty) {
+            this.navigationPenalty = inUnitInterval("navigation-penalty", navigationPenalty);
+        }
+
+        public Double getAppendixPenalty() {
+            return appendixPenalty;
+        }
+
+        public void setAppendixPenalty(Double appendixPenalty) {
+            this.appendixPenalty = inUnitInterval("appendix-penalty", appendixPenalty);
+        }
+
+        /** Deep copy so a resolved profile can be merged without touching YAML state. */
+        public ProductProfile copy() {
+            ProductProfile copy = new ProductProfile();
+            copy.label = label;
+            copy.bm25Operator = bm25Operator;
+            copy.rrfBm25Weight = rrfBm25Weight;
+            copy.maxChunksPerDoc = maxChunksPerDoc;
+            copy.anchors = new ArrayList<>(anchors);
+            copy.canonicalRules = new ArrayList<>(canonicalRules);
+            copy.rrfVectorWeight = rrfVectorWeight;
+            copy.tableBranchEnabled = tableBranchEnabled;
+            copy.tableBranchWeight = tableBranchWeight;
+            copy.tableBoost = tableBoost;
+            copy.tableBoostQueryTerms = new ArrayList<>(tableBoostQueryTerms);
+            copy.headingTokenRerank = headingTokenRerank;
+            copy.headingVectorBoost = headingVectorBoost;
+            copy.mmrLambda = mmrLambda;
+            copy.crossEncoderEnabled = crossEncoderEnabled;
+            copy.crossEncoderTopN = crossEncoderTopN;
+            copy.passageRerankEnabled = passageRerankEnabled;
+            copy.docAuthorityBoost = docAuthorityBoost;
+            copy.navigationPenalty = navigationPenalty;
+            copy.appendixPenalty = appendixPenalty;
+            return copy;
+        }
+
+        private static Double nonNegative(String field, Double value) {
+            if (value != null && value < 0.0) {
+                throw new IllegalArgumentException(
+                        "kb.products.*." + field + " must be >= 0, got: " + value);
+            }
+            return value;
+        }
+
+        private static Double inUnitInterval(String field, Double value) {
+            if (value != null && (value < 0.0 || value > 1.0)) {
+                throw new IllegalArgumentException(
+                        "kb.products.*." + field + " must be between 0 and 1, got: " + value);
+            }
+            return value;
+        }
+
+        private static List<String> copyList(List<String> values) {
+            return values == null ? new ArrayList<>() : new ArrayList<>(values);
         }
     }
 

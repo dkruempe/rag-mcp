@@ -189,7 +189,7 @@ class EvalSetLoaderTest {
         EvalQuestionSet set = loader.load(file);
 
         assertThat(set.version()).isEqualTo(1);
-        assertThat(set.questions()).hasSize(14);
+        assertThat(set.questions()).hasSize(20);
         assertThat(set.questions()).extracting(EvalQuestion::source)
                 .containsOnly("home-assistant-docs");
         assertThat(set.questions()).extracting(EvalQuestion::product)

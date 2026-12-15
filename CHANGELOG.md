@@ -8,9 +8,45 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `mcp-tools.json` at the repository root mirrors all eight MCP tools with all four
+- React 19/TypeScript/Vite application now serves every user-facing route: dashboard,
+  search, documents, document/source/PDF viewers, status, admin login, jobs, sources,
+  documents, backups, import, evaluation lab and settings. The server-rendered pages are
+  no longer the default UI; `kb.ui.enabled=false` remains a compatibility path for legacy
+  controller tests.
+- JSON APIs for the React app: public dashboard/status/search/documents/reader/source/PDF
+  metadata, session/CSRF/logout, and the full admin job/source/document/backup/import/eval
+  surface. Admin mutations use the existing session and CSRF protection.
+- Fixed Spring Batch job creation on a fresh Derby schema: the repository now detects the
+  Batch 6 `BATCH_*_SEQ` tables instead of falling back to the non-existent legacy
+  `JOB_SEQ`, so admin ingestion works out of the box.
+- Playwright Test and Playwright MCP setup, Vitest/Testing Library/axe checks, project
+  frontend skills and `docs/FRONTEND_DEVELOPMENT.md`.
+- Live dashboard progress over server-sent events
+  (`GET /api/dashboard/progress/stream`) with a visibility-aware polling fallback; the
+  dashboard also shows zero-hit and answerability rates, p50/p95 search latency, failed
+  documents, unresolved skips and embedding coverage.
+- Evaluation Lab: structured test-case editor (plus raw YAML), eval-set rename and delete,
+  derived nDCG/error/citation/term rates and PDF extraction metrics in the report view.
+- Ingest wizard steps for source test, chunk preview and ingest start; source lists show
+  the document count per source.
+- `mcp-tools.json` at the repository root mirrors all eleven MCP tools with all four
   hints as explicit booleans. Scanners with a limited Java reader (M8ven) can read it
   without running the SDK builders; `scripts/mcp-contract.sh` fails on drift.
+- Opt-in MCP eval surface: `kb_eval_sets` and `kb_eval_questions` (read-only) plus
+  `kb_eval_question_add` (write), gated by `kb.admin.enabled` + `kb.admin.eval-enabled`
+  (reads) and `kb.admin.eval-write-enabled` + a non-empty `KB_MCP_TOKEN` (write). The
+  default surface stays six tools; admin ingest and eval can raise it to eleven. Twelve
+  additive `questions-*-coverage.yaml` sets (20 questions, 10 tune / 10 validate) make
+  every product optimizer-eligible, including the `db2` alias; existing benchmark sets are
+  unchanged by that commit.
+- The canonical per-product eval sets now reach the optimizer's 10/10 tune/validate split:
+  52 curated questions were appended on 2026-12-13 (`clean-code` 6, `docker` 3, `gradle` 7,
+  `home-assistant` 6, `junit` 8, `kubernetes` 7, `maven` 8, `postgresql` 1,
+  `spring-batch` 1, `typescript` 5). Each was validated against the live corpus (top-10
+  hybrid hit in the declared section, declared terms present, exactly one active target),
+  and `EvalQuestionResolvabilityAuditTest` now covers the extended sets. The per-product
+  Recall@10/MRR@10 rows in `docs/SOURCES.md` were re-measured on 2026-12-13 after the
+  extension.
 - Optional OAuth 2.1 authorization server for MCP directory clients
   (`KB_MCP_OAUTH_ENABLED=true`): discovery metadata, authorization-code flow with PKCE
   `S256`, refresh-token rotation, dynamic client registration and a throttled operator
@@ -27,12 +63,55 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Evaluation Lab: eval questions are grouped by product with active-document counts and a
+  visible gap when a product has no question; the launcher uses a real dropdown and links
+  to the read-only ranking settings. The packaged jar discovers all `eval/*.yaml`
+  resources instead of five hardcoded names.
+- Source configuration replaces the raw JSON textarea with kind-specific fields (globs,
+  crawl depth, pagination, Confluence, git) and keeps the raw JSON as an editable fallback.
+- Search hits link back to the original source: PDF hits open the page viewer at the parsed
+  page, AsciiDoc hits open the source viewer at the parsed line.
 - Confluence page size is clamped to 100 (Cloud limit) and the metadata sweep expands
   only `version`. A pagination run that exceeds the safety bound now fails instead of
   publishing a truncated ID sweep that would delete live documents.
 
 ### Fixed
 
+- Ranking optimizer: eligibility is now a synchronous preflight. A new
+  `GET /api/admin/optimizer/coverage?evalFile=&policy=` returns tune/validate counts per
+  product, `POST /api/admin/ranking/optimize` rejects an ineligible product with HTTP 400
+  instead of queueing a job that fails later, and the UI disables Start from the coverage
+  table. `allowSmallSets` (8–9 per split) and `exploratoryBelow` are honoured, the baseline
+  is checked against the table and answerability gates, strict/v1 answerability uses the
+  validate split, and a FAILED run shows the job's failure message plus actionable
+  rejection reasons instead of "No feasible recommendation". When a product has no negative
+  probes or no positive rows, the answerability gate is reported as
+  `not measured (0 probes)` / `not measured (0 positive rows)` instead of silently passing.
+  A recommendation must now beat the baseline full-tune score by `quality.minScoreGain`
+  (default 0.005); table knobs are skipped when the baseline eval has no table targets;
+  legacy policies without `quality.minScoreGain` keep parsing with the default; and a run
+  that fails before `RUNNING` still records `startedAt`. Table evidence is based on table
+  targets (`table.targetTotal`), not successful hits; `answerability.rule` accepts
+  `strict`, `v1`, `v2`, `mixed` and `calibrated` (non-strict values use the v1 counts for
+  compatibility); the `BASELINE` candidate carries the full-tune score; and a table-only
+  policy with no table targets fails fast with "No screenable knobs ...". `apply` is
+  restricted to a feasible `VALIDATE` finalist, the validate budget selects feasible
+  finalists first, and the run view caches the coverage per run.
+- The admin job JSON now includes `percent` and `running`, so the React job monitor renders
+  real progress and stops polling when a job finishes.
+- The dashboard progress stream and `/api/dashboard/progress` also serialize `percent` and
+  `running`; the last-ingest card no longer shows an indeterminate bar that keeps moving
+  after the run has completed.
+- Evaluation jobs report per-question progress (`processed`/`total`) instead of staying at
+  0 % for the whole run.
+- The Evaluation Lab only offers files with a top-level `questions:` list and defaults to
+  `questions.yaml`; probe sets such as `answerability-negatives.yaml` are no longer started
+  as a normal eval run and failing immediately.
+- A cached statistics snapshot is labelled "Stats N s old" instead of a misleading
+  `STALE` badge next to the current `READY` status.
+- Toast ids use a per-provider counter instead of `crypto.randomUUID`, which is undefined
+  in a non-secure context. On a plain-HTTP LAN deployment the thrown error aborted the
+  action after the request had succeeded, so starting a job looked like nothing happened.
 - Enabling OAuth no longer turns an empty `KB_MCP_TOKEN` endpoint into a pass-through:
   without a static token, MCP calls require a live OAuth access token.
 - Confluence exotic macros (`jira`, `widget`, `include`, user mentions) are dropped

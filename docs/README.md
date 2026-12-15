@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-06
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -47,11 +47,13 @@ README of its folder.
 | [SEARCH.md](SEARCH.md) | Search modes, ranking, filters, citations, evaluation, tuning, current measurements | Users, development |
 | [PDF-QUALITY.md](PDF-QUALITY.md) | PDF extraction, layout split, chunking, discarded variants, measurements | Development |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, tests, project structure, schema migration, H2 tests, new connectors/parsers, debugging | Development |
+| [FRONTEND_DEVELOPMENT.md](FRONTEND_DEVELOPMENT.md) | React/TypeScript/Vite toolchain, `/ui` integration, Playwright MCP, frontend skills, Maven profile | Development |
 | [OPERATIONS.md](OPERATIONS.md) | Rebuild, logs, health, runtime ingestion, retention, schema upgrade | Operations |
 | [DOCKER.md](DOCKER.md) | Build the image, Compose, H2 volume, healthcheck, registry deployment with GitHub Actions, limits | Operations, development |
 | [SYNC.md](SYNC.md) | Dev→prod sync via backup bundle, admin upload, offline swap, rollback | Operations |
 | [LATENCY.md](LATENCY.md) | Latency measurements per corpus and mode | Development |
 | [ANNOTATION-GUIDE.md](ANNOTATION-GUIDE.md) | Label rules for answerability gold | Quality |
+| [ANSWER-SYNTHESIS.md](ANSWER-SYNTHESIS.md) | Optional local answer synthesis, review harness and release gate | Operations, quality |
 
 ## Decisions, plans, archive
 
@@ -101,14 +103,17 @@ translated. That covers `decisions/`, `plans/` and `archive/`.
 - Ingestion: Git, HTML/PDF directories, Confluence Data Center/Server, IBM Docs,
   IBM PDF manuals (`ibm-hlasm` with `product: hlasm`, MVS assembler services as
   `product: zos`/3.2), PUBLIC_WEB (sitemap) and Home Assistant.
-- Persistence: Derby is the default (schema 8); H2 2.5.252 is optional via `KB_DB_URL`,
+- Persistence: Derby is the default (schema 10); H2 2.5.252 is optional via `KB_DB_URL`,
   without automatic Derby→H2 migration.
 - Search: BM25 + HNSW, `multilingual-e5-base` (768 dim), RRF, heading-vector rerank,
   product anchors; cross-encoder active by default only for `spring-batch`; off for IBM.
-- MCP: six read-only tools plus guarded `kb_ingest`/`kb_ingest_status`; runtime ingestion
-  in the `serve` JVM, disabled by default.
+- MCP: six read-only tools plus guarded `kb_ingest`/`kb_ingest_status` and opt-in
+  `kb_eval_sets`/`kb_eval_questions`/`kb_eval_question_add`; runtime ingestion and eval
+  writes are disabled by default.
 - UI: website with dashboard as landing page, status, search and document reader;
   shared responsive shell with local CSS/JS, light/dark theme and mobile navigation.
+  A React/TypeScript application serves all UI routes; the production jar includes it with
+  `mvn -Pfrontend package` and remains one Spring Boot process.
   For text-based originals additionally the source viewer
   (`/document/{id}/source?line=N`, `#L<n>`, `/source/raw`) and images captured at ingest
   via `/document/{id}/asset?path=…`.

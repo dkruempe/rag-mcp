@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -40,10 +40,12 @@ and never pushes.
 `docker compose build` reads the values from `KB_BUILD_SHA`, `KB_BUILD_DIRTY`,
 `KB_BUILD_BRANCH` and `KB_BUILD_TIME`; without them the build stays fail-closed.
 
-The build is two-stage: `maven:3.9-eclipse-temurin-21` builds `target/kb.jar`,
-`eclipse-temurin:21-jre` provides the runtime. Tests do **not** run in the Docker build
-(`-DskipTests`); `mvn test` belongs in CI or before the build. The runtime runs as user
-`kb` (UID/GID `10001`), not as root.
+The build has three stages: `node:24-bookworm-slim` builds the React bundle under
+`frontend/dist`, `maven:3.9-eclipse-temurin-21` copies it into `target/kb.jar` with
+`-Pfrontend -Dfrontend.npm.skip=true`, and `eclipse-temurin:21-jre` provides the runtime.
+The image therefore serves both the server-rendered pages and `/ui` without Node at
+runtime. Tests do **not** run in the Docker build (`-DskipTests`); `mvn test` belongs in CI
+or before the build. The runtime runs as user `kb` (UID/GID `10001`), not as root.
 
 ## Starting a single container
 
@@ -216,7 +218,8 @@ interpolation; that is intentional.
 | `KB_DB_URL` | Derby under `/data/derby/kb` (default); H2 optional |
 | `KB_MCP_TOKEN` | empty = no token check |
 | `restart` | `unless-stopped` |
-| Healthcheck | `curl -fsS /actuator/health`, interval 30 s, start period 120 s |
+| Healthcheck | `curl -fsS /live`, interval 30 s, start period 120 s (liveness only) |
+| Shutdown | graceful, `spring.lifecycle.timeout-per-shutdown-phase=20s`; Docker `stop_grace_period: 30s` |
 
 Override without changing the file:
 
@@ -482,15 +485,19 @@ registry. The usual actions are `actions/checkout@v4`, `actions/setup-java@v4`,
 ## Healthcheck and diagnostics
 
 ```bash
-curl -fsS http://127.0.0.1:8080/actuator/health
+curl -fsS http://127.0.0.1:8080/live
+curl -fsS http://127.0.0.1:8080/ready
 docker inspect --format '{{.State.Health.Status}}' kb
 docker compose logs --tail=100 kb
 docker compose exec kb sh -c 'ls -la /data /data/logs'
 ```
 
-The healthcheck calls `curl -fsS http://127.0.0.1:8080/actuator/health` inside the
-container (interval 30 s, start period 90 s in the image or 120 s via Compose, 5 retries).
-`DEGRADED` means index drift, `DOWN` means Derby/H2 or Lucene unreachable.
+The container healthcheck calls `curl -fsS http://127.0.0.1:8080/live` (interval 30 s,
+start period 90 s in the image or 120 s via Compose, 5 retries). `/live` only proves the
+process answers HTTP, so a slow corpus rebuild cannot make a healthy container
+`unhealthy`. Use `/ready` for store/index consistency (503 only on DOWN) and
+`/actuator/health` for the full diagnostic view. `DEGRADED` means index drift or
+embedding fallback; `DOWN` means Derby/H2 or Lucene unreachable.
 
 | Symptom | Cause | Action |
 |---|---|---|

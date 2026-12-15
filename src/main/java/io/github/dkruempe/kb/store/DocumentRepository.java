@@ -80,9 +80,21 @@ public interface DocumentRepository {
     List<DocumentSummary> findSummaries(String sourceName, List<String> products, String lang,
             DocumentStatus status, int limit, int offset);
 
+    /**
+     * Same listing with an optional title/URI text filter and an explicit sort.
+     * {@code titleQuery} is a case-insensitive substring; {@code sort} is one of
+     * {@code title_asc} (default), {@code title_desc} or {@code chunks_desc}.
+     */
+    List<DocumentSummary> findSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status, String titleQuery, String sort, int limit, int offset);
+
     /** Count matching the filters of {@link #findSummaries} without paging. */
     long countSummaries(String sourceName, List<String> products, String lang,
             DocumentStatus status);
+
+    /** Same count with the optional title/URI text filter. */
+    long countSummaries(String sourceName, List<String> products, String lang,
+            DocumentStatus status, String titleQuery);
 
     List<Long> findPendingIds();
 
@@ -114,6 +126,16 @@ public interface DocumentRepository {
     Map<Long, List<String>> findVersionsBySource();
 
     /**
+     * Distinct non-blank {@code product} values per source of ACTIVE documents,
+     * ordered by product. Lets {@code kb_list_sources} show the product scope of
+     * each source; a mixed-source corpus may contain several products in one
+     * source. The default keeps existing repository implementations source-only.
+     */
+    default Map<Long, List<String>> findProductsBySource() {
+        return Map.of();
+    }
+
+    /**
      * Distinct non-blank {@code product_version} values of the ACTIVE documents
      * of one product, ordered by version. Used to tell a caller which versions a
      * version filter could have matched.
@@ -128,6 +150,51 @@ public interface DocumentRepository {
      * cross-source copy from a divergent page without reading chunk text.
      */
     List<DuplicateTitleGroup> findDuplicateTitleGroups();
+
+    /**
+     * ACTIVE documents grouped by raw {@code content_hash}. Only hashes shared
+     * by more than one ACTIVE document are returned; this is the exact-duplicate
+     * set, independent of title and source. Implementations without a cheap
+     * query return an empty list and the report then says so.
+     */
+    default List<io.github.dkruempe.kb.domain.DuplicateContentGroup>
+            findDuplicateContentGroups() {
+        return List.of();
+    }
+
+    /**
+     * Every {@code raw_path} referenced by any document, independent of status.
+     * Retention must never delete a blob a PENDING or FAILED document can still
+     * need for a retry. Paths are relative to {@code $KB_HOME/raw}.
+     */
+    default java.util.Set<String> referencedRawPaths() {
+        return java.util.Set.of();
+    }
+
+    /** Persisted page count and bookmarks of a document; empty defaults for old rows. */
+    record PageInfo(Integer pageCount, java.util.List<io.github.dkruempe.kb.domain.DocumentOutlineEntry>
+            outline) {
+
+        public static final PageInfo EMPTY = new PageInfo(null, java.util.List.of());
+
+        public PageInfo {
+            outline = outline == null ? java.util.List.of() : java.util.List.copyOf(outline);
+        }
+    }
+
+    /**
+     * Replaces the stored page structure. Called by the ingest writer for
+     * paginated sources; rows ingested before schema v11 keep null/empty.
+     */
+    default void updatePageInfo(long docId, Integer pageCount,
+            java.util.List<io.github.dkruempe.kb.domain.DocumentOutlineEntry> outline) {
+        // No-op for implementations that predate page persistence.
+    }
+
+    /** Stored page structure; {@link PageInfo#EMPTY} when nothing is persisted. */
+    default PageInfo findPageInfo(long docId) {
+        return PageInfo.EMPTY;
+    }
 
     /**
      * Chunk count per source ({@code chunk JOIN document GROUP BY source_id}).

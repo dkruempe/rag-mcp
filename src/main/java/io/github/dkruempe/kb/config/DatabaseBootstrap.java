@@ -35,7 +35,7 @@ public class DatabaseBootstrap implements InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrap.class);
 
     /** Schema version shipped by this binary. Bump when schema.sql changes incompatibly. */
-    public static final int CURRENT_SCHEMA_VERSION = 8;
+    public static final int CURRENT_SCHEMA_VERSION = 11;
 
     private static final String KB_SCHEMA = "db/schema.sql";
     private static final String BATCH_SCHEMA_DERBY = "org/springframework/batch/core/schema-derby.sql";
@@ -159,7 +159,16 @@ public class DatabaseBootstrap implements InitializingBean {
                 new MigrationStep(7, "document asset descriptions",
                         this::ensureDocumentAssetDescription),
                 new MigrationStep(8, "query log stage timings",
-                        this::ensureQueryLogTimingColumns));
+                        this::ensureQueryLogTimingColumns),
+                new MigrationStep(9, "per-product ranking profiles",
+                        this::ensureRankingProfileTable),
+                new MigrationStep(10, "optimizer policies, runs and candidates",
+                        this::ensureOptimizerTables),
+                new MigrationStep(11, "persisted PDF page count and outline",
+                        connection -> {
+                            ensureDocumentPageCount(connection);
+                            ensureDocumentOutlineTable(connection);
+                        }));
     }
 
     /** One additive, idempotent schema step. */
@@ -252,6 +261,37 @@ public class DatabaseBootstrap implements InitializingBean {
     }
 
     /** Additive v1 table for databases whose schema was created before versioning. */
+    /** Additive v11: physical page count for paginated documents. */
+    private void ensureDocumentPageCount(Connection connection) throws SQLException {
+        if (columnExists(connection, "DOCUMENT", "PAGE_COUNT")) {
+            return;
+        }
+        log.info("Adding document.page_count");
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE document ADD COLUMN page_count INT");
+        }
+    }
+
+    /** Additive v11: persisted bookmark tree; rows are replaced per document. */
+    private void ensureDocumentOutlineTable(Connection connection) throws SQLException {
+        if (tableExists(connection, "DOCUMENT_OUTLINE")) {
+            return;
+        }
+        log.info("Creating document_outline table");
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    CREATE TABLE document_outline (
+                      doc_id     BIGINT NOT NULL REFERENCES document(id),
+                      ordinal    INT NOT NULL,
+                      level      INT NOT NULL,
+                      title      VARCHAR(512) NOT NULL,
+                      page       INT,
+                      CONSTRAINT pk_document_outline PRIMARY KEY (doc_id, ordinal)
+                    )
+                    """);
+        }
+    }
+
     private void ensureSkippedItemTable(Connection connection) throws SQLException {
         if (tableExists(connection, "SKIPPED_ITEM")) {
             return;
@@ -416,6 +456,121 @@ public class DatabaseBootstrap implements InitializingBean {
                 statement.executeUpdate("""
                         CREATE INDEX ix_metric_snapshot_lookup
                             ON metric_snapshot (source, metric, captured_at)
+                        """);
+            }
+        }
+    }
+
+    private void ensureOptimizerTables(Connection connection) throws SQLException {
+        if (!tableExists(connection, "OPTIMIZER_POLICY")) {
+            log.info("Creating optimizer_policy table");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE TABLE optimizer_policy (
+                          name          VARCHAR(128) NOT NULL PRIMARY KEY,
+                          policy_json   CLOB NOT NULL,
+                          rev           BIGINT NOT NULL,
+                          updated_at    TIMESTAMP NOT NULL,
+                          updated_by    VARCHAR(128) NOT NULL
+                        )
+                        """);
+            }
+        }
+        if (!tableExists(connection, "OPTIMIZER_RUN")) {
+            log.info("Creating optimizer_run table");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE TABLE optimizer_run (
+                          id                         VARCHAR(36) NOT NULL PRIMARY KEY,
+                          product                    VARCHAR(64) NOT NULL,
+                          eval_file                  VARCHAR(256) NOT NULL,
+                          policy_json                CLOB NOT NULL,
+                          baseline_json              CLOB,
+                          baseline_ranking_rev       BIGINT NOT NULL DEFAULT 0,
+                          baseline_profile_json      CLOB,
+                          yaml_profile_hash          VARCHAR(64),
+                          status                     VARCHAR(16) NOT NULL,
+                          job_id                     VARCHAR(36),
+                          corpus_fingerprint         VARCHAR(1024),
+                          created_by                 VARCHAR(128) NOT NULL,
+                          created_at                 TIMESTAMP NOT NULL,
+                          started_at                 TIMESTAMP,
+                          finished_at                TIMESTAMP,
+                          recommendation_candidate_id BIGINT,
+                          applied_candidate_id       BIGINT,
+                          applied_at                 TIMESTAMP,
+                          applied_by                 VARCHAR(128),
+                          applied_rev                BIGINT,
+                          applied_fingerprint        VARCHAR(1024),
+                          discarded_at               TIMESTAMP,
+                          rev                        BIGINT NOT NULL DEFAULT 0
+                        )
+                        """);
+            }
+        }
+        if (!tableExists(connection, "OPTIMIZER_CANDIDATE")) {
+            log.info("Creating optimizer_candidate table");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE TABLE optimizer_candidate (
+                          id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                          run_id        VARCHAR(36) NOT NULL,
+                          seq           INT NOT NULL,
+                          stage         VARCHAR(16) NOT NULL,
+                          profile_json  CLOB NOT NULL,
+                          metrics_json  CLOB,
+                          feasible      BOOLEAN NOT NULL DEFAULT FALSE,
+                          score         DOUBLE NOT NULL DEFAULT 0,
+                          note          VARCHAR(2000),
+                          captured_at   TIMESTAMP NOT NULL
+                        )
+                        """);
+            }
+        }
+        if (!indexExists(connection, "OPTIMIZER_RUN", "IX_OPTIMIZER_RUN_PRODUCT")) {
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE INDEX ix_optimizer_run_product
+                            ON optimizer_run (product, created_at)
+                        """);
+            }
+        }
+        if (!indexExists(connection, "OPTIMIZER_CANDIDATE", "IX_OPTIMIZER_CANDIDATE_RUN")) {
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE INDEX ix_optimizer_candidate_run
+                            ON optimizer_candidate (run_id, seq)
+                        """);
+            }
+        }
+    }
+
+    /**
+     * Additive v9 table for admin-managed per-product ranking profiles. Fresh
+     * databases get it from {@code db/schema.sql}; older databases get the table
+     * and its lookup index here.
+     */
+    private void ensureRankingProfileTable(Connection connection) throws SQLException {
+        if (!tableExists(connection, "RANKING_PROFILE")) {
+            log.info("Creating ranking_profile table");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE TABLE ranking_profile (
+                          product       VARCHAR(64) NOT NULL PRIMARY KEY,
+                          profile_json  CLOB NOT NULL,
+                          rev           BIGINT NOT NULL,
+                          updated_at    TIMESTAMP NOT NULL,
+                          updated_by    VARCHAR(128) NOT NULL
+                        )
+                        """);
+            }
+        }
+        if (!indexExists(connection, "RANKING_PROFILE", "IX_RANKING_PROFILE_UPDATED")) {
+            log.info("Creating ranking_profile updated index");
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        CREATE INDEX ix_ranking_profile_updated
+                            ON ranking_profile (updated_at)
                         """);
             }
         }

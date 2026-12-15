@@ -75,6 +75,42 @@ class CrossEncoderRerankerTest {
     }
 
     @Test
+    void productProfileEnablesTheRerankWhenGloballyDisabled() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(false);
+        FakeModel model = new FakeModel(new double[] {0.1, 3.0});
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+        io.github.dkruempe.kb.search.EffectiveProductProfile profile = effective(true, 2);
+
+        List<SearchHit> result = reranker.rerank("lock table", "db2",
+                List.of(hit(1L, 1L), hit(2L, 2L)), profile);
+
+        assertThat(result).extracting(SearchHit::chunkId).containsExactly(2L, 1L);
+        assertThat(model.calls).isEqualTo(1);
+    }
+
+    @Test
+    void productProfileDisablesAndOverridesTheTopN() {
+        KbProperties properties = new KbProperties();
+        properties.getRerank().setEnabled(true);
+        properties.getRerank().setProducts(List.of("db2"));
+        properties.getRerank().setTopN(3);
+        FakeModel model = new FakeModel(new double[] {3.0, 0.1, 2.0});
+        CrossEncoderReranker reranker = new CrossEncoderReranker(model, properties);
+        io.github.dkruempe.kb.search.EffectiveProductProfile disabled = effective(false, 2);
+
+        List<SearchHit> hits = List.of(hit(1L, 1L), hit(2L, 2L), hit(3L, 3L));
+        assertThat(reranker.rerank("lock table", "db2", hits, disabled)).isSameAs(hits);
+
+        FakeModel model2 = new FakeModel(new double[] {0.1, 3.0});
+        CrossEncoderReranker reranker2 = new CrossEncoderReranker(model2, properties);
+        io.github.dkruempe.kb.search.EffectiveProductProfile topN = effective(true, 2);
+        List<SearchHit> result = reranker2.rerank("lock table", "db2", hits, topN);
+        // Profile topN=2 reorders only the first two; chunk 3 stays last.
+        assertThat(result).extracting(SearchHit::chunkId).containsExactly(2L, 1L, 3L);
+    }
+
+    @Test
     void keepsSourceLineLocatorsWhenReordering() {
         KbProperties properties = new KbProperties();
         properties.getRerank().setEnabled(true);
@@ -171,6 +207,15 @@ class CrossEncoderRerankerTest {
         OnnxSelfTestState.Result result = reranker.warmUp();
 
         assertThat(result.status()).isEqualTo(OnnxSelfTestState.SKIPPED);
+    }
+
+    private static io.github.dkruempe.kb.search.EffectiveProductProfile effective(
+            boolean enabled, int topN) {
+        KbProperties.ProductProfile profile = new KbProperties.ProductProfile();
+        profile.setCrossEncoderEnabled(enabled);
+        profile.setCrossEncoderTopN(topN);
+        return new io.github.dkruempe.kb.search.EffectiveProductProfile("db2", null, "db2",
+                profile);
     }
 
     private static SearchHit hit(long chunkId, long docId) {

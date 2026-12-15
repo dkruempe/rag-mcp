@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-04
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -19,6 +19,10 @@ Dated artifacts are kept in German as the original engineering log; they are not
 
 | Datei | Ziel | Status | Exit-Kriterium |
 |---|---|---|---|
+| [2026-12-09-react-ui-migration.md](2026-12-09-react-ui-migration.md) | Vollständige React-Ablösung der HTML-Oberfläche | teilweise umgesetzt | alle UI-Routen React, Legacy-Renderer entfernt, Eval-Set-Editor |
+| [2026-12-10-product-ranking-profiles.md](2026-12-10-product-ranking-profiles.md) | Ranking pro Produkt in der GUI bearbeiten (AND/OR, Fusion, Phasen-Schalter) | Welle 1–5 umgesetzt | DB-Profile, Hot-Reload, GUI, Eval-Messung, keine Default-Änderung |
+| [2026-12-12-ranking-optimizer-assistant.md](2026-12-12-ranking-optimizer-assistant.md) | Lokaler Ranking-Optimierer mit Policy, Statistik-Graphen und manueller Freigabe | Welle 1–5 plus Nachtrag 2026-12-13 umgesetzt (Coverage/Preflight, Baseline-Gates, minScoreGain, Tune+Holdout-Feasibility, mobile Tabellen, E2E); Live-Messung/Baselines offen | Policy + Per-Request-Override, Läufe/Kandidaten, Charts, Apply nur nach Bestätigung |
+
 | [OPTIMIZATION-LOOP.md](OPTIMIZATION-LOOP.md) | Suche messbar verbessern, ohne Default-Regression | Dauerläufer | kein Exit; Nordstern-Metriken in der Datei |
 | [2026-10-28-search-hardening.md](2026-10-28-search-hardening.md) | Suche/MCP nach externer Bewertung härten | offen | Befunde abgearbeitet oder verworfen |
 | [2026-10-29-mcp-trust.md](2026-10-29-mcp-trust.md) | MCP-Vertrauen und Quellen-Scoping (Runde 3) | offen | Pakete A/B umgesetzt oder verworfen |
@@ -42,6 +46,7 @@ Dated artifacts are kept in German as the original engineering log; they are not
 | [2026-12-01-github-publication.waves.md](2026-12-01-github-publication.waves.md) | Öffentliche GitHub-Bereitstellung: Apache-2.0, GitHub-CI, Sanitizing, englische lebende Doku | offen | alle elf Wellen grün, `docs check OK`, Anker-Resolver ohne neue tote Anker, Sprach-Check `0 findings`, `mvn test` grün |
 | [2026-12-04-major-upgrades.md](2026-12-04-major-upgrades.md) | Major-Dependency-Upgrades kontrolliert einführen (kein Ignore), erster Zug: Spring Boot 4 | umgesetzt (Release v0.1.0, Eval-Delta 0) | Boot 4.x auf `main`: CI grün, Eval-Gate ohne Regress, Docker-Smoke, Release; Checkliste wiederverwendbar |
 | [2026-12-05-static-analysis.md](2026-12-05-static-analysis.md) | Coding-Standards mit PMD prüfbar machen und als `verify`-Gate verankern | umgesetzt | `mvn verify` grün inkl. PMD, CI grün, Suppressionen begründet, Doku aktualisiert |
+| [2026-12-13-mcp-eval-questions.md](2026-12-13-mcp-eval-questions.md) | MCP-Agent kann Eval-Fragen ergänzen; jedes Produkt optimierbar (≥10 Tune/≥10 Validate) | Welle 1–3 umgesetzt (MCP-Tools + Flags/Token, 12 Coverage-Sets, serialisierter Append, `.yml`-Parität); `mvn verify` exit 0 / 1897 Tests / 0 Failures / 12 skipped; `check-test-count` 1897; `mcp-contract` 6 Tools; Live-Audit 240/240 Ziele aufgelöst; Review LGTM (Runde 4); offen: Live-Messung/Baselines, 2 Low (Fehlertext „.yaml“ in 7 Strings, gebündelter `.yml`-Zweig ohne Fixture-Test) | MCP-Tools + Abdeckung + Coverage-Test |
 
 ## Backlog aus archivierten Plänen
 

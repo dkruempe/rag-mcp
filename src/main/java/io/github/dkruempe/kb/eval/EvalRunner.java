@@ -10,27 +10,21 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
-import java.util.stream.Collectors;
 
 import io.github.dkruempe.kb.config.BuildInfo;
 import io.github.dkruempe.kb.config.DatabaseBootstrap;
 import io.github.dkruempe.kb.config.KbProperties;
 import io.github.dkruempe.kb.domain.ChunkKind;
 import io.github.dkruempe.kb.domain.ChunkRecord;
-import io.github.dkruempe.kb.domain.DocumentRecord;
-import io.github.dkruempe.kb.domain.DocumentStatus;
 import io.github.dkruempe.kb.domain.IndexState;
 import io.github.dkruempe.kb.domain.SearchHit;
 import io.github.dkruempe.kb.domain.SearchRequest;
 import io.github.dkruempe.kb.domain.SearchResult;
 import io.github.dkruempe.kb.domain.SectionRecord;
-import io.github.dkruempe.kb.domain.SourceRecord;
 import io.github.dkruempe.kb.search.DocumentService;
+import io.github.dkruempe.kb.search.EffectiveProductProfile;
 import io.github.dkruempe.kb.search.SearchService;
 import io.github.dkruempe.kb.store.ChunkRepository;
 import io.github.dkruempe.kb.store.DocumentRepository;
@@ -60,7 +54,6 @@ public class EvalRunner {
     private static final Logger log = LoggerFactory.getLogger(EvalRunner.class);
 
     private final EvalSetLoader loader;
-    private final SourceRepository sources;
     private final DocumentRepository documents;
     private final ChunkRepository chunks;
     private final SearchService searchService;
@@ -69,6 +62,7 @@ public class EvalRunner {
     private final AnswerabilityProbeLoader probeLoader;
     private final IndexStateRepository indexState;
     private final SectionRepository sections;
+    private final EvalTargetResolver targetResolver;
     private volatile List<QuestionDiagnostic> lastDiagnostics = List.of();
     private volatile List<Map<String, Object>> lastTableDiagnostics = List.of();
     private volatile List<Map<String, Object>> lastCapture = List.of();
@@ -82,7 +76,6 @@ public class EvalRunner {
             KbProperties properties, AnswerabilityProbeLoader probeLoader,
             IndexStateRepository indexState, SectionRepository sections) {
         this.loader = loader;
-        this.sources = sources;
         this.documents = documents;
         this.chunks = chunks;
         this.searchService = searchService;
@@ -91,10 +84,50 @@ public class EvalRunner {
         this.probeLoader = probeLoader;
         this.indexState = indexState;
         this.sections = sections;
+        this.targetResolver = new EvalTargetResolver(sources, documents);
+    }
+
+    /** Receives the number of finished questions after each one. */
+    @FunctionalInterface
+    public interface ProgressListener {
+        void onQuestion(int completed, int total);
+    }
+
+    private static final ProgressListener NO_PROGRESS = (completed, total) -> {
+        // No-op for callers that do not display progress.
+    };
+
+    /** Explicit knobs for evaluation runs; the optimizer uses this instead of mutating the shared bean. */
+    public record EvalRunConfig(String mode, int topK, String split, long splitSeed,
+            String product, java.util.List<String> questionIds,
+            EffectiveProductProfile override, boolean recordQuery, boolean recordMetrics,
+            boolean warmup, boolean ignoreProduct) {
+
+        public EvalRunConfig {
+            mode = mode == null || mode.isBlank() ? "keyword" : mode;
+            split = split == null || split.isBlank() ? EvalSplit.OFF : split;
+            questionIds = questionIds == null ? java.util.List.of()
+                    : java.util.List.copyOf(questionIds);
+        }
+
+        public static EvalRunConfig from(KbProperties.Eval eval) {
+            return new EvalRunConfig(eval.getMode(), eval.getTopK(), eval.getSplit(),
+                    eval.getSplitSeed(), null, java.util.List.of(), null, true, true,
+                    eval.isWarmup(), eval.isIgnoreProduct());
+        }
     }
 
     public EvalReport runAndWrite(Path evalFile) throws IOException {
-        EvalReport report = run(evalFile);
+        return runAndWrite(evalFile, NO_PROGRESS);
+    }
+
+    public EvalReport runAndWrite(Path evalFile, ProgressListener progress) throws IOException {
+        return runAndWrite(evalFile, progress, EvalRunConfig.from(properties.getEval()));
+    }
+
+    public EvalReport runAndWrite(Path evalFile, ProgressListener progress,
+            EvalRunConfig config) throws IOException {
+        EvalReport report = run(evalFile, progress, config);
         Path outputDir = outputDir();
         Files.createDirectories(outputDir);
         Path json = outputDir.resolve("eval-report.json");
@@ -130,26 +163,45 @@ public class EvalRunner {
     }
 
     public EvalReport run(Path evalFile) {
+        return run(evalFile, NO_PROGRESS);
+    }
+
+    public EvalReport run(Path evalFile, ProgressListener progress) {
+        return run(evalFile, progress, EvalRunConfig.from(properties.getEval()));
+    }
+
+    public EvalReport run(Path evalFile, ProgressListener progress, EvalRunConfig config) {
         EvalQuestionSet questionSet = loader.load(evalFile);
-        List<EvalQuestion> questions = EvalSplit.filter(questionSet.questions(),
-                properties.getEval().getSplit(), properties.getEval().getSplitSeed());
-        if (questions.size() != questionSet.questions().size()) {
-            log.info("Eval split '{}' selected {} of {} questions (seed {})",
-                    properties.getEval().getSplit(), questions.size(),
-                    questionSet.questions().size(), properties.getEval().getSplitSeed());
+        List<EvalQuestion> questions = questionSet.questions();
+        if (config.product() != null && !config.product().isBlank()) {
+            questions = questions.stream()
+                    .filter(question -> question.product() != null
+                            && io.github.dkruempe.kb.search.ProductScope.appliesToScope(
+                                    question.product(), config.product()))
+                    .toList();
         }
-        int topK = Math.max(1, properties.getEval().getTopK());
+        if (config.questionIds() != null && !config.questionIds().isEmpty()) {
+            java.util.Set<String> ids = java.util.Set.copyOf(config.questionIds());
+            questions = questions.stream().filter(question -> ids.contains(question.id())).toList();
+        }
+        questions = EvalSplit.filter(questions, config.split(), config.splitSeed());
+        if (questions.size() != questionSet.questions().size()) {
+            log.info("Eval filter/split '{}' product={} selected {} of {} questions (seed {})",
+                    config.split(), config.product(), questions.size(),
+                    questionSet.questions().size(), config.splitSeed());
+        }
+        int topK = Math.max(1, config.topK());
         int snippetTokens = Math.max(40, properties.getEval().getSnippetTokens());
-        String mode = properties.getEval().getMode() == null
+        String mode = config.mode() == null
                 ? "keyword"
-                : properties.getEval().getMode().strip().toLowerCase(java.util.Locale.ROOT);
-        boolean ignoreProduct = properties.getEval().isIgnoreProduct();
+                : config.mode().strip().toLowerCase(java.util.Locale.ROOT);
+        boolean ignoreProduct = config.ignoreProduct();
         if (ignoreProduct) {
             log.info("Eval product filter ignored: all questions run with product=null");
         }
         EvalReport.CorpusFingerprint fingerprint = fingerprint();
 
-        Map<String, Resolution> resolutions = new HashMap<>();
+        Map<String, EvalTargetResolver.Resolution> resolutions = new HashMap<>();
         for (EvalQuestion question : questions) {
             resolutions.computeIfAbsent(resolutionKey(question), key -> resolve(question));
         }
@@ -190,7 +242,7 @@ public class EvalRunner {
         String effectiveMode = mode;
 
         long warmupMs = 0;
-        if (properties.getEval().isWarmup()) {
+        if (config.warmup()) {
             EvalQuestion warmupQuestion = questions.stream()
                     .filter(question -> resolutions.get(resolutionKey(question)).valid())
                     .findFirst()
@@ -201,8 +253,13 @@ public class EvalRunner {
                     : warmupQuestion.product();
             long warmupStart = System.nanoTime();
             try {
-                searchService.search(new SearchRequest(
-                        warmupQuery, topK, mode, warmupProduct, null, null, snippetTokens));
+                SearchRequest warmup = new SearchRequest(
+                        warmupQuery, topK, mode, warmupProduct, null, null, snippetTokens);
+                if (config.override() == null && config.recordQuery() && config.recordMetrics()) {
+                    searchService.search(warmup);
+                } else {
+                    searchService.search(warmup, config.override(), false, false);
+                }
             } catch (RuntimeException e) {
                 log.warn("Eval warmup failed (continuing): {}", e.getMessage());
             }
@@ -211,17 +268,23 @@ public class EvalRunner {
         }
 
         for (EvalQuestion question : questions) {
-            Resolution resolution = resolutions.computeIfAbsent(
+            EvalTargetResolver.Resolution resolution = resolutions.computeIfAbsent(
                     resolutionKey(question), key -> resolve(question));
             if (!resolution.valid()) {
                 results.add(invalid(question, resolution.reason()));
+                progress.onQuestion(results.size(), questions.size());
                 continue;
             }
 
             long start = System.nanoTime();
-            SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
+            SearchRequest questionRequest = new SearchRequest(
                     question.question(), topK, mode, ignoreProduct ? null : question.product(),
-                    null, null, snippetTokens));
+                    null, null, snippetTokens);
+            SearchService.SearchExplanation explanation =
+                    config.override() == null && config.recordQuery() && config.recordMetrics()
+                            ? searchService.explain(questionRequest)
+                            : searchService.explain(questionRequest, config.override(),
+                                    config.recordQuery(), config.recordMetrics());
             SearchResult result = explanation.result();
             if (properties.getEval().getCapture() != null
                     && !properties.getEval().getCapture().isBlank()) {
@@ -412,6 +475,7 @@ public class EvalRunner {
                     rank > 0 ? EvalReport.Status.HIT : EvalReport.Status.MISS,
                     null,
                     rank,
+                    strictRank,
                     matched == null ? null : matched.docId(),
                     matched == null ? null : matched.title(),
                     matched == null ? null : matched.headingPath(),
@@ -420,6 +484,7 @@ public class EvalRunner {
                     citationOk,
                     termsCheckedHere,
                     termsFound));
+            progress.onQuestion(results.size(), questions.size());
         }
 
         int invalidCount = results.size() - validRanks.size();
@@ -502,6 +567,10 @@ public class EvalRunner {
      * existing repositories already maintain; no new aggregate query is needed
      * beyond the section count and the single-row {@code index_state} read.
      */
+    public String currentCorpusFingerprint() {
+        return fingerprint().toString();
+    }
+
     EvalReport.CorpusFingerprint fingerprint() {
         IndexState state = indexState == null ? null : indexState.load();
         if (state == null) {
@@ -576,9 +645,87 @@ public class EvalRunner {
         return lastPositiveSamples;
     }
 
+    /** Positive/answerability counts of the last gold run, for the optimizer. */
+    public AnswerabilityCounts lastAnswerability() {
+        return lastAnswerability;
+    }
+
+    /**
+     * Positive counts judged by the strict gate of the most recent gold run.
+     * Uses only {@code positive()} rows, so {@code truePositiveRate()} is the
+     * strict true-positive rate. {@code fallback} is already applied by
+     * {@link AnswerabilitySample#strictAnswerable()}.
+     */
+    public AnswerabilityCounts lastStrictAnswerability() {
+        int rows = 0;
+        int strictAnswerable = 0;
+        for (AnswerabilitySample sample : lastPositiveSamples) {
+            if (!sample.positive()) {
+                continue;
+            }
+            rows++;
+            if (sample.strictAnswerable()) {
+                strictAnswerable++;
+            }
+        }
+        return new AnswerabilityCounts(rows, strictAnswerable, rows, strictAnswerable);
+    }
+
     /** Labelled negative rows from the most recent {@link #runNegatives} call. */
     public java.util.List<AnswerabilitySample> lastNegativeSamples() {
         return lastNegativeSamples;
+    }
+
+    /** Non-writing negative probe evaluation for the optimizer. */
+    public NegativeCounts evaluateNegatives(Path probeFile, EffectiveProductProfile override,
+            String product) {
+        AnswerabilityProbeSet probeSet = probeLoader.load(probeFile);
+        int total = 0;
+        int rejected = 0;
+        int strictRejected = 0;
+        List<String> falsePositives = new ArrayList<>();
+        for (AnswerabilityProbe probe : probeSet.probes()) {
+            if (product != null && !product.isBlank()
+                    && (probe.product() == null
+                            || !io.github.dkruempe.kb.search.ProductScope.appliesToScope(
+                                    probe.product(), product))) {
+                continue;
+            }
+            total++;
+            SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
+                    probe.question(), 5, "auto", probe.product(), null, null, 300),
+                    override, false, false);
+            SearchResult result = explanation.result();
+            if (result.answerable()) {
+                falsePositives.add(probe.id());
+            } else {
+                rejected++;
+            }
+            // Same strict -> mixed -> v1 fallback as AnswerabilitySample.strictAnswerable().
+            io.github.dkruempe.kb.search.Answerability.Verdict strict =
+                    explanation.strict() != null
+                            ? explanation.strict()
+                            : explanation.mixed() != null ? explanation.mixed()
+                                    : explanation.v1();
+            if (!strict.answerable()) {
+                strictRejected++;
+            }
+        }
+        return new NegativeCounts(total, rejected, strictRejected,
+                List.copyOf(falsePositives));
+    }
+
+    /** Negative counts without calibration or file output. */
+    public record NegativeCounts(int total, int rejected, int strictRejected,
+            List<String> falsePositives) {
+        public double falsePositiveRate() {
+            return total == 0 ? 0.0 : (double) falsePositives.size() / total;
+        }
+
+        /** False-positive rate of the strict gate, using the configured gate as fallback. */
+        public double strictFalsePositiveRate() {
+            return total == 0 ? 0.0 : (double) (total - strictRejected) / total;
+        }
     }
 
     public NegativeReport runNegatives(Path probeFile) {
@@ -586,6 +733,7 @@ public class EvalRunner {
         int rejected = 0;
         List<String> falsePositives = new ArrayList<>();
         List<AnswerabilitySample> negatives = new ArrayList<>();
+        List<ProbeOutcome> outcomes = new ArrayList<>();
         for (AnswerabilityProbe probe : probeSet.probes()) {
             SearchService.SearchExplanation explanation = searchService.explain(new SearchRequest(
                     probe.question(), 5, "auto", probe.product(), null, null, 300));
@@ -596,6 +744,8 @@ public class EvalRunner {
             } else {
                 rejected++;
             }
+            outcomes.add(new ProbeOutcome(probe.id(), probe.kind().slug(), probe.lang(),
+                    probe.product(), result.answerable()));
             negatives.add(new AnswerabilitySample(probe.id(), false,
                     explanation.v1(), explanation.v2(), explanation.mixed(),
                     explanation.strict(), explanation.features()));
@@ -630,7 +780,7 @@ public class EvalRunner {
         NegativeReport report = new NegativeReport(probeSet.probes().size(), rejected,
                 List.copyOf(falsePositives), lastAnswerability, List.copyOf(rules),
                 training == null ? "" : AnswerabilityAudit.cvTable(training), audit,
-                threshold, calibrationNote);
+                threshold, calibrationNote, List.copyOf(outcomes));
         writeAnswerabilityJson(report);
         return report;
     }
@@ -653,6 +803,16 @@ public class EvalRunner {
         root.put("truePositiveRate", report.truePositiveRate());
         root.put("calibratedThreshold", report.calibratedThreshold());
         root.put("rules", report.rules());
+        int falsePositives = report.total() - report.rejected();
+        root.put("falsePositiveRateCI", wilson(falsePositives, report.total()));
+        root.put("truePositiveRateCI", wilson(report.positives().withHitAnswerable(),
+                report.positives().withHit()));
+        root.put("byKind", stratification(report.outcomes(), ProbeOutcome::kind));
+        root.put("byLang", stratification(report.outcomes(), ProbeOutcome::lang));
+        root.put("byProduct", stratification(report.outcomes(), ProbeOutcome::product));
+        root.put("supportAt1", report.positives().positives() == 0 ? 0.0
+                : (double) report.positives().answerable() / report.positives().positives());
+        root.put("supportAt5", report.truePositiveRate());
         try {
             java.nio.file.Files.createDirectories(outputDir());
             ObjectMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
@@ -665,6 +825,64 @@ public class EvalRunner {
     /** True-positive counts from the most recent gold run. */
     public record AnswerabilityCounts(int positives, int answerable, int withHit,
             int withHitAnswerable) {
+
+        public double truePositiveRate() {
+            return withHit == 0 ? 0.0 : (double) withHitAnswerable / withHit;
+        }
+    }
+
+    /**
+     * Wilson 95 % interval for a binomial rate. A small probe set must not be
+     * reported as a point estimate: the interval makes the uncertainty visible.
+     */
+    private static Map<String, Object> wilson(int successes, int n) {
+        Map<String, Object> interval = new java.util.LinkedHashMap<>();
+        interval.put("successes", successes);
+        interval.put("n", n);
+        if (n <= 0) {
+            interval.put("rate", 0.0);
+            interval.put("lower", 0.0);
+            interval.put("upper", 1.0);
+            return interval;
+        }
+        double p = successes / (double) n;
+        double z = 1.96;
+        double denominator = 1.0 + z * z / n;
+        double center = (p + z * z / (2.0 * n)) / denominator;
+        double margin = z * Math.sqrt(p * (1.0 - p) / n + z * z / (4.0 * n * n))
+                / denominator;
+        interval.put("rate", round4(p));
+        interval.put("lower", round4(Math.max(0.0, center - margin)));
+        interval.put("upper", round4(Math.min(1.0, center + margin)));
+        return interval;
+    }
+
+    private static Map<String, Object> stratification(List<ProbeOutcome> outcomes,
+            java.util.function.Function<ProbeOutcome, String> key) {
+        Map<String, int[]> counts = new java.util.TreeMap<>();
+        for (ProbeOutcome outcome : outcomes) {
+            String value = key.apply(outcome);
+            String bucket = value == null || value.isBlank() ? "unscoped" : value;
+            int[] row = counts.computeIfAbsent(bucket, ignored -> new int[2]);
+            row[0]++;
+            if (outcome.answerable()) {
+                row[1]++;
+            }
+        }
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        counts.forEach((bucket, row) -> {
+            Map<String, Object> entry = new java.util.LinkedHashMap<>();
+            entry.put("probes", row[0]);
+            entry.put("falsePositives", row[1]);
+            entry.put("fpr", round4(row[1] / (double) row[0]));
+            entry.put("ci", wilson(row[1], row[0]));
+            result.put(bucket, entry);
+        });
+        return result;
+    }
+
+    private static double round4(double value) {
+        return Math.round(value * 10_000.0) / 10_000.0;
     }
 
     /**
@@ -678,12 +896,28 @@ public class EvalRunner {
     public record NegativeReport(int total, int rejected, List<String> falsePositives,
             AnswerabilityCounts positives, List<AnswerabilityCalibrator.RuleMetrics> rules,
             String cvTable, String auditMarkdown, double calibratedThreshold,
-            String calibrationNote) {
+            String calibrationNote, List<ProbeOutcome> outcomes) {
 
         /** Compatibility shape for callers that only consume the configured gate. */
         public NegativeReport(int total, int rejected, List<String> falsePositives,
                 AnswerabilityCounts positives) {
-            this(total, rejected, falsePositives, positives, List.of(), "", "", 0.0, null);
+            this(total, rejected, falsePositives, positives, List.of(), "", "", 0.0, null,
+                    List.of());
+        }
+
+        /** Compatibility shape before per-probe outcomes were exported. */
+        public NegativeReport(int total, int rejected, List<String> falsePositives,
+                AnswerabilityCounts positives, List<AnswerabilityCalibrator.RuleMetrics> rules,
+                String cvTable, String auditMarkdown, double calibratedThreshold,
+                String calibrationNote) {
+            this(total, rejected, falsePositives, positives, rules, cvTable, auditMarkdown,
+                    calibratedThreshold, calibrationNote, List.of());
+        }
+
+        public NegativeReport {
+            falsePositives = falsePositives == null ? List.of() : List.copyOf(falsePositives);
+            rules = rules == null ? List.of() : List.copyOf(rules);
+            outcomes = outcomes == null ? List.of() : List.copyOf(outcomes);
         }
 
         public double falsePositiveRate() {
@@ -695,6 +929,15 @@ public class EvalRunner {
                     ? 0.0
                     : (double) positives.withHitAnswerable() / positives.withHit();
         }
+    }
+
+    /**
+     * One negative probe's verdict, enough to stratify FPR by kind, language and
+     * product without re-reading the probe file. {@code answerable=true} is a
+     * false positive (the gate should have refused).
+     */
+    public record ProbeOutcome(String id, String kind, String lang, String product,
+            boolean answerable) {
     }
 
     private String renderDiagnostics() {
@@ -759,7 +1002,7 @@ public class EvalRunner {
      * {@link #run} without re-implementing it.
      */
     Set<Long> resolveDocIds(EvalQuestion question) {
-        Resolution resolution = resolve(question);
+        EvalTargetResolver.Resolution resolution = resolve(question);
         return resolution.valid() ? resolution.docIds() : Set.of();
     }
 
@@ -771,6 +1014,7 @@ public class EvalRunner {
                 question.expectedDescription(),
                 EvalReport.Status.INVALID,
                 reason,
+                0,
                 0,
                 null,
                 null,
@@ -794,7 +1038,7 @@ public class EvalRunner {
         }
     }
 
-    private TableGold tableGold(EvalQuestion question, Resolution resolution) {
+    private TableGold tableGold(EvalQuestion question, EvalTargetResolver.Resolution resolution) {
         if (!resolution.valid()) {
             return TableGold.none();
         }
@@ -859,84 +1103,8 @@ public class EvalRunner {
                 question.mustContainTerms());
     }
 
-    private Resolution resolve(EvalQuestion question) {
-        Optional<SourceRecord> source = sources.findByName(question.source());
-        if (source.isEmpty()) {
-            return Resolution.invalid("unknown source '" + question.source() + "'");
-        }
-        if (question.externalId() != null) {
-            Optional<DocumentRecord> document = documents.findBySourceAndExternalId(
-                    source.get().id(), question.externalId());
-            if (document.isEmpty()) {
-                return resolveBySuffix(question, source.get());
-            }
-            if (document.get().status() != DocumentStatus.ACTIVE) {
-                return Resolution.invalid("expected document is " + document.get().status()
-                        + ": " + question.externalId());
-            }
-            return Resolution.valid(Set.of(document.get().id()));
-        }
-
-        Pattern pattern;
-        try {
-            pattern = Pattern.compile(question.titleRegex(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-        } catch (PatternSyntaxException e) {
-            return Resolution.invalid("invalid title_regex: " + e.getDescription());
-        }
-        Set<Long> ids = documents.findActiveBySource(source.get().id()).stream()
-                .filter(document -> document.title() != null && pattern.matcher(document.title()).find())
-                .map(DocumentRecord::id)
-                .collect(Collectors.toUnmodifiableSet());
-        if (ids.isEmpty()) {
-            return Resolution.invalid("title_regex matched no active document in source '"
-                    + question.source() + "': " + question.titleRegex());
-        }
-        return Resolution.valid(ids);
-    }
-
-    /**
-     * The stored external id of a Git source is repository-relative, so it
-     * contains the configured {@code subdir}. Gold sets should not depend on
-     * that layout: if the exact id is missing, accept a unique path-suffix
-     * match. Ambiguous suffixes are reported instead of guessed.
-     */
-    private Resolution resolveBySuffix(EvalQuestion question, SourceRecord source) {
-        String suffix = normalizePath(question.externalId());
-        List<DocumentRecord> matches = documents.findActiveBySource(source.id()).stream()
-                .filter(document -> pathMatches(document.externalId(), suffix))
-                .toList();
-        if (matches.isEmpty()) {
-            return Resolution.invalid("external_id not found in source '"
-                    + question.source() + "': " + question.externalId());
-        }
-        if (matches.size() > 1) {
-            return Resolution.invalid("ambiguous external_id suffix in source '"
-                    + question.source() + "': " + question.externalId()
-                    + " matches " + matches.size() + " documents");
-        }
-        return Resolution.valid(Set.of(matches.get(0).id()));
-    }
-
-    private static boolean pathMatches(String storedId, String suffix) {
-        if (storedId == null || suffix.isEmpty()) {
-            return false;
-        }
-        String stored = normalizePath(storedId);
-        return stored.equals(suffix) || stored.endsWith("/" + suffix);
-    }
-
-    private static String normalizePath(String value) {
-        if (value == null) {
-            return "";
-        }
-        String normalized = value.replace('\\', '/').strip();
-        while (normalized.startsWith("./")) {
-            normalized = normalized.substring(2);
-        }
-        while (normalized.startsWith("/")) {
-            normalized = normalized.substring(1);
-        }
-        return normalized;
+    private EvalTargetResolver.Resolution resolve(EvalQuestion question) {
+        return targetResolver.resolve(question, false);
     }
 
     private static List<EvalReport.CategoryMetrics> categoryMetrics(
@@ -969,20 +1137,5 @@ public class EvalRunner {
         return question.source() + '\u0000'
                 + (question.externalId() == null ? "" : question.externalId()) + '\u0000'
                 + (question.titleRegex() == null ? "" : question.titleRegex());
-    }
-
-    private record Resolution(Set<Long> docIds, String reason) {
-
-        static Resolution valid(Set<Long> docIds) {
-            return new Resolution(docIds, null);
-        }
-
-        static Resolution invalid(String reason) {
-            return new Resolution(Set.of(), reason);
-        }
-
-        boolean valid() {
-            return reason == null;
-        }
     }
 }

@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: db2-zos-coverage-01
+    question: "What does Db2 12 for z/OS: Codes (Last updated: 2026-03-31) cover?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-02
+    question: "How does Db2 12 for z/OS: Codes (Last updated: 2026-03-31) work?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-03
+    question: "What is described in Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-04
+    question: "Which concepts are explained in Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-05
+    question: "Explain the topic Db2 12 for z/OS: Codes (Last updated: 2026-03-31)."
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-06
+    question: "What are the key ideas in Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-07
+    question: "Which sections make up Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-08
+    question: "What is the purpose of Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-09
+    question: "Summarize the main points of Db2 12 for z/OS: Codes (Last updated: 2026-03-31)."
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-10
+    question: "What can I learn from Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-11
+    question: "Which topics are covered by Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-12
+    question: "How is the subject introduced in Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-13
+    question: "What does Db2 12 for z/OS: Codes (Last updated: 2026-03-31) explain in detail?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-14
+    question: "Which guidance does Db2 12 for z/OS: Codes (Last updated: 2026-03-31) provide?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-15
+    question: "What is the focus of Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-16
+    question: "Which terms are defined in Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-17
+    question: "How would you describe Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-18
+    question: "What background does Db2 12 for z/OS: Codes (Last updated: 2026-03-31) give?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-19
+    question: "Which examples appear in Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"
+  - id: db2-zos-coverage-25
+    question: "What should a reader know about Db2 12 for z/OS: Codes (Last updated: 2026-03-31)?"
+    category: en-natural
+    source: "ibm-zos"
+    product: "db2-zos"
+    external_id: "db2z_12_codesbook.pdf"

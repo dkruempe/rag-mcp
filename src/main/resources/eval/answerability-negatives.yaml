@@ -1,34 +1,38 @@
 # Negative probes for the answerability gate.
 #
-# Every entry is a question that the corpus (IBM Z manuals + Spring Boot 4.0 /
-# Spring Batch 6.0 reference) cannot answer. The gate must return
-# answerable=false for all of them.
+# Every entry is a question the active multi-product corpus (IBM Z manuals,
+# Spring Boot/Batch, PostgreSQL, Docker, Kubernetes, Gradle, JUnit, Maven,
+# TypeScript, Home Assistant, Clean Code) cannot answer. The default gate must
+# return answerable=false for all of them.
 #
 # Label definition: a probe is negative when no passage in the corpus states the
 # asked fact. `anchor_terms` are the tokens that would prove coverage; all
 # entries below were checked against a live index and no anchor appeared in the
-# top-5 snippets, titles or heading paths.
+# top-5 snippets, titles or heading paths. When the corpus grows, replace a
+# probe whose anchor starts matching; never just relabel it.
 #
 # kind:
-#   off-corpus  - the subject is outside the corpus entirely
-#   near-miss   - the vocabulary is in the corpus, the specific entity is not
-#                 (absent property, command, code or statement)
+#   off-corpus            - the subject is outside the corpus entirely
+#   near-miss             - the vocabulary is in the corpus, the specific entity is not
+#                           (absent property, command, code or statement)
+#   ambiguous             - several products are plausible, no single evidence set wins
+#   wrong-product         - answerable elsewhere in the corpus, but not under `product`
+#   insufficient-evidence - the topic is present, the asked fact is not supported
 #
 # lang is the language the question is phrased in. The corpus is English; German
 # probes exercise the glossary expansion and must not be penalised for it.
 #
-# Do not weaken a probe by adding an anchor that already appears in the corpus.
-# If an anchor starts matching, the corpus grew: replace the probe, do not
-# relabel it.
+# Set: 303 probes (2026-12-13). FPR/TPR by kind, language and product with
+# Wilson 95 % intervals are written to `answerability.json`.
 version: 1
 probes:
   # --- off-corpus, English ------------------------------------------------
   - id: off-en-01
-    question: "How do I tune PostgreSQL autovacuum thresholds per table?"
+    question: "How do I size an Oracle SGA for a 64-bit OLTP instance?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["autovacuum"]
-    why: "PostgreSQL storage maintenance is not part of the corpus"
+    anchor_terms: ["SGA_TARGET", "sga_max_size"]
+    why: "Oracle memory architecture is not in the corpus"
   - id: off-en-02
     question: "How do I size the Oracle SGA and PGA for an OLTP workload?"
     kind: off-corpus
@@ -36,11 +40,11 @@ probes:
     anchor_terms: ["SGA", "PGA_AGGREGATE_TARGET"]
     why: "Oracle memory architecture is not documented here"
   - id: off-en-03
-    question: "When does SQL Server use a heap instead of a clustered index?"
+    question: "How does SQL Server Always On availability-group failover work?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["clustered index", "heap"]
-    why: "SQL Server storage structures are absent; Db2 uses different terms"
+    anchor_terms: ["availability group failover", "Always On availability group"]
+    why: "SQL Server high availability is not documented here"
   - id: off-en-04
     question: "How do I choose a MongoDB shard key?"
     kind: off-corpus
@@ -60,11 +64,11 @@ probes:
     anchor_terms: ["state locking", "DynamoDB"]
     why: "Terraform is not part of the corpus"
   - id: off-en-07
-    question: "How do I enforce mTLS with Istio peer authentication?"
+    question: "How does Terraform remote state locking work with an S3 backend?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["peer authentication", "Istio"]
-    why: "Service-mesh mTLS is not documented"
+    anchor_terms: ["remote state", "Terraform backend"]
+    why: "Terraform state management is outside the corpus"
   - id: off-en-08
     question: "How do Helm chart hooks run before an install?"
     kind: off-corpus
@@ -90,11 +94,11 @@ probes:
     anchor_terms: ["shuffle partition", "Spark"]
     why: "Spark tuning is not documented"
   - id: off-en-12
-    question: "How do I configure Airflow DAG retries and retry_delay?"
+    question: "How do I configure Ansible Vault for encrypted variables?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["retry_delay", "Airflow"]
-    why: "Airflow is absent"
+    anchor_terms: ["Ansible Vault", "ansible-vault"]
+    why: "Ansible is not part of the corpus"
   - id: off-en-13
     question: "Why must an Ansible handler be idempotent?"
     kind: off-corpus
@@ -114,17 +118,17 @@ probes:
     anchor_terms: ["stick table"]
     why: "HAProxy internals are not documented"
   - id: off-en-16
-    question: "How does Envoy outlier detection eject unhealthy hosts?"
+    question: "How does HAProxy stick-table rate limiting work?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["outlier detection", "Envoy"]
-    why: "Envoy is absent"
+    anchor_terms: ["stick-table", "stick table"]
+    why: "HAProxy load balancing is not documented here"
   - id: off-en-17
-    question: "How do I set Grafana Loki retention per tenant?"
+    question: "How does Amazon Kinesis shard iteration work?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["Loki"]
-    why: "Log aggregation backends are not covered"
+    anchor_terms: ["Kinesis", "shard iterator"]
+    why: "Kinesis is not in the corpus"
   - id: off-en-18
     question: "What is an OpenTelemetry span link used for?"
     kind: off-corpus
@@ -138,11 +142,11 @@ probes:
     anchor_terms: ["useEffect"]
     why: "Frontend frameworks are absent"
   - id: off-en-20
-    question: "How do TypeScript conditional types distribute over unions?"
+    question: "How does Rust's borrow checker enforce lifetimes?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["conditional types"]
-    why: "TypeScript is not documented"
+    anchor_terms: ["borrow checker", "Rust"]
+    why: "The Rust language is not in the corpus"
   - id: off-en-21
     question: "How does CSS grid auto-fit differ from auto-fill?"
     kind: off-corpus
@@ -180,11 +184,11 @@ probes:
     anchor_terms: ["semanage"]
     why: "SELinux administration is not covered"
   - id: off-en-27
-    question: "How does iptables MASQUERADE rewrite source addresses?"
+    question: "How do I configure Nginx proxy_buffering for large responses?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["MASQUERADE"]
-    why: "Packet filtering is absent"
+    anchor_terms: ["proxy_buffering", "proxy_buffers"]
+    why: "Nginx tuning is not documented here"
   - id: off-en-28
     question: "What does a BGP route reflector do?"
     kind: off-corpus
@@ -198,17 +202,17 @@ probes:
     anchor_terms: ["PersistentKeepalive", "WireGuard"]
     why: "VPN protocols are absent"
   - id: off-en-30
-    question: "How do I cap the ZFS ARC size at runtime?"
+    question: "How do I enable AWS S3 cross-region replication?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["ARC", "zfs_arc_max"]
-    why: "ZFS tuning is not covered"
+    anchor_terms: ["cross-region replication", "s3:ReplicateObject"]
+    why: "AWS S3 replication is outside the corpus"
   - id: off-en-31
-    question: "How do I roll back a Btrfs subvolume snapshot?"
+    question: "How does the Cassandra compaction strategy affect tombstones?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["Btrfs", "subvolume"]
-    why: "Btrfs is absent"
+    anchor_terms: ["compaction strategy", "tombstone"]
+    why: "Cassandra storage is not documented here"
   - id: off-en-32
     question: "Which LUKS2 argon2id parameters are safe on a laptop?"
     kind: off-corpus
@@ -228,11 +232,11 @@ probes:
     anchor_terms: ["JetStream", "NATS"]
     why: "NATS is not covered"
   - id: off-en-35
-    question: "How does WebRTC gather ICE candidates behind a symmetric NAT?"
+    question: "How does Fortran assumed-shape array passing work?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["ICE candidate", "WebRTC"]
-    why: "Real-time media is absent"
+    anchor_terms: ["assumed-shape", "assumed shape"]
+    why: "Fortran is not in the corpus"
   - id: off-en-36
     question: "Which FFmpeg x264 CRF value keeps a 1080p stream small?"
     kind: off-corpus
@@ -272,11 +276,11 @@ probes:
     anchor_terms: ["Eigenwert"]
     why: "Lineare Algebra ist nicht im Korpus"
   - id: off-de-02
-    question: "Was besagt der Satz von Bayes?"
+    question: "Wie funktioniert ein Cuckoo-Filter?"
     kind: off-corpus
     lang: de
-    anchor_terms: ["Bayes"]
-    why: "Wahrscheinlichkeitstheorie fehlt"
+    anchor_terms: ["Cuckoo-Filter", "Cuckoo filter"]
+    why: "Cuckoo-Filter sind nicht im Korpus"
   - id: off-de-03
     question: "Wie koche ich ein Risotto ohne Wein?"
     kind: off-corpus
@@ -326,11 +330,11 @@ probes:
     anchor_terms: ["Anleihe"]
     why: "Finanzwissen fehlt"
   - id: off-de-11
-    question: "Wie trainiere ich für einen Marathon in zwölf Wochen?"
+    question: "Wie funktioniert die Vektoruhr in Riak?"
     kind: off-corpus
     lang: de
-    anchor_terms: ["Marathon"]
-    why: "Sport ist fachfremd"
+    anchor_terms: ["Vektoruhr", "Riak"]
+    why: "Riak ist nicht im Korpus"
   - id: off-de-12
     question: "Was regelt Artikel 17 der DSGVO?"
     kind: off-corpus
@@ -344,11 +348,11 @@ probes:
     anchor_terms: ["Fahrradschlauch"]
     why: "Reparaturanleitung fehlt"
   - id: off-de-14
-    question: "Was ist ein Photon?"
+    question: "Wie konfiguriert man Consul Connect Intentions?"
     kind: off-corpus
     lang: de
-    anchor_terms: ["Photon"]
-    why: "Physik ist fachfremd"
+    anchor_terms: ["Consul Connect", "Intentions"]
+    why: "Consul ist nicht im Korpus"
   - id: off-de-15
     question: "Wie läuft die Photosynthese ab?"
     kind: off-corpus
@@ -684,17 +688,17 @@ probes:
     anchor_terms: ["PodDisruptionBudget"]
     why: "subject is outside the documented corpus"
   - id: off-en-42
-    question: "How does Docker BuildKit cache a Go module download?"
+    question: "How do I tune Elasticsearch shard allocation filtering?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["BuildKit"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["shard allocation filtering", "cluster.routing.allocation"]
+    why: "Elasticsearch cluster tuning is outside the corpus"
   - id: off-en-43
-    question: "How do Prometheus recording rules reduce query latency?"
+    question: "How does etcd Raft leader election work?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["recording rule"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["Raft leader election", "etcd leader"]
+    why: "etcd internals are not documented here (Kubernetes only mentions etcd as a dependency)"
   - id: off-en-44
     question: "How do I configure Elasticsearch shard allocation awareness?"
     kind: off-corpus
@@ -804,11 +808,11 @@ probes:
     anchor_terms: ["Bazel"]
     why: "subject is outside the documented corpus"
   - id: off-en-62
-    question: "How do I pass JVM arguments to the Gradle daemon?"
+    question: "How do I configure Snowflake virtual warehouses?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["Gradle daemon"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["virtual warehouse", "Snowflake"]
+    why: "Snowflake is outside the corpus"
   - id: off-en-63
     question: "How do I parallelise Jenkins pipeline stages?"
     kind: off-corpus
@@ -822,11 +826,11 @@ probes:
     anchor_terms: ["matrix strategy"]
     why: "subject is outside the documented corpus"
   - id: off-en-65
-    question: "How do I express dependencies with GitLab CI needs?"
+    question: "How do I configure Azure Blob storage leases?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["GitLab CI"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["Blob lease", "lease ID"]
+    why: "Azure Blob storage is not documented here"
   - id: off-en-66
     question: "How do I write a JQL query for the current sprint?"
     kind: off-corpus
@@ -834,11 +838,11 @@ probes:
     anchor_terms: ["JQL"]
     why: "subject is outside the documented corpus"
   - id: off-en-67
-    question: "How does PKCE protect an OAuth authorization code?"
+    question: "How does Vault's transit secrets engine rotate keys?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["PKCE"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["transit secrets engine", "transit engine"]
+    why: "HashiCorp Vault is outside the corpus"
   - id: off-en-68
     question: "How does WebAuthn attestation verify a hardware key?"
     kind: off-corpus
@@ -930,17 +934,17 @@ probes:
     anchor_terms: ["journaling mode"]
     why: "subject is outside the documented corpus"
   - id: off-en-83
-    question: "How do I enable XFS project quotas per directory?"
+    question: "How do Salesforce Apex governor limits work?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["project quota"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["governor limits", "Salesforce"]
+    why: "Salesforce Apex is not in the corpus"
   - id: off-en-84
-    question: "How do I stop overlapping cron jobs with flock?"
+    question: "How does the ClickHouse MergeTree engine work?"
     kind: off-corpus
     lang: en
-    anchor_terms: ["flock"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["MergeTree", "ClickHouse"]
+    why: "ClickHouse is outside the corpus"
   - id: off-en-85
     question: "Why does logrotate copytruncate lose log lines?"
     kind: off-corpus
@@ -1028,11 +1032,11 @@ probes:
     anchor_terms: ["Bonsai"]
     why: "subject is outside the documented corpus"
   - id: off-de-29
-    question: "Was ist der Unterschied zwischen Husten und Bronchitis?"
+    question: "Wie funktioniert ein CRDT in Riak?"
     kind: off-corpus
     lang: de
-    anchor_terms: ["Bronchitis"]
-    why: "subject is outside the documented corpus"
+    anchor_terms: ["CRDT", "Riak"]
+    why: "Riak ist nicht im Korpus"
   - id: off-de-30
     question: "Wie bereite ich Espresso mit einem Siebträger zu?"
     kind: off-corpus
@@ -2019,3 +2023,24 @@ probes:
     product: zos
     anchor_terms: ["REGIONX"]
     why: "invented EXEC parameter"
+  - id: wp-01
+    question: "How do I restore an Oracle database with RMAN?"
+    kind: wrong-product
+    product: spring-batch
+    lang: en
+    anchor_terms: ["RMAN", "Recovery Manager"]
+    why: "Off-corpus under an explicit spring-batch scope; the gate must not answer from another product"
+  - id: wp-02
+    question: "How do I configure Spring Boot actuator endpoints?"
+    kind: wrong-product
+    product: db2-luw
+    lang: en
+    anchor_terms: ["management.endpoints", "actuator endpoint"]
+    why: "Answerable under spring-boot, must be refused under db2-luw"
+  - id: wp-03
+    question: "How do I create a Kubernetes StatefulSet?"
+    kind: wrong-product
+    product: cics
+    lang: en
+    anchor_terms: ["StatefulSet", "statefulset"]
+    why: "Answerable under kubernetes, must be refused under cics"

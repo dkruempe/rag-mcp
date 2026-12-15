@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -25,6 +26,7 @@ import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import io.github.dkruempe.kb.domain.DocumentRecord;
 import io.github.dkruempe.kb.ingest.fetch.BlobStore;
+import io.github.dkruempe.kb.ingest.parse.PdfOutlineParser;
 import io.github.dkruempe.kb.ingest.fetch.BlobStore.BlobResource;
 import io.github.dkruempe.kb.store.DocumentRepository;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,7 @@ public class PdfPageService {
     private static final int PAGE_COUNT_CACHE_LIMIT = 256;
     private static final int PAGE_CACHE_CAPACITY = 32;
     private static final int IMAGE_CACHE_CAPACITY = 16;
+    private static final int OUTLINE_CACHE_LIMIT = 64;
 
     /** Smallest served page image width in pixels. */
     public static final int MIN_IMAGE_WIDTH = 480;
@@ -59,6 +62,7 @@ public class PdfPageService {
     private final DocumentRepository documents;
     private final BlobStore blobs;
     private final Map<String, Integer> pageCounts = new ConcurrentHashMap<>();
+    private final Map<String, Outline> outlines = new ConcurrentHashMap<>();
     private final PageCache pages = new PageCache(PAGE_CACHE_CAPACITY);
     private final ImageCache images = new ImageCache(IMAGE_CACHE_CAPACITY);
 
@@ -111,6 +115,71 @@ public class PdfPageService {
             PagePdf result = new PagePdf(bytes, page, pageCount, etag(document.contentHash(), page));
             pages.put(identity, page, result);
             return result;
+        } catch (IOException e) {
+            throw new PdfPageNotFoundException();
+        }
+    }
+
+
+    /**
+     * Returns the page count of the stored PDF, or {@code null} when the
+     * document has no readable PDF original. The value is cached by content
+     * hash; the full document is never cached.
+     */
+    public Integer pageCount(long documentId) {
+        DocumentRecord document = documents.findById(documentId).orElse(null);
+        if (document == null || document.rawPath() == null || document.rawPath().isBlank()) {
+            return null;
+        }
+        String identity = identity(document, document.rawPath());
+        Integer known = pageCounts.get(identity);
+        if (known != null) {
+            return known;
+        }
+        BlobResource blob = blobs.find(document.rawPath()).orElse(null);
+        if (blob == null || !isPdf(blob)) {
+            return null;
+        }
+        try (PDDocument source = Loader.loadPDF(blob.path().toFile())) {
+            int count = source.getNumberOfPages();
+            rememberPageCount(identity, count);
+            return count;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Bookmarks from the original PDF, independent of the chunks stored at
+     * ingest time. Existing documents whose sections were ingested before the
+     * outline resolver learned named destinations still get navigation.
+     */
+    public Outline outline(long documentId) {
+        DocumentRecord document = documents.findById(documentId)
+                .orElseThrow(PdfPageNotFoundException::new);
+        String rawPath = document.rawPath();
+        if (rawPath == null || rawPath.isBlank()) {
+            throw new PdfPageNotFoundException();
+        }
+        String identity = identity(document, rawPath);
+        Outline cached = outlines.get(identity);
+        if (cached != null) {
+            return cached;
+        }
+        BlobResource blob = blobs.find(rawPath).orElseThrow(PdfPageNotFoundException::new);
+        if (!isPdf(blob)) {
+            throw new PdfPageNotFoundException();
+        }
+        try (PDDocument source = Loader.loadPDF(blob.path().toFile())) {
+            int pageCount = source.getNumberOfPages();
+            rememberPageCount(identity, pageCount);
+            List<PdfOutlineParser.OutlineEntry> entries = PdfOutlineParser.readEntries(source);
+            Outline outline = new Outline(pageCount, List.copyOf(entries));
+            if (outlines.size() >= OUTLINE_CACHE_LIMIT) {
+                outlines.clear();
+            }
+            outlines.put(identity, outline);
+            return outline;
         } catch (IOException e) {
             throw new PdfPageNotFoundException();
         }
@@ -296,6 +365,10 @@ public class PdfPageService {
     /** Number of rendered PNG images currently cached, exposed for tests. */
     int cachedImageCount() {
         return images.size();
+    }
+
+    /** Page count plus the source PDF's own bookmarks, in document order. */
+    public record Outline(int pageCount, List<PdfOutlineParser.OutlineEntry> entries) {
     }
 
     /** One extracted page and the metadata needed to serve it. */

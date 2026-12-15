@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "kb.admin.enabled=true",
         "kb.admin.user=admin",
         "kb.admin.password=secret",
+        "kb.ui.enabled=false",
         "kb.embedding.enabled=false",
         "kb.mcp.port=0",
         "kb.mcp.token=test-token"
@@ -43,10 +44,11 @@ class AdminSecurityIntegrationTest {
     }
 
     @Test
-    void anonymousAdminApiRequestRedirectsToLogin() throws Exception {
+    void anonymousAdminApiRequestReturnsJson401() throws Exception {
         mvc.perform(get("/api/admin/status"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/admin/login"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("unauthorized")));
     }
 
     @Test
@@ -224,6 +226,14 @@ class AdminSecurityIntegrationTest {
                 "/admin/import/some-id/pending",
                 "/admin/import/some-id/delete",
                 "/admin/evals",
+                "/api/admin/ranking/profiles",
+                "/api/admin/ranking/profiles/reset",
+                "/api/admin/ranking/optimize",
+                "/api/admin/optimizer/coverage",
+                "/api/admin/optimizer/policies",
+                "/api/admin/optimizer/policies/reset",
+                "/api/admin/optimizer/runs/run-1/apply",
+                "/api/admin/optimizer/runs/run-1/discard",
                 "/admin/logout")) {
             mvc.perform(post(path).with(user("admin").roles("ADMIN")))
                     .andExpect(status().isForbidden());

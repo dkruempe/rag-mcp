@@ -84,6 +84,22 @@ public class JdbcQueryLogRepository implements QueryLogRepository {
     }
 
     @Override
+    public long countOlderThan(java.time.Instant cutoff) {
+        Long count = jdbc.sql("SELECT COUNT(*) FROM query_log WHERE ts < :cutoff")
+                .param("cutoff", JdbcMapping.timestamp(cutoff))
+                .query(Long.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public long deleteOlderThan(java.time.Instant cutoff) {
+        return jdbc.sql("DELETE FROM query_log WHERE ts < :cutoff")
+                .param("cutoff", JdbcMapping.timestamp(cutoff))
+                .update();
+    }
+
+    @Override
     public AnswerabilityFillRate answerabilityFillRate() {
         return jdbc.sql("""
                 SELECT COUNT(*), COUNT(answerable) FROM query_log

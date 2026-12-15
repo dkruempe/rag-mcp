@@ -16,6 +16,7 @@ import io.github.dkruempe.kb.domain.DocumentStatus;
 import io.github.dkruempe.kb.domain.DuplicateDocument;
 import io.github.dkruempe.kb.domain.DuplicateTitleGroup;
 import io.github.dkruempe.kb.domain.SectionRecord;
+import io.github.dkruempe.kb.store.DocumentRepository;
 import io.github.dkruempe.kb.domain.SourceKind;
 import io.github.dkruempe.kb.domain.SourceRecord;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,65 @@ class JdbcDocumentRepositoryTest {
         assertThat(stored.lastModified()).isEqualTo("Fri, 23 Oct 2026 07:28:00 GMT");
         assertThat(stored.rev()).isEqualTo(2L);
         assertThat(stored.status()).isEqualTo(DocumentStatus.ACTIVE);
+    }
+
+    @Test
+    void persistsAndReadsPageCountAndOutline() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PDF_DIR, "ibm-pdf", "file:///pdfs", "IBM_COPYRIGHT", "{}", true,
+                null));
+        Instant now = Instant.parse("2026-12-14T00:00:00Z");
+        long id = documents.createPending(new DocumentRecord(0L, sourceId, "manual.pdf",
+                "file:///manual.pdf", "Manual", "db2-zos", "12", "en", "application/pdf",
+                "IBM_COPYRIGHT", "hash-1", null, null, "raw/ab/cdef", 1L,
+                DocumentStatus.PENDING, now, now));
+
+        documents.updatePageInfo(id, 1414, List.of(
+                new io.github.dkruempe.kb.domain.DocumentOutlineEntry(0, 1, "Chapter", 3),
+                new io.github.dkruempe.kb.domain.DocumentOutlineEntry(1, 2, "Section", 5)));
+
+        DocumentRepository.PageInfo info = documents.findPageInfo(id);
+        assertThat(info.pageCount()).isEqualTo(1414);
+        assertThat(info.outline()).hasSize(2);
+        assertThat(info.outline().get(1).title()).isEqualTo("Section");
+        assertThat(info.outline().get(1).page()).isEqualTo(5);
+
+        // Replacement is per document, not additive.
+        documents.updatePageInfo(id, 10, List.of());
+        assertThat(documents.findPageInfo(id).outline()).isEmpty();
+        assertThat(documents.findPageInfo(id).pageCount()).isEqualTo(10);
+    }
+
+    @Test
+    void exactContentGroupsAndReferencedRawPathsAreQueryable() {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        JdbcDocumentRepository documents = new JdbcDocumentRepository(jdbc);
+        long sourceId = new JdbcSourceRepository(jdbc).upsert(new SourceRecord(0L,
+                SourceKind.PUBLIC_WEB, "web", "https://example.test", "TEST", "{}", true,
+                null));
+        Instant now = Instant.parse("2026-12-14T00:00:00Z");
+        long first = documents.createPending(new DocumentRecord(0L, sourceId, "a",
+                "https://example.test/a", "A", "demo", "1", "en", "text/html", "TEST",
+                "same-hash", null, null, "aa/one", 1L, DocumentStatus.PENDING, now, now));
+        long second = documents.createPending(new DocumentRecord(0L, sourceId, "b",
+                "https://example.test/b", "B", "demo", "1", "en", "text/html", "TEST",
+                "same-hash", null, null, "bb/two", 2L, DocumentStatus.PENDING, now, now));
+        documents.replaceContent(first, "A", "demo", "1", "en", "text/html", "same-hash",
+                null, null, "aa/one", 2L, now);
+        documents.replaceContent(second, "B", "demo", "1", "en", "text/html", "same-hash",
+                null, null, "bb/two", 3L, now);
+
+        assertThat(documents.findDuplicateContentGroups()).singleElement()
+                .satisfies(group -> assertThat(group.documents()).hasSize(2));
+        assertThat(documents.referencedRawPaths()).containsExactlyInAnyOrder("aa/one",
+                "bb/two");
+        assertThat(first).isPositive();
     }
 
     @Test

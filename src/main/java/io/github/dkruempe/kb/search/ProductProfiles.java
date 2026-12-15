@@ -22,16 +22,27 @@ public final class ProductProfiles {
     }
 
     public static KbProperties.ProductProfile find(KbProperties properties, String product) {
-        if (properties == null || product == null || product.isBlank()) {
+        if (properties == null) {
             return null;
         }
-        Map<String, KbProperties.ProductProfile> profiles = properties.getProducts();
-        if (profiles == null || profiles.isEmpty()) {
+        return find(properties.getProducts(), product);
+    }
+
+    public static KbProperties.ProductProfile find(Map<String, KbProperties.ProductProfile> profiles,
+            String product) {
+        Map.Entry<String, KbProperties.ProductProfile> entry = findEntry(profiles, product);
+        return entry == null ? null : entry.getValue();
+    }
+
+    /** The first YAML profile that applies, preserving the historical map order. */
+    public static Map.Entry<String, KbProperties.ProductProfile> findEntry(
+            Map<String, KbProperties.ProductProfile> profiles, String product) {
+        if (profiles == null || profiles.isEmpty() || product == null || product.isBlank()) {
             return null;
         }
         for (Map.Entry<String, KbProperties.ProductProfile> entry : profiles.entrySet()) {
             if (ProductScope.appliesToScope(entry.getKey(), product)) {
-                return entry.getValue();
+                return entry;
             }
         }
         return null;
@@ -42,7 +53,10 @@ public final class ProductProfiles {
      * the built-in one.
      */
     public static Optional<QueryParser.Operator> operator(KbProperties properties, String product) {
-        KbProperties.ProductProfile profile = find(properties, product);
+        return operator(find(properties, product));
+    }
+
+    public static Optional<QueryParser.Operator> operator(KbProperties.ProductProfile profile) {
         if (profile == null || profile.getBm25Operator() == null) {
             return Optional.empty();
         }
@@ -51,13 +65,19 @@ public final class ProductProfiles {
 
     /** Configured fusion weight, or null when the profile leaves it global. */
     public static Double bm25Weight(KbProperties properties, String product) {
-        KbProperties.ProductProfile profile = find(properties, product);
+        return bm25Weight(find(properties, product));
+    }
+
+    public static Double bm25Weight(KbProperties.ProductProfile profile) {
         return profile == null ? null : profile.getRrfBm25Weight();
     }
 
     /** Configured per-document chunk cap, or null when the profile leaves it global. */
     public static Integer maxChunksPerDoc(KbProperties properties, String product) {
-        KbProperties.ProductProfile profile = find(properties, product);
+        return maxChunksPerDoc(find(properties, product));
+    }
+
+    public static Integer maxChunksPerDoc(KbProperties.ProductProfile profile) {
         if (profile == null || profile.getMaxChunksPerDoc() == null
                 || profile.getMaxChunksPerDoc() <= 0) {
             return null;
@@ -67,7 +87,11 @@ public final class ProductProfiles {
 
     public static List<KbProperties.ProductCanonicalRule> canonicalRules(
             KbProperties properties, String product) {
-        KbProperties.ProductProfile profile = find(properties, product);
+        return canonicalRules(find(properties, product));
+    }
+
+    public static List<KbProperties.ProductCanonicalRule> canonicalRules(
+            KbProperties.ProductProfile profile) {
         return profile == null ? List.of() : profile.getCanonicalRules();
     }
 

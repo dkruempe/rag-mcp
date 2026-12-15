@@ -50,8 +50,9 @@ final class CatalogStructure {
     private static final int CATALOG_TABLE_FRAGMENT_TOKENS = 12;
     private static final int CATALOG_TABLE_FRAGMENT_LINES = 3;
     private static final Set<String> BOILERPLATE_HEADINGS = Set.of(
-            "contents", "notices", "trademarks", "index", "preface",
-            "about this book", "bibliography");
+            "contents", "notices", "legal notices", "safety notices", "trademarks", "index",
+            "preface", "about this book", "about this information", "glossary", "bibliography",
+            "related publications", "how to send your comments", "send us your comments");
 
     private CatalogStructure() {
     }

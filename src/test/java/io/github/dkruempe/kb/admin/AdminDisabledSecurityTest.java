@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "kb.home=target/admin-disabled-test",
         "kb.db.url=jdbc:h2:mem:admindisabled;DB_CLOSE_DELAY=-1",
         "kb.admin.enabled=false",
+        "kb.ui.enabled=false",
         "kb.embedding.enabled=false",
         "kb.mcp.port=0",
         "kb.mcp.token=disabled-token"

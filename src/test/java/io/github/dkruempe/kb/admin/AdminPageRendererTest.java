@@ -154,6 +154,64 @@ class AdminPageRendererTest {
     }
 
     @Test
+    void sourceFormGuidesThroughWizardStepsAndCollapsesAdvancedJson() {
+        String html = AdminSourcePageRenderer.form(null, SourceConfig.defaults(), "admin",
+                "csrf", null);
+
+        assertThat(html).contains("wizard-steps");
+        assertThat(html).contains("Type and identity");
+        assertThat(html).contains("Location and discovery");
+        assertThat(html).contains("Search metadata");
+        assertThat(html).contains("Review and enable");
+        assertThat(html).contains("Advanced connector configuration");
+        assertThat(html).contains("data-source-form");
+        assertThat(html).contains("data-source-kind");
+        assertThat(html).contains("data-hint=");
+        assertThat(html).contains("name=\"product\"");
+        assertThat(html).contains("name=\"recursive\"");
+        assertThat(html).contains("data-config-json");
+        assertThat(html).contains("data-config-json-error");
+
+        String saved = AdminSourcePageRenderer.form(null, SourceConfig.defaults(), "admin",
+                "csrf", "Source saved. Next: run a preflight.", null);
+        assertThat(saved).contains("callout-success");
+        assertThat(saved).contains("Source saved. Next: run a preflight.");
+    }
+
+    @Test
+    void overviewSeparatesQuickActionsFromTheAdvancedLauncher() {
+        SourceSummary source = new SourceSummary(1, SourceKind.PDF_DIR, "ibm-db2",
+                "/data/ibm/db2", "IBM_COPYRIGHT", true, Instant.now(), 9);
+        String html = AdminPageRenderer.overview(
+                new RuntimeStatus(RuntimeStatus.Status.READY, List.of(), "ok", Map.of()),
+                null, List.of(), List.of(source), "admin", "csrf");
+
+        assertThat(html).contains("Start a job");
+        assertThat(html).contains("Ingest a source");
+        assertThat(html).contains("Rebuild the search index");
+        assertThat(html).contains("Retry failed items");
+        assertThat(html).contains("Create a backup");
+        assertThat(html).contains("Advanced job launcher");
+        assertThat(html).contains("data-job-launcher");
+        assertThat(html).contains("data-job-for=\"EVAL\"");
+        assertThat(html).contains("href=\"/admin/sources\"");
+    }
+
+    @Test
+    void adminShellGroupsNavigationAndKeepsTheOperatorIdentity() {
+        String html = AdminPageChrome.header("sources", "operator", "csrf");
+
+        assertThat(html).contains("admin-shell");
+        assertThat(html).contains("admin-nav-group\">Operate");
+        assertThat(html).contains("admin-nav-group\">Data");
+        assertThat(html).contains("admin-nav-group\">Quality");
+        assertThat(html).contains("admin-nav-link is-active\" href=\"/admin/sources\"");
+        assertThat(html).contains("Signed in as <strong>operator</strong>");
+        assertThat(html).contains("Back to knowledge base");
+        assertThat(html).contains("name=\"_csrf\" value=\"csrf\"");
+    }
+
+    @Test
     void backupVerifyLinkUrlEncodesTheName() {
         AdminBackupService.BackupEntry entry = new AdminBackupService.BackupEntry(
                 "kb test#1", Instant.now(), 1024L, true);

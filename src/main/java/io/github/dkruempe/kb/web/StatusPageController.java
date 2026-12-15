@@ -32,4 +32,21 @@ public class StatusPageController {
         return StatusPageRenderer.render(snapshot.status(), snapshot.stats(),
                 statsError, snapshot.capturedAt(), snapshot.stale());
     }
+
+    @GetMapping(value = "/api/status", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public StatusView statusData() {
+        StatusSnapshotService.Snapshot snapshot = snapshots.snapshot();
+        String statsError = snapshot.stats() == null
+                ? StatusSnapshotService.STATS_ERROR_HINT
+                : null;
+        return new StatusView(snapshot.status(), snapshot.stats(), statsError,
+                snapshot.capturedAt(), snapshot.stale());
+    }
+
+    /** JSON shape consumed by the React status page. */
+    public record StatusView(io.github.dkruempe.kb.config.RuntimeStatus status,
+            io.github.dkruempe.kb.search.StatsService.KbStats stats, String statsError,
+            java.time.Instant capturedAt, boolean stale) {
+    }
 }

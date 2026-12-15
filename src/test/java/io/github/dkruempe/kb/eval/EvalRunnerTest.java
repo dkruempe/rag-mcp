@@ -151,6 +151,34 @@ class EvalRunnerTest {
     }
 
     @Test
+    void reportsProgressForEveryQuestionIncludingInvalidOnes() throws Exception {
+        Path file = write("""
+                version: 1
+                questions:
+                  - id: hit
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    external_id: a.adoc
+                  - id: miss
+                    question: "unfindable topic"
+                    category: de-paraphrase
+                    source: docs
+                    external_id: b.adoc
+                  - id: invalid
+                    question: "where is it?"
+                    category: identifier
+                    source: missing
+                    external_id: x.adoc
+                """);
+        java.util.List<String> events = new java.util.ArrayList<>();
+
+        runner.run(file, (completed, total) -> events.add(completed + "/" + total));
+
+        assertThat(events).containsExactly("1/3", "2/3", "3/3");
+    }
+
+    @Test
     void writesMarkdownAndJson() throws Exception {
         Path file = write("""
                 questions:
@@ -465,6 +493,44 @@ class EvalRunnerTest {
         assertThat(report.totalQuestions()).isEqualTo(expected.size());
         assertThat(report.results()).extracting(EvalReport.QuestionResult::id)
                 .containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void productFilterAndOverrideAreAppliedBeforeTheSplit() throws Exception {
+        Path file = write("""
+                version: 1
+                questions:
+                  - id: a-1
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    product: prod-a
+                    external_id: a.adoc
+                  - id: b-1
+                    question: "How do I lock a table?"
+                    category: en-natural
+                    source: docs
+                    product: prod-b
+                    external_id: a.adoc
+                """);
+        SearchResult result = new SearchResult("q", "q", List.of(), 0, 0, false, "keyword",
+                Instant.EPOCH);
+        io.github.dkruempe.kb.search.EffectiveProductProfile profile =
+                new io.github.dkruempe.kb.search.EffectiveProductProfile("prod-a", null, "prod-a",
+                        new KbProperties.ProductProfile());
+        when(search.explain(any(SearchRequest.class), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenAnswer(invocation -> SearchService.SearchExplanation.of(result));
+        EvalRunner.EvalRunConfig config = new EvalRunner.EvalRunConfig("keyword", 5, "off", 42,
+                "prod-a", List.of(), profile, false, false, false, false);
+
+        EvalReport report = runner.run(file, (completed, total) -> { }, config);
+
+        assertThat(report.totalQuestions()).isEqualTo(1);
+        org.mockito.Mockito.verify(search).explain(any(SearchRequest.class),
+                org.mockito.ArgumentMatchers.eq(profile), org.mockito.ArgumentMatchers.eq(false),
+                org.mockito.ArgumentMatchers.eq(false));
     }
 
     private Path write(String yaml) throws Exception {

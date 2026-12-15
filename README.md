@@ -242,16 +242,45 @@ answerability gate and a release gate against a stored baseline. Numbers and met
 | `kb_stats` | documents, chunks, index, embeddings |
 | `kb_health` | READY/DEGRADED/DOWN with reasons and a next step |
 | `kb_ingest` / `kb_ingest_status` | runtime ingestion in the serving JVM (admin, off by default) |
+| `kb_eval_sets` | eval files plus per-product tune/validate coverage (admin, read-only) |
+| `kb_eval_questions` | questions of one eval set with target and coverage (admin, read-only) |
+| `kb_eval_question_add` | append one validated gold question to a home set (admin write, off by default) |
 
 OpenCode:
 
 ```jsonc
-{ "mcp": { "kb": { "type": "remote", "url": "http://127.0.0.1:8080/mcp" } } }
+{
+  "mcp": {
+    "servers": {
+      "kb": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:KB_MCP_TOKEN}"
+        }
+      }
+    }
+  }
+}
 ```
+
+The project-level `.opencode/opencode.json` declares the same endpoint as a disabled
+`kb.local` entry; set `KB_MCP_TOKEN` and remove `disabled` to use it.
 
 A standard server exposes six read-only tools (`kb_search`, `kb_get_document`,
 `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`), all with explicit
-read-only/destructive/idempotent/open-world hints. The live contract is verified with:
+read-only/destructive/idempotent/open-world hints. `KB_ADMIN_INGEST_ENABLED=true` adds
+`kb_ingest`/`kb_ingest_status` (eight tools). `KB_ADMIN_EVAL_ENABLED=true` adds the
+read-only `kb_eval_sets`/`kb_eval_questions` (eight tools); with
+`KB_ADMIN_EVAL_WRITE_ENABLED=true` and a non-empty `KB_MCP_TOKEN`, the write tool
+`kb_eval_question_add` is added (nine tools; eleven with ingest as well). Bundled eval sets
+are read-only; a home file with the same name shadows them for reads, and writes always go
+to `KB_HOME/eval`. The twelve bundled `questions-*-coverage.yaml` sets close the remaining
+optimizer gaps: every product now has an eligible (`>=10` tune / `>=10` validate) set, with
+the older benchmark sets covering `cics`, `cobol`, `db2-luw`, `spring-boot` and `zos`; they
+are coverage-only and do not replace the measured benchmark sets. The live contract is
+verified with:
 
 ```bash
 scripts/mcp-contract.sh   # starts an isolated demo, handshakes, asserts 6 tools + hints
@@ -299,7 +328,7 @@ mvn -B -ntp verify     # tests, PMD gate
 mvn -B -ntp package    # target/kb.jar
 ```
 
-1748 tests, in-memory Derby and H2, no network required.
+2041 tests, in-memory Derby and H2, no network required.
 
 Project structure, architecture decisions and extension points:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Checks and conventions:

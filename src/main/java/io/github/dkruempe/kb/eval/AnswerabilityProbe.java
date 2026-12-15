@@ -25,7 +25,10 @@ public record AnswerabilityProbe(
 
     public enum Kind {
         OFF_CORPUS("off-corpus"),
-        NEAR_MISS("near-miss");
+        NEAR_MISS("near-miss"),
+        AMBIGUOUS("ambiguous"),
+        WRONG_PRODUCT("wrong-product"),
+        INSUFFICIENT_EVIDENCE("insufficient-evidence");
 
         private final String slug;
 
@@ -50,7 +53,8 @@ public record AnswerabilityProbe(
                 }
             }
             throw new IllegalArgumentException("Unknown kind '" + value
-                    + "' (expected off-corpus or near-miss)");
+                    + "' (expected one of " + java.util.Arrays.stream(values())
+                            .map(Kind::slug).toList() + ")");
         }
     }
 

@@ -181,3 +181,12 @@ questions:
     external_id: docs/current/transaction-iso.html
     heading_contains: "Transaction Isolation"
     must_contain_terms: ["SERIALIZABLE", "READ COMMITTED"]
+
+  - id: pg-create-database-4
+    question: "How do I create a new database with CREATE DATABASE?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "docs/current/sql-createdatabase.html"
+    heading_contains: "Description"
+    must_contain_terms: ["CREATE DATABASE"]

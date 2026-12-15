@@ -2,6 +2,8 @@ package io.github.dkruempe.kb.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class PageChromeTest {
@@ -59,6 +61,8 @@ class PageChromeTest {
         assertThat(dashboard).contains(
                 "<a class=\"nav-link is-active\" href=\"/dashboard\" aria-current=\"page\">Dashboard</a>");
         assertThat(dashboard).contains("<a class=\"nav-link\" href=\"/status\">Status</a>");
+        assertThat(dashboard).contains(
+                "<a class=\"nav-link\" href=\"/documents\">Documents</a>");
         assertThat(dashboard).contains("data-theme-toggle");
         assertThat(dashboard).contains("data-nav-toggle");
         assertThat(dashboard).contains("aria-controls=\"site-nav\"");
@@ -106,6 +110,31 @@ class PageChromeTest {
         assertThat(unknown).contains("<p class=\"metric-value\">"
                 + "<span class=\"text-muted\">unknown</span></p>");
         assertThat(unknown).doesNotContain("metric-hint");
+    }
+
+    @Test
+    void breadcrumbsLinkEarlierEntriesAndLeaveTheCurrentOnePlain() {
+        String html = PageChrome.breadcrumbs(List.of(
+                new PageChrome.Breadcrumb("Dashboard", "/dashboard"),
+                new PageChrome.Breadcrumb("Document <12>")));
+
+        assertThat(html).contains("<nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\">");
+        assertThat(html).contains("<a href=\"/dashboard\">Dashboard</a>");
+        assertThat(html).contains("<span class=\"breadcrumb-current\">Document &lt;12&gt;</span>");
+        assertThat(html).doesNotContain("aria-current");
+        assertThat(PageChrome.breadcrumbs(List.of())).isEmpty();
+    }
+
+    @Test
+    void noticeEscapesTextAndSelectsTheTone() {
+        String html = PageChrome.notice("danger", "Failed <save>", "Value <b>x</b>", true);
+
+        assertThat(html).contains("callout-danger");
+        assertThat(html).contains("role=\"status\"");
+        assertThat(html).contains("<h2>Failed &lt;save&gt;</h2>");
+        assertThat(html).contains("Value &lt;b&gt;x&lt;/b&gt;");
+        assertThat(html).doesNotContain("<b>x</b>");
+        assertThat(PageChrome.notice("info", null, "  ", false)).isEmpty();
     }
 
     @Test

@@ -4,8 +4,10 @@
 
 `kb` is a local RAG service: Spring Batch 6 ingestion into Derby/H2, Apache Lucene as a
 derived index, a read-only web UI and an MCP server. Single Java 21 / Spring Boot 4.2
-application, packaged as **`target/kb.jar`**. No Gradle, no Maven wrapper, no frontend
-build; `src/main/resources/static/assets/app.{css,js}` are hand-written.
+application, packaged as **`target/kb.jar`**. No Gradle, no Maven wrapper. The existing
+server-rendered assets `src/main/resources/static/assets/app.{css,js}` are hand-written;
+a React/TypeScript/Vite application lives in `frontend/`, owns every UI route and is
+packaged into `target/kb.jar` with `-Pfrontend`.
 
 Start with `docs/README.md` (documentation hub), then `docs/ARCHITECTURE.md`,
 `docs/SEARCH.md`, and `docs/DEVELOPMENT.md`.
@@ -14,7 +16,7 @@ When prose and code/scripts disagree, trust the code/scripts.
 ## Build and test
 
 ```bash
-mvn -B -ntp test                    # full suite; currently 1748 tests
+mvn -B -ntp test                    # full suite; currently 2041 tests
 mvn -B -ntp -Dtest=LuceneSearchIndexTest test
 mvn -B -ntp -Dtest=LuceneSearchIndexTest#searchesIdentifiersAndFiltersByProduct test
 mvn -B -ntp package                 # tests + target/kb.jar
@@ -26,6 +28,10 @@ bash scripts/kb-verify-restore.sh <bundle>  # restore drill (temp home)
 scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation hints
 ```
 
+- `python3 ~/.config/opencode/skills/quality-gates/scripts/quality-check.py fast|standard|full` (or `/quality
+  fast|standard|full`) is the global quality entry point; it detects this repository. `fast` compiles and typechecks;
+  `standard` runs the Maven verify/PMD gate, docs checks, test-count gate, and frontend check; `full` adds eval
+  fixtures, ShellCheck/Actionlint when installed, and E2E when `RUN_E2E=1`.
 - Run from the repo root. Eval/config paths are filesystem-relative.
 - Real-PDF and ONNX tests are skipped when `data/ibm` or model files are absent; no test
   needs network.
@@ -57,7 +63,10 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
   tests need (`data/models`); the nightly workflow caches them.
 - `scripts/mcp-contract.sh` starts an isolated demo server and performs the real
   `initialize`/`tools/list` handshake. `scripts/mcp-probe.py` is the dependency-free
-  probe; `docs/MCP-TOOLS.md` is the directory/M8ven contract.
+  probe; `docs/MCP-TOOLS.md` is the directory/M8ven contract. The default surface is six
+  tools; `KB_ADMIN_INGEST_ENABLED` adds the ingest pair, `KB_ADMIN_EVAL_ENABLED` adds the
+  read-only `kb_eval_sets`/`kb_eval_questions`, and `KB_ADMIN_EVAL_WRITE_ENABLED` plus a
+  non-empty `KB_MCP_TOKEN` adds `kb_eval_question_add` (eleven with ingest).
 - `install/tests/run.sh` builds local releases, serves them through `file://`, and covers
   fresh/idempotent install, checksum refusal, old Java, unsupported OS, backup, update and
   uninstall. It needs `target/kb.jar` but no network and no root.
@@ -97,6 +106,7 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
 
 - `.github/workflows/ci.yml`: `docs` (structure, anchors, eval fixtures), `build`
   (`mvn -B -ntp verify`, test-count gate, Jar + SHA-256, installer archives + zip),
+  `frontend` (Node 24, typecheck, lint, Vitest, Vite build, packaged-jar Playwright E2E),
   `installer` (Ubuntu), `installer-macos`, `installer-windows` (PowerShell 5.1 and 7),
   `installer-system`, `installer-homebrew`, `scripts` (ShellCheck, Actionlint, PowerShell
   syntax/ASCII), and `image` (Compose check, image build, container smoke).
@@ -123,12 +133,14 @@ scripts/mcp-contract.sh              # live MCP handshake: 6 tools + annotation 
 - Lucene is derived and rebuildable with `--kb.mode=rebuild-index`; it is not a source
   of truth.
 - `doctor`, `rebuild-index` and a completed `batch` prune orphaned embedding-cache rows;
-  `kb_health` reports `orphaned_embeddings` (expected 0 afterwards). `doctor` also reports
-  retention; raw-GC and `query_log` deletion are dry-run unless the corresponding
-  `--kb.retention.*-dry-run=false` flag is set.
+  `kb_health` reports `orphaned_embeddings` (expected 0 afterwards). Retention is
+  implemented as `--kb.mode=retention`: dry-run by default (`kb.retention.apply=false`),
+  grace period, reference/backup/active-job/fraction guards and an audit JSONL; it never
+  deletes a referenced blob or a backup. A productive apply stays an explicit operator
+  decision.
 - The ingest scheduler is opt-in via `kb.ingest.schedule.cron` (empty = off). It never sets
   `full-rescan=true` and skips while another admin/ingest job is active.
-- Schema version is 8; `DatabaseBootstrap` keeps an ordered list of idempotent
+- Schema version is 11; `DatabaseBootstrap` keeps an ordered list of idempotent
   `MigrationStep`s and records every applied version exactly once in `schema_version`.
   Add a step at the end and bump `CURRENT_SCHEMA_VERSION`; never edit an existing step.
   `metric_snapshot` stores persisted dashboard/status values. Do not add per-source tables
@@ -299,10 +311,11 @@ rerun `--kb.mode=rebuild-index` (embeddings resume from the cache), then
   questions must come back `answerable=false`. Do not replace it with a score threshold:
   BM25, RRF and Lucene's `(1+cos)/2` are not comparable. The verdict is page-bound:
   an empty page past the last hit is `offset_exhausted`, never `answerable=true`.
-- Gate quality is measured, not assumed: `eval/answerability-negatives.yaml` (100
+- Gate quality is measured, not assumed: `eval/answerability-negatives.yaml` (303
   probes) plus `--kb.eval.negatives=<file>` reports FPR and TPR in the same eval
-  run. `--kb.search.answerability-v2=true` is an opt-in precision mode; it does
-  not meet the 5 %/90 % target yet, so v1 stays the default.
+  run. `kb.search.answerability-rule=strict` is the default; v1/v2/mixed/calibrated
+  remain selectable, and `--kb.search.answerability-v2=true` is an opt-in precision
+  mode.
 - Queries should be English: the corpus is English and free-form German ranks
   measurably worse (MRR 0.68 vs 0.86). The glossary expands common German terms,
   and `kb_search` tells callers to translate before searching.
@@ -315,7 +328,12 @@ rerun `--kb.mode=rebuild-index` (embeddings resume from the cache), then
 - Eval reports carry a corpus fingerprint; `scripts/eval-gate.sh` refuses to compare
   different corpora (exit 2) unless `--allow-corpus-drift` is passed.
 - Eval sets exist identically in `src/main/resources/eval/` and
-  `src/test/resources/eval/`. Update both when changing gold questions.
+  `src/test/resources/eval/`. Update both when changing gold questions. The twelve
+  `questions-*-coverage.yaml` sets are additive coverage-only sets (20 questions, 10 tune /
+  10 validate) so every product is optimizer-eligible; `EvalSetCoverageTest` enforces
+  that, and `EvalQuestionResolvabilityAuditTest` (`-Dkb.audit.eval=true`, live `./data`)
+  checks target resolution. Existing benchmark sets and their published metrics are
+  unchanged.
 - CLI eval takes a filesystem path and defaults to
   `src/test/resources/eval/questions.yaml`; default mode is `keyword`, so pass
   `--kb.eval.mode=hybrid` for the documented metrics.
@@ -388,6 +406,19 @@ Rules:
 7. **Verify with `scripts/check-docs.sh`** before committing (`exit 0` and the
    `docs check OK` line). CI runs the same script.
 
+## Knowledge base
+
+Use the local `kb.intern` corpus for documented product behavior before answering from memory. Load the
+`kb-intern` skill for the workflow.
+
+- Relevant products: `spring-boot` (4.0), `spring-batch` (6.0), `maven`, `junit`, `postgresql`, `docker`,
+  `kubernetes`, and `typescript`.
+- Query in English, pass the product filter, check `answerable`, and resolve every citation with
+  `kb_get_document` before citing `[doc_id:Lx-Ly]`.
+- The KB documents the product; this repository's POM, source, CI, and test output win for project state. Check the
+  hit version against the POM before applying version-specific advice.
+- The full active catalog is `~/.config/opencode/docs/kb-intern-catalog.md`.
+
 ## Repository map
 
 - `KbApplication` / `KbRuntime` / `config/ModeRunner`: pre-Spring modes, lock, dispatch.
@@ -397,6 +428,7 @@ Rules:
 - `search`: `SearchService`, `QueryExpander`, `DocumentService`.
 - `web`: read-only UI, citations, PDF endpoints/viewer. `admin`: authenticated jobs/UI.
 - `mcp`: tool catalog and auth. `progress`: CLI batch progress server (port 0 = off).
+- `frontend`: optional React/TypeScript/Vite workspace served at `/ui`; Node is build-only.
 
 ## Known stale docs
 
@@ -410,3 +442,34 @@ Do not blindly trust prose metrics or old roadmap/status sections:
   catch-up code.
 - Everything under `docs/archive/` is historical by definition. Never cite an archived
   plan, review or report as current behavior or current metrics.
+
+## Frontend (React under `/ui`)
+
+- Read `docs/FRONTEND_DEVELOPMENT.md` before the first frontend change in a session.
+- Load the matching skills: `rag-mcp-frontend` always, plus `frontend-design`,
+  `react-typescript`, `frontend-architecture`, `accessibility`, `playwright-testing` or
+  `frontend-performance` for the task at hand.
+- The production contract is unchanged: one JVM, one Spring Boot process, one local
+  `KB_HOME`, no Node server, no external database. Node is development/test/build only.
+- React owns every user-facing route (`/`, `/dashboard`, `/search`, `/documents`,
+  `/status`, `/document/**`, `/admin/**`). `FrontendRouteFilter` forwards those GETs to
+  `index.html`; `kb.ui.enabled=true` is the default. Technical endpoints (`/api/**`,
+  `/assets/**`, `/mcp`, `/oauth`, `/actuator`, PDF/source bytes) stay in Spring.
+- Old renderers/controllers are reachable only with `kb.ui.enabled=false` for legacy
+  controller tests. They are not a supported UI. See
+  `docs/plans/2026-12-09-react-ui-migration.md` for the parity matrix and remaining cleanup.
+- Never bypass Spring Security or CSRF for UI convenience. `/admin/**` and
+  `/api/admin/**` stay server-protected. Never put credentials, session ids or CSRF tokens
+  in `localStorage`.
+- Do not change MCP schemas, retrieval, ranking, ingestion or evaluation for a pure UI task.
+- Build the default jar without Node: `mvn -B -ntp -DskipTests package`. Build the jar with
+  the React bundle: `mvn -B -ntp -Pfrontend -DskipTests package`.
+- Frontend checks: `cd frontend && npm run typecheck && npm run lint && npm test && npm run
+  build && npm run test:e2e`.
+- After every frontend change, verify the actual page in a real browser with Playwright MCP:
+  console errors, the changed interaction, and a screenshot at desktop and 375 px. Unit
+  tests alone are not acceptance.
+- E2E tests use `scripts/e2e-server.sh` with a temporary `KB_HOME` and port 18080; they never
+  touch `./data`. A disposable admin password is a test fixture, not a real credential.
+- `data/`, `frontend/node_modules/`, `frontend/dist/`, `frontend/test-results/` and
+  `frontend/playwright-report/` are git-ignored.

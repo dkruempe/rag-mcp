@@ -44,19 +44,20 @@ public class AdminSourceController {
     public String createForm(Authentication authentication, CsrfToken csrfToken,
             @ModelAttribute("adminError") String error) {
         return AdminSourcePageRenderer.form(null, SourceConfig.defaults(),
-                user(authentication), csrfToken.getToken(), error);
+                user(authentication), csrfToken.getToken(), null, error);
     }
 
     @GetMapping(value = "/admin/sources/{id}", produces = "text/html;charset=UTF-8")
     @ResponseBody
     public String editForm(@PathVariable long id, Authentication authentication,
-            CsrfToken csrfToken, @ModelAttribute("adminError") String error) {
+            CsrfToken csrfToken, @ModelAttribute("adminError") String error,
+            @ModelAttribute("adminMessage") String message) {
         SourceRecord source = sources.find(id);
         if (source == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown source");
         }
         return AdminSourcePageRenderer.form(source, sources.config(source),
-                user(authentication), csrfToken.getToken(), error);
+                user(authentication), csrfToken.getToken(), message, error);
     }
 
     @PostMapping("/admin/sources")
@@ -76,10 +77,14 @@ public class AdminSourceController {
                 form.get("configJson"),
                 Boolean.parseBoolean(form.get("enabled")));
         try {
-            sources.save(id, values);
+            SourceRecord saved = sources.save(id, values);
             audit.record(user, "source.save", form.get("name"), "SAVED");
-            redirect.addFlashAttribute("adminMessage", "Source saved.");
-            return "redirect:/admin/sources";
+            redirect.addFlashAttribute("adminMessage",
+                    "Source saved. Next: run a bounded preflight, then start the ingest.");
+            Long target = saved == null ? id : saved.id();
+            return target == null || target <= 0
+                    ? "redirect:/admin/sources"
+                    : "redirect:/admin/sources/" + target;
         } catch (RuntimeException e) {
             audit.record(user, "source.save", form.get("name"), "FAILED");
             redirect.addFlashAttribute("adminError", e.getMessage());

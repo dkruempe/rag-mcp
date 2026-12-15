@@ -6,8 +6,10 @@ import java.util.Comparator;
 import java.util.List;
 
 import io.github.dkruempe.kb.config.KbProperties;
+import io.github.dkruempe.kb.config.RuntimeStatus;
 import io.github.dkruempe.kb.progress.IngestProgressTracker;
 import io.github.dkruempe.kb.progress.IngestProgressTracker.Snapshot;
+import io.github.dkruempe.kb.search.StatsService;
 import io.github.dkruempe.kb.web.DashboardPageRenderer.JobRun;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
@@ -37,6 +39,9 @@ public class DashboardPageController {
     private final ObjectProvider<JobExplorer> jobExplorer;
     private final IngestProgressTracker progress;
     private final boolean adminEnabled;
+    private final KbProperties properties;
+    private io.github.dkruempe.kb.ops.JobHistoryService jobHistory;
+    private io.github.dkruempe.kb.ops.RetentionService retention;
 
     public DashboardPageController(StatusSnapshotService snapshots,
             ObjectProvider<JobExplorer> jobExplorer, IngestProgressTracker progress,
@@ -44,8 +49,19 @@ public class DashboardPageController {
         this.snapshots = snapshots;
         this.jobExplorer = jobExplorer;
         this.progress = progress;
+        this.properties = properties;
         this.adminEnabled = properties != null && properties.getAdmin() != null
                 && properties.getAdmin().isEnabled();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setJobHistoryService(io.github.dkruempe.kb.ops.JobHistoryService jobHistory) {
+        this.jobHistory = jobHistory;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRetentionService(io.github.dkruempe.kb.ops.RetentionService retention) {
+        this.retention = retention;
     }
 
     @GetMapping(value = {"/", "/dashboard"}, produces = MediaType.TEXT_HTML_VALUE)
@@ -80,6 +96,122 @@ public class DashboardPageController {
         return DashboardPageRenderer.render(snapshot.status(), snapshot.stats(),
                 statsError, jobs, jobsError, progressSnapshot, adminEnabled,
                 snapshot.capturedAt(), snapshot.stale());
+    }
+
+
+    @GetMapping(value = "/api/dashboard", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public DashboardView dashboardData() {
+        StatusSnapshotService.Snapshot snapshot = snapshots.snapshot();
+        List<JobRun> jobs = List.of();
+        String jobsError = null;
+        try {
+            JobExplorer explorer = jobExplorer.getIfAvailable();
+            if (explorer == null) {
+                jobsError = "JobExplorer is not available in this context";
+            } else {
+                jobs = recentJobs(explorer);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Reading job history for the dashboard failed", e);
+            jobsError = "see KB_HOME/logs/kb.log for details";
+        }
+        Snapshot progressSnapshot;
+        try {
+            progressSnapshot = progress == null ? null : progress.snapshot();
+        } catch (RuntimeException e) {
+            progressSnapshot = null;
+        }
+        String statsError = snapshot.stats() == null
+                ? StatusSnapshotService.STATS_ERROR_HINT
+                : null;
+        return new DashboardView(snapshot.status(), snapshot.stats(), statsError, jobs,
+                jobsError, progressSnapshot, adminEnabled, snapshot.capturedAt(),
+                snapshot.stale(), backupView(), healthView(snapshot.status()),
+                retentionView(), failedJobs(), runningJobs());
+    }
+
+    /** JSON shape consumed by the React dashboard. */
+    public record DashboardView(RuntimeStatus status, StatsService.KbStats stats,
+            String statsError, List<JobRun> jobs, String jobsError, Snapshot progress,
+            boolean adminEnabled, java.time.Instant capturedAt, boolean stale,
+            BackupView backup, HealthView health, RetentionView retention,
+            List<io.github.dkruempe.kb.ops.JobHistoryService.JobRunView> failedJobs,
+            List<io.github.dkruempe.kb.ops.JobHistoryService.JobRunView> runningJobs) {
+    }
+
+    /** Backup state: age and staleness are first-class operational signals. */
+    public record BackupView(boolean available, String newest, Long ageDays, boolean stale,
+            int bundles, String problem) {
+    }
+
+    /** Liveness is process-level; readiness mirrors the runtime status verdict. */
+    public record HealthView(boolean live, boolean ready, String status, String nextStep) {
+    }
+
+    /** Retention is dry-run unless explicitly enabled; never hidden. */
+    public record RetentionView(boolean configured, boolean dryRun, long queryLogRows,
+            long queryLogCandidates, long queryLogNotDue, long rawFiles, long rawCandidates,
+            long rawNotDue, long rawProtectedFiles, long rawReferencedPaths,
+            long rawReferencedMissing, boolean blocked, List<String> reasons) {
+    }
+
+    private BackupView backupView() {
+        io.github.dkruempe.kb.ops.BackupStatus.Status status =
+                io.github.dkruempe.kb.ops.BackupStatus.inspect(
+                        properties == null ? null : properties.getHome(),
+                        properties == null ? null : properties.getBackupRoot(),
+                        java.time.Clock.systemUTC());
+        return new BackupView(status.available(), status.newest(), status.ageDays(),
+                status.stale(), status.bundles(), status.problem());
+    }
+
+    private HealthView healthView(RuntimeStatus status) {
+        return new HealthView(true, status.status() == RuntimeStatus.Status.READY,
+                status.status().name(), status.nextStep());
+    }
+
+    private RetentionView retentionView() {
+        if (retention == null) {
+            return new RetentionView(false, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, false,
+                    List.of());
+        }
+        try {
+            io.github.dkruempe.kb.ops.RetentionService.Plan plan = retention.plan();
+            return new RetentionView(true, !properties.getRetention().isApply(),
+                    plan.queryLogRows(), plan.queryLogCandidates(), plan.queryLogNotDue(),
+                    plan.rawFiles(), plan.rawCandidates(), plan.rawNotDue(),
+                    plan.rawProtectedFiles(), plan.rawReferenced(),
+                    plan.rawReferencedMissing(), plan.blocked(), plan.reasons());
+        } catch (RuntimeException e) {
+            log.warn("Retention plan for the dashboard failed", e);
+            return new RetentionView(true, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, true,
+                    List.of("retention plan failed; see logs"));
+        }
+    }
+
+    private List<io.github.dkruempe.kb.ops.JobHistoryService.JobRunView> failedJobs() {
+        return jobHistoryItems().stream().filter(
+                io.github.dkruempe.kb.ops.JobHistoryService.JobRunView::failed)
+                .limit(5).toList();
+    }
+
+    private List<io.github.dkruempe.kb.ops.JobHistoryService.JobRunView> runningJobs() {
+        return jobHistoryItems().stream().filter(
+                io.github.dkruempe.kb.ops.JobHistoryService.JobRunView::running)
+                .limit(5).toList();
+    }
+
+    private List<io.github.dkruempe.kb.ops.JobHistoryService.JobRunView> jobHistoryItems() {
+        if (jobHistory == null) {
+            return List.of();
+        }
+        try {
+            return jobHistory.history(50, 0, null, null).items();
+        } catch (RuntimeException e) {
+            log.warn("Unified job history for the dashboard failed", e);
+            return List.of();
+        }
     }
 
     @GetMapping(value = "/api/dashboard/progress", produces = MediaType.APPLICATION_JSON_VALUE)

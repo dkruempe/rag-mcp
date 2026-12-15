@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-07
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -68,7 +68,19 @@ $KB_HOME/
   sentence; on failure the service stays up, search falls back to keyword and
   `kb_health` reports `embedding: fallback` with `DEGRADED`. A missing model,
   by contrast, remains the deliberate keyword-only operation (`embedding: unavailable`, `READY`).
-- Health: `curl -fsS http://127.0.0.1:8080/actuator/health` (`serve` only).
+- Health: `curl -fsS http://127.0.0.1:8080/live` is the cheap liveness probe
+  (process answers HTTP, no store access). `curl -fsS
+  http://127.0.0.1:8080/ready` is the readiness probe (store/index consistency,
+  no ANN self-recall; 503 only on DOWN). The detailed diagnostic endpoint remains
+  `/actuator/health` (`serve` only). Container healthchecks use `/live`; a load
+  balancer should use `/ready`.
+- Backpressure: POST `/mcp` is bounded by `kb.concurrency.max-in-flight` (8) and
+  `kb.concurrency.queue-capacity` (32). Over capacity returns HTTP **429** with
+  `Retry-After: 1`; the response body names `too_many_requests`. This bounds an
+  agent fan-out without blocking request threads.
+- Holdout guard: `scripts/check-holdout.sh` verifies the frozen holdout against
+  its SHA-256 manifest; run it before an eval round. Regenerating the holdout is
+  an explicit reviewed change (`scripts/build-holdout.py --write`).
   `DEGRADED` means index drift; `DOWN` means the database (Derby/H2) or Lucene is not
   reachable. The actuator exposes only the status (`show-details: never`); the details
   (`index_lag`, `reasons`, `derby`, counts, `next_step`) come from `--kb.mode=status`,
@@ -274,22 +286,32 @@ Procedure, rollback and limits: [SYNC.md](SYNC.md).
 ## Runtime ingestion
 
 New content in the running `serve` process arrives through the MCP tool `kb_ingest`.
-Two switches control this; **both** must be `true`, otherwise `kb_ingest` and
-`kb_ingest_status` are missing from `tools/list` and cannot be called:
+`kb_ingest` needs `kb.admin.enabled` and `kb.admin.ingest-enabled`; **both** must be
+`true`, otherwise `kb_ingest` and `kb_ingest_status` are missing from `tools/list` and
+cannot be called. The two eval flags in the same table are independent of ingestion:
 
 | Property | Env variable | Default | Effect |
 |---|---|---|---|
 | `kb.admin.enabled` | `KB_ADMIN_ENABLED` | `false` | admin subsystem: `/admin`, admin jobs, ingest service in the `serve` JVM |
 | `kb.admin.ingest-enabled` | `KB_ADMIN_INGEST_ENABLED` | `false` | additionally exposes `kb_ingest`/`kb_ingest_status` through MCP |
+| `kb.admin.eval-enabled` | `KB_ADMIN_EVAL_ENABLED` | `false` | additionally exposes the read-only `kb_eval_sets`/`kb_eval_questions` |
+| `kb.admin.eval-write-enabled` | `KB_ADMIN_EVAL_WRITE_ENABLED` | `false` | additionally exposes `kb_eval_question_add`; needs a non-empty `KB_MCP_TOKEN` |
 
 - **Shared deployments** (for example `kb.example.org`) set `KB_ADMIN_INGEST_ENABLED=false`.
   The MCP server then offers only the six read-only tools (`kb_search`,
   `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`).
+  The bundled `docker-compose.yml` enables `KB_ADMIN_EVAL_ENABLED` by default; shared
+  instances set it to `false` like the ingest flag, and the write tool additionally
+  needs `KB_ADMIN_EVAL_WRITE_ENABLED=true` plus a non-empty `KB_MCP_TOKEN`.
+- **Eval tools are separate:** `KB_ADMIN_EVAL_ENABLED=true` adds the read-only
+  `kb_eval_sets`/`kb_eval_questions`; `KB_ADMIN_EVAL_WRITE_ENABLED=true` adds
+  `kb_eval_question_add` only when `KB_MCP_TOKEN` is non-empty. Keep the write flag off on
+  shared instances; writes go to `KB_HOME/eval` and are audited.
 - **Ingestion only on the dedicated admin host:** there `KB_ADMIN_ENABLED=true` and
   `KB_ADMIN_INGEST_ENABLED=true` (eight tools). A full rescan blocks the index for
   several minutes and must not be triggerable by arbitrary MCP clients.
-- The admin UI (`/admin`) still depends only on `kb.admin.enabled`; the new flag
-  affects only the MCP tools.
+- The admin UI (`/admin`) still depends only on `kb.admin.enabled`; the new flags
+  affect only the MCP tools.
 - Prerequisites for a run: an MCP client against `http://127.0.0.1:8080/mcp` and,
   with `KB_MCP_TOKEN` set, the bearer token.
 - The job runs in the same JVM, asynchronously and serialized; start/end/errors are in the
@@ -363,34 +385,54 @@ writers against one `KB_HOME`.
 
 ## Retention and garbage collection
 
-> **State 2026-11-08:** The `--kb.retention.*` flags are in this build
-> **not implemented**. `doctor` currently reports no raw GC/query-log
-> retention, and the following commands are the target picture, not current
-> behavior. Only `metric_snapshot` has a retention. See
-> [SEARCH.md](SEARCH.md#online-metrics).
+`--kb.mode=retention` is implemented and **dry-run by default**
+(`kb.retention.apply=false`). It covers two things only:
 
-Raw blobs are content-addressed and are not overwritten on re-ingest; without GC
-`$KB_HOME/raw` grows monotonically. `doctor` therefore computes the reference reconciliation against
-`document.raw_path` (all statuses) and `document_asset.blob_path` and additionally reports
-`query_log` age and size. The default is dry-run:
+- `query_log` rows older than `kb.retention.query-log-days` (default 90),
+- raw blobs under `$KB_HOME/raw` that are **not referenced by any document** and older
+  than `kb.retention.raw-days` (default 180), by file mtime.
 
-```bash
-# report (read-only)
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor
+Both cutoffs add `kb.retention.grace-days` (default 7). The plan prints the candidate
+counts, up to 20 raw paths, the backup state and every guard verdict; nothing is deleted
+until an operator sets `KB_RETENTION_APPLY=true` (or `kb.retention.apply=true`).
 
-# apply the raw GC
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor --kb.retention.raw-dry-run=false
+Guards, in order of precedence:
 
-# apply query-log retention (default window 180 days)
-java -jar target/kb.jar --kb.home=./data --kb.mode=doctor \
-  --kb.retention.query-log-dry-run=false --kb.retention.query-log-days=180
-```
+1. **Active job** — a running/queued admin job (younger than six hours) blocks every
+   delete and cannot be forced.
+2. **References** — a blob referenced by a document of any status is never a candidate;
+   `FAILED`/`PENDING` documents may still be retried.
+3. **Backup** — a destructive run needs a usable manifest backup under
+   `kb.backup-root`/`${KB_HOME}/backup`. Backups are never deleted by retention.
+4. **Data-loss fraction** — a run that would delete more than
+   `kb.retention.max-delete-fraction` (default 0.5) of `query_log` rows or of the raw
+   file set is blocked. Only an explicit `apply(force)` call (code path; not a CLI flag)
+   may override it after review.
+5. **Idempotence** — exact cutoffs mean a second run deletes zero rows/files; every
+   apply appends one JSON line to `$KB_HOME/logs/retention-audit.jsonl`.
 
-Safety rules: blobs within the grace period (`raw-grace-hours`, default 24) are
-never deleted; `DELETED`/`DISABLED` documents keep their blobs for a restore; with an
-empty document table deletion is refused. `query-log-days=0` disables
-retention. After deletion `kb_stats` and the online percentiles describe only the
-retained window. Details and flags: [USAGE.md](USAGE.md#retention-and-garbage-collection).
+`doctor` still prunes orphaned embedding-cache rows; `metric_snapshot` keeps the
+dashboard history. A productive retention run stays disabled: run the dry run, review
+the plan, keep the backup drill current ([BACKUP.md](BACKUP.md)), then enable it
+deliberately.
+
+## Job history and dashboard
+
+`--kb.mode=serve` exposes two read-only views over the admin and Spring Batch metadata:
+
+- `GET /api/admin/jobs/history?limit=&offset=&status=&type=` (admin only) merges
+  `admin_job` rows with their linked `ingestJob` executions, sorts newest first and
+  pages the result. An admin row and its execution id collapse into one item.
+- `GET /api/dashboard` (public read-only) adds `backup`, `health`, `retention`,
+  `failedJobs` and `runningJobs` to the existing status/stats payload. The dashboard
+  warns when the latest manifest backup is older than seven days; the threshold is
+  `BackupStatus.STALE_AFTER_DAYS`.
+
+## Answer review (optional)
+
+`--kb.mode=answer-eval` writes the 50-answer human review package; it refuses to run
+without a reachable local provider. See
+[ANSWER-SYNTHESIS.md](ANSWER-SYNTHESIS.md).
 
 <a id="quellen-name-bereinigen" name="quellen-name-bereinigen"></a>
 ## Cleaning up a duplicate source name
@@ -421,10 +463,10 @@ independently of the backend.
 
 ## Schema-Upgrade
 
-`schema_version` is at **8**. `DatabaseBootstrap` keeps an ordered, append-only list of
+`schema_version` is at **11**. `DatabaseBootstrap` keeps an ordered, append-only list of
 idempotent `MigrationStep`s (initial schema, chunk page ranges + backfill, admin jobs,
 query-log answerability columns, source locators/presentation/document assets, metric
-snapshots, asset descriptions, query-log stage timings). Every step runs on every start,
+snapshots, asset descriptions, query-log stage timings, per-product ranking profiles, optimizer policies/runs/candidates). Every step runs on every start,
 which heals an interrupted migration; each version that has not been recorded is inserted
 exactly once. The binary aborts **fail-fast** when the stored version is newer.
 

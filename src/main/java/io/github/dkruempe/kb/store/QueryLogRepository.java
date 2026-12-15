@@ -65,4 +65,17 @@ public interface QueryLogRepository {
     /** One logged query without the derived answerability fields. */
     record QueryLogRow(long id, String queryText, String mode, Long topDocId) {
     }
+
+    /**
+     * Rows strictly older than {@code cutoff}. Retention counts before it
+     * deletes so the dry run and the apply run see the same predicate.
+     */
+    default long countOlderThan(java.time.Instant cutoff) {
+        return 0;
+    }
+
+    /** Deletes rows strictly older than {@code cutoff}; returns the row count. */
+    default long deleteOlderThan(java.time.Instant cutoff) {
+        return 0;
+    }
 }

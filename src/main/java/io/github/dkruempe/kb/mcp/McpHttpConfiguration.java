@@ -75,6 +75,17 @@ public class McpHttpConfiguration {
         return registration;
     }
 
+    @Bean
+    public FilterRegistrationBean<McpConcurrencyFilter> mcpConcurrencyFilter(
+            KbProperties properties) {
+        FilterRegistrationBean<McpConcurrencyFilter> registration =
+                new FilterRegistrationBean<>(new McpConcurrencyFilter(properties));
+        registration.addUrlPatterns(properties.getMcp().getPath());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+        registration.setAsyncSupported(true);
+        return registration;
+    }
+
     /**
      * Appends text/event-stream to an Accept header that only lists
      * application/json. Directory scanners commonly send the narrow header.

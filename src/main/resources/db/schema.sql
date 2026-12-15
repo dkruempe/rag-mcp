@@ -28,6 +28,7 @@ CREATE TABLE document (
   etag          VARCHAR(256),
   last_modified VARCHAR(64),
   raw_path      VARCHAR(1000),
+  page_count    INT,
   rev           BIGINT       NOT NULL,
   status        VARCHAR(16)  NOT NULL,
   fetched_at    TIMESTAMP    NOT NULL,
@@ -185,6 +186,78 @@ CREATE TABLE metric_snapshot (
   attributes    CLOB
 );
 CREATE INDEX ix_metric_snapshot_lookup ON metric_snapshot (source, metric, captured_at);
+
+-- Admin-managed per-product ranking profiles (v9). profile_json is a sparse
+-- override; missing fields inherit the YAML/global defaults.
+CREATE TABLE ranking_profile (
+  product       VARCHAR(64) NOT NULL PRIMARY KEY,
+  profile_json  CLOB NOT NULL,
+  rev           BIGINT NOT NULL,
+  updated_at    TIMESTAMP NOT NULL,
+  updated_by    VARCHAR(128) NOT NULL
+);
+CREATE INDEX ix_ranking_profile_updated ON ranking_profile (updated_at);
+
+-- Optimizer policies, runs and candidate history (v10).
+CREATE TABLE optimizer_policy (
+  name          VARCHAR(128) NOT NULL PRIMARY KEY,
+  policy_json   CLOB NOT NULL,
+  rev           BIGINT NOT NULL,
+  updated_at    TIMESTAMP NOT NULL,
+  updated_by    VARCHAR(128) NOT NULL
+);
+
+CREATE TABLE optimizer_run (
+  id                         VARCHAR(36) NOT NULL PRIMARY KEY,
+  product                    VARCHAR(64) NOT NULL,
+  eval_file                  VARCHAR(256) NOT NULL,
+  policy_json                CLOB NOT NULL,
+  baseline_json              CLOB,
+  baseline_ranking_rev       BIGINT NOT NULL DEFAULT 0,
+  baseline_profile_json      CLOB,
+  yaml_profile_hash          VARCHAR(64),
+  status                     VARCHAR(16) NOT NULL,
+  job_id                     VARCHAR(36),
+  corpus_fingerprint         VARCHAR(1024),
+  created_by                 VARCHAR(128) NOT NULL,
+  created_at                 TIMESTAMP NOT NULL,
+  started_at                 TIMESTAMP,
+  finished_at                TIMESTAMP,
+  recommendation_candidate_id BIGINT,
+  applied_candidate_id       BIGINT,
+  applied_at                 TIMESTAMP,
+  applied_by                 VARCHAR(128),
+  applied_rev                BIGINT,
+  applied_fingerprint        VARCHAR(1024),
+  discarded_at               TIMESTAMP,
+  rev                        BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX ix_optimizer_run_product ON optimizer_run (product, created_at);
+
+CREATE TABLE optimizer_candidate (
+  id            BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  run_id        VARCHAR(36) NOT NULL,
+  seq           INT NOT NULL,
+  stage         VARCHAR(16) NOT NULL,
+  profile_json  CLOB NOT NULL,
+  metrics_json  CLOB,
+  feasible      BOOLEAN NOT NULL DEFAULT FALSE,
+  score         DOUBLE NOT NULL DEFAULT 0,
+  note          VARCHAR(2000),
+  captured_at   TIMESTAMP NOT NULL
+);
+CREATE INDEX ix_optimizer_candidate_run ON optimizer_candidate (run_id, seq);
+
+-- Persisted PDF bookmarks (schema v11). Ordinal is document order, level is the
+-- nesting depth; page is the 1-based resolved target page, null when unresolved.
+CREATE TABLE document_outline (
+  doc_id        BIGINT NOT NULL REFERENCES document(id),
+  ordinal       INT NOT NULL,
+  level         INT NOT NULL,
+  title         VARCHAR(512) NOT NULL,
+  page          INT,
+  CONSTRAINT pk_document_outline PRIMARY KEY (doc_id, ordinal)
+);
 
 -- Applied schema version. DatabaseBootstrap migrates older databases and fails fast on newer ones.
 CREATE TABLE schema_version (

@@ -5,6 +5,20 @@ data/
 hs_err_pid*
 derby.log
 
+# Frontend install and test artifacts (the Dockerfile rebuilds the bundle)
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+frontend/coverage/
+frontend/*.tsbuildinfo
+
+# Local frontend environment files
+.env
+.env.*
+frontend/.env
+frontend/.env.*
+
 # VCS and editor metadata
 .git/
 .gitignore

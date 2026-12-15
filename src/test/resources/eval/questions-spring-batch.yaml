@@ -212,3 +212,12 @@ questions:
     external_id: testing.adoc
     heading_contains: "Testing Individual Steps"
     must_contain_terms: ["Step"]
+
+  - id: sb-job-restartability-2
+    question: "What does restartability mean for a Spring Batch job?"
+    category: en-natural
+    source: "spring-batch-docs"
+    product: "spring-batch"
+    external_id: "job/configuring-job.adoc"
+    heading_contains: "Restartability"
+    must_contain_terms: ["restart"]

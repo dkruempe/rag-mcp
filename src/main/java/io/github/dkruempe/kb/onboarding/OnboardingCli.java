@@ -129,13 +129,13 @@ public final class OnboardingCli {
         Map<String, Object> openCodeServer = new LinkedHashMap<>();
         openCodeServer.put("type", "remote");
         openCodeServer.put("url", url);
-        openCodeServer.put("enabled", true);
+        openCodeServer.put("oauth", false);
         if (token != null && !token.isBlank()) {
             openCodeServer.put("headers", Map.of("Authorization", "Bearer " + token));
         }
         Map<String, Object> openCode = new LinkedHashMap<>();
         openCode.put("$schema", "https://opencode.ai/config.json");
-        openCode.put("mcp", Map.of("kb", openCodeServer));
+        openCode.put("mcp", Map.of("servers", Map.of("kb", openCodeServer)));
 
         Map<String, Object> claudeServer = new LinkedHashMap<>();
         claudeServer.put("command", "java");

@@ -27,14 +27,24 @@ final class LuceneBoostPolicy {
 
     /** Applies every configured multiplier to the fused scores in place. */
     void apply(Map<Long, Double> scores, LongFunction<Document> documents, String query) {
-        applyDocumentAuthority(scores, documents);
-        applySourcePenalties(scores, documents);
-        applyChunkKindBoost(scores, documents, query);
+        apply(scores, documents, query, null);
+    }
+
+    void apply(Map<Long, Double> scores, LongFunction<Document> documents, String query,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        applyDocumentAuthority(scores, documents, effective);
+        applySourcePenalties(scores, documents, effective);
+        applyChunkKindBoost(scores, documents, query, effective);
     }
 
     private void applyDocumentAuthority(Map<Long, Double> scores,
-            LongFunction<Document> documents) {
-        double boost = properties.getSearch().getDocAuthorityBoost();
+            LongFunction<Document> documents,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        Double profileBoost = effective == null ? null
+                : effective.profile().getDocAuthorityBoost();
+        double boost = profileBoost != null
+                ? profileBoost
+                : properties.getSearch().getDocAuthorityBoost();
         // Written as !(> 0) so NaN is treated like the disabled default.
         if (!(boost > 0.0)) {
             return;
@@ -54,12 +64,18 @@ final class LuceneBoostPolicy {
      * source penalties, before MMR picks the final order.
      */
     private void applyChunkKindBoost(Map<Long, Double> scores,
-            LongFunction<Document> documents, String query) {
-        double boost = properties.getSearch().getTableBoost();
+            LongFunction<Document> documents, String query,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        Double profileBoost = effective == null ? null : effective.profile().getTableBoost();
+        double boost = profileBoost != null
+                ? profileBoost
+                : properties.getSearch().getTableBoost();
         if (!(boost > 0.0)) {
             return;
         }
-        List<String> queryTerms = properties.getSearch().getTableBoostQueryTerms();
+        List<String> queryTerms = effective != null && profileBoost != null
+                ? effective.profile().getTableBoostQueryTerms()
+                : properties.getSearch().getTableBoostQueryTerms();
         if (!queryTerms.isEmpty()) {
             String lowered = query == null ? "" : query.toLowerCase(Locale.ROOT);
             boolean matches = queryTerms.stream()
@@ -69,7 +85,9 @@ final class LuceneBoostPolicy {
                 return;
             }
         }
-        List<String> products = properties.getSearch().getTableBoostProducts();
+        List<String> products = profileBoost != null
+                ? List.of()
+                : properties.getSearch().getTableBoostProducts();
         for (Map.Entry<Long, Double> entry : scores.entrySet()) {
             Document document = documents.apply(entry.getKey());
             if (document == null || !"table".equals(document.get(LuceneFields.CHUNK_KIND))) {
@@ -92,9 +110,18 @@ final class LuceneBoostPolicy {
      * byte-identical unless a deployment opts in.
      */
     private void applySourcePenalties(Map<Long, Double> scores,
-            LongFunction<Document> documents) {
-        double navigation = properties.getSearch().getNavigationPenalty();
-        double appendix = properties.getSearch().getAppendixPenalty();
+            LongFunction<Document> documents,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        Double profileNavigation = effective == null ? null
+                : effective.profile().getNavigationPenalty();
+        Double profileAppendix = effective == null ? null
+                : effective.profile().getAppendixPenalty();
+        double navigation = profileNavigation != null
+                ? profileNavigation
+                : properties.getSearch().getNavigationPenalty();
+        double appendix = profileAppendix != null
+                ? profileAppendix
+                : properties.getSearch().getAppendixPenalty();
         if (!(navigation > 0.0) && !(appendix > 0.0)) {
             return;
         }

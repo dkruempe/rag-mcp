@@ -1,5 +1,6 @@
 package io.github.dkruempe.kb.progress;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import tools.jackson.databind.ObjectMapper;
 import io.github.dkruempe.kb.config.KbProperties;
 import org.slf4j.Logger;
@@ -61,6 +62,12 @@ public class IngestProgressTracker {
             String source,
             boolean fullRescan) {
 
+        /**
+         * Serialized for the React dashboard. Without the annotation Jackson
+         * omits the derived value and the browser renders an indeterminate
+         * progress bar that keeps moving after the run has finished.
+         */
+        @JsonProperty("percent")
         public int percent() {
             if (total <= 0) {
                 return 0;
@@ -69,6 +76,7 @@ public class IngestProgressTracker {
             return (int) Math.round(bounded * 100.0 / total);
         }
 
+        @JsonProperty("running")
         public boolean running() {
             return status == Status.RUNNING;
         }

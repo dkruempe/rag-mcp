@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: postgresql-coverage-01
+    question: "What does PostgreSQL: Documentation: 19: 3.3. Foreign Keys cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-fk.html"
+  - id: postgresql-coverage-02
+    question: "What does PostgreSQL: Documentation: 19: 3.6. Inheritance cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-inheritance.html"
+  - id: postgresql-coverage-03
+    question: "What does PostgreSQL: Documentation: 19: 1.1. Installation cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-install.html"
+  - id: postgresql-coverage-04
+    question: "What does PostgreSQL: Documentation: 19: 2.6. Joins Between Tables cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-join.html"
+  - id: postgresql-coverage-05
+    question: "What does PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-populate.html"
+  - id: postgresql-coverage-06
+    question: "What does PostgreSQL: Documentation: 19: 2.5. Querying a Table cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-select.html"
+  - id: postgresql-coverage-07
+    question: "What does PostgreSQL: Documentation: 19: 2.1. Introduction cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-sql-intro.html"
+  - id: postgresql-coverage-08
+    question: "What does PostgreSQL: Documentation: 19: Chapter 2. The SQL Language cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-sql.html"
+  - id: postgresql-coverage-09
+    question: "What does PostgreSQL: Documentation: 19: Chapter 1. Getting Started cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-start.html"
+  - id: postgresql-coverage-10
+    question: "What does PostgreSQL: Documentation: 19: 2.3. Creating a New Table cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-table.html"
+  - id: postgresql-coverage-11
+    question: "What does PostgreSQL: Documentation: 19: 3.4. Transactions cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-transactions.html"
+  - id: postgresql-coverage-12
+    question: "What does PostgreSQL: Documentation: 19: 2.8. Updates cover?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-update.html"
+  - id: postgresql-coverage-13
+    question: "How does PostgreSQL: Documentation: 19: 3.3. Foreign Keys work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-fk.html"
+  - id: postgresql-coverage-14
+    question: "How does PostgreSQL: Documentation: 19: 3.6. Inheritance work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-inheritance.html"
+  - id: postgresql-coverage-15
+    question: "How does PostgreSQL: Documentation: 19: 1.1. Installation work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-install.html"
+  - id: postgresql-coverage-16
+    question: "How does PostgreSQL: Documentation: 19: 2.6. Joins Between Tables work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-join.html"
+  - id: postgresql-coverage-17
+    question: "How does PostgreSQL: Documentation: 19: 2.4. Populating a Table With Rows work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-populate.html"
+  - id: postgresql-coverage-18
+    question: "How does PostgreSQL: Documentation: 19: 2.5. Querying a Table work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-select.html"
+  - id: postgresql-coverage-19
+    question: "How does PostgreSQL: Documentation: 19: 2.1. Introduction work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-sql-intro.html"
+  - id: postgresql-coverage-24
+    question: "How does PostgreSQL: Documentation: 19: Chapter 2. The SQL Language work?"
+    category: en-natural
+    source: "postgresql"
+    product: "postgresql"
+    external_id: "/docs/current/tutorial-sql.html"

@@ -1,5 +1,9 @@
 kb:
   home: ${KB_HOME:./data}
+  ui:
+    # React is the default UI. false keeps the legacy controller tests working;
+    # it is not a supported user-facing mode.
+    enabled: ${KB_UI_ENABLED:true}
   cache:
     # kb_stats/kb_health are read from a cache; the first call computes, later
     # calls return immediately. Index changes invalidate both; these TTLs also
@@ -55,6 +59,15 @@ kb:
     # dominated by long, mean-pooled manual chunks that sit close to the corpus
     # centroid, so the branch is damped and BM25 carries the ranking.
     rrf-vector-weight-unscoped: 0.4
+    # Unscoped evidence prior: when one product clearly dominates the fused
+    # candidate head (>= min-hits and >= margin x runner-up), multiply that
+    # product's scores by the weight. It never filters. 0 disables it.
+    unscoped-product-prior-weight: ${KB_SEARCH_UNSCOPED_PRODUCT_PRIOR_WEIGHT:0.0}
+    unscoped-product-prior-min-hits: ${KB_SEARCH_UNSCOPED_PRODUCT_PRIOR_MIN_HITS:5}
+    unscoped-product-prior-margin: ${KB_SEARCH_UNSCOPED_PRODUCT_PRIOR_MARGIN:2.0}
+    # Unscoped only: apply the IBM heading rerank to IBM candidates. Off until
+    # the mixed-corpus measurement shows no cross-product regression.
+    unscoped-heading-rerank: ${KB_SEARCH_UNSCOPED_HEADING_RERANK:false}
     # IBM only: re-rank fused candidates by cosine between the query and the
     # section heading. Similarity is normalised per document, so it fixes
     # "right manual, wrong section" without disturbing cross-document order.
@@ -158,6 +171,38 @@ kb:
     # product. Ambiguous or generic queries stay unfiltered; nothing is guessed.
     # Set KB_SEARCH_AUTO_SCOPE=false for the old unfiltered default.
     auto-scope: ${KB_SEARCH_AUTO_SCOPE:true}
+    # Opt-in: when the query names no product, infer one from per-product term
+    # document frequency (see ProductEvidence). Only a clear majority scopes;
+    # weak/ambiguous/conflicting evidence stays unscoped. Statistics are cached
+    # per index generation, so the cost is one posting-list intersection per
+    # new query term and product. Measured on the 240-question holdout:
+    # recall@10 0.700->0.758, MRR@10 0.524->0.603, no product segment lost.
+    product-evidence-enabled: ${KB_SEARCH_PRODUCT_EVIDENCE_ENABLED:true}
+    product-evidence-min-score: ${KB_SEARCH_PRODUCT_EVIDENCE_MIN_SCORE:0.20}
+    product-evidence-clear-margin: ${KB_SEARCH_PRODUCT_EVIDENCE_CLEAR_MARGIN:1.60}
+    product-evidence-ambiguous-margin: ${KB_SEARCH_PRODUCT_EVIDENCE_AMBIGUOUS_MARGIN:1.25}
+    product-evidence-min-coverage: ${KB_SEARCH_PRODUCT_EVIDENCE_MIN_COVERAGE:0.45}
+    product-evidence-smoothing-docs: ${KB_SEARCH_PRODUCT_EVIDENCE_SMOOTHING_DOCS:20.0}
+    product-evidence-max-doc-freq-ratio: ${KB_SEARCH_PRODUCT_EVIDENCE_MAX_DOC_FREQ_RATIO:0.30}
+    # Experimental, default off: blend title/heading term statistics into the
+    # evidence score with this weight.
+    product-evidence-heading-weight: ${KB_SEARCH_PRODUCT_EVIDENCE_HEADING_WEIGHT:0.0}
+    # Softly boost the top-N evidence products on unscoped WEAK/AMBIGUOUS
+    # queries by (1 + weight * normalized score). Measured 2026-12-14: 0.50 /
+    # top-2 improves IBM unscoped and the frozen holdout; 0 disables it.
+    evidence-soft-boost-weight: ${KB_SEARCH_EVIDENCE_SOFT_BOOST_WEIGHT:0.50}
+    evidence-soft-boost-top-n: ${KB_SEARCH_EVIDENCE_SOFT_BOOST_TOP_N:2}
+    # IBM heading-token rerank coefficient and optional leaf-only mode.
+    heading-token-boost: ${KB_SEARCH_HEADING_TOKEN_BOOST:1.0}
+    heading-token-leaf-only: ${KB_SEARCH_HEADING_TOKEN_LEAF_ONLY:false}
+    # Opt-in multi-query retrieval: the original query plus up to
+    # `multi-query-max-variants` targeted variants (identifier-only,
+    # product-scoped, stopword-stripped), fused with RRF. Every hit reports its
+    # variant provenance; the original top hit is anchored in the fused head.
+    # Off until the corpus measurement shows a gain that justifies the extra
+    # retrieval passes.
+    multi-query-enabled: ${KB_SEARCH_MULTI_QUERY_ENABLED:false}
+    multi-query-max-variants: ${KB_SEARCH_MULTI_QUERY_MAX_VARIANTS:3}
     # Opt-in: a query with an unknown vocabulary token and no technical
     # identifier is retried once with a single spelling correction.
     auto-correct: ${KB_SEARCH_AUTO_CORRECT:false}
@@ -273,7 +318,7 @@ kb:
   doctor:
     # Read-only parser-damage lint in --kb.mode=doctor. It scans stored chunks
     # for column fusion and similar text damage; it never writes to Derby/Lucene.
-    text-lint-enabled: ${KB_DOCTOR_TEXT_LINT:true}
+    text-lint-enabled: ${KB_DOCTOR_TEXT_LINT:false}
     # Citation-shaped examples kept for the report (clamped to 0..20).
     text-lint-examples: ${KB_DOCTOR_TEXT_LINT_EXAMPLES:3}
     # Upper bound on scanned chunks so doctor stays bounded on large corpora.
@@ -284,6 +329,25 @@ kb:
     # Coverage counts vectors, this measures retrieval. 0 disables the probe
     # (the details report "disabled" and nothing degrades).
     ann-recall-samples: ${KB_HEALTH_ANN_RECALL_SAMPLES:200}
+  answer:
+    # Optional answer synthesis. none keeps the deterministic evidence surface;
+    # ollama enables the local provider (and kb_answer only when it is reachable).
+    provider: ${KB_ANSWER_PROVIDER:none}
+    model: ${KB_ANSWER_MODEL:}
+    endpoint: ${KB_ANSWER_ENDPOINT:http://127.0.0.1:11434}
+    timeout-seconds: ${KB_ANSWER_TIMEOUT_SECONDS:30}
+    max-tokens: ${KB_ANSWER_MAX_TOKENS:800}
+    # --kb.mode=answer-eval input and output. The review package (JSONL + a
+    # Markdown scoring sheet) is the human review input; the mode refuses to run
+    # without a reachable local provider.
+    review-file: ${KB_ANSWER_REVIEW_FILE:eval/questions-answer-review.yaml}
+    review-limit: ${KB_ANSWER_REVIEW_LIMIT:50}
+    review-dir: ${KB_ANSWER_REVIEW_DIR:}
+  concurrency:
+    # Backpressure for agent fan-out: in-flight plus queued MCP requests. Over
+    # capacity returns HTTP 429 with Retry-After instead of an unbounded queue.
+    max-in-flight: ${KB_CONCURRENCY_MAX_IN_FLIGHT:8}
+    queue-capacity: ${KB_CONCURRENCY_QUEUE_CAPACITY:32}
   mcp:
     transport: ${KB_MCP_TRANSPORT:streamable-http}
     host: ${KB_MCP_HOST:127.0.0.1}
@@ -318,6 +382,13 @@ kb:
     # advertised only when this AND admin.enabled are true. The /admin UI is
     # unaffected. Keep false on shared MCP instances; ingest on a dedicated host.
     ingest-enabled: ${KB_ADMIN_INGEST_ENABLED:false}
+    # Third switch for the read-only MCP eval tools: kb_eval_sets and
+    # kb_eval_questions are advertised only when this AND admin.enabled are true.
+    eval-enabled: ${KB_ADMIN_EVAL_ENABLED:false}
+    # Fourth switch for kb_eval_question_add: it needs eval-enabled AND a
+    # non-empty KB_MCP_TOKEN, because a token-less loopback instance must not
+    # expose a write path.
+    eval-write-enabled: ${KB_ADMIN_EVAL_WRITE_ENABLED:false}
     user: ${KB_ADMIN_USER:admin}
     password: ${KB_ADMIN_PASSWORD:}
     password-hash: ${KB_ADMIN_PASSWORD_HASH:}
@@ -326,6 +397,19 @@ kb:
     import-max-bytes: ${KB_IMPORT_MAX_BYTES:4294967296}
   # Optional target for --kb.mode=export; empty means KB_HOME/backup/kb-backup-<UTC>.zip
   export-file: ${KB_EXPORT_FILE:}
+  # Directory whose manifest bundles doctor inspects for backup age. Empty means
+  # KB_HOME/backup. Point this at the external backup location (KB_BACKUP_ROOT).
+  backup-root: ${KB_BACKUP_ROOT:}
+  # Safe retention for query_log and unreferenced raw blobs. Dry run by
+  # default; an apply run also needs a usable backup and stays below the
+  # fraction guard. Referenced blobs and backups are never deleted.
+  retention:
+    apply: ${KB_RETENTION_APPLY:false}
+    query-log-days: ${KB_RETENTION_QUERY_LOG_DAYS:90}
+    raw-days: ${KB_RETENTION_RAW_DAYS:180}
+    grace-days: ${KB_RETENTION_GRACE_DAYS:7}
+    max-delete-fraction: ${KB_RETENTION_MAX_DELETE_FRACTION:0.5}
+    require-backup: ${KB_RETENTION_REQUIRE_BACKUP:true}
   eval:
     file: ${KB_EVAL_FILE:src/test/resources/eval/questions.yaml}
     top-k: 10
@@ -465,6 +549,10 @@ kb:
 spring:
   application:
     name: kb
+  lifecycle:
+    # Graceful shutdown must be bounded: a finished request may complete, but a
+    # stuck client cannot hold the process for minutes (Docker stops after 30 s).
+    timeout-per-shutdown-phase: ${KB_SHUTDOWN_TIMEOUT:20s}
   main:
     banner-mode: "off"
   autoconfigure:

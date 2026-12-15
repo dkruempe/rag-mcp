@@ -27,7 +27,8 @@ import io.github.dkruempe.kb.index.SearchOutcome;
 final class SearchResultCache {
 
     /** Everything that changes retrieval output for one index generation. */
-    record Key(SearchRequest request, String rawQuery, boolean german, long generation) {
+    record Key(SearchRequest request, String rawQuery, boolean german, long generation,
+            long rankingRevision) {
     }
 
     /** A cached outcome plus whether the passage cascade actually reordered it. */
@@ -35,8 +36,14 @@ final class SearchResultCache {
     }
 
     /** Build the key once so the cache and the in-flight map agree exactly. */
+    static Key key(SearchRequest request, String rawQuery, boolean german, long generation,
+            long rankingRevision) {
+        return new Key(request, rawQuery, german, generation, rankingRevision);
+    }
+
+    /** Backward-compatible helper for tests and callers without a profile revision. */
     static Key key(SearchRequest request, String rawQuery, boolean german, long generation) {
-        return new Key(request, rawQuery, german, generation);
+        return key(request, rawQuery, german, generation, 0L);
     }
 
     private final int capacity;
@@ -76,7 +83,14 @@ final class SearchResultCache {
      */
     synchronized SearchOutcome get(SearchRequest request, String rawQuery, boolean german,
             long indexGeneration) {
-        Cached cached = getEntry(key(request, rawQuery, german, indexGeneration), indexGeneration);
+        return get(request, rawQuery, german, indexGeneration, 0L);
+    }
+
+    synchronized SearchOutcome get(SearchRequest request, String rawQuery, boolean german,
+            long indexGeneration, long rankingRevision) {
+        Cached cached = getEntry(
+                key(request, rawQuery, german, indexGeneration, rankingRevision),
+                indexGeneration);
         return cached == null ? null : cached.outcome();
     }
 
@@ -110,11 +124,17 @@ final class SearchResultCache {
 
     synchronized void put(SearchRequest request, String rawQuery, boolean german,
             long indexGeneration, SearchOutcome outcome) {
-        put(request, rawQuery, german, indexGeneration, outcome, false);
+        put(request, rawQuery, german, indexGeneration, 0L, outcome, false);
     }
 
     synchronized void put(SearchRequest request, String rawQuery, boolean german,
-            long indexGeneration, SearchOutcome outcome, boolean passageReranked) {
+            long indexGeneration, long rankingRevision, SearchOutcome outcome) {
+        put(request, rawQuery, german, indexGeneration, rankingRevision, outcome, false);
+    }
+
+    synchronized void put(SearchRequest request, String rawQuery, boolean german,
+            long indexGeneration, long rankingRevision, SearchOutcome outcome,
+            boolean passageReranked) {
         if (entries == null || outcome == null) {
             return;
         }
@@ -128,7 +148,7 @@ final class SearchResultCache {
             entries.clear();
             generation = indexGeneration;
         }
-        entries.put(key(request, rawQuery, german, indexGeneration),
+        entries.put(key(request, rawQuery, german, indexGeneration, rankingRevision),
                 new Cached(outcome, passageReranked));
     }
 

@@ -30,6 +30,11 @@ services:
       # Local single-host only. Set false on shared instances so no MCP client
       # can start a full rescan; ingest then runs on the dedicated admin host.
       KB_ADMIN_INGEST_ENABLED: "${KB_ADMIN_INGEST_ENABLED:-true}"
+      # Read-only eval MCP tools (kb_eval_sets, kb_eval_questions). Enabled for
+      # this local single-host stack; set false on shared instances.
+      KB_ADMIN_EVAL_ENABLED: "${KB_ADMIN_EVAL_ENABLED:-true}"
+      # Enables kb_eval_question_add; additionally needs a non-empty KB_MCP_TOKEN.
+      KB_ADMIN_EVAL_WRITE_ENABLED: "${KB_ADMIN_EVAL_WRITE_ENABLED:-false}"
       KB_ADMIN_USER: "${KB_ADMIN_USER:-admin}"
       # Required when admin is enabled. Use a long unique value.
       KB_ADMIN_PASSWORD: "${KB_ADMIN_PASSWORD:?set KB_ADMIN_PASSWORD}"
@@ -60,12 +65,14 @@ services:
       # /documents/... as baseUri; see documents/README.md.
       - ./documents:/documents:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/live"]
       interval: 30s
       timeout: 5s
       start_period: 120s
       retries: 5
     restart: unless-stopped
+    # Graceful drain is bounded by spring.lifecycle.timeout-per-shutdown-phase
+    # (default 20 s); keep Docker's grace period above it.
     stop_grace_period: 30s
 
 volumes:

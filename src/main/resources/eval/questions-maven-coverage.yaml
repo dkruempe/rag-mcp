@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: maven-coverage-01
+    question: "What does Developing Maven cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/guides/development/guide-maven-development.html"
+  - id: maven-coverage-02
+    question: "What does Releasing A Maven Project cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/developers/release/index.html"
+  - id: maven-coverage-03
+    question: "What does Introduction cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/developers/website/index.html"
+  - id: maven-coverage-04
+    question: "What does Guide for new Maven committers cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/developers/welcome-to-new-committers.html"
+  - id: maven-coverage-05
+    question: "What does The Maven Community cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/community.html"
+  - id: maven-coverage-06
+    question: "What does Apache Maven Project Roles cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/project-roles.html"
+  - id: maven-coverage-07
+    question: "What does Getting Help cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/users/getting-help.html"
+  - id: maven-coverage-08
+    question: "What does Overview cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/issue-management.html"
+  - id: maven-coverage-09
+    question: "What does Project Team cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/team.html"
+  - id: maven-coverage-10
+    question: "What does Project Information cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/project-info.html"
+  - id: maven-coverage-11
+    question: "What does Apache Maven Archetypes – Maven Archetypes cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/archetypes/index.html"
+  - id: maven-coverage-12
+    question: "What does Parent POMs cover?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/pom/index.html"
+  - id: maven-coverage-13
+    question: "How does Developing Maven work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/guides/development/guide-maven-development.html"
+  - id: maven-coverage-14
+    question: "How does Releasing A Maven Project work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/developers/release/index.html"
+  - id: maven-coverage-15
+    question: "How does Introduction work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/developers/website/index.html"
+  - id: maven-coverage-16
+    question: "How does Guide for new Maven committers work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/developers/welcome-to-new-committers.html"
+  - id: maven-coverage-18
+    question: "How does The Maven Community work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/community.html"
+  - id: maven-coverage-20
+    question: "How does Apache Maven Project Roles work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/project-roles.html"
+  - id: maven-coverage-21
+    question: "How does Getting Help work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/users/getting-help.html"
+  - id: maven-coverage-26
+    question: "How does Overview work?"
+    category: en-natural
+    source: "maven"
+    product: "maven"
+    external_id: "/issue-management.html"

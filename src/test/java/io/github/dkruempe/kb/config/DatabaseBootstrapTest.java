@@ -88,6 +88,35 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void migratesV10ToV11WithPageCountAndOutlineTable() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        long docId = insertDocument(dataSource, "pdf-topic");
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE document_outline");
+            statement.executeUpdate("ALTER TABLE document DROP COLUMN page_count");
+            downgradeSchemaVersion(statement, 10);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(columnExists(dataSource, "DOCUMENT", "PAGE_COUNT")).isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE document SET page_count = 42 WHERE id = " + docId);
+            statement.executeUpdate("INSERT INTO document_outline "
+                    + "(doc_id, ordinal, level, title, page) VALUES ("
+                    + docId + ", 0, 1, 'Chapter', 3)");
+            try (ResultSet rs = statement.executeQuery(
+                    "SELECT page_count FROM document WHERE id = " + docId)) {
+                rs.next();
+                assertThat(rs.getInt(1)).isEqualTo(42);
+            }
+        }
+    }
+
+    @Test
     void migratesV4ToV5WithSourceColumnsPresentationAndAssetTable() throws Exception {
         DataSource dataSource = memoryDatabase();
         new DatabaseBootstrap(dataSource).afterPropertiesSet();
@@ -157,6 +186,77 @@ class DatabaseBootstrapTest {
         assertThat(columnExists(dataSource, "QUERY_LOG", "LUCENE_MS")).isTrue();
         assertThat(columnExists(dataSource, "QUERY_LOG", "ANSWERABILITY_MS")).isTrue();
         assertThat(columnExists(dataSource, "QUERY_LOG", "ATTEMPTS")).isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet versions = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            versions.next();
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+            assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
+    void migratesV9ToV10WithOptimizerTablesAndIndexes() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE optimizer_candidate");
+            statement.executeUpdate("DROP TABLE optimizer_run");
+            statement.executeUpdate("DROP TABLE optimizer_policy");
+            downgradeSchemaVersion(statement, 9);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(tableExists(dataSource, "OPTIMIZER_POLICY")).isTrue();
+        assertThat(tableExists(dataSource, "OPTIMIZER_RUN")).isTrue();
+        assertThat(tableExists(dataSource, "OPTIMIZER_CANDIDATE")).isTrue();
+        assertThat(indexExists(dataSource, "OPTIMIZER_RUN", "IX_OPTIMIZER_RUN_PRODUCT")).isTrue();
+        assertThat(indexExists(dataSource, "OPTIMIZER_CANDIDATE",
+                "IX_OPTIMIZER_CANDIDATE_RUN")).isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet versions = statement.executeQuery(
+                        "SELECT COUNT(*), MAX(version) FROM schema_version")) {
+            versions.next();
+            assertThat(versions.getInt(1)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+            assertThat(versions.getInt(2)).isEqualTo(DatabaseBootstrap.CURRENT_SCHEMA_VERSION);
+        }
+    }
+
+    @Test
+    void migratesV8ToV9WithRankingProfileTableAndIndex() throws Exception {
+        DataSource dataSource = memoryDatabase();
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE ranking_profile");
+            downgradeSchemaVersion(statement, 8);
+        }
+
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+
+        assertThat(tableExists(dataSource, "RANKING_PROFILE")).isTrue();
+        assertThat(indexExists(dataSource, "RANKING_PROFILE", "IX_RANKING_PROFILE_UPDATED"))
+                .isTrue();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO ranking_profile
+                        (product, profile_json, rev, updated_at, updated_by)
+                    VALUES ('db2', '{"version":1}', 1, CURRENT_TIMESTAMP, 'admin')
+                    """);
+        }
+        new DatabaseBootstrap(dataSource).afterPropertiesSet();
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery(
+                        "SELECT COUNT(*) FROM ranking_profile")) {
+            rs.next();
+            assertThat(rs.getInt(1)).isEqualTo(1);
+        }
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement();
                 ResultSet versions = statement.executeQuery(

@@ -504,9 +504,11 @@ line range, pattern and text excerpt. Patterns:
 | `duplicated_function_word` | `the the`, `in in`, `of of` |
 
 The scan is limited to `kb.doctor.text-lint-max-chunks` (default 50 000),
-keeps at most `kb.doctor.text-lint-examples` (default 3) examples and can be
-switched off with `kb.doctor.text-lint-enabled=false` (or
-`--kb.doctor.text-lint-enabled=false`). It runs only in the CLI doctor,
+keeps at most `kb.doctor.text-lint-examples` (default 3) examples and is
+**off by default** (`kb.doctor.text-lint-enabled=false`, about 160 s for 50 000
+chunks). Enable it with `kb.doctor.text-lint-enabled=true` (or
+`--kb.doctor.text-lint-enabled=true`) for a maintenance run; the default doctor
+stays under a minute. It runs only in the CLI doctor,
 not in `kb_health`, Actuator or an MCP tool. Hits do not change the exit code;
 they are a hint for further reading, not a proof.
 
@@ -866,3 +868,38 @@ writes `target/table-audit/report.tsv` and `summary.md`.
 
 **Re-ingest:** parser and presentation change, so
 `--kb.full-rescan=true`; `rebuild-index` is not sufficient.
+
+## Persisted page count and outline (schema v11)
+
+Ingestion now stores the physical page count (`document.page_count`) and the resolved PDF
+bookmarks (`document_outline`: document order, nesting level, normalized title, 1-based
+target page). `DocumentApiController` serves both without re-parsing the PDF:
+
+- `GET /api/documents/{id}/pdf` — `pageCount` prefers the stored value, then a live
+  parse, then the maximum chunk page.
+- `GET /api/documents/{id}/pdf/outline` — live parse while the raw blob is present; after
+  a partial restore that omitted `raw/`, the stored bookmarks still give the reader
+  navigation.
+
+Bookmarks whose destination does not resolve are skipped (their children are still
+visited); a broken outline therefore yields an empty outline but a valid page count.
+Rows ingested before v11 keep `page_count = NULL` and no outline rows; the API falls back
+to the live parse and the chunk page range.
+
+**Runbook — populate existing documents (requires a maintenance window):**
+
+```bash
+# 1. Stop serve and create/verify a backup (see BACKUP.md).
+# 2. Work on an isolated copy first:
+scripts/dedupe-simulate.sh <backup-home> /tmp/kb-pdf-rescan   # or a plain cp -a of derby+raw+models
+# 3. Full rescan re-parses every PDF and writes page_count + outline:
+KB_HOME=/tmp/kb-pdf-rescan java -jar target/kb.jar --kb.mode=batch --kb.full-rescan=true
+# 4. Verify the coverage before touching production:
+#    - documents with page_count IS NULL (expect only non-PDF sources)
+#    - document_outline rows per PDF product (expect > 0 for manuals with bookmarks)
+#    - status/doctor READY and the eval baseline unchanged
+# 5. Only then repeat steps 2-3 on the productive home during a window.
+```
+
+Never run the production rescan as part of this change: it is a parser/metadata change and
+needs `--kb.full-rescan=true` (not `rebuild-index`).

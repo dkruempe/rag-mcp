@@ -84,8 +84,12 @@ public final class DocumentPageRenderer {
         html.append(PageChrome.head(title + " \u00b7 kb"));
         html.append(PageChrome.header(null));
         html.append("<main id=\"main\" class=\"site-main\">\n");
+        html.append(PageChrome.breadcrumbs(List.of(
+                new PageChrome.Breadcrumb("Dashboard", "/dashboard"),
+                new PageChrome.Breadcrumb("Search", "/search"),
+                new PageChrome.Breadcrumb("Document " + document.id()))));
 
-        appendHeader(html, document, title);
+        appendHeader(html, document, title, outline);
         html.append("<div class=\"doc-layout\">\n");
         appendOutline(html, document, outline);
         html.append("<div class=\"doc-body\">\n");
@@ -127,7 +131,8 @@ public final class DocumentPageRenderer {
         return html.toString();
     }
 
-    private static void appendHeader(StringBuilder html, DocumentRecord document, String title) {
+    private static void appendHeader(StringBuilder html, DocumentRecord document, String title,
+            List<SectionDetail> outline) {
         String product = joined(document.product(), document.productVersion());
         String permalink = "/document/" + document.id();
         html.append("<header class=\"card doc-header\">\n")
@@ -152,8 +157,9 @@ public final class DocumentPageRenderer {
                 .append(document.uri() == null || document.uri().isBlank()
                         ? "<span class=\"text-muted\">not recorded</span>"
                         : "<code>" + PageChrome.escape(document.uri()) + "</code>")
-                .append("</p>\n")
-                .append("</div>\n")
+                .append("</p>\n");
+        appendDocumentSummary(html, outline);
+        html.append("</div>\n")
                 .append("<div class=\"doc-header-actions\">\n")
                 .append("<button class=\"btn copy-button\" type=\"button\" data-copy=\"")
                 .append(PageChrome.escape(permalink))
@@ -168,6 +174,48 @@ public final class DocumentPageRenderer {
         html.append("<a class=\"btn\" href=\"/search\">Back to search</a>\n")
                 .append("</div>\n")
                 .append("</header>\n");
+    }
+
+    /**
+     * Small orientation strip: how many sections/chunks/lines/pages the rendered
+     * document spans. Derived from the outline that is already loaded, so this
+     * adds no query.
+     */
+    private static void appendDocumentSummary(StringBuilder html, List<SectionDetail> outline) {
+        int chunks = 0;
+        int firstLine = Integer.MAX_VALUE;
+        int lastLine = 0;
+        int firstPage = Integer.MAX_VALUE;
+        int lastPage = 0;
+        for (SectionDetail detail : outline) {
+            chunks += detail.chunks().size();
+            for (ChunkRecord chunk : detail.chunks()) {
+                firstLine = Math.min(firstLine, chunk.lineStart());
+                lastLine = Math.max(lastLine, chunk.lineEnd());
+            }
+            SectionRecord section = detail.section();
+            if (section.pageFrom() != null) {
+                firstPage = Math.min(firstPage, section.pageFrom());
+                lastPage = Math.max(lastPage, section.pageTo() == null
+                        ? section.pageFrom() : section.pageTo());
+            }
+        }
+        html.append("<div class=\"doc-summary\">\n")
+                .append(summaryItem("Sections", Integer.toString(outline.size())))
+                .append(summaryItem("Chunks", Integer.toString(chunks)));
+        if (lastLine > 0) {
+            html.append(summaryItem("Lines", firstLine + "-" + lastLine));
+        }
+        if (lastPage > 0) {
+            html.append(summaryItem("Pages", firstPage + "-" + lastPage));
+        }
+        html.append("</div>\n");
+    }
+
+    private static String summaryItem(String label, String value) {
+        return "<span class=\"doc-summary-item\"><span class=\"doc-summary-label\">"
+                + PageChrome.escape(label) + "</span><span class=\"doc-summary-value\">"
+                + PageChrome.escape(value) + "</span></span>\n";
     }
 
     /** True when a stored PDF original can be linked for this document. */
@@ -351,7 +399,9 @@ public final class DocumentPageRenderer {
                         "PDF page " + section.pageFrom())).append("\n");
             }
         }
-        html.append("</header>\n");
+        html.append("<a class=\"section-top\" href=\"#main\">Back to top <span aria-hidden=\"true\">")
+                .append("&uarr;</span></a>\n")
+                .append("</header>\n");
 
         List<String> meta = new ArrayList<>();
         meta.add("level " + section.level());

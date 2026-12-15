@@ -67,7 +67,7 @@ rag-mcp start
 
 ## Schema migrations
 
-The schema version is stored in the `schema_version` table (currently 8). Every step is
+The schema version is stored in the `schema_version` table (currently 11). Every step is
 additive and idempotent, and each applied version is recorded exactly once:
 
 | Version | Change |
@@ -79,7 +79,10 @@ additive and idempotent, and each applied version is recorded exactly once:
 | 5 | Source line locators, presentation and `document_asset` |
 | 6 | `metric_snapshot` |
 | 7 | Document asset descriptions |
-| 8 | Per-stage search timings on `query_log` |
+| 8 | Query-log stage timings |
+| 9 | Per-product ranking profiles (`ranking_profile`) |
+| 10 | Optimizer policies, runs and candidate history |
+| 11 | Persisted PDF page count (`document.page_count`) and bookmark table (`document_outline`) |
 
 Rules:
 

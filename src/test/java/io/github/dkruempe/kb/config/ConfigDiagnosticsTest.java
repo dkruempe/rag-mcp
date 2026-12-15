@@ -85,6 +85,53 @@ class ConfigDiagnosticsTest {
                 .anyMatch(finding -> finding.code().equals("home-world-writable"));
     }
 
+    @Test
+    void warnsWhenTheLatestBackupIsOlderThanSevenDays() throws Exception {
+        writeBackup("kb-2026-11-25", "2026-11-25T10:00:00Z");
+        KbProperties properties = properties("127.0.0.1", "");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .anyMatch(finding -> finding.code().equals("backup-stale"));
+    }
+
+    @Test
+    void reportsAFreshBackupAsCurrent() throws Exception {
+        writeBackup("kb-2026-12-12", "2026-12-12T10:00:00Z");
+        KbProperties properties = properties("127.0.0.1", "");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .anyMatch(finding -> finding.code().equals("backup-current"))
+                .noneMatch(finding -> finding.code().equals("backup-stale"));
+    }
+
+    @Test
+    void legacyBackupWithoutManifestDoesNotCountAsABackup() throws Exception {
+        Files.createDirectories(home.resolve("backup/kb-2026-10-25/derby"));
+        KbProperties properties = properties("127.0.0.1", "");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .anyMatch(finding -> finding.code().equals("backup-missing"));
+    }
+
+    @Test
+    void aMalformedManifestDoesNotCountAsABackup() throws Exception {
+        Path bundle = home.resolve("backup/kb-broken");
+        Files.createDirectories(bundle);
+        Files.writeString(bundle.resolve("manifest.json"), "{broken");
+        KbProperties properties = properties("127.0.0.1", "");
+
+        assertThat(ConfigDiagnostics.inspect(properties))
+                .anyMatch(finding -> finding.code().equals("backup-missing")
+                        && finding.message().contains("unreadable"));
+    }
+
+    private void writeBackup(String name, String createdAt) throws Exception {
+        Path bundle = home.resolve("backup").resolve(name);
+        Files.createDirectories(bundle);
+        Files.writeString(bundle.resolve("manifest.json"),
+                "{\"format\":\"kb-full-backup/v1\",\"createdAt\":\"" + createdAt + "\"}");
+    }
+
     private KbProperties properties(String host, String token) {
         KbProperties properties = new KbProperties();
         properties.setHome(home.toString());

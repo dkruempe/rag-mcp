@@ -83,6 +83,36 @@
         "idempotentHint": true,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "kb_eval_sets",
+      "surface": "admin-eval",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_eval_questions",
+      "surface": "admin-eval",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "kb_eval_question_add",
+      "surface": "admin-eval",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
     }
   ]
 }

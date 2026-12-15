@@ -1,0 +1,122 @@
+version: 1
+questions:
+  - id: gradle-coverage-01
+    question: "What does Platforms cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/platforms.html"
+  - id: gradle-coverage-02
+    question: "What does Building Play applications cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/play_plugin.html"
+  - id: gradle-coverage-03
+    question: "What does Plugin Basics cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugin_basics.html"
+  - id: gradle-coverage-04
+    question: "What does Plugin Introduction cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugin_introduction_advanced.html"
+  - id: gradle-coverage-05
+    question: "What does Gradle Plugin Reference cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugin_reference.html"
+  - id: gradle-coverage-06
+    question: "What does Introduction to Plugins cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugins.html"
+  - id: gradle-coverage-07
+    question: "What does Working with Plugins cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugins_intermediate.html"
+  - id: gradle-coverage-08
+    question: "What does The PMD Plugin cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/pmd_plugin.html"
+  - id: gradle-coverage-09
+    question: "What does Pre-compiled Script Plugins cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/pre_compiled_script_plugin_advanced.html"
+  - id: gradle-coverage-10
+    question: "What does Preparing to Publish Plugins cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/preparing_to_publish.html"
+  - id: gradle-coverage-11
+    question: "What does The Project Report Plugin cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/project_report_plugin.html"
+  - id: gradle-coverage-12
+    question: "What does Properties and Providers cover?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/properties_providers.html"
+  - id: gradle-coverage-13
+    question: "How does Platforms work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/platforms.html"
+  - id: gradle-coverage-14
+    question: "How does Building Play applications work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/play_plugin.html"
+  - id: gradle-coverage-15
+    question: "How does Plugin Basics work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugin_basics.html"
+  - id: gradle-coverage-16
+    question: "How does Plugin Introduction work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugin_introduction_advanced.html"
+  - id: gradle-coverage-17
+    question: "How does Gradle Plugin Reference work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugin_reference.html"
+  - id: gradle-coverage-18
+    question: "How does Introduction to Plugins work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugins.html"
+  - id: gradle-coverage-19
+    question: "How does Working with Plugins work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/plugins_intermediate.html"
+  - id: gradle-coverage-22
+    question: "How does The PMD Plugin work?"
+    category: en-natural
+    source: "gradle"
+    product: "gradle"
+    external_id: "/current/userguide/pmd_plugin.html"

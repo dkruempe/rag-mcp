@@ -19,12 +19,14 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.core.LowerCaseFilterFactory;
 import org.apache.lucene.analysis.custom.CustomAnalyzer;
 import org.apache.lucene.analysis.en.EnglishAnalyzer;
 import org.apache.lucene.analysis.miscellaneous.ASCIIFoldingFilterFactory;
 import org.apache.lucene.analysis.miscellaneous.PerFieldAnalyzerWrapper;
 import org.apache.lucene.analysis.standard.StandardTokenizerFactory;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.FloatVectorValues;
 import org.apache.lucene.index.IndexReader;
@@ -37,11 +39,14 @@ import org.apache.lucene.index.Term;
 import org.apache.lucene.index.Terms;
 import org.apache.lucene.index.TermsEnum;
 import org.apache.lucene.queryparser.classic.QueryParser;
+import org.apache.lucene.search.BooleanClause.Occur;
+import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.KnnFloatVectorQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.SearcherManager;
+import org.apache.lucene.search.TermQuery;
 import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
@@ -118,6 +123,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private final int commitIntervalDocs;
     private final int vectorDim;
     private final LuceneBoostPolicy boostPolicy;
+    private volatile io.github.dkruempe.kb.search.RankingProfileResolver rankingProfiles;
 
     private Directory directory;
     private IndexWriter writer;
@@ -129,6 +135,28 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      */
     private final AtomicLong generation = new AtomicLong();
     private volatile boolean vectorFallbackLogged;
+
+    /**
+     * Product document frequencies are computed on demand (one posting-list
+     * intersection per token/product) and cached per index generation. The
+     * cache is small and bounded: a query usually repeats a handful of content
+     * tokens, and the whole structure must never grow with the corpus
+     * vocabulary.
+     */
+    private static final int PRODUCT_STATS_CACHE_MAX_TERMS = 4_096;
+    private static final int PRODUCT_STATS_MAX_TOKENS = 16;
+    private final Object productStatsLock = new Object();
+    private long productStatsGeneration = -1;
+    private Map<String, Integer> productDocCountCache = Map.of();
+    private final Map<String, Map<String, Integer>> productDocFreqCache =
+            new LinkedHashMap<>();
+    private final Map<String, Map<String, Integer>> productHeadingDfCache =
+            new LinkedHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRankingProfiles(io.github.dkruempe.kb.search.RankingProfileResolver resolver) {
+        this.rankingProfiles = resolver;
+    }
 
     public LuceneSearchIndex(KbProperties properties) {
         this.properties = properties;
@@ -214,9 +242,19 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     @Override
     public SearchOutcome search(SearchRequest request, float[] queryVector,
             io.github.dkruempe.kb.search.TableIntent.Decision tableIntent) throws IOException {
+        return search(request, queryVector, tableIntent, null);
+    }
+
+    @Override
+    public SearchOutcome search(SearchRequest request, float[] queryVector,
+            io.github.dkruempe.kb.search.TableIntent.Decision tableIntent,
+            io.github.dkruempe.kb.search.EffectiveProductProfile override) throws IOException {
         IndexSearcher searcher = searcherManager.acquire();
         try {
-            LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties);
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective = override != null
+                    ? override
+                    : rankingProfiles == null ? null : rankingProfiles.resolve(request.product());
+            LuceneQueryFactory queries = new LuceneQueryFactory(analyzer, properties, effective);
             boolean vectorUsable = queryVector != null && queryVector.length == vectorDim;
             String mode = effectiveMode(request.mode(), vectorUsable);
             String requestedMode = request.mode() == null
@@ -271,7 +309,14 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      * override wins, otherwise the built-in product default applies.
      */
     QueryParser.Operator operatorFor(SearchRequest request) {
-        return ProductProfiles.operator(properties, request.product())
+        return operatorFor(request, null);
+    }
+
+    private QueryParser.Operator operatorFor(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        return (effective == null
+                ? ProductProfiles.operator(properties, request.product())
+                : ProductProfiles.operator(effective.profile()))
                 .orElseGet(() -> bm25Operator(request));
     }
 
@@ -294,7 +339,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      */
     private Bm25Hits bm25Search(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
-        QueryParser.Operator primary = operatorFor(request);
+        QueryParser.Operator primary = operatorFor(request, queries.effectiveProfile());
         QueryParser.Operator fallback = primary == QueryParser.Operator.AND
                 ? QueryParser.Operator.OR
                 : QueryParser.Operator.AND;
@@ -326,7 +371,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     private SearchOutcome keywordOnly(IndexSearcher searcher, SearchRequest request,
             LuceneQueryFactory queries) throws IOException {
         Bm25Hits bm25 = bm25Search(searcher, request, queries);
-        ReachableHits reachable = bm25Reachable(searcher, request, bm25.query(), bm25.topDocs());
+        ReachableHits reachable = bm25Reachable(searcher, request, bm25.query(), bm25.topDocs(), queries.effectiveProfile());
         return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                 bm25.topDocs().totalHits.value(), "keyword", reachable.evidence(), Map.of(),
                 new SearchStages(ranks(searcher, bm25.topDocs()), Map.of(), Map.of(), Map.of(),
@@ -361,7 +406,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 continue;
             }
             long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
-            if (capReached(perDocument, docId, request)) {
+            if (capReached(perDocument, docId, request, queries.effectiveProfile())) {
                 continue;
             }
             reachableOrder.add(new RankedDoc(doc, scoreDoc, rank));
@@ -408,7 +453,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             vector = searcher.search(knn, vectorK);
         }
         if (vector.scoreDocs.length == 0) {
-            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
+            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25, queries.effectiveProfile());
             return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                     bm25.totalHits.value(), "keyword", reachable.evidence(), Map.of(),
                     new SearchStages(ranks(searcher, bm25), Map.of(), Map.of(), Map.of(),
@@ -467,7 +512,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             // The lexical-overlap gate removed every vector candidate. There is
             // no semantic evidence left to fuse, so answer with BM25 instead of
             // an empty hybrid result.
-            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25);
+            ReachableHits reachable = bm25Reachable(searcher, request, bm25Query, bm25, queries.effectiveProfile());
             return new SearchOutcome(reachable.hits(), reachable.totalMatches(),
                     bm25.totalHits.value(), "keyword", reachable.evidence(), Map.of(),
                     new SearchStages(ranks(searcher, bm25), Map.of(), Map.of(), Map.of(),
@@ -481,7 +526,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         java.util.List<Long> tableOrder = new ArrayList<>();
         Map<Long, Integer> tableRanks = new HashMap<>();
         TableBranchPolicy tablePolicy = TableBranchPolicy.evaluate(
-                request, tableIntent, queryVector != null, properties);
+                request, tableIntent, queryVector != null, properties,
+                queries.effectiveProfile());
         if (tablePolicy.active()) {
             TopDocs tableDocs = searcher.search(queries.tableBranch(request),
                     Math.max(1, properties.getSearch().getTableBranchTopK()));
@@ -531,10 +577,17 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // mixed-product query gives IBM candidates a boost that Spring pages
         // never receive, so "Spring Batch" could rank a z/OS batch chapter
         // above the Spring Batch section. Restrict them to explicit IBM scope.
-        boolean ibmScope = LuceneQueryFactory.isIbmProduct(request.product());
+        boolean ibmScope = LuceneQueryFactory.isIbmProduct(request.product())
+                || (unscoped && properties.getSearch().isUnscopedHeadingRerank()
+                        && !hasNonIbmSignal(request.query()));
+        io.github.dkruempe.kb.search.EffectiveProductProfile effective =
+                queries.effectiveProfile();
+        boolean headingTokens = effective == null
+                || effective.profile().getHeadingTokenRerank() == null
+                || effective.profile().getHeadingTokenRerank();
         // Query tokenisation, stemming and identifier detection are the same for
         // every candidate; do them once, not ~93 times.
-        HeadingTokenRerank.QueryContext headingQuery = ibmScope
+        HeadingTokenRerank.QueryContext headingQuery = ibmScope && headingTokens
                 ? HeadingTokenRerank.prepareQuery(request.query(), !identifiers.isEmpty())
                 : null;
         // Heading signal: exact cosine between the query and the stored heading
@@ -547,7 +600,8 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         boolean tableHeadingOff = tableBranchActive
                 && (tableIntent.explicitTable() || tableCoverage >= 0.5
                         || (tableCoverage >= 0.33 && tableQueryTokens <= 4));
-        if (ibmScope && headingBranchEnabled() && identifiers.isEmpty() && !tableHeadingOff) {
+        if (ibmScope && headingBranchEnabled(effective) && identifiers.isEmpty()
+                && !tableHeadingOff) {
             Map<Long, Double> scores = new HashMap<>();
             for (Map.Entry<Long, Candidate> entry : byChunkId.entrySet()) {
                 if (!isIbmProduct(entry.getValue().document().get(LuceneFields.PRODUCT))) {
@@ -575,15 +629,17 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         int rrfK = Math.max(1, properties.getSearch().getRrfK());
         Map<Long, Double> fused = tableBranchActive
                 ? RrfFusion.fuse(bm25Order, vectorOrder, tableOrder, rrfK,
-                        bm25Weight(request), vectorWeight(request), tablePolicy.weight())
+                        bm25Weight(request, effective), vectorWeight(request, effective),
+                        tablePolicy.weight())
                 : RrfFusion.fuse(bm25Order, vectorOrder, rrfK,
-                        bm25Weight(request), vectorWeight(request));
+                        bm25Weight(request, effective), vectorWeight(request, effective));
         // RRF only sees ranks, so an IBM section whose heading repeats the
         // question can lose to prose. Lift by heading token overlap before MMR;
         // scores only grow, so the candidate set and the per-doc cap are intact.
         Map<Long, Double> reranked = new LinkedHashMap<>(fused.size());
         Map<Long, Double> headingScores = headingSimilarity;
-        boolean applyHeadingBoost = ibmScope && !headingScores.isEmpty() && headingWeight() > 0.0;
+        boolean applyHeadingBoost = ibmScope && !headingScores.isEmpty()
+                && headingWeight(effective) > 0.0;
         // Heading similarity is only trustworthy within one document: across
         // manuals the manual title dominates the embedding, within a manual the
         // heading path separates sibling sections. Normalising per document
@@ -615,7 +671,9 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                         candidate.document().get(LuceneFields.PRODUCT),
                         headingQuery,
                         candidate.document().get(LuceneFields.HEADING_PATH),
-                        properties.getSearch().isIdentifierBoost());
+                        properties.getSearch().isIdentifierBoost(),
+                        properties.getSearch().getHeadingTokenBoost(),
+                        properties.getSearch().isHeadingTokenLeafOnly());
             }
             if (applyHeadingBoost && candidate != null
                     && isIbmProduct(candidate.document().get(LuceneFields.PRODUCT))) {
@@ -625,14 +683,16 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
                 if (range != null && range[1] > range[0] && similarity > 0.0) {
                     normalized = (similarity - range[0]) / (range[1] - range[0]);
                 }
-                score *= 1.0 + headingWeight() * normalized;
+                score *= 1.0 + headingWeight(effective) * normalized;
             }
             reranked.put(entry.getKey(), score);
         }
         boostPolicy.apply(reranked, chunkId -> {
             Candidate candidate = byChunkId.get(chunkId);
             return candidate == null ? null : candidate.document();
-        }, request.query());
+        }, request.query(), effective);
+        applyUnscopedProductPrior(request, reranked, byChunkId);
+        applyEvidenceSoftBoost(request, reranked, byChunkId);
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         List<MmrDiversifier.Candidate> mmrCandidates = new ArrayList<>(reranked.size());
         for (Map.Entry<Long, Double> entry : reranked.entrySet()) {
@@ -649,8 +709,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         // N of the full run. total_matches still reports the full reachable
         // order, counted exactly (bounded by MAX_RESULTS) instead of selecting
         // up to 200 chunks. Only the requested window gets snippets.
-        double mmrLambda = properties.getSearch().getMmrLambda();
-        int maxChunksPerDoc = maxChunksPerDoc(request);
+        double mmrLambda = effective != null && effective.profile().getMmrLambda() != null
+                ? effective.profile().getMmrLambda()
+                : properties.getSearch().getMmrLambda();
+        int maxChunksPerDoc = maxChunksPerDoc(request, queries.effectiveProfile());
         int selectionLimit = Math.max(request.retrievalSize(), EVIDENCE_WINDOW);
         MmrDiversifier.Selection selection = MmrDiversifier.selectWithReachable(
                 mmrCandidates, mmrLambda, maxChunksPerDoc, selectionLimit);
@@ -681,11 +743,179 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     }
 
     /**
+     * Experimental soft product boost for unscoped WEAK/AMBIGUOUS evidence.
+     * The top-N evidence products multiply candidate scores by
+     * {@code 1 + weight * normalizedScore}; it never filters and defaults off.
+     */
+    private void applyEvidenceSoftBoost(SearchRequest request, Map<Long, Double> scores,
+            Map<Long, Candidate> byChunkId) {
+        double weight = properties.getSearch().getEvidenceSoftBoostWeight();
+        if (!(weight > 0.0) || (request.product() != null && !request.product().isBlank())) {
+            return;
+        }
+        List<String> tokens = new ArrayList<>(Answerability.contentTokens(request.query()));
+        if (tokens.isEmpty()) {
+            return;
+        }
+        try {
+            double headingWeight = properties.getSearch().getProductEvidenceHeadingWeight();
+            ProductTermStats stats = headingWeight > 0.0
+                    ? productTermStats(tokens, true)
+                    : productTermStats(tokens);
+            io.github.dkruempe.kb.search.ProductEvidence.Config config =
+                    new io.github.dkruempe.kb.search.ProductEvidence.Config(
+                            properties.getSearch().getProductEvidenceMinScore(),
+                            properties.getSearch().getProductEvidenceClearMargin(),
+                            properties.getSearch().getProductEvidenceAmbiguousMargin(),
+                            properties.getSearch().getProductEvidenceMinCoverage(),
+                            properties.getSearch().getProductEvidenceSmoothingDocs(),
+                            properties.getSearch().getProductEvidenceMaxDocFreqRatio());
+            io.github.dkruempe.kb.search.ProductEvidence.Decision decision =
+                    io.github.dkruempe.kb.search.ProductEvidence.analyze(null, tokens, stats,
+                            config, headingWeight);
+            if (decision.strength() != io.github.dkruempe.kb.search.ProductEvidence.Strength.WEAK
+                    && decision.strength()
+                            != io.github.dkruempe.kb.search.ProductEvidence.Strength.AMBIGUOUS) {
+                return;
+            }
+            int topN = Math.max(1, properties.getSearch().getEvidenceSoftBoostTopN());
+            List<io.github.dkruempe.kb.search.ProductEvidence.ProductScore> top =
+                    decision.scores().stream().limit(topN).toList();
+            if (top.isEmpty()) {
+                return;
+            }
+            for (Map.Entry<Long, Double> entry : scores.entrySet()) {
+                Candidate candidate = byChunkId.get(entry.getKey());
+                if (candidate == null) {
+                    continue;
+                }
+                String product = candidate.document().get(LuceneFields.PRODUCT);
+                for (io.github.dkruempe.kb.search.ProductEvidence.ProductScore score : top) {
+                    if (ProductScope.appliesToScope(score.product(), product)) {
+                        double multiplier = 1.0 + weight * score.score();
+                        entry.setValue(entry.getValue() * multiplier);
+                        break;
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            log.debug("Evidence soft boost unavailable: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * The unscoped heading rerank is not applied when the query carries a
+     * non-IBM signal. Generic table/lock vocabulary is excluded too: it is
+     * ambiguous across Db2 LUW, z/OS and PostgreSQL, and the mixed-set
+     * measurement showed that lifting IBM candidates there demoted the correct
+     * Db2 LUW hit.
+     */
+    private static boolean hasNonIbmSignal(String query) {
+        for (String product : io.github.dkruempe.kb.search.ProductScope.detectProducts(query)) {
+            String normalized = io.github.dkruempe.kb.search.ProductScope.normalize(product);
+            boolean ibm = io.github.dkruempe.kb.search.ProductScope.isDb2(normalized)
+                    || "cics".equals(normalized) || "cobol".equals(normalized)
+                    || "hlasm".equals(normalized) || "zos".equals(normalized);
+            if (!ibm) {
+                return true;
+            }
+        }
+        if (java.util.regex.Pattern.compile(
+                "(?iu)\\b(?:spring|logback|actuator|hibernate|jpa|maven|gradle|junit|"
+                        + "docker|kubernetes|kubectl|postgres|postgresql|oracle|redis|kafka|"
+                        + "typescript|javascript|node|home\\s+assistant|prometheus|grafana|"
+                        + "elastic)\\b").matcher(query).find()) {
+            return true;
+        }
+        boolean genericTable = java.util.regex.Pattern.compile(
+                "(?iu)\\b(?:lock|sperr\\w*|table|tabelle)\\b").matcher(query).find();
+        return genericTable && !hasIbmSignal(query);
+    }
+
+    /**
+     * The unscoped heading rerank is only safe when the query itself carries an
+     * IBM-specific signal (identifier, product name or IBM term). Generic
+     * "lock a table" questions are ambiguous across Db2 LUW, z/OS and
+     * PostgreSQL; lifting IBM candidates there measurably demoted the correct
+     * Db2 LUW hit in the mixed set.
+     */
+    private static boolean hasIbmSignal(String query) {
+        if (!IdentifierExtractor.extractQuery(query).isEmpty()) {
+            return true;
+        }
+        for (String product : io.github.dkruempe.kb.search.ProductScope.detectProducts(query)) {
+            String normalized = io.github.dkruempe.kb.search.ProductScope.normalize(product);
+            if (io.github.dkruempe.kb.search.ProductScope.isDb2(normalized)
+                    || "cics".equals(normalized) || "cobol".equals(normalized)
+                    || "hlasm".equals(normalized) || "zos".equals(normalized)) {
+                return true;
+            }
+        }
+        return java.util.regex.Pattern.compile(
+                "(?iu)\\b(?:sqlcode|sqlstate|jcl|racf|smf|ispf|sdsf|idcams|dfsms|"
+                        + "commarea|csect|dsect)\\b").matcher(query).find();
+    }
+
+    /**
+     * Unscoped-only evidence prior. The candidate head already contains the
+     * products the corpus considers plausible; when one of them clearly
+     * dominates, its hits are lifted without filtering anything out. This is
+     * deterministic, needs no new index structure and is disabled at weight 0
+     * until the corpus measurement justifies it.
+     */
+    private void applyUnscopedProductPrior(SearchRequest request, Map<Long, Double> scores,
+            Map<Long, Candidate> byChunkId) {
+        double weight = properties.getSearch().getUnscopedProductPriorWeight();
+        if (weight <= 0.0 || (request.product() != null && !request.product().isBlank())) {
+            return;
+        }
+        int minHits = Math.max(1, properties.getSearch().getUnscopedProductPriorMinHits());
+        double margin = Math.max(1.0, properties.getSearch().getUnscopedProductPriorMargin());
+        List<Map.Entry<Long, Double>> head = scores.entrySet().stream()
+                .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
+                .limit(20)
+                .toList();
+        Map<String, Integer> counts = new HashMap<>();
+        for (Map.Entry<Long, Double> entry : head) {
+            Candidate candidate = byChunkId.get(entry.getKey());
+            if (candidate == null) {
+                continue;
+            }
+            String product = candidate.document().get(LuceneFields.PRODUCT);
+            if (product != null && !product.isBlank()) {
+                counts.merge(product, 1, Integer::sum);
+            }
+        }
+        String dominant = null;
+        int best = 0;
+        int second = 0;
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+            if (entry.getValue() > best) {
+                second = best;
+                best = entry.getValue();
+                dominant = entry.getKey();
+            } else if (entry.getValue() > second) {
+                second = entry.getValue();
+            }
+        }
+        if (dominant == null || best < minHits || best < margin * second) {
+            return;
+        }
+        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
+            Candidate candidate = byChunkId.get(entry.getKey());
+            if (candidate != null && dominant.equals(candidate.document().get(LuceneFields.PRODUCT))) {
+                entry.setValue(entry.getValue() * weight);
+            }
+        }
+    }
+
+    /**
      * Counts cap-passing candidates to produce a window-independent total, but
      * only extracts snippets for the requested window.
      */
     private ReachableHits bm25Reachable(IndexSearcher searcher, SearchRequest request, Query query,
-            TopDocs topDocs) throws IOException {
+            TopDocs topDocs, io.github.dkruempe.kb.search.EffectiveProductProfile effective)
+            throws IOException {
         SnippetExtractor snippets = new SnippetExtractor(searcher, analyzer, request.maxSnippetTokens());
         Set<String> identifiers = IdentifierExtractor.extractQuery(request.query());
         StoredFields storedFields = searcher.storedFields();
@@ -702,7 +932,7 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
             }
             Document doc = storedFields.document(scoreDoc.doc);
             long docId = Long.parseLong(doc.get(LuceneFields.DOC_ID));
-            if (capReached(perDocument, docId, request)) {
+            if (capReached(perDocument, docId, request, effective)) {
                 continue;
             }
             reachableOrder.add(new RankedDoc(doc, scoreDoc, rank));
@@ -719,9 +949,10 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         return new ReachableHits(hits, reachableOrder.size(), evidence(headBodies(reachableOrder)));
     }
 
-    private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request) {
+    private boolean capReached(Map<Long, Integer> perDocument, long docId, SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
         int seen = perDocument.getOrDefault(docId, 0);
-        if (seen >= Math.max(1, maxChunksPerDoc(request))) {
+        if (seen >= Math.max(1, maxChunksPerDoc(request, effective))) {
             return true;
         }
         perDocument.put(docId, seen + 1);
@@ -841,15 +1072,19 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
     }
 
     /** Profile cap first, then the per-product map, then the global default. */
-    private int maxChunksPerDoc(SearchRequest request) {
-        Integer profileValue = ProductProfiles.maxChunksPerDoc(properties, request.product());
+    private int maxChunksPerDoc(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        Integer profileValue = effective == null
+                ? ProductProfiles.maxChunksPerDoc(properties, request.product())
+                : ProductProfiles.maxChunksPerDoc(effective.profile());
         return profileValue != null
                 ? profileValue
                 : properties.getSearch().maxChunksPerDoc(request.product());
     }
 
-    private double bm25Weight(SearchRequest request) {
-        return SearchWeights.bm25Weight(request, properties);
+    private double bm25Weight(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        return SearchWeights.bm25Weight(request, properties, effective);
     }
 
     /**
@@ -858,15 +1093,20 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
      * filter that neighbourhood disappears, so the vector branch keeps its full
      * weight there and is damped only when no product constrains the query.
      */
-    private double vectorWeight(SearchRequest request) {
+    private double vectorWeight(SearchRequest request,
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        if (effective != null && effective.profile().getRrfVectorWeight() != null) {
+            return effective.profile().getRrfVectorWeight();
+        }
         if (request.product() == null || request.product().isBlank()) {
             return properties.getSearch().getRrfVectorWeightUnscoped();
         }
         return properties.getSearch().getRrfVectorWeight();
     }
 
-    private boolean headingBranchEnabled() {
-        return headingWeight() > 0.0;
+    private boolean headingBranchEnabled(
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        return headingWeight(effective) > 0.0;
     }
 
     /**
@@ -877,7 +1117,11 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         return product != null && IBM_PRODUCTS.contains(product.toLowerCase(Locale.ROOT));
     }
 
-    private double headingWeight() {
+    private double headingWeight(
+            io.github.dkruempe.kb.search.EffectiveProductProfile effective) {
+        if (effective != null && effective.profile().getHeadingVectorBoost() != null) {
+            return effective.profile().getHeadingVectorBoost();
+        }
         return properties.getSearch().getHeadingVectorBoost();
     }
 
@@ -1189,6 +1433,220 @@ public class LuceneSearchIndex implements SearchIndex, TermVocabulary {
         } finally {
             searcherManager.release(searcher);
         }
+    }
+
+    /**
+     * Per-product document frequency of the requested tokens. The counts are
+     * exact posting-list intersections against the single-valued product
+     * field, cached per index generation so a repeated token costs one map
+     * lookup. The cache never holds more than
+     * {@link #PRODUCT_STATS_CACHE_MAX_TERMS} tokens and is discarded when a
+     * new searcher publishes a new generation, which keeps the statistics
+     * consistent with the visible index (including after ingest/rebuild).
+     */
+    @Override
+    public ProductTermStats productTermStats(java.util.Collection<String> tokens)
+            throws IOException {
+        return productTermStats(tokens, false);
+    }
+
+    @Override
+    public ProductTermStats productTermStats(java.util.Collection<String> tokens,
+            boolean includeHeading) throws IOException {
+        if (tokens == null || tokens.isEmpty()) {
+            return ProductTermStats.UNAVAILABLE;
+        }
+        // Capture the generation before acquiring the searcher and re-check it
+        // while the searcher is held. A refresh that publishes a new searcher
+        // between the two reads is retried, so stale statistics can never be
+        // cached under a newer generation (or returned for a newer snapshot).
+        for (int attempt = 0; attempt < 3; attempt++) {
+            long current = generation.get();
+            IndexSearcher searcher = searcherManager.acquire();
+            try {
+                if (generation.get() != current) {
+                    continue;
+                }
+                IndexReader reader = searcher.getIndexReader();
+                Map<String, Integer> productDocs;
+                synchronized (productStatsLock) {
+                    if (productStatsGeneration != current) {
+                        productStatsGeneration = current;
+                        productDocCountCache = Map.of();
+                        productDocFreqCache.clear();
+                        productHeadingDfCache.clear();
+                    }
+                    productDocs = productDocCountCache;
+                }
+                if (productDocs.isEmpty()) {
+                    productDocs = readProductDocCounts(reader);
+                    synchronized (productStatsLock) {
+                        if (productStatsGeneration == current) {
+                            productDocCountCache = productDocs;
+                        }
+                    }
+                }
+                if (productDocs.isEmpty()) {
+                    return ProductTermStats.UNAVAILABLE;
+                }
+                Map<String, Map<String, Integer>> frequencies = new LinkedHashMap<>();
+                Map<String, Map<String, Integer>> headingFrequencies = new LinkedHashMap<>();
+                int counted = 0;
+                for (String token : tokens) {
+                    if (token == null || token.isBlank() || counted >= PRODUCT_STATS_MAX_TOKENS) {
+                        continue;
+                    }
+                    String term = bodyTerm(token);
+                    if (term.isEmpty()
+                            || term.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+                                    > 255) {
+                        continue;
+                    }
+                    Map<String, Integer> perProduct;
+                    synchronized (productStatsLock) {
+                        perProduct = productDocFreqCache.get(term);
+                    }
+                    if (perProduct == null) {
+                        perProduct = countPerProduct(searcher, term, productDocs.keySet());
+                        synchronized (productStatsLock) {
+                            if (productStatsGeneration == current) {
+                                if (productDocFreqCache.size()
+                                        >= PRODUCT_STATS_CACHE_MAX_TERMS) {
+                                    productDocFreqCache.clear();
+                                }
+                                productDocFreqCache.put(term, perProduct);
+                            }
+                        }
+                    }
+                    frequencies.put(term, perProduct);
+                    if (includeHeading) {
+                        Map<String, Integer> perProductHeading;
+                        synchronized (productStatsLock) {
+                            perProductHeading = productHeadingDfCache.get(term);
+                        }
+                        if (perProductHeading == null) {
+                            perProductHeading = countPerProductHeading(searcher, term,
+                                    productDocs.keySet());
+                            synchronized (productStatsLock) {
+                                if (productStatsGeneration == current) {
+                                    if (productHeadingDfCache.size()
+                                            >= PRODUCT_STATS_CACHE_MAX_TERMS) {
+                                        productHeadingDfCache.clear();
+                                    }
+                                    productHeadingDfCache.put(term, perProductHeading);
+                                }
+                            }
+                        }
+                        headingFrequencies.put(term, perProductHeading);
+                    }
+                    counted++;
+                }
+                if (frequencies.isEmpty()) {
+                    return ProductTermStats.UNAVAILABLE;
+                }
+                if (generation.get() != current) {
+                    continue;
+                }
+                return new ProductTermStats(reader.numDocs(), productDocs, frequencies,
+                        headingFrequencies);
+            } finally {
+                searcherManager.release(searcher);
+            }
+        }
+        return ProductTermStats.UNAVAILABLE;
+    }
+
+    /** Document count per product value, read from the single-valued field. */
+    private static Map<String, Integer> readProductDocCounts(IndexReader reader)
+            throws IOException {
+        Terms terms = MultiTerms.getTerms(reader, LuceneFields.PRODUCT);
+        if (terms == null) {
+            return Map.of();
+        }
+        TermsEnum iterator = terms.iterator();
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (BytesRef term = iterator.next(); term != null; term = iterator.next()) {
+            if (term.length > 0) {
+                counts.put(term.utf8ToString(), iterator.docFreq());
+            }
+        }
+        return Map.copyOf(counts);
+    }
+
+    /**
+     * One filter-only posting-list intersection per product. The product field
+     * is single-valued, so these counts partition the token's global document
+     * frequency for a plain analyzed term.
+     *
+     * <p>Query tokens can be identifiers the index analyzer splits (for example
+     * {@code -803} becomes {@code 803} and {@code spring.config.import} becomes
+     * three terms). Looking up the raw token as a Lucene term would return zero
+     * for every product; the token is therefore analyzed first and all produced
+     * terms are intersected as filters.</p>
+     */
+    private Map<String, Integer> countPerProduct(IndexSearcher searcher, String token,
+            Set<String> products) throws IOException {
+        Set<String> terms = analyzeBodyTerms(token);
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String product : products) {
+            if (terms.isEmpty()) {
+                counts.put(product, 0);
+                continue;
+            }
+            BooleanQuery.Builder builder = new BooleanQuery.Builder();
+            for (String term : terms) {
+                builder.add(new TermQuery(new Term(LuceneFields.BODY, term)), Occur.FILTER);
+            }
+            builder.add(new TermQuery(new Term(LuceneFields.PRODUCT, product)), Occur.FILTER);
+            counts.put(product, searcher.count(builder.build()));
+        }
+        return Map.copyOf(counts);
+    }
+
+    /**
+     * Title + heading-path variant of {@link #countPerProduct}: one filter-only
+     * intersection per product where each analyzed term must occur in the
+     * title or the heading path.
+     */
+    private Map<String, Integer> countPerProductHeading(IndexSearcher searcher, String token,
+            Set<String> products) throws IOException {
+        Set<String> terms = analyzeBodyTerms(token);
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        if (terms.isEmpty()) {
+            for (String product : products) {
+                counts.put(product, 0);
+            }
+            return Map.copyOf(counts);
+        }
+        for (String product : products) {
+            BooleanQuery.Builder tokenQuery = new BooleanQuery.Builder();
+            for (String term : terms) {
+                BooleanQuery.Builder fields = new BooleanQuery.Builder();
+                fields.add(new TermQuery(new Term(LuceneFields.TITLE, term)), Occur.SHOULD);
+                fields.add(new TermQuery(new Term(LuceneFields.HEADING_PATH, term)), Occur.SHOULD);
+                tokenQuery.add(fields.build(), Occur.MUST);
+            }
+            tokenQuery.add(new TermQuery(new Term(LuceneFields.PRODUCT, product)), Occur.FILTER);
+            counts.put(product, searcher.count(tokenQuery.build()));
+        }
+        return Map.copyOf(counts);
+    }
+
+    /** Body-analyzer terms for one query token; empty for punctuation-only input. */
+    private Set<String> analyzeBodyTerms(String token) throws IOException {
+        Set<String> terms = new java.util.LinkedHashSet<>();
+        try (TokenStream stream = analyzer.tokenStream(LuceneFields.BODY, token)) {
+            CharTermAttribute attribute = stream.addAttribute(CharTermAttribute.class);
+            stream.reset();
+            while (stream.incrementToken()) {
+                String term = attribute.toString();
+                if (!term.isEmpty()) {
+                    terms.add(term);
+                }
+            }
+            stream.end();
+        }
+        return terms;
     }
 
     /** Matches the body analyzer: ASCII folding, then lower case. */

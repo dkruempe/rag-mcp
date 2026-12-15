@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-09
 supersedes: []
 ---
 
@@ -55,6 +55,7 @@ DB switch does not migrate any data; H2 needs a fresh `KB_HOME`.
 | `eval` | Gold set loader, hit matching, metrics, report |
 | `mcp` | Tool catalog, HTTP/stdio transport, constant-time token filter, startup exposure guard, guarded admin ingest |
 | `web` | read-only website: shared shell (`PageChrome`), dashboard, status, search, document; local assets |
+| `frontend/` | React/TypeScript UI for every user route; Node is build-only, the bundle is packaged by `-Pfrontend` |
 | `ops` | Full backup bundle (`BackupBundle`: DB + raw + manifest), restore/verify CLI, metrics, log rotation |
 
 ## 3. Ingestion
@@ -173,7 +174,7 @@ not `rev > watermark`. Details: [PLAN.md §7.4](../PLAN.md#74-konsistenz-derby--
 | `skipped_item` | Failed documents with reason and retry counter |
 | `admin_job` | Web-triggered admin jobs, status, progress and history |
 | `metric_snapshot` | Persisted status/metric values (`source`, `scope`, `metric`, `value`, `text_value`, `attributes`); dashboard/status read the last run, future sources (JUnit, HomeAssistant) write the same model |
-| `schema_version` | Schema version (currently 8), idempotent v1→v8 migration with backfill, additive `query_log` columns (incl. stage timings), v5 source lines/`presentation`/`document_asset`, v6 `metric_snapshot` and v7 diagram texts (`document_asset.description`), fail-fast only on a newer version |
+| `schema_version` | Schema version (currently 11), idempotent v1→v11 migration with backfill, additive `query_log` columns (incl. stage timings), v5 source lines/`presentation`/`document_asset`, v6 `metric_snapshot`, v7 diagram texts (`document_asset.description`), v8 query-log stage timings and v9 per-product ranking profiles (`ranking_profile`) and v10 optimizer policies/runs/candidates and v11 persisted PDF page count/bookmarks (`document.page_count`, `document_outline`), fail-fast only on a newer version |
 
 Full schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 
@@ -182,11 +183,17 @@ Full schema: [PLAN.md §5](../PLAN.md#5-datenmodell-derby).
 ```
 Query
   → Normalisierung + Glossar
+  → Produkt-Evidenz (nur unscoped, klare Mehrheit) → optionaler Produktfilter
   → BM25 (Top 50) ─┐
   → Body-KNN (Top 50) ─┼→ RRF → Heading-Token-Rerank → Heading-Vektor-Rerank (IBM)
   → Table-BM25 (Top 10) ┘        → MMR → Snippets → Zitation
 ```
 
+- **Product evidence** (`ProductEvidence`) scopes an unscoped query only when the
+  per-product term document frequencies show a clear majority. The statistics are exact
+  posting-list intersections against the single-valued product field, cached per Lucene
+  generation; weak/ambiguous/conflicting evidence stays unscoped. Enabled by default
+  (holdout 0.758/0.603 versus 0.700/0.524).
 - **BM25** is the always available baseline, with identifier boost and product-specific
   phrase anchors.
 - **HNSW/Body-KNN** is additive; without a model `hybrid` falls back to `keyword`.
@@ -213,8 +220,9 @@ Details, formulas and measurements: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLA
 
 - **MCP security:** an empty token on a non-loopback bind is a startup error
   (`McpExposureGuard`), not a warning. The token is hashed and compared in constant time.
-- **MCP** (Streamable HTTP or stdio) provides five public read tools: `kb_search`,
-  `kb_get_document`, `kb_list_sources`, `kb_stats`, `kb_health`. `kb_ingest` and
+- **MCP** (Streamable HTTP or stdio) provides six public read tools: `kb_search`,
+  `kb_get_document`, `kb_list_documents`, `kb_list_sources`, `kb_stats`, `kb_health`.
+  `kb_ingest` and
   `kb_ingest_status` are optional and only registered with `kb.admin.enabled=true` in
   `serve` mode.
 - Every hit contains `doc_id`, chunk ID, line range, `heading_path`, `citation` and
@@ -226,7 +234,7 @@ Details, formulas and measurements: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLA
 - `kb_health` additionally compares the embedding cache size with the active chunks and
   reports drift as reason; `kb_ingest_status` answers the progress of a run without
   guessing via `kb_stats`.
-- **UI** is a read-only website with a shared, responsive shell: dashboard as
+- **UI** is a React application with a shared, responsive shell: dashboard as
   landing page (`GET /`, `/dashboard`), status (`/status`), search (`/search`),
   document reader (`/document/{docId}`), page-wise PDF viewer
   (`/document/{docId}/pdf/view?page=N`) and original PDF (`/document/{docId}/pdf`).
@@ -271,9 +279,10 @@ Details, formulas and measurements: [SEARCH.md](SEARCH.md), [PLAN.md §7](../PLA
   `retry-failed` and source management. The history lives in `admin_job`; Spring
   Batch remains the detail source for ingestion. One admin job runs at a time
   in the same JVM; the Docker container is still started/stopped by Docker.
-  All dynamic content is HTML-escaped. The read-only website has no
-  POST endpoints; only the admin forms mutate and are CSRF-protected.
-  Search and document reader use the same services as CLI and MCP.
+  React renders text as text; ingest-time presentation HTML is the only trusted HTML
+  inserted into the DOM. Public routes are read-only; admin mutations use the
+  session/CSRF-protected `/api/admin/**` JSON API. Search and document reader use the same
+  services as CLI and MCP.
 
 ## 8. Operating topology
 

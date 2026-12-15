@@ -96,14 +96,29 @@ public class KbToolCatalog {
     private final DocumentRepository documents;
     private final RuntimeStatusService runtimeStatus;
     private final Optional<AdminIngestService> adminIngest;
+    private final Optional<AdminEvalTools> adminEval;
     private final KbProperties properties;
     private final KbMetrics metrics;
     private final KbReadCache readCache;
+    private final java.util.Optional<io.github.dkruempe.kb.answer.AnswerService> answerService;
 
     public KbToolCatalog(SearchService searchService, DocumentService documentService,
             StatsService statsService, SourceRepository sources, DocumentRepository documents,
             RuntimeStatusService runtimeStatus, Optional<AdminIngestService> adminIngest,
-            KbProperties properties, KbMetrics metrics, KbReadCache readCache) {
+            Optional<AdminEvalTools> adminEval, KbProperties properties, KbMetrics metrics,
+            KbReadCache readCache) {
+        this(searchService, documentService, statsService, sources, documents, runtimeStatus,
+                adminIngest, adminEval, properties, metrics, readCache,
+                java.util.Optional.empty());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public KbToolCatalog(SearchService searchService, DocumentService documentService,
+            StatsService statsService, SourceRepository sources, DocumentRepository documents,
+            RuntimeStatusService runtimeStatus, Optional<AdminIngestService> adminIngest,
+            Optional<AdminEvalTools> adminEval, KbProperties properties, KbMetrics metrics,
+            KbReadCache readCache,
+            java.util.Optional<io.github.dkruempe.kb.answer.AnswerService> answerService) {
         this.searchService = searchService;
         this.documentService = documentService;
         this.statsService = statsService;
@@ -111,16 +126,19 @@ public class KbToolCatalog {
         this.documents = documents;
         this.runtimeStatus = runtimeStatus;
         this.adminIngest = adminIngest;
+        this.adminEval = adminEval;
         this.properties = properties;
         this.metrics = metrics;
         this.readCache = readCache;
+        this.answerService = answerService == null ? java.util.Optional.empty() : answerService;
     }
 
     /**
-     * The ingest pair is the only state-changing part of this surface. It needs
-     * both switches: {@code kb.admin.enabled} for the admin subsystem and
-     * {@code kb.admin.ingest-enabled} for remote ingestion. Read-only tools are
-     * independent of both.
+     * The ingest pair is gated by both switches: {@code kb.admin.enabled} for
+     * the admin subsystem and {@code kb.admin.ingest-enabled} for remote
+     * ingestion. Read-only tools are independent of both. The admin-eval
+     * surface is appended separately; {@link AdminEvalTools} gates its own
+     * read and write flags.
      */
     private boolean ingestToolsEnabled() {
         return properties.getAdmin().isEnabled() && properties.getAdmin().isIngestEnabled();
@@ -138,6 +156,12 @@ public class KbToolCatalog {
                     .map(this::ingestStatusTool)
                     .ifPresent(tools::add);
         }
+        // AdminEvalTools gates its own read/write surface; admin-eval tools are
+        // appended regardless and return an empty list when their flags are off.
+        adminEval.map(AdminEvalTools::toolSpecifications).orElse(List.of())
+                .forEach(tools::add);
+        answerService.filter(io.github.dkruempe.kb.answer.AnswerService::available)
+                .ifPresent(service -> tools.add(answerTool()));
         return tools.stream().map(this::timed).toList();
     }
 
@@ -237,85 +261,44 @@ public class KbToolCatalog {
 
     private McpServerFeatures.SyncToolSpecification searchTool() {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("query", property("string",
-                "English question or technical identifier. Required; other languages are not "
-                        + "supported (best-effort glossary fallback only)."));
-        properties.put("top_k", property("integer", "Maximum number of hits (1-20).", 1, 20, 8));
+        properties.put("query", property("string", "English question or identifier."));
+        properties.put("top_k", property("integer", "Max hits.", 1, 20, 8));
         properties.put("mode", new LinkedHashMap<>(Map.of(
-                "type", "string",
-                "description", "auto (keyword for identifier queries, hybrid otherwise), "
-                        + "keyword (BM25), hybrid (BM25+vector RRF), vector, or deep "
-                        + "(hybrid + passage rerank for this request; slower, highest "
-                        + "answer support). Falls back to keyword when no embedding "
-                        + "model is installed; deep falls back to hybrid without the "
-                        + "rerank model.",
-                "enum", List.of("keyword", "hybrid", "vector", "auto", "deep"),
+                "type", "string", "enum", List.of("keyword", "hybrid", "vector", "auto", "deep"),
                 "default", "auto")));
-        properties.put("product", property("string",
-                "Optional product filter, e.g. db2 (both Db2 platforms), db2-luw, db2-zos, "
-                        + "cics, spring-boot."));
-        properties.put("lang", new LinkedHashMap<>(Map.of(
+        properties.put("product", property("string", "Optional product."));
+        properties.put("lang", property("string", "Only en."));
+        properties.put("license_tag", property("string"));
+        properties.put("version", property("string", "Optional version."));
+        properties.put("offset", property("integer", "Pass next_offset.", 0, 180, 0));
+        properties.put("include_highlights", booleanProperty("Highlights.", false));
+        properties.put("max_snippet_tokens", property("integer", "Snippet budget.",
+                40, 1000, 300));
+        properties.put("format", new LinkedHashMap<>(Map.of(
                 "type", "string",
-                "description", "Document language filter. Only en is indexed; the corpus is "
-                        + "English-only.",
-                "enum", List.of("en"))));
-        properties.put("license_tag", property("string",
-                "Optional license filter, e.g. APACHE2, IBM_INTERNAL, COMPANY_INTERNAL."));
-        properties.put("version", property("string",
-                "Optional product documentation version filter, e.g. 6.0. Exact match on the "
-                        + "hit's version field."));
-        properties.put("offset", property("integer",
-                "Skip this many ranked hits to page through a large result set. Pass "
-                        + "next_offset from a previous response (0-180).", 0, 180, 0));
-        properties.put("include_highlights", booleanProperty(
-                "Include character-level highlight_spans per hit. Disable to reduce payload.", true));
-        properties.put("max_snippet_tokens", property("integer", "Snippet budget per hit.", 40, 1000, 300));
+                "enum", List.of("structured", "text", "both"),
+                "default", "structured")));
+        properties.put("profile", new LinkedHashMap<>(Map.of(
+                "type", "string",
+                "enum", List.of("brief", "full"),
+                "default", "brief")));
+        properties.put("diagnostics", booleanProperty("Diagnostics.", false));
         properties.put("expand", booleanProperty(
                 "Expand the query with the German→English glossary and product-scoped canonical "
                         + "terms. Disable for literal matching of an exact phrase.", true));
+        properties.put("planner", booleanProperty(
+                "Return a deterministic query plan (language, products, platform, intents, "
+                        + "entities, sub-questions, ambiguities) under `plan`. Default true.", true));
+        properties.put("clusters", booleanProperty(
+                "Group hits into document/section evidence clusters with lexical support and "
+                        + "metadata conflict markers. Default false (adds payload).", false));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_search", schema(properties, List.of("query")))
-                .title("Search the local knowledge base")
                 .description("""
-                        Search the local technical knowledge base (handbooks, manuals, internal docs).
-                        Returns ranked evidence passages with line ranges. %s
-                        REQUIRED: the query must be in English. The corpus is English-only and
-                        there are no translated documents; a German question is expanded through a
-                        best-effort glossary and ranks measurably worse (MRR 0.68 vs 0.86). Translate
-                        the question before calling this tool, not after a bad result.
-                        Set product when the question names a product (db2, cics, cobol, zos,
-                        spring-boot, spring-batch, home-assistant): scoped search is markedly more precise. mode=auto
-                        (the default) uses keyword for exact identifiers, error codes and command
-                        names and hybrid for natural-language questions. Lookup-shaped table
-                        questions ("What is X?", "Which value ...?") stay hybrid so the structural
-                        table branch can run.
-                        Check answerable before trusting hits: when it is false, verify the passages
-                        before citing them — usually the query needs the English technical term or a
-                        product filter. `confidence` is the reported evidence confidence
-                        (`evidence_confidence`, same value); `coverage_v1` is the older unweighted
-                        term coverage, so the two can disagree. `confidence_basis` is
-                        `idf_coverage` under the strict rule (rare query terms weigh more) and
-                        `term_coverage_v1` otherwise. A low confidence with answerable=true is allowed:
-                        the decision stays on the answerability gate, not on this number. Start with one focused
-                        query; only call this tool again with a refined query if the first result set
-                        is insufficient. total_matches counts hits reachable within a fixed candidate
-                        pool after the per-document cap; it is independent of top_k and offset, and a
-                        product filter can raise it because the per-document cap differs. When
-                        total_matches exceeds returned, page with offset=next_offset rather than
-                        rephrasing. Use kb_get_document with chunk_id to read the exact passage behind
-                        a citation.
-
-                        Snippets are verbatim excerpts, not the chunk. Do not judge parser quality,
-                        duplication or full chunk content from a snippet; call kb_get_document with
-                        the chunk id first. Each hit states chunk_kind (prose, code, table or list)
-                        and section_ordinal (two hits in one section are siblings, not duplicates);
-                        section_ordinal is null for chunks without a section. Score fields:
-                        `score` is the final value after heading/identifier/table boosts,
-                        `score_raw` is the fusion value (RRF or BM25/cosine depending on
-                        `score_kind`), and `score_boost = score / score_raw`. `score` is only
-                        comparable within one `score_kind`; RRF values are ~1/(60+rank),
-                        typically 0.02-0.1. When `score_kind=passage_rerank`, `score` is the
-                        cross-encoder sigmoid and `score_raw`/`score_boost` are omitted.
+                        Search the local English-only knowledge base; return ranked evidence with
+                        citation and pages. Set product when named. Check answerability_status before
+                        trusting hits; when false verify with kb_get_document. Snippets are verbatim excerpts, not the chunk; Do not judge parser quality from a snippet;
+                        call kb_get_document with the chunk_id. Page with offset=next_offset. %s
                         """.formatted(CITE))
                 .annotations(McpSchema.ToolAnnotations.builder()
                         .readOnlyHint(true)
@@ -348,7 +331,24 @@ public class KbToolCatalog {
                             intArg(args, "offset", 0),
                             stringArg(args, "version"),
                             booleanArg(args, "expand", true));
-                    boolean includeHighlights = booleanArg(args, "include_highlights", true);
+                    boolean includeHighlights = booleanArg(args, "include_highlights", false);
+                    String format = stringArgOrDefault(args, "format", "structured").strip()
+                            .toLowerCase(Locale.ROOT);
+                    if (!List.of("structured", "text", "both").contains(format)) {
+                        return error("invalid_argument",
+                                "format must be structured, text or both");
+                    }
+                    String profile = stringArgOrDefault(args, "profile", "brief").strip()
+                            .toLowerCase(Locale.ROOT);
+                    if (!List.of("brief", "full").contains(profile)) {
+                        return error("invalid_argument", "profile must be brief or full");
+                    }
+                    boolean brief = "brief".equals(profile);
+                    boolean diagnostics = booleanArg(args, "diagnostics", false);
+                    boolean planner = booleanArg(args, "planner", true);
+                    boolean clusters = booleanArg(args, "clusters", false);
+                    io.github.dkruempe.kb.search.QueryPlanner.Plan plan = planner
+                            ? io.github.dkruempe.kb.search.QueryPlanner.plan(query) : null;
                     SearchResult result;
                     try {
                         result = searchService.search(searchRequest);
@@ -357,7 +357,8 @@ public class KbToolCatalog {
                     }
                     boolean queryTruncated = query.length() > SearchRequest.MAX_QUERY_LENGTH;
                     Map<String, Object> structured = searchStructured(result, searchRequest,
-                            searchRequest.query(), includeHighlights, queryTruncated);
+                            searchRequest.query(), includeHighlights, queryTruncated, brief,
+                            diagnostics);
                     String zeroHitReason = null;
                     List<String> suggestions = List.of();
                     if (result.hits().isEmpty()) {
@@ -383,8 +384,135 @@ public class KbToolCatalog {
                         suggestions = List.copyOf(merged);
                         structured.put("suggestions", suggestions);
                     }
-                    return success(searchText(result, zeroHitReason, suggestions, platformAmbiguous),
-                            structured);
+                    Object productCandidates = structured.get("product_candidates");
+                    if (!platformAmbiguous && productCandidates instanceof List<?> candidates
+                            && candidates.size() > 1) {
+                        List<String> merged = new ArrayList<>(suggestions);
+                        merged.add("Multiple products match (" + candidates.stream()
+                                .map(String::valueOf).collect(Collectors.joining(", "))
+                                + "); set product= to narrow the search.");
+                        suggestions = List.copyOf(merged);
+                        structured.put("suggestions", suggestions);
+                    }
+                    if ("db2-zos".equals(ProductScope.normalize(result.effectiveProduct()))) {
+                        // Coverage, not a completeness claim: the product holds
+                        // the Db2 12 for z/OS Codes manual only.
+                        Map<String, Object> coverage = new LinkedHashMap<>();
+                        coverage.put("scope", "codes_only");
+                        coverage.put("note", "product=db2-zos indexes the Db2 12 for z/OS "
+                                + "Codes manual only; administration, SQL reference, "
+                                + "performance and security guides are not in this corpus.");
+                        structured.put("coverage", coverage);
+                    }
+                    if (diagnostics) {
+                        // Per-product term statistics explain an unscoped
+                        // decision; diagnostic-only because it costs one
+                        // posting-list intersection per query term on a cold
+                        // cache.
+                        io.github.dkruempe.kb.search.ProductEvidence.Decision evidence =
+                                searchService.productEvidence(query, searchRequest.product());
+                        if (evidence != null) {
+                            structured.put("product_evidence", evidence.toMap(5));
+                        }
+                    }
+                    if (plan != null) {
+                        structured.put("plan", planMap(plan, brief));
+                    }
+                    if (clusters) {
+                        structured.put("clusters", clusterMap(result, query));
+                    }
+                    // A question that names two products is split into scoped
+                    // sub-questions. The main unscoped page stays the primary
+                    // evidence; the sub-questions make the second product's
+                    // evidence reachable instead of refusing the whole question.
+                    List<String> detectedProducts = plan != null
+                            ? plan.products()
+                            : ProductScope.detectProducts(searchRequest.query());
+                    io.github.dkruempe.kb.search.MultiProductEvidence.Aggregate aggregate = null;
+                    if (detectedProducts.size() > 1) {
+                        List<io.github.dkruempe.kb.search.MultiProductEvidence.SubEvidence> subs =
+                                new ArrayList<>();
+                        for (String product : detectedProducts) {
+                            SearchRequest subRequest = new SearchRequest(
+                                    searchRequest.query(), Math.min(5, searchRequest.topK()),
+                                    searchRequest.mode(), product, searchRequest.lang(),
+                                    searchRequest.licenseTag(), searchRequest.maxSnippetTokens(),
+                                    0, searchRequest.version(), searchRequest.expand());
+                            try {
+                                SearchResult sub = searchService.search(subRequest, null,
+                                        false, false);
+                                subs.add(io.github.dkruempe.kb.search.MultiProductEvidence.sub(
+                                        product, sub.query(), sub));
+                            } catch (SearchException e) {
+                                subs.add(io.github.dkruempe.kb.search.MultiProductEvidence.failed(
+                                        product, searchRequest.query(), e.code()));
+                            }
+                        }
+                        aggregate = io.github.dkruempe.kb.search.MultiProductEvidence.aggregate(
+                                result.answerable(), subs);
+                        structured.put("multi_product", true);
+                        structured.put("comparison", looksLikeComparison(searchRequest.query()));
+                        structured.put("sub_questions", subs.stream()
+                                .map(KbToolCatalog::subQuestionMap).toList());
+                        structured.put("sub_questions_covered", (long) aggregate.covered());
+                        structured.put("sub_questions_total", (long) aggregate.total());
+                        // A partial answer is not a complete answer: the status
+                        // names the gap and missing_sub_questions lists it.
+                        structured.put("multi_product_complete", aggregate.complete());
+                        structured.put("missing_sub_questions", aggregate.missingProducts());
+                        if (!result.answerable() && aggregate.covered() > 0) {
+                            // Partial evidence is not a refusal: at least one
+                            // sub-question is backed by evidence. The aggregate
+                            // still reports multi_product_complete=false, so a
+                            // caller never mistakes this for a full answer.
+                            structured.put("answerability_status", aggregate.status());
+                            structured.put("answerability_reason", "multi_product_partial");
+                            structured.put("answerable", aggregate.subQuestions().stream()
+                                    .anyMatch(io.github.dkruempe.kb.search.MultiProductEvidence
+                                            .SubEvidence::answerable));
+                        }
+                    }
+                    // One unified follow-up list from every source (empty page,
+                    // verdict, platform, product candidates, planner ambiguities,
+                    // uncovered sub-questions). Duplicates and the same product
+                    // hint twice are collapsed.
+                    List<io.github.dkruempe.kb.search.FollowUps.FollowUp> followUps =
+                            new ArrayList<>(
+                                    io.github.dkruempe.kb.search.FollowUps.unifyStrings(suggestions));
+                    if (aggregate != null) {
+                        for (String product : aggregate.missingProducts()) {
+                            followUps.add(new io.github.dkruempe.kb.search.FollowUps.FollowUp(
+                                    io.github.dkruempe.kb.search.FollowUps.ACTION_SEARCH,
+                                    "No answerable evidence for product=" + product
+                                            + "; search that product explicitly or provide"
+                                            + " more context."));
+                        }
+                    }
+                    if (plan != null && (!result.answerable() || result.hits().isEmpty()
+                            || plan.products().size() > 1)) {
+                        for (String ambiguity : plan.ambiguities()) {
+                            // An explicit product answers the generic-Db2
+                            // ambiguity; repeating it would be noise.
+                            if (searchRequest.product() != null
+                                    && ambiguity.startsWith("Generic Db2")) {
+                                continue;
+                            }
+                            followUps.add(io.github.dkruempe.kb.search.FollowUps.classify(ambiguity));
+                        }
+                    }
+                    followUps = io.github.dkruempe.kb.search.FollowUps.unify(followUps);
+                    if (!followUps.isEmpty()) {
+                        suggestions = io.github.dkruempe.kb.search.FollowUps.render(followUps);
+                        structured.put("suggestions", suggestions);
+                        structured.put("follow_ups",
+                                io.github.dkruempe.kb.search.FollowUps.toMaps(followUps));
+                    }
+                    String text = "structured".equals(format)
+                            ? searchSummaryText(result, zeroHitReason, suggestions,
+                                    platformAmbiguous)
+                            : searchText(result, zeroHitReason, suggestions, platformAmbiguous,
+                                    brief, diagnostics);
+                    return success(text, structured, format);
                 })
                 .build();
     }
@@ -484,72 +612,32 @@ public class KbToolCatalog {
 
     private McpServerFeatures.SyncToolSpecification getDocumentTool() {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("doc_id", property("integer", "Document id from a kb_search hit."));
+        properties.put("doc_id", property("integer", "Document id."));
         properties.put("chunk_id", property("integer",
-                "Chunk id from a kb_search hit (the hit id). Returns exactly that cited passage "
-                        + "plus optional neighbours; use this to resolve [doc_id:Lx-Ly]. Pass "
-                        + "next_chunk_id from a truncated response to continue reading."));
+                "Cited chunk id."));
         properties.put("lines", property("string",
-                "Line range from a citation (\"L10889-L10896\" or \"10889-10896\"). Best effort: "
-                        + "resolves the chunk with the greatest overlap and reports "
-                        + "line_range_alignment/unaligned_range plus the resolved citation. "
-                        + "A range outside the document's indexed lines, or one that intersects "
-                        + "no chunk, returns lines_out_of_range; there is no fallback to the "
-                        + "document start. Prefer chunk_id for exact resolution."));
+                "Line range."));
         properties.put("section_ordinal", property("integer",
-                "Optional 0-based section ordinal (0..total_sections-1). Out-of-range values "
-                        + "return an unknown_section error. Sections without chunks are reported "
-                        + "with empty=true; the default read skips them."));
+                "Section ordinal."));
         properties.put("include_neighbors", property("boolean",
-                "With chunk_id/lines: also return up to two chunks before and two after the "
-                        + "focus chunk in ordinal order, interleaved, while the token budget "
-                        + "allows. Defaults to true for chunk/lines reads and to false for section "
-                        + "reads; pass false to get the bare cited chunk. Neighbours keep their own "
-                        + "section headings. When the budget truncates the window, next_chunk_id "
-                        + "names the first omitted chunk after the focus (or the first omitted "
-                        + "chunk when none follows)."));
+                "Add neighbours."));
         properties.put("max_tokens", property("integer",
-                "Soft text budget (approximate tokens, chars/4; minimum 100). The focus chunk "
-                        + "is always returned complete even when it alone exceeds the budget; "
-                        + "neighbours are added only while the budget allows. Set hard_budget=true "
-                        + "to cut the returned text instead.", 100, 20000, 2000));
+                "Soft text budget. The focus chunk is always returned complete.", 100, 20000, 2000));
         properties.put("hard_budget", booleanProperty(
-                "Cut the returned text at max_tokens * 4 characters and set truncated=true when "
-                        + "it had to cut. The focus chunk is no longer guaranteed complete, so "
-                        + "citations may be partial; re-read with hard_budget=false for the full "
-                        + "chunk. Defaults to false (soft budget).", false));
+                "Cut at budget.",
+                false));
+        properties.put("profile", new LinkedHashMap<>(Map.of(
+                "type", "string",
+                "description", "brief|full.",
+                "enum", List.of("brief", "full"),
+                "default", "brief")));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_get_document", schema(properties, List.of("doc_id")))
-                .title("Read a knowledge base document")
                 .description("""
-                        Return stored document text with section headings, chunk ids and line ranges.
-                        A chunk read returns the COMPLETE stored text of that chunk; it is the basis
-                        for any judgment about parser quality, duplication or chunk content. Search
-                        snippets are only excerpts and must not be used for those claims. %s
-                        Pass chunk_id from a kb_search hit for an exact passage. Lines are best
-                        effort: if the range does not match a chunk exactly, the response reports
-                        line_range_alignment=overlap, unaligned_range=true and a resolved citation.
-                        Both selectors work even when the passage sits far beyond the token budget.
-                        Pass exactly one selector: chunk_id, lines or section_ordinal. Two selectors
-                        together return an ambiguous_selector error rather than resolving silently by
-                        precedence. A lines range that lies outside the document's indexed lines, or
-                        that intersects no chunk, returns lines_out_of_range with the valid range;
-                        there is no fallback to the document start.
-                        max_tokens is a SOFT budget: the focus chunk is always returned complete,
-                        even when it alone exceeds the budget, and neighbours are added only while
-                        the budget allows. Set hard_budget=true to cut the returned text at
-                        max_tokens * 4 characters; the response then reports truncated=true
-                        (only when it actually cut) and citations may be partial.
-                        Chunk reads include the cited chunk plus up to two neighbours before and
-                        two after by default (include_neighbors=false returns the bare chunk); the
-                        focus chunk is always returned, neighbours only while the token budget
-                        allows. Each neighbour is reported under its own section heading.
-                        The response always states whether the text was truncated. Section reads name
-                        the next section (next_section_ordinal); chunk reads name the next chunk
-                        (next_chunk_id) when the budget cut the window — continue with
-                        kb_get_document(chunk_id=<next_chunk_id>) rather than assuming the document
-                        ended. An unknown section_ordinal returns an unknown_section error
-                        with the valid range; a section without chunks is marked empty.
+                        Return stored document text. A chunk read is COMPLETE. Pass exactly one selector: chunk_id, lines (no
+                        overlap returns lines_out_of_range) or section_ordinal (unknown returns
+                        available_section_ordinals). max_tokens is a SOFT budget: the focus chunk is
+                        always complete. hard_budget=true cuts text, so citations may be partial. %s
                         """.formatted(CITE))
                 .annotations(McpSchema.ToolAnnotations.builder()
                         .readOnlyHint(true)
@@ -620,7 +708,39 @@ public class KbToolCatalog {
                                 new DocumentService.UnknownDocumentException(docId));
                     }
                     String text = documentText(detail.get(), neighborsByDefault);
-                    Map<String, Object> structured = documentStructured(detail.get());
+                    String profile = stringArgOrDefault(args, "profile", "brief").strip()
+                            .toLowerCase(Locale.ROOT);
+                    // "More from this section": the ordered remainder of the
+                    // focus section plus its adjacent sections. Chunks already in
+                    // this read are excluded, so the list is a real continuation.
+                    Integer focusSection = detail.get().focusChunk() != null
+                            ? sectionOrdinalOf(detail.get(), detail.get().focusChunk())
+                            : sectionOrdinal;
+                    java.util.Set<Long> returnedIds = new java.util.HashSet<>();
+                    for (var section : detail.get().sections()) {
+                        section.chunks().forEach(chunk -> returnedIds.add(chunk.id()));
+                    }
+                    detail.get().standaloneChunks().forEach(chunk -> returnedIds.add(chunk.id()));
+                    DocumentService.SectionContext sectionContext = documentService.sectionContext(
+                            docId, focusSection, returnedIds, 20);
+                    if (sectionContext == null) {
+                        sectionContext = DocumentService.SectionContext.EMPTY;
+                    }
+                    Map<String, Object> structured = documentStructured(detail.get(),
+                            "full".equals(profile), sectionContext);
+                    if (!sectionContext.alsoIn().isEmpty()) {
+                        text = text + "\nMore in section "
+                                + sectionContext.sectionOrdinal() + " (chunk_id): "
+                                + sectionContext.alsoIn().stream().map(String::valueOf)
+                                        .collect(Collectors.joining(", ")) + "\n";
+                    }
+                    if (!sectionContext.neighbours().isEmpty()) {
+                        text = text + "Adjacent sections: "
+                                + sectionContext.neighbours().stream()
+                                        .map(section -> section.ordinal() + " ("
+                                                + section.headingPath() + ")")
+                                        .collect(Collectors.joining("; ")) + "\n";
+                    }
                     String alignmentNote = lineRangeAlignment(structured, detail.get(), lines);
                     if (alignmentNote != null) {
                         text = text + "\n" + alignmentNote + "\n";
@@ -660,34 +780,23 @@ public class KbToolCatalog {
      */
     private McpServerFeatures.SyncToolSpecification listDocumentsTool() {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("source", property("string",
-                "Optional source name from kb_list_sources, e.g. ibm-db2."));
-        properties.put("product", property("string",
-                "Optional product filter; db2 covers db2-luw and db2-zos."));
-        properties.put("lang", new LinkedHashMap<>(Map.of(
-                "type", "string",
-                "description", "Document language. Only en is indexed; the corpus is "
-                        + "English-only.",
-                "enum", List.of("en"))));
+        properties.put("source", property("string", "Optional source."));
+        properties.put("product", property("string", "Optional product."));
+        properties.put("lang", property("string", "Document language. Only en is indexed."));
         properties.put("status", new LinkedHashMap<>(Map.of(
                 "type", "string",
-                "description", "Document status filter; ALL lists every status.",
+                "description", "Status filter.",
                 "enum", List.of("ACTIVE", "PENDING", "FAILED", "DISABLED", "DELETED", "ALL"),
                 "default", "ACTIVE")));
-        properties.put("limit", property("integer", "Maximum documents per page (1-50).",
-                1, 50, 20));
+        properties.put("limit", property("integer", "Page size.", 1, 50, 20));
         properties.put("offset", property("integer",
-                "Skip this many documents; pass next_offset from a previous response (0-5000).",
-                0, 5000, 0));
+                "Pass next_offset.", 0, 5000, 0));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_list_documents",
                 schema(properties, List.of()))
-                .title("Browse knowledge base documents")
                 .description("""
-                        List document metadata without a query, ordered by title. Filters: source
-                        name, product (db2 covers both platforms), language and status (default
-                        ACTIVE). Returns no text or snippets; use doc_id with kb_get_document to
-                        read a document. Page with offset=next_offset while truncated is true.
+                        List document metadata, ordered by title. Filters: source, product, lang,
+                        status. Returns no text; read with kb_get_document. Page with next_offset.
                         """)
                 .annotations(McpSchema.ToolAnnotations.builder()
                         .readOnlyHint(true)
@@ -848,25 +957,23 @@ public class KbToolCatalog {
         details.put("doc_id", error.docId());
         details.put("requested_section_ordinal", error.requestedOrdinal());
         details.put("total_sections", error.totalSections());
-        details.put("valid_section_range", error.totalSections() == 0 ? null
-                : Map.of("min", 0, "max", error.totalSections() - 1));
+        details.put("valid_section_range", error.minOrdinal() == null ? null
+                : Map.of("min", error.minOrdinal(), "max", error.maxOrdinal()));
+        // Stored ordinals are original document ordinals and may have gaps, so
+        // the exact list is the actionable retry path.
+        details.put("available_section_ordinals", error.availableOrdinals());
         return error("unknown_section", error.getMessage(), details);
     }
 
     private McpServerFeatures.SyncToolSpecification listSourcesTool() {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("limit", property("integer", "Maximum number of sources.", 1, 200, 50));
+        properties.put("limit", property("integer", "Page size.", 1, 200, 50));
         properties.put("cursor", property("string",
-                "Opaque cursor from a previous kb_list_sources response (next_cursor)."));
+                "Next cursor."));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_list_sources", schema(properties, List.of()))
-                .title("List knowledge base sources")
                 .description("""
-                        List configured sources, their product scope, document counts and chunk
-                        counts. Each source also reports the distinct product versions of its
-                        active documents (sorted), so version drift is visible without a query.
-                        Results are ordered by source name and id. Pass next_cursor as cursor to
-                        fetch the next page; next_cursor is null on the last page.
+                        List sources with counts, products and versions. Page with cursor=next_cursor.
                         """)
                 .annotations(McpSchema.ToolAnnotations.builder()
                         .readOnlyHint(true)
@@ -894,6 +1001,7 @@ public class KbToolCatalog {
                         }
                     }
                     Map<Long, Long> chunksBySource = documents.countChunksBySource();
+                    Map<Long, List<String>> productsBySource = documents.findProductsBySource();
                     List<SourceSummary> all = documents.attachVersions(sources.findAllSummaries()).stream()
                             .sorted(Comparator.comparing(SourceSummary::name, String.CASE_INSENSITIVE_ORDER)
                                     .thenComparingLong(SourceSummary::id))
@@ -915,6 +1023,10 @@ public class KbToolCatalog {
                             text.append(", versions: ")
                                     .append(String.join(", ", source.versions()));
                         }
+                        List<String> products = productsBySource.getOrDefault(source.id(), List.of());
+                        if (!products.isEmpty()) {
+                            text.append(", products: ").append(String.join(", ", products));
+                        }
                         text.append(")\n");
                     }
                     if (nextCursor != null) {
@@ -922,7 +1034,8 @@ public class KbToolCatalog {
                     }
                     Map<String, Object> structured = new LinkedHashMap<>();
                     structured.put("sources", selected.stream()
-                            .map(source -> sourceMap(source, chunksBySource)).toList());
+                            .map(source -> sourceMap(source, chunksBySource, productsBySource))
+                            .toList());
                     structured.put("returned", selected.size());
                     structured.put("total", all.size());
                     structured.put("next_cursor", nextCursor);
@@ -932,14 +1045,18 @@ public class KbToolCatalog {
     }
 
     private McpServerFeatures.SyncToolSpecification statsTool() {
-        McpSchema.Tool tool = McpSchema.Tool.builder("kb_stats", schema(new LinkedHashMap<>(), List.of()))
-                .title("Knowledge base statistics")
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("detail", new LinkedHashMap<>(Map.of(
+                "type", "string",
+                "description", "brief (default) returns documents, chunks, coverage, health and "
+                        + "the corpus fingerprint; full adds stage/MCP timings, per-product query "
+                        + "metrics, build provenance and the deprecated aliases.",
+                "enum", List.of("brief", "full"),
+                "default", "brief")));
+        McpSchema.Tool tool = McpSchema.Tool.builder("kb_stats", schema(properties, List.of()))
                 .description("""
-                        Return the single aggregate view of the knowledge base: documents, active
-                        chunks, indexed chunks, embedding vectors and coverage, failed documents,
-                        unresolved skipped items, query-log entries with zero-hit/answerable rates and
-                        p50/p95 latency (overall and per product), and one row per source
-                        (documents, chunks, versions). Read-only; no query.
+                        Return corpus totals, embedding coverage, failed documents, answerability and
+                        sources. detail=full adds stage timings, per-product metrics and provenance.
                         """)
                 .annotations(McpSchema.ToolAnnotations.builder()
                         .readOnlyHint(true)
@@ -952,12 +1069,19 @@ public class KbToolCatalog {
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(tool)
                 .callHandler((exchange, request) -> {
+                    Map<String, Object> args = arguments(request);
+                    String detail = stringArgOrDefault(args, "detail", "brief").strip()
+                            .toLowerCase(Locale.ROOT);
+                    if (!List.of("brief", "full").contains(detail)) {
+                        return error("invalid_argument", "detail must be brief or full");
+                    }
                     KbReadCache.CachedStats cached = readCache.stats();
                     StatsService.KbStats stats = cached.stats();
                     QueryLogRepository.AnswerabilityFillRate fillRate = cached.fillRate();
                     StatsService.OnlineMetrics online = stats.onlineMetrics();
                     StatsService.StageMetrics stages = online.stages();
                     Map<Long, Long> chunksBySource = cached.chunksBySource();
+                    Map<Long, List<String>> productsBySource = documents.findProductsBySource();
                     Map<String, Long> chunksByKind = kindNames(cached.chunksByKind());
                     StringBuilder text = new StringBuilder("""
                             Documents: %d
@@ -1099,13 +1223,38 @@ public class KbToolCatalog {
                     // Deprecated alias, kept for one release.
                     structured.put("embedded_chunks", stats.embeddedVectors());
                     structured.put("sources", stats.sources().stream()
-                            .map(source -> sourceMap(source, chunksBySource)).toList());
+                            .map(source -> sourceMap(source, chunksBySource, productsBySource))
+                            .toList());
                     if (!chunksByKind.isEmpty()) {
                         structured.put("chunks_by_kind", chunksByKind);
                     }
                     structured.putAll(BuildInfo.asMap());
                     if (corpusFingerprint != null) {
                         structured.put("corpus_fingerprint", corpusFingerprint);
+                    }
+                    if ("brief".equals(detail)) {
+                        Map<String, Object> brief = new LinkedHashMap<>();
+                        for (String key : List.of("documents", "chunks", "indexed_chunks",
+                                "embedded_vectors", "covered_chunks",
+                                "embedding_coverage_ratio", "failed_documents",
+                                "unresolved_skipped_items", "query_count", "answerable_rate",
+                                "latency_p50_ms", "latency_p95_ms", "embedding_model",
+                                "embedding_available", "derby_rev", "lucene_gen",
+                                "corpus_fingerprint")) {
+                            if (structured.containsKey(key)) {
+                                brief.put(key, structured.get(key));
+                            }
+                        }
+                        brief.put("sources", stats.sources().size());
+                        String briefText = "Documents: " + stats.documents()
+                                + ", chunks: " + stats.indexedChunks()
+                                + ", embedding coverage: " + formatRate(
+                                        stats.embeddingCoverageRatio())
+                                + ", failed: " + stats.failedDocuments()
+                                + ", sources: " + stats.sources().size()
+                                + (corpusFingerprint == null ? ""
+                                        : ", fingerprint: " + corpusFingerprint);
+                        return success(briefText, brief);
                     }
                     return success(text.toString(), structured);
                 })
@@ -1123,16 +1272,9 @@ public class KbToolCatalog {
 
     private McpServerFeatures.SyncToolSpecification healthTool() {
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_health", schema(new LinkedHashMap<>(), List.of()))
-                .title("Knowledge base runtime status")
                 .description("""
-                        Return whether the knowledge base is ready to answer: Derby/Lucene consistency,
-                        embedding coverage (covered_chunks vs chunks; distinct vectors are reported
-                        separately), sampled ANN self-recall (each sampled chunk vector must return
-                        its own chunk in its top-3, Wilson 95% CI), the startup ONNX self-test
-                        (embedding: ready/fallback/unavailable, rerank_self_test), index lag,
-                        reasons and the next step. A failed self-test means keyword fallback and
-                        DEGRADED; a missing model on a keyword-only install stays informational.
-                        Stale cache rows are informational only. Read-only; no query.
+                        Return readiness: Derby/Lucene consistency, embedding coverage, ANN
+                        self-recall, ONNX self-test and index lag.
                         """)
                 .annotations(McpSchema.ToolAnnotations.builder()
                         .readOnlyHint(true)
@@ -1190,7 +1332,6 @@ public class KbToolCatalog {
                 "Force a full rescan rather than the hash/conditional-GET fast path.", false));
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_ingest", schema(properties, List.of()))
-                .title("Start an ingest run (admin)")
                 .description("""
                         Admin only. Start the ingest job asynchronously for all enabled sources or one
                         source and return its Spring Batch execution id. Ingest is additive: it fetches,
@@ -1253,7 +1394,6 @@ public class KbToolCatalog {
 
         McpSchema.Tool tool = McpSchema.Tool.builder("kb_ingest_status",
                 schema(properties, List.of()))
-                .title("Ingest run status (admin)")
                 .description("""
                         Admin only. Return Spring Batch status, timings and read/write counts of an
                         ingest execution. Omit execution_id for the most recent run. Read-only.
@@ -1411,7 +1551,7 @@ public class KbToolCatalog {
         return String.format(java.util.Locale.ROOT, "%.3f", factor);
     }
 
-    static double dedupFactor(long coveredChunks, long embeddedVectors) {
+    private static double dedupFactor(long coveredChunks, long embeddedVectors) {
         if (embeddedVectors <= 0) {
             return coveredChunks <= 0 ? 1.0 : (double) coveredChunks;
         }
@@ -1430,8 +1570,136 @@ public class KbToolCatalog {
         return value == null ? null : value.toString();
     }
 
-    private static String searchText(SearchResult result, String zeroHitReason,
+    /**
+     * Compact text for {@code format=structured}: the client reads the hit data
+     * from structuredContent, so repeating every hit here would double the
+     * payload. The verdict, the reason and the actionable suggestions stay so a
+     * text-only log still explains a refusal.
+     */
+    private static List<Map<String, Object>> clusterMap(SearchResult result, String query) {
+        List<Map<String, Object>> clusters = new ArrayList<>();
+        for (io.github.dkruempe.kb.search.EvidenceClusters.Cluster evidence
+                : io.github.dkruempe.kb.search.EvidenceClusters.build(result.hits(), query)) {
+            Map<String, Object> cluster = new LinkedHashMap<>();
+            cluster.put("key", evidence.key());
+            cluster.put("doc_id", evidence.docId());
+            putIfPresent(cluster, "product", evidence.product());
+            putIfPresent(cluster, "version", evidence.version());
+            cluster.put("heading_path", evidence.headingPath());
+            cluster.put("chunk_ids", evidence.chunkIds());
+            cluster.put("also_in", evidence.alsoIn());
+            cluster.put("best_citation", evidence.bestCitation());
+            cluster.put("support", evidence.support());
+            // "conflict" stays the single metadata marker of the original
+            // contract; "conflicts" is the additive list (metadata + value).
+            io.github.dkruempe.kb.search.EvidenceClusters.Conflict metadata =
+                    evidence.firstOfType("metadata");
+            if (metadata != null) {
+                Map<String, Object> legacy = new LinkedHashMap<>();
+                legacy.put("type", metadata.type());
+                legacy.put("with", metadata.with());
+                legacy.put("reason", metadata.reason());
+                cluster.put("conflict", legacy);
+            }
+            if (!evidence.conflicts().isEmpty()) {
+                cluster.put("conflicts", evidence.conflicts().stream().map(conflict -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("type", conflict.type());
+                    row.put("with", conflict.with());
+                    putIfPresent(row, "entity", conflict.entity());
+                    putIfPresent(row, "value", conflict.value());
+                    if (!conflict.otherValues().isEmpty()) {
+                        row.put("other_values", conflict.otherValues());
+                    }
+                    row.put("context", conflict.context());
+                    row.put("reason", conflict.reason());
+                    // A conflict is evidence, not a verdict.
+                    row.put("resolved", false);
+                    return row;
+                }).toList());
+            }
+            clusters.add(cluster);
+        }
+        return clusters;
+    }
+
+    private static Map<String, Object> planMap(
+            io.github.dkruempe.kb.search.QueryPlanner.Plan plan, boolean brief) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("language", plan.language());
+        map.put("products", plan.products());
+        if (plan.db2Platform() != null) {
+            map.put("db2_platform", plan.db2Platform());
+        }
+        map.put("intents", plan.intents());
+        if (!brief) {
+            map.put("entities", plan.entities());
+        }
+        map.put("sub_questions", plan.subQuestions().stream()
+                .map(sub -> Map.of("product", sub.product(), "query", sub.query()))
+                .toList());
+        map.put("ambiguities", plan.ambiguities());
+        map.put("comparison", plan.comparison());
+        return map;
+    }
+
+    private static Map<String, Object> subQuestionMap(
+            io.github.dkruempe.kb.search.MultiProductEvidence.SubEvidence sub) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("product", sub.product());
+        map.put("query", sub.query());
+        map.put("answerable", sub.answerable());
+        map.put("answerability_status", sub.status());
+        map.put("answerability_reason", sub.reason());
+        map.put("coverage", round4(sub.coverage()));
+        map.put("hits", sub.references().stream().limit(2).map(reference -> {
+            Map<String, Object> compact = new LinkedHashMap<>();
+            compact.put("chunk_id", reference.chunkId());
+            compact.put("doc_id", reference.docId());
+            compact.put("title", reference.title());
+            compact.put("heading_path", reference.headingPath());
+            compact.put("citation", reference.citation());
+            return compact;
+        }).toList());
+        return map;
+    }
+
+    private static boolean looksLikeComparison(String query) {
+        String lower = query.toLowerCase(Locale.ROOT);
+        return List.of(" vs ", " versus ", "difference", "differ", "compare",
+                "comparison", "unterschied", "vergleich").stream().anyMatch(lower::contains);
+    }
+
+    private static String searchSummaryText(SearchResult result, String zeroHitReason,
             List<String> suggestions, boolean platformAmbiguous) {
+        StringBuilder text = new StringBuilder();
+        if (result.hits().isEmpty()) {
+            text.append("No matches for: ").append(result.query()).append("\n");
+            if (zeroHitReason != null) {
+                text.append("Reason: ").append(zeroHitReason).append("\n");
+            }
+        } else {
+            if (!result.answerable()) {
+                text.append(NO_RELIABLE_MATCH).append("\n");
+            }
+            text.append("Matches: ").append(result.totalMatches())
+                    .append(" (returned ").append(result.returned())
+                    .append(" at offset ").append(result.offset()).append(")\n");
+        }
+        if (!suggestions.isEmpty()) {
+            text.append("Suggestions:\n");
+            suggestions.forEach(suggestion -> text.append("- ").append(suggestion).append("\n"));
+        }
+        if (platformAmbiguous) {
+            text.append(ProductScope.PLATFORM_AMBIGUITY_SUGGESTION).append("\n");
+        }
+        text.append(CITE);
+        return text.toString();
+    }
+
+    private static String searchText(SearchResult result, String zeroHitReason,
+            List<String> suggestions, boolean platformAmbiguous, boolean brief,
+            boolean diagnostics) {
         if (result.hits().isEmpty()) {
             StringBuilder text = new StringBuilder("No matches for: ").append(result.query()).append("\n");
             if (zeroHitReason != null) {
@@ -1456,8 +1724,10 @@ public class KbToolCatalog {
         text.append("Matches: ").append(result.totalMatches())
                 .append(" (returned ").append(result.returned())
                 .append(" at offset ").append(result.offset()).append(")\n");
-        text.append("Latency: ").append(result.timings().totalMs())
-                .append(" ms (server search core; excludes MCP transport)\n");
+        if (diagnostics) {
+            text.append("Latency: ").append(result.timings().totalMs())
+                    .append(" ms (server search core; excludes MCP transport)\n");
+        }
         int index = result.offset() + 1;
         for (SearchHit hit : result.hits()) {
             text.append("\n").append(index++).append(". ").append(hit.title())
@@ -1501,28 +1771,40 @@ public class KbToolCatalog {
     }
 
     private Map<String, Object> searchStructured(SearchResult result, SearchRequest request,
-            String originalQuery, boolean includeHighlights, boolean queryTruncated) {
+            String originalQuery, boolean includeHighlights, boolean queryTruncated,
+            boolean brief, boolean diagnostics) {
         Map<String, Object> root = new LinkedHashMap<>();
         // Echo the normalized, truncated forms that actually drove retrieval,
         // never the raw caller input (a 2400-character query would otherwise be
         // duplicated across the response).
         root.put("query", truncateQueryEcho(result.query()));
-        root.put("original_query", truncateQueryEcho(originalQuery));
-        root.put("expanded_query", truncateQueryEcho(result.expandedQuery()));
-        root.put("query_truncated", queryTruncated);
-        root.put("requested_mode", request.mode());
+        if (!brief) {
+            root.put("original_query", truncateQueryEcho(originalQuery));
+        }
+        // Expansion transparency matters when the query was actually expanded.
+        if (!brief || !java.util.Objects.equals(result.query(), result.expandedQuery())) {
+            root.put("expanded_query", truncateQueryEcho(result.expandedQuery()));
+        }
+        if (!brief) {
+            root.put("query_truncated", queryTruncated);
+            root.put("requested_mode", request.mode());
+        }
         root.put("mode", result.mode());
-        root.put("passage_reranked", result.passageReranked());
+        if (!brief) {
+            root.put("passage_reranked", result.passageReranked());
+        }
         String scoreKind = scoreKind(result.mode(), result.passageReranked());
         root.put("score_kind", scoreKind);
-        // Product-scoped heading boosts multiply the RRF value; say it once at
-        // the root rather than repeating it on every hit.
-        root.put("score_note", SCORE_KIND_PASSAGE_RERANK.equals(scoreKind)
-                ? "score is the passage-rerank sigmoid; compare it within this query. "
-                        + "score_raw/score_boost are omitted because they describe the "
-                        + "pre-rerank fusion."
-                : "score is boosted per product (IBM heading boost and opt-in table boost); "
-                        + "compare score_raw within one query");
+        if (!brief) {
+            // Product-scoped heading boosts multiply the RRF value; say it once at
+            // the root rather than repeating it on every hit.
+            root.put("score_note", SCORE_KIND_PASSAGE_RERANK.equals(scoreKind)
+                    ? "score is the passage-rerank sigmoid; compare it within this query. "
+                            + "score_raw/score_boost are omitted because they describe the "
+                            + "pre-rerank fusion."
+                    : "score is boosted per product (IBM heading boost and opt-in table boost); "
+                            + "compare score_raw within one query");
+        }
         // A snippet is a bounded excerpt of the chunk body, never the full
         // chunk. State it explicitly so callers do not judge parser quality,
         // duplication or content from the snippet alone.
@@ -1534,38 +1816,70 @@ public class KbToolCatalog {
         filters.put("license_tag", request.licenseTag());
         root.put("filters", filters);
         root.put("matched_identifiers", List.copyOf(IdentifierExtractor.extractQuery(originalQuery)));
+        List<io.github.dkruempe.kb.search.MultiQueryPlanner.Variant> variants =
+                searchService.plannedVariants(request.query(), request.product(), request.mode());
+        if (!variants.isEmpty()) {
+            List<String> executed = new ArrayList<>();
+            executed.add(io.github.dkruempe.kb.search.MultiQueryPlanner.ORIGINAL);
+            variants.forEach(variant -> executed.add(variant.id()));
+            root.put("query_variants", List.copyOf(executed));
+        }
         root.put("hits", result.hits().stream()
-                .map(hit -> hitMap(hit, result.expandedQuery(), includeHighlights, scoreKind))
+                .map(hit -> hitMap(hit, result.expandedQuery(), includeHighlights, scoreKind, brief))
                 .toList());
         root.put("total_matches", result.totalMatches());
-        root.put("candidate_matches", result.candidateMatches());
+        if (!brief && diagnostics) {
+            root.put("candidate_matches", result.candidateMatches());
+        }
         root.put("returned", result.returned());
         root.put("offset", result.offset());
         root.put("next_offset", nextOffset(result));
         root.put("truncated", result.truncated());
         root.put("answerable", result.answerable());
+        // Stable, branchable category. `answerable` stays the boolean alias so
+        // existing clients keep working.
+        root.put("answerability_status", result.answerabilityStatus());
         root.put("confidence", roundConfidence(result.confidence()));
-        root.put("coverage_v1", roundConfidence(result.coverageV1()));
-        root.put("confidence_basis", result.confidenceBasis());
-        // The headline number is the evidence confidence the gate reports; the
-        // field exists so callers do not have to infer it from `confidence`.
-        root.put("evidence_confidence", roundConfidence(result.confidence()));
-        root.put("answerability_method", answerabilityMethod(result));
+        if (!brief) {
+            root.put("coverage_v1", roundConfidence(result.coverageV1()));
+            root.put("confidence_basis", result.confidenceBasis());
+            // The headline number is the evidence confidence the gate reports; the
+            // field exists so callers do not have to infer it from `confidence`.
+            root.put("evidence_confidence", roundConfidence(result.confidence()));
+            root.put("answerability_method", answerabilityMethod(result));
+        }
         root.put("answerability_reason", result.answerabilityReason());
+        // Effective scope is what retrieval actually applied (including auto
+        // scope); `filters` above is the caller's request.
+        putIfPresent(root, "effective_product", result.effectiveProduct());
+        putIfPresent(root, "effective_version", result.effectiveVersion());
         root.put("platform_ambiguous", platformAmbiguous(request, result));
-        root.put("retrieved_at", result.retrievedAt().toString());
-        SearchTimings timings = result.timings();
-        root.put("latency_ms", timings.totalMs());
-        root.put("latency_resolve_ms", timings.resolveMs());
-        root.put("latency_embedding_ms", timings.embeddingMs());
-        root.put("latency_lucene_ms", timings.luceneMs());
-        root.put("latency_passage_rerank_ms", timings.passageRerankMs());
-        root.put("latency_cross_encoder_ms", timings.crossEncoderMs());
-        root.put("latency_answerability_ms", timings.answerabilityMs());
-        root.put("latency_cache_hit", timings.cacheHit());
-        root.put("latency_coalesced", timings.coalesced());
-        root.put("latency_attempts", timings.attempts());
-        putIndexProvenance(root, "kb_search");
+        if (result.effectiveProduct() == null) {
+            List<String> candidates = result.hits().stream()
+                    .map(SearchHit::product)
+                    .filter(product -> product != null && !product.isBlank())
+                    .distinct()
+                    .toList();
+            if (candidates.size() > 1) {
+                root.put("product_ambiguous", true);
+                root.put("product_candidates", candidates);
+            }
+        }
+        if (diagnostics) {
+            root.put("retrieved_at", result.retrievedAt().toString());
+            SearchTimings timings = result.timings();
+            root.put("latency_ms", timings.totalMs());
+            root.put("latency_resolve_ms", timings.resolveMs());
+            root.put("latency_embedding_ms", timings.embeddingMs());
+            root.put("latency_lucene_ms", timings.luceneMs());
+            root.put("latency_passage_rerank_ms", timings.passageRerankMs());
+            root.put("latency_cross_encoder_ms", timings.crossEncoderMs());
+            root.put("latency_answerability_ms", timings.answerabilityMs());
+            root.put("latency_cache_hit", timings.cacheHit());
+            root.put("latency_coalesced", timings.coalesced());
+            root.put("latency_attempts", timings.attempts());
+            putIndexProvenance(root, "kb_search");
+        }
         return root;
     }
 
@@ -1642,12 +1956,24 @@ public class KbToolCatalog {
     }
 
     /**
-     * An aliased {@code db2} request intentionally covers both platforms. When
-     * the returned page mixes them, say so rather than letting the caller read
-     * the z/OS catalogue and the LUW manual as one answer.
+     * An aliased {@code db2} effective scope intentionally covers both
+     * platforms. Read the warning from the effective scope, not from the raw
+     * request: with auto-scope the request has no product, yet the evidence can
+     * still mix LUW and z/OS. An unscoped search that returns both platforms is
+     * ambiguous too, so the caller is never left to read one manual as the
+     * other.
      */
-    static boolean platformAmbiguous(SearchRequest request, SearchResult result) {
-        if (!ProductScope.isDb2Alias(request.product()) || result.hits().isEmpty()) {
+    private static boolean platformAmbiguous(SearchRequest request, SearchResult result) {
+        if (result.hits().isEmpty()) {
+            return false;
+        }
+        String effective = result.effectiveProduct();
+        if (effective == null) {
+            effective = request.product();
+        }
+        // Only an aliased (`db2`) or unscoped effective scope can legitimately
+        // mix platforms. An explicit platform request must never be flagged.
+        if (effective != null && !ProductScope.isDb2Alias(effective)) {
             return false;
         }
         Set<String> products = result.hits().stream()
@@ -1685,28 +2011,34 @@ public class KbToolCatalog {
     }
 
     private static Map<String, Object> hitMap(SearchHit hit, String query, boolean includeHighlights,
-            String scoreKind) {
+            String scoreKind, boolean brief) {
         Map<String, Object> map = new LinkedHashMap<>();
         // Numeric so it can be passed back as chunk_id without client coercion.
         map.put("id", hit.chunkId());
         map.put("doc_id", hit.docId());
         map.put("title", hit.title());
-        map.put("uri", hit.uri());
+        if (!brief) {
+            map.put("uri", hit.uri());
+        }
         putIfPresent(map, "product", hit.product());
         putIfPresent(map, "version", hit.productVersion());
-        putIfPresent(map, "source_kind", hit.sourceKind());
-        putIfPresent(map, "license_tag", hit.licenseTag());
-        putIfPresent(map, "lang", hit.lang());
-        map.put("score", hit.score());
-        map.put("score_kind", scoreKind);
-        if (!SCORE_KIND_PASSAGE_RERANK.equals(scoreKind)) {
+        if (!brief) {
+            putIfPresent(map, "source_kind", hit.sourceKind());
+            putIfPresent(map, "license_tag", hit.licenseTag());
+            putIfPresent(map, "lang", hit.lang());
+        }
+        if (!brief) {
+            map.put("score", hit.score());
+            map.put("score_kind", scoreKind);
+        }
+        if (!brief && !SCORE_KIND_PASSAGE_RERANK.equals(scoreKind)) {
             // The heading boost multiplies the fused RRF value (IBM only), so a
             // final score of 1.8 and an unboosted 0.03 are not different scales.
             // score_raw is comparable within one query; score_boost explains the gap.
             map.put("score_raw", round4(hit.effectiveRawScore()));
             map.put("score_boost", round2(hit.scoreBoost()));
         }
-        if (SCORE_KIND_VECTOR.equals(scoreKind)) {
+        if (!brief && SCORE_KIND_VECTOR.equals(scoreKind)) {
             // Lucene reports COSINE similarity as (1 + cos) / 2, so 0.92 is a
             // cosine of 0.84, not 0.92. Expose the inverted value explicitly.
             map.put("similarity", cosineSimilarity(hit.score()));
@@ -1720,10 +2052,21 @@ public class KbToolCatalog {
         map.put("section_ordinal", hit.sectionOrdinal());
         // Fusion provenance: which branch returned the hit and at what rank.
         // Null means the branch did not contain it (for example vector-only).
-        map.put("keyword_rank", hit.keywordRank());
-        map.put("vector_rank", hit.vectorRank());
-        if (hit.tableRank() != null) {
-            map.put("table_rank", hit.tableRank());
+        if (!brief) {
+            map.put("keyword_rank", hit.keywordRank());
+            map.put("vector_rank", hit.vectorRank());
+            if (hit.tableRank() != null) {
+                map.put("table_rank", hit.tableRank());
+            }
+        }
+        // Multi-query provenance: which variant found the chunk, at what rank,
+        // and whether several variants agreed. Absent on the single-query path.
+        SearchHit.VariantProvenance provenance = hit.variantProvenance();
+        if (provenance != null) {
+            map.put("matched_variant", provenance.matchedVariant());
+            map.put("matched_variants", provenance.variants());
+            map.put("variant_ranks", provenance.ranks());
+            map.put("multi_variant", provenance.agreement());
         }
         map.put("lines", Map.of("start", hit.lineStart(), "end", hit.lineEnd()));
         map.put("pages", pageRange(hit));
@@ -1846,7 +2189,7 @@ public class KbToolCatalog {
     }
 
     private static Map<String, Object> sourceMap(SourceSummary source,
-            Map<Long, Long> chunksBySource) {
+            Map<Long, Long> chunksBySource, Map<Long, List<String>> productsBySource) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", source.id());
         map.put("name", source.name());
@@ -1856,6 +2199,7 @@ public class KbToolCatalog {
         map.put("enabled", source.enabled());
         map.put("documents", source.documentCount());
         map.put("chunks", chunksBySource.getOrDefault(source.id(), 0L));
+        map.put("products", productsBySource.getOrDefault(source.id(), List.of()));
         map.put("versions", source.versions());
         if (source.lastSyncAt() != null) {
             map.put("last_sync_at", source.lastSyncAt().toString());
@@ -1917,6 +2261,21 @@ public class KbToolCatalog {
         return text.toString();
     }
 
+    /** Stored ordinal of the section a chunk belongs to, null for standalone chunks. */
+    private static Integer sectionOrdinalOf(DocumentService.DocumentRead detail,
+            io.github.dkruempe.kb.domain.ChunkRecord chunk) {
+        if (chunk.sectionId() == null) {
+            return null;
+        }
+        for (DocumentService.SectionDetail section : detail.sections()) {
+            if (section.section() != null && section.section().id() == chunk.sectionId()
+                    .longValue()) {
+                return section.section().ordinal();
+            }
+        }
+        return null;
+    }
+
     private static void appendChunks(StringBuilder text, List<io.github.dkruempe.kb.domain.ChunkRecord> chunks) {
         for (var chunk : chunks) {
             text.append("\n[chunk ").append(chunk.id()).append("] [L")
@@ -1942,7 +2301,8 @@ public class KbToolCatalog {
         }
     }
 
-    private static Map<String, Object> documentStructured(DocumentService.DocumentRead detail) {
+    private static Map<String, Object> documentStructured(DocumentService.DocumentRead detail,
+            boolean fullProfile, DocumentService.SectionContext sectionContext) {
         var document = detail.document();
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("doc_id", document.id());
@@ -1972,9 +2332,43 @@ public class KbToolCatalog {
                             .map(KbToolCatalog::chunkMap).toList());
                     return map;
                 }).toList());
+        // Full, discoverable section list (independent of the read window). The
+        // stored ordinal is the original document ordinal, so gaps are real.
+        List<DocumentService.SectionInfo> overview = detail.sectionOverview();
+        int overviewLimit = fullProfile ? overview.size() : Math.min(overview.size(), 200);
+        List<DocumentService.SectionInfo> visible = overview.subList(0, overviewLimit);
+        root.put("section_overview", visible.stream().map(section -> {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("ordinal", section.ordinal());
+            map.put("level", section.level());
+            map.put("heading_path", section.headingPath());
+            map.put("chunks", section.chunks());
+            map.put("empty", section.empty());
+            return map;
+        }).toList());
+        root.put("section_overview_truncated", overviewLimit < overview.size());
+        root.put("available_section_ordinals",
+                visible.stream().map(DocumentService.SectionInfo::ordinal).toList());
+        if (!overview.isEmpty()) {
+            root.put("valid_section_range", Map.of(
+                    "min", overview.get(0).ordinal(),
+                    "max", overview.get(overview.size() - 1).ordinal()));
+        }
         if (!detail.standaloneChunks().isEmpty()) {
             root.put("standalone_chunks", detail.standaloneChunks().stream()
                     .map(KbToolCatalog::chunkMap).toList());
+        }
+        if (sectionContext != null && sectionContext.sectionOrdinal() != null) {
+            root.put("also_in", sectionContext.alsoIn());
+            root.put("section_chunk_count", sectionContext.sectionChunkCount());
+            root.put("neighbour_sections", sectionContext.neighbours().stream().map(section -> {
+                Map<String, Object> map = new LinkedHashMap<>();
+                map.put("ordinal", section.ordinal());
+                map.put("level", section.level());
+                map.put("heading_path", section.headingPath());
+                map.put("empty", section.empty());
+                return map;
+            }).toList());
         }
         root.put("truncated", detail.truncated());
         root.put("next_section_ordinal", detail.nextSectionOrdinal());
@@ -1999,7 +2393,7 @@ public class KbToolCatalog {
      * Parses {@code L10889-L10896} / {@code 10889-10896} into a line range.
      * Returns null when absent, {@link #INVALID_LINES} when malformed or empty.
      */
-    static Integer[] parseLines(String value) {
+    private static Integer[] parseLines(String value) {
         if (value == null || value.isBlank()) {
             return null; // NOPMD - absent is not the same as malformed (INVALID_LINES)
         }
@@ -2021,12 +2415,92 @@ public class KbToolCatalog {
         return new Integer[] {start, end};
     }
 
-    private static McpSchema.CallToolResult success(String text, Map<String, Object> structured) {
-        return McpSchema.CallToolResult.builder()
-                .textContent(List.of(text))
-                .structuredContent(structured)
-                .isError(false)
+    private McpServerFeatures.SyncToolSpecification answerTool() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("question", property("string", "English question. Required."));
+        properties.put("top_k", property("integer", "Evidence passages to use (1-10).", 1, 10, 5));
+        properties.put("product", property("string"));
+        McpSchema.Tool tool = McpSchema.Tool.builder("kb_answer",
+                schema(properties, List.of("question")))
+                .description("""
+                        Generate a citation-verified answer from retrieved evidence. Requires a
+                        configured local provider. Every sentence must cite [doc:Lx-Ly] and every
+                        number/identifier must occur in the cited chunk; otherwise the result is an
+                        explicit INSUFFICIENT_EVIDENCE abstention with the evidence attached.
+                        Read-only; the deterministic kb_search remains the fallback.
+                        """)
+                .annotations(McpSchema.ToolAnnotations.builder()
+                        .readOnlyHint(true)
+                        .destructiveHint(false)
+                        .idempotentHint(false)
+                        .openWorldHint(true)
+                        .build())
                 .build();
+        return McpServerFeatures.SyncToolSpecification.builder()
+                .tool(tool)
+                .callHandler((exchange, request) -> {
+                    Map<String, Object> args = arguments(request);
+                    String question = stringArg(args, "question");
+                    if (question == null || question.isBlank()) {
+                        return error(INVALID_ARGUMENT, "question is required");
+                    }
+                    io.github.dkruempe.kb.answer.AnswerService service = answerService.orElseThrow();
+                    io.github.dkruempe.kb.answer.AnswerResult result = service.answer(question,
+                            intArg(args, "top_k", 5), stringArg(args, "product"));
+                    Map<String, Object> structured = new LinkedHashMap<>();
+                    structured.put("answerable", result.answerable());
+                    structured.put("insufficient", result.insufficient());
+                    structured.put("answer", result.answer());
+                    structured.put("citations", result.citations());
+                    structured.put("provider", result.provider());
+                    putIfPresent(structured, "model", result.model());
+                    structured.put("latency_ms", result.latencyMs());
+                    Map<String, Object> verification = new LinkedHashMap<>();
+                    verification.put("passed", result.verification().passed());
+                    verification.put("citation_precision",
+                            round4(result.verification().citationPrecision()));
+                    verification.put("unsupported_sentences",
+                            result.verification().unsupportedSentences());
+                    verification.put("reasons", result.verification().reasons());
+                    structured.put("verification", verification);
+                    structured.put("evidence", result.evidence().stream().map(row -> {
+                        Map<String, Object> evidence = new LinkedHashMap<>();
+                        evidence.put("chunk_id", row.chunkId());
+                        evidence.put("doc_id", row.docId());
+                        evidence.put("title", row.title());
+                        evidence.put("citation", row.citation());
+                        return evidence;
+                    }).toList());
+                    String text = result.answer();
+                    if (!result.citations().isEmpty()) {
+                        text = text + "\n\nCitations: " + String.join(", ", result.citations());
+                    }
+                    return success(text, structured);
+                })
+                .build();
+    }
+
+    static McpSchema.CallToolResult success(String text, Map<String, Object> structured) {
+        return success(text, structured, "both");
+    }
+
+    /**
+     * Response format selected by the caller: {@code structured} keeps the text
+     * to a compact summary, {@code text} drops structuredContent, {@code both}
+     * returns both (legacy behaviour).
+     */
+    static McpSchema.CallToolResult success(String text, Map<String, Object> structured,
+            String format) {
+        boolean wantStructured = !"text".equals(format);
+        McpSchema.CallToolResult.Builder builder = McpSchema.CallToolResult.builder()
+                .isError(false)
+                // The compact summary stays in content[] so text-only logs and
+                // clients that ignore structuredContent still see the verdict.
+                .textContent(List.of(text));
+        if (wantStructured) {
+            builder.structuredContent(structured);
+        }
+        return builder.build();
     }
 
     /**
@@ -2035,39 +2509,34 @@ public class KbToolCatalog {
      * page that looks like "no such document exists".
      */
     private static McpSchema.CallToolResult unsupportedLanguage(String lang) {
-        return error("unknown_language", "No documents in lang='" + lang
-                + "'. The corpus is English-only; use lang=en or omit the filter.");
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("requested_language", lang);
+        details.put("supported", List.of("en"));
+        return error("unsupported_language", "No documents in lang='" + lang
+                + "'. The corpus is English-only; use lang=en or omit the filter.", details);
     }
 
-    private static McpSchema.CallToolResult error(String message) {
+    static McpSchema.CallToolResult error(String message) {
         return error(INVALID_ARGUMENT, message);
     }
 
     /**
-     * Structured tool error: the human message stays the text content, the code
-     * lets clients branch without parsing it.
+     * Structured tool error: one envelope for every code. {@code error} is the
+     * stable branch key, {@code code} is kept as an alias for older clients,
+     * the detail fields stay flattened at the root (backwards compatible) and
+     * are also grouped under {@code details} so a client can read one object.
      */
-    private static McpSchema.CallToolResult error(String code, String message) {
-        Map<String, Object> structured = new LinkedHashMap<>();
-        structured.put("code", code);
-        structured.put("message", message);
-        return McpSchema.CallToolResult.builder()
-                .textContent(List.of(message))
-                .structuredContent(structured)
-                .isError(true)
-                .build();
+    static McpSchema.CallToolResult error(String code, String message) {
+        return error(code, message, Map.of());
     }
 
-    /**
-     * Structured tool error: the text stays human-readable and the structured
-     * content carries a stable {@code error} code plus the detail a client needs
-     * to retry (for example the valid section range).
-     */
-    private static McpSchema.CallToolResult error(String code, String message,
+    static McpSchema.CallToolResult error(String code, String message,
             Map<String, Object> details) {
         Map<String, Object> structured = new LinkedHashMap<>();
         structured.put("error", code);
+        structured.put("code", code);
         structured.put("message", message);
+        structured.put("details", details);
         structured.putAll(details);
         return McpSchema.CallToolResult.builder()
                 .textContent(List.of(message))
@@ -2076,11 +2545,11 @@ public class KbToolCatalog {
                 .build();
     }
 
-    private static Map<String, Object> arguments(McpSchema.CallToolRequest request) {
+    static Map<String, Object> arguments(McpSchema.CallToolRequest request) {
         return request.arguments() == null ? Map.of() : request.arguments();
     }
 
-    private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
+    static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
         schema.put("properties", properties);
@@ -2089,14 +2558,21 @@ public class KbToolCatalog {
         return schema;
     }
 
-    private static Map<String, Object> property(String type, String description) {
+    static Map<String, Object> property(String type, String description) {
         Map<String, Object> property = new LinkedHashMap<>();
         property.put("type", type);
         property.put("description", description);
         return property;
     }
 
-    private static Map<String, Object> property(String type, String description, int min, int max, int defaultValue) {
+    /** Type-only property where the name already explains the field. */
+    static Map<String, Object> property(String type) {
+        Map<String, Object> property = new LinkedHashMap<>();
+        property.put("type", type);
+        return property;
+    }
+
+    static Map<String, Object> property(String type, String description, int min, int max, int defaultValue) {
         Map<String, Object> property = property(type, description);
         property.put("minimum", min);
         property.put("maximum", max);
@@ -2129,7 +2605,7 @@ public class KbToolCatalog {
         }
     }
 
-    private static String stringArg(Map<String, Object> args, String key) {
+    static String stringArg(Map<String, Object> args, String key) {
         Object value = args.get(key);
         return value == null ? null : value.toString();
     }

@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "kb.home=target/admin-rate-limit-test",
         "kb.db.url=jdbc:h2:mem:adminratelimit;DB_CLOSE_DELAY=-1",
         "kb.admin.enabled=true",
+        "kb.ui.enabled=false",
         "kb.admin.user=admin",
         "kb.admin.password=secret",
         "kb.embedding.enabled=false",

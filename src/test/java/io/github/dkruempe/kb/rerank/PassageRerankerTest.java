@@ -16,6 +16,27 @@ class PassageRerankerTest {
             mock(ChunkRepository.class), mock(CrossEncoderModel.class), new KbProperties());
 
     @Test
+    void productProfileEnablesOrDisablesTheCascade() {
+        KbProperties properties = properties(0.1);
+        properties.getSearch().getPassageRerank().setProducts(List.of("spring-batch"));
+        PassageReranker configured = reranker(properties);
+
+        KbProperties.ProductProfile enabled = new KbProperties.ProductProfile();
+        enabled.setPassageRerankEnabled(true);
+        KbProperties.ProductProfile disabled = new KbProperties.ProductProfile();
+        disabled.setPassageRerankEnabled(false);
+
+        assertThat(configured.appliesTo("db2",
+                new io.github.dkruempe.kb.search.EffectiveProductProfile("db2", null, "db2",
+                        enabled))).isTrue();
+        assertThat(configured.appliesTo("spring-batch",
+                new io.github.dkruempe.kb.search.EffectiveProductProfile("spring-batch", null,
+                        "spring-batch", disabled))).isFalse();
+        assertThat(configured.appliesTo("spring-batch")).isTrue();
+        assertThat(configured.appliesTo("db2")).isFalse();
+    }
+
+    @Test
     void defaultMarginKeepsTheAlwaysRerankBehaviour() {
         assertThat(reranker.shouldRerank(List.of(hit(1L, 10.0), hit(2L, 1.0)))).isTrue();
     }

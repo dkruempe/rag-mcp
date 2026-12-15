@@ -43,7 +43,7 @@ class SearchFilterServiceTest {
                 new FilterOption("spring-batch", "Spring Batch"),
                 new FilterOption("spring-boot", "Spring Boot"),
                 new FilterOption("db2-luw", "Db2 LUW"),
-                new FilterOption("db2-zos", "Db2 for z/OS"),
+                new FilterOption("db2-zos", "Db2 for z/OS (codes only)"),
                 new FilterOption("hlasm", "HLASM"),
                 new FilterOption("zos", "z/OS"),
                 new FilterOption("home-assistant", "Home Assistant"),

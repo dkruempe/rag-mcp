@@ -14,7 +14,27 @@ import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
 class IngestProgressTrackerTest {
+
+    private final ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
+
+    @Test
+    void serializesDerivedProgressFieldsForTheDashboard(@TempDir Path home) {
+        IngestProgressTracker tracker = new IngestProgressTracker(
+                home.resolve("ingest-progress.json"), Clock.systemUTC());
+        tracker.begin(7L, "source", false, IngestProgressTracker.Phase.INGEST,
+                "documents", 4, "Parsing");
+        tracker.advance(1);
+
+        String json = mapper.writeValueAsString(tracker.snapshot());
+
+        assertThat(json)
+                .contains("\"percent\":25")
+                .contains("\"running\":true");
+    }
 
     @Test
     void reportsRateAndEtaForTheCurrentPhase(@TempDir Path home) {

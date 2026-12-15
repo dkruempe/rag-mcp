@@ -212,6 +212,7 @@ public record EvalReport(
             Status status,
             String reason,
             int rank,
+            Integer strictRank,
             Long matchedDocId,
             String matchedTitle,
             String matchedHeading,

@@ -38,6 +38,17 @@ class ProductProfilesTest {
 
         assertThat(SearchWeights.bm25Weight(request("my-wiki"), properties)).isEqualTo(1.5);
         assertThat(SearchWeights.bm25Weight(request("legacy"), properties)).isEqualTo(1.0);
+        KbProperties.ProductProfile effectiveProfile = new KbProperties.ProductProfile();
+        effectiveProfile.setBm25Operator("OR");
+        effectiveProfile.setRrfBm25Weight(3.5);
+        effectiveProfile.setMaxChunksPerDoc(6);
+        EffectiveProductProfile effective = new EffectiveProductProfile("my-wiki", "my-wiki",
+                null, effectiveProfile);
+        assertThat(SearchWeights.bm25Weight(request("my-wiki"), properties, effective))
+                .isEqualTo(3.5);
+        assertThat(ProductProfiles.operator(effectiveProfile)).contains(
+                org.apache.lucene.queryparser.classic.QueryParser.Operator.OR);
+        assertThat(ProductProfiles.maxChunksPerDoc(effectiveProfile)).isEqualTo(6);
     }
 
     @Test

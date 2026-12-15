@@ -152,6 +152,14 @@ backup is reported as a warning, not as proof of a non-empty restore.
 
 - Keep at least 7 daily and 4 weekly copies; a release update creates an additional
   `pre-update-*` bundle.
+- **Backup age is a doctor finding.** `--kb.mode=doctor` reports `backup-current` when
+  the newest manifest bundle is ≤ 7 days old, `backup-stale` above 7 days, and
+  `backup-missing` when no manifest bundle exists (a legacy directory without
+  `manifest.json` is not a backup). Wire the doctor warning into the operator routine.
+- Suggested schedule: one full backup per day after the last ingest, one weekly copy
+  off-host, and a `verify-backup` + restore drill per week. The current corpus bundle is
+  about 2.1 GB (database + raw originals; Lucene is rebuilt and not backed up), so plan
+  roughly 15 GB for 7 daily + 4 weekly copies before compression.
 - Copy backups outside `KB_HOME` (another disk, NAS or object store). The
   `backup/` directory inside the home is a staging area, not a disaster-recovery plan.
 - After a restore, run `doctor` and check the document/chunk counts and the corpus

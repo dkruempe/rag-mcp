@@ -7,6 +7,7 @@ import io.github.dkruempe.kb.config.RuntimeStatus;
 import io.github.dkruempe.kb.domain.SourceSummary;
 import io.github.dkruempe.kb.progress.IngestProgressTracker;
 import io.github.dkruempe.kb.progress.IngestProgressTracker.Snapshot;
+import io.github.dkruempe.kb.search.StatsService;
 import io.github.dkruempe.kb.search.StatsService.KbStats;
 import io.github.dkruempe.kb.util.UrlRedaction;
 
@@ -60,11 +61,13 @@ public final class DashboardPageRenderer {
         html.append(PageChrome.header("dashboard"));
         html.append("<main id=\"main\" class=\"site-main\">\n");
 
-        appendHero(html, status, stale);
+        appendHero(html, status, stale, adminEnabled);
+        html.append(StatusPresentation.summary(status, stale,
+                capturedAt == null ? null : capturedAt.toString(), true));
         appendProgress(html, progress);
-        appendHealth(html, status);
         appendMetrics(html, status, stats, statsError);
-        appendSources(html, stats, statsError);
+        appendQuality(html, stats, statsError, adminEnabled);
+        appendSources(html, stats, statsError, adminEnabled);
         appendJobs(html, runs, jobsError);
         appendActions(html, adminEnabled);
 
@@ -74,13 +77,22 @@ public final class DashboardPageRenderer {
         return html.toString();
     }
 
-    private static void appendHero(StringBuilder html, RuntimeStatus status, boolean stale) {
+    private static void appendHero(StringBuilder html, RuntimeStatus status, boolean stale,
+            boolean adminEnabled) {
         html.append("<section class=\"hero hero-dashboard\">\n")
                 .append("<div class=\"hero-copy\">\n")
                 .append("<p class=\"eyebrow\">Dashboard</p>\n")
                 .append("<h1>Knowledge base overview</h1>\n")
-                .append("<p class=\"lead\">Read-only overview of the knowledge base, the Lucene index ")
-                .append("and recent ingest runs. No actions are available here.</p>\n")
+                .append("<p class=\"lead\">Documents, index freshness and recent ingestion ")
+                .append("at a glance. Start with a search, or open the diagnostics when the ")
+                .append("status is not READY.</p>\n")
+                .append("<div class=\"page-head-actions\">\n")
+                .append("<a class=\"btn btn-primary\" href=\"/search\">Search the knowledge base</a>\n")
+                .append("<a class=\"btn\" href=\"/status\">Open system diagnostics</a>\n");
+        if (adminEnabled) {
+            html.append("<a class=\"btn btn-ghost\" href=\"/admin\">Admin console</a>\n");
+        }
+        html.append("</div>\n")
                 .append("</div>\n")
                 .append("<div class=\"hero-status\" role=\"status\">\n")
                 .append("<span class=\"hero-status-label\">Runtime</span>\n")
@@ -90,8 +102,19 @@ public final class DashboardPageRenderer {
                     + "older than the stale window\">STALE</span>\n");
         }
         html.append(checkedAt(status))
+                .append("<p class=\"meta\">Search and reading stay read-only. Ingestion and ")
+                .append("maintenance run in the admin console.</p>\n")
                 .append("</div>\n")
                 .append("</section>\n");
+    }
+
+    private static String checkedAt(RuntimeStatus status) {
+        Object checkedAt = status.details().get("checked_at");
+        if (checkedAt == null || String.valueOf(checkedAt).isBlank()) {
+            return "<p class=\"meta\">Checked just now.</p>\n";
+        }
+        return "<p class=\"meta\">Checked at <span class=\"checked-at\">"
+                + PageChrome.escape(String.valueOf(checkedAt)) + "</span></p>\n";
     }
 
     private static void appendProgress(StringBuilder html, Snapshot progress) {
@@ -206,53 +229,94 @@ public final class DashboardPageRenderer {
         };
     }
 
-    private static void appendHealth(StringBuilder html, RuntimeStatus status) {
-        String tone = switch (status.status()) {
-            case READY -> "callout-success";
-            case DEGRADED -> "callout-warning";
-            case DOWN -> "callout-danger";
-        };
-        String icon = switch (status.status()) {
-            case READY -> "&#10003;";
-            case DEGRADED -> "!";
-            case DOWN -> "&times;";
-        };
-        String nextStep = status.nextStep() == null || status.nextStep().isBlank()
-                ? "No action required." : status.nextStep();
-        html.append("<section class=\"callout ").append(tone)
-                .append("\" aria-labelledby=\"next-step-title\">\n")
-                .append("<span class=\"callout-icon\" aria-hidden=\"true\">").append(icon)
-                .append("</span>\n")
-                .append("<div class=\"callout-body\">\n")
-                .append("<h2 id=\"next-step-title\">Next step</h2>\n")
-                .append("<p>").append(PageChrome.escape(nextStep)).append("</p>\n")
-                .append("</div>\n</section>\n");
-
-        html.append("<section class=\"card\" aria-labelledby=\"reasons-title\">\n")
+    private static void appendQuality(StringBuilder html, KbStats stats, String statsError,
+            boolean adminEnabled) {
+        html.append("<section class=\"card\" aria-labelledby=\"quality-title\">\n")
                 .append("<div class=\"card-header\">\n<div>\n")
-                .append("<h2 id=\"reasons-title\">Reasons</h2>\n")
-                .append("<p class=\"card-subtitle\">What the runtime check reported.</p>\n")
-                .append("</div>\n");
-        if (!status.reasons().isEmpty()) {
-            html.append("<span class=\"badge badge-neutral\">")
-                    .append(status.reasons().size()).append("</span>\n");
+                .append("<h2 id=\"quality-title\">Content and search quality</h2>\n")
+                .append("<p class=\"card-subtitle\">Ingestion failures, embedding coverage and ")
+                .append("the online query log. No extra database probes are made for this card.")
+                .append("</p>\n</div>\n</div>\n");
+        if (stats == null) {
+            html.append("<p class=\"empty-state empty-state-warning\">Quality metrics unavailable");
+            if (statsError != null && !statsError.isBlank()) {
+                html.append(": ").append(PageChrome.escape(statsError));
+            }
+            html.append(".</p>\n</section>\n");
+            return;
         }
-        html.append("</div>\n");
-        if (status.reasons().isEmpty()) {
-            if (status.status() == RuntimeStatus.Status.READY) {
-                html.append("<p class=\"empty-state empty-state-success\">")
-                        .append("No issues reported. Derby and Lucene agree.</p>\n");
+        long failed = stats.failedDocuments();
+        long skipped = stats.unresolvedSkippedItems();
+        double coverage = coverageRatio(stats);
+        StatsService.OnlineMetrics online = stats.onlineMetrics();
+        html.append("<div class=\"quality-grid\">\n")
+                .append(qualityItem("Failed documents", Long.toString(failed),
+                        failed > 0 ? "Retry them from the admin console" : "None recorded",
+                        failed > 0))
+                .append(qualityItem("Unresolved skipped items", Long.toString(skipped),
+                        skipped > 0 ? "Retry-failed resolves them" : "None recorded",
+                        skipped > 0))
+                .append(qualityItem("Embedding coverage", percent(coverage, 0),
+                        number(stats.coveredChunks()) + " of " + number(stats.chunks())
+                                + " active chunks", coverage < 0.95))
+                .append(qualityItem("Answerable rate", rate(online.answerableRate()),
+                        online.rowsWithVerdict() > 0
+                                ? number(online.rowsWithVerdict()) + " logged verdicts"
+                                : "No verdicts in the query log yet", false))
+                .append(qualityItem("Zero-hit rate", rate(online.zeroHitRate()),
+                        number(online.queries()) + " logged queries", false))
+                .append(qualityItem("p95 search latency", milliseconds(online.latencyP95Ms()),
+                        online.latencyP50Ms() == null ? "No samples yet"
+                                : "p50 " + online.latencyP50Ms() + " ms", false))
+                .append("</div>\n");
+        if (failed > 0 || skipped > 0 || coverage < 0.95) {
+            if (adminEnabled) {
+                html.append("<p class=\"metric-hint\">Open <a href=\"/admin\">Admin console")
+                        .append("</a> for job control, or run <code>--kb.mode=retry-failed</code> ")
+                        .append("and <code>--kb.mode=rebuild-index</code> on the host.</p>\n");
             } else {
-                html.append("<p class=\"empty-state\">No reasons reported.</p>\n");
+                html.append("<p class=\"metric-hint\">Run <code>--kb.mode=retry-failed</code> ")
+                        .append("and <code>--kb.mode=rebuild-index</code> on the host.</p>\n");
             }
-        } else {
-            html.append("<ul class=\"reason-list\">\n");
-            for (String reason : status.reasons()) {
-                html.append("<li>").append(PageChrome.escape(reason)).append("</li>\n");
-            }
-            html.append("</ul>\n");
         }
         html.append("</section>\n");
+    }
+
+    private static double coverageRatio(KbStats stats) {
+        if (stats == null || stats.chunks() <= 0) {
+            return 0.0;
+        }
+        double ratio = stats.embeddingCoverageRatio();
+        if (ratio > 0.0) {
+            return Math.min(1.0, ratio);
+        }
+        return Math.min(1.0, (double) stats.coveredChunks() / stats.chunks());
+    }
+
+    private static String qualityItem(String label, String value, String hint, boolean alert) {
+        return "<article class=\"quality-item\">\n"
+                + "<p class=\"quality-label\">" + PageChrome.escape(label) + "</p>\n"
+                + "<p class=\"quality-value" + (alert ? " text-warning" : "") + "\">"
+                + PageChrome.escape(value == null || value.isBlank() ? "unknown" : value)
+                + "</p>\n"
+                + (hint == null || hint.isBlank() ? ""
+                        : "<p class=\"quality-hint\">" + PageChrome.escape(hint) + "</p>\n")
+                + "</article>\n";
+    }
+
+    private static String percent(double ratio, int digits) {
+        if (ratio <= 0.0) {
+            return "0 %";
+        }
+        return String.format(java.util.Locale.ROOT, "%." + digits + "f %%", ratio * 100.0);
+    }
+
+    private static String rate(Double ratio) {
+        return ratio == null ? "unknown" : percent(ratio, 0);
+    }
+
+    private static String milliseconds(Integer value) {
+        return value == null ? "unknown" : value + " ms";
     }
 
     private static void appendMetrics(StringBuilder html, RuntimeStatus status, KbStats stats,
@@ -267,7 +331,8 @@ public final class DashboardPageRenderer {
                 .append("<div class=\"card-header\">\n<div>\n")
                 .append("<h2 id=\"metrics-title\">Index and embeddings</h2>\n")
                 .append("<p class=\"card-subtitle\">Counts from Derby, the derived Lucene index ")
-                .append("and the embedding cache.</p>\n")
+                .append("and the embedding cache. Revisions explain why a count can differ.")
+                .append("</p>\n")
                 .append("</div>\n</div>\n")
                 .append("<div class=\"metric-grid\">\n")
                 .append(PageChrome.metricCard("Documents",
@@ -279,17 +344,24 @@ public final class DashboardPageRenderer {
                         stats == null ? null : "derby_rev=" + stats.derbyRev()))
                 .append(PageChrome.metricCard("Indexed chunks (Lucene)",
                         text(indexedChunks, number(details.get("indexed_chunks"))),
-                        stats == null ? null : "lucene_gen=" + stats.luceneGen()));
-        appendIndexLag(html, status, stats);
-        html.append(PageChrome.metricCard("Embedded chunks",
-                        text(stats == null ? null : stats.embeddedChunks(), null),
-                        "Vector cache"))
+                        stats == null ? null : "lucene_gen=" + stats.luceneGen()))
+                .append(PageChrome.metricCard("Embedded chunks",
+                        text(stats == null ? null : stats.coveredChunks(),
+                                number(details.get("covered_chunks"))),
+                        "Chunks with a vector"))
+                .append(PageChrome.metricCard("Embedding coverage",
+                        stats == null ? null : percent(coverageRatio(stats), 1),
+                        stats == null ? null : number(stats.coveredChunks()) + " chunks covered"))
+                .append(PageChrome.metricCard("Sources",
+                        stats == null ? null : activeSources(stats),
+                        stats == null ? null : "enabled / registered"))
                 .append(PageChrome.metricCard("Embedding model",
                         embeddingValue(stats), embeddingHint(stats)))
                 .append(PageChrome.metricCard("Queries logged",
                         text(stats == null ? null : stats.queryCount(), null),
                         "All-time query log"))
                 .append("</div>\n");
+        appendIndexLag(html, status, stats);
         if (stats == null) {
             html.append("<p class=\"empty-state empty-state-warning\">Stats unavailable");
             if (statsError != null && !statsError.isBlank()) {
@@ -298,6 +370,14 @@ public final class DashboardPageRenderer {
             html.append(".</p>\n");
         }
         html.append("</section>\n");
+    }
+
+    private static String activeSources(KbStats stats) {
+        if (stats.sources() == null) {
+            return "0 / 0";
+        }
+        long enabled = stats.sources().stream().filter(SourceSummary::enabled).count();
+        return enabled + " / " + stats.sources().size();
     }
 
     private static void appendIndexLag(StringBuilder html, RuntimeStatus status, KbStats stats) {
@@ -323,15 +403,19 @@ public final class DashboardPageRenderer {
                 .append("</article>\n");
     }
 
-    private static void appendSources(StringBuilder html, KbStats stats, String statsError) {
+    private static void appendSources(StringBuilder html, KbStats stats, String statsError,
+            boolean adminEnabled) {
         List<SourceSummary> sources = stats == null || stats.sources() == null
                 ? List.of() : stats.sources();
         html.append("<section class=\"card\" aria-labelledby=\"sources-title\">\n")
                 .append("<div class=\"card-header\">\n<div>\n")
                 .append("<h2 id=\"sources-title\">Sources</h2>\n")
-                .append("<p class=\"card-subtitle\">Registered ingest sources and their last sync.</p>\n")
+                .append("<p class=\"card-subtitle\">Registered ingest sources, whether they are ")
+                .append("enabled and when they last synced.</p>\n")
                 .append("</div>\n");
-        if (!sources.isEmpty()) {
+        if (adminEnabled) {
+            html.append("<a class=\"btn btn-sm\" href=\"/admin/sources\">Manage sources</a>\n");
+        } else if (!sources.isEmpty()) {
             html.append("<span class=\"badge badge-neutral\">")
                     .append(sources.size()).append("</span>\n");
         }
@@ -345,13 +429,21 @@ public final class DashboardPageRenderer {
                 }
                 html.append(".</p>\n");
             } else {
-                html.append("<p class=\"empty-state\">No sources registered.</p>\n");
+                html.append("<div class=\"empty-state\">")
+                        .append("<p>No sources registered.</p>\n");
+                if (adminEnabled) {
+                    html.append("<p class=\"empty-actions\">")
+                            .append("<a class=\"btn btn-primary\" href=\"/admin/sources/new\">")
+                            .append("Add the first source</a></p>\n");
+                }
+                html.append("</div>\n");
             }
         } else {
             html.append("<div class=\"table-wrap\">\n")
                     .append("<table class=\"data-table\">\n")
+                    .append("<caption class=\"visually-hidden\">Registered ingest sources</caption>\n")
                     .append("<thead><tr><th scope=\"col\">Name</th><th scope=\"col\">Kind</th>")
-                    .append("<th scope=\"col\">License</th><th scope=\"col\">Enabled</th>")
+                    .append("<th scope=\"col\">License</th><th scope=\"col\">Status</th>")
                     .append("<th scope=\"col\">Last sync</th>")
                     .append("<th scope=\"col\" class=\"numeric\">Docs</th></tr></thead>\n")
                     .append("<tbody>\n");
@@ -442,39 +534,31 @@ public final class DashboardPageRenderer {
     private static void appendActions(StringBuilder html, boolean adminEnabled) {
         html.append("<section class=\"card\" aria-labelledby=\"actions-title\">\n")
                 .append("<div class=\"card-header\">\n<div>\n")
-                .append("<h2 id=\"actions-title\">Quick actions</h2>\n")
-                .append("<p class=\"card-subtitle\">Read-only destinations and how document links work.</p>\n")
+                .append("<h2 id=\"actions-title\">Where to go next</h2>\n")
+                .append("<p class=\"card-subtitle\">The three everyday tasks and the matching ")
+                .append("destination.</p>\n")
                 .append("</div>\n</div>\n")
                 .append("<div class=\"action-grid\">\n")
                 .append("<a class=\"action-card\" href=\"/search\">")
-                .append("<span class=\"action-card-title\">Search</span>")
-                .append("<span class=\"action-card-desc\">Run the same hybrid search as the ")
-                .append("<code>kb_search</code> MCP tool.</span></a>\n")
+                .append("<span class=\"action-card-title\">Find an answer</span>")
+                .append("<span class=\"action-card-desc\">Search every indexed document with ")
+                .append("citations, filters and the same ranking as the MCP tool.</span></a>\n")
                 .append("<a class=\"action-card\" href=\"/status\">")
-                .append("<span class=\"action-card-title\">Runtime status</span>")
-                .append("<span class=\"action-card-desc\">Inspect Derby, Lucene and the detailed ")
-                .append("runtime checks.</span></a>\n")
-                .append("<div class=\"action-card action-card-static\">")
-                .append("<span class=\"action-card-title\">Documents</span>")
-                .append("<span class=\"action-card-desc\">Search hits open ")
-                .append("<code>/document/{id}</code>: a read-only view with stable line anchors ")
-                .append("and citations.</span></div>\n");
+                .append("<span class=\"action-card-title\">Understand the system state</span>")
+                .append("<span class=\"action-card-desc\">See the affected components, raw ")
+                .append("checks and the recommended next step.</span></a>\n")
+                .append("<a class=\"action-card\" href=\"/documents\">")
+                .append("<span class=\"action-card-title\">Browse all documents</span>")
+                .append("<span class=\"action-card-desc\">Filter the corpus by source, ")
+                .append("product and language. Every row opens ")
+                .append("<code>/document/{id}</code> with an outline and citations.</span></a>\n");
         if (adminEnabled) {
             html.append("<a class=\"action-card\" href=\"/admin\">")
-                    .append("<span class=\"action-card-title\">Admin</span>")
-                    .append("<span class=\"action-card-desc\">Start ingest, rebuild, backup, ")
-                    .append("eval and preflight jobs.</span></a>\n");
+                    .append("<span class=\"action-card-title\">Operate the knowledge base</span>")
+                    .append("<span class=\"action-card-desc\">Add sources, start ingestion, ")
+                    .append("rebuild the index, run evaluations and create backups.</span></a>\n");
         }
         html.append("</div>\n</section>\n");
-    }
-
-    private static String checkedAt(RuntimeStatus status) {
-        Object checkedAt = status.details().get("checked_at");
-        if (checkedAt == null || String.valueOf(checkedAt).isBlank()) {
-            return "<p class=\"meta\">Checked just now.</p>\n";
-        }
-        return "<p class=\"meta\">Checked at <span class=\"checked-at\">"
-                + PageChrome.escape(String.valueOf(checkedAt)) + "</span></p>\n";
     }
 
     private static Lag lag(RuntimeStatus status, KbStats stats) {

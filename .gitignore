@@ -15,6 +15,17 @@ raw/
 import/
 derby/
 
+# Node.js frontend: install output, build output and test artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+frontend/coverage/
+frontend/*.tsbuildinfo
+node_modules/
+/test-results/
+/.playwright-mcp/
+
 # Python bytecode from scripts
 __pycache__/
 *.pyc

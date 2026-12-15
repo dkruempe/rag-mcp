@@ -16,10 +16,17 @@ public final class SearchWeights {
     }
 
     public static double bm25Weight(SearchRequest request, KbProperties properties) {
+        return bm25Weight(request, properties, null);
+    }
+
+    public static double bm25Weight(SearchRequest request, KbProperties properties,
+            EffectiveProductProfile effective) {
         if (request.product() == null || request.product().isBlank()) {
             return properties.getSearch().getRrfBm25WeightUnscoped();
         }
-        Double profileWeight = ProductProfiles.bm25Weight(properties, request.product());
+        Double profileWeight = effective == null
+                ? ProductProfiles.bm25Weight(properties, request.product())
+                : ProductProfiles.bm25Weight(effective.profile());
         if (profileWeight != null) {
             return profileWeight;
         }
@@ -39,13 +46,21 @@ public final class SearchWeights {
      * scopes; 0 disables the table mode.
      */
     public static double tableWeight(SearchRequest request, KbProperties properties) {
-        double configured = properties.getSearch().getTableBranchWeight();
+        return tableWeight(request, properties, null);
+    }
+
+    public static double tableWeight(SearchRequest request, KbProperties properties,
+            EffectiveProductProfile effective) {
+        Double profileWeight = effective == null ? null : effective.profile().getTableBranchWeight();
+        double configured = profileWeight != null
+                ? profileWeight
+                : properties.getSearch().getTableBranchWeight();
         if (configured >= 0) {
             return configured;
         }
         if (request.product() == null || request.product().isBlank()) {
             return properties.getSearch().getTableBranchWeightUnscoped();
         }
-        return bm25Weight(request, properties);
+        return bm25Weight(request, properties, effective);
     }
 }

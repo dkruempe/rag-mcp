@@ -106,9 +106,11 @@ class Probe:
                 "clientInfo": {"name": "kb-latency-probe", "version": "0"},
             },
         })
+        # The HTTP transport is stateless in current releases: initialize may
+        # intentionally omit Mcp-Session-Id. Keep the header only when present.
         self.session = response.getheader("Mcp-Session-Id")
-        if not self.session:
-            raise SystemExit(f"initialize returned no Mcp-Session-Id: {data[:200]!r}")
+        if response.status != 200:
+            raise SystemExit(f"initialize failed with HTTP {response.status}: {data[:200]!r}")
         return response.status, ttfb, total
 
     def initialized(self):

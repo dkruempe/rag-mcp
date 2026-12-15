@@ -98,9 +98,10 @@ class SearchPageControllerTest {
         assertThat(html).contains("<option value=\"cics\" selected>CICS</option>");
         assertThat(html).contains("<option value=\"en\" selected>English</option>");
         assertThat(html).contains("<option value=\"IBM_INTERNAL\" selected>IBM_INTERNAL</option>");
-        assertThat(html).contains("<option value=\"hybrid\" selected>Hybrid</option>");
+        assertThat(html).contains(
+                "<option value=\"hybrid\" selected>Hybrid (recommended)</option>");
         assertThat(html).contains("name=\"top_k\" min=\"1\" max=\"20\" value=\"4\"");
-        assertThat(html).contains("href=\"/search\">Reset filters</a>");
+        assertThat(html).contains("href=\"/search?q=cics+start\">Reset filters</a>");
 
         assertThat(html).contains("<h2 id=\"query-title\">Query transparency</h2>");
         assertThat(html).contains("<dt>Original query</dt>");
@@ -466,5 +467,44 @@ class SearchPageControllerTest {
         assertThat(html).containsOnlyOnce("pdf%2Fdiagram%2Fpage-359%2F0.png");
         assertThat(html).containsOnlyOnce("pdf%2Fdiagram%2Fpage-359%2F1.png");
         assertThat(html).contains("syntax-block visually-hidden");
+    }
+
+    @Test
+    void rendersAnswerabilityAndCollapsibleTechnicalDetails() throws Exception {
+        when(searchService.search(any(SearchRequest.class))).thenReturn(new SearchResult(
+                "unknown topic", "unknown topic", List.of(), 0, 0, false, 0, "hybrid",
+                Instant.parse("2026-10-25T10:00:00Z"), 0, 0.1, false, "low_coverage",
+                "term_coverage", false));
+
+        MvcResult response = mockMvc.perform(get("/search")
+                        .param("q", "unknown topic"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("No reliable answer found in the knowledge base");
+        assertThat(html).contains("answerability-no");
+        assertThat(html).contains("Confidence 10 %");
+        assertThat(html).contains("low_coverage");
+        assertThat(html).contains("Show retrieval details");
+        assertThat(html).contains("Candidate matches");
+    }
+
+    @Test
+    void filterChipsKeepTheQueryAndRemoveOneFilterAtATime() throws Exception {
+        MvcResult response = mockMvc.perform(get("/search")
+                        .param("q", "cics start")
+                        .param("product", "cics")
+                        .param("lang", "en"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = response.getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html).contains("filter-chip-row");
+        assertThat(html).contains("Product: cics");
+        assertThat(html).contains("Language: en");
+        assertThat(html).contains(
+                "href=\"/search?q=cics+start&amp;lang=en&amp;mode=hybrid\"");
+        assertThat(html).contains("Apply filters");
     }
 }

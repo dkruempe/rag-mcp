@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-01
+updated: 2026-12-13
 supersedes: []
 ---
 
@@ -166,9 +166,11 @@ src/main/java/io/github/dkruempe/kb/
 └── util/                   Hashes, UrlRedaction
 ```
 
-The website lives under `src/main/resources/static/assets/` (`app.css`, `app.js`); both are
-local, without CDN and without an npm build. `app.js` is progressive enhancement (theme,
-mobile navigation, copy buttons, progress polling), the pages also work without JavaScript.
+The server-rendered website lives under `src/main/resources/static/assets/` (`app.css`,
+`app.js`); both are local, without CDN and without an npm build. `app.js` is progressive
+enhancement (theme, mobile navigation, copy buttons, progress polling), the pages also work
+without JavaScript. The React application under `frontend/` owns every user route, is built with Vite and is
+packaged by `-Pfrontend`; see [FRONTEND_DEVELOPMENT.md](FRONTEND_DEVELOPMENT.md).
 
 ## Where do I change what?
 
@@ -197,7 +199,7 @@ mobile navigation, copy buttons, progress polling), the pages also work without 
 ## Schema-Migration
 
 `DatabaseBootstrap` owns an ordered, append-only list of `MigrationStep`s; the last step
-is `CURRENT_SCHEMA_VERSION` (**8**). Each step is an idempotent additive action and runs on
+is `CURRENT_SCHEMA_VERSION` (**10**). Each step is an idempotent additive action and runs on
 every start, which heals a migration interrupted by a crash. Every version that has not
 been seen yet is inserted into `schema_version` exactly once, so the table is a real
 history instead of a single high-water mark. A stored version **newer** than the binary
@@ -205,7 +207,10 @@ fails fast.
 
 Steps: 1 initial schema/skipped items, 2 chunk page ranges + backfill, 3 admin jobs,
 4 query-log answerability columns, 5 source locators/presentation/document assets,
-6 metric snapshots, 7 asset descriptions, 8 per-stage query-log timings.
+6 metric snapshots, 7 asset descriptions, 8 per-stage query-log timings,
+9 per-product ranking profiles (`ranking_profile`),
+10 optimizer policies/runs/candidates (`optimizer_policy`, `optimizer_run`,
+`optimizer_candidate`).
 
 No chunk hash change, no re-embedding. After the migration run `--kb.mode=rebuild-index`
 so that the Lucene stored fields contain the pages. The new source lines, presentations
@@ -246,6 +251,26 @@ migration, newer-version refusal), `H2BootstrapTest`, `JdbcChunkRepositoryTest`,
    `external_id`s.
 9. **Full rescan.** Parser/chunker changes change chunk text and hashes: existing
    sources need `--kb.full-rescan=true`; `rebuild-index` does not re-parse.
+
+Eval authoring through MCP: with `KB_ADMIN_EVAL_ENABLED=true` (and
+`KB_ADMIN_EVAL_WRITE_ENABLED=true` plus `KB_MCP_TOKEN` for writes), an agent can list sets
+and coverage with `kb_eval_sets`, inspect targets with `kb_eval_questions`, and append one
+validated question with `kb_eval_question_add`. The write path accepts only a safe
+`*.yaml` name under `KB_HOME/eval`, rejects bundled classpath names, requires a known
+source, an unused id and exactly one active document, and preserves existing comments. The
+twelve `questions-*-coverage.yaml` sets are the additive 10/10 coverage baseline; the
+canonical per-product sets (`questions-docker.yaml`, `questions-junit.yaml`, …) were
+extended to the same 10/10 split on 2026-12-13. `EvalSetCoverageTest` enforces that every
+product stays optimizer-eligible, and the opt-in `EvalQuestionResolvabilityAuditTest`
+checks live target resolution for both set families:
+
+```bash
+mvn -B -ntp -Dtest=EvalSetCoverageTest test
+mvn -B -ntp -Dtest=EvalQuestionResolvabilityAuditTest -Dkb.audit.eval=true test
+```
+
+The audit reads `./data`, so stop `serve` first so the Derby file lock is released
+(AUTO_SERVER uses its own port).
 
 Shared HTTP helpers (body limit, `Retry-After`, origin comparison, URL redaction) belong
 in `ingest/connector/HttpSupport` rather than in the individual connector. Public output
@@ -416,7 +441,7 @@ run `rebuild-index`.
 | Index | `LuceneSearchIndexTest`, heading rerank, fallbacks, page fields in the hit |
 | Batch | `KbIntegrationTest`, `IngestFailureIntegrationTest`, digest |
 | MCP | tool handler, contract tests (`pages` present/`null`), citation resolution |
-| Eval | loader, metrics, hit matcher, live eval; `questions-ibm-chunking.yaml` covers the categories table/code/error/multi-page/syntax/heading |
+| Eval | loader, metrics, hit matcher, live eval; `questions-ibm-chunking.yaml` covers the categories table/code/error/multi-page/syntax/heading; `EvalSetCoverageTest` keeps every product optimizer-eligible through the 12 coverage sets; opt-in `EvalQuestionResolvabilityAuditTest` (`-Dkb.audit.eval=true`) checks live target resolution |
 | UI | MockMvc for dashboard/status/search/document, source viewer (`DocumentSourceControllerTest`), assets (`DocumentAssetControllerTest`), shared shell (`PageChrome`), static assets, routes, escaping |
 | Preflight | `PreflightServiceTest`, `PreflightPrinterTest` |
 | Backup | `BackupBundleTest`: manifest/checksum/tamper detection, restore replaces DB+raw, pre-restore copy, verify does not touch the home |

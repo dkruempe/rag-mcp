@@ -86,10 +86,14 @@ class OnboardingCliTest {
         String text = OnboardingCli.connectText("127.0.0.1", 8080, "", home);
 
         assertThat(text).contains("\"mcp\"");
+        assertThat(text).contains("\"servers\"");
+        assertThat(text).contains("\"type\"").contains("\"remote\"");
+        assertThat(text).contains("\"oauth\"").contains("false");
         assertThat(text).contains("http://127.0.0.1:8080/mcp");
         assertThat(text).contains("mcpServers");
         assertThat(text).contains("--kb.mode=stdio");
         assertThat(text).contains("print-only");
+        assertThat(text).doesNotContain("\"enabled\"");
         assertThat(text).doesNotContain("Authorization");
     }
 

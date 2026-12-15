@@ -23,7 +23,15 @@ final class AnswerabilityAudit {
             Training training, String calibrationNote, double threshold) {
         long offCorpus = probeSet.probes().stream()
                 .filter(probe -> probe.kind() == AnswerabilityProbe.Kind.OFF_CORPUS).count();
-        long nearMiss = probeSet.probes().size() - offCorpus;
+        long nearMiss = probeSet.probes().stream()
+                .filter(probe -> probe.kind() == AnswerabilityProbe.Kind.NEAR_MISS).count();
+        long ambiguous = probeSet.probes().stream()
+                .filter(probe -> probe.kind() == AnswerabilityProbe.Kind.AMBIGUOUS).count();
+        long wrongProduct = probeSet.probes().stream()
+                .filter(probe -> probe.kind() == AnswerabilityProbe.Kind.WRONG_PRODUCT).count();
+        long insufficient = probeSet.probes().stream()
+                .filter(probe -> probe.kind() == AnswerabilityProbe.Kind.INSUFFICIENT_EVIDENCE)
+                .count();
         long german = probeSet.probes().stream().filter(probe -> "de".equals(probe.lang())).count();
         long positives = paired.stream().filter(AnswerabilitySample::positive).count();
         long negativeRows = paired.size() - positives;
@@ -31,9 +39,14 @@ final class AnswerabilityAudit {
         StringBuilder out = new StringBuilder("# Answerability audit\n\n");
         out.append("Probes: ").append(probeSet.probes().size())
                 .append(" (").append(offCorpus).append(" off-corpus, ")
-                .append(nearMiss).append(" near-miss, ").append(german).append(" German); ")
+                .append(nearMiss).append(" near-miss, ").append(ambiguous).append(" ambiguous, ")
+                .append(wrongProduct).append(" wrong-product, ").append(insufficient)
+                .append(" insufficient-evidence, ").append(german).append(" German); ")
                 .append("positive rows: ").append(positives)
                 .append(", negative rows: ").append(negativeRows).append(".\n\n");
+        out.append("Per-kind, per-language and per-product FPR with Wilson 95 % intervals are ")
+                .append("written to `answerability.json` (`byKind`, `byLang`, `byProduct`, ")
+                .append("`falsePositiveRateCI`).\n\n");
         out.append("Threshold from the pre-registered 10:1 cost ratio (FP:FN), ")
                 .append("p >= cFP/(cFP+cFN): ")
                 .append(format(threshold)).append(".\n\n");

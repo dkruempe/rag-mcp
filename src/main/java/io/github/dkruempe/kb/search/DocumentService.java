@@ -1,6 +1,7 @@
 package io.github.dkruempe.kb.search;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -138,6 +139,7 @@ public class DocumentService {
         int totalSections = sectionRecords.size();
         int totalChunks = chunkRecords.size();
         int budget = Math.max(100, maxTokens);
+        List<SectionInfo> overview = sectionOverview(sectionRecords, chunkRecords);
 
         ChunkRecord focus = null;
         if (chunkId != null) {
@@ -152,19 +154,21 @@ public class DocumentService {
 
         if (focus != null) {
             return Optional.of(focusRead(document.get(), sectionRecords, chunkRecords, focus,
-                    budget, includeNeighbors, totalSections, totalChunks));
+                    budget, includeNeighbors, totalSections, totalChunks, overview));
         }
         if (validateSection && sectionOrdinal != null
                 && sectionRecords.stream().noneMatch(section -> section.ordinal() == sectionOrdinal)) {
-            throw new UnknownSectionException(docId, sectionOrdinal, totalSections);
+            throw new UnknownSectionException(docId, sectionOrdinal, totalSections,
+                    sectionRecords.stream().map(SectionRecord::ordinal).toList());
         }
         return Optional.of(sectionRead(document.get(), sectionRecords, chunkRecords,
-                sectionOrdinal, budget, totalSections, totalChunks, skipEmptySections));
+                sectionOrdinal, budget, totalSections, totalChunks, skipEmptySections, overview));
     }
 
     private DocumentRead focusRead(DocumentRecord document, List<SectionRecord> sectionRecords,
             List<ChunkRecord> chunkRecords, ChunkRecord focus, int budget,
-            boolean includeNeighbors, int totalSections, int totalChunks) {
+            boolean includeNeighbors, int totalSections, int totalChunks,
+            List<SectionInfo> overview) {
         List<ChunkRecord> ordered = new ArrayList<>(chunkRecords);
         ordered.sort(CHUNK_ORDER);
         int index = indexOf(ordered, focus);
@@ -179,7 +183,7 @@ public class DocumentService {
         List<ChunkRecord> standalone = new ArrayList<>();
         groupBySection(sectionRecords, selected, sectionsOut, standalone);
         return new DocumentRead(document, List.copyOf(sectionsOut), truncated, null, totalSections,
-                selected.size(), totalChunks, focus, List.copyOf(standalone), nextChunkId);
+                selected.size(), totalChunks, focus, List.copyOf(standalone), nextChunkId, overview);
     }
 
     /**
@@ -285,7 +289,8 @@ public class DocumentService {
 
     private DocumentRead sectionRead(DocumentRecord document, List<SectionRecord> sectionRecords,
             List<ChunkRecord> chunkRecords, Integer sectionOrdinal, int budget,
-            int totalSections, int totalChunks, boolean skipEmptySections) {
+            int totalSections, int totalChunks, boolean skipEmptySections,
+            List<SectionInfo> overview) {
         Map<Long, List<ChunkRecord>> chunksBySection = chunkRecords.stream()
                 .filter(chunk -> chunk.sectionId() != null)
                 .collect(Collectors.groupingBy(ChunkRecord::sectionId));
@@ -331,7 +336,31 @@ public class DocumentService {
                 ? firstUnselected(candidates, chunksBySection, details)
                 : null;
         return new DocumentRead(document, List.copyOf(details), truncated, nextSectionOrdinal,
-                totalSections, returnedChunks, totalChunks, null, List.of(), nextChunkId);
+                totalSections, returnedChunks, totalChunks, null, List.of(), nextChunkId, overview);
+    }
+
+    /**
+     * Discoverable section list: ordinal, heading and chunk count for every
+     * stored section, ordered by ordinal (the stored ordinal is the original
+     * document ordinal, so gaps are real and must stay visible).
+     */
+    private static List<SectionInfo> sectionOverview(List<SectionRecord> sectionRecords,
+            List<ChunkRecord> chunkRecords) {
+        Map<Long, Integer> chunksBySection = new HashMap<>();
+        for (ChunkRecord chunk : chunkRecords) {
+            if (chunk.sectionId() != null) {
+                chunksBySection.merge(chunk.sectionId(), 1, Integer::sum);
+            }
+        }
+        return sectionRecords.stream()
+                .sorted(Comparator.comparingInt(SectionRecord::ordinal)
+                        .thenComparingLong(SectionRecord::id))
+                .map(section -> {
+                    int chunks = chunksBySection.getOrDefault(section.id(), 0);
+                    return new SectionInfo(section.ordinal(), section.level(),
+                            section.headingPath(), chunks, chunks == 0);
+                })
+                .toList();
     }
 
     /**
@@ -362,6 +391,82 @@ public class DocumentService {
      * from search hits so the document view can jump to a section that lies
      * beyond the default token budget.
      */
+    /**
+     * "More from this section" plus the adjacent sections of a document.
+     *
+     * <p>{@code alsoIn} is the ordered remainder of the requested section
+     * (chunks not already returned), so a caller can continue reading the same
+     * section without paging the whole document. {@code neighbours} are the
+     * sections immediately before and after it; empty sections are included so
+     * the caller sees the gap instead of a silently skipped ordinal.</p>
+     */
+    public SectionContext sectionContext(long docId, Integer sectionOrdinal,
+            Collection<Long> returnedChunkIds, int limit) {
+        if (sectionOrdinal == null) {
+            return SectionContext.EMPTY;
+        }
+        int max = Math.max(1, limit);
+        Set<Long> returned = returnedChunkIds == null ? Set.of()
+                : new HashSet<>(returnedChunkIds);
+        List<ChunkRecord> documentChunks = chunks.findByDocId(docId);
+        List<SectionRecord> ordered = new ArrayList<>(sections.findByDocId(docId));
+        ordered.sort(Comparator.comparingInt(SectionRecord::ordinal));
+        SectionRecord requested = null;
+        for (SectionRecord section : ordered) {
+            if (section.ordinal() == sectionOrdinal) {
+                requested = section;
+                break;
+            }
+        }
+        if (requested == null) {
+            return SectionContext.EMPTY;
+        }
+        Long sectionId = requested.id();
+        List<ChunkRecord> sameSection = documentChunks.stream()
+                .filter(chunk -> sectionId.equals(chunk.sectionId()))
+                .sorted(CHUNK_ORDER)
+                .toList();
+        List<Long> alsoIn = new ArrayList<>();
+        for (ChunkRecord chunk : sameSection) {
+            if (alsoIn.size() >= max) {
+                break;
+            }
+            if (!returned.contains(chunk.id())) {
+                alsoIn.add(chunk.id());
+            }
+        }
+        List<NeighbourSection> neighbours = new ArrayList<>(2);
+        for (SectionRecord section : ordered) {
+            if (section.ordinal() == sectionOrdinal - 1 || section.ordinal() == sectionOrdinal + 1) {
+                long chunkCount = documentChunks.stream()
+                        .filter(chunk -> chunk.sectionId() != null
+                                && chunk.sectionId() == section.id())
+                        .count();
+                neighbours.add(new NeighbourSection(section.ordinal(), section.level(),
+                        section.headingPath(), chunkCount == 0));
+            }
+        }
+        return new SectionContext(sectionOrdinal, List.copyOf(alsoIn), List.copyOf(neighbours),
+                sameSection.size());
+    }
+
+    /** Ordered remainder of one section plus its adjacent sections. */
+    public record SectionContext(Integer sectionOrdinal, List<Long> alsoIn,
+            List<NeighbourSection> neighbours, int sectionChunkCount) {
+
+        public static final SectionContext EMPTY =
+                new SectionContext(null, List.of(), List.of(), 0);
+
+        public SectionContext {
+            alsoIn = alsoIn == null ? List.of() : List.copyOf(alsoIn);
+            neighbours = neighbours == null ? List.of() : List.copyOf(neighbours);
+        }
+    }
+
+    /** One adjacent section; {@code empty} marks a stored section without chunks. */
+    public record NeighbourSection(int ordinal, int level, String headingPath, boolean empty) {
+    }
+
     public Optional<Integer> sectionForLines(long docId, int lineStart, int lineEnd) {
         List<SectionRecord> sectionRecords = sections.findByDocId(docId);
         java.util.Map<Long, Integer> ordinalBySection = new java.util.HashMap<>();
@@ -506,7 +611,8 @@ public class DocumentService {
     public record DocumentRead(DocumentRecord document, List<SectionDetail> sections,
             boolean truncated, Integer nextSectionOrdinal, int totalSections,
             int returnedChunks, int totalChunks, ChunkRecord focusChunk,
-            List<ChunkRecord> standaloneChunks, Long nextChunkId) {
+            List<ChunkRecord> standaloneChunks, Long nextChunkId,
+            List<SectionInfo> sectionOverview) {
 
         /** Compatibility constructor for reads without a chunk continuation. */
         public DocumentRead(DocumentRecord document, List<SectionDetail> sections,
@@ -514,8 +620,41 @@ public class DocumentService {
                 int returnedChunks, int totalChunks, ChunkRecord focusChunk,
                 List<ChunkRecord> standaloneChunks) {
             this(document, sections, truncated, nextSectionOrdinal, totalSections, returnedChunks,
-                    totalChunks, focusChunk, standaloneChunks, null);
+                    totalChunks, focusChunk, standaloneChunks, null, null);
         }
+
+        /**
+         * Compatibility constructor for reads that predate the full section
+         * overview: the overview is derived from the sections that were read.
+         */
+        public DocumentRead(DocumentRecord document, List<SectionDetail> sections,
+                boolean truncated, Integer nextSectionOrdinal, int totalSections,
+                int returnedChunks, int totalChunks, ChunkRecord focusChunk,
+                List<ChunkRecord> standaloneChunks, Long nextChunkId) {
+            this(document, sections, truncated, nextSectionOrdinal, totalSections, returnedChunks,
+                    totalChunks, focusChunk, standaloneChunks, nextChunkId,
+                    sections == null ? List.of() : sections.stream()
+                            .filter(section -> section.section() != null)
+                            .map(section -> new SectionInfo(section.section().ordinal(),
+                                    section.section().level(), section.section().headingPath(),
+                                    section.chunks().size(), section.chunks().isEmpty()))
+                            .toList());
+        }
+
+        public DocumentRead {
+            sections = sections == null ? List.of() : List.copyOf(sections);
+            standaloneChunks = standaloneChunks == null ? List.of() : List.copyOf(standaloneChunks);
+            sectionOverview = sectionOverview == null ? List.of() : List.copyOf(sectionOverview);
+        }
+    }
+
+    /**
+     * One row of the discoverable section list. {@code empty} mirrors a stored
+     * section without chunks; sections that were never stored are not inventable
+     * and simply absent.
+     */
+    public record SectionInfo(int ordinal, int level, String headingPath, int chunks,
+            boolean empty) {
     }
 
     /**
@@ -622,17 +761,60 @@ public class DocumentService {
         private final long docId;
         private final int requestedOrdinal;
         private final int totalSections;
+        private final Integer minOrdinal;
+        private final Integer maxOrdinal;
+        private final List<Integer> availableOrdinals;
 
+        /**
+         * Compatibility constructor for callers that only know the count: the
+         * older message assumed dense ordinals 0..n-1.
+         */
         public UnknownSectionException(long docId, int requestedOrdinal, int totalSections) {
-            super(totalSections == 0
-                    ? "Unknown section ordinal " + requestedOrdinal + ": document " + docId
-                            + " has no sections"
-                    : "Unknown section ordinal " + requestedOrdinal + ": document " + docId
-                            + " has " + totalSections + " sections (valid range 0.."
-                            + (totalSections - 1) + ")");
+            this(docId, requestedOrdinal, totalSections, denseOrdinals(totalSections));
+        }
+
+        private static List<Integer> denseOrdinals(int totalSections) {
+            List<Integer> ordinals = new ArrayList<>(Math.max(0, totalSections));
+            for (int ordinal = 0; ordinal < totalSections; ordinal++) {
+                ordinals.add(ordinal);
+            }
+            return List.copyOf(ordinals);
+        }
+
+        /**
+         * Names the ordinals that really exist. Stored ordinals are original
+         * document ordinals, so front-matter or empty sections can leave gaps;
+         * claiming "0..n-1" sends a caller into a retry loop.
+         */
+        public UnknownSectionException(long docId, int requestedOrdinal, int totalSections,
+                List<Integer> existingOrdinals) {
+            super(message(docId, requestedOrdinal, totalSections, existingOrdinals));
             this.docId = docId;
             this.requestedOrdinal = requestedOrdinal;
             this.totalSections = totalSections;
+            List<Integer> sorted = existingOrdinals == null ? List.of()
+                    : existingOrdinals.stream().sorted().distinct().toList();
+            this.availableOrdinals = sorted;
+            this.minOrdinal = sorted.isEmpty() ? null : sorted.get(0);
+            this.maxOrdinal = sorted.isEmpty() ? null : sorted.get(sorted.size() - 1);
+        }
+
+        private static String message(long docId, int requestedOrdinal, int totalSections,
+                List<Integer> existingOrdinals) {
+            if (totalSections == 0) {
+                return "Unknown section ordinal " + requestedOrdinal + ": document " + docId
+                        + " has no sections";
+            }
+            if (existingOrdinals == null || existingOrdinals.isEmpty()) {
+                return "Unknown section ordinal " + requestedOrdinal + ": document " + docId
+                        + " has " + totalSections + " sections (valid range 0.."
+                        + (totalSections - 1) + ")";
+            }
+            int min = existingOrdinals.stream().min(Integer::compareTo).orElse(0);
+            int max = existingOrdinals.stream().max(Integer::compareTo).orElse(0);
+            return "Unknown section ordinal " + requestedOrdinal + ": document " + docId
+                    + " has " + totalSections + " stored sections (valid range " + min
+                    + ".." + max + "; use available_section_ordinals for the exact list)";
         }
 
         public long docId() {
@@ -645,6 +827,18 @@ public class DocumentService {
 
         public int totalSections() {
             return totalSections;
+        }
+
+        public Integer minOrdinal() {
+            return minOrdinal;
+        }
+
+        public Integer maxOrdinal() {
+            return maxOrdinal;
+        }
+
+        public List<Integer> availableOrdinals() {
+            return availableOrdinals;
         }
     }
 

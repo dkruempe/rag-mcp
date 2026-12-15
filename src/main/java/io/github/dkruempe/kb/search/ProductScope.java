@@ -35,15 +35,23 @@ public final class ProductScope {
      * matched as a prefix so names such as {@code DFHCOMMAREA} count.
      */
     private static final List<ProductPattern> PRODUCT_PATTERNS = List.of(
-            new ProductPattern("spring-batch", word("spring[\\s-]+bat(?:ch)?")),
-            new ProductPattern("spring-boot", word("spring[\\s-]+boot|spring\\.main")),
+            new ProductPattern("spring-batch", word("spring[\\s-]+bat(?:ch)?|itemreader|itemwriter|jobrepository|chunk-oriented")),
+            new ProductPattern("spring-boot", word("spring[\\s-]+boot|spring\\.main|springapplication|actuator")),
             new ProductPattern("cics", Pattern.compile(
-                    "(?<![\\p{L}\\p{N}])(?:(?:cics|commarea)(?![\\p{L}\\p{N}])|dfh)",
+                    "(?<![\\p{L}\\p{N}])(?:(?:cics|commarea|cemt|ceda|ceci|mapset|"
+                            + "transient\\s+data\\s+queue|temporary\\s+storage\\s+queue)"
+                            + "(?![\\p{L}\\p{N}])|dfh)",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)),
-            new ProductPattern("cobol", word("cobol")),
-            new ProductPattern("hlasm", word("hlasm|high[\\s-]+level[\\s-]+assembler")),
-            new ProductPattern("db2", word("db2")),
-            new ProductPattern("zos", word("z/?os|jcl|racf")),
+            new ProductPattern("cobol", word("cobol|identification\\s+division|"
+                    + "working-storage|procedure\\s+division|comp-3|perform\\s+varying")),
+            new ProductPattern("hlasm", word("hlasm|high[\\s-]+level[\\s-]+assembler|"
+                    + "csect|dsect|amode|rmode")),
+            new ProductPattern("db2", word("db2|sqlcode|sqlstate|syscat|sysibm|"
+                    + "bufferpool|buffer\\s+pool|tablespace|runstats|reorg|hadr|purescale|"
+                    + "db2start|db2stop|db2look|db2move|rebind|dbrm|package\\s+cache|"
+                    + "catalog\\s+cache")),
+            new ProductPattern("zos", word("z/?os|jcl|racf|smf|ispf|sdsf|idcams|dfsms|"
+                    + "job\\s+control\\s+language")),
             new ProductPattern("home-assistant",
                     word("home[\\s-]+assistant|homeassistant|hass\\.io|hassio")));
 
