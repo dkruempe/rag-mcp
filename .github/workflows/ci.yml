@@ -220,7 +220,7 @@ jobs:
           java-version: "21"
 
       - name: Download the tested jar
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: kb-jar
           path: target
@@ -256,7 +256,7 @@ jobs:
           java-version: "21"
 
       - name: Download the tested jar
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: kb-jar
           path: target
@@ -292,7 +292,7 @@ jobs:
           java-version: "21"
 
       - name: Download the tested jar
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: kb-jar
           path: target
@@ -327,7 +327,7 @@ jobs:
           java-version: "21"
 
       - name: Download the installer archives
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: kb-release
           path: target/release
@@ -403,7 +403,7 @@ jobs:
           java-version: "21"
 
       - name: Download the tested jar
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: kb-jar
           path: target
@@ -446,7 +446,7 @@ jobs:
           java-version: "21"
 
       - name: Download the tested jar
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: kb-jar
           path: target
